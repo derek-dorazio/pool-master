@@ -35,8 +35,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { answeringAsRepeat } from '../../core/pending-invitation-race';
 import { ensureDefaultSquadForLeagueMember } from '../squads/default-squad';
-import { SquadOperationError } from '../squads/errors';
-import { assertSquadNameAvailable } from '../squads/squad-name';
+import { chosenSquadName, editSquadDetails } from '../squads/squad-name';
 import { LeagueNotFoundError } from './service';
 import {
   emailRecipientOf,
@@ -505,7 +504,7 @@ export class InvitationService {
     team: JoiningTeamChoice = {},
   ): Promise<LeagueMembership> {
     const now = this.deps.now();
-    const chosenName = team.name?.trim();
+    const chosenName = chosenSquadName(team.name);
     this.logger?.debug({
       action: 'leagueInvitation.accept.enter',
       data: {
@@ -515,14 +514,6 @@ export class InvitationService {
         hasTeamIconKey: team.iconKey !== undefined,
       },
     }, 'Accepting league invitation');
-    if (chosenName === '') {
-      // The DTO's min(1) admits a name of only spaces, which trims to nothing.
-      this.logger?.warn({
-        action: 'leagueInvitation.accept.blankTeamName',
-        data: { userId },
-      }, 'Rejected blank team name on joining');
-      throw new SquadOperationError('Name cannot be blank', 'SQUAD_NAME_REQUIRED');
-    }
     const invitation = await this.deps.invitations.findByCode(inviteCode);
     if (!invitation) {
       this.logger?.warn({
@@ -620,12 +611,9 @@ export class InvitationService {
       // A team made just now already carries the choice; one reused or reactivated is edited here.
       const renames = chosenName !== undefined && chosenName !== squad.name;
       const changesIcon = team.iconKey !== undefined && team.iconKey !== squad.iconKey;
-      if (renames) {
-        // Refused inside the transaction, so a taken name rolls back the join itself (#3131).
-        await assertSquadNameAvailable(repos.squads, invitation.leagueId, chosenName, { excludeSquadId: squad.id });
-      }
       if (renames || changesIcon) {
-        await repos.squads.editDetails(squad.id, {
+        // Refused inside the transaction, so a taken name rolls back the join itself (#3131).
+        await editSquadDetails(repos.squads, invitation.leagueId, squad.id, {
           ...(renames ? { name: chosenName } : {}),
           ...(changesIcon ? { iconKey: team.iconKey } : {}),
         });

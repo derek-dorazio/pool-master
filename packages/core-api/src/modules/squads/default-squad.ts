@@ -2,7 +2,7 @@ import type { SquadMembershipRepository, SquadRepository } from '@poolmaster/sha
 import type { Squad, SquadMembership, User } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import { SquadMembershipStatus, TeamIconKey } from '@poolmaster/shared/domain';
-import { assertSquadNameAvailable, resolveAvailableDefaultSquadName } from './squad-name';
+import { assertSquadNameAvailable, namingSquad, resolveAvailableDefaultSquadName } from './squad-name';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 
 interface EnsureDefaultSquadForLeagueMemberInput {
@@ -101,7 +101,7 @@ export async function ensureDefaultSquadForLeagueMember(
     // The member's own choice: a collision is theirs to resolve, so it refuses (#3131).
     await assertSquadNameAvailable(input.squadRepo, input.leagueId, chosenName);
   }
-  const createdSquad = await input.squadRepo.create({
+  const createdSquad = await namingSquad(chosenName, async () => input.squadRepo.create({
     leagueId: input.leagueId,
     createdBy: input.userId,
     // #202 — the default is disambiguated against the league. This runs on league creation and
@@ -114,7 +114,7 @@ export async function ensureDefaultSquadForLeagueMember(
     ),
     iconKey: input.chosen?.iconKey ?? TeamIconKey.CAPTAIN_SMILE_FIELD,
     isActive: true,
-  });
+  }));
 
   if (existingMembership) {
     await reseated(input.squadMembershipRepo.reseat(existingMembership.id, createdSquad.id, input.now), existingMembership.id);

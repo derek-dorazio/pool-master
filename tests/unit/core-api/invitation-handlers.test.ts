@@ -121,6 +121,13 @@ describe('league invitation handlers: success', () => {
     expect(await callHandler(handlers.acceptInvitation, requests.acceptInvitation())).toMatchObject({ statusCode: 400, body: { error: { code: 'SQUAD_NAME_TAKEN' } } });
   });
 
+  it('leaves a team refusal that is not about the chosen name, SQUAD_MEMBERSHIP_CONFLICT, to its own answer rather than a team-name 400', async () => {
+    const conflict = new SquadOperationError('Already on a team', 'SQUAD_MEMBERSHIP_CONFLICT');
+    const handlers = handlersOver(service({ acceptInvitation: () => Promise.reject(conflict) }));
+
+    await expect(callHandler(handlers.acceptInvitation, requests.acceptInvitation())).rejects.toBe(conflict);
+  });
+
   it('answers an acceptance whose account is gone with 404 USER_NOT_FOUND', async () => {
     const reply = await callHandler(handlersOver(service(), false).acceptInvitation, requests.acceptInvitation());
 

@@ -50,6 +50,20 @@ async function expectNothingJoined(leagueId: string, userId: string, linkId: str
 }
 
 describe('joining a league happens whole or not at all', () => {
+  it('seats one of two people joining at the same moment with the same team name and refuses the other with 400 SQUAD_NAME_TAKEN, never a server error', async () => {
+    const { leagueId, link } = await leagueWithOneUseLink();
+    await getPrisma().leagueInvitation.update({ where: { id: link.id }, data: { maxUses: 0 } });
+    const [first, second] = await Promise.all([createTestUser({ displayName: 'Same Name One' }), createTestUser({ displayName: 'Same Name Two' })]);
+    const joinAs = (headers: Record<string, string>) => getApp().inject({ method: 'POST', url: API_ROUTES.invitations.accept, headers, payload: { inviteCode: link.inviteCode, teamName: 'Twin Picks' } });
+
+    const answers = await Promise.all([joinAs(first.headers), joinAs(second.headers)]);
+
+    expect(answers.map((answer) => answer.statusCode).sort((a, b) => a - b)).toEqual([201, 400]);
+    expect(answers.find((answer) => answer.statusCode === 400)?.json<ErrorEnvelope>().error.code).toBe('SQUAD_NAME_TAKEN');
+    await expect(getPrisma().leagueMembership.count({ where: { leagueId, userId: { in: [first.user.id, second.user.id] } } })).resolves.toBe(1);
+    await expect(getPrisma().squad.count({ where: { leagueId, name: 'Twin Picks' } })).resolves.toBe(1);
+  });
+
   it('seats exactly one of two people accepting a one-use link at the same moment, and refuses the other with LEAGUE_INVITATION_EXHAUSTED', async () => {
     const { leagueId, link } = await leagueWithOneUseLink();
     const [first, second] = await Promise.all([createTestUser({ displayName: 'Racer One' }), createTestUser({ displayName: 'Racer Two' })]);

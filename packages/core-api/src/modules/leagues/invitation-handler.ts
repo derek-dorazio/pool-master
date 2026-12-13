@@ -19,6 +19,9 @@ import {
   mapLeagueMembershipToDto,
 } from '../../mappers/leagues-extra.mapper';
 
+/** The refusals of the team name a joiner chose, which the join answers with 400 (#3131). */
+const TEAM_CHOICE_REFUSALS: ReadonlySet<string> = new Set(['SQUAD_NAME_TAKEN', 'SQUAD_NAME_REQUIRED']);
+
 /** The league invitation route handlers; each calls `InvitationService`. */
 export function createInvitationHandlers(
   invitationService: InvitationService,
@@ -281,8 +284,9 @@ export function createInvitationHandlers(
         }, 'Rejected league invitation acceptance');
         return sendError(reply, 400, err.code, err.message);
       }
-      if (err instanceof SquadOperationError) {
+      if (err instanceof SquadOperationError && TEAM_CHOICE_REFUSALS.has(err.code)) {
         // The chosen team name is blank or taken: nothing was written, the join included (#3131).
+        // Any other team refusal is not the joiner's choice and goes on to its own answer.
         logger.warn({
           action: 'leagueInvitationRoute.accept.teamRefused',
           data: { userId, errorCode: err.code },
