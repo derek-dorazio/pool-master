@@ -60,7 +60,7 @@ describe('findPlacementProblems', () => {
 describe('the real owners and ESLint config', () => {
   it('takes each rule marker word from the rule itself, and each script marker word from its script', async () => {
     const markers = (await markerOwners()).map((owner) => owner.marker);
-    for (const marker of ['poolmaster-allow-query-in-loop', 'poolmaster-allow-position', 'poolmaster-allow-list-lookup', 'poolmaster-allow-computed-write', 'poolmaster-allow-test-export', 'poolmaster-allow-league-name']) {
+    for (const marker of ['poolmaster-allow-query-in-loop', 'poolmaster-allow-position', 'poolmaster-allow-list-lookup', 'poolmaster-allow-computed-write', 'poolmaster-allow-league-name']) {
       assert.ok(markers.includes(marker), `${marker} has no owner`);
     }
   });
