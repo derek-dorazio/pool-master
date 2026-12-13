@@ -51,6 +51,14 @@ describe('findPlacementProblems', () => {
     assert.match(problems.join('\n'), /packages\/core-api\/src\/modules\/a\.ts:1: .*scripts\/check-computed-test-writes\.mjs does not read this file/);
   });
 
+  it('reports a marker word with its colon that does not start its comment, which no rule reads, as in a doc block or after other words', async () => {
+    const text = '/**\n * poolmaster-allow-position: the feed sends them in order\n */\n// note; poolmaster-allow-list-lookup: on screen\n';
+    const problems = await findPlacementProblems([{ path: 'packages/core-api/src/a.ts', text }], { owners, ruleRuns });
+    assert.equal(problems.length, 2);
+    assert.match(problems[0], /a\.ts:2: poolmaster-allow-position is not a marker: put it at the start of its own comment/);
+    assert.match(problems[1], /a\.ts:4: poolmaster-allow-list-lookup is not a marker/);
+  });
+
   it('reports a marker word no rule or script reads', async () => {
     const problems = await findPlacementProblems([{ path: 'packages/core-api/src/a.ts', text: '// poolmaster-allow-anything: please\n' }], { owners, ruleRuns });
     assert.match(problems.join('\n'), /a\.ts:1: poolmaster-allow-anything is read by no rule or check/);

@@ -730,7 +730,9 @@ that reads that word (`rules/workflow-rules.md` §3 *Allow markers*).
   (`check-computed-test-writes`, `check-balldontlie-league-names`) exports
   `ALLOW_MARKER` and `readsMarkersIn(path)`. For a rule it asks ESLint's resolved config for the
   file (`calculateConfigForFile`) whether the rule is on there. A marker in a file its rule or check
-  does not read, or a word nobody owns, fails with its file and line. This is how the 173
+  does not read, or a word nobody owns, fails with its file and line. So does the word with its
+  colon anywhere but the start of its own comment (a doc-block line, or after other words), where
+  no rule reads it. This is how the 173
   `query-in-loop`, `position` and `list-lookup` markers in `tests/` were found: those rules run on
   production source only.
 - **One that waits names its ticket.** A marker that waits on other work ends its reason with

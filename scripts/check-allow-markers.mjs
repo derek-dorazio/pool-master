@@ -15,6 +15,8 @@
  * - for a rule, asks ESLint's resolved config for that file (`calculateConfigForFile`) whether the
  *   rule is on there; for a script, asks the script whether it reads the file;
  * - reports the file and line when it is not, and when no rule or script owns the word.
+ * A marker word with its colon that does not start its comment (a doc-block line, or after other
+ * words) is reported too: no rule reads it there, so it would excuse nothing in silence.
  *
  * A marker that waits on other work, not a lasting reason, names that work's open ticket in the one
  * form `<reason> (waits on #<n>)` (#3124): otherwise nothing says when it should go.
@@ -46,6 +48,9 @@ const SOURCE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 const OWN_SOURCE = /^(eslint-rules\/|scripts\/[^/]+\.mjs$)/;
 // A marker is a comment that starts with the word: `// poolmaster-allow-x: …` or, in JSX, `{/* … */}`.
 const MARKER_COMMENT = /(?:\/\/|\/\*)\s*(poolmaster-allow-[a-z]+(?:-[a-z]+)*)/g;
+// The word with its colon anywhere else (a doc-block line, or after other words) is a marker no rule
+// reads: `allowMarkers` takes only a comment that starts with the word. Prose without the colon is fine.
+const MISPLACED_MARKER = /(?<!(?:\/\/|\/\*)\s*)(poolmaster-allow-[a-z]+(?:-[a-z]+)*)\s*:/g;
 
 // A marker that waits on other work names its open ticket last: `<reason> (waits on #<n>)` (#3124).
 const WAITS_ON_FORM = /\(waits on #([1-9]\d*)\)$/;
@@ -73,6 +78,15 @@ export function findMarkers(text) {
     }
   });
   return markers;
+}
+
+/** Each marker word with its colon that does not start its comment: `{ line, marker }`. */
+export function findMisplacedMarkers(text) {
+  const misplaced = [];
+  text.split('\n').forEach((content, index) => {
+    for (const match of content.matchAll(MISPLACED_MARKER)) misplaced.push({ line: index + 1, marker: match[1] });
+  });
+  return misplaced;
 }
 
 /**
@@ -114,6 +128,9 @@ export async function findPlacementProblems(files, { owners, ruleRuns }) {
   const byMarker = new Map(owners.map((owner) => [owner.marker, owner]));
   const problems = [];
   for (const { path, text } of files) {
+    for (const { line, marker } of findMisplacedMarkers(text)) {
+      problems.push(`${path}:${String(line)}: ${marker} is not a marker: put it at the start of its own comment, where its rule reads it`);
+    }
     for (const { line, marker } of findMarkers(text)) {
       const at = `${path}:${String(line)}: ${marker}`;
       const owner = byMarker.get(marker);
