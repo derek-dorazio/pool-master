@@ -135,7 +135,6 @@ describe('ci-changed-areas: rule-scanner baselines', () => {
     const r = classifyChanges([
       'clients/poolmaster/src/features/leagues/league-detail-page.tsx',
       'scripts/text-style-baseline.json',
-      'scripts/duplicate-baseline.json',
     ]);
     assert.deepEqual({ code: r.code, service: r.service, client: r.client },
       { code: true, service: false, client: true });

@@ -1,4 +1,0 @@
-{
-  "$comment": "Copies the duplicate check (scripts/check-duplicates.mjs, #1287) allows today, per pair of files. Each entry has either the ticket that removes it or, when the two blocks only look alike, the reason it stays. Only ever lower a count or delete an entry; a new copy is extracted, never added here.",
-  "pairs": []
-}

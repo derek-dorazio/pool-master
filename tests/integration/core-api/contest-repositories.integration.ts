@@ -1602,31 +1602,96 @@ describe('ContestEntryRepository', () => {
   });
 });
 
-describe('StandingsEmailPositionRepository (#877)', () => {
-  it('records each entry\'s place in a standings email and reads back only the contest\'s placed entries, the next record replacing the last, without touching the entry\'s update time', async () => {
+/** Resolves once some backend in the test database is waiting on a lock another one holds. */
+async function waitForBlockedBackend(): Promise<void> {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const [{ waiting }] = await getPrisma().$queryRaw<Array<{ waiting: number }>>`
+      SELECT count(*)::int AS waiting FROM pg_locks WHERE NOT granted`;
+    if (waiting > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error('No backend blocked on a lock within 5 seconds');
+}
+
+describe('StandingsEmailPositionRepository (#877, #3122)', () => {
+  async function board() {
     const { league, squads, event } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, 'Standings');
     const other = await createContest(league.id, event.id, 'Other Standings');
     const leader = await createEntry(contest.id, squads[0].id, 1, 'Leader');
     const unscored = await createEntry(contest.id, squads[1].id, 1, 'Unscored');
     const elsewhere = await createEntry(other.id, squads[0].id, 1, 'Elsewhere');
-    const positions = new PrismaStandingsEmailPositionRepository(getAppPrisma());
+    return { contest, other, leader, unscored, elsewhere, positions: new PrismaStandingsEmailPositionRepository(getAppPrisma()) };
+  }
+
+  it('records each entry\'s place and reads back only the contest\'s placed entries, an entry placed null having none, even when none is placed', async () => {
+    const { contest, leader, unscored, positions } = await board();
 
     await expect(positions.findByContest(contest.id)).resolves.toEqual(new Map());
-    await positions.record([
-      { contestEntryId: leader.id, position: 1 },
-      { contestEntryId: unscored.id, position: null },
-      { contestEntryId: elsewhere.id, position: 4 },
-    ]);
-    await expect(positions.findByContest(contest.id)).resolves.toEqual(new Map([[leader.id, 1]]));
+    await positions.record([{ contestEntryId: leader.id, position: 1 }, { contestEntryId: unscored.id, position: null }]);
 
-    await positions.record([{ contestEntryId: leader.id, position: 2 }, { contestEntryId: unscored.id, position: 1 }]);
-    await expect(positions.findByContest(contest.id)).resolves.toEqual(new Map([[leader.id, 2], [unscored.id, 1]]));
-    await expect(positions.findByContest(other.id)).resolves.toEqual(new Map([[elsewhere.id, 4]]));
-    await positions.record([]);
+    await expect(positions.findByContest(contest.id)).resolves.toEqual(new Map([[leader.id, 1]]));
+    await positions.record([{ contestEntryId: leader.id, position: null }]);
+    await expect(positions.findByContest(contest.id)).resolves.toEqual(new Map());
+  });
+
+  it('PrismaStandingsEmailPositionRepository.record replaces the places of a second standings email in two statements whatever the board\'s size, an entry no longer placed losing its place', async () => {
+    const { contest, leader, unscored, positions } = await board();
+    await positions.record([{ contestEntryId: leader.id, position: 1 }, { contestEntryId: unscored.id, position: 2 }]);
+
+    const { statements } = await recordStatements(() => positions.record([{ contestEntryId: leader.id, position: null }, { contestEntryId: unscored.id, position: 1 }]));
+
+    expect(statementCounts(statements)).toEqual([
+      ['DELETE contest_entry_standings_email_positions', 1],
+      ['INSERT contest_entry_standings_email_positions', 1],
+    ]);
+    await expect(positions.findByContest(contest.id)).resolves.toEqual(new Map([[unscored.id, 1]]));
+  });
+
+  it('PrismaStandingsEmailPositionRepository.record leaves the entry\'s update time as it was, since a standings email changes nothing about the entry', async () => {
+    const { leader, positions } = await board();
+
+    await positions.record([{ contestEntryId: leader.id, position: 1 }]);
+    await positions.record([{ contestEntryId: leader.id, position: 2 }]);
+
     // Entry receipts read the entry's update time; a standings email is not an update to it.
     const stored = await getPrisma().contestEntry.findUniqueOrThrow({ where: { id: leader.id } });
     expect(stored.updatedAt).toEqual(leader.updatedAt);
+  });
+
+  it('PrismaStandingsEmailPositionRepository.record finishes beside another record of the same entry running at once, the first one\'s place kept', async () => {
+    const { contest, leader, positions } = await board();
+    // The first record has placed the entry and not yet committed when the second one runs: the
+    // second's delete finds no committed row, so its insert waits on the first's and then meets it.
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => { release = resolve; });
+    let placed: () => void = () => undefined;
+    const holding = new Promise<void>((resolve) => { placed = resolve; });
+    const first = getPrisma().$transaction(async (tx) => {
+      // poolmaster-allow-computed-write: a record held open before its commit, which record() itself cannot be paused to show
+      await tx.contestEntryStandingsEmailPosition.create({ data: { contestEntryId: leader.id, position: 1 } });
+      placed();
+      await released;
+    }, { timeout: 30_000 });
+    await holding;
+    const second = positions.record([{ contestEntryId: leader.id, position: 2 }]);
+    await waitForBlockedBackend();
+    release();
+
+    await expect(Promise.all([first, second])).resolves.toEqual([undefined, undefined]);
+    await expect(positions.findByContest(contest.id)).resolves.toEqual(new Map([[leader.id, 1]]));
+  });
+
+  it('[leaves-others] PrismaStandingsEmailPositionRepository.record leaves another contest\'s places as they were, and an empty record writes nothing', async () => {
+    const { contest, other, leader, elsewhere, positions } = await board();
+    await positions.record([{ contestEntryId: elsewhere.id, position: 4 }]);
+
+    await positions.record([{ contestEntryId: leader.id, position: 1 }]);
+    const { statements } = await recordStatements(() => positions.record([]));
+
+    expect(statements).toEqual([]);
+    await expect(positions.findByContest(contest.id)).resolves.toEqual(new Map([[leader.id, 1]]));
+    await expect(positions.findByContest(other.id)).resolves.toEqual(new Map([[elsewhere.id, 4]]));
   });
 });
 

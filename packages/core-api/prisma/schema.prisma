@@ -4178,10 +4178,6 @@ model ContestEntry {
   entryNumber                Int      @default(1) @map("entry_number")
   /// Source: MEMBER (at entry and rename). Write: UPDATED.
   name                       String
-  /// The entry's place in the last live standings email of its contest (#877), which the next
-  /// one's movement is measured from. Null until a standings email has gone out.
-  /// Source: COMPUTED (the live standings email, from the board it sent). Write: UPDATED.
-  lastStandingsEmailPosition Int?     @map("last_standings_email_position")
   createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                  DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -4199,12 +4195,29 @@ model ContestEntry {
 
   emailSubjects           EmailSubjectEntry[]
   emailSubjectSubmissions EmailSubjectEntrySubmission[]
+  standingsEmailPosition  ContestEntryStandingsEmailPosition?
 
   @@unique([contestId, squadId, entryNumber])
   // The key a claimed box's (contest, entry) foreign key names, so a box's entry is its contest's.
   @@unique([id, contestId])
   @@index([squadId])
   @@map("contest_entries")
+}
+
+/// An entry's place in the last live standings email of its contest (#877), which the next one's
+/// movement is measured from. No row until a standings email has placed the entry. Its own row,
+/// not a column of the entry, so recording a place leaves the entry's update time (which its
+/// receipts read) as it was (#3122); nothing points at it.
+/// Definitive for: an entry's place in its contest's last live standings email.
+model ContestEntryStandingsEmailPosition {
+  /// Source: FK (ContestEntry). Write: ONCE.
+  contestEntryId String @id @map("contest_entry_id") @db.Uuid
+  /// Source: COMPUTED (the live standings email, from the board it sent). Write: SYNCED.
+  position       Int
+
+  contestEntry ContestEntry @relation(fields: [contestEntryId], references: [id], onDelete: Cascade)
+
+  @@map("contest_entry_standings_email_positions")
 }
 
 /// An entry's draft/submitted status for one covered slot of its contest (#2016): "submit week 6",
