@@ -182,7 +182,6 @@ async function syncLinkedEventsLeagues(prisma: ReturnType<typeof getPrisma>): Pr
     select: { sportLeagueProviderMapping: { select: { id: true, sportLeagueId: true } } },
   });
   for (const { sportLeagueProviderMapping: mapping } of mappings) {
-    // poolmaster-allow-query-in-loop: test setup, once per league the linked events are in.
     await prisma.sportLeague.update({ where: { id: mapping.sportLeagueId }, data: { selectedProviderMappingId: mapping.id, isActive: true } });
   }
 }
@@ -194,7 +193,6 @@ async function startSlotsAtEventStarts(prisma: ReturnType<typeof getPrisma>): Pr
     select: { sportLeagueSeasonCompetitionSlotId: true, sportEvent: { select: { startDate: true } } },
   });
   for (const slot of slots) {
-    // poolmaster-allow-query-in-loop: test setup, once per linked event.
     await dateSyncedSlot(prisma, slot.sportLeagueSeasonCompetitionSlotId, { startsAt: slot.sportEvent.startDate, endsAt: null });
   }
 }

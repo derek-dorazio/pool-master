@@ -51,13 +51,18 @@ const NAMES = [
   new RegExp(`(?<![\\w.'"\`$])(?:${CODES})\\s*:(?!:)|(?<!\\bBALLDONTLIE_PATHS)\\.(?:${CODES})\\b`, 'g'),
   new RegExp(String.raw`\b(?:firstFourRound|championshipRound|seriesCount|seriesLength)\b|(?<![.\w])[A-Z][A-Z_]*ROUNDS[A-Z_]*\b`, 'g'),
 ];
-const MARKER = /poolmaster-allow-league-name(?![\w-])\s*:\s*\S/;
+/** The comment word that allows a line; scripts/check-allow-markers.mjs reads it here. */
+export const ALLOW_MARKER = 'poolmaster-allow-league-name';
+const MARKER = new RegExp(`${ALLOW_MARKER}(?![\\w-])\\s*:\\s*\\S`);
 const COMMENT_LINE = /^\s*(\/\/|\*|\/\*)/;
 
 /** Whether a file is one the check reads: an adapter file that is not an endpoint's schema. */
 export function isCheckedFile(path) {
   return path.startsWith(`${ADAPTER_DIR}/`) && path.endsWith('.ts') && !path.endsWith('-contract.ts');
 }
+
+/** Whether the check reads a file, so a marker there excuses something. */
+export const readsMarkersIn = isCheckedFile;
 
 /** How many league names, sport names and round counts a file's code lines hold, allowed lines left out. */
 export function countLeagueNames(text) {

@@ -517,7 +517,6 @@ export class InMemorySportEvents {
   eventSlotOf(sportEventId: string, overrides: Partial<SportLeagueSeasonSlot> = {}): SportLeagueSeasonSlot {
     const slots = this.slotsByEvent.get(sportEventId) ?? [];
     if (slots.length > 1) throw new Error(`Sport event ${sportEventId} has ${String(slots.length)} slots; name the round's.`);
-    // poolmaster-allow-position: the event's one slot
     if (slots.length === 1) return slots[0];
     const event = this.events.find((row) => row.id === sportEventId);
     if (!event) throw new Error(`unknown sport event ${sportEventId}`);

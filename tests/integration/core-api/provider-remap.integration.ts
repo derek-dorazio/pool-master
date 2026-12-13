@@ -148,7 +148,6 @@ async function providerLookup(): Promise<SportDataProviderLookup> {
   return {
     allLeagues: () => [],
     findLeague: (providerLeagueId) => {
-      // poolmaster-allow-list-lookup: the provider's dozen leagues, read once for the test
       const league = leagues.find((row) => row.id === providerLeagueId);
       return league && { provider: { ...balldontlieTestProvider(), id: provider.id }, league: { code: league.code, isEnabled: league.isEnabled, sport: league.sport.sport } };
     },

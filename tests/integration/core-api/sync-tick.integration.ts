@@ -428,15 +428,10 @@ describe('one sync tick', () => {
     await expectSameStatementCount({
       seed: async (leagues) => {
         for (let index = 0; index < leagues; index += 1) {
-          // poolmaster-allow-query-in-loop: test setup, one player-pick league with a covered live event per row
           const league = await syncedLeague();
-          // poolmaster-allow-query-in-loop: test setup
           await playerPickTemplate(getPrisma(), league.sportLeagueId);
-          // poolmaster-allow-query-in-loop: test setup
           const live = await linkedEventStarting(league, at(-HOUR));
-          // poolmaster-allow-query-in-loop: test setup
           await gameOf(live, { status: MatchStatus.IN_PROGRESS, scheduledDate: at(-HOUR) });
-          // poolmaster-allow-query-in-loop: test setup
           await playerPickContestOn(live.id, ContestStatus.ACTIVE);
         }
         return tick();
@@ -450,7 +445,6 @@ describe('one sync tick', () => {
     await expectSameStatementCount({
       seed: async (leagues) => {
         for (let index = 0; index < leagues; index += 1) {
-          // poolmaster-allow-query-in-loop: test setup, one synced league with its next and live events per row
           const league = await syncedLeague();
           await linkedEventStarting(league, at(24 * HOUR));
           const live = await linkedEventStarting(league, at(-HOUR));
@@ -862,10 +856,8 @@ describe('the covered Season slots past their start with no Games (#2383, #3064)
     await expectSameStatementCount({
       seed: async (count) => {
         for (let index = 0; index < count; index += 1) {
-          // poolmaster-allow-query-in-loop: test setup, one synced league with one covered slot past its end per row
           const league = await syncedLeague();
           leagues.push(league);
-          // poolmaster-allow-query-in-loop: test setup
           await coveredSlotEnded(league, HOUR);
         }
         return new PrismaSyncDueWorkReader(getAppPrisma());
@@ -939,14 +931,10 @@ describe('the covered Season slots with no posted start (#3064)', () => {
     await expectSameStatementCount({
       seed: async (count) => {
         for (let index = 0; index < count; index += 1) {
-          // poolmaster-allow-query-in-loop: test setup, one synced league with one covered undated slot per row
           const league = await syncedLeague();
           leagues.push(league);
-          // poolmaster-allow-query-in-loop: test setup
           const event = await linkedEventStarting(league, at(24 * HOUR));
-          // poolmaster-allow-query-in-loop: test setup
           await undateSyncedSlot(getPrisma(), await seasonSlotOf(event));
-          // poolmaster-allow-query-in-loop: test setup
           await contestOver([event.id]);
         }
         return new PrismaSyncDueWorkReader(getAppPrisma());
@@ -1029,16 +1017,11 @@ describe('the covered Games with no kickoff (#3064)', () => {
     await expectSameStatementCount({
       seed: async (count) => {
         for (let index = 0; index < count; index += 1) {
-          // poolmaster-allow-query-in-loop: test setup, one synced league with one covered undated Game per row
           const league = await syncedLeague();
           leagues.push(league);
-          // poolmaster-allow-query-in-loop: test setup
           const event = await linkedEventStarting(league, at(10 * HOUR));
-          // poolmaster-allow-query-in-loop: test setup
           await contestOver([event.id]);
-          // poolmaster-allow-query-in-loop: test setup
           const game = await gameOf(event, { status: MatchStatus.SCHEDULED, scheduledDate: null });
-          // poolmaster-allow-query-in-loop: test setup
           await mapGame(game.id, `undated-${index}-${randomUUID().slice(0, 6)}`);
         }
         return new PrismaSyncDueWorkReader(getAppPrisma());

@@ -124,9 +124,7 @@ async function seedProfiles(rows: number) {
   Object.assign(lastSeed, { pointsProfileIds: [], championshipProfileIds: [] });
   const prefix = `Scaling ${randomUUID().slice(0, 8)}`;
   for (let index = 0; index < rows; index++) {
-    // poolmaster-allow-query-in-loop: scaling seed rows
     lastSeed.pointsProfileIds.push(await pointsProfile(`${prefix} ${index}`));
-    // poolmaster-allow-query-in-loop: scaling seed rows
     lastSeed.championshipProfileIds.push(await championshipProfile(`${prefix} ${index}`));
   }
   return { rootAdmin: await createTestUser({ displayName: `Scaling Points ${prefix}`, isRootAdmin: true }) };

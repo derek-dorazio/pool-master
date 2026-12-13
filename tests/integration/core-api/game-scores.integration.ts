@@ -703,7 +703,6 @@ describe('game scores from a provider', () => {
     await scoresJob(async () => ({ category: 'GAME', externalEventId: externalId, games: [] }));
     expect(await statuses()).toEqual(before);
     for (const reason of ['still 429 after every retry', 'its circuit is open']) {
-      // poolmaster-allow-query-in-loop: one scores job per way the provider turns it away
       await expect(scoresJob(() => Promise.reject(new ProviderRateLimitedError(PROVIDER, new Date(Date.now() + 60_000), reason)))).rejects.toBeInstanceOf(ProviderRateLimitedError);
       expect(await statuses()).toEqual(before);
     }

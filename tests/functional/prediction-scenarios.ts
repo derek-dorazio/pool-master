@@ -337,7 +337,6 @@ export function describePlayoffPools(contestType: PlayoffPoolType): void {
         const perfectChoice = (roundNumber: number) => (teams: string[]) => expectDefined(teams.find((team) => !used.has(team) && won(roundNumber, team)
           && (roundNumber === played.rounds || !won(roundNumber + 1, team))), `a round ${roundNumber} pick`);
 
-        // poolmaster-allow-position: covered slots come in play order, the first is the first week
         const firstCoveredSeasonSlotId = expectDefined(coveredSlots.at(0)).seasonSlotId;
         // A survivor's weeks are the slots the contest covers (#2016): a play-in it leaves out is no
         // week, so the picks start at the first covered round, its teams placed before the event starts.

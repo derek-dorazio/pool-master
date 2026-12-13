@@ -141,7 +141,6 @@ async function createWeek(label: string, startDate: Date, status: SportEventStat
 async function playWeek(games: readonly SportEventRoundMatch[]) {
   const matches = new PrismaSportEventRoundMatchRepository(getAppPrisma());
   for (const game of games) {
-    // poolmaster-allow-query-in-loop: a test week's few games
     await matches.applyResult({ result: singleGameResult(game, { winnerSideNumber: HOME_SIDE, scores: [17, 20] }), sideFills: [], standings: [] });
   }
 }

@@ -95,7 +95,6 @@ async function nflPlayoff() {
   const conference = await prisma.sportLeagueConference.create({ data: { sportLeagueId: sportLeague.id, code: 'ALL', name: 'All teams', description: 'Every team of the test league.', displayOrder: 1 } });
   const groupOf = new Map<Conference, string>();
   for (const [index, code] of CONFERENCES.entries()) {
-    // poolmaster-allow-query-in-loop: two test fixture seed groups
     const seedGroup = await prisma.sportLeagueCompetitionSeedGroup.create({
       data: { sportLeagueId: sportLeague.id, sportLeagueCompetitionId: competitionId, code, name: code, description: `The ${code}'s seeds.`, orderIndex: index + 1, namedPerSeason: false },
     });
@@ -114,17 +113,12 @@ async function nflPlayoff() {
   for (const code of CONFERENCES) {
     for (const seed of [1, 2, 3, 4, 5, 6, 7]) {
       const start = startOf(code, seed);
-      // poolmaster-allow-query-in-loop: fourteen test fixture seats
       const definitionSeat = await prisma.sportLeagueCompetitionSlotBracketSeat.create({
         data: { sportLeagueCompetitionId: competitionId, sportLeagueCompetitionSlotId: start.slot.sportLeagueCompetitionSlotId, seedGroupId: group(code), seed, matchNumber: start.matchNumber, startingSideNumber: start.startingSideNumber },
       });
-      // poolmaster-allow-query-in-loop: fourteen test fixture teams
       const participant = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `${code} ${String(seed)} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
-      // poolmaster-allow-query-in-loop: fourteen test fixture teams
       await prisma.participantProviderMapping.create({ data: { participantId: participant.id, sportLeagueId: participant.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: team(code, seed) } });
-      // poolmaster-allow-query-in-loop: fourteen test fixture teams
       const seasonTeam = await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId: sportLeague.id, sportLeagueSeasonId, participantId: participant.id, conferenceId: conference.id } });
-      // poolmaster-allow-query-in-loop: fourteen test fixture seats
       await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.create({
         data: {
           sportLeagueId: sportLeague.id, sportLeagueCompetitionId: competitionId, sportLeagueCompetitionSlotId: start.slot.sportLeagueCompetitionSlotId, sportLeagueSeasonCompetitionSlotId: start.slot.id, sportLeagueSeasonId,
@@ -132,7 +126,6 @@ async function nflPlayoff() {
           definitionSeatId: definitionSeat.id, seedGroupId: group(code), seed, matchNumber: start.matchNumber, startingSideNumber: start.startingSideNumber, seasonTeamId: seasonTeam.id,
         },
       });
-      // poolmaster-allow-query-in-loop: fourteen test fixture field rows
       row.set(`${code}-${String(seed)}`, (await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id } })).id);
     }
   }
@@ -189,7 +182,6 @@ describe('a seated NFL playoff whose 1 seeds wait out Wild Card weekend (#2749)'
     await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: SYNCED_PROVIDER_ID, externalId, games: wildCardGames });
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
     for (const [matchNumber, code, seed] of WILD_CARD_WINNERS) {
-      // poolmaster-allow-query-in-loop: six test fixture results
       await play(event.id, 1, matchNumber, rowOf(code, seed));
     }
 

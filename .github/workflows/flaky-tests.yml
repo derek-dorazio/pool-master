@@ -1,5 +1,6 @@
 # Known flaky tests (tests/flaky-tests.json): each one a tracked defect with an open ticket and a
-# fix-by date (rules/testing-rules.md §1C *Known flaky tests are tracked, never skipped*).
+# fix-by date (rules/testing-rules.md §1C *Known flaky tests are tracked, never skipped*). Also the
+# allow markers that wait on a ticket, which fail once it closes (scripts/check-allow-markers.mjs).
 #
 # Daily at 07:37 UTC (about 2:37 AM Eastern), and by hand. It fails when an entry is past its fix-by
 # date, names a ticket that is closed or not an issue, or names a test that no longer exists. It is
@@ -35,3 +36,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: node scripts/check-flaky-tests.mjs
+      # The same daily pass checks each allow marker that waits on a ticket (rules/workflow-rules.md
+      # §3 *Allow markers*): it fails once that ticket is closed or is not an issue. The marker's
+      # form is checked on PRs by `npm run rules:check`.
+      - name: Check each waiting allow marker's ticket is still open
+        if: ${{ !cancelled() }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node scripts/check-allow-markers.mjs

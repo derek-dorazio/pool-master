@@ -125,7 +125,6 @@ async function bracketEvent(sportLeague: { sportLeagueId: string; sportLeagueSea
     sportLeagueId: sportLeague.sportLeagueId, sportLeagueSeasonId: sportLeague.sportLeagueSeasonId, name: `Final ${randomUUID()}`, startDate: KICKOFF, status: 'SCHEDULED', autoLifecycleEnabled: true,
   });
   for (const seasonSlotId of seasonSlotIds) {
-    // poolmaster-allow-query-in-loop: a fixture's one or two slots
     await prisma.sportEventSlot.create({ data: { sportEventId: event.id, sportLeagueSeasonId: sportLeague.sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: seasonSlotId } });
   }
   await new PrismaSportEventRoundRepository(getAppPrisma()).createMany(seasonSlotIds.map((seasonSlotId, index) => ({ sportEventId: event.id, seasonSlotId, roundNumber: index + 1, scheduledDate: KICKOFF })));

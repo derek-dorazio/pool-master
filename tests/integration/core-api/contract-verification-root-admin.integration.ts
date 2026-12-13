@@ -1367,7 +1367,6 @@ describe('Contract verification (root admin)', () => {
 
       // The sport league's ranking upload is gone: rankings come from the feed (#2008).
       for (const url of [`/api/v1/sport-leagues/${leagueId}/participants/rankings/upload/preview`, `/api/v1/sport-leagues/${leagueId}/participants/rankings/upload`]) {
-        // poolmaster-allow-query-in-loop: two removed routes, each asked once
         const removed = await getApp().inject({ method: 'POST', url, headers: rootAdmin.headers, payload: { rows: [{ participantId: created.participantIds[0], ranking: 2 }] } });
         expect(removed.statusCode).toBe(404);
       }
@@ -1463,7 +1462,6 @@ describe('Contract verification (root admin)', () => {
       });
       expect(addRes.statusCode).toBe(200);
       for (const url of [`/api/v1/events/${eventId}/participants/upload/preview`, `/api/v1/events/${eventId}/participants/upload`]) {
-        // poolmaster-allow-query-in-loop: two removed routes, each asked once
         const removed = await getApp().inject({ method: 'POST', url, headers: rootAdmin.headers, payload: { rows: [{ participantId: created.participantIds[0], ranking: 3 }] } });
         expect(removed.statusCode).toBe(404);
       }
@@ -1640,7 +1638,6 @@ describe('Contract verification (root admin)', () => {
         { method: 'POST', path: 'prices/auto-assign', payload: await standardPricingIn(getPrisma()) },
       ] as const;
       for (const write of slotWrites) {
-        // poolmaster-allow-query-in-loop: four routes, one request each
         const lockedRes = await getApp().inject({ method: write.method, url: slotRoute(write.path), headers: rootAdmin.headers, payload: write.payload });
         expect([write.path, lockedRes.statusCode, ErrorEnvelopeSchema.safeParse(lockedRes.json()).success, lockedRes.json<ErrorEnvelope>().error.code]).toEqual([write.path, 409, true, 'SPORT_EVENT_TIERS_LOCKED']);
       }

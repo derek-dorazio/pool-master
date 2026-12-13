@@ -34,7 +34,6 @@ export async function coverageOfEvents(prisma: Db, sportEventIds: readonly strin
   const seasonSlotIds: string[] = [];
   for (const event of [...events].sort((left, right) => left.startDate.getTime() - right.startDate.getTime())) {
     if (event.slots.length === 0) {
-      // poolmaster-allow-query-in-loop: a fixture's few events, each given its one slot
       seasonSlotIds.push(await linkTestSlot(prisma, event, false));
     } else {
       seasonSlotIds.push(...event.slots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId));
@@ -227,10 +226,8 @@ export async function placeEventForTemplate(prisma: PrismaClient, sportEventId: 
   ]);
   const listed = new Set(template.slots.map((slot) => slot.definition.id));
   if (event.slots.some((slot) => listed.has(slot.seasonSlot.sportLeagueCompetitionSlotId))) return;
-  // poolmaster-allow-position: the template's first listed slot, in id order
   const first = template.slots.at(0)?.definition;
   if (first === undefined) throw new Error(`fixture: template ${templateId} lists no slot`);
-  // poolmaster-allow-position: an event in a slot the template does not list moves its first one
   const held = event.slots.at(0)?.seasonSlot;
   if (held === undefined) {
     await putEventInSlot(prisma, sportEventId, first.id);

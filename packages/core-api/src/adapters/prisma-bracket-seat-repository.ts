@@ -125,7 +125,7 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
       ...(teams.length === 0 ? [] : [this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { id: { in: teams.map((team) => team.seatId) } }, data: { seasonTeamId: null, teamSetAt: null } })]),
       // A seat whose group only the Season sets (10h.3a): none on most leagues' writes, so no statement.
       ...(groups.length === 0 ? [] : [this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { id: { in: groups.map((group) => group.seatId) } }, data: { seedGroupId: null } })]),
-      // poolmaster-allow-query-in-loop: one update per seat whose team changes, a few at most per sync
+      // poolmaster-allow-query-in-loop: one update per seat whose team changes, a few at most per sync, each row its own value (waits on #2836)
       ...teams.flatMap((team) => (team.participantId === null ? [] : [this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.update({ where: { id: team.seatId }, data: { seasonTeamId: seasonTeamIdOf(team), teamSetAt: team.teamSetAt } })])),
       // poolmaster-allow-query-in-loop: one update per Season-set group, eight at most (a World Cup's thirds)
       ...groups.flatMap((group) => (group.seedGroupId === null ? [] : [this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.update({ where: { id: group.seatId }, data: { seedGroupId: group.seedGroupId } })])),
@@ -339,7 +339,7 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
         ...(created.length === 0 ? [] : [this.prisma.sportLeagueSeasonTeam.createMany({
           data: created.map((row) => ({ sportLeagueId, sportLeagueSeasonId, participantId: row.participantId, conferenceId: row.conferenceId, divisionId: row.divisionId })),
         })]),
-        // poolmaster-allow-query-in-loop: one update per team a root admin moves to another conference or division, a few at most
+        // poolmaster-allow-query-in-loop: one update per team a root admin moves to another conference or division, a few at most, each row its own value (waits on #2836)
         ...moved.map(({ id, row }) => this.prisma.sportLeagueSeasonTeam.update({ where: { id }, data: { conferenceId: row.conferenceId, divisionId: row.divisionId } })),
       ]);
     }

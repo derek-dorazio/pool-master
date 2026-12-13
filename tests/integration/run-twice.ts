@@ -54,7 +54,6 @@ export async function tableFingerprints(leftOut: RowsLeftOut = {}): Promise<Reco
 async function tableRows(tables: readonly string[]): Promise<Map<string, Set<string>>> {
   const out = new Map<string, Set<string>>();
   for (const name of tables) {
-    // poolmaster-allow-query-in-loop: a failure report reads each changed table once
     const rows = await getPrisma().$queryRawUnsafe<{ row: string }[]>(`SELECT to_jsonb(t)::text AS row FROM "${name}" t`);
     out.set(name, new Set(rows.map((row) => row.row)));
   }
@@ -130,7 +129,6 @@ export async function expectJobQueuedAgainWritesNothing(
   const jobs = new PrismaBackgroundJobRepository(getAppPrisma());
   await expectSecondRunWritesNothing(async () => {
     for (const job of done) {
-      // poolmaster-allow-query-in-loop: one copy per job the first run left
       const copy = await jobs.enqueueReturning({
         type: job.type,
         payload: job.payload,

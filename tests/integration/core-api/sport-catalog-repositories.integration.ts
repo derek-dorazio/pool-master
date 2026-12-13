@@ -1068,7 +1068,6 @@ describe('SportEvent core repositories', () => {
     const template = { sportLeagueId: event.sportLeagueId, coverageMode: 'FROM_SLOT', name: 'Setup', description: 'Setup', sortOrder: 1 } as const;
     const templateIds: string[] = [];
     for (const [contestType, active, definitionId] of [['TIERED', true, roundOf64Definition], ['BRACKET', true, playInDefinition], ['TIERED', false, playInDefinition]] as const) {
-      // poolmaster-allow-query-in-loop: three templates, each with the slot it lists
       templateIds.push((await getPrisma().contestConfigTemplate.create({
         data: { scoringConfigurationId: await newScoringConfigurationId(getPrisma()), rulesConfigurationId: await newRulesConfigurationId(getPrisma(), testRules(contestType)), ...template, contestType, active, templateKey: `play-in-${randomUUID()}`, slots: { create: { sportLeagueCompetitionSlotId: definitionId } } },
         select: { id: true },

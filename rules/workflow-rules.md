@@ -1034,6 +1034,24 @@ Rules:
   repair attempts and inspect the real database/task state before pushing a
   third code tweak. Do not use CI as a blind migration experiment loop.
 
+### Allow markers
+
+A rule or check that takes an escape hatch takes it inline, on the line before the finding:
+`// poolmaster-allow-<rule>: <reason>` (in JSX, the same text as a block comment). The reason says
+why this one case is right, not that the rule is inconvenient. Two things hold for every marker,
+and `rules:check:allow-markers` checks both (`docs/CI-AND-QUALITY-GATES.md` *Allow markers*):
+
+- **A marker sits only where its rule runs.** A marker in a file the rule does not cover excuses
+  nothing and reads as if it did, and nothing can tell the next one from it. Rules that guard
+  production cost (`no-query-in-loop`, `no-positional-pick`, `no-list-lookup`) are off in test
+  code, so a test takes none of their markers. A rule declares its word as `meta.allowMarker`, and
+  a check script exports `ALLOW_MARKER` and `readsMarkersIn`; the check reads them there, never
+  from a copied list.
+- **A marker that waits on other work names it:** `<reason> (waits on #<n>)`, one open ticket,
+  last. A lasting reason (a fixed bound, a deliberate fan-out) names none. A daily run fails once
+  the ticket closes, so the fix that closes it also deletes the marker, the same exception
+  `rules/testing-rules.md` §1C keeps for a known flaky test.
+
 ---
 
 ## 4. Do Not Preserve Bad Patterns

@@ -131,6 +131,8 @@ function isDisplayedCount(lengthNode) {
 
 export default {
   meta: {
+    // The comment word that excuses a finding; scripts/check-allow-markers.mjs reads it here.
+    allowMarker: MARKER,
     type: 'problem',
     docs: {
       description: 'No one-row lookup, count or id/status filter on a list query in the browser (react-ui-rules.md §4).',

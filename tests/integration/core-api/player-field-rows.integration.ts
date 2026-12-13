@@ -60,17 +60,12 @@ async function eventWithRosters(sportLeagueId: string, positions: { qb: string; 
   const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sportLeagueId, championshipYear: 2027 })), name: `Divisional ${randomUUID().slice(0, 8)}`, status: SportEventStatus.DRAFT, slots: [{ startsAt: SEEN }] });
   const teamRows: Array<{ teamId: string; seasonTeamId: string; rowId: string; playerIds: string[] }> = [];
   for (let team = 0; team < teams; team += 1) {
-    // poolmaster-allow-query-in-loop: fixture teams
     const teamParticipant = await prisma.participant.create({ data: { sportLeagueId, name: `Team ${String(team + 1)}`, participantType: ParticipantType.TEAM } });
-    // poolmaster-allow-query-in-loop: fixture teams
     const row = await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: teamParticipant.id } });
-    // poolmaster-allow-query-in-loop: fixture teams
     const seasonTeamId = await seasonTeamIdOf(prisma, { sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId, participantId: teamParticipant.id });
     const playerIds: string[] = [];
     for (let player = 0; player < players; player += 1) {
-      // poolmaster-allow-query-in-loop: fixture players
       const playerParticipant = await prisma.participant.create({ data: { sportLeagueId, name: `Player ${String(team + 1)}-${String(player + 1)}`, participantType: ParticipantType.INDIVIDUAL } });
-      // poolmaster-allow-query-in-loop: fixture players
       await prisma.sportLeagueSeasonParticipantTeam.create({
         data: {
           sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId, participantId: playerParticipant.id, seasonTeamId,

@@ -100,11 +100,8 @@ describe('Reference data: every synced team league has a source for its Season t
       if (!isBalldontlieLeagueCode(code)) continue;
       if (mapping.slotMappings.length > 0) continue;
       const league = { code, sport: mapping.providerLeague.sport.sport, name: mapping.providerLeague.name };
-      // poolmaster-allow-query-in-loop: one probe of the adapter per seeded league, no database read
       if (await readsRegularSeasonGames(league)) continue;
-      // poolmaster-allow-query-in-loop: one probe of the adapter per seeded league, no database read
       const postseasonOnly = await slateRequests(league, [ProviderSeasonType.POSTSEASON]);
-      // poolmaster-allow-query-in-loop: one probe of the adapter per seeded league, no database read
       if (postseasonOnly.length > 0 && JSON.stringify(postseasonOnly) === JSON.stringify(await slateRequests(league, [ProviderSeasonType.REGULAR_SEASON, ProviderSeasonType.POSTSEASON]))) continue;
       unsourced.push(`${mapping.sportLeague.name} (${code})`);
     }

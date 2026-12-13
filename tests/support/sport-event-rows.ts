@@ -40,7 +40,6 @@ export async function createRoundRows(
 ): Promise<void> {
   const slots = await prisma.sportEventSlot.findMany({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
   if (slots.length > 1) throw new Error(`Sport event ${event.id} has ${String(slots.length)} slots; createRoundRows places rounds in one.`);
-  // poolmaster-allow-position: the event's one slot
   const seasonSlotId = slots.length === 1 ? slots[0].sportLeagueSeasonCompetitionSlotId : await linkTestSlot(prisma, event, false);
   await rounds.createMany(schedule.map((round) => ({ sportEventId: event.id, seasonSlotId, ...round })));
 }

@@ -143,7 +143,6 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
   it('a slot the sync keeps, completing, writes one rating of its league\'s players with the move; a test slot completing writes none', async () => {
     const ratingJobs = (sportLeagueId: string) => getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.RATE_LEAGUE_PLAYERS, sportLeagueId } });
     for (const isTestData of [false, true]) {
-      // poolmaster-allow-query-in-loop: one fixture week per kind of slot
       const { event, matchIds, seasonSlotId } = await week(1);
       await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { isTestData, label: isTestData ? uniqueTestSlotLabel() : null } });
       await decideMatches(getAppPrisma(), matchIds);

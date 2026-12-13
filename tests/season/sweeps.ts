@@ -93,7 +93,6 @@ export async function runChampionshipYearCheck(at: Date): Promise<void> {
     const check = new ChampionshipYearCheck({ years, jobs, findings, logger, now: () => at });
     const queued = await prisma.backgroundJob.findMany({ where: { type: 'CHECK_CHAMPIONSHIP_YEAR', status: 'QUEUED' }, select: { payload: true } });
     for (const { payload } of queued) {
-      // poolmaster-allow-query-in-loop: the season's one or two due years, each checked as its job would at `at`
       // As the app's runner runs every job's handler: under the system's start, so the year ends it queues are system-started.
       await runWithJobStart(SYSTEM_START, () => check.checkJobYear(CheckChampionshipYearJobPayloadSchema.parse(payload)));
     }
