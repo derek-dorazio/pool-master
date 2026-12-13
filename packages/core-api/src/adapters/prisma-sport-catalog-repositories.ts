@@ -1361,7 +1361,7 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
       }]));
     await forgettingFieldRows(() => this.prisma.$transaction(async (tx) => {
       const groups = [...idsByPatch.values()];
-      // poolmaster-allow-query-in-loop: one updateMany per distinct patch; rows given the same values share one
+      // poolmaster-allow-query-in-loop: one updateMany per distinct patch; rows given the same values share one (waits on #2836)
       const results = await Promise.all(groups.map(({ data, ids }) => tx.sportEventParticipant.updateMany({ where: { id: { in: ids } }, data })));
       // An update of a missing row fails, as one update per row would, so none of the save stands.
       if (results.some((result, index) => result.count !== new Set(groups[index].ids).size)) {

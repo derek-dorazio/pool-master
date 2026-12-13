@@ -394,16 +394,12 @@ describe('settling a finished slot — query scaling (18.A)', () => {
       createSettlementParticipant({ sportId: sport.id, sportEventId: event.id, name: `Scaling Golfer ${index} ${suffix}`, scoreToPar, strokes: 288 + scoreToPar })));
     const contestIds: string[] = [];
     for (let number = 1; number <= contests; number++) {
-      // poolmaster-allow-query-in-loop: fixture contests
       const contest = await createSettlementContest({ leagueId: league.id, sportEventId: event.id, name: `Scaling ${suffix} ${number}` });
       for (let entryNumber = 1; entryNumber <= entries; entryNumber++) {
-        // poolmaster-allow-query-in-loop: fixture entries, each on its own team
         const squad = await prisma.squad.create({ data: { leagueId: league.id, createdBy: owner.user.id, name: `Scaling ${suffix} ${number}.${entryNumber}` } });
-        // poolmaster-allow-query-in-loop: fixture entries
         const entry = await prisma.contestEntry.create({
           data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: `Entry ${entryNumber}`, slots: await entrySlotsCreate(prisma, contest.id, { status: 'SUBMITTED', submittedAt: new Date() }) },
         });
-        // poolmaster-allow-query-in-loop: fixture entries
         await prisma.contestEntryPick.createMany({ data: golfers.map((golfer) => ({ entryId: entry.id, sportEventParticipantId: golfer.id })) });
       }
       contestIds.push(contest.id);

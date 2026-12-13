@@ -347,7 +347,6 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     const weeks = await Promise.all([1, 2].map(() => seedFootballWeek({ games: 1, startDate: slotStart, status: SportEventStatus.IN_PROGRESS })));
     const contests = [];
     for (const week of weeks) {
-      // poolmaster-allow-query-in-loop: two events' fixtures
       const { sportLeagueSeasonCompetitionSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: week.event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
       contests.push({ slotId: sportLeagueSeasonCompetitionSlotId, contest: await contestOn(league.id, [week.event.id], ContestStatus.OPEN) });
     }

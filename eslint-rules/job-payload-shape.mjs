@@ -49,6 +49,8 @@ function isZodCall(call, name) {
 /** @type {import('eslint').Rule.RuleModule} */
 export default {
   meta: {
+    // The comment word that excuses a finding; scripts/check-allow-markers.mjs reads it here.
+    allowMarker: MARKER,
     type: 'problem',
     docs: {
       description: 'A job payload holds ids, the moment of the change and who asked: no optional field, flag or list of anything but ids (#3014).',

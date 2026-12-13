@@ -51,6 +51,8 @@ function namesDedupeKey(options) {
 /** @type {import('eslint').Rule.RuleModule} */
 export default {
   meta: {
+    // The comment word that excuses a finding; scripts/check-allow-markers.mjs reads it here.
+    allowMarker: MARKER,
     type: 'problem',
     docs: {
       description: 'Every background job request names a dedupe key, or says why a duplicate is harmless (#3015).',

@@ -212,30 +212,25 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
 
     for (const from of Object.values(SportEventStatus)) {
       for (const to of Object.values(SportEventStatus).filter((each) => isDeclaredSportEventTransition(from, each))) {
-        // poolmaster-allow-query-in-loop: a unit test over the model's declared transitions, no database
         for (const type of typesOf((await events.collect(statusChanged(from, to))).jobs)) expect(declared).toContain(type);
       }
     }
     for (const status of Object.values(SportEventStatus)) {
-      // poolmaster-allow-query-in-loop: a unit test over every status, no database
       for (const type of typesOf((await events.collect(rescheduled(status))).jobs)) expect(declaredRescheduled).toContain(type);
     }
     for (const event of [resultsChanged, gameDecided]) {
       const declaredFor = new Set(DOMAIN_EVENT_HANDLERS[event.type].flatMap((handler) => handler.queues));
-      // poolmaster-allow-query-in-loop: a unit test over the results-side events, no database
       for (const type of typesOf((await events.collect(event)).jobs)) expect(declaredFor).toContain(type);
     }
     const declaredWeek = new Set(DOMAIN_EVENT_HANDLERS.CONTEST_ENTRY_SLOT_STATUS_CHANGED.flatMap((handler) => handler.queues));
     for (const from of Object.values(ContestEntryStatus)) {
       for (const to of Object.values(ContestEntryStatus)) {
-        // poolmaster-allow-query-in-loop: a unit test over every pair of statuses, no database
         for (const type of typesOf((await events.collect(weekStatusChanged(from, to))).jobs)) expect(declaredWeek).toContain(type);
       }
     }
     const declaredContest = new Set(DOMAIN_EVENT_HANDLERS.CONTEST_STATUS_CHANGED.flatMap((handler) => handler.queues));
     for (const from of Object.values(ContestStatus)) {
       for (const to of Object.values(ContestStatus)) {
-        // poolmaster-allow-query-in-loop: a unit test over every pair of contest statuses, no database
         const jobs = (await events.collect(contestChanged([from], to, { startsAt: START }))).jobs;
         for (const type of typesOf(jobs)) expect(declaredContest).toContain(type);
       }

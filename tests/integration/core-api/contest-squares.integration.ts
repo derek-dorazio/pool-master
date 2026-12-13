@@ -75,7 +75,6 @@ describe('the slots squares are played on', () => {
     const week = await prisma.sportLeagueCompetitionSlot.findFirstOrThrow({ where: { slotKind: 'WEEK', seriesFormat: 'SINGLE_GAME' }, select: { id: true } });
 
     for (const { id } of [series, week]) {
-      // poolmaster-allow-query-in-loop: one refused write per slot shape
       await expect(prisma.sportLeagueCompetitionSlot.update({ where: { id }, data: { squaresEligible: true } }))
         .rejects.toThrow(/sport_league_competition_slots_squares_single_game_check/);
     }

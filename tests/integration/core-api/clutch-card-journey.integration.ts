@@ -141,12 +141,10 @@ async function clutchPlayoff({ offered = true, coverageMode = TemplateCoverageMo
   const semifinalRound = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });
   const games: { gameId: string; teams: [string, string] }[] = [];
   for (let pair = 0; pair < TEAMS / 2; pair += 1) {
-    // poolmaster-allow-query-in-loop: fixture matches
     const match = await createMatchRow(prisma, {
       sportEventId: event.id, sportEventRoundId: semifinalRound.id, sportEventSlotId: semifinalSlotId, matchNumber: pair + 1,
       teams: [teamRowOf(pair * 2), teamRowOf(pair * 2 + 1)], isNeutralSite: false, scheduledDate: kickoff, result: { scores: [24, 17], winnerSideNumber: 1 },
     });
-    // poolmaster-allow-query-in-loop: fixture matches
     const game = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id }, select: { id: true } });
     games.push({ gameId: game.id, teams: [expectDefined(teams[pair * 2]).id, expectDefined(teams[pair * 2 + 1]).id] });
   }
@@ -227,7 +225,6 @@ async function openedCard(playoff: Playoff, startingSlotId = playoff.semifinalSe
     /** Picks each player, one request a pick as the pick room sends them, and submits the entry. */
     async pickAndSubmit(lineup: readonly PlayerRef[]) {
       for (const player of lineup) {
-        // poolmaster-allow-query-in-loop: one pick a request, as the pick room sends them
         const picked = await pick(player.rowId);
         expect([player.name, picked.statusCode, picked.statusCode === 200 ? '' : picked.body]).toEqual([player.name, 200, '']);
       }
@@ -239,7 +236,6 @@ async function openedCard(playoff: Playoff, startingSlotId = playoff.semifinalSe
     /** The root admin enters each Game's box score, then the app's jobs run. */
     async enterBoxScores(boxScores: readonly [string, ReturnType<typeof catches>[]][]) {
       for (const [gameId, lines] of boxScores) {
-        // poolmaster-allow-query-in-loop: one box score a Game, as the root admin enters them
         const written = await app.inject({ method: 'PUT', url: `/api/v1/events/${playoff.event.id}/games/${gameId}/box-score`, headers: rootAdmin.headers, payload: { lines } });
         expect([written.statusCode, written.statusCode === 200 ? '' : written.body]).toEqual([200, '']);
       }
@@ -285,7 +281,6 @@ async function memberEntry(card: Awaited<ReturnType<typeof openedCard>>, lineup:
   expect([entered.statusCode, entered.body]).toEqual([201, expect.any(String)]);
   const entryId = entered.json<ContestEntryResponse>().entry.id;
   for (const player of lineup) {
-    // poolmaster-allow-query-in-loop: one pick a request, as the pick room sends them
     const picked = await app.inject({ method: 'PUT', url: `/api/v1/selections/${card.contestId}/entries/${entryId}/picks/${player.rowId}`, headers: withoutJsonBodyHeaders(member.headers) });
     expect([player.name, picked.statusCode, picked.statusCode === 200 ? '' : picked.body]).toEqual([player.name, 200, '']);
   }

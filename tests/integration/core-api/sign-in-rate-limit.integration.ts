@@ -71,7 +71,6 @@ describe('sign-in and sign-up rate limits', () => {
     const identifier = `nobody-${randomUUID().slice(0, 8)}`;
     const statuses: number[] = [];
     for (let attempt = 1; attempt <= SIGN_INS_PER_IDENTIFIER; attempt += 1) {
-      // poolmaster-allow-query-in-loop: one sign-in try per address, in order
       statuses.push((await signIn(`198.51.100.${attempt}`, identifier)).statusCode);
     }
     const over = await signIn('198.51.100.99', identifier.toUpperCase());
@@ -85,7 +84,6 @@ describe('sign-in and sign-up rate limits', () => {
   it('refuses the try after the limit from one address with 429 SIGN_IN_RATE_LIMITED, whatever username it names, and still answers another address', async () => {
     const statuses: number[] = [];
     for (let attempt = 1; attempt <= SIGN_INS_PER_ADDRESS; attempt += 1) {
-      // poolmaster-allow-query-in-loop: one sign-in try per username, in order
       statuses.push((await signIn('203.0.113.50', `nobody-${randomUUID().slice(0, 8)}`)).statusCode);
     }
     const over = await signIn('203.0.113.50', `nobody-${randomUUID().slice(0, 8)}`);
@@ -99,7 +97,6 @@ describe('sign-in and sign-up rate limits', () => {
   it('refuses the sign-up after the limit from one address with 429 SIGN_UP_RATE_LIMITED, creating no account, and also counts a co-owner invitation sign-up', async () => {
     const created: number[] = [];
     for (let attempt = 1; attempt <= SIGN_UPS_PER_ADDRESS; attempt += 1) {
-      // poolmaster-allow-query-in-loop: one sign-up per try, in order
       created.push((await signUp('192.0.2.10')).statusCode);
     }
     const over = await signUp('192.0.2.10');

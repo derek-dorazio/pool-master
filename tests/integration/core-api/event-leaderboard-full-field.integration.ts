@@ -56,9 +56,7 @@ describe('the event leaderboard read at full size', () => {
   it('reads a 150-golfer, four-round tournament\'s field, every golfer\'s standing and four rounds shown, in the same exact statements as a two-golfer one', async () => {
     const runs = [];
     for (const golfers of [SMALL_FIELD, FULL_FIELD]) {
-      // poolmaster-allow-query-in-loop: one fixture tournament per field size, read once each
       const { event, viewer } = await scoredTournament(golfers);
-      // poolmaster-allow-query-in-loop: one read per field size, the read being measured
       const { result, statements } = await recordStatements(() => get(`/api/v1/events/${event.id}/participants`, viewer));
       const { participants } = okBody(result, SportEventParticipantListResponseSchema);
       expect(participants).toHaveLength(golfers);

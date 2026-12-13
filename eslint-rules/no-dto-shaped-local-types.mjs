@@ -22,6 +22,8 @@ import { relative, resolve, sep } from 'node:path';
 
 import { allowMarkers } from './allow-markers.mjs';
 
+const MARKER = 'poolmaster-allow-dto-shape';
+
 const GENERATED_TYPES_PATH = 'packages/shared/generated/hey-api/types.gen.ts';
 const BLOCK = /^export type (\w+) = \{\n([\s\S]*?)^\};/gm;
 const TOP_FIELD = /^ {4}['"]?([A-Za-z_$][\w$]*)['"]?\??:/;
@@ -67,6 +69,8 @@ function fieldNames(members) {
 
 export default {
   meta: {
+    // The comment word that excuses a finding; scripts/check-allow-markers.mjs reads it here.
+    allowMarker: MARKER,
     type: 'problem',
     docs: {
       description: 'No local interface or object type in the web app that copies a generated hey-api type: use the DTO, Pick<> or a field the API adds.',
@@ -90,7 +94,7 @@ export default {
     const file = relative(context.cwd, context.filename).split(sep).join('/');
     const allowed = baseline[file] ?? 0;
     const shapes = generatedShapes(context.cwd);
-    const allow = allowMarkers(context, 'poolmaster-allow-dto-shape');
+    const allow = allowMarkers(context, MARKER);
     const hits = [];
 
     function check(node, name, members) {

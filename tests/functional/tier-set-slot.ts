@@ -8,7 +8,6 @@ import type { Client } from '@poolmaster/shared/generated/hey-api/client';
  */
 export async function tierSetSlotPath(client: Client, eventId: string): Promise<{ eventId: string; seasonSlotId: string }> {
   const { data } = await getEvent({ client, path: { eventId } });
-  // poolmaster-allow-list-lookup: the event's own sets, one of which is its tier-set slot
   const set = data?.event.tierSets.find((each) => each.isTierSetSlot);
   if (set === undefined) throw new Error(`Event ${eventId} lists no tier-set slot.`);
   return { eventId, seasonSlotId: set.seasonSlotId };

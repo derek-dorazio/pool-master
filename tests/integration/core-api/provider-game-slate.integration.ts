@@ -71,11 +71,8 @@ async function syncedWeek() {
   });
   const field = { Bears: '', Lions: '', Packers: '', Vikings: '' };
   for (const name of ['Bears', 'Lions', 'Packers', 'Vikings'] as const) {
-    // poolmaster-allow-query-in-loop: a test fixture's teams
     const team = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `${name} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
-    // poolmaster-allow-query-in-loop: a test fixture's teams
     await prisma.participantProviderMapping.create({ data: { participantId: team.id, sportLeagueId: team.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: `${externalId}-${name}` } });
-    // poolmaster-allow-query-in-loop: a test fixture's teams
     const row = await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: team.id } });
     field[name] = row.id;
   }
@@ -152,17 +149,12 @@ async function seatedPlayoff(seated: ReadonlySet<number> = new Set([1, 2, 3, 4])
     const row = new Map<number, string>();
     const participantOf = new Map<number, string>();
     for (const seed of Array.from({ length: seatCount }, (_, index) => index + 1)) {
-      // poolmaster-allow-query-in-loop: a test fixture's seats
       const definitionSeat = await prisma.sportLeagueCompetitionSlotBracketSeat.create({
         data: { sportLeagueCompetitionId: competitionId, sportLeagueCompetitionSlotId: semifinal.sportLeagueCompetitionSlotId, seedGroupId: group.id, seed, matchNumber: Math.ceil(seed / 2), startingSideNumber: 2 - (seed % 2) },
       });
-      // poolmaster-allow-query-in-loop: a test fixture's teams
       const participant = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `Seed ${String(seed)} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
-      // poolmaster-allow-query-in-loop: a test fixture's teams
       await prisma.participantProviderMapping.create({ data: { participantId: participant.id, sportLeagueId: participant.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: team(seed) } });
-      // poolmaster-allow-query-in-loop: a test fixture's teams
       const seasonTeam = await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId: sportLeague.id, sportLeagueSeasonId, participantId: participant.id, conferenceId: conference.id } });
-      // poolmaster-allow-query-in-loop: a test fixture's seats
       await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.create({
         data: {
           sportLeagueId: sportLeague.id, sportLeagueCompetitionId: competitionId, sportLeagueCompetitionSlotId: semifinal.sportLeagueCompetitionSlotId, sportLeagueSeasonCompetitionSlotId: semifinal.id, sportLeagueSeasonId,
@@ -172,7 +164,6 @@ async function seatedPlayoff(seated: ReadonlySet<number> = new Set([1, 2, 3, 4])
         },
       });
       participantOf.set(seed, participant.id);
-      // poolmaster-allow-query-in-loop: a test fixture's teams
       row.set(seed, (await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id, ...(seated.has(seed) && { seedNumber: seed }) } })).id);
     }
   return { event, externalId, semifinal, team, row, participantOf };
@@ -465,11 +456,8 @@ describe('Provider game slate (#1728)', () => {
     const team = (seed: number) => `${externalId}-seed-${seed}`;
     const row = new Map<number, string>();
     for (const seed of [1, 2, 3, 4, 5, 6, 7]) {
-      // poolmaster-allow-query-in-loop: seven test fixture teams
       const participant = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `Seed ${seed} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
-      // poolmaster-allow-query-in-loop: seven test fixture teams
       await prisma.participantProviderMapping.create({ data: { participantId: participant.id, sportLeagueId: participant.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: team(seed) } });
-      // poolmaster-allow-query-in-loop: seven test fixture teams
       row.set(seed, (await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id, seedNumber: seed } })).id);
     }
     const seedRow = (seed: number) => row.get(seed) ?? null;
@@ -502,7 +490,6 @@ describe('Provider game slate (#1728)', () => {
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
     for (const [matchNumber, winnerSide] of [[1, 'HOME'], [2, 'AWAY'], [3, 'HOME']] as const) {
       const winner = sideNumberOfMatchSide(winnerSide);
-      // poolmaster-allow-query-in-loop: test fixture results
       await testMatchResults(prisma).recordResult(event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) });
     }
     const divisionalKickoff = new Date(KICKOFF.getTime() + WEEK);
@@ -551,7 +538,6 @@ describe('Provider game slate (#1728)', () => {
     const competitionId = seasonSlotOf.get(eventSlotIds[0])?.definition.sportLeagueCompetitionId ?? '';
     const groupOf = new Map<string, string>();
     for (const [index, code] of ['AFC', 'NFC'].entries()) {
-      // poolmaster-allow-query-in-loop: two test fixture seed groups
       const group = await prisma.sportLeagueCompetitionSeedGroup.create({ data: { sportLeagueId: sportLeague.id, sportLeagueCompetitionId: competitionId, code, name: code, description: `The ${code}.`, orderIndex: index + 1, namedPerSeason: false } });
       groupOf.set(code, group.id);
     }
@@ -559,11 +545,8 @@ describe('Provider game slate (#1728)', () => {
     const team = (code: string, seed: number) => `${externalId}-${code}-${String(seed)}`;
     const row = new Map<string, string>();
     for (const [code, seed] of [['AFC', 1], ['AFC', 3], ['NFC', 1], ['NFC', 3]] as const) {
-      // poolmaster-allow-query-in-loop: four test fixture teams
       const participant = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `${code} ${String(seed)} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
-      // poolmaster-allow-query-in-loop: four test fixture teams
       await prisma.participantProviderMapping.create({ data: { participantId: participant.id, sportLeagueId: participant.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: team(code, seed) } });
-      // poolmaster-allow-query-in-loop: four test fixture teams
       row.set(team(code, seed), (await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id, seedNumber: seed } })).id);
     }
     const rowOf = (code: string, seed: number) => row.get(team(code, seed)) ?? null;
@@ -579,7 +562,6 @@ describe('Provider game slate (#1728)', () => {
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
     for (const [matchNumber, winnerSide] of [[1, 'AWAY'], [2, 'HOME']] as const) {
       const winner = sideNumberOfMatchSide(winnerSide);
-      // poolmaster-allow-query-in-loop: test fixture results
       await testMatchResults(prisma).recordResult(event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) });
     }
     const finalKickoff = new Date(KICKOFF.getTime() + 14 * 24 * HOUR);

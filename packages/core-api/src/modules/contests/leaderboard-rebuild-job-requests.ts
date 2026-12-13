@@ -60,7 +60,7 @@ export function rebuildLeaderboardsJobHandler(deps: {
     }
     const keys = await deps.snapshots.findKeysByContestsOrEvents([], [payload.id]);
     const contestIds = [...new Set(keys.map((key) => key.contestId))];
-    // poolmaster-allow-direct-job: an event's rebuild fans out one rebuild job per contest with boards on it (#2691)
+    // An event's rebuild fans out one rebuild job per contest with boards on it (#2691).
     const queued = await deps.jobs.enqueueAll(contestIds.map((contestId) => rebuildLeaderboardsJob(deps.jobs, LeaderboardRebuildSubject.CONTEST, contestId)));
     return { changedCount: queued };
   };

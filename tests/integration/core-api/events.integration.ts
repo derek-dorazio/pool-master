@@ -491,7 +491,6 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
     const template = { sportLeagueId: event.sportLeagueId, coverageMode: 'ONE_SLOT', name: 'Setup', description: 'Setup', sortOrder: 1 } as const;
     const templateIds: string[] = [];
     for (const [contestType, slot] of [['TIERED', roundOf64], ['BUDGET_PICK', roundOf32], ['BRACKET', playIn]] as const) {
-      // poolmaster-allow-query-in-loop: three templates, each with the slot it lists
       templateIds.push((await prisma.contestConfigTemplate.create({
         data: { scoringConfigurationId: await newScoringConfigurationId(prisma), rulesConfigurationId: await newRulesConfigurationId(prisma, testRules(contestType)), ...template, contestType, active: true, templateKey: `slot-tiers-${randomUUID()}`, slots: { create: { sportLeagueCompetitionSlotId: slot.seasonSlot.sportLeagueCompetitionSlotId } } },
         select: { id: true },
@@ -572,7 +571,6 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
       return id;
     };
     for (const [index, name] of names.entries()) {
-      // poolmaster-allow-query-in-loop: five teams, each with its field row
       const participant = await prisma.participant.create({ data: { sportLeagueId: participantLeagueId, participantType: 'TEAM', name: `Still In ${name}` } });
       rows.set(name, (await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id, ranking: index + 1 } })).id);
     }

@@ -171,7 +171,6 @@ export async function playGames(sportEventId: string, gameIds: readonly string[]
   const matches = new PrismaSportEventRoundMatchRepository(getAppPrisma());
   const games = (await matches.findBySportEvent(sportEventId)).filter((game) => gameIds.includes(game.id));
   for (const game of games) {
-    // poolmaster-allow-query-in-loop: a test week's two games
     await matches.applyResult({ result: singleGameResult(game, { winnerSideNumber: HOME_SIDE, scores: [17, 20], completedAt }), sideFills: [], standings: [] });
   }
 }
@@ -184,15 +183,12 @@ export async function seasonPlayed(completedAt = new Date()) {
   const season = await seedSeasonOfTwoWeeks();
   const service = predictionService();
   for (const week of [season.week1, season.week2]) {
-    // poolmaster-allow-query-in-loop: two weeks
     await service.saveGamePicks({ ...week.input, picks: homePicks(week.games), tiebreakerValue: 37 });
-    // poolmaster-allow-query-in-loop: two weeks
     await service.submitGamePicks(week.input);
   }
   // The clock passes both weeks' kickoffs before their games are played, so each week locks and its
   // contest goes live before it settles (#3078); a lock the clock has not reached never goes live.
   for (const slot of season.contest.coveredSlots) {
-    // poolmaster-allow-query-in-loop: two weeks
     await passSlotKickoffs(getPrisma(), season.event.id, slot.seasonSlotId);
   }
   await playGames(season.event.id, [...season.week1.games, ...season.week2.games].map((game) => game.id), completedAt);

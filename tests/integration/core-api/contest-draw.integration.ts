@@ -614,7 +614,6 @@ describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
       const rows = await prisma.contestSeasonSlot.findMany({ where: { contestId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
       await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { id: { in: rows.map((row) => row.sportLeagueSeasonCompetitionSlotId) } }, data: { ...data, isTestData: false } });
       // The slot locks five minutes before its posted start, as the lock-time job a moved start queues locks it.
-      // poolmaster-allow-query-in-loop: the contest's one slot
       for (const row of rows) await refreshSlotLockRows(prisma, row.sportLeagueSeasonCompetitionSlotId);
     };
     const earlyFeed = await seedDueDraw(60);

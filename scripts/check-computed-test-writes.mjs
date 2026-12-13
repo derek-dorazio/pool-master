@@ -32,8 +32,19 @@ import { parseSchema, SCHEMA_FILE } from './check-schema-docs.mjs';
 export const COMPUTED_BASELINE_FILE = 'scripts/computed-test-writes-baseline.json';
 export const SCANNED_ROOTS = ['tests', 'packages/core-api/scripts/seed-golf'];
 const WRITE_OPERATIONS = new Set(['create', 'createMany', 'createManyAndReturn', 'update', 'updateMany', 'upsert']);
-const MARKER = /\/\/\s*poolmaster-allow-computed-write:\s*\S/;
-const MARKER_WITHOUT_REASON = /\/\/\s*poolmaster-allow-computed-write\s*:?\s*$/;
+/** The comment word that excuses a finding; scripts/check-allow-markers.mjs reads it here. */
+export const ALLOW_MARKER = 'poolmaster-allow-computed-write';
+const MARKER = new RegExp(`//\\s*${ALLOW_MARKER}:\\s*\\S`);
+const MARKER_WITHOUT_REASON = new RegExp(`//\\s*${ALLOW_MARKER}\\s*:?\\s*$`);
+const SCANNED_EXTENSIONS = ['ts', 'tsx'];
+const SKIPPED_FOLDERS = /(^|\/)(node_modules|dist|generated|coverage|test-results)\//;
+
+/** Whether the check reads a file (a repository-relative path), so a marker there excuses something. */
+export function readsMarkersIn(path) {
+  return SCANNED_ROOTS.some((root) => path.startsWith(`${root}/`))
+    && SCANNED_EXTENSIONS.includes(path.split('.').at(-1) ?? '')
+    && !SKIPPED_FOLDERS.test(path);
+}
 
 const lowerFirst = (name) => name.charAt(0).toLowerCase() + name.slice(1);
 
@@ -142,7 +153,7 @@ export function findComputedWrites(text, fileName, models) {
 
 function main(argv) {
   const models = readComputedColumns(readFileSync(SCHEMA_FILE, 'utf8'));
-  const files = walkFiles(SCANNED_ROOTS, { extensions: ['ts', 'tsx'] });
+  const files = walkFiles(SCANNED_ROOTS, { extensions: SCANNED_EXTENSIONS });
   const counts = {};
   const unmarked = new Map();
   const unreasoned = [];

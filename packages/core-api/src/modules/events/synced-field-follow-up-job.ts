@@ -58,7 +58,7 @@ export type JobGameIsPortGame = Holds<SameGame<z.infer<typeof ProviderScheduledG
   games: Array<Omit<ProviderScheduledGameId, 'startsAt'> & { startsAt?: JobStart }>;
 }>>;
 
-// poolmaster-allow-job-payload-shape: the games field waits on the owner's decision on this job's write-up and #3005 (from #3014); the change that settles it removes this line
+// poolmaster-allow-job-payload-shape: the games field copies the feed's games until the field sync writes them in its own transaction and this job reads ids (waits on #3061)
 export const SyncEventGamesAndTiersJobPayloadSchema = z.object({
   sportEventId: z.string().min(1),
   /** The provider and its event id the field came from, which the games are matched by. */

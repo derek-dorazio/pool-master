@@ -94,12 +94,10 @@ async function footballYear(championshipYear = 2025, ends: { divisional?: Date; 
     const statuses = integrationSeasonCompetitionStatuses(getAppPrisma());
     const competitions = await prisma.sportLeagueSeasonCompetition.findMany({ where: { sportLeagueSeasonId }, select: { id: true } });
     for (const competition of competitions) {
-      // poolmaster-allow-query-in-loop: a Season's few competitions, each refreshed as its own job would
       await statuses.refreshCompetitions({ of: SeasonCompetitionRefreshOf.COMPETITION, sportLeagueId: sportLeague.id, seasonCompetitionId: competition.id });
     }
     const phases = await prisma.sportLeagueSeasonPhase.findMany({ where: { sportLeagueSeasonId }, select: { id: true } });
     for (const phase of phases) {
-      // poolmaster-allow-query-in-loop: a Season's few phases, each refreshed as its own job would
       await statuses.refreshPhase(phase.id);
     }
   };

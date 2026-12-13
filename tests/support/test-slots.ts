@@ -285,7 +285,6 @@ export async function oneEventSlotId(prisma: Parameters<typeof linkTestSlot>[0] 
     slots = await find();
   }
   if (slots.length !== 1) throw new Error(`Sport event ${sportEventId} has ${String(slots.length)} slots, not one.`);
-  // poolmaster-allow-position: the event's one slot
   return slots[0].id;
 }
 

@@ -21,6 +21,8 @@ import { relative, sep } from 'node:path';
 
 import { allowMarkers } from './allow-markers.mjs';
 
+const MARKER = 'poolmaster-allow-position';
+
 const DOMAIN_LISTS = new Set(['rounds', 'slots', 'phases', 'events', 'games', 'matches', 'sides', 'seasons', 'regions', 'fieldRows']);
 
 /** The name a list is read through: `rounds` in `rounds[0]` and in `league.rounds[0]`. */
@@ -42,6 +44,8 @@ function isLastIndex(node) {
 
 export default {
   meta: {
+    // The comment word that excuses a finding; scripts/check-allow-markers.mjs reads it here.
+    allowMarker: MARKER,
     type: 'problem',
     docs: { description: 'No domain item picked by array position: read the field the model gives it (slot kind, round or game number, phase).' },
     schema: [{
@@ -62,7 +66,7 @@ export default {
     const baseline = context.options[0]?.baseline ?? {};
     const file = relative(context.cwd, context.filename).split(sep).join('/');
     const allowed = baseline[file] ?? 0;
-    const allow = allowMarkers(context, 'poolmaster-allow-position');
+    const allow = allowMarkers(context, MARKER);
     const hits = [];
 
     // One marker excuses one pick: its reason speaks for that list only.

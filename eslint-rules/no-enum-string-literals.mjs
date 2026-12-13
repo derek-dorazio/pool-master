@@ -24,6 +24,8 @@ import { relative, sep } from 'node:path';
 import { sharedEnumValuesOnDisk } from '../scripts/check-web-shared-imports.mjs';
 import { allowMarkers } from './allow-markers.mjs';
 
+const MARKER = 'poolmaster-allow-enum-literal';
+
 const COMPARISON = new Set(['===', '!==', '==', '!=']);
 
 let cache = null;
@@ -54,6 +56,8 @@ function isJudgedPosition(node) {
 
 export default {
   meta: {
+    // The comment word that excuses a finding; scripts/check-allow-markers.mjs reads it here.
+    allowMarker: MARKER,
     type: 'problem',
     docs: {
       description: 'No shared enum value written as a string literal in a comparison, a case label or a literal type: name the enum member or use its type.',
@@ -77,7 +81,7 @@ export default {
     const file = relative(context.cwd, context.filename).split(sep).join('/');
     const allowed = baseline[file] ?? 0;
     const values = sharedEnumValues(context.cwd);
-    const allow = allowMarkers(context, 'poolmaster-allow-enum-literal');
+    const allow = allowMarkers(context, MARKER);
     const hits = [];
 
     return {

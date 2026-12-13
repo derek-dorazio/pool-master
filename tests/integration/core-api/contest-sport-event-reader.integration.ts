@@ -52,7 +52,6 @@ async function worldCupBeforeTheGroupStage() {
   })).sort(compareSlotDefinitions);
   const seasonSlotIds: string[] = [];
   for (const [index, definition] of definitions.entries()) {
-    // poolmaster-allow-query-in-loop: one Season slot per slot definition, dated in play order
     seasonSlotIds.push(await seasonSlotOfDefinition(prisma, edition, definition.id, {
       isTestData: true, label: uniqueTestSlotLabel(), dates: { startsAt: new Date(Date.UTC(2098, 5, 11 + index * 4, 16)), endsAt: null },
     }));

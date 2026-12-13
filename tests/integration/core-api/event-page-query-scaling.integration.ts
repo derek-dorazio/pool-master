@@ -69,7 +69,6 @@ async function seedPage(offers: number, displayOrder: number, first = 0) {
   const kinds = await nflOfferTemplates();
   const football = await prisma.sport.findUniqueOrThrow({ where: { sport: Sport.FOOTBALL } });
   const suffix = randomUUID().slice(0, 8);
-  // poolmaster-allow-position: the setups share one sport league, the NFL
   const { sportLeagueId } = kinds[0];
   const startDate = new Date(Date.now() + 30 * DAY);
   const edition = { sportLeagueId, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeagueId, startDate.getUTCFullYear()) };
@@ -94,7 +93,6 @@ async function seedPage(offers: number, displayOrder: number, first = 0) {
   });
   for (let sortOrder = 1; sortOrder <= offers; sortOrder += 1) {
     const { templateId } = kinds[(first + sortOrder - 1) % kinds.length];
-    // poolmaster-allow-query-in-loop: the page's offers, made one by one as an admin would
     await prisma.eventPageOffer.create({ data: { eventPageId: page.id, templateId, sortOrder, isPrimary: sortOrder === 1 } });
   }
   return page;

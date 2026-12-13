@@ -89,13 +89,13 @@ export class PrismaSportLeagueRosterRepository implements SportLeagueRosterRepos
           lastSeenAt: seenAt,
         })),
       }),
-      // poolmaster-allow-query-in-loop: the players one roster renames (per-row values, one transaction)
+      // poolmaster-allow-query-in-loop: the players one roster renames, each row its own value (waits on #2835)
       ...write.renamedPlayers.map((player) => this.prisma.participant.update({ where: { id: player.participantId }, data: { name: player.name } })),
       // A Season's first roster is every player's row at once: one statement, however many.
       this.prisma.sportLeagueSeasonParticipantTeam.createMany({
         data: write.newRows.map((row) => ({ sportLeagueId, sportLeagueSeasonId, ...row, lastSeenAt: seenAt })),
       }),
-      // poolmaster-allow-query-in-loop: the players one sync sees traded or moved to another position (few; per-row values, one transaction)
+      // poolmaster-allow-query-in-loop: the players one sync sees traded or moved to another position (few), each row its own value (waits on #2835)
       ...write.movedRows.map((row) => this.prisma.sportLeagueSeasonParticipantTeam.update({
         where: { sportLeagueSeasonId_participantId: { sportLeagueSeasonId, participantId: row.participantId } },
         data: { seasonTeamId: row.seasonTeamId, sportLeaguePositionId: row.sportLeaguePositionId },

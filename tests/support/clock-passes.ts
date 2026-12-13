@@ -36,7 +36,6 @@ export async function moveEventStart(prisma: PrismaClient, sportEventId: string,
   });
   const openEnded = slotDates.filter((dates) => dates.endsAt === null);
   for (const dates of openEnded) {
-    // poolmaster-allow-query-in-loop: the event's handful of slots
     await prisma.sportLeagueSeasonCompetitionSlot.update({
       where: { id: dates.seasonSlotId },
       // poolmaster-allow-computed-write: a start with its end still open; the sync's write dates both ends from its games' kickoffs, and tests read the open end

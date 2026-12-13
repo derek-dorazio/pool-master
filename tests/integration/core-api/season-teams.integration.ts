@@ -60,9 +60,7 @@ async function conferenceLeague(teams = 2, { codes = true } = {}) {
     if (codes) await prisma.sportLeagueConferenceProviderMapping.create({ data: { sportLeagueId: league.id, conferenceId: row.id, sportLeagueProviderMappingId: mappingId, providerCode: code } });
     const divisionIds: Record<string, string> = {};
     for (const [index, division] of divisions.entries()) {
-      // poolmaster-allow-query-in-loop: three fixture divisions
       const divisionRow = await prisma.sportLeagueConferenceDivision.create({ data: { sportLeagueId: league.id, conferenceId: row.id, code: division, name: `${code} ${division}`, description: `A test division of the ${code}.`, displayOrder: index + 1 } });
-      // poolmaster-allow-query-in-loop: three fixture divisions
       if (codes) await prisma.sportLeagueConferenceDivisionProviderMapping.create({ data: { sportLeagueId: league.id, conferenceId: row.id, divisionId: divisionRow.id, sportLeagueProviderMappingId: mappingId, providerCode: division } });
       divisionIds[division] = divisionRow.id;
     }
@@ -73,9 +71,7 @@ async function conferenceLeague(teams = 2, { codes = true } = {}) {
   const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
   const participantIds: string[] = [];
   for (let index = 0; index < teams; index += 1) {
-    // poolmaster-allow-query-in-loop: fixture teams
     const team = await prisma.participant.create({ data: { sportLeagueId: league.id, name: `Team ${String(index + 1)}`, participantType: ParticipantType.TEAM } });
-    // poolmaster-allow-query-in-loop: fixture teams
     await prisma.participantProviderMapping.create({ data: { participantId: team.id, sportLeagueId: league.id, participantType: ParticipantType.TEAM, providerId: provider.id, externalId: String(index + 1) } });
     participantIds.push(team.id);
   }
@@ -93,9 +89,7 @@ async function clubLeague(teams: number) {
   const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
   const participantIds: string[] = [];
   for (let index = 0; index < teams; index += 1) {
-    // poolmaster-allow-query-in-loop: fixture clubs
     const team = await prisma.participant.create({ data: { sportLeagueId: league.id, name: `Team ${String(index + 1)}`, participantType: ParticipantType.TEAM } });
-    // poolmaster-allow-query-in-loop: fixture clubs
     await prisma.participantProviderMapping.create({ data: { participantId: team.id, sportLeagueId: league.id, participantType: ParticipantType.TEAM, providerId: provider.id, externalId: String(index + 1) } });
     participantIds.push(team.id);
   }
@@ -407,9 +401,7 @@ describe('the recorded feed\'s teams lists give a Season row only to the teams i
     if (currentSeasonId === null) throw new Error('the test league has no current Season');
     const mappingId = await syncLeagueTo(prisma, league.id, code);
     for (const conference of seeded.sportLeague.conferences) {
-      // poolmaster-allow-query-in-loop: a seeded league's two conferences
       const row = await prisma.sportLeagueConference.create({ data: { sportLeagueId: league.id, code: conference.code, name: conference.name, description: conference.description, displayOrder: conference.displayOrder } });
-      // poolmaster-allow-query-in-loop: a seeded league's two conferences
       await prisma.sportLeagueConferenceProviderMapping.createMany({ data: conference.providerCodes.map(({ providerCode }) => ({ sportLeagueId: league.id, conferenceId: row.id, sportLeagueProviderMappingId: mappingId, providerCode })) });
     }
     return { sportLeagueId: league.id, seasonId: currentSeasonId, name: league.name };

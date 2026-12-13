@@ -301,7 +301,6 @@ describe('undoing an email change (#903 A5)', () => {
     const tryLink = () => getApp().inject({ method: 'POST', url: '/api/v1/auth/email-change/undo', remoteAddress: '198.51.100.91', payload: { token: `unknown-${randomUUID()}` } });
     const codes: string[] = [];
     for (let attempt = 0; attempt < 11; attempt += 1) {
-      // poolmaster-allow-query-in-loop: one link a try, as a caller sends them
       const response = await tryLink();
       codes.push(`${String(response.statusCode)} ${response.json<{ error: { code: string } }>().error.code}`);
     }

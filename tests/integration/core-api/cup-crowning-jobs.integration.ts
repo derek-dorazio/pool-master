@@ -53,9 +53,7 @@ async function finishedSlotWithCups(leagues: number) {
   const cupIds: string[] = [];
   for (let index = 0; index < leagues; index += 1) {
     const suffix = randomUUID().slice(0, 6).toUpperCase();
-    // poolmaster-allow-query-in-loop: a fixture's few office leagues, each with its cup
     const league = await prisma.league.create({ data: { cupName: 'Crown Cup', leagueCode: `CR${suffix}`, name: `Crown League ${suffix}` } });
-    // poolmaster-allow-query-in-loop: a fixture's few office leagues, each with its cup
     cupIds.push((await cups.ensure({ leagueId: league.id, championshipYear: YEAR, sportLeagueId: sportLeague.id, cupDefinitionId })).id);
   }
   return { sportLeagueId: sportLeague.id, seasonSlotId, cupIds };

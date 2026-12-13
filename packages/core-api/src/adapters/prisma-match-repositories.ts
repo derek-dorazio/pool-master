@@ -339,7 +339,7 @@ async function writeSideScores(db: Prisma.TransactionClient, games: readonly Gam
   if (games.length === 0) return;
   const results = await sideResultsOf(db, games.map(({ sportEventRoundMatchId, gameId, scores }) => ({ sportEventRoundMatchId, gameId, sideNumbers: scores.map((each) => each.sideNumber) })));
   const rows = games.flatMap(({ gameId, scores }) => scores.map((score) => ({ ...score, resultId: requireResult(results, gameId, score.sideNumber) })));
-  // poolmaster-allow-query-in-loop: each scored side result (per-row values, one transaction)
+  // poolmaster-allow-query-in-loop: each scored side result, each row its own value (waits on #2834)
   await Promise.all(rows.map(({ resultId, score, homeAway }) => db.sportEventRoundMatchGameSideResult.update({
     where: { id: resultId },
     data: { score, ...(homeAway !== undefined && { homeAway }) },
@@ -497,11 +497,11 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
         });
         await tx.sportEventRoundMatchGameProviderMapping.createMany({ data: mapped.map((each) => ({ ...each, ...mapping })) });
       }
-      // poolmaster-allow-query-in-loop: the Games one sync found moved (per-row values, one transaction)
+      // poolmaster-allow-query-in-loop: the Games one sync found moved, each row its own value (waits on #2834)
       for (const { id, movedToGameId } of moved) await tx.sportEventRoundMatchGame.update({ where: { id }, data: { movedToGameId } });
-      // poolmaster-allow-query-in-loop: the later Games one sync gave a new kickoff (per-row values, one transaction)
+      // poolmaster-allow-query-in-loop: the later Games one sync gave a new kickoff, each row its own value (waits on #2834)
       for (const { id, scheduledDate, scheduledDatePrecision } of rescheduled) await tx.sportEventRoundMatchGame.update({ where: { id }, data: { scheduledDate, scheduledDatePrecision } });
-      // poolmaster-allow-query-in-loop: the Games one sync scored (per-row values, one transaction)
+      // poolmaster-allow-query-in-loop: the Games one sync scored, each row its own value (waits on #2834)
       for (const { id, status, completedAt } of scores) await tx.sportEventRoundMatchGame.update({ where: { id }, data: { status, completedAt } });
       await writeSideScores(tx, scores.map(({ id, sportEventRoundMatchId, sides }) => ({ sportEventRoundMatchId, gameId: id, scores: sides })));
       // Each Game's periods, with its score (#2476).

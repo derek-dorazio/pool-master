@@ -165,7 +165,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
 
   async setCurrentSeasons(changes: ReadonlyArray<{ sportLeagueId: string; currentSeasonId: string | null }>): Promise<void> {
     if (changes.length === 0) return;
-    // poolmaster-allow-query-in-loop: one update per league whose current Season moved, each to its own value; a handful a day, at a Season's turn
+    // poolmaster-allow-query-in-loop: one update per league whose current Season moved, each to its own value; a handful a day, at a Season's turn (waits on #2836)
     await this.prisma.$transaction(changes.map((change) => this.prisma.sportLeague.update({
       where: { id: change.sportLeagueId },
       data: { currentSeasonId: change.currentSeasonId },
@@ -768,7 +768,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         })),
         skipDuplicates: true,
       })]),
-      // poolmaster-allow-query-in-loop: one update per slot whose games moved, each to its own dates; after a Season's first sync, only the slots whose games the provider rescheduled
+      // poolmaster-allow-query-in-loop: one update per slot whose games moved, each to its own dates; after a Season's first sync, only the slots whose games the provider rescheduled (waits on #2836)
       ...input.slotDates.map((change) => this.prisma.sportLeagueSeasonCompetitionSlot.update({
         where: { id: change.seasonSlotId },
         data: { startsAt: change.startsAt, endsAt: change.endsAt },

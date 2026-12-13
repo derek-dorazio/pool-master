@@ -85,16 +85,13 @@ async function golfContest({ tiebreaker = true, countsInCups = false }: { tiebre
   const lineups = [[golfer(0), golfer(3)], [golfer(2), golfer(1)], [golfer(0), golfer(3)]];
   const entries: { entry: { id: string }; squad: { id: string; name: string }; headers: Record<string, string> }[] = [];
   for (const [index, squad] of seeded.squads.entries()) {
-    // poolmaster-allow-query-in-loop: three fixture entries
     const entry = await prisma.contestEntry.create({
       data: {
         contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name,
         slots: await entrySlotsCreate(prisma, contest.id, { status: ContestEntryStatus.SUBMITTED, submittedAt: new Date() }),
       },
     });
-    // poolmaster-allow-query-in-loop: three fixture entries
     await prisma.contestEntryPick.createMany({ data: expectDefined(lineups[index]).map((sportEventParticipantId) => ({ entryId: entry.id, sportEventParticipantId })) });
-    // poolmaster-allow-query-in-loop: three fixture entries
     const member = await prisma.user.findUniqueOrThrow({ where: { id: squad.createdBy }, select: { id: true, email: true } });
     entries.push({ entry, squad, headers: authHeaders(member.id, member.email) });
   }
@@ -158,7 +155,6 @@ describe('a golf contest\'s tiebreaker through the API (#2682)', () => {
     const golf = await golfContest();
     // The winner finishes -10. Guesses: -10 (exact), -6 and -14 (each 4 away).
     for (const [index, value] of [-10, -6, -14].entries()) {
-      // poolmaster-allow-query-in-loop: one guess a member, as each sends it
       const saved = await golf.guess(index, value);
       expect([saved.statusCode, saved.statusCode === 200 ? '' : saved.body]).toEqual([200, '']);
     }
