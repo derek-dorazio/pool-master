@@ -67,12 +67,6 @@ export const TABLE_SCAN_ALLOWANCES: readonly TableScanAllowance[] = [
       + 'the real plan checks each of the league\'s contests through contest_sport_events_contest_id_sport_event_id_key, and costs far less, so Postgres keeps it (checked on 50k contests, #1302).',
   },
   {
-    table: 'contest_entries',
-    sqlIncludes: 'SET "last_standings_email_position" = placed.position',
-    reason: "A standings email records each placed entry's position by id. On the tests' near-empty table the plan hashes the ids against every entry; "
-      + 'the real plan looks up each id through contest_entries_pkey, so Postgres keeps it (checked on 200k entries, #1302).',
-  },
-  {
     table: 'sport_events',
     sqlIncludes: 'FROM "public"."sport_events" WHERE 1=1 GROUP BY "public"."sport_events"."sport_league_season_id"',
     reason: "The root admin's Sports page (#1847) counts every sport league's events, so it groups every event: one row per Season (#2004), a few thousand "
