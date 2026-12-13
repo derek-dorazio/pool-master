@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import type { FastifyInstance } from 'fastify';
+import { RouteAccess } from '../../../packages/core-api/src/plugins/route-access';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import {
   requireUserAccess,
@@ -24,6 +25,10 @@ async function buildApp(): Promise<FastifyInstance> {
   for (const access of Object.values(UserAccess)) {
     app.get(`/users/:userId/${access}`, { preHandler: requireUserAccess(access) }, async () => ({ reached: true }));
   }
+  // A route the guard lets through with no session, so the gate's own 401 answers.
+  app.get('/open/:userId', { config: { access: RouteAccess.PUBLIC }, preHandler: requireUserAccess(UserAccess.READ) }, async () => ({ reached: true }));
+  // A wiring mistake: the gate on a route whose path names no account.
+  app.get('/misrouted', { preHandler: requireUserAccess(UserAccess.READ) }, async () => ({ reached: true }));
   await app.ready();
   return app;
 }
@@ -61,8 +66,14 @@ describe('requireUserAccess', () => {
     expect(response.statusCode).toBe(status);
   });
 
-  it('refuses a caller with no session with 401 AUTH_SESSION_REQUIRED', async () => {
-    const response = await app.inject({ method: 'GET', url: `/users/${SELF_ID}/${UserAccess.READ}` });
+  it('fails a route that mounts the gate without a :userId with a 500, never reaching the handler', async () => {
+    const response = await app.inject({ method: 'GET', url: '/misrouted', headers: bearer(SELF_ID) });
+
+    expect(response.statusCode).toBe(500);
+  });
+
+  it.each([`/users/${SELF_ID}/${UserAccess.READ}`, `/open/${SELF_ID}`])('refuses a caller with no session at %s with 401 AUTH_SESSION_REQUIRED, the gate too when the guard lets one through', async (url) => {
+    const response = await app.inject({ method: 'GET', url });
 
     expect([response.statusCode, response.json()]).toMatchObject([401, { error: { code: 'AUTH_SESSION_REQUIRED' } }]);
   });
