@@ -38,7 +38,7 @@ import { MemberDirectoryService } from './member-directory-service';
 import {
   existingLeagueFromPath,
   leagueFromPath,
-  leagueOfCallerMembership,
+  leagueFromCodeInPath,
   requireCommissioner,
   requireMemberOfLeague,
   requireWritableLeague,
@@ -198,6 +198,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
+    preHandler: requireMemberOfLeague(membershipRepo, leagueFromCodeInPath((leagueCode) => leagueService.findByCode(leagueCode))),
     handler: league.getLeagueByCode,
   });
 
@@ -609,16 +610,17 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
       tags: ['Leagues'],
       summary: 'Leave a league as the current member',
       description:
-        'Allows the authenticated user to leave a league through their own membership rather than through a commissioner-managed removal flow. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league: leaving ends the member\'s team there, which an inactive league keeps as it is.',
+        'Allows the authenticated user to leave a league through their own membership rather than through a commissioner-managed removal flow. Active members only: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE for anyone else. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league: leaving ends the member\'s team there, which an inactive league keeps as it is.',
       operationId: 'leaveLeague',
       response: {
         200: schemaRef('SuccessResponse'),
         400: schemaRef('ErrorEnvelope'),
         401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireWritableLeague(leagueRepo, leagueOfCallerMembership(membershipRepo)),
+    preHandler: [requireMemberOfLeague(membershipRepo, leagueFromPath), writableLeague],
     handler: member.leaveLeague,
   });
 

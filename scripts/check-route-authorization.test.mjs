@@ -31,11 +31,6 @@ export function contestsByIdModule(fastify: FastifyInstance): void {
 }
 `;
 
-const entryOptOut = {
-  route: 'PATCH /api/v1/contests/:contestId/entries/:entryId',
-  reason: 'Needs the entry id: ContestService.updateEntry scopes the lookup to the caller\'s squad.',
-};
-
 function byIdRoutes(moduleText, exportName = 'contestsByIdModule', prefix = '/api/v1/contests') {
   return readModuleRoutes(moduleText, exportName).routes
     .filter((route) => hasPathParameter(route.path))
@@ -47,27 +42,19 @@ function byIdRoutes(moduleText, exportName = 'contestsByIdModule', prefix = '/ap
     }));
 }
 
-function messages(findings) {
-  return findings.map((finding) => finding.message);
-}
-
 describe('check-route-authorization (#193)', () => {
-  it('flags every by-id route with neither a hook nor an opt-out — the three #193 found on main', () => {
-    const findings = evaluateRoutes({ routes: byIdRoutes(contestsModuleOnMain), optOuts: [entryOptOut] });
+  it('flags every by-id route that declares no gate — the three #193 found on main, and the one that authorizes in its service', () => {
+    const findings = evaluateRoutes({ routes: byIdRoutes(contestsModuleOnMain) });
     assert.deepEqual(
       findings.map((finding) => finding.message.split(' authorizes nowhere')[0]),
       [
         '`GET /api/v1/contests/:contestId`',
+        '`PATCH /api/v1/contests/:contestId/entries/:entryId`',
         '`PUT /api/v1/contests/:contestId`',
         '`DELETE /api/v1/contests/:contestId`',
       ],
     );
     assert.equal(findings[0].location, 'routes.ts:4');
-  });
-
-  it('flags a route that authorizes in its service when nothing declares it', () => {
-    const findings = evaluateRoutes({ routes: byIdRoutes(contestsModuleOnMain), optOuts: [] });
-    assert.ok(messages(findings).some((message) => message.startsWith('`PATCH /api/v1/contests/:contestId/entries/:entryId`')));
   });
 
   it('stays clean on a route that declares a preHandler', () => {
@@ -77,25 +64,37 @@ describe('check-route-authorization (#193)', () => {
       }
     `);
     assert.equal(routes[0].gated, true);
-    assert.deepEqual(evaluateRoutes({ routes, optOuts: [] }), []);
+    assert.deepEqual(evaluateRoutes({ routes }), []);
   });
 
-  it('stays clean on a route with a reasoned opt-out entry', () => {
+  it('stays clean on a route that declares an access level the auth guard enforces (#2825)', () => {
     const routes = byIdRoutes(`
       export function contestsByIdModule(fastify) {
-        fastify.patch('/:contestId/entries/:entryId', { handler: h });
+        fastify.get('/:inviteCode', { config: { access: RouteAccess.PUBLIC }, handler: h });
+        fastify.get('/:contestId/bracket', { config: { access: RouteAccess.ANY_SIGNED_IN_USER }, handler: h });
+      }
+    `);
+    assert.deepEqual(routes.map((route) => route.gated), [true, true]);
+    assert.deepEqual(evaluateRoutes({ routes }), []);
+  });
+
+  it('does not count a config that declares no access level as a gate', () => {
+    const routes = byIdRoutes(`
+      export function contestsByIdModule(fastify) {
+        fastify.get('/:contestId', { config: { rateLimit: 5 }, handler: h });
       }
     `);
     assert.equal(routes[0].gated, false);
-    assert.deepEqual(evaluateRoutes({ routes, optOuts: [entryOptOut] }), []);
+    assert.equal(evaluateRoutes({ routes }).length, 1);
   });
 
-  it('is clean on the fixed contest module: hooks on the three, the entry route opted out', () => {
+  it('is clean on the fixed contest module: a hook on every route', () => {
     const fixed = contestsModuleOnMain
       .replace("handler: handlers.getContest", 'preHandler: requireContestLeagueMember, handler: handlers.getContest')
+      .replace("handler: handlers.updateEntry", 'preHandler: requireContestLeagueMember, handler: handlers.updateEntry')
       .replace("handler: handlers.updateContest", 'preHandler: requireContestCommissioner, handler: handlers.updateContest')
       .replace("handler: handlers.deleteContest", 'preHandler: requireContestCommissioner, handler: handlers.deleteContest');
-    assert.deepEqual(evaluateRoutes({ routes: byIdRoutes(fixed), optOuts: [entryOptOut] }), []);
+    assert.deepEqual(evaluateRoutes({ routes: byIdRoutes(fixed) }), []);
   });
 
   it('counts an onRequest hook, a shorthand property, a spread options object, a module-wide addHook and restrictToRootAdmin as gates', () => {
@@ -188,30 +187,6 @@ describe('check-route-authorization (#193)', () => {
     ]);
   });
 
-  it('fails an opt-out with no reason, a stale opt-out, a duplicate, and an opt-out on a route that declares a hook', () => {
-    const routes = byIdRoutes(`
-      export function contestsByIdModule(fastify) {
-        fastify.put('/:contestId', { preHandler: requireContestCommissioner, handler: h });
-        fastify.get('/:contestId', { handler: h });
-      }
-    `);
-    const findings = messages(evaluateRoutes({
-      routes,
-      optOuts: [
-        { route: 'GET /api/v1/contests/:contestId', reason: ' ' },
-        { route: 'PUT /api/v1/contests/:contestId', reason: 'Gated in the service.' },
-        { route: 'GET /api/v1/contests/:contestId/audit-log', reason: 'Deleted in #257.' },
-        { route: 'GET /api/v1/contests/:contestId', reason: 'Twice.' },
-      ],
-    }));
-    assert.deepEqual(findings, [
-      '`GET /api/v1/contests/:contestId` needs a one-line reason saying where the route authorizes.',
-      '`GET /api/v1/contests/:contestId` is listed twice.',
-      '`PUT /api/v1/contests/:contestId` declares a hook and is also on the opt-out list; remove the opt-out.',
-      '`GET /api/v1/contests/:contestId/audit-log` matches no route with a path parameter; remove it.',
-    ]);
-  });
-
   it('reads both by-id and nested mounts, and reports a non-literal prefix', () => {
     const { mounts, unreadable } = readMounts(`
       import { contestsModule, contestsByIdModule } from './modules/contests/routes';
@@ -249,10 +224,11 @@ describe('check-route-authorization (#193)', () => {
       `);
       const { routes, findings } = collectParameterizedRoutes(root);
       assert.deepEqual(findings, []);
-      const ungated = evaluateRoutes({ routes, optOuts: [entryOptOut] })
+      const ungated = evaluateRoutes({ routes })
         .map((finding) => finding.message.split(' authorizes nowhere')[0]);
       assert.deepEqual(ungated, [
         '`GET /api/v1/contests/:contestId`',
+        '`PATCH /api/v1/contests/:contestId/entries/:entryId`',
         '`PUT /api/v1/contests/:contestId`',
         '`DELETE /api/v1/contests/:contestId`',
         '`PATCH /api/v1/squads/:squadId`',
@@ -278,7 +254,7 @@ describe('check-route-authorization (#193)', () => {
       const { routes, findings } = collectParameterizedRoutes(nestedRoot);
       assert.deepEqual(findings, []);
       assert.equal(routes.length, 4);
-      const ungated = evaluateRoutes({ routes, optOuts: [] })
+      const ungated = evaluateRoutes({ routes })
         .map((finding) => finding.message.split(' authorizes nowhere')[0]);
       assert.deepEqual(ungated, [
         '`GET /api/v1/leagues/:id/squads`',

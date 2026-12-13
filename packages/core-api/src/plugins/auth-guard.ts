@@ -3,7 +3,7 @@
  *
  * Decodes the Bearer token from the Authorization header, verifies it,
  * and attaches user context to the request.
- * Public routes (auth module, health check) are skipped automatically.
+ * A route that declares public access on itself (`config: { access: RouteAccess.PUBLIC }`) is skipped.
  */
 
 import fp from 'fastify-plugin';
@@ -18,6 +18,7 @@ import {
   readCsrfCookie,
 } from '../core/session-cookies';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import { isPublicAccess, RouteAccess } from './route-access';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -57,97 +58,16 @@ export function requireAuthUser(request: FastifyRequest): AuthUser {
 }
 
 // ---------------------------------------------------------------------------
-// Public route prefixes (these skip JWT validation)
+// Public routes: each declares it on itself (`config.access`, #2825)
 // ---------------------------------------------------------------------------
 
-const PUBLIC_ROUTES = new Set([
-  'POST /api/v1/auth/register',
-  'POST /api/v1/auth/login',
-  'POST /api/v1/auth/refresh',
-  'POST /api/v1/auth/logout',
-  // #847 — password recovery is for someone who cannot sign in. The request answers the same
-  // whether or not an account matches, and the confirm's token is its whole authority.
-  'POST /api/v1/auth/password-reset/request',
-  'POST /api/v1/auth/password-reset/confirm',
-  // #903 A5 — putting back an old email address is for someone whose account was taken over;
-  // the token from the email to that address is its whole authority.
-  'POST /api/v1/auth/email-change/undo',
-  'POST /api/v1/client-logs',
-  // #844 — SES delivery events, posted by Amazon SNS. The SNS signature and this environment's
-  // topic are the whole authority; the route refuses anything else with 403.
-  'POST /api/v1/email/ses-events',
-  // #1498 — BALLDONTLIE webhook notifications. The delivery's HMAC signature under this
-  // environment's endpoint secret is the whole authority; the route refuses anything else with 403.
-  'POST /api/v1/provider-webhooks/balldontlie',
-  // #844 slice 5 — one-click unsubscribe from an email's link; its token is its whole authority
-  // and can only turn one category of email off for one user.
-  'POST /api/v1/email/unsubscribe',
-  // #217 — registering against a squad-owner invitation. Public by necessity: the caller has no
-  // account yet, which is the entire reason this route exists alongside
-  // `POST /api/v1/team-invitations/accept`, which requires a session. It is not an open
-  // registration hole — it needs a valid PENDING invite code, and it creates the account with the
-  // email the commissioner invited rather than one the caller supplies.
-  'POST /api/v1/team-invitations/register',
-  // #803 — the contest templates, read by the public How to Play page. They are platform-seeded
-  // product copy, identical for every viewer and tied to no league or user, so a visitor deciding
-  // whether to sign up may read what contests PoolMaster runs. Their update stays root-admin only.
-  'GET /api/v1/contest-config-templates',
-  // The sport league list, read by How to Play to name each sport's leagues (the NFL, the PGA
-  // TOUR). Platform reference data, identical for every viewer and tied to no league or user, as
-  // the templates are. Reading one sport league, and every write, still need a session.
-  'GET /api/v1/sport-leagues',
-  // #971 — what each league plan allows, read by the public Plans page. Built from the plan
-  // settings alone, identical for every viewer and tied to no league or user, so a visitor
-  // comparing plans before signing up may read it. A league's own plan still needs a session.
-  'GET /api/v1/plans',
-  // #1007 — the event pages, read by the public event pages and How to Play's Coming up row.
-  // Migration-seeded reference data with the next editions of public sport events, identical for
-  // every viewer and tied to no league or user.
-  'GET /api/v1/event-pages',
-]);
-
-const PUBLIC_ROUTE_PATTERNS = [
-  /^GET \/api\/v1\/invitations\/[^/?#]+$/,
-  // #217 — the team-owner invitation preview. Its own route description called it "the public
-  // team-owner invitation flow before or after authentication", but it was never actually
-  // exempted, so an invited stranger could not read it. Found while making the register route
-  // public; the league invitation preview one line above was already handled this way.
-  /^GET \/api\/v1\/team-invitations\/[^/?#]+$/,
-  // #1007 — one event page, by its sport, sport league and page URL segments (#2466), or by the
-  // sport and page address it had before: public for the same reason as the list.
-  /^GET \/api\/v1\/event-pages\/[^/?#]+\/[^/?#]+(\/[^/?#]+)?$/,
-];
-
-const PUBLIC_ROUTE_OPTIONAL_AUTH_PATTERNS = [
-  /^POST \/api\/v1\/client-logs\/?$/,
-];
-
 /**
- * `METHOD /path`, with a trailing slash normalised away (#212).
- *
- * Fastify's `prefixTrailingSlash: 'both'` default serves a route registered at a prefix root
- * under two spellings — `/api/v1/client-logs` and `/api/v1/client-logs/` — and the generated
- * OpenAPI spec documents the second, so the SDK calls it. Matching the literal spelling exempted
- * only one of them, which meant the **documented** path of a deliberately public route answered
- * 401 to the unauthenticated callers it exists for.
- *
- * Normalising here fixes the class rather than the instance. The `/version` checks below used to
- * spell both forms out by hand, which is the same bug caught once and patched narrowly.
+ * The access a route declares (`route-access.ts`). Read from the route the request matched, so a
+ * public route is public under every spelling Fastify serves it at (#212: `prefixTrailingSlash`),
+ * and a route that does not say so needs a session.
  */
-function routeSignature(method: string, url: string): string {
-  const path = url.split('?')[0] ?? url;
-  const normalized = path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path;
-  return `${method.toUpperCase()} ${normalized}`;
-}
-
-function isPublicRoute(method: string, url: string): boolean {
-  const signature = routeSignature(method, url);
-  const path = signature.slice(signature.indexOf(' ') + 1);
-  return path.startsWith('/health')
-    || path === '/version'
-    || path === '/api/v1/version'
-    || PUBLIC_ROUTES.has(signature)
-    || PUBLIC_ROUTE_PATTERNS.some((pattern) => pattern.test(signature));
+function declaredAccess(config: { access?: RouteAccess } | undefined): RouteAccess | undefined {
+  return config?.access;
 }
 
 // ---------------------------------------------------------------------------
@@ -200,19 +120,18 @@ export function verifyAccessToken(accessToken: string, jwtSecret: string): AuthU
 // ---------------------------------------------------------------------------
 
 /**
- * The API documents which routes need a session (#2818), from the public set above, so the spec
- * says it rather than every route's schema: a public route's operation needs no security (`[]`), or
- * takes a session optionally (`[{}, BearerAuth]`); every other route keeps the spec's global
+ * The API documents which routes need a session (#2818), from each route's declared access, so the
+ * spec says it rather than every route's schema: a public route's operation needs no security (`[]`),
+ * or takes a session optionally (`[{}, BearerAuth]`); every other route keeps the spec's global
  * BearerAuth and documents the 401 it answers without one, unless it has no response map to
  * document it in.
  */
 function documentSession(routeOptions: RouteOptions): void {
   const { schema } = routeOptions;
-  const methods = Array.isArray(routeOptions.method) ? routeOptions.method : [routeOptions.method];
-  const signatures = methods.map((method) => routeSignature(method, routeOptions.url));
+  const access = declaredAccess(routeOptions.config);
   // A new schema object, never a write into one: modules share response maps between routes.
-  if (methods.every((method) => isPublicRoute(method, routeOptions.url))) {
-    const optional = signatures.every((signature) => PUBLIC_ROUTE_OPTIONAL_AUTH_PATTERNS.some((pattern) => pattern.test(signature)));
+  if (isPublicAccess(access)) {
+    const optional = access === RouteAccess.PUBLIC_OPTIONAL_SESSION;
     routeOptions.schema = { ...schema, security: optional ? [{}, { BearerAuth: [] }] : [] };
     return;
   }
@@ -243,10 +162,9 @@ function authGuardPlugin(fastify: FastifyInstance): void {
   }
 
   fastify.addHook('preHandler', async (request: FastifyRequest, reply: FastifyReply) => {
-    const signature = routeSignature(request.method, request.url);
-
-    if (isPublicRoute(request.method, request.url)) {
-      if (PUBLIC_ROUTE_OPTIONAL_AUTH_PATTERNS.some((pattern) => pattern.test(signature))) {
+    const access = declaredAccess(request.routeOptions.config);
+    if (isPublicAccess(access)) {
+      if (access === RouteAccess.PUBLIC_OPTIONAL_SESSION) {
         tryAttachOptionalAuthUser(request);
       }
       return;

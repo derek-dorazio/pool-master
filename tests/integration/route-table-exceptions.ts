@@ -70,12 +70,6 @@ export const ROUTE_TABLE_EXCEPTIONS: readonly RouteTableException[] = [
   { operationId: 'grantContestExpansion', check: 'inactiveWriteAsRootAdmin', reason: ROOT_ADMIN_BILLING },
   { operationId: 'extendLeaguePlanRenewal', check: 'inactiveWriteAsRootAdmin', reason: ROOT_ADMIN_BILLING },
   {
-    operationId: 'leaveLeague',
-    check: 'inactiveWriteAsRootAdmin',
-    reason: 'Leaving acts on the caller\'s own membership: a root admin who is not a member has none to leave, which is refused first.',
-    expect: { status: 404, code: 'LEAGUE_MEMBER_NOT_FOUND' },
-  },
-  {
     operationId: 'deleteLeagueSquad',
     check: 'inactiveWriteAsRootAdmin',
     reason: 'Root-admin QA cleanup of an inactive team, the end of its lifecycle as deleteLeague is the league\'s.',

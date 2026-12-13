@@ -642,7 +642,7 @@ export const changeMemberRole = <ThrowOnError extends boolean = false>(options: 
 /**
  * Leave a league as the current member
  *
- * Allows the authenticated user to leave a league through their own membership rather than through a commissioner-managed removal flow. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league: leaving ends the member's team there, which an inactive league keeps as it is.
+ * Allows the authenticated user to leave a league through their own membership rather than through a commissioner-managed removal flow. Active members only: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE for anyone else. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league: leaving ends the member's team there, which an inactive league keeps as it is.
  */
 export const leaveLeague = <ThrowOnError extends boolean = false>(options: Options<LeaveLeagueData, ThrowOnError>): RequestResult<LeaveLeagueResponses, LeaveLeagueErrors, ThrowOnError> => (options.client ?? client).delete<LeaveLeagueResponses, LeaveLeagueErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

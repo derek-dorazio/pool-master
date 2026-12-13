@@ -43827,6 +43827,10 @@ export type LeaveLeagueErrors = {
     /**
      * Standard API error envelope.
      */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     404: ErrorEnvelope;
 };
 

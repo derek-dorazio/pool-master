@@ -7,6 +7,7 @@ import { readVersionInfo } from '../../core/version-info';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import { createVersionHandlers } from './handler';
 import { VersionService } from './service';
+import { RouteAccess } from '../../plugins/route-access';
 
 export interface VersionModuleOptions {
   readonly operationId?: string;
@@ -24,6 +25,7 @@ export function versionModule(
   const handler = createVersionHandlers(versionService);
 
   fastify.get('/', {
+    config: { access: RouteAccess.PUBLIC },
     schema: {
       tags: ['Version'],
       summary: 'Get service version metadata',

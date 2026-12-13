@@ -203,8 +203,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
     membershipRepo,
   );
   // #193 — the read-only gate: any active member of the league that owns the contest. Every
-  // route here either declares a gate or is on scripts/route-authorization-opt-outs.mjs with
-  // the reason it authorizes elsewhere; `npm run rules:check` fails a route that does neither.
+  // route here declares a gate; `npm run rules:check` fails a route that does not (#2825).
   const requireContestLeagueMember = requireMemberOfLeague(membershipRepo, leagueOfContest(contestRepo));
   // Every write here is refused in an inactive league (#2692).
   const writableContestLeague = requireWritableLeague(new PrismaLeagueRepository(prisma), leagueOfContest(contestRepo));

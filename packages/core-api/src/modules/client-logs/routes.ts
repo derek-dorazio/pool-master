@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { ClientLogBatch } from '@poolmaster/shared/dto';
+import { RouteAccess } from '../../plugins/route-access';
 // Registers ErrorEnvelope, which this module's error responses $ref (#192).
 import '@poolmaster/shared/dto/errors.dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
@@ -22,6 +23,7 @@ export function clientLogsModule(fastify: FastifyInstance): void {
   fastify.post<{ Body: ClientLogBatch }>(
     '/',
     {
+      config: { access: RouteAccess.PUBLIC_OPTIONAL_SESSION },
       schema: {
         tags: ['Observability'],
         summary: 'Ingest browser log batches for operational diagnostics',

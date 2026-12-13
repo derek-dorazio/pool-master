@@ -296,9 +296,11 @@ classes; this is what is specific to *this* codebase.
   service reads from the active membership), or `requireMemberOfSquad` for an action on a named
   squad's behalf? Reads count too:
   a read with no gate leaks a league's data to every signed-in user.
-- Does the diff add an entry to `scripts/route-authorization-opt-outs.mjs`? Each one is a route
-  authorizing somewhere other than a hook; check that the reason is true and names the function
-  that does the work (`service-rules.md` §3 *Route Authorization*).
+- Does the diff declare a route `config: { access: RouteAccess.PUBLIC }` or
+  `RouteAccess.ANY_SIGNED_IN_USER`? Each one says who may call the route without a gate; check
+  that it is true: public only when what the request carries is its whole authority or the
+  answer is identical for every viewer, any signed-in user only for a global object owned by no
+  league (`service-rules.md` §3 *Route Authorization*).
 - Are the checks at the **route boundary**, not scattered as inline
   `if (request.authUser?.isRootAdmin)` inside handlers? Inline checks are how a route ends
   up with none.

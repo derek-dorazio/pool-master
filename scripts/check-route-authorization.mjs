@@ -10,13 +10,13 @@
  * theory that a nested mount "carries the league id"; #292 found that carrying the id is not
  * checking it, and extended the rule to every mount.
  *
- * THE RULE. Each route whose full path has a parameter must either declare a `preHandler` or
- * `onRequest` hook — on the route, through a spread options object, or through a module-wide
- * `addHook` — or appear in `route-authorization-opt-outs.mjs` with a one-line reason. Neither is
- * satisfiable by accident: a route that authorizes nowhere fails here instead of passing
- * silently, and the opt-out list is the complete, reviewable set of such routes that authorize
- * somewhere other than a hook. An opt-out that names no route, or a route that now declares a
- * hook, fails too, so the list cannot drift from the code.
+ * THE RULE. Each route whose full path has a parameter declares who may reach it, on the route:
+ * a `preHandler` or `onRequest` gate — on the route, through a spread options object, or through
+ * a module-wide `addHook` — or a declared access level, `config: { access: RouteAccess.X }`
+ * (`packages/core-api/src/plugins/route-access.ts`), which the auth guard enforces: public, or any
+ * signed-in user for a global object. There is no list of exceptions (#2825): a route that
+ * authorizes only in its handler or service fails here, so the decision is always where a reader
+ * of the route sees it.
  *
  * WHAT IT DOES NOT PROVE. A declared hook is not a correct hook: the check makes the decision
  * visible, and the reviewer judges it. Routes with no path parameter (`GET /api/v1/leagues`)
@@ -36,15 +36,16 @@ import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 
 import { parseRuleCheckArgs, reportFindings } from './rule-check-utils.mjs';
-import { ROUTE_AUTHORIZATION_OPT_OUTS } from './route-authorization-opt-outs.mjs';
 
 export const API_ENTRY = 'packages/core-api/src/index.ts';
 const ROUTE_METHODS = new Set(['get', 'post', 'put', 'patch', 'delete']);
 const GATE_HOOKS = new Set(['preHandler', 'onRequest']);
+/** The route option that declares an access level the auth guard enforces (`route-access.ts`). */
+const ACCESS_CONFIG = 'access';
 /**
  * Hook factories that decide nothing about who may act, so a hook made by one is not an access gate
  * (#2692): `requireWritableLeague` refuses a write in an inactive league, whoever asks. A route whose
- * hooks are all of these still needs an access gate, or an opt-out saying where it authorizes.
+ * hooks are all of these still needs an access gate.
  */
 const NON_AUTHORIZING_HOOK_FACTORIES = new Set(['requireWritableLeague']);
 
@@ -146,8 +147,17 @@ function hookValueAuthorizes(value, nonAuthorizingNames) {
   ));
 }
 
+/** Whether a `config` option declares an access level: `config: { access: ... }`. */
+function configDeclaresAccess(property) {
+  return ts.isPropertyAssignment(property)
+    && propertyName(property) === 'config'
+    && ts.isObjectLiteralExpression(property.initializer)
+    && property.initializer.properties.some((entry) => ts.isPropertyAssignment(entry) && propertyName(entry) === ACCESS_CONFIG);
+}
+
 function objectHasGate(objectLiteral, resolveIdentifier, nonAuthorizingNames = new Set()) {
   for (const property of objectLiteral.properties) {
+    if (configDeclaresAccess(property)) return true;
     if (ts.isPropertyAssignment(property) && GATE_HOOKS.has(propertyName(property))) {
       if (hookValueAuthorizes(property.initializer, nonAuthorizingNames)) return true;
       continue;
@@ -166,7 +176,8 @@ function objectHasGate(objectLiteral, resolveIdentifier, nonAuthorizingNames = n
 /**
  * The routes one exported module function registers. Each route is
  * `{ method, path, gated, line }`; `gated` is true when the route, a spread options object or a
- * module-wide `addHook` declares a `preHandler` or `onRequest` hook. `unreadable` lists route
+ * module-wide `addHook` declares a `preHandler` or `onRequest` hook, or the route declares an
+ * access level in `config`. `unreadable` lists route
  * registrations the scanner could not read, which the caller reports rather than skips.
  */
 export function readModuleRoutes(moduleText, exportName, fileName = 'module.ts') {
@@ -259,54 +270,16 @@ export function routeKey(method, fullPath) {
 }
 
 /**
- * The findings for a set of parameterized routes against the opt-out list. Each route is
- * `{ method, fullPath, gated, location }`; each opt-out is `{ route: 'METHOD /full/path', reason }`.
+ * The findings for a set of parameterized routes: one for each route that declares neither a gate
+ * nor an access level. Each route is `{ method, fullPath, gated, location }`.
  */
-export function evaluateRoutes({ routes, optOuts }) {
-  const findings = [];
-  const optOutByKey = new Map();
-  for (const optOut of optOuts) {
-    if (optOutByKey.has(optOut.route)) {
-      findings.push({ location: 'scripts/route-authorization-opt-outs.mjs', message: `\`${optOut.route}\` is listed twice.` });
-    }
-    optOutByKey.set(optOut.route, optOut);
-    if (typeof optOut.reason !== 'string' || optOut.reason.trim() === '' || optOut.reason.includes('\n')) {
-      findings.push({
-        location: 'scripts/route-authorization-opt-outs.mjs',
-        message: `\`${optOut.route}\` needs a one-line reason saying where the route authorizes.`,
-      });
-    }
-  }
-
-  const seen = new Set();
-  for (const route of routes) {
-    const key = routeKey(route.method, route.fullPath);
-    seen.add(key);
-    const optOut = optOutByKey.get(key);
-    if (route.gated && optOut) {
-      findings.push({
-        location: route.location,
-        message: `\`${key}\` declares a hook and is also on the opt-out list; remove the opt-out.`,
-      });
-    }
-    if (!route.gated && !optOut) {
-      findings.push({
-        location: route.location,
-        message: `\`${key}\` authorizes nowhere visible: declare a preHandler (requireMemberOfLeague, requireMemberOfSquad, requireCommissionerForContest, ...) or add it to scripts/route-authorization-opt-outs.mjs with the reason it authorizes elsewhere.`,
-      });
-    }
-  }
-
-  for (const key of optOutByKey.keys()) {
-    if (!seen.has(key)) {
-      findings.push({
-        location: 'scripts/route-authorization-opt-outs.mjs',
-        message: `\`${key}\` matches no route with a path parameter; remove it.`,
-      });
-    }
-  }
-
-  return findings;
+export function evaluateRoutes({ routes }) {
+  return routes
+    .filter((route) => !route.gated)
+    .map((route) => ({
+      location: route.location,
+      message: `\`${routeKey(route.method, route.fullPath)}\` authorizes nowhere visible: declare a preHandler (requireMemberOfLeague, requireMemberOfSquad, requireCommissionerForContest, requireUserAccess, ...), or the access level the auth guard enforces (\`config: { access: RouteAccess.PUBLIC }\` or \`RouteAccess.ANY_SIGNED_IN_USER\`).`,
+    }));
 }
 
 function resolveModuleFile(entryFile, from) {
@@ -367,13 +340,12 @@ export function collectParameterizedRoutes(root = process.cwd()) {
 function main() {
   const { warnOnly } = parseRuleCheckArgs();
   const { routes, findings } = collectParameterizedRoutes();
-  findings.push(...evaluateRoutes({ routes, optOuts: ROUTE_AUTHORIZATION_OPT_OUTS }));
-  const gated = routes.filter((route) => route.gated).length;
+  findings.push(...evaluateRoutes({ routes }));
   reportFindings({
     title: 'Route authorization scan',
     findings,
     warnOnly,
-    emptyMessage: `Route authorization scan OK (${routes.length} routes with a path parameter: ${gated} hooked, ${routes.length - gated} on the opt-out list).`,
+    emptyMessage: `Route authorization scan OK (${routes.length} routes with a path parameter, each declaring who may reach it).`,
   });
 }
 

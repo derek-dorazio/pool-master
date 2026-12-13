@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
+import { RouteAccess } from '../../../packages/core-api/src/plugins/route-access';
 import { authGuard, requireAuthUser } from '../../../packages/core-api/src/plugins/auth-guard';
 import { buildTestFastify } from '../../support/test-fastify';
 
@@ -21,7 +22,7 @@ async function buildApp() {
   await app.register(authGuard);
   app.get('/whoami', async (request) => ({ userId: requireAuthUser(request).userId }));
   // A route the guard skips, so the handler runs with no user: the case `requireAuthUser` covers.
-  app.get('/health/whoami', async (request) => ({ userId: requireAuthUser(request).userId }));
+  app.get('/health/whoami', { config: { access: RouteAccess.PUBLIC } }, async (request) => ({ userId: requireAuthUser(request).userId }));
   await app.ready();
   return app;
 }

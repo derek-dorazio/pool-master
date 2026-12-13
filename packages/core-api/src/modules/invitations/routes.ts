@@ -30,6 +30,7 @@ import { createInvitationHandlers } from '../leagues/invitation-handler';
 import { getAppPrisma } from '../../core/prisma-context';
 import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
 import type { MemberJoinedModuleOptions } from '../notifications/member-joined-notices';
+import { RouteAccess } from '../../plugins/route-access';
 
 export function invitationsModule(fastify: FastifyInstance, opts: MailModuleOptions & MemberJoinedModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
@@ -59,6 +60,8 @@ export function invitationsModule(fastify: FastifyInstance, opts: MailModuleOpti
   const handlers = createInvitationHandlers(invitationService, userRepo, systemClock);
 
   fastify.get('/:inviteCode', {
+    // Holding the invite code is the permission: it previews the league an invite joins.
+    config: { access: RouteAccess.PUBLIC },
     schema: {
       tags: ['Invitations'],
       summary: 'Preview a league invitation by invite code',

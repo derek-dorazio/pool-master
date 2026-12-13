@@ -35,6 +35,7 @@ import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
 import type { EmailPreferencesService } from '../email/email-preferences-service';
 import { requireRootAdmin } from '../../core/root-admin-guard';
 import { ME_OR_USER_ID_PATTERN } from '../../plugins/id-path-parameters';
+import { requireUserAccess, UserAccess } from './user-access';
 
 export interface UsersModuleOptions extends MailModuleOptions {
   emailPreferences: EmailPreferencesService;
@@ -92,6 +93,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
   const handlers = createUserHandlers(service, authService, opts.emailPreferences, payments);
 
   fastify.get('/:userId', {
+    preHandler: requireUserAccess(UserAccess.READ),
     schema: {
       tags: ['Users'],
       summary: 'Read one user',
@@ -105,6 +107,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
   });
 
   fastify.put('/:userId/profile', {
+    preHandler: requireUserAccess(UserAccess.WRITE),
     schema: {
       tags: ['Users'],
       summary: 'Update a user profile',
@@ -119,6 +122,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
   });
 
   fastify.put('/:userId/username', {
+    preHandler: requireUserAccess(UserAccess.WRITE),
     schema: {
       tags: ['Users'],
       summary: 'Update a user login username',
@@ -133,6 +137,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
   });
 
   fastify.put('/:userId/preferences', {
+    preHandler: requireUserAccess(UserAccess.WRITE),
     schema: {
       tags: ['Users'],
       summary: 'Update user preferences',
@@ -147,6 +152,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
   });
 
   fastify.get('/:userId/email-preferences', {
+    preHandler: requireUserAccess(UserAccess.READ),
     schema: {
       tags: ['Users'],
       summary: 'Read which categories of email a user gets',
@@ -160,6 +166,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
   });
 
   fastify.put('/:userId/email-preferences', {
+    preHandler: requireUserAccess(UserAccess.WRITE),
     schema: {
       tags: ['Users'],
       summary: 'Turn one category of email on or off',
@@ -174,6 +181,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
   });
 
   fastify.get('/:userId/payments', {
+    preHandler: requireUserAccess(UserAccess.READ),
     schema: {
       tags: ['Users'],
       summary: 'List the payments a user made',
@@ -187,6 +195,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
   });
 
   fastify.post('/:userId/password', {
+    preHandler: requireUserAccess(UserAccess.OWN_ACCOUNT),
     schema: {
       tags: ['Users'],
       summary: 'Change your own password',
@@ -215,6 +224,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
   });
 
   fastify.post('/:userId/disable', {
+    preHandler: requireUserAccess(UserAccess.OWN_ACCOUNT),
     schema: {
       tags: ['Users'],
       summary: 'Leave the site',
@@ -228,6 +238,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
   });
 
   fastify.post('/:userId/enable', {
+    preHandler: requireUserAccess(UserAccess.OWN_ACCOUNT),
     schema: {
       tags: ['Users'],
       summary: 'Come back to the site',
@@ -256,6 +267,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
   });
 
   fastify.delete('/:userId', {
+    preHandler: requireUserAccess(UserAccess.WRITE),
     schema: {
       tags: ['Users'],
       summary: 'Permanently delete an inactive user',

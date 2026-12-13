@@ -22,6 +22,7 @@ import { getAppPrisma } from '../../core/prisma-context';
 import { PrismaClutchCardOfferingReader, PrismaContestConfigTemplateRepository, PrismaPollRankReader } from '../../adapters';
 import { createContestConfigTemplateHandlers } from './handler';
 import { ContestConfigTemplateService } from './service';
+import { RouteAccess } from '../../plugins/route-access';
 
 export interface ContestConfigTemplatesModuleOptions {
   cdn: CdnInvalidator;
@@ -46,6 +47,8 @@ export function contestConfigTemplatesModule(fastify: FastifyInstance, opts: Con
   });
 
   fastify.get('/', {
+    // #803 — platform-seeded product copy read by the public How to Play page, identical for every viewer.
+    config: { access: RouteAccess.PUBLIC },
     schema: {
       tags: ['Contest Config Templates'],
       summary: 'List contest configuration templates',

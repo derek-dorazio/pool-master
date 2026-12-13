@@ -4,8 +4,9 @@
  *
  * - `requireMemberOfLeague(membershipRepo, leagueOf)` — read-only access within a league. The
  *   resolver says where the league comes from: `leagueFromPath` (`:id`),
- *   `existingLeagueFromPath(leagueRepo)` (`:id`, 404 for a missing league) or
- *   `leagueOfContest(contestRepo)` (`:contestId`). One rule, one name (#292).
+ *   `existingLeagueFromPath(leagueRepo)` (`:id`, 404 for a missing league),
+ *   `leagueFromCodeInPath(findByCode)` (`:leagueCode`) or `leagueOfContest(contestRepo)`
+ *   (`:contestId`). One rule, one name (#292).
  * - `requireCommissioner` / `requireCommissionerForContest` — league administration.
  * - `requireMemberOfSquad` — anything done on a squad's behalf (#292); with
  *   `requireSquadActorInLeague` and `requireManagerOfInvitationSquad` they decide access rule A7
@@ -128,21 +129,6 @@ export function requireWritableLeague(leagues: Pick<LeagueRepository, 'findById'
 }
 
 /**
- * The path's league, for a self-service route with no access gate (leaving a league): resolved only
- * when the caller is one of its active members, so `requireWritableLeague` tells a member the league
- * is read-only and leaves anyone else to the handler's own refusal (#2817).
- */
-export function leagueOfCallerMembership(membershipRepo: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>): LeagueResolver {
-  return async (request, reply) => {
-    const leagueId = await leagueFromPath(request, reply);
-    const userId = request.authUser?.userId;
-    if (leagueId === null || userId === undefined) return null;
-    const membership = await membershipRepo.findByLeagueAndUser(leagueId, userId);
-    return membership?.status === LeagueMembershipStatus.ACTIVE ? leagueId : null;
-  };
-}
-
-/**
  * The league named by the route's `:id`, for routes nested under `/leagues/:id`. Each such route's
  * schema requires the param, so its absence means the gate is mounted on the wrong route: a 500.
  */
@@ -175,6 +161,31 @@ export function existingLeagueFromPath(leagueRepo: LeagueRepository): LeagueReso
       return null;
     }
     return leagueId;
+  };
+}
+
+/**
+ * The league named by the route's `:leagueCode` (#2825), found by the league service's own code
+ * lookup, refused with 404 `LEAGUE_NOT_FOUND` when no league has it — for the bookmarkable
+ * `/league/<leagueCode>` read, so it is gated like the read by id.
+ */
+export function leagueFromCodeInPath(findByCode: (leagueCode: string) => Promise<{ id: string } | null>): LeagueResolver {
+  return async (request, reply) => {
+    const leagueCode = paramOf(request, 'leagueCode');
+    // As `leagueFromPath`: the route's schema requires the param.
+    if (!leagueCode) {
+      throw new Error(`League code gate mounted on ${request.method} ${request.routeOptions.url ?? request.url}, which has no :leagueCode`);
+    }
+    const league = await findByCode(leagueCode);
+    if (!league) {
+      loggerOf(request).warn({
+        action: 'leaguePermission.leagueFromCodeInPath.leagueNotFound',
+        data: { leagueCode, userId: request.authUser?.userId ?? null },
+      }, 'Rejected league permission check for an unknown league code');
+      await sendError(reply, 404, 'LEAGUE_NOT_FOUND', 'League not found');
+      return null;
+    }
+    return league.id;
   };
 }
 

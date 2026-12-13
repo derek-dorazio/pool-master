@@ -1,4 +1,5 @@
 import { type FastifyInstance, type RouteOptions } from 'fastify';
+import { RouteAccess } from '../../../packages/core-api/src/plugins/route-access';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import '@poolmaster/shared/dto/errors.dto';
 import { schemaComponentsPlugin } from '../../../packages/core-api/src/plugins/schema-components';
@@ -23,10 +24,13 @@ async function buildApp(): Promise<{ app: FastifyInstance; responses: (url: stri
   app.get('/api/v1/private-too', { schema: { response: shared } }, async () => ({}));
   app.get('/api/v1/own-401', { schema: { response: { 200: { type: 'object' }, 401: ownUnauthorized } } }, async () => ({}));
   app.get('/api/v1/no-response-map', async () => ({}));
-  app.get('/api/v1/plans', { schema: { response: { 200: { type: 'object' } } } }, async () => ({}));
-  app.get('/api/v1/invitations/:inviteCode', { schema: { response: { 200: { type: 'object' } } } }, async () => ({}));
-  app.post('/api/v1/client-logs', { schema: { response: { 204: { type: 'null' } } } }, async () => null);
-  app.post('/api/v1/auth/logout', async () => ({}));
+  const publicAccess = { access: RouteAccess.PUBLIC };
+  app.get('/api/v1/plans', { config: publicAccess, schema: { response: { 200: { type: 'object' } } } }, async () => ({}));
+  app.get('/api/v1/invitations/:inviteCode', { config: publicAccess, schema: { response: { 200: { type: 'object' } } } }, async () => ({}));
+  app.post('/api/v1/client-logs', { config: { access: RouteAccess.PUBLIC_OPTIONAL_SESSION }, schema: { response: { 204: { type: 'null' } } } }, async () => null);
+  app.post('/api/v1/auth/logout', { config: publicAccess }, async () => ({}));
+  // A global object any signed-in user may read still needs a session, so it documents the 401.
+  app.get('/api/v1/events/:eventId', { config: { access: RouteAccess.ANY_SIGNED_IN_USER }, schema: { response: { 200: { type: 'object' } } } }, async () => ({}));
   await app.ready();
   const schemas = (url: string) => routes.get(url)?.schema as { response?: Record<string, unknown>; security?: unknown } | undefined;
   const responses = (url: string) => schemas(url)?.response;
@@ -49,13 +53,20 @@ describe('auth guard documents the session it requires', () => {
     await app.close();
   });
 
-  it('marks a public route, listed or matched by pattern, as needing no session, and adds it no 401', async () => {
+  it('marks a route that declares public access, with or without a path parameter, as needing no session, and adds it no 401', async () => {
     const { app, responses, schemas } = await buildApp();
     expect(responses('/api/v1/plans')).not.toHaveProperty('401');
     expect(responses('/api/v1/invitations/:inviteCode')).not.toHaveProperty('401');
     expect(schemas('/api/v1/plans')?.security).toEqual([]);
     expect(schemas('/api/v1/invitations/:inviteCode')?.security).toEqual([]);
     expect(schemas('/api/v1/private')?.security).toBeUndefined();
+    await app.close();
+  });
+
+  it('documents the 401 on a route any signed-in user may read, since it still needs a session', async () => {
+    const { app, responses, schemas } = await buildApp();
+    expect(responses('/api/v1/events/:eventId')?.[401]).toBeDefined();
+    expect(schemas('/api/v1/events/:eventId')?.security).toBeUndefined();
     await app.close();
   });
 

@@ -8,7 +8,7 @@ import {
   requireCommissioner,
   requireCommissionerForContest,
   leagueFromPath,
-  leagueOfCallerMembership,
+  leagueFromCodeInPath,
   leagueOfContest,
   requireMemberOfLeague,
   requireManagerOfInvitationSquad,
@@ -622,14 +622,64 @@ describe('existingLeagueFromPath', () => {
   });
 });
 
-describe('requireWritableLeague with the league of the caller\'s own membership', () => {
-  async function runLeaveGate(options: { membership: 'active' | 'inactive' | 'none'; leagueActive: boolean; signedIn?: boolean }) {
-    const findById = jest.fn().mockResolvedValue(buildLeague({ id: 'league-1', isActive: options.leagueActive }));
+describe('requireMemberOfLeague with the league named by :leagueCode (#2825)', () => {
+  async function runCodeGate(options: { membership: 'active' | 'inactive' | 'none'; leagueExists?: boolean; isRootAdmin?: boolean }) {
+    const findByCode = jest.fn().mockResolvedValue(options.leagueExists === false ? null : { id: 'league-1' });
     const membership = options.membership === 'none'
       ? null
       : buildMembership({ role: LeagueRole.MEMBER, status: options.membership === 'active' ? LeagueMembershipStatus.ACTIVE : LeagueMembershipStatus.INACTIVE });
     const findByLeagueAndUser = jest.fn().mockResolvedValue(membership);
-    const hook = requireWritableLeague(fakeLeagueRepo({ findById }), leagueOfCallerMembership(fakeLeagueMembershipRepo({ findByLeagueAndUser })));
+    const hook = requireMemberOfLeague(fakeLeagueMembershipRepo({ findByLeagueAndUser }), leagueFromCodeInPath(findByCode));
+    const reply = createReply();
+    await runHook(
+      hook,
+      asFastifyRequest({
+        authUser: { userId: 'user-1', email: 'user-1@integration.test', isRootAdmin: options.isRootAdmin ?? false, sessionId: null },
+        params: { leagueCode: 'abc123' },
+        routeOptions: { url: '/api/v1/leagues/code/:leagueCode' },
+        log: fakeLogger(),
+      }),
+      reply,
+    );
+    return { reply, findByCode, findByLeagueAndUser };
+  }
+
+  it('lets an active member of the league the code names through, looking the code up as given', async () => {
+    const { reply, findByCode, findByLeagueAndUser } = await runCodeGate({ membership: 'active' });
+    expect([reply.statusCode, payloadOf(reply)]).toEqual([200, undefined]);
+    expect(findByCode).toHaveBeenCalledWith('abc123');
+    expect(findByLeagueAndUser).toHaveBeenCalledWith('league-1', 'user-1');
+  });
+
+  it('refuses a caller from another league, who has no membership in this one, with 403 LEAGUE_MEMBERSHIP_REQUIRED', async () => {
+    const { reply } = await runCodeGate({ membership: 'none' });
+    expect(reply.statusCode).toBe(403);
+    expectReplyError(reply, 'LEAGUE_MEMBERSHIP_REQUIRED', 'You must be an active member of this league to perform this action');
+  });
+
+  it('refuses a former member with 403 LEAGUE_MEMBERSHIP_INACTIVE', async () => {
+    const { reply } = await runCodeGate({ membership: 'inactive' });
+    expect(reply.statusCode).toBe(403);
+    expectReplyError(reply, 'LEAGUE_MEMBERSHIP_INACTIVE', 'Your membership in this league is inactive');
+  });
+
+  it('answers 404 LEAGUE_NOT_FOUND for a code no league has, before reading any membership, to a root admin too', async () => {
+    const { reply, findByLeagueAndUser } = await runCodeGate({ membership: 'active', leagueExists: false, isRootAdmin: true });
+    expect(reply.statusCode).toBe(404);
+    expectReplyError(reply, 'LEAGUE_NOT_FOUND', 'League not found');
+    expect(findByLeagueAndUser).not.toHaveBeenCalled();
+  });
+
+  it('lets a root admin with no membership through', async () => {
+    const { reply } = await runCodeGate({ membership: 'none', isRootAdmin: true });
+    expect([reply.statusCode, payloadOf(reply)]).toEqual([200, undefined]);
+  });
+});
+
+describe('requireWritableLeague with the league from the path', () => {
+  async function runWriteGate(options: { leagueActive: boolean; signedIn?: boolean }) {
+    const findById = jest.fn().mockResolvedValue(buildLeague({ id: 'league-1', isActive: options.leagueActive }));
+    const hook = requireWritableLeague(fakeLeagueRepo({ findById }), leagueFromPath);
     const reply = createReply();
     await runHook(
       hook,
@@ -641,27 +691,22 @@ describe('requireWritableLeague with the league of the caller\'s own membership'
       }),
       reply,
     );
-    return { reply, findById, findByLeagueAndUser };
+    return { reply, findById };
   }
 
-  it('refuses an active member of an inactive league with 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', async () => {
-    const { reply } = await runLeaveGate({ membership: 'active', leagueActive: false });
+  it('refuses a write in an inactive league with 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', async () => {
+    const { reply } = await runWriteGate({ leagueActive: false });
     expect(reply.statusCode).toBe(400);
     expectReplyError(reply, 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', 'Inactive leagues are read-only outside lifecycle actions');
   });
 
-  it('lets an active member of an active league through', async () => {
-    const { reply } = await runLeaveGate({ membership: 'active', leagueActive: true });
+  it('lets a write in an active league through', async () => {
+    const { reply } = await runWriteGate({ leagueActive: true });
     expect([reply.statusCode, payloadOf(reply)]).toEqual([200, undefined]);
   });
 
-  it.each(['none', 'inactive'] as const)('leaves a caller with membership %s to the handler\'s own refusal, without reading the league', async (membership) => {
-    const { reply, findById } = await runLeaveGate({ membership, leagueActive: false });
+  it('leaves a caller with no session to the access gate, reading nothing', async () => {
+    const { reply, findById } = await runWriteGate({ leagueActive: false, signedIn: false });
     expect([reply.statusCode, payloadOf(reply), findById.mock.calls.length]).toEqual([200, undefined, 0]);
-  });
-
-  it('leaves a caller with no session to the handler, reading nothing', async () => {
-    const { reply, findByLeagueAndUser } = await runLeaveGate({ membership: 'active', leagueActive: false, signedIn: false });
-    expect([reply.statusCode, payloadOf(reply), findByLeagueAndUser.mock.calls.length]).toEqual([200, undefined, 0]);
   });
 });

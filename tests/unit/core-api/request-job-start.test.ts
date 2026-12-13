@@ -4,6 +4,7 @@ import { BackgroundJobType, JobTrigger, LeagueRole } from '@poolmaster/shared/do
 import { requireRootAdmin } from '../../../packages/core-api/src/core/root-admin-guard';
 import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { currentJobStart, JobStartMissingError } from '../../../packages/core-api/src/core/job-start';
+import { RouteAccess } from '../../../packages/core-api/src/plugins/route-access';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { actsAs, requestJobStart } from '../../../packages/core-api/src/plugins/request-job-start';
 import { leagueFromPath, requireCommissioner, requireMemberOfLeague } from '../../../packages/core-api/src/modules/leagues/permissions';
@@ -52,7 +53,7 @@ async function buildApp(role: LeagueRole = LeagueRole.COMMISSIONER) {
   app.post('/leagues/:id/admin-tools', { onRequest: requireRootAdmin, preHandler: requireCommissioner(memberships) }, queueOne);
   app.post('/leagues/:id/picks', { preHandler: requireMemberOfLeague(memberships, leagueFromPath) }, queueOne);
   // A public route (no one signed in), here only to show what queueing a job from one does.
-  app.get('/api/v1/contest-config-templates', queueOne);
+  app.get('/api/v1/contest-config-templates', { config: { access: RouteAccess.PUBLIC } }, queueOne);
   await app.ready();
   return { app, jobs, errors };
 }

@@ -20,6 +20,7 @@ import { createParticipantHandlers } from './handler';
 import { requireRootAdmin } from '../../core/root-admin-guard';
 import { getAppPrisma } from '../../core/prisma-context';
 import { eventFieldCache } from '../events/wiring';
+import { RouteAccess } from '../../plugins/route-access';
 
 export function participantsModule(fastify: FastifyInstance, opts: DomainEventsModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
@@ -85,6 +86,7 @@ export function participantsModule(fastify: FastifyInstance, opts: DomainEventsM
   // --- CRUD ---
 
   fastify.get('/:id', {
+    config: { access: RouteAccess.ANY_SIGNED_IN_USER },
     schema: {
       tags: ['Participants'],
       summary: 'Get a participant by ID',

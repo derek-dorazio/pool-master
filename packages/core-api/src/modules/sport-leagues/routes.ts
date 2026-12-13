@@ -30,6 +30,7 @@ import { SportLeaguePageService } from '../sport-catalog/sport-league-page';
 import { PrismaSportLeagueSeasonRepository } from '../../adapters/prisma-sport-league-season-repository';
 import { SeasonAdminService } from '../sport-catalog/season-admin-service';
 import type { DomainEvents } from '../domain-events/domain-events';
+import { RouteAccess } from '../../plugins/route-access';
 
 const TAGS = ['Sport leagues'];
 
@@ -92,6 +93,8 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
   });
 
   fastify.get('/', {
+    // Platform reference data read by How to Play, identical for every viewer; one sport league needs a session.
+    config: { access: RouteAccess.PUBLIC },
     schema: {
       tags: TAGS,
       summary: 'List sport leagues',
@@ -119,6 +122,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
   });
 
   fastify.get('/:sportLeagueId', {
+    config: { access: RouteAccess.ANY_SIGNED_IN_USER },
     schema: {
       tags: TAGS,
       summary: 'Get a sport league',
@@ -274,6 +278,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
   });
 
   fastify.get('/:sportLeagueId/seasons', {
+    config: { access: RouteAccess.ANY_SIGNED_IN_USER },
     schema: {
       tags: TAGS,
       summary: 'List a sport league\'s Seasons with their provider ids, phases, competitions and slots',
@@ -370,6 +375,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
   });
 
   fastify.get('/:sportLeagueId/participants', {
+    config: { access: RouteAccess.ANY_SIGNED_IN_USER },
     schema: {
       tags: TAGS,
       summary: 'List a sport league\'s participants',

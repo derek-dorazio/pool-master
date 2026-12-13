@@ -167,15 +167,20 @@ someone else owns decides who may reach it, and says so where a reader will look
   without awaiting lets Fastify run the handler behind the refusal. `poolmaster/no-unawaited-send-error`
   fails lint on a `sendError(...)` whose promise is discarded (`void sendError(...)` or a bare
   statement) anywhere in `packages/core-api/src`.
-- **Authorizing in the handler or service is the declared exception**, taken only when the check
-  needs what a hook cannot see — the request body, or which sub-resource is being acted on — or
-  when the service already takes the actor and enforces the rule itself.
-- **A declared exception is stated, not implied.** Every route whose full path has a parameter —
-  under a by-id mount (`/api/v1/contests/:contestId`) or a nested one
-  (`/api/v1/leagues/:id/squads`) — either declares a `preHandler`/`onRequest` hook or appears in
-  `scripts/route-authorization-opt-outs.mjs` with a one-line reason. Carrying the league id in the
-  path is not checking it. `npm run rules:check` (`rules:check:route-authorization`) fails a route
-  that does neither.
+- **Who may call a route is declared on the route, with no list of exceptions** (#2825). Every
+  route whose full path has a parameter — under a by-id mount (`/api/v1/contests/:contestId`) or a
+  nested one (`/api/v1/leagues/:id/squads`) — declares a `preHandler`/`onRequest` gate, or an
+  access level the auth guard enforces: `config: { access: RouteAccess.PUBLIC }` (or
+  `PUBLIC_OPTIONAL_SESSION`) when what the request carries is its whole authority or the answer is
+  identical for every viewer, `RouteAccess.ANY_SIGNED_IN_USER` for a global object owned by no
+  league (access rule A11). Carrying the league id in the path is not checking it, and a service
+  that checks the actor is not a declaration: a check the service makes (`UserService`, a body
+  field, a sub-resource) sits behind the route's own gate, and states its rule once for both
+  (`modules/users/user-access.ts`). `npm run rules:check` (`rules:check:route-authorization`)
+  fails a route that declares neither.
+- **A route is public because it says so.** The auth guard skips a route whose own `config.access`
+  is public (`plugins/route-access.ts`), and documents it in the spec as needing no session; it
+  keeps no list of public paths to match.
 - **An authenticated handler reads its caller with `requireAuthUser(request)`**
   (`plugins/auth-guard.ts`), never `request.authUser!`: it answers 401 if the route is ever made
   public or optional-auth, instead of a `TypeError` or an `undefined` user id.

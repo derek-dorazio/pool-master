@@ -23,6 +23,7 @@ import { checkBalldontlieSignature, readBalldontlieNotification, type Balldontli
 import type { ProviderNotificationService } from './provider-notifications';
 import type { ProviderSettingsStore } from './provider-settings-store';
 import type { ProviderWebhookSwitch } from './provider-webhook-switch';
+import { RouteAccess } from '../../plugins/route-access';
 
 export interface ProviderWebhooksModuleOptions {
   notifications: Pick<ProviderNotificationService, 'receive'>;
@@ -60,6 +61,8 @@ export function providerWebhooksModule(fastify: FastifyInstance, opts: ProviderW
   const { now } = opts;
 
   fastify.post<{ Body: BalldontlieWebhookNotification }>('/balldontlie', {
+    // #1498 — the delivery's HMAC signature under this environment's endpoint secret is its whole authority.
+    config: { access: RouteAccess.PUBLIC },
     bodyLimit: WEBHOOK_BODY_LIMIT_BYTES,
     schema: {
       tags: ['Ingestion'],

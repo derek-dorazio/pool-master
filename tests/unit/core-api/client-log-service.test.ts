@@ -1,5 +1,6 @@
 import { expect } from '@jest/globals';
 import jwt from 'jsonwebtoken';
+import { RouteAccess } from '../../../packages/core-api/src/plugins/route-access';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { requestLoggingContext } from '../../../packages/core-api/src/plugins/request-logging-context';
 import {
@@ -212,7 +213,7 @@ describe('auth guard optional auth binding for client logs', () => {
 
     app.register(authGuard);
     app.register(requestLoggingContext);
-    app.post('/api/v1/client-logs', async (request) => ({
+    app.post('/api/v1/client-logs', { config: { access: RouteAccess.PUBLIC_OPTIONAL_SESSION } }, async (request) => ({
       authUser: request.authUser ?? null,
       contextBindings: request.contextLogger ? 'present' : 'missing',
     }));
@@ -271,7 +272,7 @@ describe('auth guard optional auth binding for client logs', () => {
     // Registered without a body schema on purpose, so the forged fields survive
     // validation and reach the handler. This asserts the handler ignores them, not
     // that the schema strips them.
-    app.post('/api/v1/client-logs', handler.ingest);
+    app.post('/api/v1/client-logs', { config: { access: RouteAccess.PUBLIC_OPTIONAL_SESSION } }, handler.ingest);
 
     await app.ready();
 
@@ -334,7 +335,7 @@ describe('auth guard optional auth binding for client logs', () => {
     app.addHook('preHandler', async (request) => {
       request.contextLogger = logger;
     });
-    app.post('/api/v1/client-logs', handler.ingest);
+    app.post('/api/v1/client-logs', { config: { access: RouteAccess.PUBLIC_OPTIONAL_SESSION } }, handler.ingest);
 
     await app.ready();
 
