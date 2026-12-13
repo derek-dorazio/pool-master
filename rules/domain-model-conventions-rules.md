@@ -1249,7 +1249,10 @@ shared function, and every consumer reads that.
   saying "keep in sync with …"; a total, position, tie marker or score-to-par computed from
   stored rows when the feed sent it.
 - This is `rules/architecture-rules.md` §4 *Service Topology* ("one code path per piece of
-  business logic") applied to facts and across the backend/web boundary.
+  business logic") applied to facts and across the backend/web boundary. On the web side the
+  screen renders the API's answer without sorting, grouping, filtering, counting or deriving
+  from it; the user's own sort and filter in `DataGrid` is the one exception
+  (`rules/react-ui-rules.md` §3 *The web never reworks an API answer*).
 
 ### The web app holds no domain values
 
