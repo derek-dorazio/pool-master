@@ -75,7 +75,7 @@ import type {
   SlotPricing,
   SlotTierSettings, CompetitionFormat, ContestStatus, ProviderCode
 } from '@poolmaster/shared/domain';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, previousSeasonIds, providerCodeOfSourceId, providerSourceIdOf, requireProviderCodeOfSourceId, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SportEventStatus, ValuationSource } from '@poolmaster/shared/domain';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, previousSeasonIds, providerCodeOfSourceId, providerSourceIdOf, requireProviderCodeOfSourceId, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SportEventStatus, ValuationSource } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
 import { TIER_PROFILE_INCLUDE, toPlatformTierProfile } from './prisma-profile-repositories';
@@ -438,14 +438,14 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return rows.map((row) => ({ seasonSlotId: row.sportLeagueSeasonCompetitionSlotId, providerGameId: row.externalId }));
   }
 
-  async findBySportInStatuses(sport: Sport, statuses: readonly SportEventStatus[]): Promise<SportEvent[]> {
+  async findOfferableBySport(sport: Sport): Promise<SportEvent[]> {
     // The event's sport is its sport league's (#2042).
-    return this.findEventsWhere({ status: { in: [...statuses] }, sportLeagueSeason: { sportLeague: { sport: { sport } } } });
+    return this.findEventsWhere({ status: { in: [...OFFERABLE_SPORT_EVENT_STATUSES] }, sportLeagueSeason: { sportLeague: { sport: { sport } } } });
   }
 
-  async findReleasedBySportInStatuses(sport: Sport, statuses: readonly SportEventStatus[]): Promise<SportEvent[]> {
+  async findReleasedOfferableBySport(sport: Sport): Promise<SportEvent[]> {
     return this.findEventsWhere({
-      AND: [{ status: { in: [...statuses] } }, RELEASED_ONLY],
+      AND: [{ status: { in: [...OFFERABLE_SPORT_EVENT_STATUSES] } }, RELEASED_ONLY],
       sportLeagueSeason: { sportLeague: { sport: { sport }, isActive: true } },
     });
   }

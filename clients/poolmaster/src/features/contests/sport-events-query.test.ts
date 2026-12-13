@@ -14,19 +14,17 @@ afterEach(() => {
 });
 
 describe('sportEventsQueryOptions', () => {
-  it('asks only for events that can still take a contest, so past seasons never load, and lists them soonest first', async () => {
-    const later = buildSportEvent({ id: 'event-2', startDate: '2099-05-14T12:00:00.000Z' });
+  it("asks for the sport alone and keeps the API's order: the API decides which events can take a contest and lists them soonest first", async () => {
     const sooner = buildSportEvent({ id: 'event-1', startDate: '2099-04-09T12:40:00.000Z' });
-    listEventsMock.mockResolvedValue(apiSuccess({ events: [later, sooner] }));
+    const later = buildSportEvent({ id: 'event-2', startDate: '2099-05-14T12:00:00.000Z' });
+    listEventsMock.mockResolvedValue(apiSuccess({ events: [sooner, later] }));
 
     const { queryFn } = sportEventsQueryOptions('GOLF', true);
     if (typeof queryFn !== 'function') throw new Error('A sport on offer reads its events.');
     const events = await queryFn({} as Parameters<typeof queryFn>[0]);
 
-    expect(listEventsMock).toHaveBeenCalledWith(expect.objectContaining({
-      query: { sport: 'GOLF', status: ['SCHEDULED', 'IN_PROGRESS'] },
-    }));
-    expect(events.map((event) => event.id)).toEqual(['event-1', 'event-2']);
+    expect(listEventsMock).toHaveBeenCalledWith(expect.objectContaining({ query: { sport: 'GOLF' } }));
+    expect(events).toEqual([sooner, later]);
   });
 
   it('reads no events while no sport is on offer', () => {

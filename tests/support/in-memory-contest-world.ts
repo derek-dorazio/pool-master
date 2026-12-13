@@ -61,7 +61,7 @@ import {
   Sport,
   SportEventStatus,
   SquadMembershipStatus,
-  TeamIconKey, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+  TeamIconKey, SportEventParticipantStatus, OFFERABLE_SPORT_EVENT_STATUSES } from '@poolmaster/shared/domain';
 import type { ContestServiceDeps, StoredLeaderboard } from '../../packages/core-api/src/modules/contests/service';
 import type { SetTier } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { buildCoveredSlot, buildLeague, buildUser } from '../factories';
@@ -871,8 +871,8 @@ export class InMemoryContestWorld {
       findById: async (id) => this.sportEvents.get(id) ?? null,
       findByIds: async (ids) => ids.flatMap((id) => this.sportEvents.get(id) ?? []),
       // Each read ordered by start, as the database orders them.
-      findBySportInStatuses: async (sport, statuses) => this.eventsWhere((event) => event.sport === sport && statuses.includes(event.status)),
-      findReleasedBySportInStatuses: async (sport, statuses) => this.eventsWhere((event) => event.sport === sport && statuses.includes(event.status)
+      findOfferableBySport: async (sport) => this.eventsWhere((event) => event.sport === sport && OFFERABLE_SPORT_EVENT_STATUSES.includes(event.status)),
+      findReleasedOfferableBySport: async (sport) => this.eventsWhere((event) => event.sport === sport && OFFERABLE_SPORT_EVENT_STATUSES.includes(event.status)
         && event.status !== SportEventStatus.DRAFT && this.isSportLeagueOn(event.sportLeagueId)),
       findBySeason: async (sportLeagueSeasonId) => this.eventsWhere((event) => event.sportLeagueSeasonId === sportLeagueSeasonId),
       findReleasedBySeason: async (sportLeagueSeasonId) => this.eventsWhere((event) => event.sportLeagueSeasonId === sportLeagueSeasonId
