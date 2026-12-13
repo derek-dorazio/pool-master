@@ -394,9 +394,12 @@ accumulate.
   cents). A bound typed as a number drifts: sign-up once refused first names
   between 51 and 100 characters that the API takes. A message quotes the bound
   it read, never a number of its own. `poolmaster/no-literal-form-bounds` fails
-  a numeric literal (or a `const` set to one) in `.min`, `.max`, `.length`,
-  `.gt`, `.gte`, `.lt` or `.lte` on a zod chain in the web app; `.min(1)`, which
-  says a field must be filled in, is allowed.
+  a numeric literal, arithmetic on literals, or a same-file `const` set to one,
+  in `.min`, `.max`, `.length`, `.gt`, `.gte`, `.lt` or `.lte` on a zod chain in
+  the web app. `.min(1)` on `z.string()` or `z.array()`, which says the field
+  must be filled in, is allowed; on a number it is a floor the API owns. The
+  lint does not see a bound imported from another file or a comparison outside
+  a zod chain (`parsed >= 1`), so a reviewer reads for those.
 - Submit handlers should call React Query mutations, not raw SDK calls buried in
   component event handlers without cache behavior.
 - Successful submits must either invalidate affected query keys, update the

@@ -10,9 +10,13 @@
  * `.minLength(N)` and `.maxLength(N)` with a numeric literal N, on a chain that starts at zod's
  * `z` (`z.string().trim().max(50)`).
  *
- * Not flagged: `.min(1)`. It says the field must be filled in, a fact of the form rather than a
- * limit the API sets, and every required field writes it. A literal reached through a constant
- * (`const MAX = 50`) is still a literal; the rule follows a same-file `const` to its number.
+ * Not flagged: `.min(1)` on a chain that starts `z.string()` or `z.array()`. It says the text or
+ * list must be filled in, a fact of the form rather than a limit the API sets. On a number,
+ * `.min(1)` is a floor the API owns (a survivor contest's lives), so it is flagged.
+ *
+ * What counts as a number: a literal (`50`, `-5`, `10_000`), arithmetic on literals
+ * (`10 * 1000`), or a same-file `const` set to one of those. A bound imported from another web
+ * file is not followed: the rule reads one file at a time, so a reviewer still reads for it.
  *
  * Rule text: rules/react-ui-rules.md §5 *Form State Discipline*.
  */
@@ -29,14 +33,48 @@ function chainRoot(node) {
   }
 }
 
+const ARITHMETIC = {
+  '+': (left, right) => left + right,
+  '-': (left, right) => left - right,
+  '*': (left, right) => left * right,
+  '/': (left, right) => left / right,
+};
+
+/** The number a literal, a negated one, or arithmetic on them stands for; null for anything else. */
 function literalNumber(node) {
   if (node.type === 'Literal' && typeof node.value === 'number') return node.value;
-  if (node.type === 'UnaryExpression' && node.operator === '-' && node.argument.type === 'Literal'
-    && typeof node.argument.value === 'number') {
-    return -node.argument.value;
+  if (node.type === 'UnaryExpression' && node.operator === '-') {
+    const value = literalNumber(node.argument);
+    return value === null ? null : -value;
+  }
+  if (node.type === 'BinaryExpression' && Object.hasOwn(ARITHMETIC, node.operator)) {
+    const left = literalNumber(node.left);
+    const right = literalNumber(node.right);
+    return left === null || right === null ? null : ARITHMETIC[node.operator](left, right);
   }
   return null;
 }
+
+/** The zod type a chain starts with: `string` for `z.string().trim().max(5)`; null when it is not a call on `z`. */
+function zodKind(node) {
+  let current = node;
+  let kind = null;
+  for (;;) {
+    if (current.type === 'CallExpression') {
+      const { callee } = current;
+      if (callee.type === 'MemberExpression' && !callee.computed && callee.object.type === 'Identifier'
+        && callee.object.name === 'z' && callee.property.type === 'Identifier') {
+        kind = callee.property.name;
+      }
+      current = callee;
+    } else if (current.type === 'MemberExpression') current = current.object;
+    else if (current.type === 'TSNonNullExpression' || current.type === 'TSAsExpression') current = current.expression;
+    else return kind;
+  }
+}
+
+/** The zod kinds whose `.min(1)` means "fill this in". */
+const REQUIRED_KINDS = new Set(['string', 'array']);
 
 /** The number an argument stands for: a literal, or a same-file `const` initialised to one. */
 function boundNumber(node, scope) {
@@ -84,7 +122,7 @@ export default {
         if (root.type !== 'Identifier' || root.name !== 'z') return;
         const value = boundNumber(node.arguments[0], sourceCode.getScope(node));
         if (value === null) return;
-        if (method === 'min' && value === 1) return;
+        if (method === 'min' && value === 1 && REQUIRED_KINDS.has(zodKind(callee.object))) return;
         context.report({ node: node.arguments[0], messageId: 'literalBound', data: { method, value: String(value) } });
       },
     };

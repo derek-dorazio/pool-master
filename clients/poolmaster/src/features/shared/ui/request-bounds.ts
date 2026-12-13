@@ -24,9 +24,11 @@ export function requestMinLength(field: z.ZodString): number {
  * leaves open is infinite, so a form never invents a bound.
  */
 export function requestNumberRange(field: z.ZodNumber): { min: number; max: number } {
+  const { minValue, maxValue } = field;
+  // An integer field with no bound of its own carries the safe-integer limit, which counts as open.
   return {
-    min: field.minValue ?? Number.NEGATIVE_INFINITY,
-    max: field.maxValue ?? Number.POSITIVE_INFINITY,
+    min: minValue === null || minValue <= Number.MIN_SAFE_INTEGER ? Number.NEGATIVE_INFINITY : minValue,
+    max: maxValue === null || maxValue >= Number.MAX_SAFE_INTEGER ? Number.POSITIVE_INFINITY : maxValue,
   };
 }
 

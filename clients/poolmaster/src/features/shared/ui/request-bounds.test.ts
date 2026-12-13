@@ -30,6 +30,7 @@ describe('request schema bounds', () => {
   it("reads a number field's lowest and highest value, leaving an open end infinite", () => {
     expect(requestNumberRange(z.number().int().min(0).max(1_000_000).describe('cents'))).toEqual({ min: 0, max: 1_000_000 });
     expect(requestNumberRange(z.number())).toEqual({ min: Number.NEGATIVE_INFINITY, max: Number.POSITIVE_INFINITY });
+    expect(requestNumberRange(z.number().int().min(1))).toEqual({ min: 1, max: Number.POSITIVE_INFINITY });
   });
 
   it("reads a list field's most items from its schema, and no limit when it sets none", () => {

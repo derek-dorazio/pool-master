@@ -58,16 +58,16 @@ export function planPriceRows(billing: BillingConfig, plans: PlanConfig, locale:
 // Zod 4 uses a schema's `error` for every issue without its own message, so each check names its
 // own; the schema's message is left for a blank or non-numeric box. The form edits dollars; the
 // schema's bounds are in cents.
-const dollars = (what: string, cents: { min: number; max: number }, locale: string) => z.number({ error: `Enter ${what}.` })
+const dollars = (enterMessage: string, cents: { min: number; max: number }, locale: string) => z.number({ error: enterMessage })
   .min(toDollars(cents.min), displayString('page.billing.planPriceRowsNotBelow', { min: formatMoneyCents(cents.min, locale) }))
   .max(toDollars(cents.max), displayString('page.billing.planPriceRowsAtMost', { max: formatMoneyCents(cents.max, locale) }))
   .multipleOf(0.01, displayString('page.billing.planPriceRowsDollarsAndCents'));
 
 const bandSchema = (locale: string) => z.object({
-  entriesPerContest: z.number({ error: 'Enter a number of entries.' }).int('Whole entries only.')
-    .min(BAND_ENTRIES.min, `At least ${formatNumber(BAND_ENTRIES.min, locale)} entry.`)
-    .max(BAND_ENTRIES.max, `At most ${formatNumber(BAND_ENTRIES.max, locale)} entries.`),
-  dollars: dollars('a price', BAND_CENTS, locale),
+  entriesPerContest: z.number({ error: displayString('page.billing.planPriceEnterBandEntries') }).int(displayString('page.billing.planPriceWholeEntries'))
+    .min(BAND_ENTRIES.min, displayString('page.billing.planPriceBandEntriesAtLeast', { count: BAND_ENTRIES.min, n: formatNumber(BAND_ENTRIES.min, locale) }))
+    .max(BAND_ENTRIES.max, displayString('page.billing.planPriceBandEntriesAtMost', { count: BAND_ENTRIES.max, n: formatNumber(BAND_ENTRIES.max, locale) })),
+  dollars: dollars(displayString('page.billing.planPriceEnterBandPrice'), BAND_CENTS, locale),
 });
 
 /**
@@ -77,9 +77,9 @@ const bandSchema = (locale: string) => z.object({
  */
 export function planPriceFormSchema(locale: string) {
   return z.object({
-    yearly: dollars('a yearly price', SUBSCRIPTION_CENTS, locale),
-    monthly: dollars('a monthly price', SUBSCRIPTION_CENTS, locale),
-    bands: z.array(bandSchema(locale)).max(MAX_EXPANSION_BANDS, `At most ${String(MAX_EXPANSION_BANDS)} bands.`),
+    yearly: dollars(displayString('page.billing.planPriceEnterYearly'), SUBSCRIPTION_CENTS, locale),
+    monthly: dollars(displayString('page.billing.planPriceEnterMonthly'), SUBSCRIPTION_CENTS, locale),
+    bands: z.array(bandSchema(locale)).max(MAX_EXPANSION_BANDS, displayString('page.billing.planPriceBandsAtMost', { count: MAX_EXPANSION_BANDS, n: formatNumber(MAX_EXPANSION_BANDS, locale) })),
   }).superRefine((form, context) => {
     form.bands.forEach((band, index, bands) => {
       if (index === 0) return;

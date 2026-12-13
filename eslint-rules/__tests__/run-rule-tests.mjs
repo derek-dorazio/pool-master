@@ -1427,8 +1427,9 @@ ruleTester.run('no-literal-form-bounds', noLiteralFormBounds, {
     // A bound read from the request schema is the intended route.
     "z.string().max(requestMaxLength(RegisterRequestSchema.shape.firstName));",
     "const MAX = requestMaxLength(Schema.shape.name); z.string().max(MAX);",
-    // .min(1) says the field must be filled in.
+    // .min(1) on text or a list says it must be filled in.
     "z.string().trim().min(1, 'Name is required');",
+    "z.array(tier).min(1, 'Keep at least one tier');",
     // A chain that does not start at zod is somebody else's min/max.
     "Math.max(10, value);",
     "range.min(3);",
@@ -1455,6 +1456,16 @@ ruleTester.run('no-literal-form-bounds', noLiteralFormBounds, {
         { messageId: 'literalBound', data: { method: 'min', value: '0' } },
         { messageId: 'literalBound', data: { method: 'max', value: '10000' } },
       ],
+    },
+    {
+      // On a number, .min(1) is a floor the API owns.
+      code: "z.number().int().min(1).nullable();",
+      errors: [{ messageId: 'literalBound', data: { method: 'min', value: '1' } }],
+    },
+    {
+      // Arithmetic on literals is still a typed bound.
+      code: "z.number().max(10 * 1000);",
+      errors: [{ messageId: 'literalBound', data: { method: 'max', value: '10000' } }],
     },
     {
       code: "z.string().length(2);",
