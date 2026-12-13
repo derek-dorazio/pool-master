@@ -25,7 +25,7 @@ import { useSettingsGroupDialog } from '@/features/root-admin/use-settings-group
 import { useSettingsGroupForm } from '@/features/root-admin/use-settings-group-form';
 import {
   MAX_EXPANSION_BANDS,
-  PlanPriceFormSchema,
+  planPriceFormSchema,
   describeEntriesIncluded,
   planPriceForm,
   withPlanPrices,
@@ -55,7 +55,7 @@ export function PlanPriceDialog({
   const toForm = (value: BillingSettingsGroup['value']) => planPriceForm(value, row.plan);
   const settings = useSettingsGroupForm<BillingSettingsGroup, PlanPriceForm>({
     group,
-    resolver: zodResolver(PlanPriceFormSchema),
+    resolver: zodResolver(planPriceFormSchema(locale)),
     subject: displayString('page.billing.paymentsPaymentsSettings'),
     toForm,
     toValue: (values) => withPlanPrices(group.value, row.plan, values),

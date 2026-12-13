@@ -7,10 +7,13 @@ import { requestPasswordReset } from "@/lib/api";
 import { extractErrorMessage, throwApiError } from "@/lib/errors";
 import { getLogger } from "@/lib/logger";
 import { useInvalidatingMutation } from "@/lib/mutation-hooks";
+import { requestMaxLength } from "@/features/shared/ui/request-bounds";
 import { FormField, FormPage, Input, LinkButton, StatusPage } from "@/features/shared/ui";
 
+const IDENTIFIER_MAX = requestMaxLength(PasswordResetRequestSchema.shape.identifier);
+
 const forgotPasswordFormSchema = PasswordResetRequestSchema.extend({
-  identifier: z.string().trim().min(1, { error: () => displayString('page.auth.forgotIdentifierRequired') }).max(255),
+  identifier: z.string().trim().min(1, { error: () => displayString('page.auth.forgotIdentifierRequired') }).max(IDENTIFIER_MAX),
 });
 
 type ForgotPasswordFormValues = z.infer<typeof forgotPasswordFormSchema>;
