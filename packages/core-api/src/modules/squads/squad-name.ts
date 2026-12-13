@@ -8,7 +8,8 @@
  * Two collisions exist and they need opposite treatment:
  *
  *   - A name the USER chose collides → their problem to resolve, so it is a typed error
- *     they can act on.
+ *     they can act on: the repository's create and rename answer the taken key (#3151), and the
+ *     squad service answers SQUAD_NAME_TAKEN.
  *   - The DEFAULT name collides → not their problem. `buildDefaultSquadName` produces
  *     "{First} {Last}" (#738), so two members of one league who share a name collide, and
  *     so do two members with no name at all, since `formatUserFullName` falls back to
@@ -20,33 +21,9 @@
 import { randomUUID } from 'node:crypto';
 import type { SquadRepository } from '@poolmaster/shared/db';
 import { formatPersonName } from '@poolmaster/shared/domain';
-import { squadNameTakenError } from './errors';
 
 /** Upper bound on default-name disambiguation attempts before giving up. */
 const MAX_DEFAULT_NAME_ATTEMPTS = 50;
-
-/**
- * Rejects a user-chosen squad name that another squad in the league already holds.
- *
- * `excludeSquadId` lets a rename keep its own name — otherwise updating a squad without
- * changing its name would collide with itself.
- *
- * Raises `SQUAD_NAME_TAKEN`, which the squad route maps to a 400. A conflict is arguably
- * a 409, but no squad route declares one, and widening the published contract is not
- * this step's job — the error code carries the meaning.
- */
-export async function assertSquadNameAvailable(
-  squadRepo: SquadRepository,
-  leagueId: string,
-  name: string,
-  options: { excludeSquadId?: string } = {},
-): Promise<void> {
-  const existing = await squadRepo.findByLeagueAndName(leagueId, name);
-  if (!existing || existing.id === options.excludeSquadId) {
-    return;
-  }
-  throw squadNameTakenError(name);
-}
 
 /** A new team is named after its owner, by the one person-name rule (#2413). */
 function buildDefaultSquadName(firstName?: string | null, lastName?: string | null): string {

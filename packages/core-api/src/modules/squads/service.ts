@@ -22,7 +22,7 @@ import { forgetReads, ReadMemoKey } from '../../core/request-read-memo';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import { toSquadDetailsDto, toSquadMembershipDto } from '../../mappers/squads.mapper';
 import { activeSquadConflictError, SquadNotFoundError, SquadOperationError, squadNameTakenError } from './errors';
-import { assertSquadNameAvailable, resolveAvailableDefaultSquadName } from './squad-name';
+import { resolveAvailableDefaultSquadName } from './squad-name';
 import {
   inactivateLeagueMemberUnit,
   requireCommissionerLeft,
@@ -120,12 +120,12 @@ export class SquadService {
     await this.ensureUserCanJoinLeagueSquad(leagueId, userId);
 
     const user = await this.requireUser(userId);
-    // #202 — squad names are unique per league. A name the user typed must be rejected on
-    // collision; the default name must not be able to block them, so it disambiguates.
+    // #202 — squad names are unique per league. A name the user typed is refused at the
+    // database's key when taken (below, #3151); the default name must not be able to block them,
+    // so it disambiguates.
     const requestedName = input.name?.trim();
     let name: string;
     if (requestedName) {
-      await assertSquadNameAvailable(this.squadRepo, leagueId, requestedName);
       name = requestedName;
     } else {
       name = await resolveAvailableDefaultSquadName(
@@ -154,8 +154,8 @@ export class SquadService {
       });
       return created;
     }).catch((error: unknown) => {
-      // A create sent at the same moment passed the checks above too and took the name or the
-      // member's one team per league first (#2869): answer as the checks do.
+      // The name is taken, by an earlier team or one sent at the same moment, or the member's one
+      // team per league is (#2869, #3151).
       const taken = takenKeyOf(error);
       if (taken === UniqueKey.SQUAD_NAME) throw squadNameTakenError(name);
       if (taken === UniqueKey.SQUAD_MEMBERSHIP) throw activeSquadConflictError();
@@ -199,15 +199,14 @@ export class SquadService {
       }, 'Rejected blank squad name');
       throw new SquadOperationError('Name cannot be blank', 'SQUAD_NAME_REQUIRED');
     }
-    if (nextName !== undefined) {
-      // excludeSquadId so a no-op rename does not collide with itself (#202).
-      await assertSquadNameAvailable(this.squadRepo, leagueId, nextName, {
-        excludeSquadId: squadId,
-      });
-    }
+    // A name another team of the league holds is refused at the database's key (#202, #3151); a
+    // team renamed to its own name keeps it.
     await this.squadRepo.editDetails(squadId, {
       ...(nextName !== undefined ? { name: nextName } : {}),
       ...(input.iconKey !== undefined ? { iconKey: input.iconKey } : {}),
+    }).catch((error: unknown) => {
+      if (nextName !== undefined && takenKeyOf(error) === UniqueKey.SQUAD_NAME) throw squadNameTakenError(nextName);
+      throw error;
     });
     const squad = await this.getSquadDetails(leagueId, squadId);
     this.logger?.info({
