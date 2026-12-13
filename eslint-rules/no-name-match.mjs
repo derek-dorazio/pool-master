@@ -25,6 +25,8 @@ import { relative, sep } from 'node:path';
 
 import { allowMarkers } from './allow-markers.mjs';
 
+const MARKER = 'poolmaster-allow-name-match';
+
 const CALLBACKS = new Set(['find', 'filter', 'some', 'every', 'findIndex', 'findLast']);
 const NAMES = new Set(['name', 'label']);
 const CASE = new Set(['toLowerCase', 'toUpperCase', 'toLocaleLowerCase', 'toLocaleUpperCase', 'trim']);
@@ -65,6 +67,8 @@ function insideWhere(node) {
 
 export default {
   meta: {
+    // The comment word that excuses a finding; scripts/check-allow-markers.mjs reads it here.
+    allowMarker: MARKER,
     type: 'problem',
     docs: { description: 'No domain row looked up by its name: find it by id, code or key.' },
     schema: [{
@@ -85,7 +89,7 @@ export default {
     const baseline = context.options[0]?.baseline ?? {};
     const file = relative(context.cwd, context.filename).split(sep).join('/');
     const allowed = baseline[file] ?? 0;
-    const allow = allowMarkers(context, 'poolmaster-allow-name-match');
+    const allow = allowMarkers(context, MARKER);
     const hits = [];
     const hit = (node) => {
       if (!allow.covers(node)) hits.push({ node, what: context.sourceCode.getText(node).split('\n')[0].slice(0, 80) });

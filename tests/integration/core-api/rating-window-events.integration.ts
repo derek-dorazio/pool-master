@@ -195,11 +195,8 @@ describe('the events sync\'s rating-window events', () => {
     const sportEventId = made?.id ?? '';
     // The field load writes the week's teams before its games; here they are written as it would.
     for (const teamId of games.flatMap((game) => game.teams)) {
-      // poolmaster-allow-query-in-loop: a test fixture's teams
       const team = await getPrisma().participant.create({ data: { sportLeagueId: league.id, name: `Team ${teamId} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
-      // poolmaster-allow-query-in-loop: a test fixture's teams
       await getPrisma().participantProviderMapping.create({ data: { participantId: team.id, sportLeagueId: league.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: teamId } });
-      // poolmaster-allow-query-in-loop: a test fixture's teams
       await getPrisma().sportEventParticipant.create({ data: { sportEventId, participantId: team.id } });
     }
     const slate: ProviderScheduledGame[] = games.map((game) => ({ games: [{ providerGameId: game.providerGameId, gameNumber: 1 }], homeTeamExternalId: game.teams[0], awayTeamExternalId: game.teams[1], scheduledAt: timed(game.startsAt) }));

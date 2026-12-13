@@ -246,7 +246,6 @@ describe('the slot a moved game went to, read for voided picks (#2016)', () => {
 async function survivorPools(count: number, weeks: readonly Week[]) {
   const pools = [];
   for (let index = 0; index < count; index += 1) {
-    // poolmaster-allow-query-in-loop: fixture pools, each its own league
     pools.push(await enteredContest(ContestType.SURVIVOR, weeks));
   }
   return pools;

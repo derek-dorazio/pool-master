@@ -23,7 +23,6 @@ export async function tierSetSlot(prisma: Db, sportEventId: string): Promise<Tie
   const select = { id: true, sportEventId: true } as const;
   const slots = await prisma.sportEventSlot.findMany({ where: { sportEventId }, select });
   if (slots.length > 1) throw new Error(`Sport event ${sportEventId} has ${String(slots.length)} slots; tierSetSlot writes the set of an event with one.`);
-  // poolmaster-allow-position: the event's one slot
   if (slots.length === 1) return slots[0];
   const event = await prisma.sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { id: true, sportLeagueSeasonId: true, startDate: true } });
   await linkTestSlot(prisma, event, false);

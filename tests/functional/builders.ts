@@ -248,7 +248,6 @@ export async function contestTemplateFor(
   setup: { pickBasis?: GamePickBasis } = {},
 ): Promise<string> {
   const prisma = getFunctionalPrisma();
-  // poolmaster-allow-position: the template is the first event's league's; the rest share it
   const firstId = sportEventIds.at(0);
   if (firstId === undefined) throw new Error('fixture: a contest template needs an event');
   const first = await prisma.sportEvent.findUniqueOrThrow({ where: { id: firstId }, select: { sportLeagueId: true, sportLeague: { select: { sportId: true } } } });
@@ -301,7 +300,6 @@ export async function placeEventsForTemplate(sportEventIds: readonly string[], t
     });
   }
   for (const sportEventId of sportEventIds) {
-    // poolmaster-allow-query-in-loop: a fixture's few events
     await placeEventForTemplate(prisma, sportEventId, templateId);
   }
 }

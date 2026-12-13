@@ -23,7 +23,7 @@ interface ProviderRemapTable {
 }
 
 /** The provider-keyed tables a switch re-maps, the selected mapping first. */
-// poolmaster-allow-test-export: the re-map's table list, which the schema reference test checks against every provider-keyed model (#2032)
+// poolmaster-allow-test-export: the re-map's table list, which the schema reference test checks against every provider-keyed model (#2032) (waits on #3125)
 export const PROVIDER_REMAP_TABLES: readonly ProviderRemapTable[] = [
   { model: 'SportLeagueProviderMapping', keyColumn: 'providerLeagueId', remapClass: ProviderRemapClass.DATA },
   { model: 'SportLeagueProviderSessionTypeMapping', keyColumn: 'providerSessionType', remapClass: ProviderRemapClass.DATA },
@@ -42,7 +42,7 @@ export const PROVIDER_REMAP_TABLES: readonly ProviderRemapTable[] = [
 ];
 
 /** Tables that name a Provider but hold no key for one of our rows, so a switch leaves them. */
-// poolmaster-allow-test-export: the provider-keyed models the re-map leaves, which the schema reference test checks (#2032)
+// poolmaster-allow-test-export: the provider-keyed models the re-map leaves, which the schema reference test checks (#2032) (waits on #3125)
 export const PROVIDER_TABLES_NOT_REMAPPED: readonly { model: string; reason: string }[] = [
   { model: 'ProviderLeague', reason: 'the provider\'s own league catalog, which a mapping points at' },
   { model: 'ProviderSyncRun', reason: 'the history of a provider\'s sync runs' },

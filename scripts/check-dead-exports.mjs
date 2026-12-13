@@ -46,13 +46,18 @@ const PRODUCTION_ROOTS = ['packages/core-api/src/', 'clients/poolmaster/src/', '
 const SOURCE = /\.(ts|tsx|mts|mjs|js|cjs)$/;
 const NEVER_READ = /(^|\/)(node_modules|dist|generated)\//;
 const TEST_LIKE = /(\.(test|spec|stories)\.[cm]?[jt]sx?$)|((^|\/)(__tests__|test|tests|e2e|fixtures)\/)|([/-]test-(fixtures?|context|helpers?)\.tsx?$)|([/-]fixtures?\.tsx?$)/;
-const MARKER = /poolmaster-allow-test-export(?![\w-])\s*:\s*\S/;
+/** The comment word that keeps a test hook; scripts/check-allow-markers.mjs reads it here. */
+export const ALLOW_MARKER = 'poolmaster-allow-test-export';
+const MARKER = new RegExp(`${ALLOW_MARKER}(?![\\w-])\\s*:\\s*\\S`);
 const ORDER_BUILDERS = new Set(['explicitOrder', 'alphabeticalOrder']);
 
 /** Production source: under a production root, not a test, story, test folder or generated client. */
 export function isProduction(path) {
   return PRODUCTION_ROOTS.some((root) => path.startsWith(root)) && /\.tsx?$/.test(path) && !TEST_LIKE.test(path) && !NEVER_READ.test(path);
 }
+
+/** Whether the check reads a file's exports, so a marker there excuses something. */
+export const readsMarkersIn = isProduction;
 
 /** Whether a file that names an export counts as a test reading it. */
 export function isTestLike(path) {

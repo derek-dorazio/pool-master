@@ -120,10 +120,8 @@ async function seedRatingProfiles(rows: number) {
   Object.assign(lastSeed, { sportLeagueIds: [], platformRatingProfileIds: [] });
   const prefix = `Scaling ${randomUUID().slice(0, 8)}`;
   for (let index = 0; index < rows; index++) {
-    // poolmaster-allow-query-in-loop: scaling seed rows
     const profileId = await ratingProfile(`${prefix} ${index}`);
     lastSeed.platformRatingProfileIds.push(profileId);
-    // poolmaster-allow-query-in-loop: scaling seed rows
     lastSeed.sportLeagueIds.push(await leagueNaming(profileId));
   }
   return { rootAdmin: await createTestUser({ displayName: `Scaling Rating ${prefix}`, isRootAdmin: true }) };

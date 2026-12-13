@@ -30,6 +30,8 @@ import { relative, sep } from 'node:path';
 
 import { allowMarkers } from './allow-markers.mjs';
 
+const MARKER = 'poolmaster-allow-clock-year';
+
 const YEAR_METHODS = new Set(['getFullYear', 'getUTCFullYear']);
 /** A key type that names a sport, a league or a Season: `Sport`, `…League`, `…LeagueCode`, `…SeasonKey`. A status or plan enum (`SportEventStatus`, `LeaguePlan`) is not one. */
 const KEYED_BY = /^(?:Sport|\w*League|\w*Season|\w*(?:League|Season|Sport)(?:Code|Key|Id))$/;
@@ -58,6 +60,8 @@ function isKeyedByLeague(params) {
 
 export default {
   meta: {
+    // The comment word that excuses a finding; scripts/check-allow-markers.mjs reads it here.
+    allowMarker: MARKER,
     type: 'problem',
     docs: {
       description: 'No year worked out from a date, and no table of facts keyed by league, sport or Season, in production source: read the Season or the fact from the model.',
@@ -82,7 +86,7 @@ export default {
     const baseline = context.options[0]?.baseline ?? {};
     const file = relative(context.cwd, context.filename).split(sep).join('/');
     const allowed = baseline[file] ?? 0;
-    const allow = allowMarkers(context, 'poolmaster-allow-clock-year');
+    const allow = allowMarkers(context, MARKER);
     const hits = [];
 
     return {

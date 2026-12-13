@@ -206,6 +206,8 @@ function repeatingAncestor(sourceCode, node) {
 
 export default {
   meta: {
+    // The comment word that excuses a finding; scripts/check-allow-markers.mjs reads it here.
+    allowMarker: MARKER,
     type: 'problem',
     docs: {
       description: 'No repository or Prisma call per loop iteration in the backend; batch it (review-triggers.md §5).',

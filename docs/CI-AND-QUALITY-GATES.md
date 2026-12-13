@@ -719,6 +719,30 @@ the test runners reads the list.
   past its fix-by date, naming it OVERDUE. It is not a PR gate, so a date passing never blocks an
   unrelated PR; the daily CI check reads its result.
 
+### Allow markers (#3123, #3124)
+
+An inline `// poolmaster-allow-<rule>: <reason>` comment excuses one finding of the rule or check
+that reads that word (`rules/workflow-rules.md` §3 *Allow markers*).
+`scripts/check-allow-markers.mjs` holds every marker to two things:
+
+- **It sits where its rule runs.** The check takes each marker word from its owner: an ESLint rule
+  of the local plugin declares it as `meta.allowMarker`, and a check script
+  (`check-computed-test-writes`, `check-dead-exports`, `check-balldontlie-league-names`) exports
+  `ALLOW_MARKER` and `readsMarkersIn(path)`. For a rule it asks ESLint's resolved config for the
+  file (`calculateConfigForFile`) whether the rule is on there. A marker in a file its rule or check
+  does not read, or a word nobody owns, fails with its file and line. This is how the 173
+  `query-in-loop`, `position` and `list-lookup` markers in `tests/` were found: those rules run on
+  production source only.
+- **One that waits names its ticket.** A marker that waits on other work ends its reason with
+  `(waits on #<n>)`. Any other wording that says it waits fails.
+
+- **On PRs:** `npm run rules:check:allow-markers` (in `rules:check`, `--structure-only`) checks
+  both with no network.
+- **Daily:** the **Known flaky tests** workflow (`.github/workflows/flaky-tests.yml`) also runs the
+  full check, which asks GitHub for each waited-on ticket and fails on one that is closed or is not
+  an issue: the work is done, so the marker and the code it excuses go. Like the flaky list, it is
+  not a PR gate, so a ticket closing never blocks an unrelated PR.
+
 ## Detail: the review triggers check (advisory)
 
 This check runs only on `pull_request` events. It calls
@@ -1213,6 +1237,8 @@ scripts/check-openapi-fresh.mjs      — gate 6
 scripts/check-plan-references.mjs    — plan references (warn-only, #147)
 scripts/check-flaky-tests.mjs        — known flaky tests list (shape on PRs; tickets and
                                         fix-by dates daily, .github/workflows/flaky-tests.yml)
+scripts/check-allow-markers.mjs      — allow markers sit where their rule runs, and waiting ones name
+                                        a ticket (shape on PRs; ticket states daily, flaky-tests.yml)
 scripts/check-pr-review-triggers.mjs    — review triggers gate (PRs only)
 scripts/check-schema-migration-drift.mjs — schema/migration drift gate (#340),
                                           run by the schema-migration-drift job

@@ -92,7 +92,6 @@ async function clutchPlayoff(input: { teams: number; playersPerTeam: number; onB
   /** The semifinals played: team 2k beat team 2k+1. */
   const playSemifinals = async () => {
     for (let pair = 0; pair < input.teams / 2; pair += 1) {
-      // poolmaster-allow-query-in-loop: fixture matches
       await createMatchRow(prisma, {
         sportEventId: event.id, sportEventRoundId: semifinalRound.id, sportEventSlotId: semifinalSlotId, matchNumber: pair + 1,
         teams: [teamRowOf(pair * 2), teamRowOf(pair * 2 + 1)], isNeutralSite: false, scheduledDate: KICKOFF, result: { scores: [24, 17], winnerSideNumber: 1 },

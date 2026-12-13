@@ -79,7 +79,6 @@ async function queueResetEmail(server: FastifyInstance): Promise<void> {
   expect(response.statusCode).toBe(202);
   // The email is queued after the reply; wait for its row.
   for (let poll = 0; poll < 100; poll++) {
-    // poolmaster-allow-query-in-loop: test polling for one row, bounded
     const message = await getPrisma().emailMessage.findFirst({ where: { recipientUserId: user.id } });
     if (message) {
       expect(message.status).toBe('QUEUED');

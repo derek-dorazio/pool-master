@@ -45,7 +45,6 @@ describe('the automatic Re-settle migration\'s job rewrite', () => {
     ];
     const ids: string[] = [];
     for (const [type, payload] of rows) {
-      // poolmaster-allow-query-in-loop: one row per shape, three in all
       ids.push((await prisma.backgroundJob.create({ data: { type, payload, trigger: JobTrigger.SYSTEM }, select: { id: true } })).id);
     }
     const payloads = async () => (await prisma.backgroundJob.findMany({ where: { id: { in: ids } }, select: { id: true, payload: true } }))

@@ -179,7 +179,7 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
     const idsByRating = new Map<number, string[]>();
     for (const write of input.writes) idsByRating.set(write.rating, [...(idsByRating.get(write.rating) ?? []), write.rosterRowId]);
     await this.prisma.$transaction([...idsByRating].map(([rating, ids]) =>
-      // poolmaster-allow-query-in-loop: one statement per distinct rating, in one transaction; a batch of different values per row needs raw SQL, which Derek ruled out
+      // poolmaster-allow-query-in-loop: one statement per distinct rating, in one transaction (waits on #2837)
       this.prisma.sportLeagueSeasonParticipantTeam.updateMany({
         where: { id: { in: ids } },
         data: { rating, ratingAsOfSeasonSlotId: input.ratingAsOfSeasonSlotId, ratedAt: input.ratedAt },

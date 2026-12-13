@@ -32,7 +32,7 @@ export function getOrCreateClientTraceId(): string {
   }
 }
 
-// poolmaster-allow-test-export: the trace id is module state held for the whole tab; tests clear it between cases
+// poolmaster-allow-test-export: the trace id is module state held for the whole tab; tests clear it between cases (waits on #3125)
 export function resetClientTraceIdForTests() {
   inMemoryClientTraceId = null;
 }

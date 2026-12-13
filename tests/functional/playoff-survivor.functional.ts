@@ -131,7 +131,6 @@ describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', (
     const coveredSlotIds = coveredSlots.map((slot) => slot.contestSeasonSlotId);
     /** Each round is a week of its own (18.A0), picked and submitted on its covered slot's entry slot; covered slots come in play order. */
     const path = (name: keyof typeof players, roundNumber: number) => ({
-      // poolmaster-allow-position: covered slots come in play order, round n the nth
       contestId, entryId: entries[name], contestSeasonSlotId: expectDefined(coveredSlots[roundNumber - 1], `round ${String(roundNumber)}'s covered slot`).entrySlotId,
     });
     const save = async (name: keyof typeof players, roundNumber: number, key: string) =>

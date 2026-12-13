@@ -50,7 +50,7 @@ export interface PlayerGameScore {
   value: number;
 }
 
-// poolmaster-allow-test-export: the Clutch Card (#2030) totals a card by it; this slice pins the rule (#2027 Tests).
+// poolmaster-allow-test-export: the Clutch Card (#2030) totals a card by it; this slice pins the rule (#2027 Tests) (waits on #3125)
 /**
  * Each player's total over the scores given: a card over several slots of one event sums by
  * player, since scores are keyed by player and Game, never by field row.

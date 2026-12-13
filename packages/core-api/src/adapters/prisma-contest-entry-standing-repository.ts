@@ -58,7 +58,7 @@ export class PrismaContestEntryStandingRepository implements ContestEntryStandin
     // ON CONFLICT was: both read no row, and both would create the same frozen standing.
     await this.prisma.$transaction([
       ...updates.map(({ id, write: { contestEntryId: _entry, ...standing } }) =>
-        // poolmaster-allow-query-in-loop: only the changed rows, sent together in one transaction (#1172); a batch of different values per row needs raw SQL, which Derek ruled out
+        // poolmaster-allow-query-in-loop: only the changed rows, sent together in one transaction (#1172), each row its own value (waits on #2837)
         this.prisma.contestEntryStanding.update({ where: { id }, data: standing })),
       ...(creates.length > 0 ? [this.prisma.contestEntryStanding.createMany({ data: creates, skipDuplicates: true })] : []),
     ]);
@@ -129,7 +129,7 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
     await this.prisma.$transaction([
       ...(staleIds.length > 0 ? [this.prisma.contestEntrySlotStanding.deleteMany({ where: { id: { in: staleIds } } })] : []),
       ...updates.map(({ id, write: { contestEntryId: _entry, contestSeasonSlotId: _slot, ...standing } }) =>
-        // poolmaster-allow-query-in-loop: only the changed rows, sent together in one transaction (#1172); a batch of different values per row needs raw SQL, which Derek ruled out
+        // poolmaster-allow-query-in-loop: only the changed rows, sent together in one transaction (#1172), each row its own value (waits on #2837)
         this.prisma.contestEntrySlotStanding.update({ where: { id }, data: standing })),
       ...(creates.length > 0 ? [this.prisma.contestEntrySlotStanding.createMany({ data: creates, skipDuplicates: true })] : []),
       ...(jobs.length > 0 ? [backgroundJobsInsert(this.prisma, jobs)] : []),

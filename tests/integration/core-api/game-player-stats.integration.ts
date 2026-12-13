@@ -79,12 +79,10 @@ async function footballWeek(players: number, gameIds: readonly string[] = ['7001
   for (const [index, externalId] of gameIds.entries()) {
     const [away, home] = index % 2 === 0 ? [chiefs, bills] : [ravens, steelers];
     const matchNumber = index + 1;
-    // poolmaster-allow-query-in-loop: fixture matches
     const match = await createMatchRow(prisma, {
       sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber,
       teams: [fieldRow(away.id), fieldRow(home.id)], isNeutralSite: false, providerMapping: { providerCode: ProviderCode.BALLDONTLIE, externalId },
     });
-    // poolmaster-allow-query-in-loop: fixture matches
     games.push(await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id }, select: { id: true, sportEventRoundMatchId: true } }));
   }
   const position = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code: 'QB', displayOrder: 1, isFieldEligible: true } });
@@ -216,7 +214,6 @@ describe('a Game\'s box score', () => {
     // Two box score reads of one event can run at once: each write deletes the Game's rows and
     // creates its own, so without a lock both deletes miss the other's rows and one create fails.
     for (let round = 0; round < 5; round += 1) {
-      // poolmaster-allow-query-in-loop: repeats the race a few times so an unlocked write is caught
       const results = await Promise.allSettled([write(100 + round), write(200 + round)]);
       expect(results.map((result) => result.status)).toEqual(['fulfilled', 'fulfilled']);
       const values = new Set((await statRows(league.id)).map((row) => row.value));
@@ -473,7 +470,6 @@ describe('a Clutch Card settles only after its Games\' box scores are read after
   async function runScoringJobs(sportLeagueId: string) {
     const jobs = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SCORE_GAME_PLAYERS }, select: { payload: true } });
     for (const { payload } of jobs.filter((job) => (job.payload as { sportLeagueId?: string }).sportLeagueId === sportLeagueId)) {
-      // poolmaster-allow-query-in-loop: a test runs each queued job in turn
       await scorer().scoreGames(ScoreGamePlayersJobPayloadSchema.parse(payload));
     }
   }

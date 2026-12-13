@@ -42,6 +42,8 @@ function propertyName(member) {
 /** @type {import('eslint').Rule.RuleModule} */
 export default {
   meta: {
+    // The comment word that excuses a finding; scripts/check-allow-markers.mjs reads it here.
+    allowMarker: MARKER,
     type: 'problem',
     docs: {
       description:

@@ -1046,7 +1046,7 @@ class Loader {
     };
     // Tiers and prices follow the field's one order (#1807), on the event's tier-set slot (#2044).
     const { event: read } = await must(getEvent({ client, path }), `Read ${event.name}`);
-    // poolmaster-allow-list-lookup: the event's own sets, one of which is its tier-set slot
+    // The event's own sets, one of which is its tier-set slot.
     const tierSet = read.tierSets.find((set) => set.isTierSetSlot);
     if (tierSet === undefined) throw new Error(`${event.name} has no tier-set slot to tier and price.`);
     const slotPath = { eventId, seasonSlotId: tierSet.seasonSlotId };

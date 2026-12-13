@@ -20,6 +20,8 @@ import { relative, sep } from 'node:path';
 
 import { allowMarkers } from './allow-markers.mjs';
 
+const MARKER = 'poolmaster-allow-raw-sql';
+
 const RAW = new Set(['$queryRaw', '$executeRaw']);
 const UNSAFE = new Set(['$queryRawUnsafe', '$executeRawUnsafe']);
 
@@ -30,6 +32,8 @@ function rawMethod(node) {
 
 export default {
   meta: {
+    // The comment word that excuses a finding; scripts/check-allow-markers.mjs reads it here.
+    allowMarker: MARKER,
     type: 'problem',
     docs: { description: 'No raw SQL unless a reviewed poolmaster-allow-raw-sql marker says what Prisma cannot express; the Unsafe forms never.' },
     schema: [{
@@ -51,7 +55,7 @@ export default {
     const baseline = context.options[0]?.baseline ?? {};
     const file = relative(context.cwd, context.filename).split(sep).join('/');
     const allowed = baseline[file] ?? 0;
-    const allow = allowMarkers(context, 'poolmaster-allow-raw-sql');
+    const allow = allowMarkers(context, MARKER);
     const marked = [];
 
     function check(node, callee) {

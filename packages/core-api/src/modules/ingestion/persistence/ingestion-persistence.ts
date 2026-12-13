@@ -169,7 +169,7 @@ export class IngestionPersistence {
       }
       const values = participantValues(participant);
       if (!participantValuesEqual(mapping.participant, values)) {
-        // poolmaster-allow-query-in-loop: the changed participants of one provider feed (per-row values, one transaction)
+        // poolmaster-allow-query-in-loop: the changed participants of one provider feed, each row its own value (waits on #2835)
         updates.push(this.prisma.participant.update({ where: { id: mapping.participantId }, data: values }));
       }
     }
@@ -521,7 +521,7 @@ export class IngestionPersistence {
           data: toCreate.map((plan) => ({ sportEventId, participantId: plan.participantId, ...plan.data })),
           select: { id: true, participantId: true },
         }),
-        // poolmaster-allow-query-in-loop: the changed rows of one event's field (per-row values, one transaction)
+        // poolmaster-allow-query-in-loop: the changed rows of one event's field, each row its own value (waits on #2835)
         ...toUpdate.map((plan) => this.prisma.sportEventParticipant.update({
           where: { id: (plan.existing as { id: string }).id },
           data: plan.data,
