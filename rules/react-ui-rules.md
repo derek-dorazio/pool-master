@@ -103,11 +103,14 @@ backend/web boundary: a fact the web works out is a second computation of it, wh
   the API's order. A user choosing a view of the rows is not the screen deciding for them.
 - **Still allowed:** formatting a value for display (dates, numbers, money, display strings
   through the shared formatters and the display-strings module) and pure layout (which
-  columns show at a width, splitting a list the API sent into rows of a fixed size).
+  columns show at a width, splitting a list the API sent into rows of a fixed size). Ordering
+  an enum marked `alphabeticalOrder` by its display strings in the reader's language
+  (`rules/ux-rules.md` §16 item 9, *Sorting follows the words*) is display too: the order
+  depends on words only the web holds, not on a fact.
 - **Not allowed, for example:** re-sorting a list by date, position or name; finding a
   team's next game or the round it went out in by scanning a bracket; working out a plan
   change's effects, whether a contest is full, or which years have a championship from
-  several lists; counting rows the API could count; filtering a list by status before
+  several lists; counting rows; filtering a list by status before
   showing it; sending the API a list of statuses so the browser chooses the question.
 - **Commissioner lists that can grow use `DataGrid`.** Members, teams, invitations and
   contests can reach thousands of rows in a large league, so a commissioner screen listing
