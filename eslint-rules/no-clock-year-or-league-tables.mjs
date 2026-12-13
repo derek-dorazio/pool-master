@@ -18,16 +18,12 @@
  *     fact. An empty `new Map<Sport, …>()` filled from API or database rows is an index over
  *     data, not a table in code, and is not reported.
  *
- * Grandfathered files sit on a shrink-only count (`eslint-rules/clock-year-baseline.json`): a
- * file over its count reports every hit, so a listed file cannot add one, and
- * `rules:check:baseline-ratchet` keeps the counts going down. Date arithmetic that is not a
- * season (the last day of a month, a calendar shown on screen) takes
+ * Date arithmetic that is not a season (the last day of a month, a calendar shown on screen), and
+ * a table that is the screen's own art rather than a fact (a drawing per sport), takes
  * `// poolmaster-allow-clock-year: <reason>` on the line before. The sport registry, the scoring
  * families and the display strings are exempt in eslint.config.js: a code-to-words map keyed by
  * sport is a display string, and the frozen registry is retired by its own check.
  */
-import { relative, sep } from 'node:path';
-
 import { allowMarkers } from './allow-markers.mjs';
 
 const MARKER = 'poolmaster-allow-clock-year';
@@ -66,26 +62,17 @@ export default {
     docs: {
       description: 'No year worked out from a date, and no table of facts keyed by league, sport or Season, in production source: read the Season or the fact from the model.',
     },
-    schema: [{
-      type: 'object',
-      properties: { baseline: { type: 'object', additionalProperties: { type: 'integer', minimum: 0 } } },
-      additionalProperties: false,
-    }],
+    schema: [],
     messages: {
       clockYear:
         '{{method}}() works a year out of a date. The current year or season is the league\'s Season (its championshipYear or provider season id), read from the model or the API (rules/domain-model-conventions-rules.md §17). Date arithmetic that is not a season takes "// poolmaster-allow-clock-year: <reason>".',
       leagueTable:
         'A table keyed by {{key}} holds facts about particular leagues or sports in code. Put them on the model (a column on the league, slot definition or Season) and read them (rules/domain-model-conventions-rules.md §17).',
-      overBaseline:
-        '{{what}} — this file has {{found}} clock-year or league-table hits and eslint-rules/clock-year-baseline.json allows {{allowed}}. Remove the new one: read the fact from the model.',
       missingReason: 'poolmaster-allow-clock-year needs a reason: "// poolmaster-allow-clock-year: <why this is not a season>".',
       unusedAllow: 'This poolmaster-allow-clock-year marker excuses nothing; delete it.',
     },
   },
   create(context) {
-    const baseline = context.options[0]?.baseline ?? {};
-    const file = relative(context.cwd, context.filename).split(sep).join('/');
-    const allowed = baseline[file] ?? 0;
     const allow = allowMarkers(context, MARKER);
     const hits = [];
 
@@ -99,7 +86,7 @@ export default {
       TSTypeReference(node) {
         if (node.typeName.type !== 'Identifier' || node.typeName.name !== 'Record') return;
         const params = (node.typeArguments ?? node.typeParameters)?.params;
-        if (!isKeyedByLeague(params)) return;
+        if (!isKeyedByLeague(params) || allow.covers(node)) return;
         const key = keyNames(params[0]).join(' | ');
         hits.push({ node, messageId: 'leagueTable', data: { key }, what: `Record<${key}, …>` });
       },
@@ -107,16 +94,14 @@ export default {
         if (node.callee.type !== 'Identifier' || node.callee.name !== 'Map') return;
         if (node.arguments[0]?.type !== 'ArrayExpression') return;
         const params = (node.typeArguments ?? node.typeParameters)?.params;
-        if (!isKeyedByLeague(params)) return;
+        if (!isKeyedByLeague(params) || allow.covers(node)) return;
         const key = keyNames(params[0]).join(' | ');
         hits.push({ node, messageId: 'leagueTable', data: { key }, what: `Map<${key}, …>` });
       },
       'Program:exit'() {
         allow.reportUnused();
-        if (hits.length <= allowed) return;
         for (const { node, messageId, data, what } of hits) {
-          if (allowed === 0) context.report({ node, messageId, data });
-          else context.report({ node, messageId: 'overBaseline', data: { what, found: String(hits.length), allowed: String(allowed) } });
+          context.report({ node, messageId, data });
         }
       },
     };

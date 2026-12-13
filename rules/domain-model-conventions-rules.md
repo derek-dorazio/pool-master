@@ -973,7 +973,7 @@ by where it sits in an array or by counting.
 - **Enforced (#2115):** `poolmaster/no-positional-pick` reports `[n]` with a literal index,
   `.at(n)` and `[x.length - 1]` on a list named `rounds`, `slots`, `phases`, `events`,
   `games`, `matches`, `sides`, `seasons`, `regions` or `fieldRows` in production source.
-  Files that still have one sit on a shrink-only count (`eslint-rules/positional-pick-baseline.json`).
+  No list lets a file keep one.
   It cannot see `indexOf(...) + 1`, a counter, or a list under another name; review still
   owns those.
 

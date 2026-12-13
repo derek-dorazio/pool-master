@@ -14,7 +14,6 @@ import vitest from '@vitest/eslint-plugin';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import poolmaster from './eslint-rules/index.mjs';
-import { QUERY_STATES_BASELINE } from './eslint-rules/query-states-baseline.mjs';
 
 // eslint-plugin-react's `version: 'detect'` calls `context.getFilename()`, which
 // ESLint 10 removed (#1384). Read the installed React version here instead.
@@ -23,10 +22,6 @@ const REACT_VERSION = createRequire(import.meta.url)('react/package.json').versi
 // #1615: the Button className overrides each grandfathered file may still have, by repo path.
 const BUTTON_STYLE_BASELINE = Object.fromEntries(
   Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/button-style-baseline.json', import.meta.url), 'utf8')))
-    .filter(([key]) => !key.startsWith('$')),
-);
-const CLOCK_YEAR_BASELINE = Object.fromEntries(
-  Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/clock-year-baseline.json', import.meta.url), 'utf8')))
     .filter(([key]) => !key.startsWith('$')),
 );
 
@@ -39,12 +34,6 @@ const DTO_SHAPE_BASELINE = Object.fromEntries(
 // #2113: the raw SQL markers each production file may have, by repo path.
 const RAW_SQL_BASELINE = Object.fromEntries(
   Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/raw-sql-baseline.json', import.meta.url), 'utf8')))
-    .filter(([key]) => !key.startsWith('$')),
-);
-
-// #2115: the positional picks of a domain item each grandfathered file may still have, by repo path.
-const POSITIONAL_PICK_BASELINE = Object.fromEntries(
-  Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/positional-pick-baseline.json', import.meta.url), 'utf8')))
     .filter(([key]) => !key.startsWith('$')),
 );
 
@@ -434,13 +423,12 @@ export default tseslint.config(
   },
   {
     // #1588: one loading, error and empty look. Shared primitives are where the states are
-    // drawn; root admin files still on the old look sit on a shrink-only baseline.
+    // drawn.
     files: ['clients/poolmaster/src/features/**/*.tsx', 'clients/poolmaster/src/routes/**/*.tsx'],
     ignores: [
       'clients/poolmaster/src/features/shared/ui/**',
       '**/*.test.tsx',
       '**/*.spec.tsx',
-      ...QUERY_STATES_BASELINE,
     ],
     plugins: { poolmaster },
     rules: { 'poolmaster/no-hand-written-query-states': 'error' },
@@ -670,9 +658,9 @@ export default tseslint.config(
   },
   {
     // #1927: no year worked out from a date and no table of facts keyed by league, sport or
-    // Season (rules/domain-model-conventions-rules.md §17). Files that still have one sit on a
-    // shrink-only baseline. The frozen sport registry, the scoring families and the display
-    // strings are exempt; tests build dates and per-sport fixtures freely.
+    // Season (rules/domain-model-conventions-rules.md §17). The frozen sport registry, the
+    // scoring families and the display strings are exempt; tests build dates and per-sport
+    // fixtures freely.
     files: ['packages/core-api/src/**/*.ts', 'packages/shared/**/*.ts', 'clients/poolmaster/src/**/*.{ts,tsx}'],
     ignores: [
       'packages/shared/domain/sports/**',
@@ -686,12 +674,11 @@ export default tseslint.config(
       '**/*.stories.tsx',
     ],
     plugins: { poolmaster },
-    rules: { 'poolmaster/no-clock-year-or-league-tables': ['error', { baseline: CLOCK_YEAR_BASELINE }] },
+    rules: { 'poolmaster/no-clock-year-or-league-tables': 'error' },
   },
   {
     // #2115: no domain item picked by array position when the model gives it a meaning
-    // (rules/domain-model-conventions-rules.md §17). Files that still have one sit on a
-    // shrink-only baseline; tests and stories index freely.
+    // (rules/domain-model-conventions-rules.md §17). Tests and stories index freely.
     files: ['packages/core-api/src/**/*.ts', 'packages/shared/**/*.ts', 'clients/poolmaster/src/**/*.{ts,tsx}'],
     ignores: [
       'packages/shared/generated/**',
@@ -702,7 +689,7 @@ export default tseslint.config(
       '**/*.stories.tsx',
     ],
     plugins: { poolmaster },
-    rules: { 'poolmaster/no-positional-pick': ['error', { baseline: POSITIONAL_PICK_BASELINE }] },
+    rules: { 'poolmaster/no-positional-pick': 'error' },
   },
   {
     // #2113: no raw SQL unless a reviewed marker says what Prisma cannot express

@@ -47,20 +47,20 @@ Already enforced mechanically, and therefore **not** triggers:
 | A route running more than 25 queries per request | the functional suite's query budget check (`rules/testing-rules.md` §6 *Backend Functional API Tests*) |
 | A new use of a name a plan retired (the registry's round labels, `eventSeries`, `IngestionFeedType`…) | `rules:check:retired-names` (`scripts/retired-names.json`) |
 | A new field or export in the frozen sport registry | `rules:check:sport-registry-frozen` |
-| A year worked out from a date (`getFullYear`, `getUTCFullYear`), or a `Record`/`Map` keyed by sport, league or Season holding facts | `poolmaster/no-clock-year-or-league-tables` (ESLint, shrink-only baseline) |
+| A year worked out from a date (`getFullYear`, `getUTCFullYear`), or a `Record`/`Map` keyed by sport, league or Season holding facts | `poolmaster/no-clock-year-or-league-tables` (ESLint, no baseline) |
 | A web import from `@poolmaster/shared` or `/domain` that is not contract vocabulary (a sport definition, a limit, a derivation) | `rules:check:web-shared-imports` (`scripts/web-shared-imports-baseline.json`, its `$allowed` patterns ratcheted too) |
-| A shared enum value written as a string in a web comparison, `case` label or literal type | `poolmaster/no-enum-string-literals` (ESLint, shrink-only baseline) |
+| A shared enum value written as a string in a web comparison, `case` label or literal type | `poolmaster/no-enum-string-literals` (ESLint, no baseline) |
 | A web interface or object type copying a generated hey-api type under another name | `poolmaster/no-dto-shaped-local-types` (ESLint, shrink-only baseline) |
 | An enum of the web app's own, declared or as a `const` object of codes | `poolmaster/no-local-enums` (ESLint, shrink-only baseline) |
 | An export nothing else uses, or one only tests, stories or fixtures use (a test-only path in production source) | `rules:check:dead-exports` (`scripts/dead-exports.json`; no allow marker: a test reaches module state through a fresh module per case) |
-| A round, slot, phase, event, game, match, side, season, region or field row picked by a literal index, `.at(n)` or `length - 1` | `poolmaster/no-positional-pick` (ESLint, shrink-only baseline) |
+| A round, slot, phase, event, game, match, side, season, region or field row picked by a literal index, `.at(n)` or `length - 1` | `poolmaster/no-positional-pick` (ESLint, no baseline) |
 | A `Json` column, or a feed key (`externalId`, `provider…Id`, `providerCode`) outside a `…ProviderMapping` table, in the Prisma schema | `rules:check:schema-shapes` (listed with owner or reason, shrink-only) |
 | A model with no `Definitive for:` line, a field with no `Source: … Write: ….` line, or a field changed while its comment was not | `rules:check:schema-docs` (models written before the rule listed with their missing lines, shrink-only) |
 | A `$queryRaw` / `$executeRaw` without a `poolmaster-allow-raw-sql` reason, any `…Unsafe` raw query or `Prisma.raw`, or a new marker not declared in `scripts/baseline-raises.json` | `poolmaster/no-raw-sql` (ESLint, per-file marker count, shrink-only) |
 | A repository port taking `Partial<Entity>` (or `Partial<Omit<Entity, …>>`) instead of a named method per change | `poolmaster/no-catch-all-updates` (ESLint, no baseline) |
 | A write that sets a status column without the status it moves from in its `where`, and no `Unguarded:` reason in the method's JSDoc | `poolmaster/guarded-status-writes` (ESLint, no baseline; review holds the reason). It reads the `data` written inline at the Prisma call only, spreads of object literals included: a `data` built elsewhere or passed into a helper (a `written(id, data)` or `movedFrom(id, from, data)` style method) is not checked and stays a review trigger |
 | A data-access rule on `rules/data-access-rules.md` that names no check, or a check that no longer exists | `rules:check:data-access-rules` |
-| A Prisma `where` on `name` (plain or `equals`), or a `find`/`filter`/`some` callback or `a.name === b.name` comparing names or labels, without a `poolmaster-allow-name-match` reason | `poolmaster/no-name-match` (ESLint, shrink-only baseline) |
+| A Prisma `where` on `name` (plain or `equals`), or a `find`/`filter`/`some` callback or `a.name === b.name` comparing names or labels, without a `poolmaster-allow-name-match` reason | `poolmaster/no-name-match` (ESLint, no baseline) |
 
 Triggers cover only what needs **judgement** — things no scanner can infer and a file list
 does not reveal.

@@ -12,8 +12,8 @@ export interface FormatGuide {
 
 /**
  * Each way to play's guide on the How to Play page (#878). A `Record` over the contest types,
- * so a new way to play gains its guide with its definition, as a sport gains its line in
- * `SPORT_BLURBS`.
+ * so a new way to play gains its guide with its definition, as a sport gains its line in its
+ * `blurb` sport word.
  */
 export const FORMAT_GUIDES: Record<ContestType, FormatGuide> = {
   TIERED: {

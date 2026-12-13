@@ -14,11 +14,7 @@
  * declared field (the earliest by `startsAt`), or the one row a nested create wrote. Such a read
  * takes `// poolmaster-allow-position: <the order it relies on>` on the line before. A marker
  * excuses one pick, the first in its statement: a second pick there needs its own reason.
- *
- * Grandfathered files sit on a shrink-only count (`eslint-rules/positional-pick-baseline.json`).
  */
-import { relative, sep } from 'node:path';
-
 import { allowMarkers } from './allow-markers.mjs';
 
 const MARKER = 'poolmaster-allow-position';
@@ -48,24 +44,15 @@ export default {
     allowMarker: MARKER,
     type: 'problem',
     docs: { description: 'No domain item picked by array position: read the field the model gives it (slot kind, round or game number, phase).' },
-    schema: [{
-      type: 'object',
-      properties: { baseline: { type: 'object', additionalProperties: { type: 'integer', minimum: 0 } } },
-      additionalProperties: false,
-    }],
+    schema: [],
     messages: {
       positionalPick:
         '{{pick}} picks a {{list}} item by its position. Read the field the model gives it (a slot kind, a round or game number, a phase, the covered slot) instead (rules/domain-model-conventions-rules.md §17). Where the order is the meaning, add "// poolmaster-allow-position: <the order it relies on>".',
       missingReason: 'poolmaster-allow-position needs a reason: "// poolmaster-allow-position: <the order it relies on>".',
       unusedAllow: 'This poolmaster-allow-position marker excuses nothing; delete it.',
-      overBaseline:
-        '{{pick}} — this file has {{found}} positional picks and eslint-rules/positional-pick-baseline.json allows {{allowed}}. Remove the new one: read the field the model gives it.',
     },
   },
   create(context) {
-    const baseline = context.options[0]?.baseline ?? {};
-    const file = relative(context.cwd, context.filename).split(sep).join('/');
-    const allowed = baseline[file] ?? 0;
     const allow = allowMarkers(context, MARKER);
     const hits = [];
 
@@ -96,10 +83,8 @@ export default {
       },
       'Program:exit'() {
         allow.reportUnused();
-        if (hits.length <= allowed) return;
         for (const { node, data } of hits) {
-          if (allowed === 0) context.report({ node, messageId: 'positionalPick', data });
-          else context.report({ node, messageId: 'overBaseline', data: { ...data, found: String(hits.length), allowed: String(allowed) } });
+          context.report({ node, messageId: 'positionalPick', data });
         }
       },
     };

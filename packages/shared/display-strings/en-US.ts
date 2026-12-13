@@ -1854,6 +1854,8 @@ export const enUS = {
   // out reads the generic `word.<role>`. Proper names (Super Bowl, PGA Tour) are model columns.
   sport: {
     GOLF: {
+      blurb: 'Pick golfers for a tournament and count their best scores, from one event to a season of majors.',
+      sceneLabel: 'A golf flag on the green',
       participant_one: 'golfer',
       participant_other: 'golfers',
       event_one: 'tournament',
@@ -1867,6 +1869,8 @@ export const enUS = {
       eventStart: 'first tee time',
     },
     HORSE_RACING: {
+      blurb: 'Back horses in the big races, from a sweep on the Derby to a stable bought under a salary cap.',
+      sceneLabel: 'A horseshoe by the racetrack rail',
       participant_one: 'horse',
       participant_other: 'horses',
       event_one: 'race',
@@ -1881,6 +1885,8 @@ export const enUS = {
       topPlaces: 'Win / Place / Show',
     },
     AUTO_RACING: {
+      blurb: 'Formula 1, NASCAR and IndyCar: pick drivers and score the points they finish in.',
+      sceneLabel: 'A checkered flag over the track',
       participant_one: 'driver',
       participant_other: 'drivers',
       event_one: 'race',
@@ -1893,6 +1899,8 @@ export const enUS = {
       eventStart: 'green flag',
     },
     CYCLING: {
+      blurb: "Pick riders for the WorldTour's races and score where they finish.",
+      sceneLabel: 'A road bicycle',
       participant_one: 'rider',
       participant_other: 'riders',
       event_one: 'race',
@@ -1905,6 +1913,8 @@ export const enUS = {
       eventStart: 'start',
     },
     RUNNING: {
+      blurb: 'Pick runners for the World Marathon Majors and score where they finish.',
+      sceneLabel: 'A marathon finish line',
       participant_one: 'runner',
       participant_other: 'runners',
       event_one: 'race',
@@ -1917,6 +1927,8 @@ export const enUS = {
       eventStart: 'start',
     },
     BASKETBALL: {
+      blurb: 'March Madness and playoff brackets, survivor pools, and squares on the big games.',
+      sceneLabel: 'A basketball and hoop',
       participant_one: 'team',
       participant_other: 'teams',
       event_one: 'tournament',
@@ -1932,6 +1944,8 @@ export const enUS = {
       eventStart: 'opening tip-off',
     },
     FOOTBALL: {
+      blurb: "Weekly pick'em and survivor, playoff brackets, bowl and conference title game pick'em, a bowl sweepstakes, and squares on the big games.",
+      sceneLabel: 'A football and goalposts',
       participant_one: 'team',
       participant_other: 'teams',
       event_one: 'playoffs',
@@ -1947,6 +1961,8 @@ export const enUS = {
       eventStart: 'first kickoff',
     },
     HOCKEY: {
+      blurb: 'NHL, PWHL and college playoff brackets, survivor pools, and squares on the big games.',
+      sceneLabel: 'Crossed hockey sticks and a puck',
       participant_one: 'team',
       participant_other: 'teams',
       event_one: 'playoffs',
@@ -1963,6 +1979,8 @@ export const enUS = {
       scoreUnit: 'goals',
     },
     BASEBALL: {
+      blurb: 'MLB postseason brackets and survivor pools, from the Wild Card round to the World Series.',
+      sceneLabel: 'A baseball diamond and ball',
       participant_one: 'team',
       participant_other: 'teams',
       event_one: 'postseason',
@@ -1979,6 +1997,8 @@ export const enUS = {
       scoreUnit: 'games',
     },
     SOCCER: {
+      blurb: "World Cup, Euros, Copa América, Champions League, MLS, NWSL and college playoffs: brackets, tiered and budget picks, sweepstakes, survivor, and squares on the big games. Premier League weeks: pick'em with draw picks, and Last Man Standing survivor. Group matchdays: pick'em with draw picks.",
+      sceneLabel: 'A soccer ball in front of the goal',
       participant_one: 'team',
       participant_other: 'teams',
       event_one: 'tournament',
@@ -1999,6 +2019,8 @@ export const enUS = {
       shootout: 'pens',
     },
     TENNIS: {
+      blurb: "The four Grand Slams and the NCAA singles championships, men's and women's draws: tiered and budget picks, full-draw brackets, sweepstakes and survivor.",
+      sceneLabel: 'A tennis racket and ball',
       participant_one: 'player',
       participant_other: 'players',
       event_one: 'draw',
@@ -3096,17 +3118,6 @@ export const enUS = {
       guideClutchCardSteps1: 'The stars of the teams still in are ranked into tiers. Picks close when the first game your card covers starts.',
       guideClutchCardSteps2: 'Pick one star from every tier.',
       guideClutchCardSteps3: 'Every game, your stars score from their real box scores, and your best stars count on the live leaderboard.',
-      blurbGolf: 'Pick golfers for a tournament and count their best scores, from one event to a season of majors.',
-      blurbHorseRacing: 'Back horses in the big races, from a sweep on the Derby to a stable bought under a salary cap.',
-      blurbAutoRacing: 'Formula 1, NASCAR and IndyCar: pick drivers and score the points they finish in.',
-      blurbCycling: "Pick riders for the WorldTour's races and score where they finish.",
-      blurbRunning: 'Pick runners for the World Marathon Majors and score where they finish.',
-      blurbBasketball: 'March Madness and playoff brackets, survivor pools, and squares on the big games.',
-      blurbFootball: "Weekly pick'em and survivor, playoff brackets, bowl and conference title game pick'em, a bowl sweepstakes, and squares on the big games.",
-      blurbHockey: 'NHL, PWHL and college playoff brackets, survivor pools, and squares on the big games.',
-      blurbBaseball: 'MLB postseason brackets and survivor pools, from the Wild Card round to the World Series.',
-      blurbSoccer: "World Cup, Euros, Copa América, Champions League, MLS, NWSL and college playoffs: brackets, tiered and budget picks, sweepstakes, survivor, and squares on the big games. Premier League weeks: pick'em with draw picks, and Last Man Standing survivor. Group matchdays: pick'em with draw picks.",
-      blurbTennis: "The four Grand Slams and the NCAA singles championships, men's and women's draws: tiered and budget picks, full-draw brackets, sweepstakes and survivor.",
       tileHowItWorks: 'How {{name}} works',
       createContestIn: 'Create contest in',
       createContestNamed: 'Create a {{type}} contest',
@@ -3125,17 +3136,6 @@ export const enUS = {
       headlineJoinTeam: 'Join {{team}} in {{league}}',
       allSports: 'All sports',
       everyLeagueSportLeagues: '{{sport}} leagues',
-      sceneLabelGolf: 'A golf flag on the green',
-      sceneLabelHorseRacing: 'A horseshoe by the racetrack rail',
-      sceneLabelAutoRacing: 'A checkered flag over the track',
-      sceneLabelCycling: 'A road bicycle',
-      sceneLabelRunning: 'A marathon finish line',
-      sceneLabelBasketball: 'A basketball and hoop',
-      sceneLabelFootball: 'A football and goalposts',
-      sceneLabelHockey: 'Crossed hockey sticks and a puck',
-      sceneLabelBaseball: 'A baseball diamond and ball',
-      sceneLabelSoccer: 'A soccer ball in front of the goal',
-      sceneLabelTennis: 'A tennis racket and ball',
     },
     clutchCard: {
       copyEyebrow: 'A new kind of pool for championship games',

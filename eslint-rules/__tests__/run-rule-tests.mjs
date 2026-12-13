@@ -1564,6 +1564,8 @@ ruleTester.run('no-clock-year-or-league-tables', noClockYearOrLeagueTables, {
     'const month = date.getUTCMonth();',
     // Date arithmetic that is not a season, with its reason.
     '// poolmaster-allow-clock-year: the last day of a month for billing\nconst last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0));',
+    // A table that is the screen's own art, not a fact, takes the marker with its reason.
+    "// poolmaster-allow-clock-year: a drawing per sport is the page's own art\nconst scenes: Record<Sport, Scene> = { GOLF: golf };",
     // A table keyed by a status or a plan is not a fact about a league.
     'const tones: Record<SportEventStatus, string> = {};',
     'const caps: Record<LeaguePlan, number> = {};',
@@ -1572,8 +1574,6 @@ ruleTester.run('no-clock-year-or-league-tables', noClockYearOrLeagueTables, {
     // A lookup by id.
     'const byId = new Map<string, League>();',
     'const bySport = new Map<Sport, SportLeagueDto>();',
-    // A file at or under its baseline passes.
-    { code: 'const y = now.getUTCFullYear();', filename: 'legacy.ts', options: [{ baseline: { 'legacy.ts': 1 } }] },
   ],
   invalid: [
     { code: 'const year = new Date().getUTCFullYear();', errors: [{ messageId: 'clockYear' }] },
@@ -1585,13 +1585,6 @@ ruleTester.run('no-clock-year-or-league-tables', noClockYearOrLeagueTables, {
     // A marker needs a reason, and one that excuses nothing is reported.
     { code: '// poolmaster-allow-clock-year\nconst y = d.getUTCFullYear();', errors: [{ messageId: 'missingReason' }] },
     { code: '// poolmaster-allow-clock-year: nothing here\nconst m = d.getUTCMonth();', errors: [{ messageId: 'unusedAllow' }] },
-    // A file over its baseline reports every hit, so it cannot add one.
-    {
-      code: 'const a = d.getUTCFullYear();\nconst b = e.getUTCFullYear();',
-      filename: 'legacy.ts',
-      options: [{ baseline: { 'legacy.ts': 1 } }],
-      errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
-    },
   ],
 });
 
@@ -1701,7 +1694,6 @@ ruleTester.run('no-positional-pick', noPositionalPick, {
     // Sorted by a declared field, then first, says the order it relies on.
     'events.sort(byStartsAt);\n// poolmaster-allow-position: sorted by startsAt, the earliest event\nconst first = events.at(0);',
     '// poolmaster-allow-position: the one Season this nested create writes\nconst id = created.seasons[0]?.id;',
-    { code: 'const g = series.games[0];', filename: 'legacy.ts', options: [{ baseline: { 'legacy.ts': 1 } }] },
   ],
   invalid: [
     { code: 'const final = rounds.at(-1);', errors: [{ messageId: 'positionalPick' }] },
@@ -1714,12 +1706,6 @@ ruleTester.run('no-positional-pick', noPositionalPick, {
     { code: '// poolmaster-allow-position: nothing here\nconst x = 1;', errors: [{ messageId: 'unusedAllow' }] },
     // A marker excuses one pick: a second list in the same statement still needs its own reason.
     { code: '// poolmaster-allow-position: sorted ascending, the last round is the final\nconst pair = [rounds.at(-1), games[0]];', errors: [{ messageId: 'positionalPick' }] },
-    {
-      code: 'const a = rounds[0];\nconst b = games.at(-1);',
-      filename: 'legacy.ts',
-      options: [{ baseline: { 'legacy.ts': 1 } }],
-      errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
-    },
   ],
 });
 

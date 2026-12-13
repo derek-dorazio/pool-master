@@ -3,9 +3,6 @@
     "AuthProvider",
     "EmailSuppressionReason"
   ],
-  "clients/poolmaster/src/features/contest-types/sport-blurbs.ts": [
-    "Sport"
-  ],
   "clients/poolmaster/src/features/plans/plan-labels.ts": [
     "PlanCap",
     "LeaguePlan",

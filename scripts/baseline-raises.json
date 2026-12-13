@@ -1640,12 +1640,6 @@
       "reason": "retired by #2016"
     },
     {
-      "file": "eslint-rules/positional-pick-baseline.json",
-      "key": "packages/core-api/src/adapters/prisma-contest-entry-round-match-prediction-repository.ts",
-      "now": 1,
-      "reason": "renamed from prisma-contest-entry-match-prediction-repository.ts by #2016; same one use"
-    },
-    {
       "file": "scripts/retired-names.json",
       "key": "updatePlatformTierProfile",
       "now": 0,

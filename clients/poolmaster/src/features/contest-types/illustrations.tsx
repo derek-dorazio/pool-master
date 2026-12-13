@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString, sportWord } from '@poolmaster/shared/display-strings';
 import type { ContestType, Sport } from '@poolmaster/shared/domain';
 import type { ReactNode } from 'react';
 import { cn } from '@/features/shared/ui';
@@ -36,11 +36,6 @@ interface Scene {
   art: ReactNode;
 }
 
-/** A sport's scene is announced where it stands alone, so it carries a label. */
-interface SportScene extends Scene {
-  label: string;
-}
-
 function checker(columns: number, rows: number, size: number) {
   return Array.from({ length: rows * columns }, (_, index) => {
     const row = Math.floor(index / columns);
@@ -54,12 +49,10 @@ function pill(x: number, y: number, width: number, fill: string, key?: string | 
 }
 
 /** Each sport's scene. A `Record` over the sports, so a new sport needs its picture (#878). */
-const SPORT_SCENES: Record<Sport, SportScene> = {
+// poolmaster-allow-clock-year: a drawing per sport is the page's own art, not a fact about the sport the model could hold
+const SPORT_SCENES: Record<Sport, Scene> = {
   GOLF: {
     background: sky,
-    get label() {
-      return displayString('page.contestTypes.sceneLabelGolf');
-    },
     art: (
       <>
         <circle cx="130" cy="24" fill={gold} r="11" />
@@ -74,9 +67,6 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   HORSE_RACING: {
     background: sand,
-    get label() {
-      return displayString('page.contestTypes.sceneLabelHorseRacing');
-    },
     art: (
       <>
         <rect fill={dirt} height="34" width="160" y="66" />
@@ -92,9 +82,6 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   AUTO_RACING: {
     background: sky,
-    get label() {
-      return displayString('page.contestTypes.sceneLabelAutoRacing');
-    },
     art: (
       <>
         <path d="M0 100 L0 72 Q80 56 160 70 L160 100Z" fill={asphalt} />
@@ -110,9 +97,6 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   CYCLING: {
     background: sky,
-    get label() {
-      return displayString('page.contestTypes.sceneLabelCycling');
-    },
     art: (
       <>
         <rect fill={grass} height="20" width="160" y="80" />
@@ -128,9 +112,6 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   RUNNING: {
     background: sky,
-    get label() {
-      return displayString('page.contestTypes.sceneLabelRunning');
-    },
     art: (
       <>
         <path d="M68 42 L92 42 L150 100 L10 100Z" fill={road} />
@@ -146,9 +127,6 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   BASKETBALL: {
     background: sand,
-    get label() {
-      return displayString('page.contestTypes.sceneLabelBasketball');
-    },
     art: (
       <>
         <rect fill={paper} height="42" rx="3" stroke={paperInk} strokeWidth="2.5" width="62" x="84" y="10" />
@@ -162,9 +140,6 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   FOOTBALL: {
     background: sky,
-    get label() {
-      return displayString('page.contestTypes.sceneLabelFootball');
-    },
     art: (
       <>
         <rect fill={grass} height="38" width="160" y="62" />
@@ -181,9 +156,6 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   HOCKEY: {
     background: ice,
-    get label() {
-      return displayString('page.contestTypes.sceneLabelHockey');
-    },
     art: (
       <>
         <line stroke={court} strokeWidth="5" x1="0" x2="160" y1="78" y2="78" />
@@ -198,9 +170,6 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   BASEBALL: {
     background: grass,
-    get label() {
-      return displayString('page.contestTypes.sceneLabelBaseball');
-    },
     art: (
       <>
         <path d="M80 92 L42 54 L80 16 L118 54Z" fill={dirt} />
@@ -215,9 +184,6 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   SOCCER: {
     background: sky,
-    get label() {
-      return displayString('page.contestTypes.sceneLabelSoccer');
-    },
     art: (
       <>
         <rect fill={grass} height="30" width="160" y="70" />
@@ -232,9 +198,6 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   TENNIS: {
     background: sky,
-    get label() {
-      return displayString('page.contestTypes.sceneLabelTennis');
-    },
     art: (
       <>
         <rect fill={court} height="44" width="160" y="56" />
@@ -478,7 +441,7 @@ function Illustration({ scene, className, label, testId }: { scene: Scene; class
 
 /** A sport's picture; `decorative` when the sport's name sits beside it. */
 export function SportIllustration({ sport, className, decorative = false }: { sport: Sport; className?: string; decorative?: boolean }) {
-  return <Illustration className={className} label={decorative ? undefined : SPORT_SCENES[sport].label} scene={SPORT_SCENES[sport]} />;
+  return <Illustration className={className} label={decorative ? undefined : sportWord(sport, 'sceneLabel')} scene={SPORT_SCENES[sport]} />;
 }
 
 /** A way to play's picture, always beside its name. */

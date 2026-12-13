@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString, sportWord } from '@poolmaster/shared/display-strings';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { ContestType, formatContestTypeName, type Sport } from '@poolmaster/shared/domain';
@@ -28,7 +28,6 @@ import { FORMAT_GUIDES } from './format-guides';
 import { HowItWorksStrip } from './how-it-works';
 import { FormatIllustration, SportIllustration } from './illustrations';
 import { howToPlayClosingTitle } from './public-headlines';
-import { SPORT_BLURBS } from './sport-blurbs';
 import { SportChipRow } from './sport-chip-row';
 import { sportLeagueChoiceObject, sportLeagueChoiceSearch, useSportLeagueChoice, type FilterableSport } from './sport-league-choice';
 import { SportLeagueColumn } from './sport-league-column';
@@ -272,7 +271,7 @@ export function HowToPlayPage() {
               <div className="scroll-mt-4" id={FORMATS_ANCHOR}>
                 <SectionCard
                   bare
-                  help={chosenSport ? SPORT_BLURBS[chosenSport.sport] : displayString('page.contestTypes.howToTapOneTo')}
+                  help={chosenSport ? sportWord(chosenSport.sport, 'blurb') : displayString('page.contestTypes.howToTapOneTo')}
                   testId="how-to-play-formats"
                   title={heading}
                 >

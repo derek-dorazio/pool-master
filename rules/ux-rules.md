@@ -209,9 +209,8 @@ Use those conventions as the starting point, but bias toward a consumer app:
   a failure reading again cannot fix (not found, no access), which passes `onRetry={null}`. A
   button's pending label ("Saving...") is not a page state. The shared parts are named in
   `clients/poolmaster/src/features/shared/ui/README.md`, and
-  `poolmaster/no-hand-written-query-states` fails a hand-drawn state in feature code (root
-  admin files still on the old look sit on a shrink-only list in
-  `eslint-rules/query-states-baseline.mjs`).
+  `poolmaster/no-hand-written-query-states` fails a hand-drawn state in feature code, root
+  admin included.
 
 ## 7. Forms And Validation
 

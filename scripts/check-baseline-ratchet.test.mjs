@@ -26,15 +26,15 @@ describe('check-baseline-ratchet (#1619)', () => {
     assert.deepEqual([...entries], [['a.tsx', 2]]);
   });
 
-  it('reads the query-states list as one entry per listed file, so a file added back is caught', () => {
-    const readList = read('eslint-rules/query-states-baseline.mjs');
+  it('reads a listed-files list as one entry per listed file, so a file added back is caught', () => {
+    const readList = read('scripts/sport-registry-frozen.json');
     const base = readList("/**\n * 'not/a/file.tsx' in a comment\n */\nexport const X = [\n  'a.tsx',\n];\n");
     const head = readList("export const X = [\n  'a.tsx',\n  'b.tsx',\n];\n");
     assert.deepEqual(findRaises(base, head), [{ key: 'b.tsx', was: 0, now: 1 }]);
   });
 
   it('reads a list written in double quotes the same as single, so a reformat does not read as every file removed', () => {
-    const readList = read('eslint-rules/query-states-baseline.mjs');
+    const readList = read('scripts/sport-registry-frozen.json');
     const single = readList("export const X = [\n  'a.tsx',\n  'b.tsx',\n];\n");
     const double = readList('export const X = [\n  "a.tsx",\n  "b.tsx",\n];\n');
     assert.deepEqual([...double], [...single]);
@@ -86,9 +86,6 @@ describe('check-baseline-ratchet (#1619)', () => {
       }
       assert.ok(entries.size > 0, `${file} read as empty`);
     }
-    const listed = readFileSync(new URL('../eslint-rules/query-states-baseline.mjs', import.meta.url), 'utf8');
-    const quotedPaths = listed.match(/['"]clients\/poolmaster\/[^'"]+['"]/g) ?? [];
-    assert.equal(read('eslint-rules/query-states-baseline.mjs')(listed).size, quotedPaths.length);
   });
 
   it('finds a key repeated within one object, as a bad merge leaves it, and passes the same key in separate objects or a quoted value', () => {
