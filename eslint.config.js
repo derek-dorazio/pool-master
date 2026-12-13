@@ -31,12 +31,6 @@ const DTO_SHAPE_BASELINE = Object.fromEntries(
     .filter(([key]) => !key.startsWith('$')),
 );
 
-// #2113: the raw SQL markers each production file may have, by repo path.
-const RAW_SQL_BASELINE = Object.fromEntries(
-  Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/raw-sql-baseline.json', import.meta.url), 'utf8')))
-    .filter(([key]) => !key.startsWith('$')),
-);
-
 // #2107: the local enums each grandfathered web file may still have, by repo path.
 const LOCAL_ENUM_BASELINE = Object.fromEntries(
   Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/local-enum-baseline.json', import.meta.url), 'utf8')))
@@ -693,8 +687,7 @@ export default tseslint.config(
   },
   {
     // #2113: no raw SQL unless a reviewed marker says what Prisma cannot express
-    // (rules/service-rules.md §5). Markers are counted per file, shrink-only; the Unsafe forms
-    // are never allowed. Tests and scripts may query freely.
+    // (rules/service-rules.md §5). The Unsafe forms are never allowed. Tests and scripts may query freely.
     files: ['packages/core-api/src/**/*.ts', 'packages/shared/**/*.ts', 'clients/poolmaster/src/**/*.{ts,tsx}'],
     ignores: [
       'packages/shared/generated/**',
@@ -706,7 +699,7 @@ export default tseslint.config(
       '**/*.stories.tsx',
     ],
     plugins: { poolmaster },
-    rules: { 'poolmaster/no-raw-sql': ['error', { baseline: RAW_SQL_BASELINE }] },
+    rules: { 'poolmaster/no-raw-sql': 'error' },
   },
   {
     // #2114: no domain row looked up by its name (rules/domain-model-conventions-rules.md §17).

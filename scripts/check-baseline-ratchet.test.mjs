@@ -44,7 +44,7 @@ describe('check-baseline-ratchet (#1619)', () => {
     const raises = [{ key: 'a.tsx', was: 1, now: 3 }, { key: 'b.tsx', was: 0, now: 1 }];
     const text = JSON.stringify({ raises: [
       { file: 'scripts/text-style-baseline.json', key: 'a.tsx', now: 3, reason: 'the scanner now counts leading-' },
-      { file: 'scripts/card-corner-baseline.json', key: 'b.tsx', now: 1, reason: 'another file' },
+      { file: 'scripts/titled-tile-baseline.json', key: 'b.tsx', now: 1, reason: 'another file' },
     ] });
     const allowed = declaredRaises(text, 'scripts/text-style-baseline.json');
     assert.deepEqual(undeclared(raises, allowed), [{ key: 'b.tsx', was: 0, now: 1 }]);

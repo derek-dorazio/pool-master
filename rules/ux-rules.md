@@ -621,10 +621,8 @@ administration area (root admin included), reusing the same shared components.
     they must know is a `Notice`, and a clickable box is a `Button` or a link
     row; a choice in a dialog is a `ConfirmDialog` with Cancel and its one
     action. `npm run rules:check:card-corners` counts `rounded-2xl`,
-    `rounded-3xl` and `rounded-4xl` outside `features/shared/ui`; its
-    baseline, `scripts/card-corner-baseline.json`, lists the pages still
-    waiting for their cleanup (the picks pages #1579 rebuilds among them) and
-    only ever shrinks.
+    `rounded-3xl` and `rounded-4xl` outside `features/shared/ui` and fails on
+    any; no list lets a page keep one.
 
 14. **Root admin speaks the domain model.** Manage names things by the model's
     words (Sport league, Event, Field, Participant, Round, Match, Contest

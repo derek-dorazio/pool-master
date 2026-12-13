@@ -12,12 +12,9 @@
  * Matched by member name, so a contrived alias (`tx['$queryRaw']`, `tx.$executeRaw.bind(tx)`)
  * gets past it; a reviewer rejects those on sight.
  *
- * The markers are counted per file (`eslint-rules/raw-sql-baseline.json`). The baseline ratchet
- * refuses a new one unless `scripts/baseline-raises.json` declares it with its reason, so every
- * new raw query is seen by a reviewer.
+ * There is no count of markers per file (#2825): a new marker sits in the diff with its reason,
+ * which is where a reviewer sees it.
  */
-import { relative, sep } from 'node:path';
-
 import { allowMarkers } from './allow-markers.mjs';
 
 const MARKER = 'poolmaster-allow-raw-sql';
@@ -36,27 +33,17 @@ export default {
     allowMarker: MARKER,
     type: 'problem',
     docs: { description: 'No raw SQL unless a reviewed poolmaster-allow-raw-sql marker says what Prisma cannot express; the Unsafe forms never.' },
-    schema: [{
-      type: 'object',
-      properties: { baseline: { type: 'object', additionalProperties: { type: 'integer', minimum: 0 } } },
-      additionalProperties: false,
-    }],
+    schema: [],
     messages: {
       rawSql:
-        '{{method}} is raw SQL. Use the Prisma query API; where it cannot express the query (a row lock, a SKIP LOCKED queue, an advisory lock, a set-based update), add "// poolmaster-allow-raw-sql: <what Prisma can\'t express>" and declare the raise in scripts/baseline-raises.json (rules/service-rules.md §5).',
+        '{{method}} is raw SQL. Use the Prisma query API; where it cannot express the query (a row lock, a SKIP LOCKED queue, an advisory lock, a set-based update), add "// poolmaster-allow-raw-sql: <what Prisma can\'t express>" (rules/service-rules.md §5).',
       unsafe: '{{method}} builds SQL from a string and is never allowed: use the tagged-template $queryRaw / $executeRaw with a marker instead.',
       missingReason: 'poolmaster-allow-raw-sql needs a reason: "// poolmaster-allow-raw-sql: <what Prisma can\'t express>".',
       unusedAllow: 'This poolmaster-allow-raw-sql marker excuses nothing; delete it.',
-      overBaseline:
-        '{{method}} — this file has {{found}} raw SQL markers and eslint-rules/raw-sql-baseline.json allows {{allowed}}. A new raw query is declared in scripts/baseline-raises.json with its reason, so a reviewer sees it.',
     },
   },
   create(context) {
-    const baseline = context.options[0]?.baseline ?? {};
-    const file = relative(context.cwd, context.filename).split(sep).join('/');
-    const allowed = baseline[file] ?? 0;
     const allow = allowMarkers(context, MARKER);
-    const marked = [];
 
     function check(node, callee) {
       const method = rawMethod(callee);
@@ -65,8 +52,7 @@ export default {
         context.report({ node, messageId: 'unsafe', data: { method } });
         return;
       }
-      if (allow.covers(node)) marked.push({ node, method });
-      else context.report({ node, messageId: 'rawSql', data: { method } });
+      if (!allow.covers(node)) context.report({ node, messageId: 'rawSql', data: { method } });
     }
 
     return {
@@ -84,10 +70,6 @@ export default {
       },
       'Program:exit'() {
         allow.reportUnused();
-        if (marked.length <= allowed) return;
-        for (const { node, method } of marked) {
-          context.report({ node, messageId: 'overBaseline', data: { method, found: String(marked.length), allowed: String(allowed) } });
-        }
       },
     };
   },

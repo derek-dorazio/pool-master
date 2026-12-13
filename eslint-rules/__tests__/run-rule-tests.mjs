@@ -1777,12 +1777,10 @@ ruleTester.run('no-raw-sql', noRawSql, {
     {
       code: '// poolmaster-allow-raw-sql: a row lock (SELECT … FOR UPDATE): Prisma has no row locks\nawait tx.$queryRaw`SELECT id FROM "contests" WHERE id = ${id}::uuid FOR UPDATE`;',
       filename: 'locks.ts',
-      options: [{ baseline: { 'locks.ts': 1 } }],
     },
     {
       code: '// poolmaster-allow-raw-sql: a set-based update from unnest arrays\nawait prisma.$executeRaw<number>`UPDATE x SET y = 1`;',
       filename: 'locks.ts',
-      options: [{ baseline: { 'locks.ts': 1 } }],
     },
   ],
   invalid: [
@@ -1792,7 +1790,6 @@ ruleTester.run('no-raw-sql', noRawSql, {
     {
       code: '// poolmaster-allow-raw-sql: dynamic table name\nawait prisma.$queryRawUnsafe(sql);',
       filename: 'locks.ts',
-      options: [{ baseline: { 'locks.ts': 1 } }],
       errors: [{ messageId: 'unusedAllow' }, { messageId: 'unsafe' }],
     },
     { code: 'await tx.$executeRawUnsafe(`DELETE FROM ${table}`);', errors: [{ messageId: 'unsafe' }] },
@@ -1800,17 +1797,14 @@ ruleTester.run('no-raw-sql', noRawSql, {
     {
       code: '// poolmaster-allow-raw-sql: a row lock\nawait tx.$queryRaw`SELECT id FROM ${Prisma.raw(table)} FOR UPDATE`;',
       filename: 'locks.ts',
-      options: [{ baseline: { 'locks.ts': 1 } }],
       errors: [{ messageId: 'unsafe' }],
     },
-    { code: '// poolmaster-allow-raw-sql\nawait tx.$queryRaw`SELECT 1`;', filename: 'locks.ts', options: [{ baseline: { 'locks.ts': 1 } }], errors: [{ messageId: 'missingReason' }] },
+    { code: '// poolmaster-allow-raw-sql\nawait tx.$queryRaw`SELECT 1`;', filename: 'locks.ts', errors: [{ messageId: 'missingReason' }] },
     { code: '// poolmaster-allow-raw-sql: nothing here\nconst x = 1;', errors: [{ messageId: 'unusedAllow' }] },
-    // A new marker beyond the file's count is a raise a reviewer must see.
+    // Each marker excuses only its own call: a second raw query needs its own reason.
     {
-      code: '// poolmaster-allow-raw-sql: a row lock\nawait tx.$queryRaw`SELECT 1 FOR UPDATE`;\n// poolmaster-allow-raw-sql: another row lock\nawait tx.$queryRaw`SELECT 2 FOR UPDATE`;',
-      filename: 'locks.ts',
-      options: [{ baseline: { 'locks.ts': 1 } }],
-      errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
+      code: '// poolmaster-allow-raw-sql: a row lock\nawait tx.$queryRaw`SELECT 1 FOR UPDATE`;\nawait tx.$queryRaw`SELECT 2 FOR UPDATE`;',
+      errors: [{ messageId: 'rawSql' }],
     },
   ],
 });

@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Button, cn, Text } from '@/features/shared/ui';
+import { Button, LockedChoice, Text } from '@/features/shared/ui';
 
 /**
  * One choice on a pick screen (#1278): a team in a pick'em, survivor or bracket game, or a pick'em
@@ -57,16 +57,8 @@ export function PickOption({
  */
 export function PickedLine({ children, isPicked, testId }: { children: ReactNode; isPicked: boolean; testId: string }) {
   return (
-    <div
-      className={cn(
-        'flex h-9 items-center justify-between gap-2 rounded-2xl border px-3 text-sm',
-        isPicked ? 'border-primary/30 bg-primary/10 font-semibold' : 'border-border text-muted-foreground',
-      )}
-      data-picked={isPicked || undefined}
-      data-testid={testId}
-    >
+    <LockedChoice chosenLabel={displayString('page.contests.optionPicked')} isChosen={isPicked} testId={testId}>
       {children}
-      {isPicked ? <Check aria-label={displayString('page.contests.optionPicked')} size={16} /> : null}
-    </div>
+    </LockedChoice>
   );
 }
