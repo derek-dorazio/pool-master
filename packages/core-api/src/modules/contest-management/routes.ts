@@ -8,7 +8,7 @@ import { PrismaLeagueFavoriteSportLeagueRepository, PrismaLeagueMembershipReposi
 import { LeaguePickerOrderReader } from './picker-order';
 import { leagueFromPath, leagueScope } from '../leagues/permissions';
 import { createContestManagementHandlers } from './handler';
-import { createContestManagementService } from './wiring';
+import { createContestManagementService, type CupsForContestsOptions } from './wiring';
 import { getAppPrisma } from '../../core/prisma-context';
 import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
 import { createContestNotices } from '../notifications/wiring';
@@ -18,7 +18,7 @@ import { AccessRole } from '../../plugins/route-access';
 
 export function contestManagementModule(
   fastify: FastifyInstance,
-  opts: MailModuleOptions & PlanModuleOptions & DomainEventsModuleOptions,
+  opts: MailModuleOptions & PlanModuleOptions & DomainEventsModuleOptions & CupsForContestsOptions,
 ): void {
   void fastify.register(schemaComponentsPlugin);
 
@@ -27,6 +27,7 @@ export function contestManagementModule(
   // Every write here is refused in an inactive league (#2692): the service checks the contest it loads (`assertLeagueWritable`), at no extra query.
   const contestManagementService = createContestManagementService(prisma, fastify.log, opts.planEntitlements, {
     domainEvents: opts.domainEvents,
+    cupService: opts.cupService,
     contestOpened: createContestNotices(prisma, {
       email: opts.email,
       appBaseUrl: readApplicationBaseUrl(process.env),

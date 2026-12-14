@@ -327,6 +327,11 @@ async function rejectNonCommissioner(
  * an active commissioner (league administration). Root admins pass both. 401 unauthenticated, the
  * resolver's 400/404, 403 not-a-member, inactive or not-a-commissioner.
  */
+/** A route module with a league access scope: who is a member of the league its routes name. */
+export interface LeagueScopedModuleOptions {
+  leagueMemberships: LeagueMembershipRepository;
+}
+
 export function leagueScope(membershipRepo: LeagueMembershipRepository, leagueOf: LeagueResolver): AccessScope<ScopeKind.LEAGUE> {
   return {
     kind: ScopeKind.LEAGUE,
