@@ -53,6 +53,23 @@ import { contestManagementModule } from '../../packages/core-api/src/modules/con
 import { cupsModule } from '../../packages/core-api/src/modules/cups/routes';
 import { championshipModule } from '../../packages/core-api/src/modules/championship/routes';
 import { historyModule } from '../../packages/core-api/src/modules/history/routes';
+import { AuthService } from '../../packages/core-api/src/modules/auth/auth-service';
+import { PasswordResetService } from '../../packages/core-api/src/modules/auth/password-reset-service';
+import { EmailChangeUndoService } from '../../packages/core-api/src/modules/auth/email-change-undo-service';
+import { PasswordChangedNotifier } from '../../packages/core-api/src/modules/auth/password-changed-notifier';
+import { UserService } from '../../packages/core-api/src/modules/users/user-service';
+import { PaymentHistoryService } from '../../packages/core-api/src/modules/billing/payment-history-service';
+import { ContestExpansionService } from '../../packages/core-api/src/modules/billing/contest-expansion-service';
+import { LeagueService } from '../../packages/core-api/src/modules/leagues/service';
+import { InvitationService } from '../../packages/core-api/src/modules/leagues/invitation-service';
+import { MemberService } from '../../packages/core-api/src/modules/leagues/member-service';
+import { MemberDirectoryService } from '../../packages/core-api/src/modules/leagues/member-directory-service';
+import { LeagueEventEmailSettingsService } from '../../packages/core-api/src/modules/leagues/event-email-settings-service';
+import { LeagueFeatureSwitchService } from '../../packages/core-api/src/modules/leagues/feature-switch-service';
+import { LeagueSetupGuideService } from '../../packages/core-api/src/modules/leagues/setup-guide-service';
+import { LeaguePlanService } from '../../packages/core-api/src/modules/plans/league-plan-service';
+import { SquadService } from '../../packages/core-api/src/modules/squads/service';
+import { SquadOwnerInvitationService } from '../../packages/core-api/src/modules/squads/owner-invitation-service';
 import { HistoryService } from '../../packages/core-api/src/modules/history/service';
 import { YearReviewService } from '../../packages/core-api/src/modules/history/year-review-service';
 import { buildAdapters, type Adapters } from '../../packages/core-api/src/composition/adapters';
@@ -588,6 +605,100 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     logger: testApp.log,
   });
   const eventPageService = integrationEventPages(prisma, adapters);
+  // The account, league, team and invitation services, as index.ts builds them (#3004).
+  const now = () => new Date();
+  const appBaseUrl = readApplicationBaseUrl(process.env);
+  const authService = new AuthService(adapters.users, prisma, now, testApp.log);
+  const passwordResetService = new PasswordResetService({ now, users: adapters.users, prisma, email, appBaseUrl, logger: testApp.log });
+  const emailChangeUndoService = new EmailChangeUndoService({ now, users: adapters.users, prisma, emailChanges: adapters.emailChangeTransaction, email, appBaseUrl, logger: testApp.log });
+  const userService = new UserService(
+    adapters.users,
+    prisma,
+    new PasswordChangedNotifier(adapters.users, email, appBaseUrl, testApp.log),
+    emailChangeUndoService,
+    passwordResetService,
+    now, testApp.log,
+  );
+  const paymentHistoryService = new PaymentHistoryService({ payments: adapters.leaguePayments, logger: testApp.log });
+  const leagueService = new LeagueService({ now, membershipCache: leagueMembershipCache,
+    leagues: adapters.leagues,
+    memberships: adapters.leagueMemberships,
+    joins: adapters.leagueJoinTransaction,
+    users: adapters.users,
+    pointsProfiles: adapters.pointsProfiles,
+    championshipProfiles: adapters.championshipProfiles,
+    cupSettings: adapters.leagueCupSettingsTransaction,
+    prisma,
+    logger: testApp.log,
+  });
+  const invitationService = new InvitationService({ now,
+    invitations: adapters.leagueInvitations,
+    memberships: adapters.leagueMemberships,
+    leagues: adapters.leagues,
+    joins: adapters.leagueJoinTransaction,
+    users: adapters.users,
+    contests: adapters.contests,
+    memberJoined,
+    squadMemberships: adapters.squadMemberships,
+    logger: testApp.log,
+    email,
+    invitationEmails: adapters.invitationEmailTransaction,
+    appBaseUrl,
+  });
+  const memberService = new MemberService({
+    leagueMemberships: adapters.leagueMemberships,
+    membershipTransaction: adapters.membershipTransaction,
+    logger: testApp.log,
+  });
+  const memberDirectoryService = new MemberDirectoryService(adapters.leagueMemberships, adapters.users);
+  const leaguePlanService = new LeaguePlanService({ now, leagues: adapters.leagues, planEntitlements, logger: testApp.log });
+  const leagueEventEmailSettingsService = new LeagueEventEmailSettingsService({
+    leagues: adapters.leagues,
+    favorites: adapters.leagueFavoriteSportLeagues,
+    sportLeagues: adapters.sportLeagues,
+    logger: testApp.log,
+  });
+  const leagueFeatureSwitchService = new LeagueFeatureSwitchService({ now,
+    leagues: adapters.leagues,
+    switches: adapters.leagueFeatureSwitches,
+    logger: testApp.log,
+  });
+  const leagueSetupGuideService = new LeagueSetupGuideService({ now,
+    guides: adapters.leagueSetupGuides,
+    logger: testApp.log,
+  });
+  const squadService = new SquadService({ now,
+    squads: adapters.squads,
+    squadMemberships: adapters.squadMemberships,
+    leagueMemberships: adapters.leagueMemberships,
+    users: adapters.users,
+    prisma,
+    membershipTransaction: adapters.membershipTransaction,
+    logger: testApp.log,
+  });
+  const squadOwnerInvitationService = new SquadOwnerInvitationService({ now,
+    squadOwnerInvitations: adapters.squadOwnerInvitations,
+    leagueMemberships: adapters.leagueMemberships,
+    squads: adapters.squads,
+    squadMemberships: adapters.squadMemberships,
+    users: adapters.users,
+    leagues: adapters.leagues,
+    membershipTransaction: adapters.membershipTransaction,
+    email,
+    memberJoined,
+    appBaseUrl,
+    logger: testApp.log,
+  });
+  const contestExpansionService = new ContestExpansionService({
+    contests: adapters.contests,
+    leagues: adapters.leagues,
+    expansions: adapters.contestExpansions,
+    planEntitlements,
+    entryWindow: leaderboardRebuilder,
+    readConfig: () => settings.get(BILLING_SETTINGS),
+    expanded: createContestExpandedNotices(prisma, { email, appBaseUrl, logger: testApp.log }),
+    logger: testApp.log,
+  });
   // What follows each change (#1946), as in index.ts.
   const domainEvents = new DomainEvents({ queue: backgroundJobs.queue, sportEventChanged: contestNotices });
   const contestSettlement = createContestSettlementService(prisma, testApp.log, { domainEvents, jobs: backgroundJobs.queue, findings: integrationSyncFindings(prisma) });
@@ -722,8 +833,24 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   // Route modules
   // Every suite signs in and signs up from one address; the limits' refusals have their own tests.
   const signInRateLimit = new SignInRateLimit({ now: () => new Date(), signInsPerAddressPerMinute: 1_000_000, signInsPerIdentifierPerMinute: 1_000_000, signUpsPerAddressPerMinute: 1_000_000 });
-  testApp.register(authModule, { prefix: '/api/v1/auth', email, signInRateLimit });
-  testApp.register(leaguesModule, { prefix: '/api/v1/leagues', email, planEntitlements, memberJoined });
+  testApp.register(authModule, { prefix: '/api/v1/auth', authService, passwordResetService, emailChangeUndoService, signInRateLimit });
+  testApp.register(leaguesModule, {
+    prefix: '/api/v1/leagues',
+    planEntitlements,
+    leagueService,
+    invitationService,
+    memberService,
+    memberDirectoryService,
+    leaguePlanService,
+    leagueEventEmailSettingsService,
+    leagueFeatureSwitchService,
+    leagueSetupGuideService,
+    leagues: adapters.leagues,
+    leagueMemberships: adapters.leagueMemberships,
+    squads: adapters.squads,
+    squadMemberships: adapters.squadMemberships,
+    users: adapters.users,
+  });
   testApp.register(plansModule, {
     prefix: '/api/v1/plans',
     planEntitlements,
@@ -731,13 +858,22 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   });
   testApp.register(billingModule, {
     prefix: '/api/v1/leagues/:id/billing',
-    planEntitlements,
-    readBillingConfig: () => settings.get(BILLING_SETTINGS),
-    contestExpanded: createContestExpandedNotices(prisma, { email, appBaseUrl: readApplicationBaseUrl(process.env), logger: testApp.log }),
+    contestExpansionService,
+    paymentHistoryService,
+    leagueMemberships: adapters.leagueMemberships,
   });
-  testApp.register(squadsModule, { prefix: '/api/v1/leagues/:id/squads', email, memberJoined });
-  testApp.register(invitationsModule, { prefix: '/api/v1/invitations', email, memberJoined });
-  testApp.register(teamInvitationsModule, { prefix: '/api/v1/team-invitations', email, memberJoined, signInRateLimit });
+  testApp.register(squadsModule, {
+    prefix: '/api/v1/leagues/:id/squads',
+    squadService,
+    squadOwnerInvitationService,
+    leagues: adapters.leagues,
+    leagueMemberships: adapters.leagueMemberships,
+    squads: adapters.squads,
+    squadMemberships: adapters.squadMemberships,
+    squadOwnerInvitations: adapters.squadOwnerInvitations,
+  });
+  testApp.register(invitationsModule, { prefix: '/api/v1/invitations', invitationService, users: adapters.users });
+  testApp.register(teamInvitationsModule, { prefix: '/api/v1/team-invitations', squadOwnerInvitationService, authService, signInRateLimit });
   testApp.register(contestsModule, { prefix: '/api/v1/leagues/:id/contests', email, planEntitlements, domainEvents, cupService });
   testApp.register(contestManagementModule, {
     prefix: '/api/v1/leagues/:id/contest-management',
@@ -753,7 +889,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   testApp.register(championshipModule, { prefix: '/api/v1/leagues/:id/championship', planEntitlements, closedYears });
   testApp.register(historyModule, { prefix: '/api/v1/leagues/:id/history', planEntitlements, closedYears, historyService, leagueMemberships: adapters.leagueMemberships });
   testApp.register(participantsModule, { prefix: '/api/v1/participants', domainEvents });
-  testApp.register(usersModule, { prefix: '/api/v1/users', email, emailPreferences: outbox.preferences });
+  testApp.register(usersModule, { prefix: '/api/v1/users', userService, authService, paymentHistoryService, emailPreferences: outbox.preferences });
   testApp.register(eventsModule, {
     prefix: '/api/v1/events', eventLifecycleService, ingestionService, providerRegistry, cdn, domainEvents, webhookProviderIds,
     slotTiebreakers: new SlotTiebreakerService({ now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(prisma), findings: integrationSyncFindings(prisma), domainEvents }),
