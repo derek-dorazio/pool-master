@@ -2841,8 +2841,6 @@ export const enUS = {
       homeHeroesAddEntry: 'Add entry',
       homeHeroesMakeYourPicks: 'Make your picks',
       homeHeroesJoinTheDraw: 'Join the draw',
-      homeYouReIn: "You're in the league, but we couldn't save your team's name and icon. You can set them now.",
-      homeSetUpYour: 'Set up your team',
       homeYouCanStill: 'You can still see standings and history. Entries and changes are closed while the league is inactive.',
       homeThisLeagueIs: 'This league is not currently active.',
       homeWeCouldnT: "We couldn't load this league's contests.",
