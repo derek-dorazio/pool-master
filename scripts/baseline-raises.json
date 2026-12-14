@@ -3104,6 +3104,24 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "platesWonBy",
+      "now": 0,
+      "reason": "retired by #3140"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "sortLeaguesNewestFirst",
+      "now": 0,
+      "reason": "retired by #3140"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "getLeagueCreatedAtTime",
+      "now": 0,
+      "reason": "retired by #3140"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "orderCurrentContests",
       "now": 0,
       "reason": "retired by #3140"
