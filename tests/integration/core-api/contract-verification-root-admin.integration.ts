@@ -352,6 +352,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     sportEvents: integrationSportEventServices(getAppPrisma(), providerRows.providers).sportEvents,
     runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(getAppPrisma()), () => new Date(), undefined, integrationSyncFindings(getAppPrisma(), providerRows.store)),
     jobs: backgroundJobs.queue,
+    domainEvents: testDomainEvents({ queue: backgroundJobs.queue }),
     seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()),
     findings: integrationSyncFindings(getAppPrisma(), providerRows.store),
   });

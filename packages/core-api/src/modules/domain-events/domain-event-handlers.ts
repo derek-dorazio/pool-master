@@ -42,6 +42,7 @@ import { syncGamesThenTierFieldHandler } from '../events/synced-field-follow-up-
 import { resolveMappedParticipantFindingsHandler } from '../ingestion/findings/mapped-participant-findings-job';
 import { refreshDecidedGameSlotTiebreakersHandler, refreshRescheduledSlotTiebreakersHandler, refreshSlotTiebreakersHandler } from '../events/slot-tiebreaker-job';
 import { refreshSeasonSlotDatesHandler } from '../events/season-slot-dates-job';
+import { tellSettledEventStartHandler } from '../events/settled-start-job';
 import { refreshGamesChangedLocksHandler, refreshPostponedOrMovedLocksHandler, refreshRescheduledSlotLocksHandler, refreshStatusChangedLocksHandler, refreshWindowSetLocksHandler, refreshCreatedEventLocksHandler } from '../events/lock-time-job';
 import { recheckAllRemindersHandler, recheckRemindersOnGameDecidedHandler, recheckRemindersOnGamesChangedHandler, recheckRemindersOnLocksMovedHandler } from '../notifications/recheck-reminders-job';
 import { reopenVoidedEntryWeeksHandler, voidUnplayedGamePicksHandler } from '../selections/void-game-picks-job';
@@ -67,6 +68,8 @@ export const DOMAIN_EVENT_HANDLERS = {
     buildPlayerTierSetsOnReleaseHandler,
   ],
   [DomainEventType.SPORT_EVENT_RESCHEDULED]: [tellLeaguesEventRescheduledHandler],
+  // Each event whose held-back start settled is told it in a job of its own (#1735, #3150).
+  [DomainEventType.SPORT_EVENT_START_SETTLED]: [tellSettledEventStartHandler],
   // A results write can finish a round or settle an event or week: its live contests hear their standings (#2849).
   [DomainEventType.SPORT_EVENT_RESULTS_CHANGED]: [rebuildChangedResultsLeaderboardsHandler, tellLiveStandingsOnResultsChangedHandler],
   // A games write also dates the event's slots from their Games (#2689) and refreshes their lock times (#3077),

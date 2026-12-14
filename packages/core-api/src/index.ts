@@ -618,6 +618,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     findings: syncFindings,
     runLedger: providerSyncRunLedger,
     jobs: backgroundJobs,
+    domainEvents,
     logger: app.log,
   });
   // Each synced league's roster for its current Season (#2025), queued by the sync tick.
@@ -769,6 +770,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       RECHECK_ALL_REMINDERS: recheckAllRemindersJobHandler(new PrismaContestRepository(prisma), systemClock),
       VOID_UNPLAYED_GAME_PICKS: voidUnplayedGamePicksJobHandler(gamePickVoids),
       REOPEN_VOIDED_ENTRY_WEEKS: reopenVoidedEntryWeeksJobHandler(gamePickVoids),
+      TELL_SETTLED_EVENT_START: (payload) => sportEventServices.sportEvents.tellSettledStart(payload.sportEventId),
       SYNC_LEAGUE_ROSTER: (payload, context) => leagueRosterSync.run(payload, context),
       SYNC_EVENT_BOX_SCORES: (payload, context) => eventBoxScoreSync.run(payload, context),
       CHECK_PROVIDER_FINDINGS: (payload) => providerFindingsCheck.run(payload),

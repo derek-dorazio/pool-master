@@ -36,6 +36,7 @@ import type {
   UserRepository,
   ContestExpansionRepository,
   ContestLeaderboardSnapshot,
+  ContestLeaderboardSnapshotKey,
   ContestLeaderboardSnapshotRepository,
   BracketSeatRepository,
   GamePlayerScoreRepository,
@@ -995,7 +996,7 @@ export class ContestService {
    * Computes again every stored board of the contests named and of the contests on the events
    * named (#1435), after a write changed what they are computed from. A contest no viewer has read
    * has none, and is computed on its first read. A board that can no longer be shown is dropped,
-   * so the next read answers why. Each board's failure is logged and leaves the others to finish.
+   * so the next read answers why: all such boards in one statement. Each board's failure is logged and leaves the others to finish.
    * Answers how many boards it wrote or dropped (#1861).
    */
   async rebuildLeaderboardSnapshots(changes: LeaderboardChanges): Promise<number> {
@@ -1005,30 +1006,30 @@ export class ContestService {
       .map((contest) => [contest.id, contest]));
     // Built side by side on reads batched across them (#1315), as a cup's projection is.
     const batched = new ContestService({ ...batchedLeaderboardDeps(this.deps), logger: this.logger, now: this.now });
-    const changed = await Promise.all(keys.map(async (key): Promise<number> => {
+    const outcomes = await Promise.all(keys.map(async (key): Promise<{ key: ContestLeaderboardSnapshotKey; outcome: 'WRITTEN' | 'DROPPED' | null }> => {
       const contest = contests.get(key.contestId);
       // A squares contest has no leaderboard (its grid is its board), so none is ever stored.
       const kind = contest ? leaderboardKindOf(contest) : null;
-      if (!contest || !kind) return 0;
+      if (!contest || !kind) return { key, outcome: null };
       try {
         await batched.rebuildLeaderboardSnapshot(contest, kind, key.contestSeasonSlotId);
-        return 1;
+        return { key, outcome: 'WRITTEN' };
       } catch (error) {
         if (error instanceof ContestOperationError) {
           this.logger.info({ contestId: key.contestId, contestSeasonSlotId: key.contestSeasonSlotId, code: error.code }, 'leaderboard snapshot dropped: the board can no longer be shown');
-          // poolmaster-allow-query-in-loop: only a board that can no longer be shown, rare; each its own row
-          await this.deps.leaderboardSnapshots.delete(key);
-          return 1;
+          return { key, outcome: 'DROPPED' };
         }
         this.logger.error({
           contestId: key.contestId,
           contestSeasonSlotId: key.contestSeasonSlotId,
           error: errorMessage(error),
         }, 'leaderboard snapshot rebuild failed; the stored board stands until its next rebuild');
-        return 0;
+        return { key, outcome: null };
       }
     }));
-    return changed.reduce((sum, count) => sum + count, 0);
+    // Every board that can no longer be shown is dropped in one statement, however many (#3150).
+    await this.deps.leaderboardSnapshots.deleteAll(outcomes.filter(({ outcome }) => outcome === 'DROPPED').map(({ key }) => key));
+    return outcomes.filter(({ outcome }) => outcome !== null).length;
   }
 
   /**
