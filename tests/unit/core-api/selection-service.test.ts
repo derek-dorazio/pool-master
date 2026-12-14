@@ -455,6 +455,8 @@ describe('#324 SelectionService.getSelectionState', () => {
       actorUserId: OWNER_USER_ID,
     });
     expect(unknown.selectedEntryId).toBe(ENTRY_ID);
+    // No entry of the contest is one the viewer may see, so the API says so (#3133).
+    expect(unknown.askedEntryHidden).toBe(true);
   });
 
   it('marks the room complete once every entry holds a full roster', async () => {

@@ -50,7 +50,6 @@ import { EntryDetailsToggle } from './entry-details-toggle';
 import { useOpenEntryRows } from './use-open-entry-rows';
 import { useLandOnEntry, useLinkedEntry } from './use-linked-entry';
 import { MineMarker } from './mine-marker';
-import { isContestFull } from './my-contest-entry';
 import { CONTEST_TYPE_ICONS } from './contest-type-icons';
 import { SquaresBoardView } from './squares-board-view';
 import { firstEntryAction } from './start-entry-action';
@@ -327,7 +326,8 @@ export function ContestEntryListPage() {
   // The cap counts every team's drafts too: its plan's (#947), or its expansion (#987).
   const entryCount = contest.allEntryCount ?? entries.length;
   const entryCap = contest.entriesPerContest;
-  const isFull = isContestFull(contest, entryCount);
+  // Whether the contest is full is the API's answer (#3133), by the cap rule the entry create applies.
+  const isFull = contest.isFull === true;
   // The API decides who can start an entry (#2633): it knows the team's entry limit as well as the cap.
   const canCreateEntry = contest.canEnter === true;
   // And who can withdraw one (#2673): until the entry cutoff, for every contest type.

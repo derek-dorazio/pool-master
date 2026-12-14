@@ -287,6 +287,7 @@ export function buildSelectionState(overrides: Partial<SelectionStateResponse> =
     rosterSize: 3,
     status: 'LIVE',
     myEntryId: null,
+    askedEntryHidden: false,
     entries: [],
     pickHistories: [],
     availableParticipantIds: [],
