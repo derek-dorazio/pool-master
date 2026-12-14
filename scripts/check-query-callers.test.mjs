@@ -133,6 +133,22 @@ describe('queryKeysOfSource', () => {
     assert.deepEqual(sentBy("import { listLeagues } from '@/lib/api'; listLeagues({ query });"), { listLeagues: ['*'] });
   });
 
+  it('counts a read\'s generated query options as a call of its operation, with the keys its query sends', () => {
+    assert.deepEqual(sentBy("import { listParticipantsOptions } from '@/lib/api'; useQuery({ ...listParticipantsOptions({ query: { sportLeagueId } }) });"), { listParticipants: ['sportLeagueId'] });
+  });
+
+  it('reads the options a waiting read is handed, each arm of its condition, and nothing from the null arm', () => {
+    assert.deepEqual(
+      sentBy("import { listParticipantsOptions } from '@/lib/api'; readWhenKnown(listParticipantsOptions, id === null ? null : { query: { q, ...(league ? { sportLeagueId: league } : {}) } });"),
+      { listParticipants: ['q', 'sportLeagueId'] },
+    );
+    assert.deepEqual(sentBy("import { listLeaguesOptions } from '@/lib/api'; readWhenKnown(listLeaguesOptions, null);"), {});
+  });
+
+  it('counts a key function handed to readsOf as sending nothing, as it asks the API for nothing', () => {
+    assert.deepEqual(sentBy("import { listLeaguesQueryKey } from '@/lib/api'; readsOf(listLeaguesQueryKey, { query: { search } });"), {});
+  });
+
   it('reads an operational script\'s GET by path with params', () => {
     assert.deepEqual(sentBy("api.get('/api/v1/participants', { headers, params: { q: prefix } });", { operational: true }), { listParticipants: ['q'] });
     assert.deepEqual(sentBy("api.get('/api/v1/participants', { headers, params: { q: prefix } });"), {});

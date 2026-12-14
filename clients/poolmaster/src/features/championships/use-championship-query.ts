@@ -1,33 +1,57 @@
-import { skipToken, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
-  getChampionship,
-  getChampionshipCalendar,
-  getHistorySummary,
-  getSquadHistory,
-  getSquadLatestContests,
-  getSquadRecurringContests,
-  getSquadYear,
-  listChampionshipProfiles,
-  listContestResults,
-  listRecentlyFinalContests,
-  listPerpetualTrophies,
-  listRecords,
-  type ChampionshipCalendarResponse,
-  type ChampionshipDto,
-  type ChampionshipProfilesResponse,
+  getChampionshipCalendarOptions,
+  getChampionshipCalendarQueryKey,
+  getChampionshipOptions,
+  getChampionshipQueryKey,
+  getHistorySummaryOptions,
+  getHistorySummaryQueryKey,
+  getSquadHistoryOptions,
+  getSquadHistoryQueryKey,
+  getSquadLatestContestsOptions,
+  getSquadLatestContestsQueryKey,
+  getSquadRecurringContestsOptions,
+  getSquadRecurringContestsQueryKey,
+  getSquadYearOptions,
+  getSquadYearQueryKey,
+  listChampionshipProfilesOptions,
+  listChampionshipProfilesQueryKey,
+  listContestResultsOptions,
+  listContestResultsQueryKey,
+  listPerpetualTrophiesOptions,
+  listPerpetualTrophiesQueryKey,
+  listRecentlyFinalContestsOptions,
+  listRecentlyFinalContestsQueryKey,
+  listRecordsOptions,
+  listRecordsQueryKey,
   type LeagueDto,
-  type ContestResultSummaryDto,
-  type HistorySummaryDto,
-  type PerpetualTrophyDto,
-  type RecordDto,
-  type SquadHistoryDto,
-  type SquadLatestContestsResponse,
-  type RecurringSportLeagueDto,
-  type SquadYearDto,
 } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { readWhenKnown, readsOf } from '@/lib/api-reads';
 import type { ContestResultFilter } from './championship-view';
 import { championshipProfileWords, pointsProfileWords, profileById } from './cup-settings-view';
+
+/**
+ * Every championship read of one league: its calendar, years, profiles, past contests, records,
+ * trophies and its squads' history. What a write that changes how the championship counts, or
+ * what it is called, lists as stale.
+ */
+export function championshipReads(leagueId: string) {
+  const ofLeague = { path: { id: leagueId } };
+  return [
+    readsOf(getChampionshipCalendarQueryKey, ofLeague),
+    readsOf(getChampionshipQueryKey, ofLeague),
+    readsOf(listChampionshipProfilesQueryKey, ofLeague),
+    readsOf(listContestResultsQueryKey, ofLeague),
+    readsOf(listRecentlyFinalContestsQueryKey, ofLeague),
+    readsOf(getSquadLatestContestsQueryKey, ofLeague),
+    readsOf(getHistorySummaryQueryKey, ofLeague),
+    readsOf(listRecordsQueryKey, ofLeague),
+    readsOf(getSquadYearQueryKey, ofLeague),
+    readsOf(getSquadHistoryQueryKey, ofLeague),
+    readsOf(getSquadRecurringContestsQueryKey, ofLeague),
+    readsOf(listPerpetualTrophiesQueryKey, ofLeague),
+  ];
+}
 
 /**
  * The league's championship calendar (#2021): its years open and closed, the year it is in now and
@@ -36,12 +60,7 @@ import { championshipProfileWords, pointsProfileWords, profileById } from './cup
  */
 export function useChampionshipCalendarQuery(leagueId: string) {
   return useQuery({
-    queryKey: QueryKeys.championship.calendar(leagueId),
-    queryFn: async (): Promise<ChampionshipCalendarResponse> => {
-      const response = await getChampionshipCalendar({ path: { id: leagueId } });
-
-      return response.data;
-    },
+    ...getChampionshipCalendarOptions({ path: { id: leagueId } }),
     enabled: Boolean(leagueId),
     retry: false,
   });
@@ -54,14 +73,7 @@ export function useChampionshipCalendarQuery(leagueId: string) {
  */
 export function useChampionshipProfilesQuery(leagueId: string, year: number | null) {
   return useQuery({
-    queryKey: QueryKeys.championship.profiles(leagueId, year),
-    queryFn: leagueId && year !== null
-      ? async (): Promise<ChampionshipProfilesResponse> => {
-          const response = await listChampionshipProfiles({ path: { id: leagueId }, query: { year } });
-
-          return response.data;
-        }
-      : skipToken,
+    ...readWhenKnown(listChampionshipProfilesOptions, leagueId && year !== null ? { path: { id: leagueId }, query: { year } } : null),
     retry: false,
   });
 }
@@ -69,12 +81,8 @@ export function useChampionshipProfilesQuery(leagueId: string, year: number | nu
 /** One year of the league championship (#863): standings, medal tiles and progress. */
 export function useChampionshipQuery(leagueId: string, year: number) {
   return useQuery({
-    queryKey: QueryKeys.championship.byYear(leagueId, year),
-    queryFn: async (): Promise<ChampionshipDto> => {
-      const response = await getChampionship({ path: { id: leagueId, year } });
-
-      return response.data.championship;
-    },
+    ...getChampionshipOptions({ path: { id: leagueId, year } }),
+    select: (answer) => answer.championship,
     enabled: Boolean(leagueId),
     retry: false,
   });
@@ -95,24 +103,17 @@ export function useChampionshipContestsQuery(
   const squadId = filter?.squadId ?? null;
   const place = filter?.place ?? null;
   return useQuery({
-    queryKey: QueryKeys.championship.contests(leagueId, year, squadId, place, enteredBy),
-    queryFn: async (): Promise<ContestResultSummaryDto[]> => {
-      if (year === null) {
-        throw new Error('Championship contests asked for without a year.');
-      }
-      const response = await listContestResults({
-        path: { id: leagueId },
-        query: {
-          year,
-          ...(squadId === null ? {} : { squadId }),
-          ...(place === null ? {} : { place }),
-          ...(enteredBy === null ? {} : { finishOf: enteredBy, enteredOnly: true }),
-        },
-      });
-
-      return response.data.contests;
-    },
-    enabled: Boolean(leagueId) && year !== null,
+    ...readWhenKnown(listContestResultsOptions, year === null ? null : {
+      path: { id: leagueId },
+      query: {
+        year,
+        ...(squadId === null ? {} : { squadId }),
+        ...(place === null ? {} : { place }),
+        ...(enteredBy === null ? {} : { finishOf: enteredBy, enteredOnly: true }),
+      },
+    }),
+    select: (answer) => answer.contests,
+    enabled: Boolean(leagueId),
     retry: false,
   });
 }
@@ -124,15 +125,8 @@ export function useChampionshipContestsQuery(
  */
 export function useRecentlyFinalContestsQuery(leagueId: string, finishOf: string | null) {
   return useQuery({
-    queryKey: QueryKeys.championship.recentlyFinal(leagueId, finishOf),
-    queryFn: async (): Promise<ContestResultSummaryDto[]> => {
-      const response = await listRecentlyFinalContests({
-        path: { id: leagueId },
-        query: finishOf === null ? {} : { finishOf },
-      });
-
-      return response.data.contests;
-    },
+    ...listRecentlyFinalContestsOptions({ path: { id: leagueId }, query: finishOf === null ? {} : { finishOf } }),
+    select: (answer) => answer.contests,
     enabled: Boolean(leagueId),
     retry: false,
   });
@@ -145,12 +139,7 @@ export function useRecentlyFinalContestsQuery(leagueId: string, finishOf: string
  */
 export function useSquadLatestContestsQuery(leagueId: string, squadId: string, enabled = true) {
   return useQuery({
-    queryKey: QueryKeys.championship.squadLatestContests(leagueId, squadId),
-    queryFn: async (): Promise<SquadLatestContestsResponse> => {
-      const response = await getSquadLatestContests({ path: { id: leagueId, squadId } });
-
-      return response.data;
-    },
+    ...getSquadLatestContestsOptions({ path: { id: leagueId, squadId } }),
     enabled: enabled && Boolean(leagueId) && Boolean(squadId),
     retry: false,
   });
@@ -159,12 +148,8 @@ export function useSquadLatestContestsQuery(leagueId: string, squadId: string, e
 /** All years (#837): each year's champions and cups, and the most championships and cups won. */
 export function useHistorySummaryQuery(leagueId: string) {
   return useQuery({
-    queryKey: QueryKeys.championship.summary(leagueId),
-    queryFn: async (): Promise<HistorySummaryDto> => {
-      const response = await getHistorySummary({ path: { id: leagueId } });
-
-      return response.data.summary;
-    },
+    ...getHistorySummaryOptions({ path: { id: leagueId } }),
+    select: (answer) => answer.summary,
     enabled: Boolean(leagueId),
     retry: false,
   });
@@ -173,12 +158,8 @@ export function useHistorySummaryQuery(leagueId: string) {
 /** The league's record book (#873): every record somebody holds, with the next best. */
 export function useRecordsQuery(leagueId: string) {
   return useQuery({
-    queryKey: QueryKeys.championship.records(leagueId),
-    queryFn: async (): Promise<RecordDto[]> => {
-      const response = await listRecords({ path: { id: leagueId } });
-
-      return response.data.records;
-    },
+    ...listRecordsOptions({ path: { id: leagueId } }),
+    select: (answer) => answer.records,
     enabled: Boolean(leagueId),
     retry: false,
   });
@@ -187,12 +168,8 @@ export function useRecordsQuery(leagueId: string) {
 /** One squad's year for its squad page (#872): its championship row and its cup rows. Waits while `year` is null. */
 export function useSquadYearQuery(leagueId: string, squadId: string, year: number | null) {
   return useQuery({
-    queryKey: QueryKeys.championship.squadYear(leagueId, squadId, year),
-    queryFn: year === null ? skipToken : async (): Promise<SquadYearDto> => {
-      const response = await getSquadYear({ path: { id: leagueId, squadId }, query: { year } });
-
-      return response.data.squadYear;
-    },
+    ...readWhenKnown(getSquadYearOptions, year === null ? null : { path: { id: leagueId, squadId }, query: { year } }),
+    select: (answer) => answer.squadYear,
     enabled: Boolean(leagueId) && Boolean(squadId),
     retry: false,
   });
@@ -201,12 +178,8 @@ export function useSquadYearQuery(leagueId: string, squadId: string, year: numbe
 /** One squad's whole history (#872): its contest medals, trophy shelf, and every year's rows. */
 export function useSquadHistoryQuery(leagueId: string, squadId: string) {
   return useQuery({
-    queryKey: QueryKeys.championship.squadHistory(leagueId, squadId),
-    queryFn: async (): Promise<SquadHistoryDto> => {
-      const response = await getSquadHistory({ path: { id: leagueId, squadId } });
-
-      return response.data.squadHistory;
-    },
+    ...getSquadHistoryOptions({ path: { id: leagueId, squadId } }),
+    select: (answer) => answer.squadHistory,
     enabled: Boolean(leagueId) && Boolean(squadId),
     retry: false,
   });
@@ -218,12 +191,8 @@ export function useSquadHistoryQuery(leagueId: string, squadId: string) {
  */
 export function useSquadRecurringContestsQuery(leagueId: string, squadId: string) {
   return useQuery({
-    queryKey: QueryKeys.championship.squadRecurringContests(leagueId, squadId),
-    queryFn: async (): Promise<RecurringSportLeagueDto[]> => {
-      const response = await getSquadRecurringContests({ path: { id: leagueId, squadId } });
-
-      return response.data.sportLeagues;
-    },
+    ...getSquadRecurringContestsOptions({ path: { id: leagueId, squadId } }),
+    select: (answer) => answer.sportLeagues,
     enabled: Boolean(leagueId) && Boolean(squadId),
     retry: false,
   });
@@ -232,12 +201,8 @@ export function useSquadRecurringContestsQuery(leagueId: string, squadId: string
 /** The league's perpetual trophies (#874): each contest it runs every year, with a plate per year. */
 export function usePerpetualTrophiesQuery(leagueId: string) {
   return useQuery({
-    queryKey: QueryKeys.championship.perpetualTrophies(leagueId),
-    queryFn: async (): Promise<PerpetualTrophyDto[]> => {
-      const response = await listPerpetualTrophies({ path: { id: leagueId } });
-
-      return response.data.trophies;
-    },
+    ...listPerpetualTrophiesOptions({ path: { id: leagueId } }),
+    select: (answer) => answer.trophies,
     enabled: Boolean(leagueId),
     retry: false,
   });

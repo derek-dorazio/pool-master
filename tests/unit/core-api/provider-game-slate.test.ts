@@ -1037,19 +1037,21 @@ describe('ProviderGameSlateService', () => {
       });
     });
 
-    it('adds a game the feed places later in a matchday already written, numbered after its stored games, and leaves a game whose team already plays that matchday alone', async () => {
+    it('adds the games the feed places later in a matchday already written, numbered after its stored games, a team already playing that matchday included, and adds no second match for a game a stored match is (#3265)', async () => {
       const { sync, rows, store, event, field } = tournamentSetup();
       // Matchday 3's second game is not in the feed yet.
       await sync(GROUP_STAGE.slice(0, 5));
       await moveEventStatus(store.sportEventRepo(), event.id, SportEventStatus.SCHEDULED);
       // It arrives kicking off before the stored one, so the slate alone would number it first.
       const late = groupMatch('m6', 'Brazil', 'France', 97);
-      const repaired = groupMatch('m7', 'Argentina', 'Brazil', 99);
+      // A second game for Argentina, who already play matchday 3: a round of games limits nothing about how often a team plays.
+      const second = groupMatch('m7', 'Argentina', 'Brazil', 99);
 
-      await expect(sync([...GROUP_STAGE.slice(0, 5), late, repaired]))
-        .resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 3, matchNumber: 2 }] });
+      await expect(sync([...GROUP_STAGE.slice(0, 5), late, second]))
+        .resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 3, matchNumber: 2 }, { roundNumber: 3, matchNumber: 3 }] });
 
-      expect(rows().filter(([roundNumber]) => roundNumber === 3)).toEqual([[3, 1, field.Argentina, field.Japan], [3, 2, field.Brazil, field.France]]);
+      expect(rows().filter(([roundNumber]) => roundNumber === 3)).toEqual([[3, 1, field.Argentina, field.Japan], [3, 2, field.Brazil, field.France], [3, 3, field.Argentina, field.Brazil]]);
+      await expect(sync([...GROUP_STAGE.slice(0, 5), late, second])).resolves.toEqual({ outcome: 'UNCHANGED', sportEventId: event.id });
     });
 
     it('moves the kickoff of the match in a game\'s own round when its two teams meet twice, a group game and a knockout rematch', async () => {
@@ -1065,6 +1067,88 @@ describe('ProviderGameSlateService', () => {
 
       const kickoffOf = (roundNumber: number) => expectDefined(store.matchRows.find((match) => isAtPlace(match, { roundNumber, matchNumber: 1 }))).scheduledDate;
       expect([kickoffOf(3), kickoffOf(4)]).toEqual([new Date(KICKOFF.getTime() + 99 * HOUR), new Date(KICKOFF.getTime() + 150 * HOUR)]);
+    });
+  });
+
+  describe('a round of games in which a team plays more than once (#3265)', () => {
+    /** A week's game with no place, as a calendar week's rating games come. */
+    const weekGame = (id: string, home: string, away: string, hoursAfterKickoff: number): ProviderScheduledGame => ({ ...game(id, home, away, hoursAfterKickoff), slotPlace: reg(11) });
+    // The Bears play all three; the Bears and the Lions meet twice, two days apart.
+    const BUSY_WEEK = [weekGame('w1', 'Bears', 'Lions', 0), weekGame('w2', 'Bears', 'Packers', 24), weekGame('w3', 'Lions', 'Bears', 48)];
+    const weekSetup = (options: { status?: Status } = {}) => setup({ slotKind: SlotKind.WEEK, ...options });
+    const syncOf = (context: ReturnType<typeof setup>) => (games: readonly ProviderScheduledGame[]) =>
+      context.service.syncGames({ sportEventId: context.event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games });
+    /** Each match's number and the provider id its Game 1 holds. */
+    const gameOneIds = async (context: ReturnType<typeof setup>) => {
+      const held = await context.games.findBySportEvent(context.event.id, 'BALLDONTLIE');
+      return context.store.matchRows.filter((match) => match.sportEventId === context.event.id).sort((left, right) => left.matchNumber - right.matchNumber)
+        .map((match) => [match.matchNumber, held.find((each) => each.game.sportEventRoundMatchId === match.id && each.game.gameNumber === 1)?.externalId ?? null]);
+    };
+
+    it('loads a week with a repeated pair as one match per feed game, each Game 1 holding its own provider game id', async () => {
+      const context = weekSetup();
+      const { field } = context;
+
+      await expect(syncOf(context)(BUSY_WEEK)).resolves.toEqual({ outcome: 'LOADED', sportEventId: context.event.id, matchCount: 3 });
+
+      expect(await context.matchesNow()).toEqual([
+        [1, field.Bears, field.Lions, KICKOFF.toISOString()],
+        [2, field.Bears, field.Packers, new Date(KICKOFF.getTime() + 24 * HOUR).toISOString()],
+        [3, field.Lions, field.Bears, new Date(KICKOFF.getTime() + 48 * HOUR).toISOString()],
+      ]);
+      expect(await gameOneIds(context)).toEqual([[1, 'w1'], [2, 'w2'], [3, 'w3']]);
+    });
+
+    it('writes nothing when a draft week with a repeated pair already holds the provider\'s games', async () => {
+      const context = weekSetup();
+      await syncOf(context)(BUSY_WEEK);
+      const ids = context.store.matchRows.map((match) => match.id).sort();
+
+      await expect(syncOf(context)(BUSY_WEEK)).resolves.toEqual({ outcome: 'UNCHANGED', sportEventId: context.event.id });
+
+      expect(context.store.matchRows.map((match) => match.id).sort()).toEqual(ids);
+    });
+
+    it('moves the kickoff of the right one of two meetings of a pair, found by the provider game id its Game holds', async () => {
+      const context = weekSetup();
+      await syncOf(context)(BUSY_WEEK);
+      await moveEventStatus(context.store.sportEventRepo(), context.event.id, SportEventStatus.SCHEDULED);
+
+      await expect(syncOf(context)([BUSY_WEEK[0], BUSY_WEEK[1], weekGame('w3', 'Lions', 'Bears', 50)]))
+        .resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: context.event.id, matches: [{ roundNumber: 1, matchNumber: 3 }] });
+
+      expect((await context.matchesNow()).map(([matchNumber, , , kickoff]) => [matchNumber, kickoff])).toEqual([
+        [1, KICKOFF.toISOString()],
+        [2, new Date(KICKOFF.getTime() + 24 * HOUR).toISOString()],
+        [3, new Date(KICKOFF.getTime() + 50 * HOUR).toISOString()],
+      ]);
+    });
+
+    it('reloads a draft week none of whose games is played when the feed adds a second meeting of a pair', async () => {
+      const context = weekSetup();
+      await syncOf(context)([BUSY_WEEK[0]]);
+
+      await expect(syncOf(context)([BUSY_WEEK[0], BUSY_WEEK[2]])).resolves.toEqual({ outcome: 'LOADED', sportEventId: context.event.id, matchCount: 2 });
+
+      expect(await gameOneIds(context)).toEqual([[1, 'w1'], [2, 'w3']]);
+    });
+
+    it('leaves out and logs a game whose two teams hold two unmapped matches of its round, never choosing one by order', async () => {
+      const context = weekSetup();
+      const { field } = context;
+      // An admin's week: the Bears and the Lions twice, neither Game holding a provider id.
+      const meeting = (matchNumber: number): BracketMatchInput => ({
+        roundNumber: 1, matchNumber, isNeutralSite: false, scheduledDate: KICKOFF, advancesTo: null,
+        sides: [{ sideNumber: 1, sportEventParticipantId: field.Lions, homeAway: HomeAway.AWAY }, { sideNumber: 2, sportEventParticipantId: field.Bears, homeAway: HomeAway.HOME }],
+      });
+      await context.bracket.loadBracket(context.event.id, [meeting(1), meeting(2)]);
+      await moveEventStatus(context.store.sportEventRepo(), context.event.id, SportEventStatus.SCHEDULED);
+
+      await expect(syncOf(context)([weekGame('w1', 'Bears', 'Lions', 5)])).resolves.toEqual({ outcome: 'UNCHANGED', sportEventId: context.event.id });
+
+      expect((await context.matchesNow()).map(([, , , kickoff]) => kickoff)).toEqual([KICKOFF.toISOString(), KICKOFF.toISOString()]);
+      expect(await gameOneIds(context)).toEqual([[1, null], [2, null]]);
+      expect(context.logger.warn).toHaveBeenCalledWith(expect.objectContaining({ ambiguousGames: ['w1'] }), expect.any(String));
     });
   });
 });

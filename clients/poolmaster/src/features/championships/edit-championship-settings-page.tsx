@@ -9,13 +9,13 @@ import { UpdateLeagueCupSettingsRequestSchema } from '@poolmaster/shared/dto';
 import { updateLeagueCupSettings, type ChampionshipProfilesResponse, type LeagueDto } from '@/lib/api';
 import { formPageSave } from '@/lib/form-page-save';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { syncLeagueCaches } from '@/features/leagues/league-cache';
 import { buildLeagueAdminPath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { hasPlanFeature } from '@/features/plans/plan-features';
 import { PlanLockedNotice } from '@/features/plans/plan-locked-notice';
-import { useChampionshipCalendarQuery, useChampionshipProfilesQuery } from './use-championship-query';
+import { championshipReads, useChampionshipCalendarQuery, useChampionshipProfilesQuery } from './use-championship-query';
+import { cupReads } from './use-cups-query';
 import { requestMaxLength } from '@/features/shared/ui/request-bounds';
 import { Checkbox, ChoiceCard, ChoiceCardText, FormField, FormPage, FormSection, Input, Notice, QueryState, Text, formatNumberList } from '@/features/shared/ui';
 import {
@@ -162,7 +162,7 @@ function ChampionshipSettingsForm({ currentYear, league, profiles }: { currentYe
       void navigate(settingsPath);
     },
     // Open cups and the open year score on the profiles as they stand, and the championship is named by the cup name.
-    invalidates: [QueryKeys.cups.all, QueryKeys.championship.all],
+    invalidates: [...cupReads(league.id), ...championshipReads(league.id)],
   });
 
   return (

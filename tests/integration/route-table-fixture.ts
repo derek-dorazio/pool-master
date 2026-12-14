@@ -135,7 +135,7 @@ async function seedGameContest(leagueId: string, squad: { id: string; name: stri
       scoringConfigurationId: await templateScoringConfigurationId(prisma, templateId),
       rulesConfigurationId: await newRulesConfigurationId(prisma, contestType === ContestType.SQUARES
         ? { contestType, maxSquaresPerEntry: 10 }
-        : { contestType, mode: PickEmMode.STRAIGHT_UP }),
+        : { contestType, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }),
     },
   });
   const entry = await prisma.contestEntry.create({

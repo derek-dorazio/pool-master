@@ -190,3 +190,5 @@ client.interceptors.response.use(refuseMissingBody);
 client.interceptors.error.use(toCodedError);
 
 export * from '@poolmaster/shared/generated/hey-api/index';
+// One query options object and one query key per read, generated beside the SDK call each one makes.
+export * from '@poolmaster/shared/generated/hey-api/@tanstack/react-query.gen';

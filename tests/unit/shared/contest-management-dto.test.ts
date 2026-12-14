@@ -204,6 +204,16 @@ describe('contest-management dto schemas', () => {
     expect(ContestConfigurationRequestSchema.safeParse(survivor).success).toBe(true);
   });
 
+  it('answers a pick\'em\'s rules with its ranked top N always there (null for every game), while a request may leave it out', () => {
+    const pickEm = { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', maxEntriesPerSquad: 1 };
+    const stored = { id: 'configuration-1', contestId: 'contest-1', ...pickEm };
+
+    expect(ContestConfigurationDtoSchema.safeParse({ ...stored, rankedTopN: null }).success).toBe(true);
+    expect(ContestConfigurationDtoSchema.safeParse({ ...stored, rankedTopN: 25 }).success).toBe(true);
+    expect(ContestConfigurationDtoSchema.safeParse(stored).success).toBe(false);
+    expect(ContestConfigurationRequestSchema.safeParse(pickEm).success).toBe(true);
+  });
+
   // pool-master-41t — the commissioner management detail echoes the linked
   // event's effective tiers read-only (plans/124 §4.6/§5.3).
   it('accepts a management detail response carrying each event\'s read-only effectiveTiers echo', () => {

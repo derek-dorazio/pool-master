@@ -106,7 +106,7 @@ async function enteredContest(contestType: typeof ContestType.PICK_EM | typeof C
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
       rulesConfigurationId: await newRulesConfigurationId(prisma, contestType === ContestType.PICK_EM
-        ? { contestType, mode: PickEmMode.CONFIDENCE }
+        ? { contestType, mode: PickEmMode.CONFIDENCE, rankedTopN: null }
         : { contestType, lives: 1, reuseTeamsOnceAllUsed: true }),
     },
   });
