@@ -47,7 +47,7 @@ Already enforced mechanically, and therefore **not** triggers:
 | A route running more than 25 queries per request | the functional suite's query budget check (`rules/testing-rules.md` §6 *Backend Functional API Tests*) |
 | A new use of a name a plan retired (the registry's round labels, `eventSeries`, `IngestionFeedType`…) | `rules:check:retired-names` (`scripts/retired-names.json`) |
 | A new field or export in the frozen sport registry | `rules:check:sport-registry-frozen` |
-| A year worked out from a date (`getFullYear`, `getUTCFullYear`), or a `Record`/`Map` keyed by sport, league or Season holding facts | `poolmaster/no-clock-year-or-league-tables` (ESLint, no list) |
+| A year worked out from a date (`getFullYear`, `getUTCFullYear`), or a `Record`/`Map` keyed by sport, league or Season holding facts (a whole `Record<Sport, …>` passes: the compiler asks it for every sport) | `poolmaster/no-clock-year-or-league-tables` (ESLint, no list; a marker never excuses a table) |
 | A web import from `@poolmaster/shared` or `/domain` that is not contract vocabulary (a sport definition, a limit, a derivation) | `rules:check:web-shared-imports` (`scripts/web-shared-imports-baseline.json`; neither it nor its `$allowed` patterns takes a new entry) until #3162 replaces it with the contract entry |
 | A shared enum value written as a string in a web comparison, `case` label or literal type | `poolmaster/no-enum-string-literals` (ESLint, no list) |
 | A web interface or object type copying a generated hey-api type under another name | `poolmaster/no-dto-shaped-local-types` (ESLint; its list only shrinks and takes no new entry) |

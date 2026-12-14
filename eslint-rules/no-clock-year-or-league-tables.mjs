@@ -16,11 +16,13 @@
  *     type `K` names a league, sport or Season (`Sport`, `SportLeagueCode`, `ProviderLeagueCode`,
  *     `SeasonKey`…), unless `V` is a function type: a table of behaviour is a dispatch, not a
  *     fact. An empty `new Map<Sport, …>()` filled from API or database rows is an index over
- *     data, not a table in code, and is not reported.
+ *     data, not a table in code, and is not reported. A whole `Record<Sport, …>` (not
+ *     `Partial`) is not reported either: the compiler asks it for an entry for every sport, so
+ *     a new sport cannot be missed (Derek 2026-12-14, a drawing per sport).
  *
- * Date arithmetic that is not a season (the last day of a month, a calendar shown on screen), and
- * a table that is the screen's own art rather than a fact (a drawing per sport), takes
- * `// poolmaster-allow-clock-year: <reason>` on the line before. The sport registry, the scoring
+ * Date arithmetic that is not a season (the last day of a month, a calendar shown on screen)
+ * takes `// poolmaster-allow-clock-year: <reason>` on the line before; a marker never excuses a
+ * table. The sport registry, the scoring
  * families and the display strings are exempt in eslint.config.js: a code-to-words map keyed by
  * sport is a display string, and the frozen registry is retired by its own check.
  */
@@ -46,6 +48,21 @@ function keyNames(type) {
     default:
       return [];
   }
+}
+
+/** The shared enums a table may be keyed by in full: the compiler then asks for an entry for every value. */
+const EXHAUSTIVE_KEYS = new Set(['Sport']);
+
+/**
+ * A `Record<Sport, …>` that names every sport (Derek 2026-12-14): the type refuses a missing or
+ * extra sport, so a new sport cannot slip past it. `Partial<Record<…>>` leaves sports out, and a
+ * league or Season key is open-ended, so both stay findings.
+ */
+function isExhaustiveEnumRecord(node, params) {
+  const names = keyNames(params[0]);
+  if (names.length === 0 || !names.every((name) => EXHAUSTIVE_KEYS.has(name))) return false;
+  const parent = node.parent?.type === 'TSTypeParameterInstantiation' ? node.parent.parent : undefined;
+  return !(parent?.type === 'TSTypeReference' && parent.typeName.type === 'Identifier' && parent.typeName.name === 'Partial');
 }
 
 function isKeyedByLeague(params) {
@@ -86,7 +103,7 @@ export default {
       TSTypeReference(node) {
         if (node.typeName.type !== 'Identifier' || node.typeName.name !== 'Record') return;
         const params = (node.typeArguments ?? node.typeParameters)?.params;
-        if (!isKeyedByLeague(params) || allow.covers(node)) return;
+        if (!isKeyedByLeague(params) || isExhaustiveEnumRecord(node, params)) return;
         const key = keyNames(params[0]).join(' | ');
         hits.push({ node, messageId: 'leagueTable', data: { key }, what: `Record<${key}, …>` });
       },
@@ -94,7 +111,7 @@ export default {
         if (node.callee.type !== 'Identifier' || node.callee.name !== 'Map') return;
         if (node.arguments[0]?.type !== 'ArrayExpression') return;
         const params = (node.typeArguments ?? node.typeParameters)?.params;
-        if (!isKeyedByLeague(params) || allow.covers(node)) return;
+        if (!isKeyedByLeague(params)) return;
         const key = keyNames(params[0]).join(' | ');
         hits.push({ node, messageId: 'leagueTable', data: { key }, what: `Map<${key}, …>` });
       },

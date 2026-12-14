@@ -1621,8 +1621,8 @@ ruleTester.run('no-clock-year-or-league-tables', noClockYearOrLeagueTables, {
     'const month = date.getUTCMonth();',
     // Date arithmetic that is not a season, with its reason.
     '// poolmaster-allow-clock-year: the last day of a month for billing\nconst last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0));',
-    // A table that is the screen's own art, not a fact, takes the marker with its reason.
-    "// poolmaster-allow-clock-year: a drawing per sport is the page's own art\nconst scenes: Record<Sport, Scene> = { GOLF: golf };",
+    // A whole Record<Sport, …> names every sport, so the compiler holds it complete.
+    'const scenes: Record<Sport, Scene> = { GOLF: golf };',
     // A table keyed by a status or a plan is not a fact about a league.
     'const tones: Record<SportEventStatus, string> = {};',
     'const caps: Record<LeaguePlan, number> = {};',
@@ -1635,13 +1635,18 @@ ruleTester.run('no-clock-year-or-league-tables', noClockYearOrLeagueTables, {
   invalid: [
     { code: 'const year = new Date().getUTCFullYear();', errors: [{ messageId: 'clockYear' }] },
     { code: 'const year = today.getFullYear() - 1;', errors: [{ messageId: 'clockYear' }] },
-    { code: 'const months: Record<Sport, number> = {};', errors: [{ messageId: 'leagueTable' }] },
     { code: 'const windows: Readonly<Record<ProviderLeagueCode, string>> = {};', errors: [{ messageId: 'leagueTable' }] },
     { code: 'const editions = new Map<SportLeagueCode, number>([[SportLeagueCode.NFL, 1]]);', errors: [{ messageId: 'leagueTable' }] },
     { code: 'type T = Record<NcaaTournamentLeague, { window: string }>;', errors: [{ messageId: 'leagueTable' }] },
     // A marker needs a reason, and one that excuses nothing is reported.
     { code: '// poolmaster-allow-clock-year\nconst y = d.getUTCFullYear();', errors: [{ messageId: 'missingReason' }] },
     { code: '// poolmaster-allow-clock-year: nothing here\nconst m = d.getUTCMonth();', errors: [{ messageId: 'unusedAllow' }] },
+    // A marker never excuses a table, and a partial sport table or a league-keyed one still fails.
+    {
+      code: '// poolmaster-allow-clock-year: a drawing per league\nconst scenes: Record<SportLeagueCode, Scene> = {};',
+      errors: [{ messageId: 'unusedAllow' }, { messageId: 'leagueTable' }],
+    },
+    { code: 'const some: Partial<Record<Sport, number>> = {};', errors: [{ messageId: 'leagueTable' }] },
   ],
 });
 

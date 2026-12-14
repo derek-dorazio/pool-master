@@ -49,7 +49,7 @@ function pill(x: number, y: number, width: number, fill: string, key?: string | 
 }
 
 /** Each sport's scene. A `Record` over the sports, so a new sport needs its picture (#878). */
-// poolmaster-allow-clock-year: a drawing per sport is the page's own art, not a fact about the sport the model could hold
+/** A drawing for every sport: the type asks for one for each, so a new sport cannot go without. */
 const SPORT_SCENES: Record<Sport, Scene> = {
   GOLF: {
     background: sky,
