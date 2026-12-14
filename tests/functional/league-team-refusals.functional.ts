@@ -162,6 +162,18 @@ describe('Team refusals and owner routes (#2687)', () => {
     expect((await getFunctionalPrisma().squad.findUniqueOrThrow({ where: { id: memberTeamId } })).name).toBe(before.name);
   });
 
+  it('refuses another team\'s name written in another case with SQUAD_NAME_TAKEN, and lets a team change only the case of its own name', async () => {
+    const { league, member, commissionerTeamId, memberTeamId } = await leagueWithMember();
+    const commissionerTeam = await getFunctionalPrisma().squad.findUniqueOrThrow({ where: { id: commissionerTeamId } });
+    const own = await getFunctionalPrisma().squad.findUniqueOrThrow({ where: { id: memberTeamId } });
+
+    const otherCase = await updateLeagueSquad({ client: member.client, path: { id: league.id, squadId: memberTeamId }, body: { name: commissionerTeam.name.toUpperCase() } });
+    const ownCase = await updateLeagueSquad({ client: member.client, path: { id: league.id, squadId: memberTeamId }, body: { name: own.name.toLowerCase() } });
+
+    expectFunctionalError(otherCase, { status: 400, code: 'SQUAD_NAME_TAKEN' });
+    expect(ownCase.data?.squad.name).toBe(own.name.toLowerCase());
+  });
+
   it('adds back a team\'s own active owner as a no-op, refuses adding another team\'s owner, removes a co-owner, and refuses removing the last owner with SQUAD_OWNER_REMOVE_REQUIRES_MULTIPLE_OWNERS', async () => {
     const { league, commissioner, member, memberTeamId } = await leagueWithMember();
     const coOwner = await buildRegisteredUser();

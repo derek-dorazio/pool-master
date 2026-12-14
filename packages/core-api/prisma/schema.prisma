@@ -1353,9 +1353,9 @@ model Squad {
   leagueId  String             @map("league_id") @db.Uuid
   /// Source: FK (User). Write: ONCE.
   createdBy String             @map("created_by") @db.Uuid
-  /// Unique in its league.
+  /// Unique in its league, case ignored (citext, #3183): "Eagles" and "eagles" are one name.
   /// Source: MEMBER (an owner or a commissioner). Write: UPDATED.
-  name      String
+  name      String             @db.Citext
   /// Source: MEMBER (an owner or a commissioner). Write: UPDATED.
   iconKey   PrismaSquadIconKey @default(CAPTAIN_SMILE_FIELD) @map("icon_key")
   /// Source: MEMBER (commissioner inactivates it). Write: UPDATED.
