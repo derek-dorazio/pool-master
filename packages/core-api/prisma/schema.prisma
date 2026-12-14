@@ -4176,9 +4176,10 @@ model ContestEntry {
   squadId                    String   @map("squad_id") @db.Uuid
   /// Source: SYSTEM (the squad's next number in the contest). Write: ONCE.
   entryNumber                Int      @default(1) @map("entry_number")
-  /// Source: MEMBER (at entry and rename). Write: UPDATED. Case-insensitive text (citext), stored
-  /// trimmed: unique among the team's entries in the contest whatever its case, which the
-  /// database's unique key holds (#3151), so two renames at once cannot both take one name.
+  /// Case-insensitive text (citext), stored trimmed: unique among the team's entries in the
+  /// contest whatever its case, which the database's unique key holds (#3151), so two renames at
+  /// once cannot both take one name.
+  /// Source: MEMBER (at entry and rename). Write: UPDATED.
   name                       String   @db.Citext
   createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                  DateTime @updatedAt @map("updated_at") @db.Timestamptz
