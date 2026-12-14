@@ -66,6 +66,8 @@ const OperationSchema = z.object({
   security: z.array(z.record(z.string(), z.array(z.string()))).optional(),
   // #3161 — every role that may call the operation, as the auth guard documents it.
   'x-roles': z.array(z.enum(AccessRole)),
+  // #3227 — the request limit the operation's route was given, as the request-limit plugin documents it.
+  'x-rate-limit': z.object({ perMinute: z.number().int().positive(), per: z.enum(['user', 'address']) }),
 });
 export type OpenApiOperation = z.infer<typeof OperationSchema>;
 

@@ -50,6 +50,5 @@
   "DEFAULT_DISPLAY_LOCALE": 1,
   "DEFAULT_DISPLAY_TIME_ZONE": 2,
   "englishLocaleFor": 1,
-  "isUrlSegment": 2,
-  "toCents": 1
+  "isUrlSegment": 2
 }

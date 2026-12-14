@@ -197,7 +197,7 @@ access is left to a hook a route adds, a list of paths, or a scan that reads the
 - **The API documents the roles.** The guard writes each operation's roles into the spec as
   `x-roles` (root admin included where a league or team role admits one) and its description, sets
   `security: []` on a route open without a session, and documents the 401 on every other route.
-  The per-address limit on root admin routes reads the same roles (`plugins/root-admin-rate-limit.ts`).
+  Every route's request limit reads the same roles (`plugins/request-limit.ts`).
 - **An authenticated handler reads its caller with `requireAuthUser(request)`**
   (`plugins/auth-guard.ts`), never `request.authUser!`: it answers 401 if the route is ever made
   public, instead of a `TypeError` or an `undefined` user id.

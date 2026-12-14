@@ -43,7 +43,7 @@ import { idsForPath, seedRouteTableWorld, type RouteTableLeague, type RouteTable
 import { requestFor, routeLabel, routeTable, type IdValues, type Route, type SampleValues } from '../route-table-requests';
 import { ROUTE_TABLE_EXCEPTIONS, type RouteTableCheck, type RouteTableException } from '../route-table-exceptions';
 import { ACCESS_REFUSALS, hasCallerOneRoleShort, heldRoleOf, holderOf, oneRoleShort, rolesOf, type RouteTableCallers } from '../route-table-gates';
-import { AccessRole } from '../../../packages/core-api/src/plugins/route-access';
+import { AccessRole, REQUEST_LIMITS } from '../../../packages/core-api/src/plugins/route-access';
 import { CREATE_BUILDER_OPERATIONS, createCallFor, createdSportLeagueIds, sendCreate } from '../route-table-creates';
 import { deleteTestSportLeagues } from '../../support/test-slots';
 import { LEAGUE_READ_ONLY } from '../../../packages/core-api/src/modules/leagues/league-read-only';
@@ -345,6 +345,21 @@ describe('route table: a create sent twice at once writes what one send writes',
     expectOutcome(exceptionFor(route, 'doubleSubmit'),
       { succeeded: double.responses.some((response) => response.statusCode === 201), untyped, written: double.written },
       { succeeded: true, untyped: [], written: single.written });
+  });
+});
+
+/**
+ * A route counts per user exactly when it needs a session (#3227). Both the limiter and the guard
+ * ask `admitsWithoutSession`, and the guard writes its answer as the route's `security`, so the
+ * test reads that answer (`SESSION_ROUTES`) rather than keeping its own list of sessionless roles.
+ */
+describe('route table: every route has a request limit no looser than its role\'s', () => {
+  test.each(ROUTES.map((route) => ({ name: routeLabel(route), route })))('$name documents its 429 and a limit no looser than its roles\' own, counted per user or per address as its roles need', ({ route }) => {
+    const roles = rolesOf(route);
+    const ceiling = Math.min(...roles.map((role) => REQUEST_LIMITS[role].perMinute));
+    const limit = route.operation['x-rate-limit'];
+    expect({ documents429: route.documented.includes(429), withinRole: limit.perMinute <= ceiling, per: limit.per })
+      .toEqual({ documents429: true, withinRole: true, per: SESSION_ROUTES.includes(route) ? 'user' : 'address' });
   });
 });
 
