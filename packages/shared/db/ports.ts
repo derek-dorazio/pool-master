@@ -397,15 +397,6 @@ export interface SquadRepository {
   /** Every squad in the league, active and inactive, oldest first, with its owners. */
   findDetailsByLeague(leagueId: string): Promise<SquadDetails[]>;
   countActiveByLeague(leagueId: string): Promise<number>;
-  /**
-   * Resolves a squad by its name within a league. Squad names are unique per league
-   * (`@@unique([leagueId, name])`, #202), so this returns at most one row, and it
-   * spans active AND inactive squads because the constraint does.
-   *
-   * The predicate belongs here rather than in a caller scanning `findByLeague`: the
-   * database holds the constraint, so the database should answer the question.
-   */
-  findByLeagueAndName(leagueId: string, name: string): Promise<Squad | null>;
   create(squad: Omit<Squad, 'id' | 'createdAt' | 'updatedAt'>): Promise<Squad>;
   /** Renames the squad or changes its icon: each given field is written, an omitted one kept. */
   editDetails(id: string, details: SquadDetailsEdit): Promise<Squad>;

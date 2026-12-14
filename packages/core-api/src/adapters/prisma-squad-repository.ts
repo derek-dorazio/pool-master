@@ -78,16 +78,6 @@ export class PrismaSquadRepository implements SquadRepository {
     return this.prisma.squad.count({ where: { leagueId, isActive: true } });
   }
 
-  async findByLeagueAndName(leagueId: string, name: string): Promise<Squad | null> {
-    // Resolves against the @@unique([leagueId, name]) index, so at most one row, and
-    // deliberately unfiltered by isActive — the constraint covers inactive squads too.
-    const row = await this.prisma.squad.findUnique({
-      // poolmaster-allow-name-match: finds a free default team name inside a join's transaction, which opens no savepoint, so a refused insert would abort the join (waits on #3158)
-      where: { leagueId_name: { leagueId, name } },
-    });
-    return row ? mapToSquad(row) : null;
-  }
-
   async create(squad: Omit<Squad, 'id' | 'createdAt' | 'updatedAt'>): Promise<Squad> {
     const row = await refusingTakenKeys(SQUAD_UNIQUE_KEYS, () => this.prisma.squad.create({
       data: {
