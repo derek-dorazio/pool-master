@@ -50,7 +50,6 @@ describe('pool-master-rop.78.9: PoolMaster query key factory', () => {
       'league-members',
       'league-1',
     ]);
-    expect(QueryKeys.auth.me).toEqual(['poolmaster', 'auth', 'me']);
     expect(QueryKeys.rootAdmin.users).toEqual(['poolmaster', 'root-admin', 'users']);
   });
 

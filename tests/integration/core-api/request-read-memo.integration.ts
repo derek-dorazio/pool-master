@@ -24,6 +24,7 @@ import {
   leagueMembershipCache,
   setupIntegrationTests,
   teardownIntegrationTests,
+  integrationAdapters,
 } from '../helpers';
 import { recordStatements, statementCounts } from '../statement-log';
 
@@ -131,10 +132,9 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
 
   it('reads no league and no membership after the request deletes the league', async () => {
     const { league, user } = await seedLeague(false);
-    const prisma = getAppPrisma();
     const leagues = new PrismaLeagueRepository(getAppPrisma());
     const memberships = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache);
-    const service = new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache, leagues, memberships, joins: new PrismaLeagueJoinTransaction(getAppPrisma(), leagueMembershipCache), users: new PrismaUserRepository(getAppPrisma()), pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()), championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()), cupSettings: new PrismaLeagueCupSettingsTransaction(getAppPrisma()), prisma });
+    const service = new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache, leagues, memberships, joins: new PrismaLeagueJoinTransaction(getAppPrisma(), leagueMembershipCache), users: new PrismaUserRepository(getAppPrisma()), pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()), championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()), cupSettings: new PrismaLeagueCupSettingsTransaction(getAppPrisma()), contests: integrationAdapters().contests });
 
     const after = await runWithReadMemo(async () => {
       await leagues.findById(league.id);

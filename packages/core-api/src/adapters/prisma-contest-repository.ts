@@ -27,6 +27,8 @@ import { rulesConfigurationCreate } from './contest-rules-rows';
 import { scoringConfigurationCreate } from './contest-scoring-rows';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { SPORT_LEAGUE_SPORT_SELECT, type SportLeagueSportRow } from './sport-of';
+import { createEntrySlots } from './contest-entry-slot-status';
+import type { WithoutStatus } from './without-status';
 
 /**
  * The order a contest's covered slots are read in: by their event's start, then the slot's own
@@ -170,6 +172,16 @@ export class PrismaContestRepository implements ContestRepository {
       include: CONTEST_INCLUDE,
     });
     return rows.map(mapToContest);
+  }
+
+  async countActiveByLeagues(leagueIds: readonly string[]): Promise<Map<string, number>> {
+    if (leagueIds.length === 0) return new Map();
+    const grouped = await this.prisma.contest.groupBy({
+      by: ['leagueId'],
+      where: { leagueId: { in: [...leagueIds] }, status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] } },
+      _count: { _all: true },
+    });
+    return new Map(grouped.map((row) => [row.leagueId, row._count._all]));
   }
 
   async findCurrentByLeague(leagueId: string, now: Date): Promise<Contest[]> {
@@ -553,7 +565,7 @@ export class PrismaContestRepository implements ContestRepository {
       const entries = await tx.contestEntry.findMany({ where: { contestId: id }, select: { id: true } });
       const rows = entries.flatMap((entry) => rowSlotIds.map((contestSeasonSlotId) => ({ contestEntryId: entry.id, contestId: id, contestSeasonSlotId })));
       // A contest still in Set up has no entries, so nothing to write.
-      if (rows.length > 0) await tx.contestEntrySlot.createMany({ data: rows, skipDuplicates: true });
+      if (rows.length > 0) await createEntrySlots(tx, rows);
       return true;
     }));
   }
@@ -759,3 +771,11 @@ async function yearWithoutRoom(
     : null;
 }
 
+
+/**
+ * Writes one contest's columns other than its status, which moves only through `moveStatus`
+ * (#3223). Answers the unsent statement.
+ */
+export function updateContest(db: PrismaClient | Prisma.TransactionClient, id: string, data: WithoutStatus<Prisma.ContestUncheckedUpdateManyInput>): Prisma.PrismaPromise<{ id: string }> {
+  return db.contest.update({ where: { id }, data, select: { id: true } });
+}

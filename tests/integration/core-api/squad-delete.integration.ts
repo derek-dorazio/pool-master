@@ -26,7 +26,13 @@ import {
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
-  withoutJsonBodyHeaders, leagueMembershipCache } from '../helpers';
+  withoutJsonBodyHeaders, leagueMembershipCache,
+  integrationAdapters,
+  asWriteRoute,
+  asWriteRouteCalls,
+} from '../helpers';
+import { whileTableRefuses } from '../refused-writes';
+import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
 import { freshEventEdition } from '../../support/event-edition';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -225,7 +231,7 @@ describe('SquadService.deleteInactiveSquad', () => {
       squadMemberships: new PrismaSquadMembershipRepository(prisma),
       leagueMemberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
       users: new PrismaUserRepository(prisma),
-      prisma,
+      standings: integrationAdapters(prisma).contestEntryStandings,
       membershipTransaction: new PrismaMembershipTransaction(prisma, leagueMembershipCache),
     });
   }
@@ -244,5 +250,79 @@ describe('SquadService.deleteInactiveSquad', () => {
     await expect(prisma.squadMembership.count({ where: { squadId: seeded.ownerSquad.id } })).resolves.toBe(0);
     await expect(prisma.contestEntry.count({ where: { squadId: seeded.commissionerSquad.id } })).resolves.toBe(1);
     await expect(prisma.contestEntryPick.count({ where: { entryId: seeded.commissionerEntry.id } })).resolves.toBe(1);
+  });
+});
+
+describe('SquadRepository', () => {
+  describe('deleteSquadCascade', () => {
+    it('[leaves-others] deletes the team\'s picks, entries, owner invitations, ownership rows and the team, leaving another team\'s entry and pick', async () => {
+      const prisma = getPrisma();
+      const seeded = await seedLeagueWithContestHistory();
+
+      await asWriteRoute(() => integrationAdapters().squads.deleteSquadCascade(seeded.ownerSquad.id));
+
+      await expect(prisma.squad.findUnique({ where: { id: seeded.ownerSquad.id } })).resolves.toBeNull();
+      await expect(prisma.contestEntry.count({ where: { squadId: seeded.ownerSquad.id } })).resolves.toBe(0);
+      await expect(prisma.contestEntryPick.count({ where: { entryId: seeded.ownerEntry.id } })).resolves.toBe(0);
+      await expect(prisma.squadOwnerInvitation.count({ where: { squadId: seeded.ownerSquad.id } })).resolves.toBe(0);
+      await expect(prisma.squadMembership.count({ where: { squadId: seeded.ownerSquad.id } })).resolves.toBe(0);
+      await expect(prisma.squad.findUnique({ where: { id: seeded.commissionerSquad.id } })).resolves.not.toBeNull();
+      await expect(prisma.contestEntry.count({ where: { squadId: seeded.commissionerSquad.id } })).resolves.toBe(1);
+      await expect(prisma.contestEntryPick.count({ where: { entryId: seeded.commissionerEntry.id } })).resolves.toBe(1);
+      await expect(prisma.squadMembership.count({ where: { squadId: seeded.commissionerSquad.id } })).resolves.toBeGreaterThan(0);
+    });
+  });
+
+  describe('lockEnteredContests', () => {
+    it('waits while another transaction holds the row lock of a contest the team entered, and goes on once it commits', async () => {
+      const seeded = await seedLeagueWithContestHistory();
+      const holder = holdContestLocks(getPrisma(), [seeded.ownerEntry.contestId]);
+      const holderPid = await holder.ready;
+
+      const locking = asWriteRoute(() => integrationAdapters().squads.lockEnteredContests(seeded.ownerSquad.id));
+      await waitUntilBlockedBy(getPrisma(), holderPid);
+      await holder.release();
+
+      await expect(locking).resolves.toBeUndefined();
+    });
+  });
+});
+
+describe('ContestEntryStandingRepository', () => {
+  describe('countFinishedPlacesOfSquad', () => {
+    it('counts the team\'s places in COMPLETED contests only, and not another team\'s', async () => {
+      const prisma = getPrisma();
+      const seeded = await seedLeagueWithContestHistory();
+      const standings = integrationAdapters().contestEntryStandings;
+
+      await expect(standings.countFinishedPlacesOfSquad(seeded.ownerSquad.id)).resolves.toBe(0);
+      await prisma.contest.update({ where: { id: seeded.ownerEntry.contestId }, data: { status: 'COMPLETED' } });
+
+      await expect(standings.countFinishedPlacesOfSquad(seeded.ownerSquad.id)).resolves.toBe(1);
+      await expect(standings.countFinishedPlacesOfSquad(randomUUID())).resolves.toBe(0);
+    });
+  });
+});
+
+describe('Deleting a team lands whole or not at all', () => {
+  it('keeps the team\'s entries, picks and ownership rows when the team row\'s own delete is refused last', async () => {
+    const prisma = getPrisma();
+    const seeded = await seedLeagueWithContestHistory();
+    await prisma.squad.update({ where: { id: seeded.ownerSquad.id }, data: { isActive: false } });
+    const squads = asWriteRouteCalls(new SquadService({ now: () => new Date(),
+      squads: integrationAdapters().squads,
+      squadMemberships: integrationAdapters().squadMemberships,
+      leagueMemberships: integrationAdapters().leagueMemberships,
+      users: integrationAdapters().users,
+      standings: integrationAdapters().contestEntryStandings,
+      membershipTransaction: integrationAdapters().membershipTransaction,
+    }));
+
+    await expect(whileTableRefuses(prisma, 'squads', 'DELETE', () =>
+      squads.deleteInactiveSquad(seeded.league.id, seeded.ownerSquad.id, seeded.commissioner.user.id))).rejects.toThrow('test refuses DELETE on squads');
+
+    await expect(prisma.contestEntry.count({ where: { squadId: seeded.ownerSquad.id } })).resolves.toBe(1);
+    await expect(prisma.contestEntryPick.count({ where: { entryId: seeded.ownerEntry.id } })).resolves.toBe(1);
+    await expect(prisma.squadMembership.count({ where: { squadId: seeded.ownerSquad.id } })).resolves.toBeGreaterThan(0);
   });
 });

@@ -1,15 +1,16 @@
-import { skipToken, useQuery } from '@tanstack/react-query';
-import { getContestExpansion, type ContestExpansionResponse } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { useQuery } from '@tanstack/react-query';
+import { getContestExpansionOptions, getContestExpansionQueryKey } from '@/lib/api';
+import { readsOf, readWhenKnown } from '@/lib/api-reads';
+
+/** The contest's expansion read: what an expansion makes stale (#987). */
+export function contestExpansionReads(leagueId: string, contestId: string) {
+  return [readsOf(getContestExpansionQueryKey, { path: { id: leagueId, contestId } })];
+}
 
 /** A contest's entry cap and the expansions it can take (#987). Commissioners and root admins only. */
 export function useContestExpansionQuery(leagueId: string | undefined, contestId: string) {
   return useQuery({
-    queryKey: QueryKeys.contestExpansions.detail(leagueId, contestId),
-    queryFn: leagueId && contestId ? async (): Promise<ContestExpansionResponse> => {
-      const response = await getContestExpansion({ path: { id: leagueId, contestId } });
-      return response.data;
-    } : skipToken,
+    ...readWhenKnown(getContestExpansionOptions, leagueId && contestId ? { path: { id: leagueId, contestId } } : null),
     retry: false,
   });
 }

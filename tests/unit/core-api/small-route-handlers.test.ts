@@ -182,6 +182,17 @@ describe('contest config template handlers', () => {
     expect(listTemplates).toHaveBeenCalledTimes(2);
   });
 
+  it('answers two list requests that differ only in the order of their slot definitions, or in a field the query does not name, from one kept read (#3244)', async () => {
+    const listTemplates = jest.fn((..._args: unknown[]) => Promise.resolve([template]));
+    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { listTemplates }), new ReadCache(60_000), () => new Date());
+
+    await callHandler(handlers.listTemplates, stubRequest({ query: { sportLeagueId: 'sl-1', slotDefinitionIds: ['def-a', 'def-b'] } }));
+    await callHandler(handlers.listTemplates, stubRequest({ query: { slotDefinitionIds: ['def-b', 'def-a'], sportLeagueId: 'sl-1' } }));
+    await callHandler(handlers.listTemplates, stubRequest({ query: { sportLeagueId: 'sl-1', slotDefinitionIds: ['def-a', 'def-b'], retiredFilter: 'x' } }));
+
+    expect(listTemplates).toHaveBeenCalledTimes(1);
+  });
+
   it('clears the kept lists once an update lands, so the next list reads afresh', async () => {
     const listTemplates = jest.fn((..._args: unknown[]) => Promise.resolve([template]));
     const updateTemplate = jest.fn((..._args: unknown[]) => Promise.resolve(template));

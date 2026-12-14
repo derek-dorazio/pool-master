@@ -87,8 +87,9 @@ export function EventSlotDialog({ eventId, onClose, slot }: { eventId: string; o
 
   const [statusTarget, setStatusTarget] = useState<MoveStatus | null>(null);
   const statusMoves = useEventSlotStatusMovesQuery(eventId, slot.id, statusTarget !== null);
-  // poolmaster-allow-list-lookup: the API answers every move the slot can take in one read, and the confirm shows the one chosen
-  const consequence = statusMoves.data?.find((each) => each.toStatus === statusTarget);
+  // Each move's consequence by the status it sets: the confirm shows the one chosen.
+  const consequenceOf = new Map((statusMoves.data ?? []).map((each) => [each.toStatus, each]));
+  const consequence = statusTarget === null ? undefined : consequenceOf.get(statusTarget);
   const statusMutation = useInvalidatingMutation({
     mutationFn: async (toStatus: MoveStatus) => {
       await setEventSlotStatus({ path: { eventId, seasonSlotId: slot.id }, body: { toStatus } });

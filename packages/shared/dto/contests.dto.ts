@@ -8,6 +8,7 @@ import {
   ContestEntryStatus,
   ContestStatus,
   ContestFormat,
+  LineupValue,
   MatchSideOutcome,
   ParticipantScoringDefinitionIdSchema,
   ParticipantType,
@@ -155,6 +156,8 @@ export const ContestEntryParticipantDetailDtoSchema = z.object({
   participantId: z.string(),
   participantName: z.string(),
   pickedAt: z.iso.datetime().describe('When the participant was added to the contest entry.'),
+  tierNumber: z.number().int().nullable().describe('In a tiered contest, the pick\'s tier (1 is the top) in the set its event\'s picks come from (#3140); null in any other contest, or for a pick in no tier. Show it as given.'),
+  price: z.number().nullable().describe('In a budget contest, the pick\'s price in the set its event\'s picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given.'),
 }).describe('Contest entry participant detail. Picks remain pointers to event participants; scores are returned by the contest leaderboard endpoint.');
 export type ContestEntryParticipantDetailDto = z.infer<typeof ContestEntryParticipantDetailDtoSchema>;
 
@@ -163,6 +166,12 @@ export const ContestEntrySlotDtoSchema = z.object({
   status: z.enum(ContestEntryStatus).describe('DRAFT until the owner submits complete picks for this slot; only a SUBMITTED slot counts on the leaderboard, in standings and at settlement (#481, per event since #713, per slot since #2016).'),
 }).describe('An entry\'s status on one covered slot of its contest (#2016): "submit week 6". Pick\'em and survivor entries have one per covered slot; every other entry one, for its contest\'s first covered slot.');
 export type ContestEntrySlotDto = z.infer<typeof ContestEntrySlotDtoSchema>;
+
+const ContestEntrySpendDtoSchema = z.object({
+  sportEventId: z.uuid().describe('One of the contest\'s events the entry has picks in.'),
+  spent: z.number().describe('What the entry\'s picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by.'),
+  salaryCap: z.number().nullable().describe('The event\'s salary cap (#2050); null when its set has none.'),
+}).describe('A budget entry\'s spend in one event (#3140).');
 
 export const ContestEntryDtoSchema = z.object({
   id: z.string(),
@@ -175,7 +184,9 @@ export const ContestEntryDtoSchema = z.object({
   picksCount: z.number().int().min(0).describe('Number of roster picks currently saved on this entry. Always populated, even when picks are hidden from non-owners.'),
   createdAt: z.iso.datetime().describe('When the contest entry was created.'),
   updatedAt: z.iso.datetime().describe('When the contest entry was last updated.'),
-  participants: z.array(ContestEntryParticipantDetailDtoSchema).optional().describe('The entry\'s picked participants, each naming its event. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.'),
+  participants: z.array(ContestEntryParticipantDetailDtoSchema).optional().describe('The entry\'s picked participants, each naming its event, in lineup order (#3140): by the contest\'s event order, then tier 1 first, then the dearest first, a pick with no tier or price after those with one, then by name; a client keeps this order. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.'),
+  lineupValue: z.enum(LineupValue).nullable().optional().describe('The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.'),
+  spends: z.array(ContestEntrySpendDtoSchema).optional().describe('In a budget contest, the entry\'s spend in each of the contest\'s events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.'),
 }).describe('A contest entry: the one shape every entry read and write returns (#248 collapsed the summary and detail variants, which differed by `participants`).');
 export type ContestEntryDto = z.infer<typeof ContestEntryDtoSchema>;
 
@@ -401,6 +412,7 @@ registerSchema('ContestDto', ContestDtoSchema);
 registerSchema('ContestProgressDto', ContestProgressDtoSchema);
 registerSchema('ContestEntryDto', ContestEntryDtoSchema);
 registerSchema('ContestEntryParticipantDetailDto', ContestEntryParticipantDetailDtoSchema);
+registerSchema('ContestEntrySpendDto', ContestEntrySpendDtoSchema);
 registerSchema('ParticipantScoringDefinitionId', ParticipantScoringDefinitionIdSchema);
 registerSchema('ScoredContestEntryPickGolfDto', ScoredContestEntryPickGolfDtoSchema);
 registerSchema('ScoredContestEntryPickDto', ScoredContestEntryPickDtoSchema);

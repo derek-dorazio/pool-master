@@ -232,6 +232,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
   const leagueRepo: LeagueRepository = {
     findById: async (id) => leagues.get(id),
     findByIds: unexercised('LeagueRepository.findByIds'),
+    deleteLeagueCascade: unexercised('LeagueRepository.deleteLeagueCascade'),
     findByCode: async (code) => one(leagues.where((row) => row.leagueCode === code)),
     findActive: unexercised('LeagueRepository.findActive'),
     findByUser: async (userId) => {
@@ -377,6 +378,9 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     },
     inactivate: async (id) => squads.patch(id, { isActive: false }),
     activate: async (id) => squads.patch(id, { isActive: true }),
+    // The world holds no contests, so there is no contest row to lock.
+    lockEnteredContests: async () => undefined,
+    deleteSquadCascade: unexercised('SquadRepository.deleteSquadCascade'),
   };
 
   const squadMembershipRepo: SquadMembershipRepository = {

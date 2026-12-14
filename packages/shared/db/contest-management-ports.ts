@@ -4,6 +4,8 @@ import type {
   ContestConfiguration,
   ContestConfigurationWrite,
   ContestEntryPick,
+  ContestEntryStatus,
+  ContestEntryStatusMove,
   ContestTemplateSlot,
   ContestType,
   SportEventParticipantStatus,
@@ -80,10 +82,10 @@ export interface ContestEntryPickWithParticipant extends ContestEntryPick {
 
 /**
  * Reads of `ContestEntryPick`. **Read-only by design (#247).** A pick has one insert path,
- * `ContestEntryPickService` (`changeEntryPick`, or `recordDraw` for a draw), which writes in the
- * entry's locked transaction (plans/117 §7.1, "no insert path bypasses this"). A `create` here would be
- * a second way in that every adapter and fake would have to implement; leaving it off the port
- * means none can. Every order is pick time, then id.
+ * `ContestEntryPickService` (`changeEntryPick`, or `recordDraw` for a draw), through
+ * `ContestEntryPickWriter`, the port only that service is handed (plans/117 §7.1, "no insert path
+ * bypasses this"). A `create` here would be a second way in that every reader and fake would have
+ * to implement; leaving it off the port means none can. Every order is pick time, then id.
  */
 export interface ContestEntryPickRepository {
   /**
@@ -105,6 +107,88 @@ export interface ContestEntryPickRepository {
   ): Promise<ContestEntryPickWithParticipant[]>;
   /** Picks per entry; an entry with none is absent from the map. */
   countByEntries(entryIds: readonly string[]): Promise<Map<string, number>>;
+}
+
+/** One of an entry's picks in an event, as a pick change reads it under the entry's lock (#1259). */
+export interface LockedEntryPick {
+  id: string;
+  sportEventParticipantId: string;
+  /** The canonical participant, which is what tiers list. */
+  participantId: string;
+  lineupSlot: number | null;
+}
+
+/** An entry's contest, its row for one covered slot and its picks in one event, read under the entry's lock (#1259, #1300, #2016). */
+export interface EntryEventUnderLock {
+  contestId: string;
+  /** The entry's row for the slot; null while it has none, which stands in the initial status. */
+  slot: { status: ContestEntryStatus; submittedAt: Date | null } | null;
+  /** Its picks in the event, oldest first. */
+  picks: readonly LockedEntryPick[];
+}
+
+/** A member's roster pick (#2630): it has no sequence, and is ordered by when it was made. */
+export interface MemberPickWrite {
+  entryId: string;
+  sportEventParticipantId: string;
+  lineupSlot: number;
+}
+
+/** One entry's row for one covered slot, with what creating it needs. */
+export interface ContestEntrySlotKey {
+  contestEntryId: string;
+  contestId: string;
+  contestSeasonSlotId: string;
+}
+
+/** A random draw's audit record and every pick it dealt (#601), written together. */
+export interface RandomDrawWrite {
+  contestId: string;
+  seed: string;
+  fieldOrder: readonly string[];
+  entryOrder: readonly string[];
+  drawnByUserId: string | null;
+  /** The covered slot whose receipts the next receipts sweep sends (#1171, #2014); null when none. */
+  receiptsPendingContestSeasonSlotId: string | null;
+  /** Each dealt pick: its round of the deal as `lineupSlot`, its place in the deal across the contest as `pickSequence`. */
+  picks: ReadonlyArray<{ entryId: string; sportEventParticipantId: string; lineupSlot: number; pickSequence: number }>;
+}
+
+/**
+ * The one write path of roster picks and random draws (#247, #3004): handed only to
+ * `ContestEntryPickService`, which calls these in order inside the request's or job's unit of
+ * work. A lock here holds only inside a unit of work.
+ */
+export interface ContestEntryPickWriter {
+  /** Takes the entry's row lock (#1259): two changes to one entry run one after the other. */
+  lockEntry(entryId: string): Promise<void>;
+  /** The entry's contest, its row for the slot and its picks in the event, oldest first; null for an unknown entry. */
+  findEntryEvent(entryId: string, at: { sportEventId: string; contestSeasonSlotId: string }): Promise<EntryEventUnderLock | null>;
+  removePick(pickId: string): Promise<void>;
+  /** Adds the pick and answers its id. The pick table's unique index keeps a participant to one pick per entry (#2042). */
+  addMemberPick(pick: MemberPickWrite): Promise<string>;
+  /**
+   * Moves the entry's row for the slot by `move` through the status's one writer (#3160), writing
+   * the row first when it has none and `move` starts from the initial status, and writes `jobs`
+   * with it. Answers the row as moved, or null when this call moved nothing (and wrote no job).
+   */
+  moveEntryStatus(slot: ContestEntrySlotKey, move: ContestEntryStatusMove, at: Date, jobs: readonly BackgroundJobRequest[]): Promise<{ status: ContestEntryStatus; submittedAt: Date | null } | null>;
+  /** Takes the contest's row lock (#644), which every entry write takes too. */
+  lockContest(contestId: string): Promise<void>;
+  /** The ids of the contest's entries, drafts included; null when there is no such contest. */
+  findDrawEntryIds(contestId: string): Promise<string[] | null>;
+  /** The contest's first covered slot, in play order, on the event's slots (#2014); null when it covers none of them. */
+  findDealtSlot(contestId: string, sportEventId: string): Promise<string | null>;
+  /**
+   * Writes the draw row and every dealt pick (#601), the draw row marked as owing its receipts.
+   * Answers `alreadyDrawn`, writing nothing, when the contest's one draw row already exists.
+   */
+  recordDraw(draw: RandomDrawWrite): Promise<{ drawnAt: Date } | 'alreadyDrawn'>;
+  /**
+   * Moves every row of the entries by `move` through the status's one writer (#3160), and writes
+   * `jobs` with it: a random draw keeps one row per entry (#2016).
+   */
+  moveDealtEntries(contestEntryIds: readonly string[], move: ContestEntryStatusMove, at: Date, jobs: readonly BackgroundJobRequest[]): Promise<void>;
 }
 
 /** A settled entry standing, with the total its position was ranked from. */
@@ -137,6 +221,11 @@ export interface ContestEntryStandingRepository {
    * the order the contest's final standings list them, entry number then name.
    */
   findWinnersByContests(contestIds: readonly string[]): Promise<ContestWinner[]>;
+  /**
+   * How many places the squad's entries hold in COMPLETED contests (#841): a place a cup and a
+   * championship year read, so a squad with one is kept, inactive, rather than deleted.
+   */
+  countFinishedPlacesOfSquad(squadId: string): Promise<number>;
   /**
    * The contest's standings, one per entry, written all or none (#1172): an entry's standing is
    * created, or updated in place when it differs from the stored one, and an unchanged one is

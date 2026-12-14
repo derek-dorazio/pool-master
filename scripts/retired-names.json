@@ -498,7 +498,9 @@
     "GolfRoundScoreUploadRequest": "epic #3280: #3283: a loaded push-provider document with its dry run, not a paste upload route",
     "RaceResultUploadRequest": "epic #3280: #3283: a loaded push-provider document with its dry run, not a paste upload route",
     "ValuationSource.MANUAL": "epic #3280: #3287: a hand-placed tier as an AdminOverride per field row, not a whole-event freeze",
-    "EventSlotsTab": "epic #3280: #3284: the event's Rounds and results tab"
+    "EventSlotsTab": "epic #3280: #3284: the event's Rounds and results tab",
+    "useLineupPickValues": "epic #3017: #3140: ContestEntryDto participants carry tierNumber/price in lineup order, spends per event",
+    "lineupSpend": "epic #3017: #3140: ContestEntryDto participants carry tierNumber/price in lineup order, spends per event"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -997,5 +999,7 @@
   "GolfRoundScoreUploadRequest": 7,
   "RaceResultUploadRequest": 7,
   "ValuationSource.MANUAL": 9,
-  "EventSlotsTab": 2
+  "EventSlotsTab": 2,
+  "useLineupPickValues": 0,
+  "lineupSpend": 0
 }

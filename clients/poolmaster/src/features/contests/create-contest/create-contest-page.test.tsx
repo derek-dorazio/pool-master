@@ -2123,6 +2123,32 @@ describe('Commissioner tools › Contests › Create contest › templates by na
     expect(screen.getByTestId('contest-format-SURVIVOR')).toBeChecked();
   });
 
+  it('opens on a requested pick\'em template over the week\'s tiered default and words the pick\'em\'s own scoring for members', async () => {
+    primeNflWeekMocks();
+    getLeagueFavoriteSportLeaguesMock.mockResolvedValue({ data: { favoriteSportLeagueIds: ['nfl'], preferredSport: 'FOOTBALL' } });
+    const tieredWeekDefault = { ...KNOCKOUT_TEMPLATES[0], id: '80200000-0000-4000-8000-000000000004', slots: [templateSlotFixture(WEEK_SLOT_ID)], sportLeagueId: 'nfl', templateKey: 'nfl-week-tiered', sortOrder: 0 };
+    const weekTemplates = [tieredWeekDefault, ...WEEK_TEMPLATES];
+    const nflAndGolf = listContestConfigTemplatesMock.getMockImplementation() as (options: TemplateQuery) => Promise<{ data: { templates: unknown[] } }>;
+    // The requested template's list answers only once the page stands on the week's tiered default.
+    let answerRequestedTemplate = (): void => undefined;
+    const requestedTemplateAnswered = new Promise<void>((resolve) => { answerRequestedTemplate = resolve; });
+    listContestConfigTemplatesMock.mockImplementation(async (options: TemplateQuery) => {
+      if (!options.query?.slotDefinitionIds) {
+        await requestedTemplateAnswered;
+        return { data: { templates: [...(await nflAndGolf({ query: { slotDefinitionIds: [sportSlotId('GOLF')] } })).data.templates, ...weekTemplates] } };
+      }
+      return queriesSlot(options, WEEK_SLOT_ID) ? { data: { templates: weekTemplates } } : nflAndGolf(options);
+    });
+    renderCreateContestPage('/league/BIGDAWGS/admin/contests/new?template=80200000-0000-4000-8000-000000000001');
+    await waitFor(() => expect(screen.getByTestId('contest-template-nfl-week-tiered')).toBeChecked());
+
+    answerRequestedTemplate();
+
+    await waitFor(() => expect(screen.getByTestId('contest-template-nfl-pick-em-straight-up')).toBeChecked());
+    expect(screen.getByTestId('contest-format-PICK_EM')).toBeChecked();
+    expect(screen.getByTestId('contest-members-will-see')).toBeInTheDocument();
+  });
+
   it('asks for a week\'s templates on an NFL week, starts it on the NFL\'s Pick\'em default, and offers survivor\'s default on switching', async () => {
     primeNflWeekMocks();
     renderCreateContestPage();

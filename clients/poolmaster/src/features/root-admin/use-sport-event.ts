@@ -11,7 +11,7 @@ import type {
 import { QueryKeys } from '@/lib/query-keys';
 import { eventFieldQueryOptions, eventGamesQueryOptions } from '@/features/contests/use-event-games';
 import { sportEventQueryOptions } from '@/features/contests/use-contest-schedule';
-import { slotFieldQueryOptions, slotTiersQueryOptions } from '@/features/contests/use-lineup-pick-values';
+import { slotFieldQueryOptions, slotTiersQueryOptions } from '@/features/contests/slot-set-query-options';
 
 /**
  * #236 — the tournament screens' reads of one sport event: the event, its round schedule, its
