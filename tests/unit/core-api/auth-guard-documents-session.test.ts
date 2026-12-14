@@ -18,7 +18,7 @@ const signedIn = { access: { roles: [AccessRole.SIGNED_IN] } } as const;
 
 const ownUnauthorized = { $ref: 'ErrorEnvelope#', description: 'its own' };
 
-async function buildApp(): Promise<{ app: FastifyInstance; responses: (url: string) => Record<string, unknown> | undefined; schemas: (url: string) => { response?: Record<string, unknown>; security?: unknown; description?: string; 'x-roles'?: unknown } | undefined; shared: Record<string, unknown> }> {
+async function buildApp(): Promise<{ app: FastifyInstance; responses: (url: string) => Record<string, unknown> | undefined; schemas: (url: string) => { response?: Record<string, unknown>; security?: unknown; description?: string; 'x-roles'?: unknown; 'x-no-screen'?: unknown } | undefined; shared: Record<string, unknown> }> {
   const app = buildTestFastify();
   const routes = new Map<string, RouteOptions>();
   app.addHook('onRoute', (route) => { if (route.method !== 'HEAD') routes.set(route.url, route); });
@@ -38,8 +38,11 @@ async function buildApp(): Promise<{ app: FastifyInstance; responses: (url: stri
   app.get('/api/v1/events/:eventId', { ...signedIn, schema: { response: { 200: { type: 'object' } } } }, async () => ({}));
   app.post('/api/v1/leagues/:id/contests', { access: { roles: [AccessRole.COMMISSIONER], scope: league }, schema: { description: 'Create a contest.' } }, async () => ({}));
   app.get('/api/v1/users/:userId', { access: { roles: [AccessRole.ROOT_ADMIN] }, schema: { description: 'Read a user.' } }, async () => ({}));
+  // #3261 — a route kept on purpose with no screen declares it; one keep is permanent, one lasts until a ticket decides.
+  app.get('/api/v1/kept', { ...signedIn, noScreen: { decision: '#1', why: 'It is the audit.' }, schema: { description: 'Read the audit.' } }, async () => ({}));
+  app.put('/api/v1/kept-for-now', { ...signedIn, noScreen: { decision: '#1', why: 'It is the only writer.', until: '#2' }, schema: { description: 'Save the set.' } }, async () => ({}));
   await app.ready();
-  const schemas = (url: string) => routes.get(url)?.schema as { response?: Record<string, unknown>; security?: unknown; description?: string; 'x-roles'?: unknown } | undefined;
+  const schemas = (url: string) => routes.get(url)?.schema as { response?: Record<string, unknown>; security?: unknown; description?: string; 'x-roles'?: unknown; 'x-no-screen'?: unknown } | undefined;
   const responses = (url: string) => schemas(url)?.response;
   return { app, responses, schemas, shared };
 }
@@ -95,6 +98,27 @@ describe('auth guard documents the session it requires', () => {
     expect(schemas('/api/v1/leagues/:id/contests')?.description).toBe('Create a contest. Who may call: COMMISSIONER, ROOT_ADMIN.');
     expect(schemas('/api/v1/users/:userId')?.['x-roles']).toEqual([AccessRole.ROOT_ADMIN]);
     expect(schemas('/api/v1/plans')?.['x-roles']).toEqual([AccessRole.PUBLIC]);
+    await app.close();
+  });
+
+  it('writes a kept route\'s decision into the spec as x-no-screen and one generated sentence of its description', async () => {
+    const { app, schemas } = await buildApp();
+    expect(schemas('/api/v1/kept')?.['x-no-screen']).toEqual({ decision: '#1', why: 'It is the audit.' });
+    expect(schemas('/api/v1/kept')?.description).toBe('Read the audit. No screen calls this route. Kept on purpose (#1): It is the audit. Who may call: SIGNED_IN.');
+    await app.close();
+  });
+
+  it('names the ticket that ends a keep that holds only for now', async () => {
+    const { app, schemas } = await buildApp();
+    expect(schemas('/api/v1/kept-for-now')?.['x-no-screen']).toEqual({ decision: '#1', why: 'It is the only writer.', until: '#2' });
+    expect(schemas('/api/v1/kept-for-now')?.description).toBe('Save the set. No screen calls this route. Kept on purpose (#1): It is the only writer. Until #2 decides. Who may call: SIGNED_IN.');
+    await app.close();
+  });
+
+  it('leaves a route that declares no keep without x-no-screen and with its description as written', async () => {
+    const { app, schemas } = await buildApp();
+    expect(schemas('/api/v1/users/:userId')).not.toHaveProperty('x-no-screen');
+    expect(schemas('/api/v1/users/:userId')?.description).toBe('Read a user. Who may call: ROOT_ADMIN.');
     await app.close();
   });
 });
