@@ -8,9 +8,18 @@ CREATE EXTENSION IF NOT EXISTS citext;
 UPDATE "contest_entries" SET "name" = btrim("name") WHERE "name" <> btrim("name");
 
 -- Any duplicates already written (case ignored) keep the earliest entry's name; each later one
--- takes its entry number after the name, which no other entry of the team holds.
+-- takes its entry number after the name, or its id when another entry of the team already holds
+-- that name, so the index below always builds.
 UPDATE "contest_entries" AS later
-SET "name" = later."name" || ' (' || later."entry_number" || ')'
+SET "name" = CASE
+  WHEN EXISTS (
+    SELECT 1 FROM "contest_entries" AS holder
+    WHERE holder."contest_id" = later."contest_id"
+      AND holder."squad_id" = later."squad_id"
+      AND lower(holder."name") = lower(later."name" || ' (' || later."entry_number" || ')')
+  ) THEN later."name" || ' (' || later."id" || ')'
+  ELSE later."name" || ' (' || later."entry_number" || ')'
+END
 WHERE EXISTS (
   SELECT 1 FROM "contest_entries" AS earlier
   WHERE earlier."contest_id" = later."contest_id"
