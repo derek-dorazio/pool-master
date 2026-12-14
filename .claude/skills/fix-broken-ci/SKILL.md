@@ -20,7 +20,7 @@ Never skip, disable or quarantine a test to get green (`rules/testing-rules.md` 
 
 - **"CI is broken" usually means main.** Look at main's newest run and every open PR's latest
   run before touching anything. A failure on main and on every PR is main's; a failure on one
-  PR is that PR's (`rules/workflow-rules.md` §1 *Know The CI Baseline Before You Start*).
+  PR is that PR's (`rules/workflow-rules.md` §2 *Know The CI Baseline Before You Start*).
 - **Only the newest main run counts.** A push to main tests and does not deploy; QA deploys on a
   manual run. Re-running an older deploy run after a newer one has deployed fails "Verify
   deployed PoolMaster frontend release" every time, because QA now serves the newer commit.
