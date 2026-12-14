@@ -7,10 +7,10 @@ import {
   getIngestionSchedule,
   getProviderSyncRun,
   submitEventSync,
-  setUserRootAdmin,
   listContestConfigTemplates,
   resetUserPassword,
   getUser,
+  updateUserProfile,
   updateContestConfigTemplate,
   updateIngestionSchedule,
   deleteLeague,
@@ -96,12 +96,15 @@ describe('SDK Functional: Root Admin', () => {
       code: 'ROOT_ADMIN_ACCESS_REQUIRED',
     });
 
-    const roleResponse = await setUserRootAdmin({
+    const roleResponse = await updateUserProfile({
       client: user.client,
       path: {
         userId: user.userId,
       },
       body: {
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
         isRootAdmin: true,
       },
     });
@@ -164,17 +167,16 @@ describe('SDK Functional: Root Admin', () => {
       displayName: 'Root Admin Role Target',
     });
 
-    const promoteResponse = await setUserRootAdmin({
+    const asSaved = { email: targetUser.email, firstName: targetUser.firstName, lastName: targetUser.lastName };
+    const promoteResponse = await updateUserProfile({
       client: rootAdmin.client,
       path: {
         userId: targetUser.userId,
       },
-      body: {
-        isRootAdmin: true,
-      },
+      body: { ...asSaved, isRootAdmin: true },
     });
 
-    expect(promoteResponse.data?.success).toBe(true);
+    expect(promoteResponse.data?.user.isRootAdmin).toBe(true);
     await expect(
       getFunctionalPrisma().user.findUniqueOrThrow({
         where: { id: targetUser.userId },
@@ -183,17 +185,15 @@ describe('SDK Functional: Root Admin', () => {
       isRootAdmin: true,
     });
 
-    const demoteResponse = await setUserRootAdmin({
+    const demoteResponse = await updateUserProfile({
       client: rootAdmin.client,
       path: {
         userId: targetUser.userId,
       },
-      body: {
-        isRootAdmin: false,
-      },
+      body: { ...asSaved, isRootAdmin: false },
     });
 
-    expect(demoteResponse.data?.success).toBe(true);
+    expect(demoteResponse.data?.user.isRootAdmin).toBe(false);
     await expect(
       getFunctionalPrisma().user.findUniqueOrThrow({
         where: { id: targetUser.userId },

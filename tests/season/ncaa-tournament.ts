@@ -20,7 +20,6 @@ import {
   listEventParticipants,
   listEventSquaresGames,
   runContestDraw,
-  setSeasonSeedGroupNames,
   setSeasonSlotBracketSeats,
   setSeasonSlotPlayInLinks,
   type SeasonSlotBracketSeatsResponse,
@@ -322,7 +321,7 @@ async function pickSurvivor(castLeague: CastLeague, survivor: LeaguePlay['surviv
 async function seatTheField(active: SeasonRun, world: NcaaTournamentWorld, roundOf64: SeasonSlot, playIn: SeasonSlot, regionOf: Map<number, NcaaRegion>, seedOf: Map<number, number>): Promise<{ firstFour: WaveMatch[]; roundOf64: RoundOf64Game[] }> {
   const read = async (slot: SeasonSlot): Promise<Seats> => (await must(getSeasonSlotBracketSeats({ client: active.admin, path: { seasonSlotId: slot.id } }), `Read ${slot.key}'s seats`)).slot;
   const main = await read(roundOf64);
-  await must(setSeasonSeedGroupNames({ client: active.admin, path: { seasonSlotId: roundOf64.id }, body: { names: main.groups.map((group, index) => ({ seedGroupId: group.id, name: REGIONS[index].label })) } }), 'Name the regions');
+  await must(setSeasonSlotBracketSeats({ client: active.admin, path: { seasonSlotId: roundOf64.id }, body: { seedGroupNames: main.groups.map((group, index) => ({ seedGroupId: group.id, name: REGIONS[index].label })) } }), 'Name the regions');
   const participantOf = (seats: Seats, team: NcaaTeam) => {
     const listed = seats.teams.find((each) => each.name === team.full_name);
     if (!listed) throw new Error(`${team.full_name} is not one of the Season's teams`);

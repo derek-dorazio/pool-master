@@ -7,7 +7,6 @@ import {
   getSeasonSlotBracketSeats,
   listEventParticipants,
   loadSeasonSlotProviderSeeds,
-  setSeasonSeedGroupNames,
   setSeasonSlotBracketSeats,
   setSeasonSlotPlayInLinks,
   setSeasonTeams,
@@ -234,28 +233,29 @@ describe('SDK Functional: a Season slot\'s bracket seats', () => {
 
     const listed = expectMatchesSchema(SeasonSeedGroupListResponseSchema, (await getSeasonSeedGroups({ client: a, path })).data).groups;
     expect(listed.map((group) => [group.code, group.namedPerSeason, group.seasonName, group.shownName])).toEqual([['LEAGUE', true, null, 'League'], ['FIXED', false, null, 'Fixed']]);
-    const named = await setSeasonSeedGroupNames({ client: a, path, body: { names: [{ seedGroupId: region.id, name: 'South' }] } });
-    expect(expectMatchesSchema(SeasonSeedGroupListResponseSchema, named.data).groups.map((group) => group.shownName)).toEqual(['South', 'Fixed']);
+    const named = await setSeasonSlotBracketSeats({ client: a, path, body: { seedGroupNames: [{ seedGroupId: region.id, name: 'South' }] } });
+    // The one seats save answers the slot's seats read, whose groups are the slot's own (#3132).
+    expect(expectMatchesSchema(SeasonSlotBracketSeatsResponseSchema, named.data).slot.groups.find((group) => group.id === region.id)).toMatchObject({ seasonName: 'South', shownName: 'South' });
     const seats = expectMatchesSchema(SeasonSlotBracketSeatsResponseSchema, (await getSeasonSlotBracketSeats({ client: a, path })).data).slot;
     expect(seats.groups.find((group) => group.id === region.id)).toMatchObject({ seasonName: 'South', shownName: 'South' });
 
     expectFunctionalError(
-      await setSeasonSeedGroupNames({ client: a, path, body: { names: [{ seedGroupId: region.id, name: 'East' }, { seedGroupId: region.id, name: 'West' }] } }),
+      await setSeasonSlotBracketSeats({ client: a, path, body: { seedGroupNames: [{ seedGroupId: region.id, name: 'East' }, { seedGroupId: region.id, name: 'West' }] } }),
       { status: 422, code: 'SEED_GROUP_LISTED_TWICE' },
     );
     expectFunctionalError(
-      await setSeasonSeedGroupNames({ client: a, path, body: { names: [{ seedGroupId: randomUUID(), name: 'East' }] } }),
+      await setSeasonSlotBracketSeats({ client: a, path, body: { seedGroupNames: [{ seedGroupId: randomUUID(), name: 'East' }] } }),
       { status: 422, code: 'SEED_GROUP_NOT_IN_COMPETITION' },
     );
     expectFunctionalError(
-      await setSeasonSeedGroupNames({ client: a, path, body: { names: [{ seedGroupId: fixed.id, name: 'East' }] } }),
+      await setSeasonSlotBracketSeats({ client: a, path, body: { seedGroupNames: [{ seedGroupId: fixed.id, name: 'East' }] } }),
       { status: 422, code: 'SEED_GROUP_NOT_NAMED_PER_SEASON' },
     );
 
     // A released event's seats are locked, but its region's name is read, never copied: it can still be corrected.
     await db.sportEvent.update({ where: { id: eventId }, data: { status: 'SCHEDULED' } });
-    const corrected = await setSeasonSeedGroupNames({ client: a, path, body: { names: [{ seedGroupId: region.id, name: 'East' }] } });
-    expect(expectDefined(corrected.data, JSON.stringify(corrected.error)).groups.map((group) => group.shownName)).toEqual(['East', 'Fixed']);
+    const corrected = await setSeasonSlotBracketSeats({ client: a, path, body: { seedGroupNames: [{ seedGroupId: region.id, name: 'East' }] } });
+    expect(expectDefined(corrected.data, JSON.stringify(corrected.error)).slot.groups.find((group) => group.id === region.id)).toMatchObject({ seasonName: 'East', shownName: 'East' });
   });
   it('lets a root admin link a play-in game\'s winner into an empty main-round seat, reads the link back, refuses a team typed onto that seat, a loser sent to a seat and a slot that is no play-in, and keeps the seat out of the empty count once both play-in teams are seated', async () => {
     const db = getFunctionalPrisma();

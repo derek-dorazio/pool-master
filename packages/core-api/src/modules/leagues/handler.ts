@@ -9,6 +9,7 @@ import type {
   ExtendRunningPlanRenewalsResponse,
   LeagueListResponse,
   UpdateLeaguePlanRequest,
+  UpdateCustomerLeaguePlanRequest,
 } from '@poolmaster/shared/dto';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { leagueGiftEndsAt, type LeaguePlanService } from '../plans/league-plan-service';
@@ -54,6 +55,7 @@ export function createLeagueHandlers(
     updateLeagueCupSettings,
     updateLeaguePlan,
     extendLeaguePlanRenewal,
+    updateCustomerLeaguePlan,
     extendRunningPlanRenewals,
     inactivateLeague,
     activateLeague,
@@ -440,6 +442,38 @@ export function createLeagueHandlers(
       return sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
     }
     const league = await leaguePlanService.extendRenewal(request.params.id, request.body.months, userId);
+    return reply.send({ league: await changedLeagueDto(league) });
+  }
+
+  /**
+   * Root admin only (the route's declared `access` roles): one save on Customers › Leagues
+   * (#3132), the plan and then the gifted plan's end, in the route's one unit of work, so a refused
+   * part leaves the league as it was.
+   */
+  async function updateCustomerLeaguePlan(
+    request: FastifyRequest<{
+      Params: { id: string };
+      Body: UpdateCustomerLeaguePlanRequest;
+    }>,
+    reply: FastifyReply,
+  ): Promise<void> {
+    const logger = request.contextLogger ?? request.log;
+    const { plan, extendRenewalMonths } = request.body;
+    logger.debug({
+      action: 'leagueRoute.updateCustomerPlan.enter',
+      data: { leagueId: request.params.id, plan: plan ?? null, extendRenewalMonths: extendRenewalMonths ?? null },
+    }, 'Handling root admin league plan save');
+    const userId = request.authUser?.userId;
+    if (!userId) {
+      logger.warn({ action: 'leagueRoute.updateCustomerPlan.unauthenticated' }, 'Rejected root admin league plan save without authenticated session');
+      return sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
+    }
+    const id = request.params.id;
+    const league = await leaguePlanService.saveAsRootAdmin(id, { plan, extendRenewalMonths }, userId);
+    logger.info({
+      action: 'leagueRoute.updateCustomerPlan.success',
+      data: { leagueId: id, plan: league.plan },
+    }, 'Saved a league\'s plan as root admin');
     return reply.send({ league: await changedLeagueDto(league) });
   }
 

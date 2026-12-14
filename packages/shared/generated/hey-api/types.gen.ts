@@ -246,7 +246,7 @@ export type UserResponse = {
 };
 
 /**
- * Profile update payload. Sent by the user themselves or by a root admin (access rule A6).
+ * Profile update payload: every field of one save, written together or not at all (#3132). Sent by the user themselves or by a root admin (access rule A6).
  */
 export type UserProfileUpdateRequest = {
     /**
@@ -261,16 +261,14 @@ export type UserProfileUpdateRequest = {
      * Updated last name.
      */
     lastName: string;
-};
-
-/**
- * Username update payload.
- */
-export type UserUsernameUpdateRequest = {
     /**
-     * Updated unique login username.
+     * Updated login username, unique across usernames AND emails because login accepts either (409 ACCOUNT_USERNAME_TAKEN). Left out, it is unchanged.
      */
-    username: string;
+    username?: string;
+    /**
+     * Whether the user holds the platform root-admin role after the save. Root admin only (403 otherwise); the platform keeps at least one root admin (409 ACCOUNT_LAST_ROOT_ADMIN), and a demotion revokes the user's sessions. Left out, it is unchanged.
+     */
+    isRootAdmin?: boolean;
 };
 
 /**
@@ -331,16 +329,6 @@ export type UserDeleteRequest = {
      * Email confirmation required before permanently deleting the inactive account. Matched after trimming and lowercasing.
      */
     email: string;
-};
-
-/**
- * Root-admin role-change payload.
- */
-export type SetUserRootAdminRequest = {
-    /**
-     * Whether the target user should hold the platform-level root-admin role after the change.
-     */
-    isRootAdmin: boolean;
 };
 
 /**
@@ -1929,6 +1917,20 @@ export type UpdateLeaguePlanRequest = {
      * The plan to move the league to. It applies at once and costs nothing.
      */
     plan: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
+};
+
+/**
+ * A root admin's save of one league on Customers › Leagues (#3132): its plan and its gifted plan's end, written together or not at all.
+ */
+export type UpdateCustomerLeaguePlanRequest = {
+    /**
+     * The plan to move the league to, any plan a root admin may pick. Left out, the plan is unchanged.
+     */
+    plan?: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
+    /**
+     * How many months from now the league's gifted plan runs to, as extendLeaguePlanRenewal. Left out, the renewal date is unchanged.
+     */
+    extendRenewalMonths?: number;
 };
 
 /**
@@ -31872,22 +31874,6 @@ export type SlotResettleResponse = {
     canResettle: boolean;
 };
 
-export type SetSeasonSeedGroupNamesRequest = {
-    /**
-     * The groups to name, each once; groups left out keep their name.
-     */
-    names: Array<{
-        /**
-         * A seed group of the slot's competition that takes a name each Season (SeasonSlotSeatGroupDto.id).
-         */
-        seedGroupId: string;
-        /**
-         * Its name this Season as the league publishes it ("East"), or null to clear it.
-         */
-        name: string | null;
-    }>;
-};
-
 export type SeasonSeedGroupListResponse = {
     /**
      * Every seed group of the slot's competition, in bracket order, with its name this Season.
@@ -32320,9 +32306,9 @@ export type SeasonSlotBracketSeatsResponse = {
 
 export type SetSeasonSlotBracketSeatsRequest = {
     /**
-     * The seats to set, each once; seats left out keep their team.
+     * The seats to set, each once; seats left out keep their team. Left out, no seat changes, so a released event's slot (409 SPORT_EVENT_BRACKET_LOCKED for seats) can still have its group names corrected.
      */
-    seats: Array<{
+    seats?: Array<{
         /**
          * One of the slot's seats (SeasonSlotSeatDto.id).
          */
@@ -32335,6 +32321,19 @@ export type SetSeasonSlotBracketSeatsRequest = {
          * On a seat whose group the Season sets (`groupSetPerSeason`), its group, one of the slot's `groups`, set with the team (422 BRACKET_SEAT_GROUP_REQUIRED for one without the other), or null with a null team to empty it. Left out or null on every other seat (422 BRACKET_SEAT_GROUP_FIXED otherwise).
          */
         seedGroupId?: string | null;
+    }>;
+    /**
+     * Seed groups to name this Season, each once, written before the seats; groups left out keep their name.
+     */
+    seedGroupNames?: Array<{
+        /**
+         * A seed group of the slot's competition that takes a name each Season (SeasonSlotSeatGroupDto.id).
+         */
+        seedGroupId: string;
+        /**
+         * Its name this Season as the league publishes it ("East"), or null to clear it.
+         */
+        name: string | null;
     }>;
     /**
      * When the bracket was announced, for a past Season's seats (the test data file carries it): each seat whose team changes takes it. Left out, the time of this write. A game between two seated teams is their match's game only if it kicks off after both were set, so a past Season's games link only when this is stated.
@@ -42742,52 +42741,6 @@ export type UpdateUserProfileResponses = {
 
 export type UpdateUserProfileResponse = UpdateUserProfileResponses[keyof UpdateUserProfileResponses];
 
-export type UpdateUserUsernameData = {
-    body: UserUsernameUpdateRequest;
-    path: {
-        /**
-         * `me` for the authenticated caller, or a user id.
-         */
-        userId: string;
-    };
-    query?: never;
-    url: '/api/v1/users/{userId}/username';
-};
-
-export type UpdateUserUsernameErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    400: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    404: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    409: ErrorEnvelope;
-};
-
-export type UpdateUserUsernameError = UpdateUserUsernameErrors[keyof UpdateUserUsernameErrors];
-
-export type UpdateUserUsernameResponses = {
-    /**
-     * Single-user response.
-     */
-    200: UserResponse;
-};
-
-export type UpdateUserUsernameResponse = UpdateUserUsernameResponses[keyof UpdateUserUsernameResponses];
-
 export type UpdateUserPreferencesData = {
     body: UserPreferencesUpdateRequest;
     path: {
@@ -43194,56 +43147,6 @@ export type SetUserStatusResponses = {
 
 export type SetUserStatusResponse = SetUserStatusResponses[keyof SetUserStatusResponses];
 
-export type SetUserRootAdminData = {
-    body: SetUserRootAdminRequest;
-    path: {
-        /**
-         * `me` for the authenticated caller, or a user id.
-         */
-        userId: string;
-    };
-    query?: never;
-    url: '/api/v1/users/{userId}/root-admin';
-};
-
-export type SetUserRootAdminErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    400: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    404: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    409: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    429: ErrorEnvelope;
-};
-
-export type SetUserRootAdminError = SetUserRootAdminErrors[keyof SetUserRootAdminErrors];
-
-export type SetUserRootAdminResponses = {
-    /**
-     * Minimal success response envelope.
-     */
-    200: SuccessResponse;
-};
-
-export type SetUserRootAdminResponse = SetUserRootAdminResponses[keyof SetUserRootAdminResponses];
-
 export type GetVersionData = {
     body?: never;
     path?: never;
@@ -43631,6 +43534,53 @@ export type ExtendLeaguePlanRenewalResponses = {
 };
 
 export type ExtendLeaguePlanRenewalResponse = ExtendLeaguePlanRenewalResponses[keyof ExtendLeaguePlanRenewalResponses];
+
+export type UpdateCustomerLeaguePlanData = {
+    body: UpdateCustomerLeaguePlanRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/leagues/{id}/customer-plan';
+};
+
+export type UpdateCustomerLeaguePlanErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type UpdateCustomerLeaguePlanError = UpdateCustomerLeaguePlanErrors[keyof UpdateCustomerLeaguePlanErrors];
+
+export type UpdateCustomerLeaguePlanResponses = {
+    /**
+     * Single-league response.
+     */
+    200: LeagueResponse;
+};
+
+export type UpdateCustomerLeaguePlanResponse = UpdateCustomerLeaguePlanResponses[keyof UpdateCustomerLeaguePlanResponses];
 
 export type GetLeagueFavoriteSportLeaguesData = {
     body?: never;
@@ -48316,53 +48266,6 @@ export type GetSeasonSeedGroupsResponses = {
 };
 
 export type GetSeasonSeedGroupsResponse = GetSeasonSeedGroupsResponses[keyof GetSeasonSeedGroupsResponses];
-
-export type SetSeasonSeedGroupNamesData = {
-    body: SetSeasonSeedGroupNamesRequest;
-    path: {
-        seasonSlotId: string;
-    };
-    query?: never;
-    url: '/api/v1/events/season-slots/{seasonSlotId}/seed-group-names';
-};
-
-export type SetSeasonSeedGroupNamesErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    400: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    404: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    422: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    429: ErrorEnvelope;
-};
-
-export type SetSeasonSeedGroupNamesError = SetSeasonSeedGroupNamesErrors[keyof SetSeasonSeedGroupNamesErrors];
-
-export type SetSeasonSeedGroupNamesResponses = {
-    /**
-     * Default Response
-     */
-    200: SeasonSeedGroupListResponse;
-};
-
-export type SetSeasonSeedGroupNamesResponse = SetSeasonSeedGroupNamesResponses[keyof SetSeasonSeedGroupNamesResponses];
 
 export type SetSeasonTeamsData = {
     body: SetSeasonTeamsRequest;

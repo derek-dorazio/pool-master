@@ -596,17 +596,16 @@ describe('Contract verification (root admin)', () => {
     expect(detailRes.json<UserResponse>().user.id).toBe(rootAdmin.user.id);
     expect(detailRes.json()).not.toHaveProperty('viewerAuthority');
 
+    // #3132: the role is part of the one profile save.
     const setRootAdminRes = await getApp().inject({
-      method: 'POST',
-      url: `/api/v1/users/${targetUser.user.id}/root-admin`,
+      method: 'PUT',
+      url: `/api/v1/users/${targetUser.user.id}/profile`,
       headers: rootAdmin.headers,
-      payload: {
-        isRootAdmin: true,
-        reason: 'Contract verification',
-      },
+      payload: { email: targetUser.user.email, firstName: targetUser.user.firstName, lastName: targetUser.user.lastName, isRootAdmin: true },
     });
     expect(setRootAdminRes.statusCode).toBe(200);
-    expect(SuccessResponseSchema.safeParse(setRootAdminRes.json()).success).toBe(true);
+    expect(UserResponseSchema.safeParse(setRootAdminRes.json()).success).toBe(true);
+    expect(setRootAdminRes.json<UserResponse>().user.isRootAdmin).toBe(true);
 
     const resetPasswordRes = await getApp().inject({
       method: 'POST',
@@ -1059,12 +1058,10 @@ describe('Contract verification (root admin)', () => {
     expect(userRes.json<ErrorEnvelope>().error.code).toBe('USER_NOT_FOUND');
 
     const missingRoleChangeRes = await getApp().inject({
-      method: 'POST',
-      url: '/api/v1/users/00000000-0000-0000-0000-000000000000/root-admin',
+      method: 'PUT',
+      url: '/api/v1/users/00000000-0000-0000-0000-000000000000/profile',
       headers: rootAdmin.headers,
-      payload: {
-        isRootAdmin: true,
-      },
+      payload: { email: 'missing-role-change@integration.test', firstName: 'Missing', lastName: 'User', isRootAdmin: true },
     });
     expect(missingRoleChangeRes.statusCode).toBe(404);
     expect(ErrorEnvelopeSchema.safeParse(missingRoleChangeRes.json()).success).toBe(true);
