@@ -1,7 +1,6 @@
 import type { Sport } from '@poolmaster/shared/domain';
 import { queryOptions, skipToken, useQueries } from '@tanstack/react-query';
 import { listEvents, type SportEventDto } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 
 /**
@@ -14,9 +13,6 @@ export function sportEventsQueryOptions(sport: Sport | null, enabled: boolean) {
     queryKey: QueryKeys.sportEvents.offerable(sport),
     queryFn: sport === null ? skipToken : async (): Promise<SportEventDto[]> => {
       const response = await listEvents({ query: { sport } });
-      if (!response.data?.events) {
-        throwApiError(response.error, 'Sport event list response is missing data.');
-      }
       return response.data.events;
     },
     enabled,

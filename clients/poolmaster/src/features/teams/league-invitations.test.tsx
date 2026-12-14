@@ -47,7 +47,7 @@ function emailInvite(overrides: Partial<LeagueInvitationDto> = {}): LeagueInvita
 }
 
 function joinLink(overrides: Partial<LeagueInvitationDto> = {}): LeagueInvitationDto {
-  return { ...buildGeneratedInviteLink(), id: 'link-1', inviteCode: 'link-code', maxUses: 0, currentUses: 2, ...overrides };
+  return { ...buildGeneratedInviteLink(), id: 'link-1', inviteCode: 'link-code', currentUses: 2, ...overrides };
 }
 
 function renderInvitations({ isInactiveLeague = false } = {}) {

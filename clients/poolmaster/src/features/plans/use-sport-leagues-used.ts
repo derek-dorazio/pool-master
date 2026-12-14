@@ -1,6 +1,5 @@
 import { queryOptions, skipToken, useQueries, useQuery } from '@tanstack/react-query';
 import { listSportLeaguesUsed, type SportLeaguesUsedResponse } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 
 type SportLeaguesUsedResult = { data?: SportLeaguesUsedResponse };
@@ -22,9 +21,6 @@ function sportLeaguesUsedQuery(leagueId: string | undefined, championshipYear: n
     queryKey: QueryKeys.plans.sportLeaguesUsed(leagueId, championshipYear, offered),
     queryFn: championshipYear === null ? skipToken : async () => {
       const response = await listSportLeaguesUsed({ path: { id: leagueId ?? '' }, query: { championshipYear, sportLeagueIds: [...offered] } });
-      if (!response.data) {
-        throwApiError(response.error, 'Sports leagues used response is missing data.');
-      }
       return response.data;
     },
     enabled: Boolean(leagueId),

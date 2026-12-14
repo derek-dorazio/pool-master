@@ -1188,9 +1188,8 @@ describe('ContestService', () => {
         entries: entryRepo,
       });
 
-      const result = await service.createEntry('contest-1', 'user-1');
+      await service.createEntry('contest-1', 'user-1');
 
-      expect(result.entryNumber).toBe(2);
       expect(entryRepo.create).toHaveBeenCalledWith(expect.objectContaining({
         contestId: 'contest-1',
         squadId: 'squad-1',
@@ -2029,94 +2028,6 @@ describe('ContestService', () => {
     });
   });
 
-  describe('getEntryDetail', () => {
-    it('reports a withdrawn field row\'s participantStatus as WITHDRAWN, read straight from the row status', async () => {
-
-      const contestRepo = createMockContestRepo({
-        findById: jest.fn().mockResolvedValue(buildContest({ id: 'contest-1', leagueId: 'league-1' })),
-      });
-      const membershipRepo = createMockMembershipRepo({
-        findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership()),
-      });
-      const squadMembershipRepo = createMockSquadMembershipRepo({
-        findByLeagueAndUser: jest.fn().mockResolvedValue(ACTIVE_SQUAD_MEMBERSHIP),
-      });
-      const service = buildService({
-        contests: contestRepo,
-        configurations: createMockContestConfigurationRepo(),
-        memberships: membershipRepo,
-        squads: createMockSquadRepo(),
-        squadMemberships: squadMembershipRepo,
-        entries: createMockEntryRepo({
-          findByIdWithSquad: jest.fn().mockResolvedValue({
-            ...DEFAULT_ENTRY_WITH_SQUAD,
-            name: 'Withdrawn Golfer Entry',
-          }),
-        }),
-        picks: fakeContestEntryPickRepo({
-          findByEntriesWithParticipant: jest.fn().mockResolvedValue([
-            {
-              ...buildReceiptPick('pick-1', 'sep-1', 'participant-1', 'Withdrawn Golfer', '2026-05-01T00:00:00.000Z'),
-              participant: {
-                participantId: 'participant-1',
-                participantName: 'Withdrawn Golfer',
-                status: 'WITHDRAWN' as const,
-              },
-            },
-          ]),
-        }),
-      });
-
-      const { entry } = await service.getEntryDetail('contest-1', 'entry-1', 'user-1');
-
-      expect(entry.participants).toEqual([
-        expect.objectContaining({ participantName: 'Withdrawn Golfer', participantStatus: 'WITHDRAWN' }),
-      ]);
-    });
-  });
-
-  describe('listEntries', () => {
-    it('reports a cut field row\'s participantStatus as ELIMINATED, read straight from the row status', async () => {
-
-      const contestRepo = createMockContestRepo({
-        findById: jest.fn().mockResolvedValue(
-          buildContest({ id: 'contest-1', leagueId: 'league-1', sportEventIds: ['event-1'], status: ContestStatus.ACTIVE }),
-        ),
-      });
-      const service = buildService({
-        contests: contestRepo,
-        configurations: createMockContestConfigurationRepo(),
-        memberships: createMockMembershipRepo(),
-        squads: createMockSquadRepo(),
-        squadMemberships: createMockSquadMembershipRepo(),
-        entries: createMockEntryRepo({
-          findByContestWithSquad: jest.fn().mockResolvedValue([
-            { ...DEFAULT_ENTRY_WITH_SQUAD, name: 'Cut Golfer Entry' },
-          ]),
-        }),
-        picks: fakeContestEntryPickRepo({
-          countByEntries: jest.fn().mockResolvedValue(new Map([['entry-1', 1]])),
-          findByEntriesWithParticipant: jest.fn().mockResolvedValue([
-            {
-              ...buildReceiptPick('pick-1', 'sep-1', 'participant-1', 'Cut Golfer', '2026-05-01T00:00:00.000Z'),
-              participant: {
-                participantId: 'participant-1',
-                participantName: 'Cut Golfer',
-                status: 'ELIMINATED' as const,
-              },
-            },
-          ]),
-        }),
-      });
-
-      const { entries } = await service.listEntries('contest-1', 'user-1');
-
-      expect(entries[0].participants).toEqual([
-        expect.objectContaining({ participantName: 'Cut Golfer', participantStatus: 'ELIMINATED' }),
-      ]);
-    });
-  });
-
   /**
    * #291 — getEntryContext is the one resolver behind every entry operation, and it hands out only
    * ACTIVE memberships. Leaving a league keeps both rows as INACTIVE, so before this a removed
@@ -2558,10 +2469,11 @@ describe('ContestService entry reads after a write, and readers with no team', (
       squadMemberships: createMockSquadMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue(null) }),
     });
 
-    const { entry, picksRevealed } = await service.getEntryDetail('contest-1', 'entry-1', 'user-1');
+    const { entry } = await service.getEntryDetail('contest-1', 'entry-1', 'user-1');
 
     expect(entry.id).toBe('entry-1');
-    expect(picksRevealed).toBe(true);
+    // Revealed: the entry lists its picks (none here) rather than leaving them out.
+    expect(entry.participants).toEqual([]);
   });
 });
 
@@ -2940,12 +2852,14 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
       memberships: createMockMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' })),
       }),
-      squadMemberships: createMockSquadMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue(ACTIVE_SQUAD_MEMBERSHIP) }),
+      // The reader is on another team than the listed entry's, so its boxes show only once revealed.
+      squadMemberships: createMockSquadMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue({ ...ACTIVE_SQUAD_MEMBERSHIP, squadId: 'squad-2' }) }),
       now: () => now,
     }).listEntries(live.id, 'user-1');
 
-    expect((await listAt(new Date(KICKOFF.getTime() - 60_000))).picksRevealed).toBe(false);
-    expect((await listAt(new Date(KICKOFF.getTime() + 60_000))).picksRevealed).toBe(true);
+    const othersPicks = async (now: Date) => (await listAt(now)).entries.map((entry) => entry.participants);
+    expect(await othersPicks(new Date(KICKOFF.getTime() - 60_000))).toEqual([undefined]);
+    expect(await othersPicks(new Date(KICKOFF.getTime() + 60_000))).toEqual([[]]);
     expect(findBySportEvents).toHaveBeenCalledWith([STARTED_EVENT.id]);
   });
 

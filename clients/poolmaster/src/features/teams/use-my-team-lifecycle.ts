@@ -1,7 +1,6 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { useNavigate } from 'react-router';
 import { type SquadDto, deleteLeagueSquad, inactivateLeagueSquad } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { showToast } from '@/features/shared/ui';
@@ -40,10 +39,6 @@ export function useMyTeamLifecycle({
         path: { id: leagueId, squadId },
       });
 
-      if (!response.data?.squad) {
-        throwApiError(response.error, 'Team inactivation response is missing data.');
-      }
-
       return response.data.squad;
     },
     onSuccess: (team) => {
@@ -73,13 +68,10 @@ export function useMyTeamLifecycle({
         throw new Error(displayString('page.teams.lifecycleNothingToDelete'));
       }
 
-      const response = await deleteLeagueSquad({
+      await deleteLeagueSquad({
         path: { id: leagueId, squadId },
       });
 
-      if (!response.data?.success) {
-        throwApiError(response.error, 'Team deletion response is missing data.');
-      }
     },
     onSuccess: () => {
       setActiveDialog(null);

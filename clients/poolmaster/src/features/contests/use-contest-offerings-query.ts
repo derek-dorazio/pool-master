@@ -1,6 +1,5 @@
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { listContestOfferings, type ContestOfferingListResponse } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 
 /**
@@ -13,9 +12,6 @@ export function useContestOfferingsQuery(leagueId: string | undefined) {
     queryKey: QueryKeys.contestOfferings.byLeague(leagueId),
     queryFn: leagueId === undefined ? skipToken : async (): Promise<ContestOfferingListResponse> => {
       const response = await listContestOfferings({ path: { id: leagueId } });
-      if (!response.data?.offerings) {
-        throwApiError(response.error, 'Contest offerings response is missing data.');
-      }
       return response.data;
     },
     retry: false,

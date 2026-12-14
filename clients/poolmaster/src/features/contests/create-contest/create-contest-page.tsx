@@ -7,7 +7,7 @@ import {
   sportVocabulary,
 } from '@poolmaster/shared/domain';
 import { createContest } from '@/lib/api';
-import { ApiError, extractErrorMessage, throwApiError } from '@/lib/errors';
+import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -114,9 +114,6 @@ export function CreateContestPage() {
         configuration: scoring.scoring ? { ...parsed.configuration, scoring: scoring.scoring } : parsed.configuration,
       };
       const response = await createContest({ path: { id: league.id }, body });
-      if (!response.data?.contest) {
-        throwApiError(response.error, 'Contest creation response is missing data.');
-      }
       return response.data.contest.id;
     },
     onMutate: (submitted) => {
@@ -268,6 +265,7 @@ export function CreateContestPage() {
       />
       <CreateContestRulesSection
         bounds={draft.rulesBounds}
+        isLoadingPresets={selectedEvent !== null && templatesQuery.isPending}
         onChange={changeRules}
         rulesError={draft.rulesError}
         salaryCap={draft.salaryCap}

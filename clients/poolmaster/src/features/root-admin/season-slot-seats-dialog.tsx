@@ -3,7 +3,6 @@ import { useForm } from 'react-hook-form';
 import { ProviderPlayoffSeeds } from '@poolmaster/shared/domain';
 import { loadSeasonSlotProviderSeeds, setSeasonSlotBracketSeats, type SeasonSlotBracketSeatsDto } from '@/lib/api';
 import { Button, FormField, FormModal, Input, Select, Text } from '@/features/shared/ui';
-import { throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -50,14 +49,13 @@ export function SeasonSlotSeatsDialog({
     mutationFn: async ({ values, names, groups }: { values: SeatValues; names: GroupNameValues; groups: SeatGroupValues }) => {
       const nameWrites = groupNameChanges(names, currentNames);
       const seatWrites = seats.editable ? seatChanges(values, current, groups, currentGroups) : [];
-      const response = await setSeasonSlotBracketSeats({
+      await setSeasonSlotBracketSeats({
         path: { seasonSlotId: seats.seasonSlotId },
         body: {
           ...(nameWrites.length > 0 ? { seedGroupNames: nameWrites } : {}),
           ...(seatWrites.length > 0 ? { seats: seatWrites } : {}),
         },
       });
-      if (!response.data?.slot) throwApiError(response.error, 'The bracket seats response is missing data.');
     },
     invalidates: [QueryKeys.rootAdmin.manageSport.seasonSlotBracketSeats(seats.seasonSlotId), ...invalidates],
     onSuccess: onClose,
@@ -67,8 +65,7 @@ export function SeasonSlotSeatsDialog({
 
   const loadMutation = useInvalidatingMutation({
     mutationFn: async () => {
-      const response = await loadSeasonSlotProviderSeeds({ path: { seasonSlotId: seats.seasonSlotId } });
-      if (!response.data?.slot) throwApiError(response.error, 'The bracket seats response is missing data.');
+      await loadSeasonSlotProviderSeeds({ path: { seasonSlotId: seats.seasonSlotId } });
     },
     invalidates: [QueryKeys.rootAdmin.manageSport.seasonSlotBracketSeats(seats.seasonSlotId), ...invalidates],
     onError: (error) =>

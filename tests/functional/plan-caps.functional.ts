@@ -114,7 +114,7 @@ describe('SDK Functional: plan caps (#947)', () => {
       });
       await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } });
       await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) });
-      expect((await releaseEvent({ client: a, path: { eventId } })).data?.event.status).toBe('SCHEDULED');
+      expect((await releaseEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
       return eventId;
     };
 

@@ -100,7 +100,9 @@ import {
   integrationEventSyncJobs,
   setupIntegrationTests,
   teardownIntegrationTests,
-  withoutJsonBodyHeaders, integrationSportEventServices, integrationProviderSettings, integrationSyncFindings, integrationSeasonTeams, integrationSlotStatuses, integrationSlotResettles, integrationEventsModuleServices, integrationParticipantService } from '../helpers';
+  withoutJsonBodyHeaders, integrationSportEventServices, integrationProviderSettings, integrationSyncFindings, integrationSeasonTeams, integrationSlotStatuses, integrationSlotResettles, integrationEventsModuleServices, integrationParticipantService,
+  integrationEventFieldCache,
+} from '../helpers';
 import type {
   ProviderParticipant,
   ProviderPayloadCapture,
@@ -387,10 +389,11 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     providerSettings: providerRows.settingsService,
   });
   await app.register(activityModule, { prefix: '/api/v1/activity', activity });
-  await app.register(participantsModule, { prefix: '/api/v1/participants', participantService: integrationParticipantService(prisma, testDomainEvents({ queue: backgroundJobs.queue })) });
+  await app.register(participantsModule, { prefix: '/api/v1/participants', participantService: integrationParticipantService(prisma, testDomainEvents({ queue: backgroundJobs.queue })), eventFieldCache: integrationEventFieldCache });
   await app.register(eventsModule, {
     prefix: '/api/v1/events',
     ingestionService,
+    eventFieldCache: integrationEventFieldCache,
     cdn: new RecordingCdnInvalidator(),
     ...integrationEventsModuleServices(prisma, { providerRegistry: registry, webhookProviderIds: providerRows.webhookProviderIds, domainEvents: testDomainEvents() }),
     slotTiebreakers: new SlotTiebreakerService({ now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(prisma), findings: integrationSyncFindings(prisma), domainEvents: testDomainEvents() }),

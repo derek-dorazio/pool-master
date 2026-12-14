@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { getUser, refreshToken } from '@/lib/api';
+import { AUTH_LIFECYCLE, getUser, refreshToken } from '@/lib/api';
 import type { PoolmasterLogger } from '@/lib/logger';
 import { AUTH_ME_QUERY_KEY, AUTH_REFRESH_QUERY_KEY, type AuthSessionData } from './auth-session-cache';
 
@@ -18,9 +18,6 @@ export function useAuthMeQuery(logger: PoolmasterLogger) {
       // #202 — `GET /users/me`. Reading a user is one operation whose subject is a
       // parameter; `me` resolves to the authenticated caller. There is no `/auth/me`.
       const response = await getUser({ path: { userId: 'me' } });
-      if (!response.data?.user) {
-        throw new Error('Current user profile is missing from the auth response.');
-      }
       return response.data.user;
     },
     retry: false,
@@ -39,8 +36,8 @@ export function useAuthRefreshQuery(logger: PoolmasterLogger) {
         'Refreshing auth session',
       );
 
-      const response = await refreshToken();
-      return response.data ?? null;
+      const response = await refreshToken({ meta: AUTH_LIFECYCLE });
+      return response.data;
     },
     enabled: false,
     retry: false,

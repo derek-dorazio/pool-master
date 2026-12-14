@@ -13,7 +13,6 @@ import {
   compareSlotStarts,
   resolveCoveredSeasonSlots,
   type ContestConfigTemplate,
-  type ContestScoring,
   type ContestType,
   type CoverableSeasonSlot,
   type SportLeagueSeasonSlot,
@@ -63,8 +62,6 @@ export interface ContestOffering {
   /** Whether a contest of it can start now (`eventOpening`), and why not. */
   opening: typeof ContestOpening.OPEN | typeof ContestOpening.NOT_YET;
   openingReason: EventContestOpening['reason'];
-  /** The template's scoring, which a contest made from it starts with (#2018). */
-  defaultScoring: ContestScoring;
   /** The teams seated in its covered slots' games, each once, in play order; empty until one is seated. */
   teams: SeasonSlotTeam[];
 }
@@ -190,7 +187,6 @@ export function offeringsOf(
         endsAt: latest(covered.map((row) => row.slot.endsAt)),
         opening: opening.opening,
         openingReason: opening.reason,
-        defaultScoring: template.scoring,
         teams: teamsOf(resolved.seasonSlotIds, teamsBySlot),
       };
       return [{ offering, templateIndex }];

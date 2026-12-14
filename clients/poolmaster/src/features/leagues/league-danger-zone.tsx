@@ -15,7 +15,7 @@ import {
   SectionRow,
   SectionRows,
 } from '@/features/shared/ui';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { type LeagueListCache, removeLeague, syncLeagueCaches } from './league-cache';
@@ -37,9 +37,6 @@ export function LeagueDangerZone({ league }: { league: LeagueDto }) {
   const inactivateMutation = useInvalidatingMutation({
     mutationFn: async () => {
       const response = await inactivateLeague({ path: { id: league.id } });
-      if (!response.data?.league) {
-        throwApiError(response.error, 'League inactivation response is missing data.');
-      }
       return response.data.league;
     },
     onSuccess: (updated) => {
@@ -52,9 +49,6 @@ export function LeagueDangerZone({ league }: { league: LeagueDto }) {
   const activateMutation = useInvalidatingMutation({
     mutationFn: async () => {
       const response = await activateLeague({ path: { id: league.id } });
-      if (!response.data?.league) {
-        throwApiError(response.error, 'League activation response is missing data.');
-      }
       return response.data.league;
     },
     onSuccess: (updated) => {
@@ -69,9 +63,6 @@ export function LeagueDangerZone({ league }: { league: LeagueDto }) {
         path: { id: league.id },
         body: { leagueCode: league.leagueCode },
       });
-      if (!response.data?.success) {
-        throwApiError(response.error, 'League delete response is missing data.');
-      }
       return response.data;
     },
     onSuccess: () => {

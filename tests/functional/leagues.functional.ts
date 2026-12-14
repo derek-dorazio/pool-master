@@ -62,36 +62,36 @@ describe('SDK Functional: Leagues', () => {
     });
 
     expect(createResponse.data).toBeDefined();
-    expect(createResponse.data?.league.id).toBeTruthy();
-    expect(createResponse.data?.league.name).toBe('Functional League');
-    expect(createResponse.data?.league.memberCount).toBe(1);
+    expect(createResponse.data.league.id).toBeTruthy();
+    expect(createResponse.data.league.name).toBe('Functional League');
+    expect(createResponse.data.league.memberCount).toBe(1);
 
-    const leagueId = createResponse.data?.league.id;
+    const leagueId = createResponse.data.league.id;
     expect(leagueId).toBeTruthy();
 
     // #215 — the 201 is a LeagueContextResponse, the same shape the two league reads return.
     // Creating a league also creates the creator's COMMISSIONER membership, so the client can
     // seed the new league's context cache from this response instead of reading it back. The
     // membership embeds the creator, because it is the viewer's own edge (A8).
-    expect(createResponse.data?.membership).toBeDefined();
-    expect(createResponse.data?.membership?.leagueId).toBe(leagueId);
-    expect(createResponse.data?.membership?.userId).toBe(commissioner.userId);
-    expect(createResponse.data?.membership?.role).toBe('COMMISSIONER');
-    expect(createResponse.data?.membership?.status).toBe('ACTIVE');
-    expect(createResponse.data?.membership?.user.id).toBe(commissioner.userId);
+    expect(createResponse.data.membership).toBeDefined();
+    expect(createResponse.data.membership?.leagueId).toBe(leagueId);
+    expect(createResponse.data.membership?.userId).toBe(commissioner.userId);
+    expect(createResponse.data.membership?.role).toBe('COMMISSIONER');
+    expect(createResponse.data.membership?.status).toBe('ACTIVE');
+    expect(createResponse.data.membership?.user.id).toBe(commissioner.userId);
     // Creating the league gives the creator their default squad, so the 201 carries that edge
     // and its name, as the league reads do; it used to send null.
-    expect(createResponse.data?.squadMembership?.userId).toBe(commissioner.userId);
-    expect(createResponse.data?.squadMembership?.status).toBe('ACTIVE');
-    expect(createResponse.data?.squadName).toBeTruthy();
-    expect(createResponse.data?.activeTeamCount).toBe(1);
+    expect(createResponse.data.squadMembership?.userId).toBe(commissioner.userId);
+    expect(createResponse.data.squadMembership?.status).toBe('ACTIVE');
+    expect(createResponse.data.squadName).toBeTruthy();
+    expect(createResponse.data.activeTeamCount).toBe(1);
 
     const listResponse = await listLeagues({
       client: commissioner.client,
     });
 
     expect(listResponse.data).toBeDefined();
-    const listedLeague = listResponse.data?.leagues.find((league) => league.id === leagueId);
+    const listedLeague = listResponse.data.leagues.find((league) => league.id === leagueId);
     expect(listedLeague).toBeDefined();
     expect(listedLeague?.name).toBe('Functional League');
     // #202 step 3.4 — the league carries no viewer fields (A8). "Am I the commissioner of
@@ -100,7 +100,7 @@ describe('SDK Functional: Leagues', () => {
     expect(listedLeague).not.toHaveProperty('memberType');
     expect(listedLeague).not.toHaveProperty('leagueRelationship');
     expect(listedLeague).not.toHaveProperty('isRootAdmin');
-    const ownMembership = listResponse.data?.memberships.find(
+    const ownMembership = listResponse.data.memberships.find(
       (membership) => membership.leagueId === leagueId,
     );
     expect(ownMembership?.role).toBe('COMMISSIONER');
@@ -112,26 +112,25 @@ describe('SDK Functional: Leagues', () => {
     const detailResponse = await getLeague({
       client: commissioner.client,
       path: {
-        id: leagueId as string,
+        id: leagueId,
       },
     });
 
     expect(detailResponse.data).toBeDefined();
-    expect(detailResponse.data?.league.id).toBe(leagueId);
-    expect(detailResponse.data?.league.name).toBe('Functional League');
-    expect(detailResponse.data?.league.memberCount).toBe(1);
+    expect(detailResponse.data.league.id).toBe(leagueId);
+    expect(detailResponse.data.league.name).toBe('Functional League');
+    expect(detailResponse.data.league.memberCount).toBe(1);
 
     const commissionerSquads = await listLeagueSquads({
       client: commissioner.client,
       path: {
-        id: leagueId as string,
+        id: leagueId,
       },
     });
 
-    expect(commissionerSquads.data?.squads).toHaveLength(1);
-    expect(commissionerSquads.data?.squads[0]?.createdBy).toBe(commissioner.userId);
-    expect(commissionerSquads.data?.squads[0]?.memberCount).toBe(1);
-    expect(commissionerSquads.data?.squads[0]?.name).toBe(
+    expect(commissionerSquads.data.squads).toHaveLength(1);
+    expect(commissionerSquads.data.squads[0]?.memberCount).toBe(1);
+    expect(commissionerSquads.data.squads[0]?.name).toBe(
       `${commissioner.firstName} ${commissioner.lastName}`,
     );
   });
@@ -146,7 +145,7 @@ describe('SDK Functional: Leagues', () => {
       body: buildCreateLeagueBody('Editable Functional League', 'Initial description'),
     });
 
-    const leagueId = createResponse.data?.league.id as string;
+    const leagueId = createResponse.data.league.id;
 
     const updateResponse = await updateLeagueDetails({
       client: commissioner.client,
@@ -158,17 +157,17 @@ describe('SDK Functional: Leagues', () => {
       },
     });
 
-    expect(updateResponse.data?.league.name).toBe('Edited Functional League');
-    expect(updateResponse.data?.league.description).toBe('Edited description');
-    expect(updateResponse.data?.league.iconKey).toBe('SOCCER_BALL');
-    expect(updateResponse.data?.league.leagueCode).toBe(createResponse.data?.league.leagueCode);
+    expect(updateResponse.data.league.name).toBe('Edited Functional League');
+    expect(updateResponse.data.league.description).toBe('Edited description');
+    expect(updateResponse.data.league.iconKey).toBe('SOCCER_BALL');
+    expect(updateResponse.data.league.leagueCode).toBe(createResponse.data.league.leagueCode);
 
     const inactiveResponse = await inactivateLeague({
       client: commissioner.client,
       path: { id: leagueId },
     });
 
-    expect(inactiveResponse.data?.league.isActive).toBe(false);
+    expect(inactiveResponse.data.league.isActive).toBe(false);
 
     const rejectedUpdate = await updateLeagueDetails({
       throwOnError: false,
@@ -194,14 +193,14 @@ describe('SDK Functional: Leagues', () => {
       client: commissioner.client,
       body: buildCreateLeagueBody('Counted Functional League'),
     });
-    const leagueId = createResponse.data?.league.id as string;
+    const leagueId = createResponse.data.league.id;
     const invite = await generateInviteLink({ client: commissioner.client, path: { id: leagueId }, body: { maxUses: 1 } });
-    await acceptInvitation({ client: member.client, body: { inviteCode: invite.data?.invitation.inviteCode as string } });
+    await acceptInvitation({ client: member.client, body: { inviteCode: invite.data.invitation.inviteCode } });
     await seedContestFixture(leagueId, { name: 'Counted Open Contest', contestType: ContestType.TIERED, status: 'OPEN' });
     const context = await getLeague({ client: commissioner.client, path: { id: leagueId } });
     const counts = {
-      memberCount: context.data?.league.memberCount,
-      activeContestCount: context.data?.league.activeContestCount,
+      memberCount: context.data.league.memberCount,
+      activeContestCount: context.data.league.activeContestCount,
     };
     expect(counts.memberCount).toBe(2);
     expect(counts.activeContestCount).toBe(1);
@@ -220,7 +219,7 @@ describe('SDK Functional: Leagues', () => {
     const reactivated = await activateLeague({ client: commissioner.client, path: { id: leagueId } });
 
     for (const response of [saved, cupSaved, inactivated, reactivated]) {
-      expect(response.data?.league).toMatchObject(counts);
+      expect(response.data.league).toMatchObject(counts);
     }
   });
 
@@ -231,13 +230,13 @@ describe('SDK Functional: Leagues', () => {
       client: commissioner.client,
       body: buildCreateLeagueBody('Pending Invites League'),
     });
-    const leagueId = createResponse.data?.league.id as string;
+    const leagueId = createResponse.data.league.id;
     const emailInvite = await sendLeagueInvitations({
       client: commissioner.client,
       path: { id: leagueId },
       body: { emails: [invitee.email, `cancelled-${randomUUID().slice(0, 8)}@functional.test`] },
     });
-    const [acceptedInvite, cancelledInvite] = emailInvite.data?.sent ?? [];
+    const [acceptedInvite, cancelledInvite] = emailInvite.data.sent;
     const linkInvite = await generateInviteLink({
       client: commissioner.client,
       path: { id: leagueId },
@@ -248,10 +247,10 @@ describe('SDK Functional: Leagues', () => {
     expect(before.response?.status).toBe(200);
     const byId = (a: string, b: string) => a.localeCompare(b);
     expect(before.data?.invitations.map((invitation) => invitation.id).sort(byId)).toEqual(
-      [acceptedInvite.id, cancelledInvite.id, linkInvite.data?.invitation.id as string].sort(byId),
+      [acceptedInvite.id, cancelledInvite.id, linkInvite.data.invitation.id].sort(byId),
     );
     // The list names the join link to share, so the Invite people card never picks one itself (#3140).
-    expect(before.data?.joinLinkId).toBe(linkInvite.data?.invitation.id);
+    expect(before.data?.joinLinkId).toBe(linkInvite.data.invitation.id);
 
     await acceptInvitation({ client: invitee.client, body: { inviteCode: acceptedInvite.inviteCode } });
     const cancelled = await revokeInviteLink({
@@ -262,13 +261,13 @@ describe('SDK Functional: Leagues', () => {
     expect(cancelled.response?.status).toBe(200);
 
     const after = await listLeagueInvitations({ client: commissioner.client, path: { id: leagueId } });
-    expect(after.data?.invitations.map((invitation) => invitation.id)).toEqual([
-      linkInvite.data?.invitation.id,
+    expect(after.data.invitations.map((invitation) => invitation.id)).toEqual([
+      linkInvite.data.invitation.id,
     ]);
     const newerLink = await generateInviteLink({ client: commissioner.client, path: { id: leagueId }, body: {} });
     const withNewer = await listLeagueInvitations({ client: commissioner.client, path: { id: leagueId } });
-    expect(withNewer.data?.invitations.map((invitation) => invitation.id)).toEqual([newerLink.data?.invitation.id, linkInvite.data?.invitation.id]);
-    expect(withNewer.data?.joinLinkId).toBe(newerLink.data?.invitation.id);
+    expect(withNewer.data.invitations.map((invitation) => invitation.id)).toEqual([newerLink.data.invitation.id, linkInvite.data.invitation.id]);
+    expect(withNewer.data.joinLinkId).toBe(newerLink.data.invitation.id);
     const cancelledAccept = await acceptInvitation({
       throwOnError: false,
       client: invitee.client,
@@ -297,9 +296,9 @@ describe('SDK Functional: Leagues', () => {
       client: commissioner.client,
       body: buildCreateLeagueBody('Guarded Invites League'),
     });
-    const leagueId = createResponse.data?.league.id as string;
+    const leagueId = createResponse.data.league.id;
     const link = await generateInviteLink({ client: commissioner.client, path: { id: leagueId }, body: {} });
-    await acceptInvitation({ client: member.client, body: { inviteCode: link.data?.invitation.inviteCode as string } });
+    await acceptInvitation({ client: member.client, body: { inviteCode: link.data.invitation.inviteCode } });
 
     const response = await listLeagueInvitations({ throwOnError: false, client: member.client, path: { id: leagueId } });
 
@@ -319,13 +318,13 @@ describe('SDK Functional: Leagues', () => {
       body: buildCreateLeagueBody('Invite Flow League'),
     });
 
-    const leagueId = createResponse.data?.league.id;
+    const leagueId = createResponse.data.league.id;
     expect(leagueId).toBeTruthy();
 
     const invitationResponse = await generateInviteLink({
       client: commissioner.client,
       path: {
-        id: leagueId as string,
+        id: leagueId,
       },
       body: {
         maxUses: 1,
@@ -334,47 +333,46 @@ describe('SDK Functional: Leagues', () => {
     });
 
     expect(invitationResponse.data).toBeDefined();
-    expect(invitationResponse.data?.invitation.leagueId).toBe(leagueId);
-    expect(invitationResponse.data?.invitation.inviteCode).toBeTruthy();
-    expect(invitationResponse.data?.invitation.status).toBe('PENDING');
-    expect(invitationResponse.data?.invitation.currentUses).toBe(0);
-    expect(invitationResponse.data?.invitation.maxUses).toBe(1);
-    expect(invitationResponse.data?.invitation.invitedBy).toBe(commissioner.userId);
+    expect(invitationResponse.data.invitation.leagueId).toBe(leagueId);
+    expect(invitationResponse.data.invitation.inviteCode).toBeTruthy();
+    expect(invitationResponse.data.invitation.status).toBe('PENDING');
+    expect(invitationResponse.data.invitation.currentUses).toBe(0);
+    expect(invitationResponse.data.invitation.invitedBy).toBe(commissioner.userId);
 
     const acceptResponse = await acceptInvitation({
       client: invitee.client,
       body: {
-        inviteCode: invitationResponse.data?.invitation.inviteCode as string,
+        inviteCode: invitationResponse.data.invitation.inviteCode,
       },
     });
 
     expect(acceptResponse.data).toBeDefined();
-    expect(acceptResponse.data?.membership.leagueId).toBe(leagueId);
-    expect(acceptResponse.data?.membership.userId).toBe(invitee.userId);
-    expect(acceptResponse.data?.membership.role).toBe('MEMBER');
-    expect(acceptResponse.data?.membership.status).toBe('ACTIVE');
+    expect(acceptResponse.data.membership.leagueId).toBe(leagueId);
+    expect(acceptResponse.data.membership.userId).toBe(invitee.userId);
+    expect(acceptResponse.data.membership.role).toBe('MEMBER');
+    expect(acceptResponse.data.membership.status).toBe('ACTIVE');
 
     const inviteeLeagues = await listLeagues({
       client: invitee.client,
     });
 
     expect(inviteeLeagues.data).toBeDefined();
-    const joinedLeague = inviteeLeagues.data?.leagues.find((league) => league.id === leagueId);
+    const joinedLeague = inviteeLeagues.data.leagues.find((league) => league.id === leagueId);
     expect(joinedLeague).toBeDefined();
 
     const inviteeDetail = await getLeague({
       client: invitee.client,
       path: {
-        id: leagueId as string,
+        id: leagueId,
       },
     });
 
     expect(inviteeDetail.data).toBeDefined();
-    expect(inviteeDetail.data?.league.id).toBe(leagueId);
+    expect(inviteeDetail.data.league.id).toBe(leagueId);
 
     const inviteeTeam = await getFunctionalPrisma().squad.findFirst({
       where: {
-        leagueId: leagueId as string,
+        leagueId: leagueId,
         createdBy: invitee.userId,
         isActive: true,
       },
@@ -397,9 +395,9 @@ describe('SDK Functional: Leagues', () => {
   it('joins with the chosen team name and icon in one request, and a name another team holds refuses the whole join with nothing written', async () => {
     const commissioner = await buildRegisteredUser({ displayName: 'Join Name Commissioner' });
     const invitee = await buildRegisteredUser({ displayName: 'Join Name Invitee' });
-    const leagueId = (await createLeague({ client: commissioner.client, body: buildCreateLeagueBody('Join With Team League') })).data?.league.id as string;
+    const leagueId = (await createLeague({ client: commissioner.client, body: buildCreateLeagueBody('Join With Team League') })).data.league.id;
     const link = await generateInviteLink({ client: commissioner.client, path: { id: leagueId }, body: { maxUses: 1, expiresInDays: 7 } });
-    const inviteCode = link.data?.invitation.inviteCode as string;
+    const inviteCode = link.data.invitation.inviteCode;
     const commissionersTeam = await getFunctionalPrisma().squad.findFirstOrThrow({ where: { leagueId, createdBy: commissioner.userId } });
 
     const refused = await acceptInvitation({
@@ -436,15 +434,15 @@ describe('SDK Functional: Leagues', () => {
       body: buildCreateLeagueBody('Public Invite Preview League'),
     });
 
-    const leagueId = createResponse.data?.league.id;
-    const leagueCode = createResponse.data?.league.leagueCode;
+    const leagueId = createResponse.data.league.id;
+    const leagueCode = createResponse.data.league.leagueCode;
     expect(leagueId).toBeTruthy();
     expect(leagueCode).toBeTruthy();
 
     const invitationResponse = await generateInviteLink({
       client: commissioner.client,
       path: {
-        id: leagueId as string,
+        id: leagueId,
       },
       body: {
         maxUses: 1,
@@ -452,22 +450,22 @@ describe('SDK Functional: Leagues', () => {
       },
     });
 
-    const inviteCode = invitationResponse.data?.invitation.inviteCode;
+    const inviteCode = invitationResponse.data.invitation.inviteCode;
     expect(inviteCode).toBeTruthy();
 
     const previewResponse = await getInvitationPreview({
       client: getSdkClient(),
       path: {
-        inviteCode: inviteCode as string,
+        inviteCode: inviteCode,
       },
     });
 
     expectMatchesSchema(InvitationPreviewResponseSchema, previewResponse.data);
-    expect(previewResponse.data?.invitation.inviteCode).toBe(inviteCode);
-    expect(previewResponse.data?.invitation.status).toBe('PENDING');
-    expect(previewResponse.data?.invitation.league.id).toBe(leagueId);
-    expect(previewResponse.data?.invitation.league.leagueCode).toBe(leagueCode);
-    expect(previewResponse.data?.invitation.league.name).toBe('Public Invite Preview League');
+    expect(previewResponse.data.invitation.inviteCode).toBe(inviteCode);
+    expect(previewResponse.data.invitation.status).toBe('PENDING');
+    expect(previewResponse.data.invitation.league.id).toBe(leagueId);
+    expect(previewResponse.data.invitation.league.leagueCode).toBe(leagueCode);
+    expect(previewResponse.data.invitation.league.name).toBe('Public Invite Preview League');
   });
 
   it('rejects a non-commissioner from generating invite links', async () => {
@@ -483,25 +481,25 @@ describe('SDK Functional: Leagues', () => {
       body: buildCreateLeagueBody('Negative Invite League'),
     });
 
-    const leagueId = createResponse.data?.league.id;
+    const leagueId = createResponse.data.league.id;
     expect(leagueId).toBeTruthy();
 
     const invitationResponse = await generateInviteLink({
       client: commissioner.client,
       path: {
-        id: leagueId as string,
+        id: leagueId,
       },
       body: {
         maxUses: 1,
       },
     });
 
-    expect(invitationResponse.data?.invitation.inviteCode).toBeTruthy();
+    expect(invitationResponse.data.invitation.inviteCode).toBeTruthy();
 
     const acceptResponse = await acceptInvitation({
       client: member.client,
       body: {
-        inviteCode: invitationResponse.data?.invitation.inviteCode as string,
+        inviteCode: invitationResponse.data.invitation.inviteCode,
       },
     });
 
@@ -511,7 +509,7 @@ describe('SDK Functional: Leagues', () => {
       throwOnError: false,
       client: member.client,
       path: {
-        id: leagueId as string,
+        id: leagueId,
       },
       body: {
         maxUses: 1,
@@ -540,36 +538,36 @@ describe('SDK Functional: Leagues', () => {
       body: buildCreateLeagueBody('Exhausted Invite League'),
     });
 
-    const leagueId = createResponse.data?.league.id;
+    const leagueId = createResponse.data.league.id;
     expect(leagueId).toBeTruthy();
 
     const invitationResponse = await generateInviteLink({
       client: commissioner.client,
       path: {
-        id: leagueId as string,
+        id: leagueId,
       },
       body: {
         maxUses: 1,
       },
     });
 
-    const inviteCode = invitationResponse.data?.invitation.inviteCode;
+    const inviteCode = invitationResponse.data.invitation.inviteCode;
     expect(inviteCode).toBeTruthy();
 
     const firstAcceptResponse = await acceptInvitation({
       client: firstInvitee.client,
       body: {
-        inviteCode: inviteCode as string,
+        inviteCode: inviteCode,
       },
     });
 
-    expect(firstAcceptResponse.data?.membership.leagueId).toBe(leagueId);
+    expect(firstAcceptResponse.data.membership.leagueId).toBe(leagueId);
 
     const secondAcceptResponse = await acceptInvitation({
       throwOnError: false,
       client: secondInvitee.client,
       body: {
-        inviteCode: inviteCode as string,
+        inviteCode: inviteCode,
       },
     });
 
@@ -592,42 +590,42 @@ describe('SDK Functional: Leagues', () => {
       body: buildCreateLeagueBody('League Lifecycle Flow'),
     });
 
-    const leagueId = createResponse.data?.league.id;
+    const leagueId = createResponse.data.league.id;
     expect(leagueId).toBeTruthy();
-    expect(createResponse.data?.league.isActive).toBe(true);
+    expect(createResponse.data.league.isActive).toBe(true);
 
     const invitationResponse = await generateInviteLink({
       client: commissioner.client,
       path: {
-        id: leagueId as string,
+        id: leagueId,
       },
       body: {
         maxUses: 1,
       },
     });
 
-    const inviteCode = invitationResponse.data?.invitation.inviteCode;
+    const inviteCode = invitationResponse.data.invitation.inviteCode;
     expect(inviteCode).toBeTruthy();
 
     const firstAcceptResponse = await acceptInvitation({
       client: member.client,
       body: {
-        inviteCode: inviteCode as string,
+        inviteCode: inviteCode,
       },
     });
 
-    expect(firstAcceptResponse.data?.membership.role).toBe('MEMBER');
-    expect(firstAcceptResponse.data?.membership.status).toBe('ACTIVE');
+    expect(firstAcceptResponse.data.membership.role).toBe('MEMBER');
+    expect(firstAcceptResponse.data.membership.status).toBe('ACTIVE');
 
     const membersResponse = await listLeagueMembers({
       client: commissioner.client,
       path: {
-        id: leagueId as string,
+        id: leagueId,
       },
     });
 
     expect(membersResponse.data).toBeDefined();
-    expect(membersResponse.data?.members).toEqual(
+    expect(membersResponse.data.members).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           userId: commissioner.userId,
@@ -643,7 +641,7 @@ describe('SDK Functional: Leagues', () => {
     const promoteResponse = await changeMemberRole({
       client: commissioner.client,
       path: {
-        id: leagueId as string,
+        id: leagueId,
         userId: member.userId,
       },
       body: {
@@ -652,12 +650,12 @@ describe('SDK Functional: Leagues', () => {
     });
 
     expect(promoteResponse.data).toBeDefined();
-    expect(promoteResponse.data?.membership.role).toBe('COMMISSIONER');
-    expect(promoteResponse.data?.membership.status).toBe('ACTIVE');
+    expect(promoteResponse.data.membership.role).toBe('COMMISSIONER');
+    expect(promoteResponse.data.membership.status).toBe('ACTIVE');
 
     const firstLeave = await leaveLeague({
       client: member.client,
-      path: { id: leagueId as string },
+      path: { id: leagueId },
     });
 
     expect(firstLeave.data).toEqual({ success: true });
@@ -665,7 +663,7 @@ describe('SDK Functional: Leagues', () => {
     const secondInviteResponse = await generateInviteLink({
       client: commissioner.client,
       path: {
-        id: leagueId as string,
+        id: leagueId,
       },
       body: {
         maxUses: 1,
@@ -675,18 +673,18 @@ describe('SDK Functional: Leagues', () => {
     const reactivatedMembership = await acceptInvitation({
       client: member.client,
       body: {
-        inviteCode: secondInviteResponse.data?.invitation.inviteCode as string,
+        inviteCode: secondInviteResponse.data.invitation.inviteCode,
       },
     });
 
     expect(reactivatedMembership.data).toBeDefined();
-    expect(reactivatedMembership.data?.membership.userId).toBe(member.userId);
-    expect(reactivatedMembership.data?.membership.status).toBe('ACTIVE');
+    expect(reactivatedMembership.data.membership.userId).toBe(member.userId);
+    expect(reactivatedMembership.data.membership.status).toBe('ACTIVE');
 
     const leaveResponse = await leaveLeague({
       client: member.client,
       path: {
-        id: leagueId as string,
+        id: leagueId,
       },
     });
 
@@ -694,7 +692,7 @@ describe('SDK Functional: Leagues', () => {
 
     const inactiveTeam = await getFunctionalPrisma().squad.findFirst({
       where: {
-        leagueId: leagueId as string,
+        leagueId: leagueId,
         createdBy: member.userId,
       },
     });
@@ -705,7 +703,7 @@ describe('SDK Functional: Leagues', () => {
       throwOnError: false,
       client: member.client,
       path: {
-        id: leagueId as string,
+        id: leagueId,
       },
     });
 
@@ -729,13 +727,13 @@ describe('SDK Functional: Leagues', () => {
       body: buildCreateLeagueBody('Last Commissioner Guard'),
     });
 
-    const leagueId = createResponse.data?.league.id;
+    const leagueId = createResponse.data.league.id;
     expect(leagueId).toBeTruthy();
 
     const invitationResponse = await generateInviteLink({
       client: commissioner.client,
       path: {
-        id: leagueId as string,
+        id: leagueId,
       },
       body: {
         maxUses: 1,
@@ -745,17 +743,17 @@ describe('SDK Functional: Leagues', () => {
     const acceptResponse = await acceptInvitation({
       client: member.client,
       body: {
-        inviteCode: invitationResponse.data?.invitation.inviteCode as string,
+        inviteCode: invitationResponse.data.invitation.inviteCode,
       },
     });
 
-    expect(acceptResponse.data?.membership.role).toBe('MEMBER');
+    expect(acceptResponse.data.membership.role).toBe('MEMBER');
 
     const demoteSelfResponse = await changeMemberRole({
       throwOnError: false,
       client: commissioner.client,
       path: {
-        id: leagueId as string,
+        id: leagueId,
         userId: commissioner.userId,
       },
       body: {
@@ -772,7 +770,7 @@ describe('SDK Functional: Leagues', () => {
       throwOnError: false,
       client: commissioner.client,
       path: {
-        id: leagueId as string,
+        id: leagueId,
       },
     });
 
@@ -784,7 +782,7 @@ describe('SDK Functional: Leagues', () => {
     const promoteResponse = await changeMemberRole({
       client: commissioner.client,
       path: {
-        id: leagueId as string,
+        id: leagueId,
         userId: member.userId,
       },
       body: {
@@ -792,12 +790,12 @@ describe('SDK Functional: Leagues', () => {
       },
     });
 
-    expect(promoteResponse.data?.membership.role).toBe('COMMISSIONER');
+    expect(promoteResponse.data.membership.role).toBe('COMMISSIONER');
 
     const leaveAfterHandoffResponse = await leaveLeague({
       client: commissioner.client,
       path: {
-        id: leagueId as string,
+        id: leagueId,
       },
     });
 
@@ -815,7 +813,7 @@ describe('SDK Functional: Leagues', () => {
       client: commissioner.client,
       body: buildCreateLeagueBody('Membership Cache League'),
     });
-    const leagueId = createResponse.data?.league.id as string;
+    const leagueId = createResponse.data.league.id;
     expect(leagueId).toBeTruthy();
 
     const refused = await listLeagueMembers({ throwOnError: false, client: joiner.client, path: { id: leagueId } });
@@ -824,28 +822,28 @@ describe('SDK Functional: Leagues', () => {
     const invitation = await generateInviteLink({ client: commissioner.client, path: { id: leagueId }, body: { maxUses: 1 } });
     const accepted = await acceptInvitation({
       client: joiner.client,
-      body: { inviteCode: invitation.data?.invitation.inviteCode as string },
+      body: { inviteCode: invitation.data.invitation.inviteCode },
     });
-    expect(accepted.data?.membership.userId).toBe(joiner.userId);
+    expect(accepted.data.membership.userId).toBe(joiner.userId);
 
     const admitted = await listLeagueMembers({ client: joiner.client, path: { id: leagueId } });
-    expect(admitted.data?.members.map((m) => m.userId)).toContain(joiner.userId);
+    expect(admitted.data.members.map((m) => m.userId)).toContain(joiner.userId);
 
     const promoted = await changeMemberRole({
       client: commissioner.client,
       path: { id: leagueId, userId: joiner.userId },
       body: { role: 'COMMISSIONER' },
     });
-    expect(promoted.data?.membership.role).toBe('COMMISSIONER');
+    expect(promoted.data.membership.role).toBe('COMMISSIONER');
     const asCommissioner = await generateInviteLink({ client: joiner.client, path: { id: leagueId }, body: { maxUses: 1 } });
-    expect(asCommissioner.data?.invitation.inviteCode).toBeTruthy();
+    expect(asCommissioner.data.invitation.inviteCode).toBeTruthy();
 
     const demoted = await changeMemberRole({
       client: commissioner.client,
       path: { id: leagueId, userId: joiner.userId },
       body: { role: 'MEMBER' },
     });
-    expect(demoted.data?.membership.role).toBe('MEMBER');
+    expect(demoted.data.membership.role).toBe('MEMBER');
     const left = await leaveLeague({ client: joiner.client, path: { id: leagueId } });
     expect(left.data).toEqual({ success: true });
 
@@ -870,36 +868,36 @@ describe('SDK Functional: Leagues', () => {
       body: buildCreateLeagueBody('League Management Negative Flow'),
     });
 
-    const leagueId = createResponse.data?.league.id;
+    const leagueId = createResponse.data.league.id;
     expect(leagueId).toBeTruthy();
 
     const invitationResponse = await generateInviteLink({
       client: commissioner.client,
       path: {
-        id: leagueId as string,
+        id: leagueId,
       },
       body: {
         maxUses: 1,
       },
     });
 
-    const inviteCode = invitationResponse.data?.invitation.inviteCode;
+    const inviteCode = invitationResponse.data.invitation.inviteCode;
     expect(inviteCode).toBeTruthy();
 
     const acceptResponse = await acceptInvitation({
       client: member.client,
       body: {
-        inviteCode: inviteCode as string,
+        inviteCode: inviteCode,
       },
     });
 
-    expect(acceptResponse.data?.membership.userId).toBe(member.userId);
+    expect(acceptResponse.data.membership.userId).toBe(member.userId);
 
     const outsiderMembersResponse = await listLeagueMembers({
       throwOnError: false,
       client: outsider.client,
       path: {
-        id: leagueId as string,
+        id: leagueId,
       },
     });
 
@@ -912,7 +910,7 @@ describe('SDK Functional: Leagues', () => {
       throwOnError: false,
       client: member.client,
       path: {
-        id: leagueId as string,
+        id: leagueId,
         userId: member.userId,
       },
       body: {
@@ -939,8 +937,8 @@ describe('SDK Functional: Leagues', () => {
       body: buildCreateLeagueBody('Lifecycle League'),
     });
 
-    const leagueId = createResponse.data?.league.id as string;
-    const leagueCode = createResponse.data?.league.leagueCode as string;
+    const leagueId = createResponse.data.league.id;
+    const leagueCode = createResponse.data.league.leagueCode;
 
     const invitationResponse = await generateInviteLink({
       client: commissioner.client,
@@ -951,7 +949,7 @@ describe('SDK Functional: Leagues', () => {
     await acceptInvitation({
       client: member.client,
       body: {
-        inviteCode: invitationResponse.data?.invitation.inviteCode as string,
+        inviteCode: invitationResponse.data.invitation.inviteCode,
       },
     });
 
@@ -972,21 +970,21 @@ describe('SDK Functional: Leagues', () => {
       path: { id: leagueId },
     });
 
-    expect(inactivateResponse.data?.league.isActive).toBe(false);
+    expect(inactivateResponse.data.league.isActive).toBe(false);
 
     const activateResponse = await activateLeague({
       client: commissioner.client,
       path: { id: leagueId },
     });
 
-    expect(activateResponse.data?.league.isActive).toBe(true);
+    expect(activateResponse.data.league.isActive).toBe(true);
 
     const reinactivateResponse = await inactivateLeague({
       client: commissioner.client,
       path: { id: leagueId },
     });
 
-    expect(reinactivateResponse.data?.league.isActive).toBe(false);
+    expect(reinactivateResponse.data.league.isActive).toBe(false);
 
     const wrongCodeDeleteResponse = await deleteLeague({
       throwOnError: false,
@@ -1011,12 +1009,12 @@ describe('SDK Functional: Leagues', () => {
     const commissionerLeagues = await listLeagues({
       client: commissioner.client,
     });
-    expect(commissionerLeagues.data?.leagues).toEqual([]);
+    expect(commissionerLeagues.data.leagues).toEqual([]);
 
     const memberLeagues = await listLeagues({
       client: member.client,
     });
-    expect(memberLeagues.data?.leagues).toEqual([]);
+    expect(memberLeagues.data.leagues).toEqual([]);
 
     const deletedLeagueResponse = await getLeague({
       throwOnError: false,
@@ -1046,8 +1044,8 @@ describe('SDK Functional: Leagues', () => {
       body: buildCreateLeagueBody('League By Code Flow'),
     });
 
-    const leagueId = createResponse.data?.league.id as string;
-    const leagueCode = createResponse.data?.league.leagueCode as string;
+    const leagueId = createResponse.data.league.id;
+    const leagueCode = createResponse.data.league.leagueCode;
 
     const invitationResponse = await generateInviteLink({
       client: commissioner.client,
@@ -1058,7 +1056,7 @@ describe('SDK Functional: Leagues', () => {
     await acceptInvitation({
       client: member.client,
       body: {
-        inviteCode: invitationResponse.data?.invitation.inviteCode as string,
+        inviteCode: invitationResponse.data.invitation.inviteCode,
       },
     });
 
@@ -1067,27 +1065,27 @@ describe('SDK Functional: Leagues', () => {
       path: { leagueCode },
     });
 
-    expect(memberLeagueResponse.data?.league.id).toBe(leagueId);
-    expect(memberLeagueResponse.data?.league.leagueCode).toBe(leagueCode);
+    expect(memberLeagueResponse.data.league.id).toBe(leagueId);
+    expect(memberLeagueResponse.data.league.leagueCode).toBe(leagueCode);
     // #202 step 3.4 — this is THE league-context call (A8). It carries the viewer's own
     // membership edges, and it is the only response that carries any viewer context: the
     // client fetches it once on league selection and holds it for the session.
-    expect(memberLeagueResponse.data?.membership?.userId).toBe(member.userId);
-    expect(memberLeagueResponse.data?.membership?.role).toBe('MEMBER');
-    expect(memberLeagueResponse.data?.membership?.user.id).toBe(member.userId);
+    expect(memberLeagueResponse.data.membership?.userId).toBe(member.userId);
+    expect(memberLeagueResponse.data.membership?.role).toBe('MEMBER');
+    expect(memberLeagueResponse.data.membership?.user.id).toBe(member.userId);
     // Accepting an invitation puts the member in a squad, so their squad edge is here too —
     // which is what replaced scanning every squad in the league for a per-row `owner` flag.
-    expect(memberLeagueResponse.data?.squadMembership?.userId).toBe(member.userId);
-    expect(memberLeagueResponse.data?.league).not.toHaveProperty('leagueRelationship');
+    expect(memberLeagueResponse.data.squadMembership?.userId).toBe(member.userId);
+    expect(memberLeagueResponse.data.league).not.toHaveProperty('leagueRelationship');
     // #1165 — it names that squad and counts the league's active teams (the commissioner's
     // and the member's), so the league menu and Manage contests read no team list.
     const memberSquad = await getLeagueSquad({
       client: member.client,
-      path: { id: leagueId, squadId: memberLeagueResponse.data?.squadMembership?.squadId as string },
+      path: { id: leagueId, squadId: memberLeagueResponse.data.squadMembership?.squadId as string },
     });
-    expect(memberLeagueResponse.data?.squadName).toBe(memberSquad.data?.squad.name);
-    expect(memberLeagueResponse.data?.activeTeamCount).toBe(2);
-    expect(memberSquad.data?.squad.members.map((owner) => owner.userId)).toEqual([member.userId]);
+    expect(memberLeagueResponse.data.squadName).toBe(memberSquad.data.squad.name);
+    expect(memberLeagueResponse.data.activeTeamCount).toBe(2);
+    expect(memberSquad.data.squad.members.map((owner) => owner.userId)).toEqual([member.userId]);
 
     const outsiderLeagueResponse = await getLeagueByCode({
       throwOnError: false,
@@ -1121,11 +1119,11 @@ describe('SDK Functional: Leagues', () => {
       client: commissioner.client,
       body: buildCreateLeagueBody('Removed Members League'),
     });
-    const leagueId = createResponse.data?.league.id as string;
-    const leagueCode = createResponse.data?.league.leagueCode as string;
+    const leagueId = createResponse.data.league.id;
+    const leagueCode = createResponse.data.league.leagueCode;
     for (const user of [removed, removedAdmin]) {
       const invite = await generateInviteLink({ client: commissioner.client, path: { id: leagueId }, body: { maxUses: 1 } });
-      await acceptInvitation({ client: user.client, body: { inviteCode: invite.data?.invitation.inviteCode as string } });
+      await acceptInvitation({ client: user.client, body: { inviteCode: invite.data.invitation.inviteCode } });
       await leaveLeague({ client: user.client, path: { id: leagueId } });
     }
 

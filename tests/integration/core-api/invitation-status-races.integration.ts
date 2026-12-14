@@ -8,7 +8,6 @@
  * Each case fixes the overlap rather than hoping for it: one call is held just after its read of
  * the invitation while the other runs to the end, which is the window an unguarded write loses.
  */
-import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import { outsideUnitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -42,8 +41,7 @@ import {
   getAppPrisma,
   getPrisma,
   setupIntegrationTests,
-  teardownIntegrationTests,
-} from '../helpers';
+  teardownIntegrationTests, leagueMembershipCache } from '../helpers';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {

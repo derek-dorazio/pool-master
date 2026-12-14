@@ -1,4 +1,3 @@
-import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import { randomUUID } from 'node:crypto';
 import { LeagueMembershipStatus, LeaguePlan, LeagueRole } from '@poolmaster/shared/domain';
 import {
@@ -26,8 +25,7 @@ import {
   getAppPrisma,
   getPrisma,
   setupIntegrationTests,
-  teardownIntegrationTests,
-} from '../helpers';
+  teardownIntegrationTests, leagueMembershipCache } from '../helpers';
 import { recordStatements, statementCounts } from '../statement-log';
 
 // The request read memo against Postgres (#1176, #1355): within one request the league, a member's

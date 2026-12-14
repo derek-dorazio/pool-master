@@ -670,7 +670,7 @@ export class ContestService {
   async listEntries(
     contestId: string,
     userId: string,
-  ): Promise<{ entries: ContestEntryDto[]; picksRevealed: boolean }> {
+  ): Promise<{ entries: ContestEntryDto[] }> {
     const context = await this.getEntryContext(contestId, userId, 'read');
     const squadId = context.squadMembership?.squadId ?? null;
     const revealedEventIds = await this.findRevealedEventIds(context.contest);
@@ -684,7 +684,6 @@ export class ContestService {
         ...entries.filter((entry) => entry.squadId === squadId),
         ...entries.filter((entry) => entry.squadId !== squadId),
       ],
-      picksRevealed: revealedEventIds.size > 0,
     };
   }
 
@@ -846,7 +845,7 @@ export class ContestService {
     contestId: string,
     entryId: string,
     requesterUserId: string,
-  ): Promise<{ entry: ContestEntryDto; picksRevealed: boolean }> {
+  ): Promise<{ entry: ContestEntryDto }> {
     const context = await this.getEntryContext(contestId, requesterUserId, 'read');
     const requesterSquadId = context.squadMembership?.squadId ?? null;
     const revealedEventIds = await this.findRevealedEventIds(context.contest);
@@ -877,7 +876,7 @@ export class ContestService {
       isOwner || picksRevealed ? visiblePicks.map(toContestEntryParticipantRow) : null,
     );
 
-    return { entry, picksRevealed };
+    return { entry };
   }
 
   /**
@@ -1770,7 +1769,6 @@ export class ContestService {
       userId,
       squadId: squad.id,
       entryId: dto.id,
-      entryNumber: dto.entryNumber,
     }, 'contest entry create completed');
     return dto;
   }
@@ -2383,7 +2381,6 @@ function toContestEntryParticipantRow(pick: ContestEntryPickWithParticipant): Co
     sportEventId: pick.sportEventId,
     participantId: pick.participant.participantId,
     participantName: pick.participant.participantName,
-    participantStatus: pick.participant.status,
     pickedAt: pick.pickedAt,
   };
 }

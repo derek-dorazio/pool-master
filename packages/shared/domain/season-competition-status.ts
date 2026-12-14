@@ -9,6 +9,25 @@
 
 import { MatchSideOutcome, SeasonCompetitionStatus, SeasonSlotStatus } from './enums';
 import { isSlotStatusSettled } from './slot-status';
+import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
+
+/**
+ * The declared status moves of a Season competition and of a Season phase (#3160), which share the
+ * status: each follows what is below it (`seasonCompetitionStatusOf`, `seasonPhaseStatusOf`) and
+ * moves either way, as a slot reopened after its competition completed takes it back. So every
+ * status moves to every other. `moveSeasonCompetitionStatus` and `moveSeasonPhaseStatus` in the
+ * core-api adapters are the one writers.
+ */
+export const SEASON_COMPETITION_STATUS_MOVES = {
+  [SeasonCompetitionStatus.SCHEDULED]: [SeasonCompetitionStatus.IN_PROGRESS, SeasonCompetitionStatus.COMPLETED],
+  [SeasonCompetitionStatus.IN_PROGRESS]: [SeasonCompetitionStatus.SCHEDULED, SeasonCompetitionStatus.COMPLETED],
+  [SeasonCompetitionStatus.COMPLETED]: [SeasonCompetitionStatus.SCHEDULED, SeasonCompetitionStatus.IN_PROGRESS],
+} as const satisfies StatusMoves<SeasonCompetitionStatus>;
+
+/** A declared move of a Season competition's or phase's status: into `To`, or any declared move. */
+export type SeasonCompetitionStatusMove<To extends SeasonCompetitionStatus = SeasonCompetitionStatus> = To extends SeasonCompetitionStatus
+  ? ([To] extends [AnyStatusMove<typeof SEASON_COMPETITION_STATUS_MOVES>['to']] ? StatusMove<typeof SEASON_COMPETITION_STATUS_MOVES, To> : never)
+  : never;
 
 /**
  * The status a Season competition's real Season slots give it: SCHEDULED while none has started

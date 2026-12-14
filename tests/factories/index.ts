@@ -315,7 +315,6 @@ export function buildContestEntryDto(overrides: Partial<ContestEntryDto> = {}): 
     contestId: 'contest-1',
     squadId: 'squad-1',
     squadName: 'The Squad',
-    entryNumber: 1,
     name: 'Entry 1',
     slots: [],
     picksCount: 0,
@@ -327,7 +326,7 @@ export function buildContestEntryDto(overrides: Partial<ContestEntryDto> = {}): 
 
 /** An entry's DRAFT status on one covered slot. */
 export function buildContestEntrySlotDto(contestSeasonSlotId: string): ContestEntryDto['slots'][number] {
-  return { contestSeasonSlotId, status: ContestEntryStatus.DRAFT, submittedAt: null };
+  return { contestSeasonSlotId, status: ContestEntryStatus.DRAFT };
 }
 
 /** A golf contest's leaderboard with no field and no entries yet. */
@@ -623,7 +622,6 @@ export function buildContestOffering(overrides: Partial<ContestOffering> = {}): 
     endsAt: null,
     opening: ContestOpening.OPEN,
     openingReason: null,
-    defaultScoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
     teams: [],
     ...overrides,
   };
@@ -634,7 +632,6 @@ export function buildSquadDto(overrides: Partial<SquadDto> = {}): SquadDto {
   return {
     id: nextId(),
     leagueId: 'league-1',
-    createdBy: 'user-1',
     name: 'The Squad',
     iconKey: TeamIconKey.CAPTAIN_SMILE_SUNSET,
     isActive: true,

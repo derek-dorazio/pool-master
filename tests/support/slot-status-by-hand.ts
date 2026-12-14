@@ -7,7 +7,7 @@
  * Test code only.
  */
 import type { PrismaClient } from '@prisma/client';
-import { adminSlotStatusMoves, type SeasonSlotStatus } from '@poolmaster/shared/domain';
+import { adminSlotStatusMoves, declaredStatusMove, SEASON_SLOT_STATUS_MOVES, type SeasonSlotStatus } from '@poolmaster/shared/domain';
 import { PrismaSlotStatusRepository } from '../../packages/core-api/src/adapters/prisma-slot-status-repository';
 
 /**
@@ -25,8 +25,9 @@ export async function setSlotStatusByHand(
   const slots = await prisma.sportLeagueSeasonCompetitionSlot.findMany({ where: { id: { in: [...seasonSlotIds] } }, select: { id: true, status: true } });
   for (const slot of slots) {
     if (slot.status === toStatus) continue;
-    if (!adminSlotStatusMoves(slot.status).includes(toStatus)) throw new Error(`A root admin cannot move Season slot ${slot.id} from ${slot.status} to ${toStatus}.`);
-    const moved = await repository.transitionStatus(slot.id, { from: slot.status, to: toStatus, setBy: { userId: actorUserId, at } }, []);
+    const move = adminSlotStatusMoves(slot.status).includes(toStatus) ? declaredStatusMove(SEASON_SLOT_STATUS_MOVES, slot.status, toStatus) : null;
+    if (move === null) throw new Error(`A root admin cannot move Season slot ${slot.id} from ${slot.status} to ${toStatus}.`);
+    const moved = await repository.moveStatus(slot.id, { ...move, setBy: { userId: actorUserId, at } }, []);
     if (!moved) throw new Error(`Season slot ${slot.id} moved while it was set to ${toStatus}.`);
   }
 }

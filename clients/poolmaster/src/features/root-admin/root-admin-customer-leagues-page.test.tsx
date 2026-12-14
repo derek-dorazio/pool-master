@@ -238,6 +238,18 @@ describe('RootAdminCustomerLeaguesPage', () => {
     await waitFor(() => expect(mocks.listCustomerLeagues).toHaveBeenCalledTimes(2));
   });
 
+  it('says one league, not one leagues, when a single running preview moved', async () => {
+    mocks.listCustomerLeagues.mockResolvedValue({ data: { leagues: LEAGUES } });
+    mocks.extendRunningPlanRenewals.mockResolvedValue({ data: { extendedCount: 1, renewsAt: '2027-10-24T12:00:00.000Z' } });
+    renderPage();
+    await screen.findByTestId('root-admin-customer-league-league-1');
+
+    fireEvent.click(screen.getByTestId('root-admin-customers-extend-previews-open'));
+    fireEvent.click(await screen.findByTestId('root-admin-customers-extend-previews-submit'));
+
+    expect(await screen.findByText(/^1 league now have a Premium preview ending on/)).toBeInTheDocument();
+  });
+
   it('keeps the extend dialog open with the reason when extending is refused, and Cancel closes it unsent', async () => {
     mocks.listCustomerLeagues.mockResolvedValue({ data: { leagues: LEAGUES } });
     mocks.extendRunningPlanRenewals.mockResolvedValue({ error: { error: { code: 'ROOT_ADMIN_ACCESS_REQUIRED', message: 'Root admin access required' } } });

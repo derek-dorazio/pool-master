@@ -73,7 +73,7 @@ import type { SlotResettleService } from './slot-resettle-service';
 import { toSeasonSlotGamesDto } from '../../mappers/season-slot-games.mapper';
 import type { SeasonSlotGamesService } from './season-slot-games-service';
 import type { SeasonSlotWindowService } from './season-slot-window-service';
-import { eventFieldCache } from './event-field-cache';
+import type { EventFieldCache } from './event-field-cache';
 import type { SportLeaguePageService } from '../sport-catalog/sport-league-page';
 import type { SportEventOverviewResponse, SportEventPlayerFieldListResponse, SportEventPlayerFieldQuery } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { mapSportEventOverviewToDto, mapSportEventPlayerFieldRowToDto, toSeasonSlotWindowResponse } from '../../mappers/sport-catalog.mapper';
@@ -127,6 +127,8 @@ export interface EventHandlerDeps {
   slotResettles: Pick<SlotResettleService, 'preview' | 'resettle'>;
   /** The moment an answer's readiness and sync kinds are read as of (#3082). */
   now: Clock;
+  /** The app's one event field cache (#1163): a slot write forgets its event's field. */
+  fieldCache: EventFieldCache;
 }
 
 /**
@@ -134,7 +136,7 @@ export interface EventHandlerDeps {
  * contract code and status and reaches the caller through the global error handler; only
  * the provider-sync errors, which carry neither, are mapped here.
  */
-export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, slotWindows, slotResettles, now }: EventHandlerDeps) {
+export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, slotWindows, slotResettles, now, fieldCache }: EventHandlerDeps) {
   const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, periodEntries, kickoffEntries, bracket, contests } = services;
 
   /** The event a read names: a draft is a 404 to anyone but a root admin (#431). */
@@ -485,7 +487,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
           teamsSetAt === undefined ? undefined : new Date(teamsSetAt),
         );
       // The route names no event, so the field this container last read of the slot's event is forgotten here (#1163).
-      if (slot.sportEventId !== null) eventFieldCache.forget(slot.sportEventId);
+      if (slot.sportEventId !== null) fieldCache.forget(slot.sportEventId);
       return { slot: toSeasonSlotBracketSeatsDto(slot) };
     },
 
@@ -495,7 +497,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     ): Promise<SeasonSlotBracketSeatsResponse> => {
       const slot = await services.seats.setPlayInLinks(request.params.seasonSlotId, request.body.links, rootAdminUserId(request));
       // A link changes which seats hold release and the First Four's seeds, so the event's field is read afresh (#1163).
-      if (slot.sportEventId !== null) eventFieldCache.forget(slot.sportEventId);
+      if (slot.sportEventId !== null) fieldCache.forget(slot.sportEventId);
       return { slot: toSeasonSlotBracketSeatsDto(slot) };
     },
 
@@ -512,7 +514,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     loadSeasonSlotProviderSeeds: async (request: FastifyRequest<{ Params: { seasonSlotId: string } }>): Promise<SeasonSlotBracketSeatsResponse> => {
       const slot = await services.seats.loadProviderSeeds(request.params.seasonSlotId, rootAdminUserId(request));
       // The route names no event, so the field this container last read of the slot's event is forgotten here (#1163).
-      if (slot.sportEventId !== null) eventFieldCache.forget(slot.sportEventId);
+      if (slot.sportEventId !== null) fieldCache.forget(slot.sportEventId);
       return { slot: toSeasonSlotBracketSeatsDto(slot) };
     },
 

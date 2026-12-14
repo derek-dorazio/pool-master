@@ -128,7 +128,7 @@ export function useMutationActionWorkflow<TData, TVariables = void>({
 
         return result;
       } catch (caughtError) {
-        // Actions throw real Errors (SDK failures go through throwApiError);
+        // Actions throw real Errors (the SDK throws its refusals as ApiError);
         // anything else thrown is still a failure, so it is wrapped rather
         // than dropped, keeping `isError` true.
         const failure = caughtError instanceof Error ? caughtError : new Error(String(caughtError));

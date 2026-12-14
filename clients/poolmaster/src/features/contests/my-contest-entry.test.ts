@@ -12,15 +12,8 @@ const open = buildContest({
   canEnter: true,
 });
 
-const SUBMITTED_AT = '2026-04-09T12:00:00.000Z';
-
-/** When a slot in `status` was submitted: a submitted slot has its time, a draft none. */
-function submittedAtFor(status: ContestEntryStatus): string | null {
-  return status === ContestEntryStatus.SUBMITTED ? SUBMITTED_AT : null;
-}
-
 function entry(id: string, status: ContestEntryStatus) {
-  return buildContestEntry({ id, name: id, slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status, submittedAt: submittedAtFor(status) }] });
+  return buildContestEntry({ id, name: id, slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status }] });
 }
 
 function nextStep(overrides: Partial<Parameters<typeof describeContestNextStep>[0]> = {}) {
@@ -98,8 +91,8 @@ describe('describeContestNextStep', () => {
       openPickSlotId: entrySlotIdOf('week-2'),
     };
     const onWeek2 = (id: string, status: ContestEntryStatus) => buildContestEntry({ id, name: id, slots: [
-      { contestSeasonSlotId: entrySlotIdOf('week-1'), status: ContestEntryStatus.SUBMITTED, submittedAt: SUBMITTED_AT },
-      { contestSeasonSlotId: entrySlotIdOf('week-2'), status, submittedAt: submittedAtFor(status) },
+      { contestSeasonSlotId: entrySlotIdOf('week-1'), status: ContestEntryStatus.SUBMITTED },
+      { contestSeasonSlotId: entrySlotIdOf('week-2'), status },
     ] });
 
     it('offers Make week 2 picks beside the standing once week 1 has kicked off and week 2 takes picks, for an entry with none on week 2', () => {

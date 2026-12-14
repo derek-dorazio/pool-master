@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { listLeaguePlans, type LeaguePlanListResponse } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 
 /**
@@ -14,10 +13,6 @@ export function useLeaguePlansQuery({ enabled = true }: { enabled?: boolean } = 
     queryKey: QueryKeys.plans.list,
     queryFn: async (): Promise<LeaguePlanListResponse> => {
       const response = await listLeaguePlans();
-
-      if (!response.data?.plans) {
-        throwApiError(response.error, 'Plan list response is missing data.');
-      }
 
       return response.data;
     },

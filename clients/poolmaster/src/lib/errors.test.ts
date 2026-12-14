@@ -1,17 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { displayString } from '@poolmaster/shared/display-strings';
-import { ApiError, errorCodeMessage, errorIssuePaths, extractErrorMessage, hasErrorCode, isErrorEnvelope, throwApiError } from './errors';
-
-function caught(run: () => never): Error {
-  try {
-    run();
-  } catch (err) {
-    if (err instanceof Error) {
-      return err;
-    }
-    throw new Error(`expected an Error to be thrown, got ${String(err)}`, { cause: err });
-  }
-}
+import { ApiError, ApiUnexpectedAnswerError, errorCodeMessage, errorIssuePaths, extractErrorMessage, hasErrorCode, isErrorEnvelope } from './errors';
 
 describe('isErrorEnvelope', () => {
   it('accepts the backend envelope with code, message and optional details', () => {
@@ -37,14 +26,10 @@ describe('ApiError', () => {
     expect(err.details).toEqual({ field: 'name' });
   });
 
-  it('leaves code unset and uses the throw site fallback as its message when the payload is not an envelope', () => {
-    const err = new ApiError({ code: 'INTERNAL' }, 'League detail response is missing data.');
-    expect(err.message).toBe('League detail response is missing data.');
+  it('leaves code unset and uses the generic message when the payload is not an envelope', () => {
+    const err = new ApiError({ code: 'INTERNAL' });
+    expect(err.message).toBe('Something went wrong. Please try again.');
     expect(err.code).toBeUndefined();
-  });
-
-  it('uses the generic default message when neither an envelope nor a fallback is given', () => {
-    expect(new ApiError(undefined).message).toBe('Something went wrong. Please try again.');
   });
 });
 
@@ -88,8 +73,8 @@ describe('extractErrorMessage', () => {
     expect(extractErrorMessage(err)).toBe('Something went wrong. Please try again.');
   });
 
-  it('returns the caller fallback, not the throw site diagnostic, for an ApiError built from a non-envelope payload', () => {
-    const err = new ApiError({ code: 'INTERNAL' }, 'Clone year response is missing data.');
+  it('returns the caller fallback for an ApiError built from a non-envelope payload', () => {
+    const err = new ApiError({ code: 'INTERNAL' });
     expect(extractErrorMessage(err, { fallback: 'We could not clone this year.' })).toBe('We could not clone this year.');
   });
 
@@ -132,23 +117,11 @@ describe('hasErrorCode', () => {
   });
 });
 
-describe('throwApiError', () => {
-  it('throws an ApiError carrying the backend code and message for an error envelope', () => {
-    const err = caught(() => throwApiError({ error: { code: 'CONTEST_FULL', message: 'boom' } }));
-    expect(err).toBeInstanceOf(ApiError);
-    expect(err.message).toBe('boom');
-    expect(extractErrorMessage(err)).toBe('This contest is full.');
-  });
-
-  it('re-throws an already-real Error unchanged instead of double-wrapping it', () => {
-    const original = new TypeError('Failed to fetch');
-    expect(caught(() => throwApiError(original))).toBe(original);
-  });
-
-  it('throws a plain Error with the fallback message when there is no payload', () => {
-    const err = caught(() => throwApiError(null, 'Contest list response is missing data.'));
-    expect(err).not.toBeInstanceOf(ApiError);
-    expect(extractErrorMessage(err)).toBe('Contest list response is missing data.');
+describe('ApiUnexpectedAnswerError', () => {
+  it('shows the unexpected-answer display string and keeps the status', () => {
+    const err = new ApiUnexpectedAnswerError(200);
+    expect(err.status).toBe(200);
+    expect(extractErrorMessage(err)).toBe(displayString('page.shared.answerUnexpected'));
   });
 });
 

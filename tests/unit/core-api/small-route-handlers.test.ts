@@ -313,7 +313,6 @@ describe('selection handlers', () => {
     entries: [],
     picks: [],
     selectionGroups: [],
-    availableSportEventParticipantIds: [],
     myEntryId: null,
     selectedEntryId: null,
     askedEntryHidden: false,
@@ -424,6 +423,6 @@ describe('selection handlers', () => {
     expect(predictions.getGamePicks).toHaveBeenCalledWith(actor);
     expect(predictions.saveGamePicks).toHaveBeenCalledWith({ ...actor, picks: [], tiebreakerValue: 41 });
     expect(predictions.submitGamePicks).toHaveBeenCalledWith({ ...entryEvent, actorUserId: undefined });
-    expect(submitted.body).toMatchObject({ submittedAt: null, games: [] });
+    expect(submitted.body).toMatchObject({ games: [] });
   });
 });

@@ -11,11 +11,13 @@ import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import '@poolmaster/shared/dto/participants.dto';
 import type { ParticipantService } from './service';
 import { createParticipantHandlers } from './handler';
-import { eventFieldCache } from '../events/event-field-cache';
+import type { EventFieldCache } from '../events/event-field-cache';
 import { AccessRole } from '../../plugins/route-access';
 
 export interface ParticipantsModuleOptions {
   participantService: ParticipantService;
+  /** The app's one event field cache (#1163): a write here forgets what it changed. */
+  eventFieldCache: EventFieldCache;
 }
 
 export function participantsModule(fastify: FastifyInstance, opts: ParticipantsModuleOptions): void {
@@ -26,7 +28,7 @@ export function participantsModule(fastify: FastifyInstance, opts: ParticipantsM
   // A write here changes what every event's field shows of a participant (#1163): its name
   // or status. Rare enough to forget every event field this container read.
   fastify.addHook('onSend', async (request, _reply, payload) => {
-    if (request.method !== 'GET' && request.method !== 'HEAD') eventFieldCache.clear();
+    if (request.method !== 'GET' && request.method !== 'HEAD') opts.eventFieldCache.clear();
     return payload;
   });
 

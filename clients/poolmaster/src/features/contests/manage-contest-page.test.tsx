@@ -183,7 +183,7 @@ describe('Commissioner tools › Contests › one contest', () => {
   it('previews a contest not yet open as an entry in a dialog from its saved rules, staying on the page, and Close returns to it', async () => {
     primeMocks();
     previewRosterPicksMock.mockResolvedValue(apiSuccess({
-      sportEventId: 'event-1', contestType: 'TIERED', rosterSize: 6, selectionGroups: [], availableParticipantIds: [], pickCount: 0, isComplete: false, lineupSummary: null,
+      sportEventId: 'event-1', contestType: 'TIERED', rosterSize: 6, selectionGroups: [], pickCount: 0, isComplete: false, lineupSummary: null,
     }));
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
@@ -800,7 +800,7 @@ describe('Commissioner tools › Contests › one contest › what it covers', (
         templateOffering({ startingSlotId: 'slot-week-9', label: 'Week 9', startsAt: null }),
         // Another contest type's offering, one not open yet, and one of another Season are never offered.
         templateOffering({ templateId: 'template-2', startingSlotId: 'slot-other-template', label: 'Other type' }),
-        templateOffering({ startingSlotId: 'slot-not-yet', label: 'Not yet', opening: 'NOT_YET', openingReason: 'EVENT_NOT_RELEASED' }),
+        templateOffering({ startingSlotId: 'slot-not-yet', label: 'Not yet', opening: 'NOT_YET' }),
         templateOffering({ sportLeagueSeasonId: 'season-2100', startingSlotId: 'slot-next-season', label: 'Next season' }),
       ],
       events: [],
@@ -988,7 +988,7 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
       }),
     });
     previewRosterPicksMock.mockResolvedValue(apiSuccess({
-      sportEventId: 'event-1', contestType: 'TIERED', rosterSize: 6, selectionGroups: [], availableParticipantIds: [], pickCount: 0, isComplete: false, lineupSummary: null,
+      sportEventId: 'event-1', contestType: 'TIERED', rosterSize: 6, selectionGroups: [], pickCount: 0, isComplete: false, lineupSummary: null,
     }));
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1/edit');

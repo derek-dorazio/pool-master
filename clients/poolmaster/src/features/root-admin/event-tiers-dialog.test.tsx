@@ -115,6 +115,15 @@ describe('the event tiers dialog', () => {
     })));
   });
 
+  it('closes unsaved on Escape', async () => {
+    const { onClose } = renderDialog();
+
+    await userEvent.keyboard('{Escape}');
+
+    expect(onClose).toHaveBeenCalled();
+    expect(replaceEventSlotTiersMock).not.toHaveBeenCalled();
+  });
+
   it('shows the refusal and stays open when the save is rejected', async () => {
     const { onClose } = renderDialog();
     replaceEventSlotTiersMock.mockResolvedValue({ error: { error: { code: 'SPORT_EVENT_TIERS_LOCKED', message: 'Tiers are locked.' } } });

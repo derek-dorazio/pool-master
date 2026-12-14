@@ -249,7 +249,7 @@ export function describePlayoffPools(contestType: PlayoffPoolType): void {
         });
         expect([contest.error, contest.response?.status]).toEqual([undefined, 201]);
         const contestId = expectDefined(contest.data).contest.id;
-        expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+        expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
         const perfect = { client: commissioner.client, entryId: expectDefined((await enterContest({ client: commissioner.client, path: { contestId } })).data).entry.id };
         const rival = { client: other.client, entryId: expectDefined((await enterContest({ client: other.client, path: { contestId } })).data).entry.id };
         const path = (entryId: string) => ({ contestId, entryId, contestSeasonSlotId: entrySlotIdOf(expectDefined(contest.data).contest, eventId) });
@@ -288,7 +288,7 @@ export function describePlayoffPools(contestType: PlayoffPoolType): void {
             const filled = await view(entrant);
             // Every game is picked; a team on a bye is in no first-round game, so it is never picked there.
             expect([filled.gameCount, filled.pickedCount]).toEqual([played.gameCountIn(coveredRounds), played.gameCountIn(coveredRounds)]);
-            expect((await submitGamePicks({ client: entrant.client, path: path(entrant.entryId) })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
+            expect((await submitGamePicks({ client: entrant.client, path: path(entrant.entryId) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
             return filled;
           };
           await fill(perfect, (roundNumber, options) => expectDefined(options.find((option) => optionWon(roundNumber, option)), `round ${roundNumber}'s winner`), played.finalTotal ?? 0);
@@ -331,7 +331,7 @@ export function describePlayoffPools(contestType: PlayoffPoolType): void {
           const weekPath = roundPath(entrant.entryId, game.slot.seasonSlotId);
           const saved = await saveGamePicks({ throwOnError: false, client: entrant.client, path: weekPath, body: { picks: [{ sportEventRoundMatchId: game.id, sportEventParticipantId: team }] } });
           expect(saved.error).toBeUndefined();
-          expect((await submitGamePicks({ client: entrant.client, path: weekPath })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
+          expect((await submitGamePicks({ client: entrant.client, path: weekPath })).data.status).toBe(ContestEntryStatus.SUBMITTED);
           used.add(team);
         };
         /** A round's winner not used yet, one that goes out in the next round, or the champion in the final. */
@@ -346,7 +346,7 @@ export function describePlayoffPools(contestType: PlayoffPoolType): void {
         for (let roundNumber = 2; roundNumber <= firstRound; roundNumber += 1) await placeSeedRound(a, eventId, seed, roundNumber);
         await survivorPick(perfect, firstRound, perfectChoice(firstRound));
         await survivorPick(rival, firstRound, (teams) => expectDefined(teams.find((team) => expectDefined(played.losers.get(firstRound)).has(nameOfRow(team))), 'a first-week loser'));
-        expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
+        expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
         for (let roundNumber = 1; roundNumber <= played.rounds; roundNumber += 1) {
           if (roundNumber > firstRound) {
             await placeSeedRound(a, eventId, seed, roundNumber);
@@ -354,7 +354,7 @@ export function describePlayoffPools(contestType: PlayoffPoolType): void {
           }
           await enterSeedRound(a, eventId, seed, roundNumber);
         }
-        expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
+        expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
 
         const board = expectMatchesSchema(SurvivorLeaderboardResponseSchema, (await getSurvivorLeaderboard({ client: other.client, path: { contestId } })).data);
         const weeksPlayed = played.rounds - firstRound + 1;
@@ -442,7 +442,7 @@ export function describeWeekPools(): void {
       });
       expect([contest.error, contest.response?.status]).toEqual([undefined, 201]);
       const contestId = expectDefined(contest.data).contest.id;
-      expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+      expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
 
       const pickWeek = async (client: RegisteredUserContext['client'], choose: (game: GamePicksResponse['games'][number]) => string, tiebreakerValue: number) => {
         const entryId = expectDefined((await enterContest({ client, path: { contestId } })).data).entry.id;
@@ -451,7 +451,7 @@ export function describeWeekPools(): void {
         expect(games).toHaveLength(matches.length);
         const picks = games.map((game) => ({ sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: choose(game), confidence: null }));
         expect((await saveGamePicks({ throwOnError: false, client, path, body: { picks, tiebreakerValue } })).error).toBeUndefined();
-        expect((await submitGamePicks({ client, path })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
+        expect((await submitGamePicks({ client, path })).data.status).toBe(ContestEntryStatus.SUBMITTED);
         return entryId;
       };
       const winnerRow = (game: GamePicksResponse['games'][number]) => expectDefined(
@@ -500,7 +500,7 @@ export function describeWeekPools(): void {
         });
         expect([contest.error, contest.response?.status]).toEqual([undefined, 201]);
         const contestId = expectDefined(contest.data).contest.id;
-        expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+        expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
 
         type Game = GamePicksResponse['games'][number];
         const pickWeek = async (client: RegisteredUserContext['client'], choose: (game: Game) => { sportEventParticipantId: string }) => {
@@ -510,7 +510,7 @@ export function describeWeekPools(): void {
           expect(games).toHaveLength(matches.length);
           const picks = games.map((game) => ({ sportEventRoundMatchId: game.sportEventRoundMatchId, ...choose(game), confidence: null }));
           expect((await saveGamePicks({ throwOnError: false, client, path, body: { picks, tiebreakerValue: 0 } })).error).toBeUndefined();
-          expect((await submitGamePicks({ client, path })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
+          expect((await submitGamePicks({ client, path })).data.status).toBe(ContestEntryStatus.SUBMITTED);
           return entryId;
         };
         const realResult = (game: Game) => {
@@ -555,7 +555,7 @@ export function describeWeekPools(): void {
       });
       expect([contest.error, contest.response?.status]).toEqual([undefined, 201]);
       const contestId = expectDefined(contest.data).contest.id;
-      expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+      expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
 
       const games = await bracketOf(eventId);
       const won = expectDefined(games.find((game) => winnerName(game.matchNumber) !== null), 'a game with a winner');
@@ -566,7 +566,7 @@ export function describeWeekPools(): void {
         const entryId = expectDefined((await enterContest({ client, path: { contestId } })).data).entry.id;
         const path = { contestId, entryId, contestSeasonSlotId: entrySlotIdOf(expectDefined(contest.data).contest, eventId) };
         expect((await saveGamePicks({ throwOnError: false, client, path, body: { picks: [{ sportEventRoundMatchId: gameId, sportEventParticipantId: team }] } })).error).toBeUndefined();
-        expect((await submitGamePicks({ client, path })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
+        expect((await submitGamePicks({ client, path })).data.status).toBe(ContestEntryStatus.SUBMITTED);
         return entryId;
       };
       const survivor = await pick(commissioner.client, won.id, winner);
@@ -588,12 +588,12 @@ export function describeWeekPools(): void {
 /** Starts the event, enters each round's real results (placing a reseeded round first), and completes it. */
 async function playOut(eventId: string, seed: ReturnType<typeof playedSeedEvent>, rounds: number): Promise<void> {
   const a = admin.client;
-  expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
+  expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
   for (let roundNumber = 1; roundNumber <= rounds; roundNumber += 1) {
     await placeSeedRound(a, eventId, seed, roundNumber);
     await enterSeedRound(a, eventId, seed, roundNumber);
   }
-  expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
+  expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
 }
 
 /** The contest is COMPLETED with each entry's settled total, best first. */

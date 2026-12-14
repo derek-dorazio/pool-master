@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { PasswordResetRequestSchema } from "@poolmaster/shared/dto";
 import { requestPasswordReset } from "@/lib/api";
-import { extractErrorMessage, throwApiError } from "@/lib/errors";
+import { extractErrorMessage } from "@/lib/errors";
 import { getLogger } from "@/lib/logger";
 import { useInvalidatingMutation } from "@/lib/mutation-hooks";
 import { requestMaxLength } from "@/features/shared/ui/request-bounds";
@@ -33,9 +33,6 @@ export function ForgotPasswordPage() {
   const requestMutation = useInvalidatingMutation({
     mutationFn: async (values: ForgotPasswordFormValues) => {
       const response = await requestPasswordReset({ body: { identifier: values.identifier } });
-      if (!response.data) {
-        throwApiError(response.error, "Password reset request response is missing data.");
-      }
       return response.data;
     },
     onError: (error) => {

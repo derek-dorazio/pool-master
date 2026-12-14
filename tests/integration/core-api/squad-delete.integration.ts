@@ -7,7 +7,6 @@
  * order satisfies every foreign key, so this suite drives the route end to end and reads
  * what is left.
  */
-import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import { randomUUID } from 'node:crypto';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import { ParticipantType } from '@poolmaster/shared/domain';
@@ -27,8 +26,7 @@ import {
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
-  withoutJsonBodyHeaders,
-} from '../helpers';
+  withoutJsonBodyHeaders, leagueMembershipCache } from '../helpers';
 import { freshEventEdition } from '../../support/event-edition';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';

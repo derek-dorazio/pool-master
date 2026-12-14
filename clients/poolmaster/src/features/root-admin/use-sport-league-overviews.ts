@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import { listSportLeagueOverviews } from '@/lib/api';
 import type { SportLeagueOverviewDto } from '@/lib/api';
 import { sportLeagueQueryOptions } from '@/features/contests/use-bracket-round-label';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 
 /**
@@ -15,9 +14,6 @@ export function useSportLeagueOverviewsQuery() {
     queryKey: QueryKeys.rootAdmin.manageSport.overviews,
     queryFn: async (): Promise<SportLeagueOverviewDto[]> => {
       const response = await listSportLeagueOverviews();
-      if (!response.data?.sportLeagues) {
-        throwApiError(response.error, 'Sport league overview response is missing data.');
-      }
       return response.data.sportLeagues;
     },
     retry: false,

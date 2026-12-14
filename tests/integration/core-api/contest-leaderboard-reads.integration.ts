@@ -17,7 +17,9 @@ import {
   teardownIntegrationTests,
   withBackgroundJobsFailing,
   integrationSettlementWiring,
-  integrationSyncFindings, integrationAdapters, integrationTiers } from '../helpers';
+  integrationSyncFindings, integrationAdapters, integrationTiers,
+  integrationEventFieldCache,
+} from '../helpers';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { recordStatements, statementParams, statementsOn, statementTarget, StatementVerb, type RecordedStatement } from '../statement-log';
 import { freshEventEdition } from '../../support/event-edition';
@@ -232,7 +234,7 @@ function pickReadsOf(statements: readonly RecordedStatement[], sportEventIds: re
 const majorIds = (season: Awaited<ReturnType<typeof fourMajors>>) => season.majors.map((major) => major.event.id);
 
 function serviceOn(prisma: PrismaClient) {
-  return createContestService(integrationAdapters(prisma), getApp().log, { planEntitlements: integrationPlanEntitlements(prisma), tiers: integrationTiers() });
+  return createContestService(integrationAdapters(prisma), getApp().log, { fieldCache: integrationEventFieldCache, planEntitlements: integrationPlanEntitlements(prisma), tiers: integrationTiers() });
 }
 
 describe('ContestService.getLeaderboard reads (#1162)', () => {
@@ -765,8 +767,8 @@ describe('Contest leaderboard snapshots (#1435)', () => {
       expect((await poll(contest.id, viewerHeaders)).statusCode).toBe(200);
       const [row] = await snapshotRows(contest.id);
       const stored = expectDefined(row).board as { board: { entries: Record<string, unknown>[] } };
-      // As a board written before a deploy that added `totalScore` to each entry would be stored.
-      const withoutField = { ...stored, board: { ...stored.board, entries: stored.board.entries.map(({ totalScore: _dropped, ...entry }) => entry) } };
+      // As a board written before a deploy that added `totalScoreText` to each entry would be stored.
+      const withoutField = { ...stored, board: { ...stored.board, entries: stored.board.entries.map(({ totalScoreText: _dropped, ...entry }) => entry) } };
       // poolmaster-allow-computed-write: stands in for a board an earlier deploy stored
       const storeOldBoard = (boardFormat: number) => getPrisma().contestLeaderboardSnapshot.updateMany({ where: { contestId: contest.id }, data: { boardFormat, board: withoutField as Prisma.InputJsonValue } });
 
@@ -779,7 +781,7 @@ describe('Contest leaderboard snapshots (#1435)', () => {
       const read = await poll(contest.id, viewerHeaders);
 
       expect(read.statusCode).toBe(200);
-      expect(read.json<{ entries: { totalScore: number }[] }>().entries.map((entry) => entry.totalScore)).toEqual([-8]);
+      expect(read.json<{ entries: { totalScoreText: string }[] }>().entries.map((entry) => entry.totalScoreText)).toEqual(['-8']);
       expect(await snapshotRows(contest.id)).toMatchObject([{ boardFormat: LEADERBOARD_BOARD_FORMAT }]);
     });
 

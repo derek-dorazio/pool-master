@@ -28,7 +28,6 @@ export function offerFixture(templateKey: string, overrides: Partial<EventPageOf
     sortOrder: 1,
     isPrimary: false,
     state: 'OPEN',
-    waitingFor: null,
     nextSlot: { seasonSlotId: `season-slot-${templateKey}`, sportEventId: `event-${templateKey}`, name: 'NFL Playoffs', weekName: null, championshipYear: 2027, startDate: '2027-01-09T18:00:00.000Z', endDate: null, hasStarted: false },
     closesAt: '2027-01-09T18:00:00.000Z',
     scoringProfile: null,
@@ -51,7 +50,6 @@ export function championshipWeekendFixture(overrides: Partial<EventPageDto> = {}
     redirectTo: null,
     sportLeagueId: 'nfl',
     sportLeagueName: 'NFL',
-    sportLeagueCompetitionSlotId: 'slot-conference',
     offers: [
       offerFixture('nfl-bracket-doubling', {
         isPrimary: true,

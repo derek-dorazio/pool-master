@@ -3,9 +3,25 @@ import type { ClientOptions } from '@poolmaster/shared/generated/hey-api';
 import { client } from '@poolmaster/shared/generated/hey-api/client.gen';
 import { poolMasterConfig } from './config';
 import { readCookie } from './cookies';
-import { isErrorEnvelope } from './errors';
+import { refreshToken } from '@poolmaster/shared/generated/hey-api/sdk.gen';
+import type { ResolvedRequestOptions } from '@poolmaster/shared/generated/hey-api/client';
+import { ApiError, ApiUnexpectedAnswerError, isErrorEnvelope } from './errors';
 import { getOrCreateClientTraceId } from './logger';
 import { createCorrelationId } from './logger/client-trace-id';
+
+declare module '@poolmaster/shared/generated/hey-api/core/types.gen' {
+  interface ClientMeta {
+    /** A login, logout, register or refresh call: its 401 is its answer, never a cue to refresh. */
+    authLifecycle?: true;
+  }
+  /** The SDK passes each call's `meta` through to the interceptors, which read it here. */
+  interface Config {
+    meta?: ClientMeta;
+  }
+}
+
+/** The `meta` an auth-lifecycle SDK call passes. */
+export const AUTH_LIFECYCLE = { authLifecycle: true } as const;
 
 const AUTH_REFRESHABLE_ERROR_CODES = new Set([
   'AUTH_SESSION_REQUIRED',
@@ -28,14 +44,6 @@ export function resolveBaseUrl() {
 
 function isStateChangingMethod(method: string) {
   return ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method.toUpperCase());
-}
-
-function isAuthLifecycleRequest(request: Request) {
-  const pathname = new URL(request.url).pathname;
-  return pathname === '/api/v1/auth/login'
-    || pathname === '/api/v1/auth/logout'
-    || pathname === '/api/v1/auth/refresh'
-    || pathname === '/api/v1/auth/register';
 }
 
 async function readErrorCode(response: Response): Promise<string | null> {
@@ -72,8 +80,8 @@ function withRetryHeaders(request: Request) {
  */
 let refreshInFlight: Promise<boolean> | null = null;
 
-function refreshAccessSessionOnce(request: Request, fetchImpl: typeof fetch): Promise<boolean> {
-  refreshInFlight ??= refreshAccessSession(request, fetchImpl)
+function refreshAccessSessionOnce(): Promise<boolean> {
+  refreshInFlight ??= refreshAccessSession()
     .catch(() => false)
     .finally(() => {
       refreshInFlight = null;
@@ -81,29 +89,24 @@ function refreshAccessSessionOnce(request: Request, fetchImpl: typeof fetch): Pr
   return refreshInFlight;
 }
 
-async function refreshAccessSession(request: Request, fetchImpl: typeof fetch) {
-  const refreshUrl = new URL('/api/v1/auth/refresh', request.url);
-  const headers = new Headers({
-    'X-Client-Trace-Id': getOrCreateClientTraceId(),
-    'X-Client-Request-Id': createCorrelationId(),
-  });
-
-  const response = await fetchImpl(refreshUrl, {
-    credentials: 'include',
-    headers,
-    method: 'POST',
-  });
-
-  return response.ok;
+/** The SDK's own refresh, marked as an auth-lifecycle call so a refused refresh is not itself refreshed. */
+async function refreshAccessSession(): Promise<boolean> {
+  const result = await refreshToken({ meta: AUTH_LIFECYCLE, throwOnError: false });
+  return result.error === undefined;
 }
 
-async function poolmasterFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  const request = input instanceof Request ? input : new Request(input, init);
-  const retryRequest = request.clone();
-  const fetchImpl = globalThis.fetch.bind(globalThis);
-  const response = await fetchImpl(request);
+/**
+ * Each request as it left the request interceptors, before `fetch` read its body: what a retry
+ * after a refresh sends again.
+ */
+const retryCopies = new WeakMap<Request, Request>();
 
-  if (isAuthLifecycleRequest(request)) {
+/**
+ * A request whose session expired gets one refresh and one retry. The login, logout, register and
+ * refresh calls themselves say so through `meta` (`AUTH_LIFECYCLE`), and their 401 is the answer.
+ */
+async function refreshExpiredSession(response: Response, request: Request, options: ResolvedRequestOptions): Promise<Response> {
+  if (options.meta?.authLifecycle === true) {
     return response;
   }
 
@@ -112,19 +115,44 @@ async function poolmasterFetch(input: RequestInfo | URL, init?: RequestInit): Pr
     return response;
   }
 
-  const refreshed = await refreshAccessSessionOnce(request, fetchImpl);
-  if (!refreshed) {
+  const retryCopy = retryCopies.get(request);
+  if (!retryCopy || !(await refreshAccessSessionOnce())) {
     return response;
   }
 
-  return fetchImpl(withRetryHeaders(retryRequest));
+  return globalThis.fetch(withRetryHeaders(retryCopy));
+}
+
+/**
+ * Every answer that should carry a body does (204 is the only bodiless answer the API declares),
+ * so a 2xx with an empty body is one coded error here rather than a guard at every call. A body
+ * with no Content-Length (a compressed answer) is read once from a copy to tell.
+ */
+async function refuseMissingBody(response: Response): Promise<Response> {
+  if (!response.ok || response.status === 204) {
+    return response;
+  }
+  const length = response.headers.get('Content-Length');
+  const empty = length === null ? (await response.clone().text()) === '' : length === '0';
+  if (empty) {
+    throw new ApiUnexpectedAnswerError(response.status);
+  }
+  return response;
+}
+
+/**
+ * Every refusal leaves the SDK as an `ApiError` carrying the envelope's code, so screens read
+ * `extractErrorMessage` and `hasErrorCode`, and no call site wraps or re-throws. A network
+ * failure, or the missing-body error above, is already an `Error` and passes through.
+ */
+function toCodedError(error: unknown): Error {
+  return error instanceof Error ? error : new ApiError(error);
 }
 
 client.setConfig(
   createConfig<ClientOptions>({
     baseUrl: resolveBaseUrl(),
     credentials: 'include',
-    fetch: poolmasterFetch,
   }),
 );
 
@@ -132,11 +160,10 @@ client.setConfig(
 // tab-scoped trace ID and a per-call request ID, picked up backend-side by
 // buildRequestLogBindings (packages/core-api/src/core/logger.ts).
 //
-// Set at four sites, not just here: this interceptor; withRetryHeaders
-// (new request ID, inherited trace ID); refreshAccessSession, which
-// bypasses this interceptor and sets both itself; and
-// lib/logger/network-sink.ts for log uploads. Changing the header names or
-// ID scheme means changing all four.
+// Set at three sites: this interceptor (the session refresh is an SDK call, so
+// it goes through here too); withRetryHeaders (new request ID, inherited trace
+// ID); and lib/logger/network-sink.ts for log uploads. Changing the header
+// names or ID scheme means changing all three.
 //
 // Feature code never needs to know these exist.
 client.interceptors.request.use((request: Request) => {
@@ -145,7 +172,7 @@ client.interceptors.request.use((request: Request) => {
 
   if (
     typeof document !== 'undefined'
-    && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method.toUpperCase())
+    && isStateChangingMethod(request.method)
   ) {
     const csrfToken = readCookie('poolmaster_csrf');
     if (csrfToken) {
@@ -154,5 +181,12 @@ client.interceptors.request.use((request: Request) => {
   }
   return request;
 });
+client.interceptors.request.use((request: Request) => {
+  retryCopies.set(request, request.clone());
+  return request;
+});
+client.interceptors.response.use(refreshExpiredSession);
+client.interceptors.response.use(refuseMissingBody);
+client.interceptors.error.use(toCodedError);
 
 export * from '@poolmaster/shared/generated/hey-api/index';

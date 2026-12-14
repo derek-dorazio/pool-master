@@ -26,7 +26,7 @@ import {
 import { useTeamOwnerInvitationPreviewQuery } from './use-team-owner-invitation-preview-query';
 import { QueryKeys } from '@/lib/query-keys';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { ApiError, extractErrorMessage, hasErrorCode, throwApiError } from '@/lib/errors';
+import { ApiError, extractErrorMessage, hasErrorCode } from '@/lib/errors';
 
 export function JoinTeamOwnerPage() {
   // Memoised: `child()` returns a new logger on every call, and the effects below depend on it,
@@ -91,10 +91,6 @@ export function JoinTeamOwnerPage() {
   const acceptMutation = useInvalidatingMutation({
     mutationFn: async () => {
       const response = await acceptTeamOwnerInvitation({ body: { inviteCode } });
-      if (!response.data?.invitation) {
-        throwApiError(response.error, 'Invitation acceptance response is missing data.');
-      }
-
       return response.data.invitation;
     },
     onMutate: () => {
@@ -139,7 +135,7 @@ export function JoinTeamOwnerPage() {
         err: error,
       };
 
-      // ApiError wraps every SDK rejection (see throwApiError) so it is
+      // ApiError wraps every SDK rejection (the client's error interceptor, lib/api.ts) so it is
       // always `instanceof Error`; check for it explicitly rather than
       // `error instanceof Error` to keep distinguishing an expected API
       // rejection from a genuine unexpected exception.

@@ -74,7 +74,7 @@ export const WEEK_SLOT_ID = 'slot-week';
 export function templateSlotFixture(id: string): ContestConfigTemplateDto['slots'][number] {
   return {
     id, key: id.toUpperCase().replace(/-/g, '_'), name: null, slotKind: id === WEEK_SLOT_ID ? 'WEEK' : 'TOURNAMENT', weekNumber: null,
-    sportLeagueCompetitionId: 'competition-regular', competitionCode: 'REGULAR', competitionOrderIndex: 1, phase: 'REGULAR', matchFormat: 'FIELD',
+    competitionCode: 'REGULAR', phase: 'REGULAR', matchFormat: 'FIELD',
   };
 }
 
@@ -121,7 +121,6 @@ export function buildSportEvent(overrides: Partial<SportEventDto> = {}): SportEv
     pricing: { platformPricingProfileId: '00000000-0000-4000-8000-0000000000b2', salaryCap: 50000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 },
     tierLayout: null,
     readinessStatus: 'CONTEST_ELIGIBLE',
-    readinessReasons: [],
     contestEligible: true,
     tiersLocked: true,
     tierSets: [],
@@ -263,9 +262,8 @@ export function buildContestEntry(overrides: Partial<ContestEntryDto> = {}): Con
     contestId: 'contest-1',
     squadId: 'team-1',
     squadName: 'Team One',
-    entryNumber: 1,
     name: 'Entry 1',
-    slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'SUBMITTED', submittedAt: '2026-04-03T00:00:00.000Z' }],
+    slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'SUBMITTED' }],
     picksCount: 6,
     createdAt: '2026-04-02T00:00:00.000Z',
     updatedAt: '2026-04-02T00:00:00.000Z',
@@ -290,7 +288,6 @@ export function buildSelectionState(overrides: Partial<SelectionStateResponse> =
     askedEntryHidden: false,
     entries: [],
     pickHistories: [],
-    availableParticipantIds: [],
     selectionGroups: [],
     isComplete: false,
     ...overrides,
@@ -323,8 +320,6 @@ export function offeringFixture(
     startsAt: event.startDate,
     endsAt: event.endDate ?? null,
     opening,
-    openingReason: opening === ContestOpening.OPEN ? null : ContestOpeningReason.EVENT_NOT_RELEASED,
-    defaultScoring: template.scoring,
     teams: [],
   };
 }

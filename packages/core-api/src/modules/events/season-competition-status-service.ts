@@ -19,6 +19,8 @@ import {
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   SeasonCompetitionStatus,
+  SEASON_COMPETITION_STATUS_MOVES,
+  declaredStatusMove,
   seasonChampionOf,
   seasonCompetitionStatusOf,
   seasonPhaseStatusOf,
@@ -74,9 +76,10 @@ export class SeasonCompetitionStatusService {
       from: state.status,
       to: status,
     });
-    const moved = await this.deps.statuses.moveCompetition(
+    const move = declaredStatusMove(SEASON_COMPETITION_STATUS_MOVES, state.status, status);
+    const moved = await this.deps.statuses.moveCompetitionStatus(
       seasonCompetitionId,
-      { from: { status: state.status, championParticipantId: state.championParticipantId }, to: { status, championParticipantId } },
+      { status: move ?? { keeps: state.status }, champion: { from: state.championParticipantId, to: championParticipantId } },
       followUps?.jobs ?? [],
     );
     if (!moved) {
@@ -100,8 +103,9 @@ export class SeasonCompetitionStatusService {
     const state = await this.deps.statuses.findPhase(seasonPhaseId);
     if (state === null) return { changedCount: 0 };
     const status = seasonPhaseStatusOf(state.playedCompetitionStatuses);
-    if (status === state.status) return { changedCount: 0 };
-    const moved = await this.deps.statuses.movePhase(seasonPhaseId, { from: state.status, to: status });
+    const move = declaredStatusMove(SEASON_COMPETITION_STATUS_MOVES, state.status, status);
+    if (move === null) return { changedCount: 0 };
+    const moved = await this.deps.statuses.movePhaseStatus(seasonPhaseId, move);
     if (!moved) {
       this.deps.logger?.info({ seasonPhaseId, from: state.status, to: status }, 'Skipped a Season phase status change because it had already moved on');
       return { changedCount: 0 };

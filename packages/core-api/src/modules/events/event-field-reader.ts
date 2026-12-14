@@ -8,7 +8,6 @@ import type { FieldReadEvent, SportEventParticipantRepository, SportEventPartici
 import type { Clock } from '../../core/clock';
 import { eventPlaysField, type SportEvent } from '@poolmaster/shared/domain';
 import { BatchedRead } from '../../core/batched-read';
-import { ReadCache } from '../../core/read-cache';
 import { SportEventError } from './errors';
 import type { EventFieldCache } from './event-field-cache';
 
@@ -32,8 +31,8 @@ export interface EventFieldReads {
 export interface EventFieldReaderDeps {
   sportEvents: Pick<SportEventRepository, 'findById' | 'findByIds'>;
   field: Pick<SportEventParticipantRepository, 'findFieldForEvent' | 'findFieldsForEvents' | 'findPlayerFieldForEvent'>;
-  /** The fields read lately, shared by every reader in the container; a new one when omitted. */
-  fieldCache?: EventFieldCache;
+  /** The fields read lately: the app's one cache, which every field write forgets. */
+  fieldCache: EventFieldCache;
   now: Clock;
 }
 
@@ -41,7 +40,7 @@ export class EventFieldReader implements EventFieldReads {
   private readonly fieldCache: EventFieldCache;
 
   constructor(private readonly deps: EventFieldReaderDeps) {
-    this.fieldCache = deps.fieldCache ?? new ReadCache();
+    this.fieldCache = deps.fieldCache;
   }
 
   /**

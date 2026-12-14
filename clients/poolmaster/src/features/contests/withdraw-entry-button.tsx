@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { useState } from 'react';
 import { withdrawContestEntry } from '@/lib/api';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { Button, ConfirmDialog, showToast } from '@/features/shared/ui';
 import { entryWriteKeys } from './use-contest-entries';
@@ -17,9 +17,6 @@ export function WithdrawEntryButton({ contestId, entryId, entryName }: { contest
   const withdraw = useInvalidatingMutation({
     mutationFn: async () => {
       const response = await withdrawContestEntry({ path: { contestId, entryId } });
-      if (!response.data) {
-        throwApiError(response.error, 'Contest entry withdrawal response is missing data.');
-      }
       return response.data;
     },
     onSuccess: () => {

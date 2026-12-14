@@ -32,9 +32,11 @@ function slotStore(slots: SlotStatusState[]) {
       cancelled.push({ seasonSlotId, jobs: [...jobs] });
       return true;
     },
-    transitionStatus: async (seasonSlotId, { from, to, setBy, startsNow }, jobs) => {
+    // Guarded by the move's `from`, as the adapter is; `from` here is the status the slot moved from.
+    moveStatus: async (seasonSlotId, { from: froms, to, setBy, startsNow }, jobs) => {
       const slot = slots.find((each) => each.seasonSlotId === seasonSlotId);
-      if (!slot || slot.status !== from || movedElsewhere.has(seasonSlotId)) return false;
+      if (!slot || !(froms as readonly SeasonSlotStatus[]).includes(slot.status) || movedElsewhere.has(seasonSlotId)) return false;
+      const from = slot.status;
       slot.status = to;
       written.push({ seasonSlotId, from, to, jobs: [...jobs], ...(setBy && { setBy }), ...(startsNow && { startsNow }) });
       return true;

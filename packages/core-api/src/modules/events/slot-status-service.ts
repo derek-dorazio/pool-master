@@ -15,7 +15,10 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { SlotStatusRepository, SportEventRepository } from '@poolmaster/shared/db';
 import {
   adminSlotStatusMoves,
-  isDeclaredSportEventTransition,
+  declaredStatusMove,
+  isDeclaredStatusMove,
+  SEASON_SLOT_STATUS_MOVES,
+  SPORT_EVENT_STATUS_MOVES,
   isSlotChangedAfterCompleted,
   ProviderSyncFindingKind,
   SeasonSlotStatus,
@@ -88,7 +91,9 @@ export class SlotStatusService {
     const changedAt = this.deps.now();
     for (const slot of slots) {
       const to = seasonSlotStatusOf(event.scoringFamily, { current: slot.status, matchStatuses: slot.matchStatuses, feedFinal: slot.feedFinal });
-      if (to === slot.status) continue;
+      const move = declaredStatusMove(SEASON_SLOT_STATUS_MOVES, slot.status, to);
+      // The rule moves a slot only along a declared move, so a slot it leaves where it is has none.
+      if (move === null) continue;
       const followUps = await this.deps.domainEvents.collect({
         type: DomainEventType.SEASON_SLOT_STATUS_CHANGED,
         sportEventId,
@@ -101,7 +106,7 @@ export class SlotStatusService {
         changedAt,
       });
       // poolmaster-allow-query-in-loop: one event's slots, each a guarded write of its own
-      const moved = await this.deps.slots.transitionStatus(slot.seasonSlotId, { from: slot.status, to }, followUps.jobs);
+      const moved = await this.deps.slots.moveStatus(slot.seasonSlotId, move, followUps.jobs);
       if (!moved) {
         this.deps.logger?.info({ sportEventId, seasonSlotId: slot.seasonSlotId, from: slot.status, to }, 'Skipped a slot status change because the slot had already moved on');
         continue;
@@ -138,7 +143,8 @@ export class SlotStatusService {
       throw new SportEventError(`Sport event ${sportEventId} covers no Season slot ${seasonSlotId}.`, 'SEASON_SLOT_NOT_FOUND', 404);
     }
     if (slot.status === toStatus) return { changedCount: 0 };
-    if (!adminSlotStatusMoves(slot.status).includes(toStatus)) {
+    const move = adminSlotStatusMoves(slot.status).includes(toStatus) ? declaredStatusMove(SEASON_SLOT_STATUS_MOVES, slot.status, toStatus) : null;
+    if (move === null) {
       throw new SportEventError(`Season slot ${seasonSlotId} cannot be set from ${slot.status} to ${toStatus}.`, 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', 409);
     }
     const setBy = { userId: actorUserId, at: this.deps.now() };
@@ -158,7 +164,7 @@ export class SlotStatusService {
       },
       ...(startsNow ? [{ type: DomainEventType.SEASON_SLOTS_RESCHEDULED, events: [{ sportEventId }] } as const] : []),
     ]);
-    const moved = await this.deps.slots.transitionStatus(seasonSlotId, { from: slot.status, to: toStatus, setBy, ...(startsNow && { startsNow: setBy.at }) }, followUps.jobs);
+    const moved = await this.deps.slots.moveStatus(seasonSlotId, { ...move, setBy, ...(startsNow && { startsNow: setBy.at }) }, followUps.jobs);
     if (!moved) {
       throw new SportEventError(`Season slot ${seasonSlotId} moved on while it was set to ${toStatus}.`, 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', 409);
     }
@@ -215,9 +221,9 @@ export class SlotStatusService {
     if (!event || event.status === SportEventStatus.DRAFT || (actor.type === 'SYSTEM' && !event.autoLifecycleEnabled)) return { changedCount: 0 };
     const target = sportEventStatusOfSlots(slotStatuses ?? (await this.deps.slots.findBySportEvent(sportEventId)).map((slot) => slot.status));
     if (target === null || target === event.status) return { changedCount: 0 };
-    const steps = isDeclaredSportEventTransition(event.status, target)
+    const steps = isDeclaredStatusMove(SPORT_EVENT_STATUS_MOVES, event.status, target)
       ? [target]
-      : target === SportEventStatus.COMPLETED && isDeclaredSportEventTransition(event.status, SportEventStatus.IN_PROGRESS)
+      : target === SportEventStatus.COMPLETED && isDeclaredStatusMove(SPORT_EVENT_STATUS_MOVES, event.status, SportEventStatus.IN_PROGRESS)
         ? [SportEventStatus.IN_PROGRESS, SportEventStatus.COMPLETED]
         : [];
     if (steps.length === 0) {
