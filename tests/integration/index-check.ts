@@ -391,10 +391,7 @@ export async function findUnindexedScans(
     for (const scan of await planWholeScans(prisma, statement.sql, indexes)) {
       if (REFERENCE_TABLES.has(scan.table)) continue;
       const shape = statementShape(statement.sql);
-      const used = allowances.findIndex((allowance) => allowance.table === scan.table && shape.includes(allowance.sqlIncludes));
-      // TEMPORARY (#3070): which allowances the plan database still needs; removed before review.
-      if (used >= 0) console.log(`INDEX-PLAN-ALLOWANCE-USED ${String(used)} ${scan.table}`);
-      if (used >= 0) continue;
+      if (allowances.some((allowance) => allowance.table === scan.table && shape.includes(allowance.sqlIncludes))) continue;
       findings.push({ ...scan, sql: statement.sql, test: statement.test });
     }
   }

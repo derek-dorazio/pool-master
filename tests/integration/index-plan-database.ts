@@ -93,6 +93,11 @@ const ROWS: Readonly<Record<string, number>> = {
   sport_event_participant_standings: 30_000,
   provider_sync_runs: 30_000,
   provider_sync_findings: 5_000,
+  // Championship years: one row per calendar year; each league closes one a year, with a
+  // standing per squad.
+  championship_years: 10,
+  league_championship_years: 5_000,
+  league_championship_year_standings: 30_000,
 };
 
 export function rowsFor(table: string): number {
