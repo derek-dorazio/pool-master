@@ -36917,6 +36917,568 @@ export type EventPageResponse = {
             } | null;
         }>;
     };
+    /**
+     * The page to show as next up (#3140): the sport's first upcoming page, soonest first, whose primary offer's slot starts after this page's; when this page has no dated primary offer, the sport's soonest other upcoming page. Null for a retired page, or when nothing comes after it. Show it as given.
+     */
+    nextUp: {
+        id: string;
+        /**
+         * The sport the page belongs to.
+         */
+        sport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
+        /**
+         * The sport's name, such as "Football", as the page titles it (#2107).
+         */
+        sportName: string;
+        /**
+         * The sport's stored URL segment, such as football: the first segment of the page's web address.
+         */
+        sportUrlSegment: string;
+        /**
+         * The page's sport league's stored URL segment, such as nfl: the second segment of the page's web address (#2466).
+         */
+        sportLeagueUrlSegment: string;
+        /**
+         * The page's URL segment, unique site-wide, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
+         */
+        urlSegment: string;
+        /**
+         * The page's web address, /play/<sportUrlSegment>/<sportLeagueUrlSegment>/<urlSegment>, built by the API from the three stored segments. Link to it as given.
+         */
+        path: string;
+        /**
+         * Where the page sits among its sport's pages, lower first.
+         */
+        displayOrder: number;
+        /**
+         * False for a retired page: it has no offers, and its URL goes to redirectTo, or says the page has moved.
+         */
+        isActive: boolean;
+        /**
+         * For a retired page with a successor, the page its URL now goes to; null otherwise.
+         */
+        redirectTo: {
+            /**
+             * The sport the page belongs to.
+             */
+            sport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
+            /**
+             * The sport's name, such as "Football", as the page titles it (#2107).
+             */
+            sportName: string;
+            /**
+             * The sport's stored URL segment, such as football: the first segment of the page's web address.
+             */
+            sportUrlSegment: string;
+            /**
+             * The page's sport league's stored URL segment, such as nfl: the second segment of the page's web address (#2466).
+             */
+            sportLeagueUrlSegment: string;
+            /**
+             * The page's URL segment, unique site-wide, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
+             */
+            urlSegment: string;
+            /**
+             * The page's web address, /play/<sportUrlSegment>/<sportLeagueUrlSegment>/<urlSegment>, built by the API from the three stored segments. Link to it as given.
+             */
+            path: string;
+        } | null;
+        /**
+         * The sport league whose slot the page shows (#2050).
+         */
+        sportLeagueId: string;
+        /**
+         * The sport league as screens away from its sport's own pages name it, such as "NFL".
+         */
+        sportLeagueName: string;
+        /**
+         * The page's ways to play in order, each with its next slot. Offers with no slot left to take the contest are left out, so an active page can have none: it is between seasons.
+         */
+        offers: Array<{
+            id: string;
+            /**
+             * The contest setup the offer starts as: Create contest's ?template=.
+             */
+            template: {
+                /**
+                 * Seeded contest template identifier.
+                 */
+                id: string;
+                /**
+                 * Sport league this template is offered for. Every template belongs to one sport league; two leagues offering the same setup each have their own copy, with the same templateKey.
+                 */
+                sportLeagueId: string;
+                /**
+                 * How a contest from the template covers its slots (#2010): ONE_SLOT, the one slot chosen; ALL_LISTED, every listed slot of the chosen event; FROM_SLOT, the chosen slot and every later listed slot of its Season.
+                 */
+                coverageMode: 'ONE_SLOT' | 'ALL_LISTED' | 'FROM_SLOT';
+                /**
+                 * The slot definitions the template covers, in play order. It is offered on an event that has a Season slot of one of them.
+                 */
+                slots: Array<{
+                    /**
+                     * The slot definition's id (SportLeagueCompetitionSlot).
+                     */
+                    id: string;
+                    /**
+                     * Its code in its league, such as WEEK_14, FINAL or MASTERS. An identifier; nothing parses it.
+                     */
+                    key: string;
+                    /**
+                     * The league's proper name for the slot, such as "Super Bowl"; null: screens use the word for its kind.
+                     */
+                    name: string | null;
+                    /**
+                     * What kind of slot it is: a WEEK of games, a postseason ROUND, a TOURNAMENT of its own, a PLAY_IN.
+                     */
+                    slotKind: 'WEEK' | 'PLAY_IN' | 'ROUND_OF_64' | 'ROUND_OF_32' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'THIRD_PLACE' | 'FINAL' | 'TOURNAMENT';
+                    /**
+                     * For a WEEK slot, its week; null otherwise.
+                     */
+                    weekNumber: number | null;
+                    /**
+                     * That competition's code, such as REGULAR or CFP; nothing parses it.
+                     */
+                    competitionCode: string;
+                    /**
+                     * Its phase's kind: PRESEASON, REGULAR, POSTSEASON_CONFERENCE or POSTSEASON.
+                     */
+                    phase: 'PRESEASON' | 'REGULAR' | 'POSTSEASON_CONFERENCE' | 'POSTSEASON';
+                    /**
+                     * How the slot's games are contested: HEAD_TO_HEAD or FIELD.
+                     */
+                    matchFormat: 'HEAD_TO_HEAD' | 'FIELD';
+                }>;
+                /**
+                 * The format a contest made from the template plays: follows from its contest type (#2051), never stored.
+                 */
+                contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
+                /**
+                 * How an entry picks in a contest created from this template.
+                 */
+                contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
+                /**
+                 * Stable machine key for the template.
+                 */
+                templateKey: string;
+                /**
+                 * Commissioner-facing template label.
+                 */
+                name: string;
+                /**
+                 * Commissioner-facing template description.
+                 */
+                description: string;
+                /**
+                 * Display order for template selection.
+                 */
+                sortOrder: number;
+                /**
+                 * Whether the template should be preselected in the create flow.
+                 */
+                isDefault: boolean;
+                /**
+                 * Whether the template is currently selectable.
+                 */
+                active: boolean;
+                /**
+                 * The rules and entries-per-team limit a contest made from the template copies.
+                 */
+                configuration: {
+                    contestType: 'TIERED';
+                    /**
+                     * How many golfers an entry picks from each of the event's tiers. The entry's total picks is the event's tier count times this.
+                     */
+                    picksPerTier: number;
+                    /**
+                     * How many golfer scores count toward the entry total, best first. At most the roster size.
+                     */
+                    countedScores: number;
+                    /**
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
+                     */
+                    maxEntriesPerSquad: number | null;
+                } | {
+                    contestType: 'BUDGET_PICK';
+                    /**
+                     * How many golfers an entry picks, from anywhere in the field.
+                     */
+                    rosterSize: number;
+                    /**
+                     * How many golfer scores count toward the entry total, best first. At most the roster size.
+                     */
+                    countedScores: number;
+                    /**
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
+                     */
+                    maxEntriesPerSquad: number | null;
+                } | {
+                    contestType: 'RANDOM_DRAW';
+                    /**
+                     * How many members of the field the draw deals each entry.
+                     */
+                    picksPerEntry: number;
+                    /**
+                     * How many golfer scores count toward the entry total, best first. At most the roster size.
+                     */
+                    countedScores: number;
+                    /**
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
+                     */
+                    maxEntriesPerSquad: number | null;
+                } | {
+                    contestType: 'CLUTCH_CARD';
+                    /**
+                     * How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this.
+                     */
+                    picksPerTier: number;
+                    /**
+                     * How many player scores count toward the entry total, best first. At most the entry's total picks.
+                     */
+                    countedScores: number;
+                    /**
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
+                     */
+                    maxEntriesPerSquad: number | null;
+                } | {
+                    contestType: 'PICK_EM';
+                    /**
+                     * STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.
+                     */
+                    mode: 'STRAIGHT_UP' | 'CONFIDENCE';
+                    /**
+                     * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.
+                     */
+                    rankedTopN?: number | null;
+                    /**
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
+                     */
+                    maxEntriesPerSquad: number | null;
+                } | {
+                    contestType: 'SQUARES';
+                    /**
+                     * How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away.
+                     */
+                    maxSquaresPerEntry: number;
+                    /**
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
+                     */
+                    maxEntriesPerSquad: number | null;
+                } | {
+                    contestType: 'SURVIVOR';
+                    /**
+                     * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.
+                     */
+                    lives?: number;
+                    /**
+                     * Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes.
+                     */
+                    reuseTeamsOnceAllUsed?: boolean;
+                    /**
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
+                     */
+                    maxEntriesPerSquad: number | null;
+                } | {
+                    contestType: 'BRACKET';
+                    /**
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
+                     */
+                    maxEntriesPerSquad: number | null;
+                };
+                /**
+                 * The bounds and defaults of the rules a contest from the template may set (#2107).
+                 */
+                rulesLimits: {
+                    /**
+                     * The most members of the field a budget entry may pick (BudgetContestRules.rosterSize).
+                     */
+                    rosterSizeMax: number;
+                    /**
+                     * The most members of the field a random draw may deal one entry (RandomDrawContestRules.picksPerEntry).
+                     */
+                    picksPerEntryMax: number;
+                    /**
+                     * The most boxes one squares entry may claim: the whole grid (SquaresContestRules.maxSquaresPerEntry).
+                     */
+                    maxSquaresPerEntryMax: number;
+                    /**
+                     * The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this.
+                     */
+                    livesMax: number;
+                    /**
+                     * The lives a survivor entry has when the rules leave them out.
+                     */
+                    livesDefault: number;
+                    /**
+                     * The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.
+                     */
+                    rankedTopNMax: number | null;
+                };
+                /**
+                 * The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.
+                 */
+                fixedEntryLimit: number | null;
+                /**
+                 * How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.
+                 */
+                scoring: {
+                    scoringDefinition: 'STROKES_TO_PAR_TOTAL';
+                    /**
+                     * To-par total settings: what an unplayed round scores against par.
+                     */
+                    settings: {
+                        /**
+                         * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
+                         */
+                        unplayedRoundToPar: number;
+                    };
+                } | {
+                    scoringDefinition: 'FINISH_POSITION_POINTS';
+                    /**
+                     * Finish-position points settings: what each place scores and the "did not finish" value.
+                     */
+                    settings: {
+                        /**
+                         * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
+                         */
+                        places: Array<{
+                            /**
+                             * The finishing place, 1 the winner.
+                             */
+                            place: number;
+                            /**
+                             * What that place scores.
+                             */
+                            points: number;
+                        }>;
+                        /**
+                         * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
+                         */
+                        didNotFinishPoints: number;
+                    };
+                } | {
+                    scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
+                    /**
+                     * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
+                     */
+                    settings: {
+                        /**
+                         * What a win in the contest's first covered round scores.
+                         */
+                        pointsPerWin: number;
+                        /**
+                         * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
+                         */
+                        roundMultiplier: number;
+                        /**
+                         * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+                         */
+                        upsetBonusPerSeed: number;
+                    };
+                } | {
+                    scoringDefinition: 'COMPOSITE_TOTAL';
+                    /**
+                     * Composite total settings: none. The contest's scoring profile weighs each stat.
+                     */
+                    settings: {
+                        [key: string]: never;
+                    };
+                } | {
+                    scoringDefinition: 'CORRECT_PICK';
+                    /**
+                     * A pick'em's settings; null for a survivor, which scores survival, not points.
+                     */
+                    settings: {
+                        /**
+                         * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                         */
+                        pointsPerWin: number;
+                        /**
+                         * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                         */
+                        pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+                    } | null;
+                } | {
+                    scoringDefinition: 'SQUARES_PERIOD_WIN';
+                };
+                /**
+                 * The bounds of each scoring setting a contest from the template may set (#2018).
+                 */
+                scoringBounds: {
+                    /**
+                     * The range of what one finishing place scores.
+                     */
+                    placePoints: {
+                        /**
+                         * The lowest value taken.
+                         */
+                        min: number;
+                        /**
+                         * The highest value taken.
+                         */
+                        max: number;
+                    };
+                    /**
+                     * The range of what a runner that did not finish scores.
+                     */
+                    didNotFinishPoints: {
+                        /**
+                         * The lowest value taken.
+                         */
+                        min: number;
+                        /**
+                         * The highest value taken.
+                         */
+                        max: number;
+                    };
+                    /**
+                     * The range of what a win in the first covered round scores.
+                     */
+                    pointsPerWin: {
+                        /**
+                         * The lowest value taken.
+                         */
+                        min: number;
+                        /**
+                         * The highest value taken.
+                         */
+                        max: number;
+                    };
+                    /**
+                     * The range of what each later round multiplies a win by.
+                     */
+                    roundMultiplier: {
+                        /**
+                         * The lowest value taken.
+                         */
+                        min: number;
+                        /**
+                         * The highest value taken.
+                         */
+                        max: number;
+                    };
+                    /**
+                     * The range of what each seed of difference adds to an upset.
+                     */
+                    upsetBonusPerSeed: {
+                        /**
+                         * The lowest value taken.
+                         */
+                        min: number;
+                        /**
+                         * The highest value taken.
+                         */
+                        max: number;
+                    };
+                };
+                /**
+                 * The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.
+                 */
+                tiebreaker: {
+                    /**
+                     * What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+                     */
+                    kind: 'WINNING_SCORE_TO_PAR' | 'GAME_TOTAL_POINTS';
+                    /**
+                     * The lowest guess a save takes.
+                     */
+                    min: number;
+                    /**
+                     * The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE.
+                     */
+                    max: number;
+                } | null;
+            };
+            /**
+             * Where the offer sits on its page, first first.
+             */
+            sortOrder: number;
+            /**
+             * The offer whose next slot heads the page: its dates are the page's. A page has one.
+             */
+            isPrimary: boolean;
+            /**
+             * OPEN: Create contest would take the contest on the next slot's event now. NOT_YET: the event is still to open (not released, field not loaded, or a bracket's teams not set); show when it is expected from its start date.
+             */
+            state: 'OPEN' | 'NOT_YET';
+            /**
+             * The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest.
+             */
+            nextSlot: {
+                /**
+                 * The Season slot the offer is shown with: one of its slot definition's, in the current or a coming Season.
+                 */
+                seasonSlotId: string;
+                /**
+                 * The sport event that owns the slot: the one Create contest starts on.
+                 */
+                sportEventId: string;
+                /**
+                 * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+                 */
+                name: string | null;
+                /**
+                 * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+                 */
+                weekName: {
+                    /**
+                     * The event's sport league's name, such as "NFL". Data, never translated.
+                     */
+                    league: string;
+                    /**
+                     * The week's number in its phase, from 1.
+                     */
+                    weekNumber: number;
+                } | null;
+                /**
+                 * The year the slot's Season is named for (SportEventDto.championshipYear).
+                 */
+                championshipYear: number;
+                /**
+                 * When the slot starts (#2623): its first game, else its published window; never its event's start, which for a later round of a postseason is weeks earlier. Null while neither is known: show "Date to be set".
+                 */
+                startDate: string | null;
+                /**
+                 * When the slot ends: its last game, else its published window; null when not known.
+                 */
+                endDate: string | null;
+                /**
+                 * Whether the slot has started, by the one rule (hasSeasonSlotStarted): show it as under way. Never work it out from startDate.
+                 */
+                hasStarted: boolean;
+            };
+            /**
+             * When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given.
+             */
+            closesAt: string;
+            /**
+             * For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup.
+             */
+            scoringProfile: {
+                /**
+                 * The scoring profile's code. Its screen words are the display strings keyed by it (scoringProfile.<CODE>.name, .description).
+                 */
+                code: string;
+                /**
+                 * The stats it counts, in the profile's own order (the order a box score lists them). Show them in this order; never sort or filter them.
+                 */
+                weights: Array<{
+                    /**
+                     * The stat counted.
+                     */
+                    stat: 'PASSING_TOUCHDOWNS' | 'RUSHING_TOUCHDOWNS' | 'RECEIVING_TOUCHDOWNS' | 'RECEPTIONS' | 'PASSING_YARDS' | 'RUSHING_YARDS' | 'RECEIVING_YARDS' | 'POINTS' | 'REBOUNDS' | 'ASSISTS' | 'GOALS' | 'SHOTS_ON_GOAL' | 'SHOTS_ON_TARGET' | 'TOTAL_BASES' | 'RUNS' | 'RUNS_BATTED_IN' | 'WALKS' | 'STOLEN_BASES';
+                    /**
+                     * Points earned for every perUnits of the stat.
+                     */
+                    points: number;
+                    /**
+                     * How many of the stat earn the points: 1 for "per touchdown", 10 for "per 10 yards".
+                     */
+                    perUnits: number;
+                }>;
+            } | null;
+        }>;
+    } | null;
 };
 
 /**
