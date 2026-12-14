@@ -85,7 +85,7 @@ import { SYNC_PROVIDER_SELECT, syncCorrectionHoursOf, syncProviderIdOf, syncProv
 import { catalogProviderLeague } from './provider-catalog';
 import { SPORT_EVENT_SPORT_SELECT, SPORT_LEAGUE_SPORT_SELECT, sportEventSportWhere, sportOfEvent, sportUrlSegmentOfEvent } from './sport-of';
 import { readFieldMatchIds } from './field-match-read';
-import { eventSyncedByProvider, SYNCED_LEAGUE } from './prisma-synced-event';
+import { eventSyncedByProvider, eventSyncedByProviders, SYNCED_LEAGUE } from './prisma-synced-event';
 import { COVERS_TEST_SLOT, ROUND_EVENT_SLOT_SELECT, SEASON_SLOT_SELECT, toRoundSlot, toSeasonSlot } from './season-slot-select';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 import { eventNameIn, eventNamesOf } from './event-names';
@@ -261,6 +261,9 @@ function slotStillToStartWithin(after: Date, by: Date): Prisma.SportEventWhereIn
     slots: { some: { seasonSlot: seasonSlotStartingWithinWhere(after, by) } },
   };
 }
+
+/** The statuses a provider's summary counts as its active events: still to play, or under way. */
+const SUMMARIZED_ACTIVE_STATUSES: ReadonlySet<string> = new Set<string>([SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS]);
 
 export class PrismaSportEventRepository implements SportEventRepository {
   constructor(private readonly prisma: Db) {}
@@ -901,22 +904,41 @@ export class PrismaSportEventRepository implements SportEventRepository {
   async summarizeByProviders(providerIds: readonly string[]): Promise<Map<string, SportEventProviderSummary>> {
     // An adapter id no Provider carries has no events. A provider's events are those it syncs
     // (#2338): a game league's events are found by their Season slots and carry no event mapping.
-    const codes = providerIds.flatMap((providerId) => {
+    const providerIdOfCode = new Map(providerIds.flatMap((providerId) => {
       const code = providerCodeOfSourceId(providerId);
-      return code === undefined ? [] : [[providerId, code] as const];
-    });
-    // Two reads per registered provider, a small fixed bound (one today).
-    const summaries = await Promise.all(codes.map(async ([providerId, code]) => {
-      const synced = eventSyncedByProvider(code);
-      const [activeEventCount, latest] = await Promise.all([
-        // poolmaster-allow-query-in-loop: one read per registered provider, a small fixed bound (one today)
-        this.prisma.sportEvent.count({ where: { ...synced, status: { in: [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS] } } }),
-        // poolmaster-allow-query-in-loop: one read per registered provider, a small fixed bound (one today)
-        this.prisma.sportEvent.aggregate({ where: synced, _max: { updatedAt: true } }),
-      ]);
-      return [providerId, { activeEventCount, lastChangedAt: latest._max.updatedAt }] as const;
+      return code === undefined ? [] : [[code, providerId] as const];
     }));
-    const summaryOf = new Map<string, SportEventProviderSummary>(summaries);
+    const summaryOf = new Map<string, SportEventProviderSummary>();
+    if (providerIdOfCode.size > 0) {
+      // Two reads however many providers are asked (#3150): each league's events by status, then
+      // which provider syncs each league.
+      const byLeague = await this.prisma.sportEvent.groupBy({
+        by: ['sportLeagueId', 'status'],
+        where: eventSyncedByProviders([...providerIdOfCode.keys()]),
+        _count: { _all: true },
+        _max: { updatedAt: true },
+      });
+      const leagues = byLeague.length === 0 ? [] : await this.prisma.sportLeague.findMany({
+        relationLoadStrategy: 'join',
+        where: { id: { in: [...new Set(byLeague.map((row) => row.sportLeagueId))] } },
+        select: { id: true, selectedProviderMapping: { select: { providerLeague: { select: { provider: { select: { code: true } } } } } } },
+      });
+      const providerIdOfLeague = new Map(leagues.flatMap((league) => {
+        const code = league.selectedProviderMapping?.providerLeague.provider.code;
+        const providerId = code === undefined ? undefined : providerIdOfCode.get(code);
+        return providerId === undefined ? [] : [[league.id, providerId] as const];
+      }));
+      for (const row of byLeague) {
+        const providerId = providerIdOfLeague.get(row.sportLeagueId);
+        if (providerId === undefined) continue;
+        const sofar = summaryOf.get(providerId) ?? { activeEventCount: 0, lastChangedAt: null };
+        const changedAt = row._max.updatedAt;
+        summaryOf.set(providerId, {
+          activeEventCount: sofar.activeEventCount + (SUMMARIZED_ACTIVE_STATUSES.has(row.status) ? row._count._all : 0),
+          lastChangedAt: changedAt !== null && (sofar.lastChangedAt === null || changedAt > sofar.lastChangedAt) ? changedAt : sofar.lastChangedAt,
+        });
+      }
+    }
     return new Map(providerIds.map((providerId) => [providerId, summaryOf.get(providerId) ?? { activeEventCount: 0, lastChangedAt: null }]));
   }
 

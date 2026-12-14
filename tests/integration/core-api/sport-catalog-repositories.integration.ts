@@ -36,6 +36,7 @@ import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import { createEventRounds } from '../../support/slotted-events';
 import { valueByHand } from '../../support/event-tier-sets';
+import { recordStatements, statementTarget } from '../statement-log';
 
 // The catalog and event-core ports against real Postgres: each query returns the right
 // rows, scoping actually scopes, ordering is what the port promises, and the bulk writes
@@ -901,6 +902,18 @@ describe('SportEvent core repositories', () => {
     });
     expect(summary.get('balldontlie')?.activeEventCount).toBe(othersActive + 2);
     expect(summary.get('balldontlie')?.lastChangedAt?.getTime()).toBeGreaterThanOrEqual(touched.updatedAt.getTime());
+  });
+
+  it('summarizes every provider asked from one grouped read of their events and one read of their leagues, sending no statement per provider (#3150)', async () => {
+    const sport = await golfSport();
+    const synced = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: `Synced statements ${randomUUID()}`, championshipYear: 2026 });
+    await syncLeagueTo(getPrisma(), synced.id, 'pga');
+    await createEvent('statements', { status: 'SCHEDULED', ...(await inSeason(synced.id, 2026)) });
+    const events = new PrismaSportEventRepository(getAppPrisma());
+
+    const { statements } = await recordStatements(() => events.summarizeByProviders(['balldontlie', 'contract-provider']));
+
+    expect(statements.map(statementTarget)).toEqual(['SELECT sport_events', 'SELECT sport_leagues']);
   });
 
   describe('PrismaSportEventRepository.findNotifiedEventsOfGames', () => {

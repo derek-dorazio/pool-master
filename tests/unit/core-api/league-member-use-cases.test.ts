@@ -95,14 +95,21 @@ describe('MemberService — changing roles', () => {
     })).rejects.toMatchObject({ code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED' });
   });
 
-  it('lets the last commissioner "change" to COMMISSIONER, since that removes no commissioner', async () => {
+  it('refuses a change to the role a member already has with LEAGUE_MEMBER_ROLE_UNCHANGED, as its owner row offers none', async () => {
     const { world, league, commissioner } = leagueWithCommissioner();
+    const member = world.addUser();
+    world.addMember({ league, user: member });
 
     await expect(memberService(world).changeRole({
       leagueId: league.id,
       targetUserId: commissioner.id,
       newRole: LeagueRole.COMMISSIONER,
-    })).resolves.toMatchObject({ role: LeagueRole.COMMISSIONER });
+    })).rejects.toMatchObject({ code: 'LEAGUE_MEMBER_ROLE_UNCHANGED' });
+    await expect(memberService(world).changeRole({
+      leagueId: league.id,
+      targetUserId: member.id,
+      newRole: LeagueRole.MEMBER,
+    })).rejects.toMatchObject({ code: 'LEAGUE_MEMBER_ROLE_UNCHANGED' });
   });
 
   it('refuses a role change for someone who never joined with MemberNotFoundError', async () => {

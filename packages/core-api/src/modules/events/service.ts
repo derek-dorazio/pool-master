@@ -88,7 +88,7 @@ import type { SportEventBracketService } from './sport-event-bracket-service';
 import { dailyRoundSchedule, roundsInSlots, type SportEventRoundService } from './sport-event-round-service';
 import type { SportEventTierService } from './sport-event-tier-service';
 import type { RescheduleNoticeGap } from './reschedule-notice-gap';
-import { NO_JOBS_FOR_WRITE, combineJobsForWrite } from '../background-jobs';
+import { DISCARD_BACKGROUND_JOB, NO_JOBS_FOR_WRITE, combineJobsForWrite, type BackgroundJobAnswer } from '../background-jobs';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 
 /**
@@ -297,6 +297,17 @@ export interface ProviderEventDetailsChange {
   changed: ReadonlyArray<keyof Pick<SportEventUpdate, 'name' | 'venue' | 'startDate' | 'endDate' | 'format'>>;
   /** The start moved again within the gap after members were told of an earlier move: no email went (#1735). */
   membersToldRecently: boolean;
+}
+
+/** What a sync's keeping of its events current wrote, and which events' held-back starts may have settled (#1735, #3150). */
+export interface ProviderEventsKeptCurrent {
+  changes: ProviderEventDetailsChange[];
+  settledStartEventIds: string[];
+}
+
+/** Whether members were last told of a move to a start other than the event's (#1735): never told is not. */
+function isToldOtherStart(toldStart: Date | undefined, event: Pick<SportEvent, 'startDate'>): boolean {
+  return toldStart !== undefined && toldStart.getTime() !== event.startDate.getTime();
 }
 
 /**
@@ -857,6 +868,8 @@ export class SportEventService {
    * change email (#1735): such events come back with `membersToldRecently`, for the sync to raise
    * EVENT_START_FLAPPING. One read for the events, one for whom members were told of recently,
    * then one update per event that changed; an update that fails is logged and the rest still go.
+   * It answers too which events' held-back starts may have settled (`settledStartEventIds`), for
+   * the sync to tell each in a job of its own (#3150).
    */
   async keepProviderEventsCurrent(input: {
     sportLeagueId: string;
@@ -866,7 +879,7 @@ export class SportEventService {
     eventNames?: ReadonlyMap<string, ModelEventName>;
     /** The events a slate reached by their slots, with the slate's id (#2338): the import's. */
     slateEvents?: ReadonlyMap<string, string>;
-  }): Promise<ProviderEventDetailsChange[]> {
+  }): Promise<ProviderEventsKeptCurrent> {
     const slateEvents = input.slateEvents ?? new Map<string, string>();
     const [byId, bySlots] = await Promise.all([
       this.deps.sportEvents.findByProviderRefs(input.providerId, input.sportLeagueId, eventIdsOf(input.providerEvents)),
@@ -909,10 +922,10 @@ export class SportEventService {
       );
     }
     // A start the feed left where it was this run, whose start it governs, has settled (#1735).
-    await this.tellSettledStarts(listed
+    const settledStartEventIds = await this.settledStartEventIds(listed
       .filter(({ event, changed }) => !changed.includes('startDate') && PROVIDER_DETAILS_BY_STATUS[event.status].includes('startDate'))
       .map(({ event }) => event));
-    return changes;
+    return { changes, settledStartEventIds };
   }
 
   /**
@@ -950,26 +963,37 @@ export class SportEventService {
   /**
    * A feed that moved an event's start again inside the email settings' gap told nobody of that
    * move (#1735); once the feed leaves the start where it is, members are told the start it
-   * settled on, once: each event whose start differs from the one its latest reschedule email
-   * told queues that change, from the told start, on the moved start's one path (a contest the
-   * held move already reopened is open, so none reopens again). An event never told of a move, or
-   * told its current start, queues nothing;
-   * the same change told twice is one job and one email, by their keys. One read for the told
-   * starts, then one write per event to tell.
+   * settled on, once. Of the events whose start the feed left where it was, those whose start
+   * differs from the one their latest reschedule email told. An event never told of a move, or
+   * told its current start, is none of them. One read, however many events: each is told in a job
+   * of its own (`tellSettledStart`, #3150).
    */
-  private async tellSettledStarts(events: readonly SportEvent[]): Promise<void> {
-    if (events.length === 0) return;
+  private async settledStartEventIds(events: readonly SportEvent[]): Promise<string[]> {
+    if (events.length === 0) return [];
     const toldStarts = await this.deps.rescheduleNotices.lastToldStarts(events.map((event) => event.id));
-    for (const event of events) {
-      const toldStart = toldStarts.get(event.id);
-      if (toldStart === undefined || toldStart.getTime() === event.startDate.getTime()) continue;
-      const told = await this.deps.lifecycle.sportEventRescheduledJobs(event, toldStart, { membersToldRecently: false });
-      if (told.jobs.length === 0) continue;
-      // poolmaster-allow-query-in-loop: only an event whose move the gap held back reaches here, rarely more than one a run, and each event's jobs are its own write, as a moved start's are
-      await this.deps.sportEvents.update(event.id, {}, { jobs: told.jobs });
-      told.queued();
-      this.deps.logger?.info({ sportEventId: event.id, toldStart: toldStart.toISOString(), startDate: event.startDate.toISOString() }, 'Told members the start a synced event settled on');
-    }
+    return events.filter((event) => isToldOtherStart(toldStarts.get(event.id), event)).map((event) => event.id);
+  }
+
+  /**
+   * The TELL_SETTLED_EVENT_START job (#1735, #3150): tells one event's members the start the feed
+   * settled on, from the start they were last told, on the moved start's one path (a contest the
+   * held move already reopened is open, so none reopens again). The event and its told start are
+   * read as they stand now: an event gone, never told of a move, or told its current start since
+   * the job was queued tells nothing, and the job leaves no row. The same change told twice is one
+   * job and one email, by their keys.
+   */
+  async tellSettledStart(sportEventId: string): Promise<BackgroundJobAnswer> {
+    const event = await this.deps.sportEvents.findById(sportEventId);
+    if (event === null) return DISCARD_BACKGROUND_JOB;
+    const toldStart = (await this.deps.rescheduleNotices.lastToldStarts([sportEventId])).get(sportEventId);
+    if (toldStart === undefined || !isToldOtherStart(toldStart, event)) return DISCARD_BACKGROUND_JOB;
+    const told = await this.deps.lifecycle.sportEventRescheduledJobs(event, toldStart, { membersToldRecently: false });
+    if (told.jobs.length === 0) return DISCARD_BACKGROUND_JOB;
+    // An empty write that only carries the jobs into a transaction: #3152 E1 makes this a returned fanOut.
+    await this.deps.sportEvents.update(event.id, {}, { jobs: told.jobs });
+    told.queued();
+    this.deps.logger?.info({ sportEventId: event.id, toldStart: toldStart.toISOString(), startDate: event.startDate.toISOString() }, 'Told members the start a synced event settled on');
+    return { changedCount: told.jobs.length };
   }
 
   /**

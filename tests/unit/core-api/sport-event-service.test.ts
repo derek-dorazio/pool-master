@@ -10,6 +10,7 @@ import type { SportEventChangedNotice } from '../../../packages/core-api/src/mod
 import { SeasonSlotGamesService } from '../../../packages/core-api/src/modules/events/season-slot-games-service';
 import { SeasonSlotWindowService } from '../../../packages/core-api/src/modules/events/season-slot-window-service';
 import { SportEventService } from '../../../packages/core-api/src/modules/events/service';
+import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { ProviderGameSlateService } from '../../../packages/core-api/src/modules/events/provider-game-slate';
 import { TestBoxScoreService } from '../../../packages/core-api/src/modules/events/test-box-score-service';
 import { TestSeriesGameService } from '../../../packages/core-api/src/modules/events/test-series-game-service';
@@ -1058,7 +1059,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     const moved = providerEvent('pga-2026-a', 'Alpha Invitational', 'B Links', new Date(listed.startDate.getTime() + 7 * DAY), new Date(listedEnd.getTime() + 7 * DAY));
     await service.importProviderSeason(importOf(sportLeague, [moved]));
 
-    const changes = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [moved] });
+    const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [moved] });
 
     expect(changes).toEqual([{ sportEventId: eventId, externalId: 'pga-2026-a', changed: ['name', 'venue', 'startDate', 'endDate'], membersToldRecently: false }]);
     expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ name: 'Alpha Invitational', venue: 'B Links', startDate: moved.startDate, endDate: moved.endDate }));
@@ -1072,7 +1073,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     const moved = providerEvent('pga-2026-a', 'Alpha Open', 'A Links', new Date(listed.startDate.getTime() + DAY), new Date(listedEnd.getTime() + DAY));
     await service.importProviderSeason(importOf(sportLeague, [moved]));
 
-    const changes = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [moved] });
+    const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [moved] });
 
     expect(changes).toEqual([{ sportEventId: eventId, externalId: 'pga-2026-a', changed: ['startDate', 'endDate'], membersToldRecently: true }]);
     expect(toldRecently).toHaveBeenCalledTimes(1);
@@ -1081,40 +1082,74 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     expect(notice.sportEventChangedJobs).not.toHaveBeenCalled();
   });
 
-  it('tells members once of the start the feed settled on after a move it held back: from the start they were last told (#1735)', async () => {
+  it('names an event whose held-back start the feed left where it was, telling nobody itself; its job tells members once, from the start they were last told (#1735, #3150)', async () => {
     const notice = recordingSportEventChangedNotice();
-    const { service, sportLeague, eventId, lastToldStarts } = await linkedEvent(SportEventStatus.SCHEDULED, Sport.GOLF, notice);
+    const { service, store, sportLeague, eventId, lastToldStarts } = await linkedEvent(SportEventStatus.SCHEDULED, Sport.GOLF, notice);
     const told = new Date(listed.startDate.getTime() - DAY);
     lastToldStarts.mockResolvedValue(new Map([[eventId, told]]));
 
-    const changes = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [listed] });
+    const kept = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [listed] });
 
-    expect(changes).toEqual([]);
+    expect(kept).toEqual({ changes: [], settledStartEventIds: [eventId] });
     expect(lastToldStarts).toHaveBeenCalledWith([eventId]);
+    expect(notice.sportEventChangedJobs).not.toHaveBeenCalled();
+    await expect(service.tellSettledStart(eventId)).resolves.toEqual({ changedCount: 1 });
     expect(notice.sportEventChangedJobs).toHaveBeenCalledTimes(1);
     expect(notice.sportEventChangedJobs).toHaveBeenCalledWith({ id: eventId, startDate: listed.startDate }, { kind: 'RESCHEDULED', previousStart: told });
+    expect(noticeJobs(store)).toHaveLength(1);
   });
 
-  it('tells nothing more of an event whose start members were told, or were never told of a move, and asks nothing of one the feed moved this run (#1735)', async () => {
+  it('reads the told starts of every listed event in one read and tells none of them in the sync, however many held-back starts settled, naming each for its own job (#3150)', async () => {
+    const notice = recordingSportEventChangedNotice();
+    const built = setup(Sport.GOLF, notice);
+    const feed = ['a', 'b', 'c'].map((code, index) => providerEvent(`pga-2026-${code}`, `${code} Open`, 'A Links', new Date(listed.startDate.getTime() + index * 7 * DAY), new Date(listedEnd.getTime() + index * 7 * DAY)));
+    slotsFor(built.store, built.sportLeague, feed);
+    const { created } = await built.service.importProviderSeason(importOf(built.sportLeague, feed));
+    const eventIds = created.map(({ event }) => event.id);
+    for (const eventId of eventIds) await moveEventStatus(built.store.sportEventRepo(), eventId, SportEventStatus.SCHEDULED);
+    built.lastToldStarts.mockResolvedValue(new Map(eventIds.map((eventId) => [eventId, new Date(listed.startDate.getTime() - DAY)])));
+    const update = jest.spyOn(built.sportEvents, 'update');
+
+    const kept = await built.service.keepProviderEventsCurrent({ sportLeagueId: built.sportLeague.id, providerId: FEED, providerEvents: feed });
+
+    expect(new Set(kept.settledStartEventIds)).toEqual(new Set(eventIds));
+    expect(built.lastToldStarts).toHaveBeenCalledTimes(1);
+    expect(notice.sportEventChangedJobs).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('names no event whose start members were told, or were never told of a move, and asks nothing of one the feed moved this run (#1735)', async () => {
     const notice = recordingSportEventChangedNotice();
     const { service, sportLeague, eventId, lastToldStarts } = await linkedEvent(SportEventStatus.SCHEDULED, Sport.GOLF, notice);
     lastToldStarts.mockResolvedValueOnce(new Map([[eventId, listed.startDate]])).mockResolvedValueOnce(new Map());
 
-    await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [listed] });
-    await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [listed] });
+    const toldItsStart = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [listed] });
+    const neverTold = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [listed] });
     lastToldStarts.mockClear();
     const moved = providerEvent('pga-2026-a', 'Alpha Open', 'A Links', new Date(listed.startDate.getTime() + DAY), new Date(listedEnd.getTime() + DAY));
     await service.importProviderSeason(importOf(sportLeague, [moved]));
-    await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [moved] });
+    const movedNow = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [moved] });
 
+    expect([toldItsStart.settledStartEventIds, neverTold.settledStartEventIds, movedNow.settledStartEventIds]).toEqual([[], [], []]);
     expect(lastToldStarts).not.toHaveBeenCalled();
     expect(notice.sportEventChangedJobs.mock.calls.map(([, change]) => change)).toEqual([{ kind: 'RESCHEDULED', previousStart: listed.startDate }]);
+  });
+
+  it('tells nothing from a settled start\'s job, and leaves no row, when members were since told the start, were never told of a move, or the event is gone (#3150)', async () => {
+    const notice = recordingSportEventChangedNotice();
+    const { service, eventId, lastToldStarts } = await linkedEvent(SportEventStatus.SCHEDULED, Sport.GOLF, notice);
+    lastToldStarts.mockResolvedValueOnce(new Map([[eventId, listed.startDate]])).mockResolvedValueOnce(new Map());
+
+    const answers = [await service.tellSettledStart(eventId), await service.tellSettledStart(eventId), await service.tellSettledStart('no-such-event')];
+
+    expect(answers).toEqual([DISCARD_BACKGROUND_JOB, DISCARD_BACKGROUND_JOB, DISCARD_BACKGROUND_JOB]);
+    expect(notice.sportEventChangedJobs).not.toHaveBeenCalled();
   });
 
   it('asks about no event whose start the feed left where it was (#1735)', async () => {
     const { service, sportLeague, toldRecently } = await linkedEvent(SportEventStatus.SCHEDULED);
 
-    const changes = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [{ ...listed, venue: 'B Links' }] });
+    const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [{ ...listed, venue: 'B Links' }] });
 
     expect(changes.map((change) => [change.changed, change.membersToldRecently])).toEqual([[['venue'], false]]);
     expect(toldRecently).toHaveBeenCalledWith([]);
@@ -1123,8 +1158,8 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
   it('writes the format the feed names over a released event\'s, and keeps it when a later feed names none (#2430)', async () => {
     const { service, sportLeague, sportEvents, eventId } = await linkedEvent(SportEventStatus.SCHEDULED);
 
-    const named = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [{ ...listed, format: CompetitionFormat.TEAM_SCORE }] });
-    const silent = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [listed] });
+    const { changes: named } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [{ ...listed, format: CompetitionFormat.TEAM_SCORE }] });
+    const { changes: silent } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [listed] });
 
     expect(named.map((change) => change.changed)).toEqual([['format']]);
     expect(silent).toEqual([]);
@@ -1136,7 +1171,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     await sportEvents.update(eventId, { name: 'Bowl Games' });
     const renamed = { ...listed, name: 'College football 2026 season', venue: 'B Links' };
 
-    const changes = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [renamed], eventNames: new Map([[eventId, { name: 'Bowl Games' }]]) });
+    const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [renamed], eventNames: new Map([[eventId, { name: 'Bowl Games' }]]) });
 
     expect(changes.map((change) => change.changed)).toEqual([['venue']]);
     expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ name: 'Bowl Games', venue: 'B Links' }));
@@ -1147,7 +1182,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     const delayed = providerEvent('pga-2026-a', 'Alpha Open', 'Rain Links', new Date(listed.startDate.getTime() + DAY), new Date(listedEnd.getTime() + DAY));
     await service.importProviderSeason(importOf(sportLeague, [delayed]));
 
-    const changes = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [delayed] });
+    const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [delayed] });
 
     expect(changes.map((change) => change.changed)).toEqual([['venue', 'endDate']]);
     expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ venue: 'Rain Links', startDate: listed.startDate, endDate: delayed.endDate }));
@@ -1157,7 +1192,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     const { service, sportLeague, sportEvents, eventId } = await linkedEvent(SportEventStatus.SCHEDULED);
     const before = await sportEvents.findById(eventId);
 
-    const changes = await service.keepProviderEventsCurrent({
+    const { changes } = await service.keepProviderEventsCurrent({
       sportLeagueId: sportLeague.id,
       providerId: FEED,
       providerEvents: [{ ...listed, startDate: new Date(listed.startDate.getTime() - DAY), endDate: new Date(listedEnd.getTime() + DAY) }],
@@ -1172,7 +1207,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     const rescheduled = providerEvent('pga-2026-a', 'Alpha Open', 'A Links', new Date(listed.startDate.getTime() + 2 * DAY), new Date(listedEnd.getTime() + 3 * DAY));
     await service.importProviderSeason(importOf(sportLeague, [rescheduled]));
 
-    const changes = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [{ ...rescheduled, endDate: null }] });
+    const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [{ ...rescheduled, endDate: null }] });
 
     expect(changes.map((change) => change.changed)).toEqual([['startDate', 'endDate']]);
     const slot = expectDefined(store.seasonSlots.find((each) => each.startsAt?.getTime() === rescheduled.startDate.getTime()));
@@ -1183,7 +1218,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     const { service, sportLeague, sportEvents, eventId } = await linkedEvent(status);
     const before = await sportEvents.findById(eventId);
 
-    const changes = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [{ ...listed, name: 'Renamed', startDate: new Date(listed.startDate.getTime() + DAY) }] });
+    const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [{ ...listed, name: 'Renamed', startDate: new Date(listed.startDate.getTime() + DAY) }] });
 
     expect(changes).toEqual([]);
     expect(await sportEvents.findById(eventId)).toEqual(before);
@@ -1192,7 +1227,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
   it('keeps the venue and end when the provider stops sending them, and changes nothing when the details still match', async () => {
     const { service, sportLeague, sportEvents, eventId } = await linkedEvent();
 
-    const changes = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [{ ...listed, venue: null, endDate: null }, { ...listed, externalId: 'not-linked' }] });
+    const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [{ ...listed, venue: null, endDate: null }, { ...listed, externalId: 'not-linked' }] });
 
     expect(changes).toEqual([]);
     expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ venue: 'A Links', endDate: listed.endDate }));
@@ -1203,7 +1238,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     const { event: testEvent } = await service.createEvent({ seasonSlotIds: [store.addTestSlot(sportLeague, listed.startDate)], name: 'Test- Alpha Open' });
     const before = await sportEvents.findById(testEvent.id);
 
-    const changes = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [{ ...listed, name: 'Test- Alpha Open', startDate: new Date(listed.startDate.getTime() + DAY) }] });
+    const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [{ ...listed, name: 'Test- Alpha Open', startDate: new Date(listed.startDate.getTime() + DAY) }] });
 
     expect(changes).toEqual([]);
     expect(await sportEvents.findById(testEvent.id)).toEqual(before);
@@ -1222,7 +1257,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
       return realUpdate(id, updates, options);
     });
 
-    const changes = await service.keepProviderEventsCurrent({
+    const { changes } = await service.keepProviderEventsCurrent({
       sportLeagueId: sportLeague.id,
       providerId: FEED,
       providerEvents: [{ ...listed, name: 'Alpha Renamed' }, { ...second, name: 'Bravo Renamed' }],
@@ -1240,7 +1275,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     const { service, store, sportEvents, eventId } = await linkedEvent();
     const otherLeague = store.addSportLeague(store.sportLeagues[0].sportId, 'Other Tour');
 
-    const changes = await service.keepProviderEventsCurrent({ sportLeagueId: otherLeague.id, providerId: FEED, providerEvents: [{ ...listed, name: 'Renamed' }] });
+    const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: otherLeague.id, providerId: FEED, providerEvents: [{ ...listed, name: 'Renamed' }] });
 
     expect(changes).toEqual([]);
     expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ name: 'Alpha Open' }));

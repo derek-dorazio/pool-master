@@ -16,13 +16,13 @@
  *     type `K` names a league, sport or Season (`Sport`, `SportLeagueCode`, `ProviderLeagueCode`,
  *     `SeasonKey`…), unless `V` is a function type: a table of behaviour is a dispatch, not a
  *     fact. An empty `new Map<Sport, …>()` filled from API or database rows is an index over
- *     data, not a table in code, and is not reported.
+ *     data, not a table in code, and is not reported. A whole `Record<Sport, …>` (not
+ *     `Partial`) is not reported either: the compiler asks it for an entry for every sport, so
+ *     a new sport cannot be missed (Derek 2026-12-14, a drawing per sport).
  *
- * Grandfathered files sit on a shrink-only count (`eslint-rules/clock-year-baseline.json`): a
- * file over its count reports every hit, so a listed file cannot add one, and
- * `rules:check:baseline-ratchet` keeps the counts going down. Date arithmetic that is not a
- * season (the last day of a month, a calendar shown on screen) takes
- * `// poolmaster-allow-clock-year: <reason>` on the line before. The sport registry, the scoring
+ * Date arithmetic that is not a season (the last day of a month, a calendar shown on screen)
+ * takes `// poolmaster-allow-clock-year: <reason>` on the line before; a marker never excuses a
+ * table. The sport registry, the scoring
  * families and the display strings are exempt in eslint.config.js: a code-to-words map keyed by
  * sport is a display string, and the frozen registry is retired by its own check.
  *
@@ -30,8 +30,6 @@
  * Why lint: `Date` is a global and TypeScript cannot remove `new Date()` or `getFullYear`; the
  * Clock is injected, and lint guards the global.
  */
-import { relative, sep } from 'node:path';
-
 import { allowMarkers } from './allow-markers.mjs';
 
 const MARKER = 'poolmaster-allow-clock-year';
@@ -56,6 +54,21 @@ function keyNames(type) {
   }
 }
 
+/** The shared enums a table may be keyed by in full: the compiler then asks for an entry for every value. */
+const EXHAUSTIVE_KEYS = new Set(['Sport']);
+
+/**
+ * A `Record<Sport, …>` that names every sport (Derek 2026-12-14): the type refuses a missing or
+ * extra sport, so a new sport cannot slip past it. `Partial<Record<…>>` leaves sports out, and a
+ * league or Season key is open-ended, so both stay findings.
+ */
+function isExhaustiveEnumRecord(node, params) {
+  const names = keyNames(params[0]);
+  if (names.length === 0 || !names.every((name) => EXHAUSTIVE_KEYS.has(name))) return false;
+  const parent = node.parent?.type === 'TSTypeParameterInstantiation' ? node.parent.parent : undefined;
+  return !(parent?.type === 'TSTypeReference' && parent.typeName.type === 'Identifier' && parent.typeName.name === 'Partial');
+}
+
 function isKeyedByLeague(params) {
   const [key, value] = params ?? [];
   if (!key || !value || value.type === 'TSFunctionType') return false;
@@ -70,26 +83,17 @@ export default {
     docs: {
       description: 'No year worked out from a date, and no table of facts keyed by league, sport or Season, in production source: read the Season or the fact from the model.',
     },
-    schema: [{
-      type: 'object',
-      properties: { baseline: { type: 'object', additionalProperties: { type: 'integer', minimum: 0 } } },
-      additionalProperties: false,
-    }],
+    schema: [],
     messages: {
       clockYear:
         '{{method}}() works a year out of a date. The current year or season is the league\'s Season (its championshipYear or provider season id), read from the model or the API (rules/domain-model-conventions-rules.md §17). Date arithmetic that is not a season takes "// poolmaster-allow-clock-year: <reason>".',
       leagueTable:
         'A table keyed by {{key}} holds facts about particular leagues or sports in code. Put them on the model (a column on the league, slot definition or Season) and read them (rules/domain-model-conventions-rules.md §17).',
-      overBaseline:
-        '{{what}} — this file has {{found}} clock-year or league-table hits and eslint-rules/clock-year-baseline.json allows {{allowed}}. Remove the new one: read the fact from the model.',
       missingReason: 'poolmaster-allow-clock-year needs a reason: "// poolmaster-allow-clock-year: <why this is not a season>".',
       unusedAllow: 'This poolmaster-allow-clock-year marker excuses nothing; delete it.',
     },
   },
   create(context) {
-    const baseline = context.options[0]?.baseline ?? {};
-    const file = relative(context.cwd, context.filename).split(sep).join('/');
-    const allowed = baseline[file] ?? 0;
     const allow = allowMarkers(context, MARKER);
     const hits = [];
 
@@ -103,7 +107,7 @@ export default {
       TSTypeReference(node) {
         if (node.typeName.type !== 'Identifier' || node.typeName.name !== 'Record') return;
         const params = (node.typeArguments ?? node.typeParameters)?.params;
-        if (!isKeyedByLeague(params)) return;
+        if (!isKeyedByLeague(params) || isExhaustiveEnumRecord(node, params)) return;
         const key = keyNames(params[0]).join(' | ');
         hits.push({ node, messageId: 'leagueTable', data: { key }, what: `Record<${key}, …>` });
       },
@@ -117,10 +121,8 @@ export default {
       },
       'Program:exit'() {
         allow.reportUnused();
-        if (hits.length <= allowed) return;
         for (const { node, messageId, data, what } of hits) {
-          if (allowed === 0) context.report({ node, messageId, data });
-          else context.report({ node, messageId: 'overBaseline', data: { what, found: String(hits.length), allowed: String(allowed) } });
+          context.report({ node, messageId, data });
         }
       },
     };

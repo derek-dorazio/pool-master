@@ -26,7 +26,7 @@ function squadDetailsInclude(leagueMembership: Prisma.LeagueMembershipWhereInput
       include: {
         user: {
           omit: { passwordHash: true },
-          include: { memberships: { where: leagueMembership, select: { role: true } } },
+          include: { memberships: { where: leagueMembership, select: { role: true, status: true } } },
         },
       },
     },
@@ -144,6 +144,7 @@ function mapToSquadDetails(row: SquadDetailsRow): SquadDetails {
       membership: mapToSquadMembership(membership),
       user: mapToUser(membership.user),
       leagueRole: membership.user.memberships[0]?.role ?? null,
+      leagueMembershipStatus: membership.user.memberships[0]?.status ?? null,
     })),
   };
 }

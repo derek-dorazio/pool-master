@@ -117,7 +117,7 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
     resolveOpenOfEventValues: resolve('resolveOpenOfEventValues'),
     resolveWaivedOfEventValues: resolve('resolveWaivedOfEventValues'),
     resolveOpenOfSyncRun: resolve('resolveOpenOfSyncRun'),
-    resolveOpenOfProvider: resolve('resolveOpenOfProvider'),
+    resolveOpenOfProviders: resolve('resolveOpenOfProviders'),
     resolveOpenOfProviderExceptValues: resolve('resolveOpenOfProviderExceptValues'),
     resolveOpenOfProviderExceptSlots: resolve('resolveOpenOfProviderExceptSlots'),
     resolveOpenOfSeasonSlots: resolve('resolveOpenOfSeasonSlots'),
@@ -371,10 +371,22 @@ describe('ProviderSyncFindingService raising', () => {
     });
 
     // A league the Provider no longer syncs has its finding resolved (#2070).
-    expect(table.resolved).toEqual([{ resolveOpenOfProvider: { kind: ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING, providerId: PROVIDER.id, exceptSportLeagueIds: ['nfl'] } }]);
+    expect(table.resolved).toEqual([{ resolveOpenOfProviders: { kind: ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING, providers: [{ providerId: PROVIDER.id, exceptSportLeagueIds: ['nfl'] }] } }]);
     expect(table.raised).toEqual([[
       { kind: ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING, severity: ProviderSyncFindingSeverity.ERROR, sportLeagueId: 'nfl', sportEventId: null, providerId: PROVIDER.id, providerValue: null, providerValueName: null },
     ]]);
+  });
+
+  it('resolves every Provider\'s missing webhook secret findings in one statement, however many Providers there are, each keeping the leagues it still syncs (#3150)', async () => {
+    const other = { ...PROVIDER, id: 'provider-other', code: 'OTHER' as typeof PROVIDER.code };
+    const { findings, table } = service({ providers: { all: () => [PROVIDER, other] } });
+
+    await findings.checkWebhookSecrets({
+      syncedLeagues: [buildSportLeague({ id: 'nfl', selectedProviderMapping: buildProviderMapping({ providerCode: PROVIDER.code }) })],
+      isMissingSecret: (provider) => provider.id === PROVIDER.id,
+    });
+
+    expect(table.resolved).toEqual([{ resolveOpenOfProviders: { kind: ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING, providers: [{ providerId: PROVIDER.id, exceptSportLeagueIds: ['nfl'] }, { providerId: 'provider-other' }] } }]);
   });
 
   it('resolves a Provider\'s missing webhook secret findings once its secret is set or its webhooks are off', async () => {
@@ -383,7 +395,7 @@ describe('ProviderSyncFindingService raising', () => {
     await findings.checkWebhookSecrets({ syncedLeagues: [buildSportLeague({ id: 'nfl' })], isMissingSecret: () => false });
 
     expect(table.raised).toEqual([]);
-    expect(table.resolved).toEqual([{ resolveOpenOfProvider: { kind: ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING, providerId: PROVIDER.id } }]);
+    expect(table.resolved).toEqual([{ resolveOpenOfProviders: { kind: ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING, providers: [{ providerId: PROVIDER.id }] } }]);
   });
 });
 
@@ -523,7 +535,7 @@ describe('ProviderSyncFindingService rate-limit findings', () => {
 
     await findings.resolveProviderRateLimited(PROVIDER.id);
 
-    expect(table.resolved).toEqual([{ resolveOpenOfProvider: { kind: ProviderSyncFindingKind.PROVIDER_RATE_LIMITED, providerId: PROVIDER.id } }]);
+    expect(table.resolved).toEqual([{ resolveOpenOfProviders: { kind: ProviderSyncFindingKind.PROVIDER_RATE_LIMITED, providers: [{ providerId: PROVIDER.id }] } }]);
   });});
 
 describe('ProviderSyncFindingService league resolves by source', () => {

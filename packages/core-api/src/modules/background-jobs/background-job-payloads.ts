@@ -27,6 +27,7 @@ import { RefreshEventLocksJobPayloadSchema } from '../events/lock-time-job';
 import { RefreshSlotTiebreakersJobPayloadSchema } from '../events/slot-tiebreaker-job';
 import { RecheckAllRemindersJobPayloadSchema, RecheckEventRemindersJobPayloadSchema } from '../notifications/recheck-reminders-job';
 import { ReopenVoidedEntryWeeksJobPayloadSchema, VoidUnplayedGamePicksJobPayloadSchema } from '../selections/void-game-picks-job';
+import { TellSettledEventStartJobPayloadSchema } from '../events/settled-start-job';
 import { SyncLeagueRosterJobPayloadSchema } from '../ingestion/roster/league-roster-sync-job';
 import { RefreshStatusJobPayloadSchema } from '../events/status-refresh-job-requests';
 import { RefreshSeasonCompetitionStatusJobPayloadSchema, RefreshSeasonPhaseStatusJobPayloadSchema, SeasonCompetitionRefreshOf } from '../events/season-competition-status-job-requests';
@@ -99,6 +100,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.CHECK_PROVIDER_FINDINGS]: CheckProviderFindingsJobPayloadSchema,
   [BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS]: SweepstakesDrawReceiptsJobPayloadSchema,
   [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: ReopenVoidedEntryWeeksJobPayloadSchema,
+  [BackgroundJobType.TELL_SETTLED_EVENT_START]: TellSettledEventStartJobPayloadSchema,
   [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: CheckChampionshipYearJobPayloadSchema,
   [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: PlanPreviewEndingJobPayloadSchema,
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: MemberJoinedNextDayJobPayloadSchema,
@@ -178,6 +180,7 @@ export const BACKGROUND_JOB_SCOPES: {
   // The sweep reads only the contest's draw, so the job names no event.
   [BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS]: () => ({}),
   [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: ({ sportEventId }) => ({ sportEventId }),
+  [BackgroundJobType.TELL_SETTLED_EVENT_START]: ({ sportEventId }) => ({ sportEventId }),
   // A championship year spans every sport league, so the job names none.
   [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: () => ({}),
   // An office league's plan names no sport league or event.

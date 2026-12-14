@@ -4,11 +4,14 @@ import {
   createLeagueSquad,
   createSquadOwnerInvitation,
   generateInviteLink,
+  getTeamOwnerInvitationPreview,
   loginUser,
   listLeagueSquads,
   registerWithTeamOwnerInvitation,
   leaveLeague,
 } from '@poolmaster/shared/generated/hey-api';
+import { TeamOwnerInvitationPreviewResponseSchema } from '@poolmaster/shared/dto';
+import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { randomUUID } from 'node:crypto';
 import { buildLeagueWithCommissioner, buildRegisteredUser } from './builders';
 import {
@@ -62,6 +65,9 @@ describe('SDK Functional: Squads', () => {
       // existing-user case, which `createSquadOwnerInvitation` accepts on the spot.
       expect(inviteResponse.data?.invitation.status).toBe('PENDING');
       const inviteCode = inviteResponse.data?.invitation.inviteCode as string;
+
+      const preview = await getTeamOwnerInvitationPreview({ client: getSdkClient(), path: { inviteCode } });
+      expect(expectMatchesSchema(TeamOwnerInvitationPreviewResponseSchema, preview.data).invitation.status).toBe('PENDING');
 
       const password = 'Stranger-pass-1!';
       const registerResponse = await registerWithTeamOwnerInvitation({

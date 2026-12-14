@@ -98,6 +98,7 @@ async function runEventsSync(sportLeagueId: string, events: Array<ProviderEventD
     sportEvents: integrationSportEventServices(prisma).sportEvents,
     runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), () => new Date(), undefined, integrationSyncFindings(prisma)),
     jobs: integrationBackgroundJobs(prisma).queue,
+    domainEvents: testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }),
     now: () => NOW,
   });
   await sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE });
