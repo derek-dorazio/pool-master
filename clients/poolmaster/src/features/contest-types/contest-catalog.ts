@@ -3,8 +3,9 @@ import type { ContestConfigTemplateDto, SportLeagueDto, SportLeagueListResponse 
 
 /**
  * One contest type on the contest types pages (#803): a format as one sport league offers it. It
- * leads with its default template and lists the league's other templates of that format as
- * variations, whatever slots each covers (#2010).
+ * is led by the first template the API lists for that format (the default when the league has
+ * one) and lists the league's other templates of that format as variations, whatever slots each
+ * covers (#2010).
  */
 export interface ContestTypeTile {
   key: string;
@@ -41,7 +42,8 @@ function groupBy<Item>(items: readonly Item[], keyOf: (item: Item) => string) {
 }
 
 /**
- * One tile per format, each led by its default, the format's other templates as its variations.
+ * One tile per format, each led by the first template the API lists for it (its default when
+ * there is one), the format's other templates as its variations.
  * The API lists a league's templates in the catalog order (#3140): its formats in its own format
  * order, each format's default first, so the tiles keep it. `key` names the sport league, so the
  * same setup under two leagues is two tiles.
