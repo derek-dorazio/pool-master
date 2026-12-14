@@ -9,14 +9,12 @@
  * suites' job (rules/testing-rules.md §2).
  */
 import { getChampionship, listChampionshipYears, listContestResults } from '@poolmaster/shared/generated/hey-api';
-import { automaticResettleDueNow, awaitJobsIdle, awaitMail, must, sleep } from './harness';
-import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, openFindings, pickSlot, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean, type Member } from './journey';
+import { automaticResettleDueNow, awaitJobsIdle, awaitMail, must } from './harness';
+import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, kickOffNow, openFindings, pickSlot, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean, type Member } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep, runChampionshipYearCheck } from './sweeps';
 import { NflWorld, type NflGameRow } from './world/nfl-world';
 
-/** Time from scheduling the games to the first kickoff: enough to sync, release, set up and pick. */
-const KICKOFF_LEAD_MS = 3 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 /** Every game's final score: the home side wins, and the tiebreaker game's total is their sum. */
 const HOME_SCORE = 24;
@@ -53,7 +51,7 @@ test('a synced season is set up, picked, scored, settled, corrected, re-settled 
 
   // The vendor's season: two games in every regular-season week and one in every postseason round,
   // all starting together soon, so every slot of the year is dated and played within the run.
-  const firstKickoff = Date.now() + KICKOFF_LEAD_MS;
+  const firstKickoff = Date.now() + SCHEDULE_AHEAD_MS;
   const gamesBySlot = new Map<string, NflGameRow[]>();
   league.slots.forEach((slot, index) => {
     const feedPlace = slot.place;
@@ -115,8 +113,8 @@ test('a synced season is set up, picked, scored, settled, corrected, re-settled 
     plays.push({ castLeague, pickEms, survivor, skipper });
   }
 
-  // Every game kicks off, then the home side wins every one; the sync reads it.
-  await sleep(Math.max(0, firstKickoff + league.slots.length * 1000 + 5_000 - Date.now()));
+  // The vendor brings every game forward to kick off now, then the home side wins every one; the sync reads it.
+  await kickOffNow(run, league, released.map((event) => event.id), (to) => world.bringForward(world.games, to));
   for (const game of world.games) world.play(game, 'final', HOME_SCORE, AWAY_SCORE);
   await syncScores(run, released.map((event) => event.id));
 

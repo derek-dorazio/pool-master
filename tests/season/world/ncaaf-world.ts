@@ -7,6 +7,7 @@
  * read the world as it stands at each request.
  */
 import { pagedRoute, type FakeRequest, type FakeRoute } from '../../support/balldontlie-fake-api';
+import { shiftStarts } from './starts';
 
 export interface NcaafTeam {
   id: number;
@@ -78,6 +79,11 @@ export class NcaafWorld {
     const game: NcaafGameRow = { id: this.nextGameId++, season, week, date: at.toISOString(), home, visitor, state: 'scheduled', homeScore: 0, awayScore: 0 };
     this.games.push(game);
     return game;
+  }
+
+  /** The vendor brings the games forward, the earliest to start at `to`, keeping their gaps; answers the last start. */
+  bringForward(games: readonly NcaafGameRow[], to: Date): Date {
+    return shiftStarts(games, to, (game) => new Date(game.date), (game, at) => { game.date = at.toISOString(); });
   }
 
   /** Finishes a game with its final score. */

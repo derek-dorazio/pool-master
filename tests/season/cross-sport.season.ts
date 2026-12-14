@@ -9,15 +9,13 @@
  */
 import { getChampionship, listCups, updateProviderLeague } from '@poolmaster/shared/generated/hey-api';
 import { awaitJobsIdle, awaitMail, must, sleep } from './harness';
-import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, openFindings, pickRoster, pickSlot, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncScores, type CastLeague } from './journey';
+import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickRoster, pickSlot, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncScores, type CastLeague } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep, runChampionshipYearCheck } from './sweeps';
 import { GolfWorld, vendorDay } from './world/golf-world';
 import { NflWorld } from './world/nfl-world';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** Time from scheduling the NFL's games to the first kickoff: enough to sync, release, set up and pick. */
-const KICKOFF_LEAD_MS = 4 * 60 * 1000;
 /** Time the row needs from its start to the last golf pick, with room to spare. */
 const PICKING_ROOM_MS = 20 * 60 * 1000;
 /** The stat correction window the reference data gives golf: the feed's date-only end needs it (see `golf.season.ts`). */
@@ -49,9 +47,9 @@ test('a championship year with contests in two sports waits for both, crowns the
   const football = await addSyncedSeason(active, 'nfl', 'nfl', year);
   const pga = await addSyncedSeason(active, 'pga', 'pga', year);
 
-  // The NFL's season: one game in every slot, all kicking off together soon, the home side
+  // The NFL's season: one game in every slot, all kicking off together later, the home side
   // winning, so every NFL slot of the year is dated and played within the run.
-  const firstKickoff = Date.now() + KICKOFF_LEAD_MS;
+  const firstKickoff = Date.now() + SCHEDULE_AHEAD_MS;
   football.slots.forEach((slot, index) => {
     const feedPlace = slot.place;
     if (feedPlace === null) throw new Error(`The NFL's slot ${slot.key} has no feed place`);
@@ -85,8 +83,8 @@ test('a championship year with contests in two sports waits for both, crowns the
     plays.push({ castLeague, pickEm, roster });
   }
 
-  // The NFL's games are all played and the pick'ems settle.
-  await sleep(Math.max(0, firstKickoff + football.slots.length * 1000 + 5_000 - Date.now()));
+  // The vendor brings the NFL's games forward to kick off now; they are all played and the pick'ems settle.
+  await kickOffNow(active, football, footballEvents.map((event) => event.id), (to) => nfl.bringForward(nfl.games, to));
   for (const game of nfl.games) nfl.play(game, 'final', 24, 17);
   await syncScores(active, footballEvents.map((event) => event.id));
   for (const { castLeague, pickEm } of plays) {
