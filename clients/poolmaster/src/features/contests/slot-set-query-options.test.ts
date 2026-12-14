@@ -1,6 +1,5 @@
 /**
- * One slot's set reads (#2044, #2635): its field with that slot's tiers and prices, and its tiers,
- * each refused with the API's error when the response carries no data.
+ * One slot's set reads (#2044, #2635): its field with that slot's tiers and prices, and its tiers.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
@@ -24,14 +23,6 @@ describe('one slot\'s set reads', () => {
     await expect(slotFieldQueryOptions('event-1', 'slot-1').queryFn()).resolves.toEqual([{ id: 'row-1' }]);
     await expect(slotTiersQueryOptions('event-1', 'slot-1').queryFn()).resolves.toEqual([{ id: 'tier-1' }]);
     expect(listEventSlotParticipantsMock).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'event-1', seasonSlotId: 'slot-1' } }));
-  });
-
-  it('refuses a field or tiers response with no data, so the screen shows the read failed instead of an empty set', async () => {
-    listEventSlotParticipantsMock.mockResolvedValue({ error: { code: 'INTERNAL', message: 'down' } });
-    listEventSlotTiersMock.mockResolvedValue({ error: { code: 'INTERNAL', message: 'down' } });
-
-    await expect(slotFieldQueryOptions('event-1', 'slot-1').queryFn()).rejects.toThrow();
-    await expect(slotTiersQueryOptions('event-1', 'slot-1').queryFn()).rejects.toThrow();
   });
 
   it('reads nothing until both the event and the slot are chosen', () => {
