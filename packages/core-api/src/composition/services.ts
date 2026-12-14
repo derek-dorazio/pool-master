@@ -1,0 +1,244 @@
+/**
+ * One assembly function per service a test also builds by itself (#3004): each takes the adapters
+ * and the service's collaborators, and is the only place that service's ports are picked from the
+ * adapters. `composeApp` calls each with the app's own collaborators; a test calls the same
+ * function with the doubles it needs, so a service's wiring is written once.
+ *
+ * `deps` is the service's own dependency type without the ports, so a new collaborator fails to
+ * compile at every caller and a new port fails here alone.
+ */
+import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../core/clock';
+import type { Adapters } from './adapters';
+import { AuthService } from '../modules/auth/auth-service';
+import { PasswordChangedNotifier } from '../modules/auth/password-changed-notifier';
+import { UserService } from '../modules/users/user-service';
+import type { EmailService } from '../modules/email';
+import { ContestEntryPickService } from '../modules/contest-entry-picks';
+import { ParticipantService } from '../modules/participants/service';
+import type { DomainEvents } from '../modules/domain-events';
+import { LockTimeService, type LockTimeServiceDeps } from '../modules/events/lock-time-service';
+import { DrawReceipts, type DrawReceiptsDeps } from '../modules/selections/draw-receipts';
+import { SportLeaguePageService, type SportLeaguePageServiceDeps } from '../modules/sport-catalog/sport-league-page';
+import { SeasonSlotGamesService, type SeasonSlotGamesServiceDeps } from '../modules/events/season-slot-games-service';
+import { SeasonSlotWindowService, type SeasonSlotWindowServiceDeps } from '../modules/events/season-slot-window-service';
+import { EventSyncJobs, type EventSyncJobsDependencies } from '../modules/ingestion/event-sync-jobs';
+import { ProviderSyncRunLedger } from '../modules/ingestion/persistence/provider-sync-run-ledger';
+import { ProviderSettingsService, type ProviderSettingsServiceDeps } from '../modules/ingestion/provider-settings-service';
+import { BackgroundJobQueue } from '../modules/background-jobs';
+import { SportEventTierService, type SportEventTierServiceDeps } from '../modules/events/sport-event-tier-service';
+import { PredictionService, type PredictionServiceDeps } from '../modules/selections/prediction-service';
+import { SquaresService, type SquaresServiceDeps } from '../modules/selections/squares-service';
+import { SelectionService, type SelectionServiceDeps } from '../modules/selections/service';
+import { ChampionshipService, type ChampionshipServiceDeps } from '../modules/championship/service';
+import { SlotResettleService, type SlotResettleServiceDeps } from '../modules/events/slot-resettle-service';
+import { SlotStatusService, type SlotStatusServiceDeps } from '../modules/events/slot-status-service';
+import { SeasonCompetitionStatusService, type SeasonCompetitionStatusServiceDeps } from '../modules/events/season-competition-status-service';
+import { ProviderSyncFindingService, type ProviderSyncFindingServiceDeps } from '../modules/ingestion/findings/provider-sync-finding-service';
+import { PasswordResetService, type PasswordResetServiceDeps } from '../modules/auth/password-reset-service';
+import { EmailChangeUndoService, type EmailChangeUndoServiceDeps } from '../modules/auth/email-change-undo-service';
+
+export function buildSportEventTierService(adapters: Adapters, deps: Omit<SportEventTierServiceDeps, 'sportEvents' | 'tiers' | 'valuations' | 'field' | 'matches' | 'participants' | 'ratings' | 'platformTierProfiles' | 'platformPricingProfiles'>): SportEventTierService {
+  return new SportEventTierService({
+    ...deps,
+    sportEvents: adapters.sportEvents,
+    tiers: adapters.sportEventSlotTiers,
+    valuations: adapters.sportEventSlotParticipantValuations,
+    field: adapters.sportEventParticipants,
+    matches: adapters.sportEventRoundMatches,
+    participants: adapters.participants,
+    ratings: adapters.playerRatings,
+    platformTierProfiles: adapters.platformTierProfiles,
+    platformPricingProfiles: adapters.platformPricingProfiles,
+  });
+}
+
+export function buildPredictionService(adapters: Adapters, deps: Omit<PredictionServiceDeps, 'contests' | 'configurations' | 'entries' | 'squadMemberships' | 'sportEvents' | 'matches' | 'field' | 'participants' | 'predictions' | 'seats' | 'polls'>): PredictionService {
+  return new PredictionService({
+    ...deps,
+    contests: adapters.contests,
+    configurations: adapters.contestConfigurations,
+    entries: adapters.contestEntries,
+    squadMemberships: adapters.squadMemberships,
+    sportEvents: adapters.sportEvents,
+    matches: adapters.sportEventRoundMatches,
+    field: adapters.sportEventParticipants,
+    participants: adapters.participants,
+    predictions: adapters.contestEntryRoundMatchPredictions,
+    seats: adapters.bracketSeats,
+    polls: adapters.pollRanks,
+  });
+}
+
+export function buildSquaresService(adapters: Adapters, deps: Omit<SquaresServiceDeps, 'contests' | 'configurations' | 'entries' | 'memberships' | 'squadMemberships' | 'sportEvents' | 'matches' | 'field' | 'participants' | 'squares' | 'standings'>): SquaresService {
+  return new SquaresService({
+    ...deps,
+    contests: adapters.contests,
+    configurations: adapters.contestConfigurations,
+    entries: adapters.contestEntries,
+    memberships: adapters.leagueMemberships,
+    squadMemberships: adapters.squadMemberships,
+    sportEvents: adapters.sportEvents,
+    matches: adapters.sportEventRoundMatches,
+    field: adapters.sportEventParticipants,
+    participants: adapters.participants,
+    squares: adapters.squares,
+    standings: adapters.contestEntryStandings,
+  });
+}
+
+export function buildSelectionService(adapters: Adapters, deps: Omit<SelectionServiceDeps, 'contests' | 'configurations' | 'entries' | 'memberships' | 'squadMemberships' | 'field' | 'participants' | 'picks' | 'sportEvents' | 'matches'>): SelectionService {
+  return new SelectionService({
+    ...deps,
+    contests: adapters.contests,
+    configurations: adapters.contestConfigurations,
+    entries: adapters.contestEntries,
+    memberships: adapters.leagueMemberships,
+    squadMemberships: adapters.squadMemberships,
+    field: adapters.sportEventParticipants,
+    participants: adapters.participants,
+    picks: adapters.contestEntryPicks,
+    sportEvents: adapters.sportEvents,
+    matches: adapters.sportEventRoundMatches,
+  });
+}
+
+export function buildChampionshipService(adapters: Adapters, deps: Omit<ChampionshipServiceDeps, 'finishes' | 'leagues' | 'squads' | 'closedYears' | 'pointsProfiles' | 'championshipProfiles'>): ChampionshipService {
+  return new ChampionshipService({
+    ...deps,
+    finishes: adapters.championships,
+    leagues: adapters.leagues,
+    squads: adapters.squads,
+    closedYears: adapters.leagueChampionshipYears,
+    pointsProfiles: adapters.pointsProfiles,
+    championshipProfiles: adapters.championshipProfiles,
+  });
+}
+
+export function buildSlotResettleService(adapters: Adapters, deps: Omit<SlotResettleServiceDeps, 'slots' | 'resettles' | 'sportEvents'>): SlotResettleService {
+  return new SlotResettleService({
+    ...deps,
+    slots: adapters.slotStatuses,
+    resettles: adapters.contestResettles,
+    sportEvents: adapters.sportEvents,
+  });
+}
+
+export function buildSlotStatusService(adapters: Adapters, deps: Omit<SlotStatusServiceDeps, 'slots' | 'sportEvents'>): SlotStatusService {
+  return new SlotStatusService({
+    ...deps,
+    slots: adapters.slotStatuses,
+    sportEvents: adapters.sportEvents,
+  });
+}
+
+export function buildSeasonCompetitionStatusService(adapters: Adapters, deps: Omit<SeasonCompetitionStatusServiceDeps, 'statuses'>): SeasonCompetitionStatusService {
+  return new SeasonCompetitionStatusService({
+    ...deps,
+    statuses: adapters.seasonCompetitionStatuses,
+  });
+}
+
+export function buildProviderSyncFindingService(adapters: Adapters, deps: Omit<ProviderSyncFindingServiceDeps, 'repository' | 'slotNamePatterns'>): ProviderSyncFindingService {
+  return new ProviderSyncFindingService({
+    ...deps,
+    repository: adapters.providerSyncFindings,
+    slotNamePatterns: adapters.slotNamePatterns,
+  });
+}
+
+function buildPasswordResetService(adapters: Adapters, deps: Omit<PasswordResetServiceDeps, 'users' | 'userCredentials' | 'passwordResetTokens' | 'refreshTokens'>): PasswordResetService {
+  return new PasswordResetService({
+    ...deps,
+    users: adapters.users,
+    userCredentials: adapters.userCredentials,
+    passwordResetTokens: adapters.passwordResetTokens,
+    refreshTokens: adapters.refreshTokens,
+  });
+}
+
+function buildEmailChangeUndoService(adapters: Adapters, deps: Omit<EmailChangeUndoServiceDeps, 'users' | 'userCredentials' | 'emailChangeUndoTokens' | 'passwordResetTokens' | 'refreshTokens' | 'emailChanges'>): EmailChangeUndoService {
+  return new EmailChangeUndoService({
+    ...deps,
+    users: adapters.users,
+    userCredentials: adapters.userCredentials,
+    emailChangeUndoTokens: adapters.emailChangeUndoTokens,
+    passwordResetTokens: adapters.passwordResetTokens,
+    refreshTokens: adapters.refreshTokens,
+    emailChanges: adapters.emailChangeTransaction,
+  });
+}
+
+/** The account services: sign-in and sessions, password reset, the email change undo, and the user service over the three. */
+export function buildAccountServices(adapters: Adapters, deps: {
+  now: Clock;
+  /** The clock an email change's undo link is judged by. */
+  undoNow: Clock;
+  email: EmailService;
+  appBaseUrl: string;
+  logger?: FastifyBaseLogger;
+}): { authService: AuthService; passwordResetService: PasswordResetService; emailChangeUndoService: EmailChangeUndoService; userService: UserService } {
+  const { now, email, appBaseUrl, logger } = deps;
+  const authService = new AuthService(adapters.users, adapters.refreshTokens, adapters.userCredentials, now, logger);
+  const passwordResetService = buildPasswordResetService(adapters, { now, email, appBaseUrl, logger });
+  const emailChangeUndoService = buildEmailChangeUndoService(adapters, { now: deps.undoNow, email, appBaseUrl, logger });
+  const userService = new UserService(
+    adapters.users,
+    adapters.userCredentials,
+    adapters.refreshTokens,
+    adapters.passwordResetTokens,
+    new PasswordChangedNotifier(adapters.users, email, appBaseUrl, logger),
+    emailChangeUndoService,
+    passwordResetService,
+    now,
+    logger,
+  );
+  return { authService, passwordResetService, emailChangeUndoService, userService };
+}
+
+export function buildParticipantService(adapters: Adapters, deps: { domainEvents: Pick<DomainEvents, 'collect'>; now: Clock; logger?: FastifyBaseLogger }): ParticipantService {
+  return new ParticipantService(adapters.participants, adapters.participantProviderMappings, deps.domainEvents, deps.now, deps.logger);
+}
+
+export function buildLockTimeService(adapters: Adapters, deps: Omit<LockTimeServiceDeps, 'seasons'>): LockTimeService {
+  return new LockTimeService({ ...deps, seasons: adapters.sportLeagueSeasons });
+}
+
+export function buildDrawReceipts(adapters: Adapters, deps: Omit<DrawReceiptsDeps, 'contests'>): DrawReceipts {
+  return new DrawReceipts({ ...deps, contests: adapters.contests });
+}
+
+export function buildSportLeaguePageService(adapters: Adapters, deps: Omit<SportLeaguePageServiceDeps, 'reader'>): SportLeaguePageService {
+  return new SportLeaguePageService({ ...deps, reader: adapters.sportLeaguePages });
+}
+
+export function buildSeasonSlotGamesService(adapters: Adapters, deps: Omit<SeasonSlotGamesServiceDeps, 'seasons' | 'findings'>): SeasonSlotGamesService {
+  return new SeasonSlotGamesService({ ...deps, seasons: adapters.sportLeagueSeasons, findings: adapters.providerSyncFindings });
+}
+
+export function buildSeasonSlotWindowService(adapters: Adapters, deps: Omit<SeasonSlotWindowServiceDeps, 'seasons'>): SeasonSlotWindowService {
+  return new SeasonSlotWindowService({ ...deps, seasons: adapters.sportLeagueSeasons });
+}
+
+/** The ledger of provider sync runs; `findings` are the checks each run's outcome makes. */
+export function buildProviderSyncRunLedger(adapters: Adapters, deps: { now: Clock; logger?: FastifyBaseLogger; findings?: ConstructorParameters<typeof ProviderSyncRunLedger>[3] }): ProviderSyncRunLedger {
+  return new ProviderSyncRunLedger(adapters.providerSyncRuns, deps.now, deps.logger, deps.findings);
+}
+
+export function buildEventSyncJobs(adapters: Adapters, deps: Omit<EventSyncJobsDependencies, 'sportEvents' | 'syncRuns'>): EventSyncJobs {
+  return new EventSyncJobs({ ...deps, sportEvents: adapters.sportEvents, syncRuns: adapters.providerSyncRuns });
+}
+
+export function buildProviderSettingsService(adapters: Adapters, deps: Omit<ProviderSettingsServiceDeps, 'repository'>): ProviderSettingsService {
+  return new ProviderSettingsService({ ...deps, repository: adapters.providerSettings });
+}
+
+/** The one way to queue a background job, over the job table. */
+export function buildBackgroundJobQueue(adapters: Adapters, deps: Omit<ConstructorParameters<typeof BackgroundJobQueue>[0], 'jobs'>): BackgroundJobQueue {
+  return new BackgroundJobQueue({ ...deps, jobs: adapters.backgroundJobs });
+}
+
+/** The one insert path for roster picks and draws. */
+export function buildContestEntryPickService(adapters: Adapters, logger?: FastifyBaseLogger): ContestEntryPickService {
+  return new ContestEntryPickService(adapters.contestEntryPickWriter, logger);
+}

@@ -16,7 +16,7 @@ import type { Clock } from '../../core/clock';
 import type { DomainEvents } from '../domain-events';
 import { DomainEventType } from '../domain-events/domain-event';
 
-interface LockTimeServiceDeps {
+export interface LockTimeServiceDeps {
   seasons: Pick<SportLeagueSeasonRepository, 'findEventLocks' | 'writeLocks'>;
   /** What follows locks moving (`CONTEST_LOCKS_MOVED`): contests' go-live and reminders are worked out again. */
   domainEvents: Pick<DomainEvents, 'collect'>;

@@ -42,7 +42,7 @@ function PaymentLine({
 function PaymentsCard<T>({ errorFallback, help, query, renderRow, testId }: {
   errorFallback: string;
   help: string;
-  query: { data: readonly T[] | undefined; error: Error | null; isError: boolean; refetch: () => unknown };
+  query: { data: readonly T[] | undefined; error: unknown; isError: boolean; refetch: () => unknown };
   renderRow: (payment: T) => ReactNode;
   testId: string;
 }) {

@@ -1,11 +1,12 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ColorScheme } from '@poolmaster/shared/domain';
-import { AUTH_ME_QUERY_KEY, type AuthSessionUser } from '@/features/auth/auth-session-cache';
+import { type AuthSessionEntry, AUTH_ME_READ } from '@/features/auth/auth-session-cache';
 import { DEFAULT_DISPLAY_PREFERENCES } from '@/features/shared/ui';
 import { setDeviceDark } from '@/test/device-color-scheme';
 import { mockApi } from '@/test/msw-api';
 import { buildCurrentUser, primeMyAccount, primeMyAccountThenRefetches, renderMyAccount } from '@/test/my-account-harness';
+import { getUserQueryKey } from '@/lib/api';
 
 async function openPreferencesDialog() {
   fireEvent.click(await screen.findByRole('button', { name: 'Edit Preferences' }));
@@ -74,7 +75,7 @@ describe('My account › Preferences', () => {
     expect(screen.queryByTestId('my-account-preferences-dialog')).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('my-account-preferences-time-zone')).toHaveTextContent('Central (Chicago)'));
     expect(screen.getByTestId('my-account-preferences-clock')).toHaveTextContent('24-hour');
-    expect(queryClient.getQueryData<AuthSessionUser>(AUTH_ME_QUERY_KEY)).toMatchObject({ timezone: 'America/Chicago' });
+    expect(queryClient.getQueryData<AuthSessionEntry>(getUserQueryKey(AUTH_ME_READ))?.user).toMatchObject({ timezone: 'America/Chicago' });
   });
 
   it('leaves an unchosen theme unsaved when the member saves other preferences', async () => {

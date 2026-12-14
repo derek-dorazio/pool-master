@@ -260,7 +260,7 @@ inside its transaction which rows moved), writes the jobs in its own transaction
 that fails or loses a guarded race has none. A job handler that changes state describes its own
 change the same way, so a chain of follow-ups reads in the map, not in handlers. Each handler
 lives beside its job's builder in the module that owns the job; the map only imports them, and
-`DomainEvents` is built once in `index.ts` and passed as a required dependency.
+`DomainEvents` is built once in the composition root (`composition/app.ts`) and passed as a required dependency.
 
 A module that needs another module's result now (a read, a validation, a write in the same unit
 of work) still calls that module's service directly. A handler is for work that can happen after
@@ -500,7 +500,7 @@ that two requests can race for is taken inside the create's transaction under th
 create already holds or takes for it (the entries-per-contest cap counts under the contest's lock,
 the sports-leagues-a-year cap under the league's, when a contest is made in a season or moved into
 one), never as a read before the write. The plan entitlements service is a required dependency of every service
-that checks one, passed from the one instance in `index.ts`; there is no default for a test to
+that checks one, passed from the one instance the composition root builds; there is no default for a test to
 fall back on.
 
 ### Sport extension
@@ -633,7 +633,7 @@ can see. The suites themselves are governed by `testing-rules.md` §2 *Test Laye
 | `core-api/src/mappers` | One projection per object: field selection and `Date → ISO string` | Anything conditional on the caller | The contract-verification suites, which parse real responses against the DTO schema — a stronger check than asserting a mapper's return against a literal |
 | `shared/dto` | Zod schemas, their inferred types, and the `registerSchema` call that publishes each as a named OpenAPI component | Viewer context (below); per-caller variants | Unit tests over the generated artifacts: that every registered component is published, and that the generator emits `| null` where the schema says nullable |
 | `<object>/routes.ts` | Path, method, schema refs and the route's declared `access`. It receives its services | Logic, and construction: a route file builds no adapter and calls no `getAppPrisma()` (the route files that still do are #3004's to move). A route declares; it does not decide or wire | Contract-verification integration (does the response still match its schema) and functional suites driven through the **generated SDK** (does the published contract and the client still agree) |
-| The composition root (`core-api/src/index.ts`, with `composition/adapters.ts`) | Building every adapter once, in `buildAdapters`, whose result `Adapters` names each one by its port, and handing ports, the clock, the domain events and, to sweeps and the admin and webhook routes only, a job starter. The only place that knows both an interface and its implementation. The root calls a service's constructor itself. A module keeps a `wiring.ts` only where it assembles something of the module's own from ports (several services that share dependencies, or a closure over a reader); it takes the service's own `Deps` type, builds no adapter, and imports nothing from `adapters/`, `composition/` or `@prisma/client`. A module that needs another module's service receives it as an argument | Logic. `composition/adapters.ts` holds constructions only, one per adapter class, each declared as its port | The app starting: every suite that boots the real app (functional, browser, full season) fails if a service is handed the wrong thing, and the compiler refuses a missing or mistyped port |
+| The composition root (`core-api/src/composition/`: `adapters.ts`, `services.ts`, `app.ts`, called by `index.ts`) | Building every adapter once, in `buildAdapters`, whose result `Adapters` names each one by its port; building every service, job handler and scheduler and registering every plugin and module, in `composeApp(app, adapters, edges)`, which starts nothing and takes every edge of the process (the clock, the environment, the job lock, the provider registry, the process-wide caches) as a required argument; and handing ports, the clock, the domain events and, to sweeps and the admin and webhook routes only, a job starter. The only place that knows both an interface and its implementation. The root calls a service's constructor itself, in one place per service: `composeApp`, or for a service a test also builds by itself an assembly function in `composition/services.ts` (`buildXService(adapters, deps)`, where `deps` is the service's own `Deps` type without its ports) that `composeApp` and the test both call, the test with the doubles it needs. `index.ts` builds the process's edges, calls `composeApp`, and alone starts the job runner, the schedulers and the listener; the integration suite's app (`tests/integration/helpers.ts`) calls the same `composeApp` with test edges and runs the handlers it lists from the map `composeApp` returns. Neither file constructs a service or an adapter. A read cache a route keeps is built by the root and handed in as a required option, keyed from the route's typed query. A module keeps a `wiring.ts` only where it assembles something of the module's own from ports (several services that share dependencies, or a closure over a reader); it takes the service's own `Deps` type, builds no adapter, and imports nothing from `adapters/`, `composition/` or `@prisma/client`. A module that needs another module's service receives it as an argument | Logic. `composition/adapters.ts` holds constructions only, one per adapter class, each declared as its port | The app starting: every suite that boots the real app (functional, browser, full season) fails if a service is handed the wrong thing, and the compiler refuses a missing or mistyped port |
 | `plugins/` and `core/` | Cross-cutting Fastify plugins; process-level helpers with no domain content | Domain content. Root-admin operations live in the module of what they administer — `admin` is a permission, not a place | The suites of whatever they cut across |
 
 ### Traps in the service layers
@@ -854,9 +854,7 @@ dependencies hand it.
   fallback (`deps.now ?? …`). The composition root (§5 *The service, layer by layer*) hands them `systemClock`; it passes
   the clock in and never calls it. A route handler factory takes the clock the same way
   (`now: Clock`), and a process-wide cache the root builds (the league membership cache) is
-  passed into the adapters and services that use it, never imported by them. Until #3004 lands,
-  `index.ts` and the `wiring.ts` and `routes.ts` files that still build a module's services do
-  this handing; they move into the one root.
+  passed into the adapters and services that use it, never imported by them.
 - **A job reads `now` once at its start and passes that moment down**, so every decision in one
   run uses the same moment. A helper or repository method that needs the time takes the moment
   as an argument: no parameter defaults to the wall clock (`now: Date = new Date()`), which is a
