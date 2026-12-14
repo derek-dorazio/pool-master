@@ -722,14 +722,14 @@ describe('ProviderFindingsCheck', () => {
       expect(nextSeasonRaises(findings)).toEqual([]);
     });
 
-    it('raises on a league with no Season still to end, and reads the lead from the platform setting, not per league', async () => {
+    it('leaves a league with no Season still to end to SEASON_MISSING, and reads the lead from the platform setting, not per league', async () => {
       const ended = league();
       const later = league();
       const { run, findings } = checkOf({ leagues: [ended, later], seasons: [endingIn(later.id, 100)], schedule: { ...SCHEDULE, nextSeasonLeadDays: 120 } });
 
       await run();
 
-      expect(nextSeasonRaises(findings).map((raise) => raise.sportLeagueId)).toEqual([ended.id, later.id]);
+      expect(nextSeasonRaises(findings).map((raise) => raise.sportLeagueId)).toEqual([later.id]);
     });
   });
 

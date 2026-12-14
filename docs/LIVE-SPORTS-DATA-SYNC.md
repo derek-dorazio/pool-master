@@ -815,7 +815,7 @@ posted start, so the same check watches the starts themselves, under the same ru
 - `NEXT_SEASON_MISSING` (#3303, WARNING, league-level): every Season of the league that has not ended
   ends within `nextSeasonLeadDays` (one platform setting in the ingestion schedule, default 60;
   Manage › Providers › Sync schedules) and no later Season exists (`isNextSeasonNeeded`, read from
-  `findSeasonSpans`). It reads nothing from a feed, so a pushed league is held to it the same way.
+  `findSeasonSpans`). A league with no Season left to end is SEASON_MISSING's alone. It reads nothing from a feed, so a pushed league is held to it the same way.
   Adding the next Season resolves it inside `createNextSeason`'s transaction; a later run also
   resolves it once nothing holds it.
 

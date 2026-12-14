@@ -1840,7 +1840,9 @@ export const ProviderSyncFindingKind = {
    * A covered Season slot whose Matches give it a final status (`isSlotPlayedNotSettled`: its
    * family's completion rule holds, or the feed cancelled every Match) and which is still not
    * COMPLETED or CANCELLED a typical game length after its play ended (#3301,
-   * `slotSettleDueSince`): nothing settled it, so its contests wait. WARNING, raised by the provider
+   * `slotSettleDueSince`): nothing settled it, so its contests wait. Play's end is the feed's final
+   * mark or, without one, the last kickoff plus one typical length, an estimate, so the wait after
+   * the last kickoff can be up to two typical lengths. WARNING, raised by the provider
    * findings check only. Subject: league, the event playing the slot, Provider and the Season slot.
    * Its fix is the slot's own Complete move (COMPLETE_SLOT, setEventSlotStatus). It resolves in the
    * transaction that moves the slot to COMPLETED or CANCELLED, and on the next check once nothing

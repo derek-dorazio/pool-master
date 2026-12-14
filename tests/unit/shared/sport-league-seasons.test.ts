@@ -413,8 +413,11 @@ describe('isNextSeasonNeeded (#3303)', () => {
     expect(isNextSeasonNeeded([endingIn(60 * DAY + 60_000)], NOW, 60)).toBe(false);
   });
 
-  it('is not needed when a later Season is already there, and is needed when no Season is left to end', () => {
+  it('is not needed when a later Season is already there', () => {
     expect(isNextSeasonNeeded([endingIn(5 * DAY), endingIn(400 * DAY)], NOW, 60)).toBe(false);
-    expect(isNextSeasonNeeded([], NOW, 60)).toBe(true);
+  });
+
+  it('is not needed for a league with no Season still to end: SEASON_MISSING holds that one, and one problem holds one finding', () => {
+    expect(isNextSeasonNeeded([], NOW, 60)).toBe(false);
   });
 });
