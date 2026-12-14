@@ -28,6 +28,7 @@ import type { EventWeekName,
   ContestStatus,
   ParticipantScoringDefinitionId,
   ContestType,
+  LineupValue,
   SportEventStatus } from '@poolmaster/shared/domain';
 import type { ContestEntryTotals } from '@poolmaster/shared/db';
 import {
@@ -89,6 +90,17 @@ export interface ContestEntryParticipantRow {
   participantId: string;
   participantName: string;
   pickedAt: Date;
+  /** Its tier in a tiered contest's set; null in any other contest, or with no tier (#3140). */
+  tierNumber: number | null;
+  /** Its price in a budget contest's set; null in any other contest, or with no price (#3140). */
+  price: number | null;
+}
+
+/** A budget entry's spend in one event (#3140). */
+export interface ContestEntrySpendRow {
+  sportEventId: string;
+  spent: number;
+  salaryCap: number | null;
 }
 
 /** One pick, with whether it counts and the score it joins to. */
@@ -337,11 +349,11 @@ export function toContestFinishedYearsResponse(years: readonly number[]): Contes
   return { years: [...years] };
 }
 
-/** An entry, with its picked participants when the viewer may see them (`null` hides them). */
+/** An entry, with its lineup (its picked participants and spends) when the viewer may see it (`null` hides it). */
 export function toContestEntryDto(
   entry: ContestEntryRow,
   squad: { name: string },
-  participants: ContestEntryParticipantRow[] | null = null,
+  lineup: { lineupValue: LineupValue | null; participants: readonly ContestEntryParticipantRow[]; spends: readonly ContestEntrySpendRow[] } | null = null,
 ): ContestEntryDto {
   return {
     id: entry.id,
@@ -357,7 +369,11 @@ export function toContestEntryDto(
     picksCount: entry.picksCount,
     createdAt: entry.createdAt.toISOString(),
     updatedAt: entry.updatedAt.toISOString(),
-    ...(participants !== null && { participants: participants.map(toContestEntryParticipantDetailDto) }),
+    ...(lineup !== null && {
+      lineupValue: lineup.lineupValue,
+      participants: lineup.participants.map(toContestEntryParticipantDetailDto),
+      spends: lineup.spends.map((spend) => ({ sportEventId: spend.sportEventId, spent: spend.spent, salaryCap: spend.salaryCap })),
+    }),
   };
 }
 
@@ -375,6 +391,8 @@ export function toContestEntryParticipantDetailDto(
     participantId: participant.participantId,
     participantName: participant.participantName,
     pickedAt: participant.pickedAt.toISOString(),
+    tierNumber: participant.tierNumber,
+    price: participant.price,
   };
 }
 
