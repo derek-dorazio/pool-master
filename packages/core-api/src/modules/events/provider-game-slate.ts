@@ -217,12 +217,12 @@ export class ProviderGameSlateService {
     if (fieldRowOf === null) {
       return { outcome: 'SKIPPED', reason: 'TEAMS_NOT_IN_FIELD' };
     }
-    const kickoffs: EnteredKickoffs = {
-      entered: await this.deps.findings.enteredKickoffValuesOfSource(input.providerId, { sportEventId: event.id, providerValues: input.games.flatMap((game) => game.games.map((each) => each.providerGameId)) }),
-      released: new Set(),
-    };
     const own = fieldRowOf.onField;
     const ownInput = own === input.games ? input : { ...input, games: own };
+    const kickoffs: EnteredKickoffs = {
+      entered: await this.deps.findings.enteredKickoffValuesOfSource(input.providerId, { sportEventId: event.id, providerValues: ownInput.games.flatMap((game) => game.games.map((each) => each.providerGameId)) }),
+      released: new Set(),
+    };
     const outcome = await this.syncMatches(event, ownInput, fieldRowOf.rowOf, { ...rounds, seatsFed }, kickoffs);
     if (outcome.outcome !== 'UNCHANGED') await this.dateRoundsByKickoff(event.id);
     await this.mapProviderGames(event, ownInput, fieldRowOf.rowOf, kickoffs, seatsFed);
@@ -440,10 +440,6 @@ export class ProviderGameSlateService {
   }
 
   /**
-   * Each provider team's field row, by the provider's id for it; null when a team of the games is
-   * not in the event's field yet.
-   */
-  /**
    * Each team's field row, by its provider id, and the games the slate reads: every listed game, or
    * for a seats-fed event (10h.2d) only the games both of whose teams are on its field. Null when a
    * game's team is not on the field yet (an event's field is its feed's teams, so its games wait).
@@ -626,8 +622,11 @@ function spanRoundOf(game: ProviderScheduledGame, rounds: ReadonlyArray<RoundSpa
  */
 /**
  * A seats-fed event's games (10h.2d, #3175): each game whose two teams hold one of its matches and
- * that kicks off after both sides were set, as the live-score link reads them (a side set at an
- * unknown time takes any game). An earlier meeting of the two teams is not the match's.
+ * that kicks off after both sides were set, so an earlier meeting of the two teams is not the
+ * match's. This is the live-score link's own rule (`kicksOffAfterSidesSet` in the head-to-head game
+ * score writer), ambiguity included: a match whose sides' times are not known (set before they were
+ * stored) takes any game of its teams, and where two of the pair's listed games then fit, neither is
+ * read, as the score writer links neither and raises GAME_MATCH_AMBIGUOUS for a root admin to settle.
  */
 function seatedGamesOf(
   games: readonly ProviderScheduledGame[],
@@ -635,12 +634,16 @@ function seatedGamesOf(
   fieldRowOf: (teamExternalId: string) => string,
 ): ProviderScheduledGame[] {
   const setAtByPair = new Map(matches.map((match) => [pairKey(match), sidesSetAt(match)]));
-  return games.filter((game) => {
-    const pair = pairKey({ sides: sidesOfProviderGame(fieldRowOf(game.homeTeamExternalId), fieldRowOf(game.awayTeamExternalId), false) });
+  const pairOf = (game: ProviderScheduledGame) => pairKey({ sides: sidesOfProviderGame(fieldRowOf(game.homeTeamExternalId), fieldRowOf(game.awayTeamExternalId), false) });
+  const fitting = games.filter((game) => {
+    const pair = pairOf(game);
     if (!setAtByPair.has(pair)) return false;
     const setAt = setAtByPair.get(pair) ?? null;
     return setAt === null || (game.scheduledAt !== null && game.scheduledAt.at.getTime() > setAt.getTime());
   });
+  const claims = new Map<string, number>();
+  for (const game of fitting) claims.set(pairOf(game), (claims.get(pairOf(game)) ?? 0) + 1);
+  return fitting.filter((game) => claims.get(pairOf(game)) === 1);
 }
 
 function slateOf(
