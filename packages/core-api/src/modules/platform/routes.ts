@@ -131,7 +131,7 @@ export function platformModule(fastify: FastifyInstance, opts: PlatformModuleOpt
     schema: {
       tags: ['Platform'],
       summary: 'List recent changes to a settings group',
-      description: 'Returns the group\'s most recent saved changes, newest first, with who made each.',
+      description: 'Returns the group\'s most recent saved changes, newest first, with who made each. Root admin API with no screen, kept on purpose: this is the settings audit, read by calling the API.',
       operationId: 'listSettingsGroupHistory',
       params: settingsKeyParams,
       response: {
