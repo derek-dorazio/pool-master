@@ -126,8 +126,12 @@ async function leagueInvite(w: LeaguePeople, inLeague: League, { status, ...over
   return created;
 }
 
-function ownerInvite(w: LeaguePeople, onSquad: Squad, email: string, status: SquadOwnerInvitationStatus = SquadOwnerInvitationStatus.PENDING) {
-  return w.ownerInvitations.create({ leagueId: onSquad.leagueId, squadId: onSquad.id, email, inviteCode: `CTO${tag().toUpperCase()}`, status, invitedBy: null });
+async function ownerInvite(w: LeaguePeople, onSquad: Squad, email: string, status: SquadOwnerInvitationStatus = SquadOwnerInvitationStatus.PENDING) {
+  // An invitation is created PENDING or ACCEPTED; a revoked one is made by revoking a pending one.
+  const createdIn = status === SquadOwnerInvitationStatus.ACCEPTED ? status : SquadOwnerInvitationStatus.PENDING;
+  const created = await w.ownerInvitations.create({ leagueId: onSquad.leagueId, squadId: onSquad.id, email, inviteCode: `CTO${tag().toUpperCase()}`, status: createdIn, invitedBy: null });
+  if (status === SquadOwnerInvitationStatus.REVOKED) return expectDefined(await w.ownerInvitations.revokePending(created.id), 'revoked owner invitation');
+  return created;
 }
 
 const ids = (rows: ReadonlyArray<{ id: string }>) => rows.map((row) => row.id);
@@ -777,7 +781,7 @@ describeRepositoryContract<LeaguePeople>(
     });
 
     describe('LeagueInvitationRepository.revokePending', () => {
-      it('[leaves-others] revokes a pending invitation (PrismaLeagueInvitationRepository.movePending), answers null for one no longer pending, and leaves the others', async () => {
+      it('[leaves-others] revokes a pending invitation (PrismaLeagueInvitationRepository.moveStatus), answers null for one no longer pending, and leaves the others', async () => {
         const w = world();
         const home = await league(w);
         const mine = await leagueInvite(w, home);

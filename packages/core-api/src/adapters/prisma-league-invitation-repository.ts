@@ -4,11 +4,15 @@
 
 import { Prisma, type LeagueInvitation as PrismaLeagueInvitation, type PrismaClient } from '@prisma/client';
 import type { LeagueInvitationRepository } from '@poolmaster/shared/db';
-import type { LeagueInvitation } from '@poolmaster/shared/domain';
+import type { LeagueInvitation, LeagueInvitationStatusMove } from '@poolmaster/shared/domain';
 import { InvitationStatus as SharedInvitationStatus, LEAGUE_INVITATION_INITIAL_STATUS } from '@poolmaster/shared/domain';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
 
 /** One PENDING invitation per address in a league: the migration's partial unique index (#2870). */
+/** The declared moves a league invitation makes: revoked, or accepted by its last use, while still pending. */
+const REVOKE: LeagueInvitationStatusMove<typeof SharedInvitationStatus.REVOKED> = { from: [SharedInvitationStatus.PENDING], to: SharedInvitationStatus.REVOKED };
+const ACCEPT: LeagueInvitationStatusMove<typeof SharedInvitationStatus.ACCEPTED> = { from: [SharedInvitationStatus.PENDING], to: SharedInvitationStatus.ACCEPTED };
+
 const PENDING_INVITATION_KEYS: readonly UniqueIndexKey[] = [{ columns: ['league_id', 'email'], key: UniqueKey.PENDING_INVITATION }];
 
 export class PrismaLeagueInvitationRepository implements LeagueInvitationRepository {
@@ -69,21 +73,31 @@ export class PrismaLeagueInvitationRepository implements LeagueInvitationReposit
   }
 
   async revokePending(id: string): Promise<LeagueInvitation | null> {
-    return this.movePending(id, { status: SharedInvitationStatus.REVOKED });
-  }
-
-  async renewPending(id: string, terms: { inviteCode: string; expiresAt: Date }): Promise<LeagueInvitation | null> {
-    return this.movePending(id, { inviteCode: terms.inviteCode, expiresAt: terms.expiresAt });
+    return this.moveStatus(id, REVOKE);
   }
 
   /**
-   * One write that applies only while the invitation is still PENDING (#2981): a request that read
-   * it PENDING before another committed its acceptance or revoke matches no row, so it answers null.
+   * Gives a still-PENDING invitation a new code and expiry (#2981): a request that read it PENDING
+   * before another committed its acceptance or revoke matches no row, so it answers null. Its
+   * status does not move.
    */
-  private async movePending(id: string, data: Prisma.LeagueInvitationUpdateManyMutationInput): Promise<LeagueInvitation | null> {
+  async renewPending(id: string, terms: { inviteCode: string; expiresAt: Date }): Promise<LeagueInvitation | null> {
     const rows = await this.prisma.leagueInvitation.updateManyAndReturn({
       where: { id, status: SharedInvitationStatus.PENDING },
-      data,
+      data: { inviteCode: terms.inviteCode, expiresAt: terms.expiresAt },
+    });
+    return rows.length > 0 ? mapToInvitation(rows[0]) : null;
+  }
+
+  /**
+   * The one writer of a league invitation's status outside `recordUse`'s last use: one write that
+   * applies only while the invitation is still in a status the move starts from (#2981), so a
+   * request that read it PENDING before another committed its acceptance or revoke answers null.
+   */
+  private async moveStatus(id: string, move: LeagueInvitationStatusMove): Promise<LeagueInvitation | null> {
+    const rows = await this.prisma.leagueInvitation.updateManyAndReturn({
+      where: { id, status: { in: [...move.from] } },
+      data: { status: move.to },
     });
     return rows.length > 0 ? mapToInvitation(rows[0]) : null;
   }
@@ -100,18 +114,19 @@ export class PrismaLeagueInvitationRepository implements LeagueInvitationReposit
     // takers ahead of this one have committed).
     let seen: Pick<LeagueInvitation, 'status' | 'maxUses' | 'currentUses'> = invitation;
     for (;;) {
-      if (seen.status !== SharedInvitationStatus.PENDING) return null;
+      // A use is counted only while the invitation is in a status its acceptance moves from.
+      if (!(ACCEPT.from as readonly string[]).includes(seen.status)) return null;
       const limited = seen.maxUses > 0;
       if (limited && seen.currentUses >= seen.maxUses) return null;
       const currentUses = seen.currentUses + 1;
       try {
         // poolmaster-allow-query-in-loop: one row, tried again only after another taker's use committed
         return mapToInvitation(await this.prisma.leagueInvitation.update({
-          where: { id: invitation.id, status: SharedInvitationStatus.PENDING, maxUses: seen.maxUses, currentUses: seen.currentUses },
+          where: { id: invitation.id, status: { in: [...ACCEPT.from] }, maxUses: seen.maxUses, currentUses: seen.currentUses },
           data: {
             currentUses,
             ...(acceptance ?? {}),
-            ...(limited && currentUses >= seen.maxUses ? { status: SharedInvitationStatus.ACCEPTED } : {}),
+            ...(limited && currentUses >= seen.maxUses ? { status: ACCEPT.to } : {}),
           },
         }));
       } catch (error) {

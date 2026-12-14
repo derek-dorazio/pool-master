@@ -28,6 +28,7 @@ import type {
   Squad,
   SquadMembership,
   SquadOwnerInvitation,
+  SquadOwnerInvitationCreatedIn,
   User, EventEmailDelivery, LeagueFeatureSwitch, TimeFormat, ColorScheme, UserStatusMove, PredictionVoidReason, ContestType
 } from '../domain';
 
@@ -459,7 +460,7 @@ export interface SquadOwnerInvitationRepository {
     email: string,
   ): Promise<SquadOwnerInvitation | null>;
   create(
-    invitation: Omit<SquadOwnerInvitation, 'id' | 'createdAt' | 'updatedAt'>,
+    invitation: Omit<SquadOwnerInvitation, 'id' | 'createdAt' | 'updatedAt' | 'status'> & { status: SquadOwnerInvitationCreatedIn },
   ): Promise<SquadOwnerInvitation>;
   /**
    * Moves a PENDING invitation to REVOKED in one guarded write (#2981). Null when it is no longer
