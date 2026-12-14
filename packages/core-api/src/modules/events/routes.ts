@@ -446,7 +446,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Replace a sport event slot\'s tier assignments',
-      description: `The drag-and-drop save of the slot's set, all or none. Returns the field with the slot's valuations. ${SLOT_LOCK} Root admin only.`,
+      description: `The drag-and-drop save of the slot's set, all or none. Returns the field with the slot's valuations. ${SLOT_LOCK} Root admin only. No screen calls it yet; it is kept on purpose because it is the only writer of a hand-placed tier.`,
       operationId: 'replaceEventSlotTierAssignments',
       params: SLOT_PARAMS,
       body: schemaRef('ReplaceSportEventTierAssignmentsRequest'),
