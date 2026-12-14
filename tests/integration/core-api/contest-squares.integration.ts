@@ -24,7 +24,7 @@ import {
 import { recordStatements } from '../statement-log';
 import { PrismaContestResettleRepository } from '../../../packages/core-api/src/adapters/prisma-contest-resettle-repository';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
-import { entrySlotIdsOfRow } from '../../support/contest-rows';
+import { entrySlotIdsOfRow, firstCoveredSeasonSlotIdRow } from '../../support/contest-rows';
 import { seedSquaresContest, SQUARES_KICKOFF, type SquaresFixture } from '../squares-fixture';
 import { gameLocksAt, refreshEventLocks } from '../event-locks';
 import { expectDefined } from '../../support/expect-defined';
@@ -35,12 +35,6 @@ afterAll(async () => {
   await cleanupTestData();
   await teardownIntegrationTests();
 });
-
-/** A covered slot row, which every fixture contest has. */
-function expectSlot<T>(row: T | null): T {
-  if (row === null) throw new Error('The fixture contest covers no slot');
-  return row;
-}
 
 const IN_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 const DRAWN_AT = new Date('2030-02-01T12:00:00.000Z');
@@ -108,7 +102,7 @@ describe('the squares contests played on a Game', () => {
     const settled = await seedSquaresContest();
     const prisma = getPrisma();
     await prisma.contest.update({ where: { id: settled.contestId }, data: { status: 'COMPLETED' } });
-    const seasonSlotId = expectSlot(await prisma.contestSeasonSlot.findFirst({ where: { contestId: settled.contestId }, select: { sportLeagueSeasonCompetitionSlotId: true } })).sportLeagueSeasonCompetitionSlotId;
+    const seasonSlotId = await firstCoveredSeasonSlotIdRow(prisma, settled.contestId);
     const resettles = new PrismaContestResettleRepository(getAppPrisma());
 
     expect((await resettles.findCandidates(seasonSlotId, { contestType: 'SQUARES', status: 'COMPLETED' })).map((candidate) => candidate.contestId)).toEqual([settled.contestId]);

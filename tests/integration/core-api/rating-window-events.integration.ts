@@ -1,4 +1,3 @@
-import { testDomainEvents } from '../../support/domain-events';
 /**
  * Rating-window events (#2030, slice 26.4) against real Postgres: the events sync reads the week a
  * short rating window names, of the current or the previous Season, and the import makes that
@@ -31,6 +30,7 @@ import {
   integrationSyncFindings,
   setupIntegrationTests,
   teardownIntegrationTests,
+  endJobAnswer,
 } from '../helpers';
 import { recordStatements } from '../statement-log';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
@@ -77,14 +77,13 @@ function buildSync(named: RatingWeekSlot, games: ProviderRegularSeasonGame[]) {
     sportEvents: integrationSportEventServices(prisma).sportEvents,
     runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), () => new Date(), undefined, integrationSyncFindings(prisma)),
     jobs: integrationBackgroundJobs(prisma).queue,
-    domainEvents: testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }),
     now: () => NOW,
   });
   return { sync, asked, seasonsRead };
 }
 
 const runSync = (sync: LeagueEventsSync, sportLeagueId: string) =>
-  sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE });
+  endJobAnswer(sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }));
 
 /** The event on a Season slot, with its slot's dates. */
 async function eventOnSlot(seasonSlotId: string) {

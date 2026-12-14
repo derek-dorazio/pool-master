@@ -45,8 +45,7 @@ export interface ProviderSyncRunRepository {
     inputs: readonly ProviderSyncRunCreate[],
     job: (runs: ProviderSyncRun[]) => BackgroundJobRequest,
   ): Promise<ProviderSyncRun[]>;
-  /** Writes `jobs` (the run's follow-ups) in the same transaction, when given. */
-  update(id: string, update: ProviderSyncRunUpdate, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
+  update(id: string, update: ProviderSyncRunUpdate): Promise<void>;
   /**
    * Fails each of these runs that is still unfinished (SUBMITTED or IN_PROGRESS) as INTERRUPTED
    * (#1828): its job stopped before the run finished. One conditional write, so a run whose try

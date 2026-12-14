@@ -18,7 +18,6 @@ import type {
   League,
   LeagueInvitation,
   LeagueMembership,
-  InvitationState,
   TeamIconKey,
 } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
@@ -26,6 +25,7 @@ import {
   EmailSubjectKind,
   assertNever,
   formatPersonName,
+  InvitationState,
   InvitationStatus,
   invitationStateOf,
   InviteType,
@@ -75,6 +75,13 @@ export interface GenerateInviteLinkInput {
 }
 
 /** An invitation and where its latest invite email stands; null for a join link. */
+/** A league's outstanding invitations, newest first, the join link to share, and when both were read. */
+export interface OutstandingInvitations {
+  invitations: InvitationWithEmailState[];
+  joinLinkId: string | null;
+  asOf: Date;
+}
+
 export interface InvitationWithEmailState {
   invitation: LeagueInvitation;
   emailState: EmailMessageState | null;
@@ -364,9 +371,11 @@ export class InvitationService {
   /**
    * The league's outstanding invitations, newest first (#221): every PENDING one, past its expiry
    * or not. An invite is outstanding until it is accepted or cancelled; an expired email invite is
-   * listed so the commissioner can resend it, and the DTO answers its state (#2411).
+   * listed so the commissioner can resend it, and the DTO answers its state (#2411) as of `asOf`.
+   * It names the join link to share (#3140): the newest join link still usable at `asOf`. Older ones
+   * keep working until they are cancelled, and are listed with the rest.
    */
-  async listOutstandingInvitations(leagueId: string): Promise<InvitationWithEmailState[]> {
+  async listOutstandingInvitations(leagueId: string): Promise<OutstandingInvitations> {
     this.logger?.debug({
       action: 'leagueInvitation.listOutstanding.enter',
       data: { leagueId },
@@ -380,10 +389,17 @@ export class InvitationService {
       action: 'leagueInvitation.listOutstanding.success',
       data: { leagueId, invitationCount: invitations.length },
     }, 'Listed outstanding league invitations');
-    return invitations.map((invitation) => ({
-      invitation,
-      emailState: emailStates.get(invitation.id) ?? null,
-    }));
+    const asOf = this.deps.now();
+    const joinLink = invitations.find((invitation) => invitation.inviteType === InviteType.LINK
+      && invitationStateOf(invitation, asOf) === InvitationState.PENDING);
+    return {
+      invitations: invitations.map((invitation) => ({
+        invitation,
+        emailState: emailStates.get(invitation.id) ?? null,
+      })),
+      joinLinkId: joinLink?.id ?? null,
+      asOf,
+    };
   }
 
   /**

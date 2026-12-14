@@ -48,6 +48,8 @@ describe('championship handlers', () => {
     now: () => new Date(),
     years: { readCalendarInput: () => Promise.resolve({ contestYears: [], unfinishedContests: [], closedYears: [2025], unfinishedSlots: [], currentSeasonYears: [2026] }) },
     settleSeasons: { readSettleSeasons: () => Promise.resolve(new Map()) },
+    cups: { findChampionshipYears: () => Promise.resolve([]) },
+    planEntitlements: platinumEntitlements(),
   });
 
   it('answers a league\'s championship calendar with its current year and each year open or closed', async () => {

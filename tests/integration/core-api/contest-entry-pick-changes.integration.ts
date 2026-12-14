@@ -22,7 +22,7 @@ import { freshEventEdition } from '../../support/event-edition';
 import { holdEntryLock, waitUntilBlockedBy } from '../contest-lock';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
-import { contestOnEvents } from '../../support/contest-rows';
+import { contestOnEvents, entrySlotIdsOfRow } from '../../support/contest-rows';
 import { contestRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { createSlottedEvent } from '../../support/slotted-events';
 
@@ -113,7 +113,7 @@ async function seedFixture(): Promise<FormatFixture> {
     },
   });
   // The event's one covered slot: a roster entry's one row sits on it.
-  const { id: contestSeasonSlotId } = await prisma.contestSeasonSlot.findFirstOrThrow({ where: { contestId: contest.id }, select: { id: true } });
+  const contestSeasonSlotId = expectDefined((await entrySlotIdsOfRow(prisma, contest.id)).at(0));
   const entry = await prisma.contestEntry.create({
     data: {
       contestId: contest.id,

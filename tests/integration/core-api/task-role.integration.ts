@@ -12,11 +12,12 @@ import { EmailSender } from '../../../packages/core-api/src/modules/email';
 import { EventLifecycleScheduler } from '../../../packages/core-api/src/modules/events/event-lifecycle-scheduler';
 import { NightlyCleanupScheduler } from '../../../packages/core-api/src/core/nightly-cleanup';
 import { SyncTick } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
+import { callThrough } from '../../support/call-through';
 
 let savedEnv: NodeJS.ProcessEnv;
 let app: FastifyInstance | undefined;
 
-const realSenderStart = EmailSender.prototype.start;
+const realSenderStart = callThrough(EmailSender.prototype, 'start');
 
 function stubLoops() {
   const senderTicks: (number | undefined)[] = [];
@@ -26,7 +27,7 @@ function stubLoops() {
   const emailSender = jest.spyOn(EmailSender.prototype, 'start').mockImplementation(function startOnce(this: EmailSender) {
     const timers = jest.spyOn(global, 'setInterval');
     try {
-      realSenderStart.call(this);
+      realSenderStart(this);
       senderTicks.push(timers.mock.calls.at(-1)?.[1]);
     } finally {
       timers.mockRestore();

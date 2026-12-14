@@ -13,9 +13,32 @@ export const StringRecordSchema = z.record(z.string(), z.string()).describe('Str
 /**
  * An email address a person typed. Stray spaces are trimmed and the address lowercased before it
  * is checked, so " Derek@X.com " is accepted as "derek@x.com" and can't make a near-duplicate
- * account (#500). Use it for every email a request carries.
+ * account (#500). At most 254 characters, the longest address mail can deliver (RFC 5321), which
+ * `users.email` holds (#3148). Use it for every email a request carries.
  */
-export const EmailInputSchema = z.string().trim().toLowerCase().check(z.email());
+const EMAIL_MAX_LENGTH = 254;
+export const EmailInputSchema = z.string().trim().toLowerCase().max(EMAIL_MAX_LENGTH).check(z.email());
+/**
+ * A username a person chooses: 3 to 100 characters with no spaces. One rule for sign-up and a
+ * username change (#3148).
+ */
+const USERNAME_MAX_LENGTH = 100;
+export const UsernameInputSchema = z
+  .string()
+  .trim()
+  .min(3)
+  .max(USERNAME_MAX_LENGTH)
+  .regex(/^\S+$/, 'Username cannot contain spaces');
+/**
+ * What a person signs in or asks for a reset link with: their email or their username, so as
+ * long as the longer of the two (#3148). One rule for sign-in and the reset request, so an
+ * address registration accepts is never refused at either.
+ */
+export const AccountIdentifierInputSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(Math.max(USERNAME_MAX_LENGTH, EMAIL_MAX_LENGTH));
 /**
  * A new password a person chooses: 8 to 128 characters. One rule for register, change password
  * and the reset link, so the three cannot drift apart (#847).

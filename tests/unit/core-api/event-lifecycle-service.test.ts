@@ -82,11 +82,19 @@ function contestDeps(options: { startedContest?: boolean; transitioned?: boolean
 }
 
 /** A real job queue, whose `queued` (the wake after commit) is watched. */
+/** The job table behind each test queue: where the settle jobs read whether the go-live job is still to run (#3152). */
+const jobTables = new WeakMap<BackgroundJobQueue, ReturnType<typeof inMemoryBackgroundJobs>>();
+
 function startedJobs() {
-  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+  const table = inMemoryBackgroundJobs();
+  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: table, currentStart: testCurrentJobStart });
   jest.spyOn(queue, 'queued');
+  jobTables.set(queue, table);
   return queue;
 }
+
+/** The job table a test queue writes to. */
+const jobTableOf = (queue: BackgroundJobQueue) => expectDefined(jobTables.get(queue));
 
 /** The moment the lifecycle's clock reads: a test sets the moment a job runs at, else the wall clock. */
 let clockAt: Date | null = null;
@@ -111,6 +119,7 @@ function lifecycleService(
   const service = new EventLifecycleService({ ...contests, goLiveJobs: queue }, sportEvents, domainEvents, {
     contestSettlement: settlement ?? NO_SETTLE_JOBS.contestSettlement,
     jobs: queue,
+    activeJobs: jobTableOf(queue),
     slots: { findBySportEvent: async (sportEventId) => [{ seasonSlotId: 'season-slot-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status: slotStatus, isTestData: false, feedFinal: true, matchStatuses: [] }].filter(() => sportEventId === 'sport-event-1') },
   }, () => clockAt ?? new Date(), logger);
   // Each job as the runner ends it: the jobs it answers are written through the queue, in one insert.
@@ -478,7 +487,7 @@ describe('EventLifecycleService — the job that settles a finished slot\'s cont
     const contests = contestDeps({ startedContest: true });
     jest.mocked(contests.contests.findIdsCoveringSeasonSlot).mockResolvedValue(['contest-1']);
     const jobs = startedJobs();
-    const hasActiveJob = jest.spyOn(jobs, 'hasActiveJob').mockResolvedValue(true);
+    const hasActiveJob = jest.spyOn(jobTableOf(jobs), 'hasActiveJob').mockResolvedValue(true);
     const enqueueAll = jest.spyOn(jobs, 'enqueueAll');
     const now = new Date(settleAt.getTime() + 5_000);
 
@@ -487,7 +496,7 @@ describe('EventLifecycleService — the job that settles a finished slot\'s cont
 
     expect(answer).toEqual(new RunAgainLater(now, '1 contest(s) not live yet'));
     expect(contests.contests.findIdsCoveringSeasonSlot).toHaveBeenCalledWith('season-slot-1', [ContestStatus.OPEN]);
-    expect(hasActiveJob).toHaveBeenCalledWith(BackgroundJobType.ACTIVATE_EVENT_CONTESTS, 'sport-event-1', now);
+    expect(hasActiveJob).toHaveBeenCalledWith({ type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS, sportEventId: 'sport-event-1', now });
     expect(enqueueAll.mock.calls).toEqual([[[settleContestRow('contest-2', settleAt)]]]);
     expect(contests.contests.moveStatus).not.toHaveBeenCalled();
   });
@@ -496,7 +505,7 @@ describe('EventLifecycleService — the job that settles a finished slot\'s cont
     const contests = contestDeps({ startedContest: true });
     jest.mocked(contests.contests.findIdsCoveringSeasonSlot).mockResolvedValue(['contest-1']);
     const jobs = startedJobs();
-    jest.spyOn(jobs, 'hasActiveJob').mockResolvedValue(false);
+    jest.spyOn(jobTableOf(jobs), 'hasActiveJob').mockResolvedValue(false);
     const enqueueAll = jest.spyOn(jobs, 'enqueueAll');
     const now = new Date(settleAt.getTime() + 5_000);
 
@@ -517,7 +526,7 @@ describe('EventLifecycleService — the job that settles a finished slot\'s cont
     const contests = contestDeps({ startedContest: true });
     jest.mocked(contests.contests.findIdsCoveringSeasonSlot).mockResolvedValue(['contest-1']);
     const jobs = startedJobs();
-    jest.spyOn(jobs, 'hasActiveJob').mockResolvedValue(true);
+    jest.spyOn(jobTableOf(jobs), 'hasActiveJob').mockResolvedValue(true);
 
     clockAt = new Date(settleAt.getTime() + 5_000);
     await lifecycleService(contests, seededEvents({ status: SportEventStatus.COMPLETED }).sportEvents, fakeLogger(), jobs, fakeSettlement()).settleSlotContests(payload());
@@ -880,7 +889,7 @@ describe('EventLifecycleService settling a decided Game\'s squares contests in a
     const contests = contestDeps();
     jest.mocked(contests.contests.findSquaresOnGames).mockResolvedValue([{ ...STARTED_CONTEST, id: 'squares-1' }]);
     const jobs = startedJobs();
-    jest.spyOn(jobs, 'hasActiveJob').mockResolvedValue(true);
+    jest.spyOn(jobTableOf(jobs), 'hasActiveJob').mockResolvedValue(true);
     const enqueueAll = jest.spyOn(jobs, 'enqueueAll');
     const now = new Date(decidedAt.getTime() + 5_000);
 
@@ -899,7 +908,7 @@ describe('EventLifecycleService settling a decided Game\'s squares contests in a
     const contests = contestDeps();
     jest.mocked(contests.contests.findSquaresOnGames).mockResolvedValue([{ ...STARTED_CONTEST, id: 'squares-1' }]);
     const jobs = startedJobs();
-    const hasActiveJob = jest.spyOn(jobs, 'hasActiveJob');
+    const hasActiveJob = jest.spyOn(jobTableOf(jobs), 'hasActiveJob');
     const enqueueAll = jest.spyOn(jobs, 'enqueueAll');
 
     clockAt = new Date(decidedAt.getTime() + 5_000);
