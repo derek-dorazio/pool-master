@@ -25,6 +25,14 @@ export function eventSyncedByProvider(providerCode: ProviderCode): Prisma.SportE
   };
 }
 
+/** An event one of the providers syncs: `eventSyncedByProvider` for several at once. */
+export function eventSyncedByProviders(providerCodes: readonly ProviderCode[]): Prisma.SportEventWhereInput {
+  return {
+    sportLeague: { isActive: true, selectedProviderMapping: { is: { providerLeague: { provider: { code: { in: [...providerCodes] } } } } } },
+    ...NOT_TEST_EVENT,
+  };
+}
+
 /**
  * A league a provider syncs, whichever provider it is and wherever that provider runs (#1997, #3065):
  * active, with a selected provider mapping, so a provider's sync creates its events

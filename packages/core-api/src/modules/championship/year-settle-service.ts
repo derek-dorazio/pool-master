@@ -5,8 +5,6 @@
  * year, in one insert; the job (`year-check-service.ts`) waits on the year's contests, queues its
  * leagues' year ends, or settles it. The dedupe key keeps one job waiting per year.
  *
- * Each run also queues the year-end job of any league year closed before the close stored its
- * standings, which stores them under the year's frozen profiles; once stored, it finds none.
  * Hourly, not daily: a restart starts the timer over, and a run past nothing due costs a read of
  * the OPEN years and their Seasons. Every server task runs it; the run is on the task holding its
  * job lock (#1159). The check only reads and queues: it writes no finding and settles no year.
@@ -20,7 +18,6 @@ import type { JobLock } from '../../core/job-lock';
 import type { Sweep, SweepFactory } from '../../core/locked-sweep';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import { checkChampionshipYearJob } from './year-check-job-requests';
-import { closeLeagueChampionshipYearJob } from './year-close-job-requests';
 
 const CHECK_INTERVAL_MS = 60 * 60 * 1000;
 /** Off the minute the other sweeps start on, so they don't all reach the database together. */
@@ -28,7 +25,7 @@ const FIRST_CHECK_AFTER_MS = 71 * 1000;
 const CHECK_LOCK_KEY = 'championship-year-settle';
 
 export interface ChampionshipYearSettleSchedulerOptions {
-  years: Pick<ChampionshipYearRepository, 'findOpenYears' | 'readSettleSeasons' | 'findClosedYearsWithoutStandings'>;
+  years: Pick<ChampionshipYearRepository, 'findOpenYears' | 'readSettleSeasons'>;
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   /** Keeps the check to one server task. */
   /** Makes its sweep: `lockedSweeps` in the app. */
@@ -71,7 +68,6 @@ export class ChampionshipYearSettleScheduler {
 
   /** Queues a check of every OPEN year past its settle date, and answers those years, oldest first. */
   async checkYears(): Promise<number[]> {
-    await this.queueMissingStandings();
     const now = this.now();
     const open = await this.options.years.findOpenYears();
     // The Seasons of every open year in one read.
@@ -84,14 +80,5 @@ export class ChampionshipYearSettleScheduler {
     const queued = await this.options.jobs.enqueueAll(due.map((year) => checkChampionshipYearJob(this.options.jobs, year)));
     this.options.logger?.info({ action: 'championship.yearCheck.ran', data: { openYears: open, dueYears: due, queuedCount: queued } }, 'Championship year check finished');
     return due;
-  }
-
-  /** Queues the year-end job of each league year closed with no standings stored, which stores them. */
-  private async queueMissingStandings(): Promise<void> {
-    const keys = await this.options.years.findClosedYearsWithoutStandings();
-    if (keys.length === 0) return;
-    // poolmaster-allow-direct-job: the championship year check's timer stores closed years' missing standings
-    await this.options.jobs.enqueueAll(keys.map((key) => closeLeagueChampionshipYearJob(this.options.jobs, key)));
-    this.options.logger?.info({ action: 'championship.year.storingStandings', data: { leagueYearCount: keys.length } }, 'Queued the year end of each closed league year with no standings stored');
   }
 }

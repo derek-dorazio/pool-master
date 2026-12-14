@@ -191,7 +191,7 @@ export class SquadService {
 
   /**
    * Inactivate a squad. **Commissioner or root admin only (#219)**, which its route's
-   * `requireCommissioner` gate decides (#2410).
+   * `COMMISSIONER` access decides (#2410).
    *
    * It used to be open to the squad's owners too. #218 made that
    * consequential rather than merely generous: inactivating a squad ends its owners' league

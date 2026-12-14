@@ -20,6 +20,8 @@ import {
   updateLeagueCupSettings,
   updateLeagueDetails,
 } from '@poolmaster/shared/generated/hey-api';
+import { InvitationPreviewResponseSchema } from '@poolmaster/shared/dto';
+import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { ContestType, TeamIconKey } from '@poolmaster/shared/domain';
 import { ALL_CONTESTS_PROFILE, placesOf } from '../support/points-profiles';
 import { randomUUID } from 'node:crypto';
@@ -448,6 +450,7 @@ describe('SDK Functional: Leagues', () => {
       },
     });
 
+    expectMatchesSchema(InvitationPreviewResponseSchema, previewResponse.data);
     expect(previewResponse.data?.invitation.inviteCode).toBe(inviteCode);
     expect(previewResponse.data?.invitation.status).toBe('PENDING');
     expect(previewResponse.data?.invitation.league.id).toBe(leagueId);
@@ -691,9 +694,10 @@ describe('SDK Functional: Leagues', () => {
       },
     });
 
+    // A former member is no member: the route's LEAGUE_MEMBER access refuses them (#2825, #3161).
     expectFunctionalError(secondLeaveResponse, {
-      status: 400,
-      code: 'LEAGUE_MEMBER_ALREADY_INACTIVE',
+      status: 403,
+      code: 'LEAGUE_MEMBERSHIP_INACTIVE',
     });
   });
 

@@ -1,13 +1,12 @@
 import type { ReactNode } from 'react';
 import type { LeaguePlan } from '@poolmaster/shared/domain';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import { enumLabel, enumLine, displayString } from '@poolmaster/shared/display-strings';
 import type { LeaguePlanListResponse, PlanFeatureGroupDto } from '@/lib/api';
 import { describeExpansionPrices } from '@/features/billing/billing-format';
 import { Heading, Tile, useDisplayPreferences } from '@/features/shared/ui';
 import { FeatureList } from './feature-list';
 import type { ComparedPlan } from './plan-comparison';
 import { buildPlanHighlights } from './plan-highlights';
-import { LEAGUE_PLAN_TAGLINE } from './plan-labels';
 
 interface PlanCardsProps {
   plans: readonly ComparedPlan[];
@@ -36,7 +35,7 @@ export function PlanCards({ expansion, featureGroups, plans, renderAction }: Pla
         <Tile className="flex flex-col gap-4" data-testid={`plan-card-${card.plan}`} key={card.plan} padding="md">
           <div className="space-y-1">
             <Heading level={3} variant="card" size="2xl">{enumLabel('LeaguePlan', card.plan)}</Heading>
-            <p className="min-h-10 text-sm text-muted-foreground">{LEAGUE_PLAN_TAGLINE[card.plan]}</p>
+            <p className="min-h-10 text-sm text-muted-foreground">{enumLine('LeaguePlan', card.plan)}</p>
           </div>
           <p className="flex items-baseline gap-1.5" data-testid={`plan-card-${card.plan}-price`}>
             <span className="font-display text-3xl font-bold text-foreground">{index === 0 ? '$0' : displayString('page.plans.planCardsFree')}</span>

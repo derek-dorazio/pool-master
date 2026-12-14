@@ -85,8 +85,22 @@ export class PrismaProviderSyncRunRepository implements ProviderSyncRunRepositor
   /**
    * Unguarded: a sync run is written only by the job that runs it, which sets each status in turn.
    */
-  async update(id: string, update: ProviderSyncRunUpdate): Promise<void> {
-    await this.prisma.providerSyncRun.update({
+  async update(id: string, update: ProviderSyncRunUpdate, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
+    if (jobs.length === 0) {
+      await this.writeRun(this.prisma, id, update);
+      return;
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await this.writeRun(tx, id, update);
+      await insertBackgroundJobs(tx, jobs);
+    });
+  }
+
+  /**
+   * Unguarded: a sync run is written only by the job that runs it, which sets each status in turn.
+   */
+  private async writeRun(db: PrismaClient | Prisma.TransactionClient, id: string, update: ProviderSyncRunUpdate): Promise<void> {
+    await db.providerSyncRun.update({
       where: { id },
       data: {
         status: update.status,

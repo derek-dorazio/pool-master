@@ -15,5 +15,6 @@
     // DOM-typed (BodyInit, RequestInit) — the same reason tests/tsconfig.json lists it.
     "lib": ["ES2022", "DOM"]
   },
-  "include": ["scripts/**/*.ts", "../../scripts/**/*.ts"]
+  // The API source these scripts import requires every route's access, as in tsconfig.json (#3161).
+  "include": ["scripts/**/*.ts", "../../scripts/**/*.ts", "types/**/*.d.ts"]
 }

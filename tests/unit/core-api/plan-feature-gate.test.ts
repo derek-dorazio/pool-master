@@ -171,7 +171,7 @@ describe('requirePlanFeatures', () => {
   it('fails as a fault (a 500) without reading a plan when mounted on a route that names no league', async () => {
     const forLeague = jest.fn();
 
-    await expect(run(requirePlanFeatures({ forLeague }, [PlanFeature.CHAMPIONSHIP]), { params: {} })).rejects.toThrow('League gate mounted on GET /plan-route, which has no :id');
+    await expect(run(requirePlanFeatures({ forLeague }, [PlanFeature.CHAMPIONSHIP]), { params: {} })).rejects.toThrow('League scope used on GET /plan-route, which has no :id');
 
     expect(forLeague).not.toHaveBeenCalled();
   });

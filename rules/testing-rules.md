@@ -794,9 +794,8 @@ contract-verification file. The hey-api SDK does not validate responses, so a jo
 `res.data` without this check proves nothing about the contract.
 
 `npm run rules:check` (`rules:check:contract-verification`) fails when an exported
-`*ResponseSchema` is checked nowhere in `tests/`. The endpoints that shipped before that check are
-listed in `scripts/contract-verification-gaps.mjs`; that list only shrinks, and a new schema never
-goes on it.
+`*ResponseSchema` is checked nowhere in `tests/` (parsed, handed to `expectMatchesSchema`, or
+read through `okBody`). No list lets a schema go unchecked.
 
 ### Shared DTO Reuse Rule
 

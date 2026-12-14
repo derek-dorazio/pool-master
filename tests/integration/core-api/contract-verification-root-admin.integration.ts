@@ -352,6 +352,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     sportEvents: integrationSportEventServices(getAppPrisma(), providerRows.providers).sportEvents,
     runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(getAppPrisma()), () => new Date(), undefined, integrationSyncFindings(getAppPrisma(), providerRows.store)),
     jobs: backgroundJobs.queue,
+    domainEvents: testDomainEvents({ queue: backgroundJobs.queue }),
     seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()),
     findings: integrationSyncFindings(getAppPrisma(), providerRows.store),
   });
@@ -409,10 +410,16 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
   return app;
 }
 
+/** How long a test waits for a manual sync run to finish. */
+const PROVIDER_SYNC_RUN_DEADLINE_MS = 10_000;
+
 async function waitForProviderSyncRun(
   syncRunId: string,
 ): Promise<{ status: string; outcomeCode: string | null; errorMessage: string | null; stats: unknown; errorCount: number; detailsJson: unknown }> {
-  for (let attempt = 0; attempt < 20; attempt += 1) {
+  // Polls until the run is done, up to a deadline: a slow runner takes longer than a fixed few
+  // polls (#3170).
+  const deadline = Date.now() + PROVIDER_SYNC_RUN_DEADLINE_MS;
+  while (Date.now() < deadline) {
     const row = await getPrisma().providerSyncRun.findUnique({
       where: { id: syncRunId },
       select: { status: true, outcomeCode: true, errorMessage: true, stats: true, errorCount: true, detailsJson: true },
@@ -421,11 +428,11 @@ async function waitForProviderSyncRun(
       return row;
     }
     await new Promise((resolve) => {
-      setTimeout(resolve, 25);
+      setTimeout(resolve, 50);
     });
   }
 
-  throw new Error(`Provider sync run ${syncRunId} did not finish in time.`);
+  throw new Error(`Provider sync run ${syncRunId} did not finish within ${String(PROVIDER_SYNC_RUN_DEADLINE_MS)} ms.`);
 }
 
 describe('Contract verification (root admin)', () => {
@@ -803,7 +810,7 @@ describe('Contract verification (root admin)', () => {
 
     const inactivateRes = await getApp().inject({
       method: 'POST',
-      // The league routes always served root admins — `requireCommissioner` grants them — so
+      // The league routes always served root admins — `COMMISSIONER` access admits them — so
       // the `/admin/leagues/*` duplicates are gone and these are the same operations.
       url: `/api/v1/leagues/${league.id}/inactivate`,
       headers: withoutJsonBodyHeaders(rootAdmin.headers),

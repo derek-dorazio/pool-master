@@ -44,8 +44,8 @@ export class InMemoryLeaderboardSnapshots<Board> implements ContestLeaderboardSn
     return saved;
   }
 
-  async delete(key: ContestLeaderboardSnapshotKey): Promise<void> {
-    this.rows.delete(rowKey(key));
+  async deleteAll(keys: readonly ContestLeaderboardSnapshotKey[]): Promise<void> {
+    for (const key of keys) this.rows.delete(rowKey(key));
   }
 }
 

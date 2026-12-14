@@ -193,8 +193,8 @@ export interface ContestLeaderboardSnapshotRepository<Board> {
    * one stored was kept; each store moves `version` up by one.
    */
   save(write: ContestLeaderboardSnapshotWrite<Board>): Promise<ContestLeaderboardSnapshot<Board> | null>;
-  /** Drops the snapshot, so the next read computes the board again. */
-  delete(key: ContestLeaderboardSnapshotKey): Promise<void>;
+  /** Drops the snapshots of the keys named, in one statement, so the next read computes each board again. */
+  deleteAll(keys: readonly ContestLeaderboardSnapshotKey[]): Promise<void>;
 }
 
 /**

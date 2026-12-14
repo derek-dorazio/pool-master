@@ -150,6 +150,18 @@ describe('SES delivery events route', () => {
     expect(await getPrisma().emailMessage.findFirst({ where: { providerMessageId } })).toMatchObject({ status: 'SENT' });
   });
 
+  it('refuses with 403 EMAIL_EVENT_UNVERIFIED, not 400, a body that is not an SNS message, so its shape stays hidden', async () => {
+    const response = await getApp().inject({
+      method: 'POST',
+      url: '/api/v1/email/ses-events',
+      headers: { 'content-type': 'text/plain; charset=UTF-8' },
+      payload: JSON.stringify({ Type: 'Notification', Message: 'no signature' }),
+    });
+
+    expect(response.statusCode).toBe(403);
+    expect(response.json<{ error: { code: string } }>().error.code).toBe('EMAIL_EVENT_UNVERIFIED');
+  });
+
   it('confirms a signed subscription confirmation by visiting its SNS subscribe URL, and refuses one whose URL is not SNS\'s', async () => {
     const subscribeUrl = 'https://sns.us-east-2.amazonaws.com/?Action=ConfirmSubscription&Token=integration';
 
