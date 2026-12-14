@@ -401,6 +401,7 @@
         "properties": {
           "email": {
             "type": "string",
+            "maxLength": 254,
             "format": "email",
             "description": "Updated primary contact email address.",
             "x-transform": [
@@ -566,6 +567,7 @@
         "properties": {
           "email": {
             "type": "string",
+            "maxLength": 254,
             "format": "email",
             "description": "Email confirmation required before permanently deleting the inactive account. Matched after trimming and lowercasing.",
             "x-transform": [
@@ -666,6 +668,7 @@
           },
           "email": {
             "type": "string",
+            "maxLength": 254,
             "format": "email",
             "description": "Primary contact email address for the user account.",
             "x-transform": [
@@ -726,8 +729,8 @@
           "identifier": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 100,
-            "description": "Username or email used to sign in to an existing account.",
+            "maxLength": 254,
+            "description": "Username or email used to sign in to an existing account: as long as the longest email or username an account can have.",
             "x-transform": [
               "trim"
             ]
@@ -750,8 +753,8 @@
           "identifier": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 255,
-            "description": "Email or username of the account to reset, matched the same way as sign in.",
+            "maxLength": 254,
+            "description": "Email or username of the account to reset, matched the same way as sign in, with the same length limit.",
             "x-transform": [
               "trim",
               "toLowerCase"
@@ -8373,6 +8376,7 @@
             "type": "array",
             "items": {
               "type": "string",
+              "maxLength": 254,
               "format": "email",
               "x-transform": [
                 "trim",
@@ -11142,6 +11146,7 @@
         "properties": {
           "email": {
             "type": "string",
+            "maxLength": 254,
             "format": "email",
             "description": "Email address for the intended co-owner.",
             "x-transform": [
@@ -11161,6 +11166,7 @@
         "properties": {
           "email": {
             "type": "string",
+            "maxLength": 254,
             "format": "email",
             "description": "Email address for the replacement owner.",
             "x-transform": [
@@ -57327,6 +57333,7 @@
         "properties": {
           "to": {
             "type": "string",
+            "maxLength": 254,
             "format": "email",
             "description": "The one address the test email goes to.",
             "x-transform": [

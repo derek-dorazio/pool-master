@@ -906,9 +906,10 @@ enum PrismaJobErrorType {
 /// Definitive for: a person's account, their sign-in identity and their display preferences.
 model User {
   id           String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  /// Their sign-in address, unique. Changing it emails the old address an undo link.
+  /// Their sign-in address, unique, at most 254 characters (RFC 5321; EmailInputSchema, #3148).
+  /// Changing it emails the old address an undo link.
   /// Source: MEMBER (sign-up, profile) | ADMIN (profile, for another user). Write: UPDATED.
-  email        String            @unique
+  email        String            @unique @db.VarChar(254)
   /// Unique sign-in name, normalized at sign-up.
   /// Source: MEMBER (sign-up, profile) | ADMIN. Write: UPDATED.
   username     String            @unique @db.VarChar(100)

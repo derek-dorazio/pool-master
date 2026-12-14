@@ -21,7 +21,7 @@
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import { AuthProvider, ColorScheme, PasswordResetLinkOutcome, TimeFormat, UserStatus } from '@poolmaster/shared/domain';
-import { EmailInputSchema, NewPasswordInputSchema } from './common.dto';
+import { EmailInputSchema, NewPasswordInputSchema, UsernameInputSchema } from './common.dto';
 
 export const UserStatusSchema = z.enum(UserStatus).describe(
   'An account\'s standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back '
@@ -96,13 +96,7 @@ export const UserProfileUpdateRequestSchema = z.object({
 export type UserProfileUpdateRequest = z.infer<typeof UserProfileUpdateRequestSchema>;
 
 export const UserUsernameUpdateRequestSchema = z.object({
-  username: z
-    .string()
-    .trim()
-    .min(3)
-    .max(100)
-    .regex(/^\S+$/, 'Username cannot contain spaces')
-    .describe('Updated unique login username.'),
+  username: UsernameInputSchema.describe('Updated unique login username.'),
 }).describe('Username update payload.');
 export type UserUsernameUpdateRequest = z.infer<typeof UserUsernameUpdateRequestSchema>;
 

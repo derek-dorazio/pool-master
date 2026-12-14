@@ -4840,14 +4840,14 @@ export interface components {
         };
         /** @description Login payload for an existing username-or-email/password account. */
         LoginRequest: {
-            /** @description Username or email used to sign in to an existing account. */
+            /** @description Username or email used to sign in to an existing account: as long as the longest email or username an account can have. */
             identifier: string;
             /** @description Existing password for the account. */
             password: string;
         };
         /** @description Asks for a password reset link. The answer is the same whether or not an account matches. */
         PasswordResetRequest: {
-            /** @description Email or username of the account to reset, matched the same way as sign in. */
+            /** @description Email or username of the account to reset, matched the same way as sign in, with the same length limit. */
             identifier: string;
         };
         /** @description The answer to a password reset request, the same whether or not an account matched. */
