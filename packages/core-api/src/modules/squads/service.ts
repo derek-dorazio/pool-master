@@ -139,7 +139,6 @@ export class SquadService {
         squadId: created.id,
         leagueId,
         userId,
-        status: SquadMembershipStatus.ACTIVE,
         joinedAt: this.now(),
       });
       return created;
@@ -289,7 +288,6 @@ export class SquadService {
         squadId,
         leagueId,
         userId: targetUserId,
-        status: SquadMembershipStatus.ACTIVE,
         joinedAt: this.now(),
       });
     } catch (error) {

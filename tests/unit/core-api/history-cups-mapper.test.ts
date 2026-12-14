@@ -384,7 +384,8 @@ describe('history mappers', () => {
     expect(toSquadYearDto({ ...yearWithChampionship, isOver: true, championship: null, cups: [] })).toMatchObject({ isOver: true, championship: null, cups: [] });
   });
 
-  it('shelves a championship trophy by its championship name with no cup, and a cup trophy by its cup name and ids', () => {
+  it('shelves a championship trophy by its championship name with no cup, a cup trophy by its cup name and ids, and each plate with its trophy', () => {
+    const trophy = { templateId: 'masters-tiered', slotDefinitionIds: ['masters'], name: 'Masters Tiered', templateName: 'Tiered majors pool', sportLeagueId: 'pga', sportLeagueName: 'PGA Tour', contestType: ContestType.TIERED };
     const view: SquadHistoryView = {
       squad: eagles,
       medals: { firsts: 3, seconds: 1, thirds: 0, topTens: 6 },
@@ -393,6 +394,7 @@ describe('history mappers', () => {
         { kind: TrophyKind.CUP, year: 2026, trophy: CupTrophy.CHAMPION, cup: pgaCupView },
       ],
       years: [],
+      plates: [{ trophy, plate: { seasonId: 's-2026', seasonName: '2026', year: 2026, contestIds: ['masters-2026'], winners: [eagles] } }],
     };
 
     expect(toSquadHistoryDto(view)).toEqual({
@@ -403,6 +405,10 @@ describe('history mappers', () => {
         { kind: TrophyKind.CUP, year: 2026, trophy: CupTrophy.CHAMPION, name: '2026 PGA Tour Season Cup', cupId: 'cup-pga', sportLeagueId: 'pga' },
       ],
       years: [],
+      plates: [{
+        trophy: { templateId: 'masters-tiered', slotDefinitionIds: ['masters'], name: 'Masters Tiered', sportLeagueName: 'PGA Tour', contestType: ContestType.TIERED },
+        plate: { seasonId: 's-2026', seasonName: '2026', year: 2026, winners: [{ squadId: 'squad-eagles', squadName: 'Eagles', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }] },
+      }],
     });
   });
 

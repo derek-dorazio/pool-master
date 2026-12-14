@@ -125,7 +125,6 @@ export async function ensureDefaultSquadForLeagueMember(
     squadId: createdSquad.id,
     leagueId: input.leagueId,
     userId: input.userId,
-    status: SquadMembershipStatus.ACTIVE,
     joinedAt: input.now,
   });
 

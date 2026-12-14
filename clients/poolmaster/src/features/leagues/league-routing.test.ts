@@ -52,15 +52,15 @@ const leagues: LeagueDto[] = [
 ];
 
 describe('pool-master-rop.23: league routing generated DTO fixtures', () => {
-  it('shows inactive leagues in the selector only where the API names the viewer a commissioner', () => {
+  it('shows inactive leagues in the selector only where the API names the viewer a commissioner, in the order the API lists them, never re-sorted by when each was created', () => {
     const commissionerLeagueIds = new Set(['league-inactive-commissioner', 'league-active-commissioner']);
 
     expect(
       getLeagueSelectorOptions(leagues, commissionerLeagueIds).map((league) => league.leagueCode),
     ).toEqual([
-      'COMMON1',
-      'COMMOFF1',
       'ACTIVE1',
+      'COMMOFF1',
+      'COMMON1',
     ]);
   });
 

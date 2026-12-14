@@ -63,7 +63,7 @@ describe('PrismaLeagueInvitationRepository.recordUse — counting a use against 
 
     expect(used?.status).toBe(InvitationStatus.ACCEPTED);
     expect(update).toHaveBeenCalledWith({
-      where: { id: 'inv-1', status: InvitationStatus.PENDING, maxUses: 1, currentUses: 0 },
+      where: { id: 'inv-1', status: { in: [InvitationStatus.PENDING] }, maxUses: 1, currentUses: 0 },
       data: { currentUses: 1, acceptedAt: AT, acceptedBy: 'user-2', status: InvitationStatus.ACCEPTED },
     });
   });

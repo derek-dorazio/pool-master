@@ -3784,7 +3784,7 @@ model ContestConfigTemplateSlot {
 model EventPage {
   id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The page's URL name after its sport's: lower case letters and digits in words joined by
-  /// single dashes (`isUrlSegment`, checked by the table too). Stored, never derived, and
+  /// single dashes (`URL_SEGMENT_PATTERN`, checked by the table too). Stored, never derived, and
   /// evergreen: it names the page, not a year. Unique across every sport (#2414): the page's
   /// sport is its sport league's, so the table keeps no two pages at one address by keeping no
   /// two pages with one name.

@@ -10505,7 +10505,8 @@
               ],
               "additionalProperties": false,
               "description": "A league. Returned wherever a league is read — the selector, league home, and root-admin management rows are the same object."
-            }
+            },
+            "description": "The caller's leagues, newest first (by when each was created); a client keeps this order."
           },
           "memberships": {
             "type": "array",
@@ -89834,13 +89835,234 @@
               "description": "One squad's year: its championship row and its cup rows, the same rows the league pages show."
             },
             "description": "The squad's year for every year the league has a championship or a cup season in, newest first."
+          },
+          "plates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "trophy": {
+                  "type": "object",
+                  "properties": {
+                    "templateId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The contest setup (template) the trophy's contests are made from: with `slotDefinitionIds`, the trophy's key."
+                    },
+                    "slotDefinitionIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "description": "For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as \"Masters Tiered: 1 golfer per tier\", so two setups on one slot never share a name."
+                    },
+                    "sportLeagueName": {
+                      "type": "string"
+                    },
+                    "contestType": {
+                      "type": "string",
+                      "enum": [
+                        "TIERED",
+                        "BUDGET_PICK",
+                        "RANDOM_DRAW",
+                        "PICK_EM",
+                        "BRACKET",
+                        "SURVIVOR",
+                        "SQUARES",
+                        "CLUTCH_CARD"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "templateId",
+                    "slotDefinitionIds",
+                    "name",
+                    "sportLeagueName",
+                    "contestType"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The perpetual trophy the plate is on."
+                },
+                "plate": {
+                  "type": "object",
+                  "properties": {
+                    "seasonId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The Season the plate is for."
+                    },
+                    "seasonName": {
+                      "type": "string",
+                      "description": "The Season's name, such as \"2025-26\"."
+                    },
+                    "year": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The Season's championship year, which orders the plates."
+                    },
+                    "winners": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "squadId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "squadName": {
+                            "type": "string",
+                            "description": "The squad's current name."
+                          },
+                          "squadIconKey": {
+                            "type": "string",
+                            "enum": [
+                              "CAPTAIN_SMILE_SUNSET",
+                              "CAPTAIN_SMILE_FIELD",
+                              "CAPTAIN_SMILE_OCEAN",
+                              "CAPTAIN_SMILE_MIDNIGHT",
+                              "CAPTAIN_SMILE_CANDY",
+                              "CAPTAIN_WINK_SUNSET",
+                              "CAPTAIN_WINK_FIELD",
+                              "CAPTAIN_WINK_OCEAN",
+                              "CAPTAIN_WINK_MIDNIGHT",
+                              "CAPTAIN_WINK_CANDY",
+                              "CHAMPION_BEARD_SUNSET",
+                              "CHAMPION_BEARD_FIELD",
+                              "CHAMPION_BEARD_OCEAN",
+                              "CHAMPION_BEARD_MIDNIGHT",
+                              "CHAMPION_BEARD_CANDY",
+                              "MAVERICK_MASK_SUNSET",
+                              "MAVERICK_MASK_FIELD",
+                              "MAVERICK_MASK_OCEAN",
+                              "MAVERICK_MASK_MIDNIGHT",
+                              "MAVERICK_MASK_CANDY",
+                              "STARFACE_SUNSET",
+                              "STARFACE_FIELD",
+                              "STARFACE_OCEAN",
+                              "STARFACE_MIDNIGHT",
+                              "STARFACE_CANDY",
+                              "HELMET_STRIPE_SUNSET",
+                              "HELMET_STRIPE_FIELD",
+                              "HELMET_STRIPE_OCEAN",
+                              "HELMET_STRIPE_MIDNIGHT",
+                              "HELMET_STRIPE_CANDY",
+                              "HELMET_BOLT_SUNSET",
+                              "HELMET_BOLT_FIELD",
+                              "HELMET_BOLT_OCEAN",
+                              "HELMET_BOLT_MIDNIGHT",
+                              "HELMET_BOLT_CANDY",
+                              "HELMET_HORN_SUNSET",
+                              "HELMET_HORN_FIELD",
+                              "HELMET_HORN_OCEAN",
+                              "HELMET_HORN_MIDNIGHT",
+                              "HELMET_HORN_CANDY",
+                              "HELMET_WING_SUNSET",
+                              "HELMET_WING_FIELD",
+                              "HELMET_WING_OCEAN",
+                              "HELMET_WING_MIDNIGHT",
+                              "HELMET_WING_CANDY",
+                              "HELMET_GRID_SUNSET",
+                              "HELMET_GRID_FIELD",
+                              "HELMET_GRID_OCEAN",
+                              "HELMET_GRID_MIDNIGHT",
+                              "HELMET_GRID_CANDY",
+                              "GOLF_BAG_SUNSET",
+                              "GOLF_BAG_FIELD",
+                              "GOLF_BAG_OCEAN",
+                              "GOLF_BAG_MIDNIGHT",
+                              "GOLF_BAG_CANDY",
+                              "WHISTLE_BADGE_SUNSET",
+                              "WHISTLE_BADGE_FIELD",
+                              "WHISTLE_BADGE_OCEAN",
+                              "WHISTLE_BADGE_MIDNIGHT",
+                              "WHISTLE_BADGE_CANDY",
+                              "STOPWATCH_BADGE_SUNSET",
+                              "STOPWATCH_BADGE_FIELD",
+                              "STOPWATCH_BADGE_OCEAN",
+                              "STOPWATCH_BADGE_MIDNIGHT",
+                              "STOPWATCH_BADGE_CANDY",
+                              "MEGAPHONE_SUNSET",
+                              "MEGAPHONE_FIELD",
+                              "MEGAPHONE_OCEAN",
+                              "MEGAPHONE_MIDNIGHT",
+                              "MEGAPHONE_CANDY",
+                              "FOAM_FINGER_SUNSET",
+                              "FOAM_FINGER_FIELD",
+                              "FOAM_FINGER_OCEAN",
+                              "FOAM_FINGER_MIDNIGHT",
+                              "FOAM_FINGER_CANDY",
+                              "BULL_HEAD_SUNSET",
+                              "BULL_HEAD_FIELD",
+                              "BULL_HEAD_OCEAN",
+                              "BULL_HEAD_MIDNIGHT",
+                              "BULL_HEAD_CANDY",
+                              "LUCKY_DUCK_SUNSET",
+                              "LUCKY_DUCK_FIELD",
+                              "LUCKY_DUCK_OCEAN",
+                              "LUCKY_DUCK_MIDNIGHT",
+                              "LUCKY_DUCK_CANDY",
+                              "TURBO_TURTLE_SUNSET",
+                              "TURBO_TURTLE_FIELD",
+                              "TURBO_TURTLE_OCEAN",
+                              "TURBO_TURTLE_MIDNIGHT",
+                              "TURBO_TURTLE_CANDY",
+                              "FIRE_PIZZA_SUNSET",
+                              "FIRE_PIZZA_FIELD",
+                              "FIRE_PIZZA_OCEAN",
+                              "FIRE_PIZZA_MIDNIGHT",
+                              "FIRE_PIZZA_CANDY",
+                              "BANANA_BAT_SUNSET",
+                              "BANANA_BAT_FIELD",
+                              "BANANA_BAT_OCEAN",
+                              "BANANA_BAT_MIDNIGHT",
+                              "BANANA_BAT_CANDY"
+                            ],
+                            "description": "The squad's built-in team icon."
+                          }
+                        },
+                        "required": [
+                          "squadId",
+                          "squadName",
+                          "squadIconKey"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A squad named on the championship: a leader, a champion or a tile holder."
+                      },
+                      "description": "Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed."
+                    }
+                  },
+                  "required": [
+                    "seasonId",
+                    "seasonName",
+                    "year",
+                    "winners"
+                  ],
+                  "additionalProperties": false,
+                  "description": "One plate of a perpetual trophy: a Season's winners."
+                }
+              },
+              "required": [
+                "trophy",
+                "plate"
+              ],
+              "additionalProperties": false,
+              "description": "One perpetual trophy plate a squad's name is on (#3140)."
+            },
+            "description": "Every perpetual trophy plate the squad's name is on (`listPerpetualTrophies`), newest Season first, then in the trophies' order; a client keeps this order."
           }
         },
         "required": [
           "squadId",
           "medals",
           "trophies",
-          "years"
+          "years",
+          "plates"
         ],
         "additionalProperties": false,
         "description": "A squad's whole history in the league."
@@ -90494,13 +90716,234 @@
                   "description": "One squad's year: its championship row and its cup rows, the same rows the league pages show."
                 },
                 "description": "The squad's year for every year the league has a championship or a cup season in, newest first."
+              },
+              "plates": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "trophy": {
+                      "type": "object",
+                      "properties": {
+                        "templateId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "The contest setup (template) the trophy's contests are made from: with `slotDefinitionIds`, the trophy's key."
+                        },
+                        "slotDefinitionIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "description": "For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone."
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as \"Masters Tiered: 1 golfer per tier\", so two setups on one slot never share a name."
+                        },
+                        "sportLeagueName": {
+                          "type": "string"
+                        },
+                        "contestType": {
+                          "type": "string",
+                          "enum": [
+                            "TIERED",
+                            "BUDGET_PICK",
+                            "RANDOM_DRAW",
+                            "PICK_EM",
+                            "BRACKET",
+                            "SURVIVOR",
+                            "SQUARES",
+                            "CLUTCH_CARD"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "templateId",
+                        "slotDefinitionIds",
+                        "name",
+                        "sportLeagueName",
+                        "contestType"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The perpetual trophy the plate is on."
+                    },
+                    "plate": {
+                      "type": "object",
+                      "properties": {
+                        "seasonId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "The Season the plate is for."
+                        },
+                        "seasonName": {
+                          "type": "string",
+                          "description": "The Season's name, such as \"2025-26\"."
+                        },
+                        "year": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "The Season's championship year, which orders the plates."
+                        },
+                        "winners": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "squadId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "squadName": {
+                                "type": "string",
+                                "description": "The squad's current name."
+                              },
+                              "squadIconKey": {
+                                "type": "string",
+                                "enum": [
+                                  "CAPTAIN_SMILE_SUNSET",
+                                  "CAPTAIN_SMILE_FIELD",
+                                  "CAPTAIN_SMILE_OCEAN",
+                                  "CAPTAIN_SMILE_MIDNIGHT",
+                                  "CAPTAIN_SMILE_CANDY",
+                                  "CAPTAIN_WINK_SUNSET",
+                                  "CAPTAIN_WINK_FIELD",
+                                  "CAPTAIN_WINK_OCEAN",
+                                  "CAPTAIN_WINK_MIDNIGHT",
+                                  "CAPTAIN_WINK_CANDY",
+                                  "CHAMPION_BEARD_SUNSET",
+                                  "CHAMPION_BEARD_FIELD",
+                                  "CHAMPION_BEARD_OCEAN",
+                                  "CHAMPION_BEARD_MIDNIGHT",
+                                  "CHAMPION_BEARD_CANDY",
+                                  "MAVERICK_MASK_SUNSET",
+                                  "MAVERICK_MASK_FIELD",
+                                  "MAVERICK_MASK_OCEAN",
+                                  "MAVERICK_MASK_MIDNIGHT",
+                                  "MAVERICK_MASK_CANDY",
+                                  "STARFACE_SUNSET",
+                                  "STARFACE_FIELD",
+                                  "STARFACE_OCEAN",
+                                  "STARFACE_MIDNIGHT",
+                                  "STARFACE_CANDY",
+                                  "HELMET_STRIPE_SUNSET",
+                                  "HELMET_STRIPE_FIELD",
+                                  "HELMET_STRIPE_OCEAN",
+                                  "HELMET_STRIPE_MIDNIGHT",
+                                  "HELMET_STRIPE_CANDY",
+                                  "HELMET_BOLT_SUNSET",
+                                  "HELMET_BOLT_FIELD",
+                                  "HELMET_BOLT_OCEAN",
+                                  "HELMET_BOLT_MIDNIGHT",
+                                  "HELMET_BOLT_CANDY",
+                                  "HELMET_HORN_SUNSET",
+                                  "HELMET_HORN_FIELD",
+                                  "HELMET_HORN_OCEAN",
+                                  "HELMET_HORN_MIDNIGHT",
+                                  "HELMET_HORN_CANDY",
+                                  "HELMET_WING_SUNSET",
+                                  "HELMET_WING_FIELD",
+                                  "HELMET_WING_OCEAN",
+                                  "HELMET_WING_MIDNIGHT",
+                                  "HELMET_WING_CANDY",
+                                  "HELMET_GRID_SUNSET",
+                                  "HELMET_GRID_FIELD",
+                                  "HELMET_GRID_OCEAN",
+                                  "HELMET_GRID_MIDNIGHT",
+                                  "HELMET_GRID_CANDY",
+                                  "GOLF_BAG_SUNSET",
+                                  "GOLF_BAG_FIELD",
+                                  "GOLF_BAG_OCEAN",
+                                  "GOLF_BAG_MIDNIGHT",
+                                  "GOLF_BAG_CANDY",
+                                  "WHISTLE_BADGE_SUNSET",
+                                  "WHISTLE_BADGE_FIELD",
+                                  "WHISTLE_BADGE_OCEAN",
+                                  "WHISTLE_BADGE_MIDNIGHT",
+                                  "WHISTLE_BADGE_CANDY",
+                                  "STOPWATCH_BADGE_SUNSET",
+                                  "STOPWATCH_BADGE_FIELD",
+                                  "STOPWATCH_BADGE_OCEAN",
+                                  "STOPWATCH_BADGE_MIDNIGHT",
+                                  "STOPWATCH_BADGE_CANDY",
+                                  "MEGAPHONE_SUNSET",
+                                  "MEGAPHONE_FIELD",
+                                  "MEGAPHONE_OCEAN",
+                                  "MEGAPHONE_MIDNIGHT",
+                                  "MEGAPHONE_CANDY",
+                                  "FOAM_FINGER_SUNSET",
+                                  "FOAM_FINGER_FIELD",
+                                  "FOAM_FINGER_OCEAN",
+                                  "FOAM_FINGER_MIDNIGHT",
+                                  "FOAM_FINGER_CANDY",
+                                  "BULL_HEAD_SUNSET",
+                                  "BULL_HEAD_FIELD",
+                                  "BULL_HEAD_OCEAN",
+                                  "BULL_HEAD_MIDNIGHT",
+                                  "BULL_HEAD_CANDY",
+                                  "LUCKY_DUCK_SUNSET",
+                                  "LUCKY_DUCK_FIELD",
+                                  "LUCKY_DUCK_OCEAN",
+                                  "LUCKY_DUCK_MIDNIGHT",
+                                  "LUCKY_DUCK_CANDY",
+                                  "TURBO_TURTLE_SUNSET",
+                                  "TURBO_TURTLE_FIELD",
+                                  "TURBO_TURTLE_OCEAN",
+                                  "TURBO_TURTLE_MIDNIGHT",
+                                  "TURBO_TURTLE_CANDY",
+                                  "FIRE_PIZZA_SUNSET",
+                                  "FIRE_PIZZA_FIELD",
+                                  "FIRE_PIZZA_OCEAN",
+                                  "FIRE_PIZZA_MIDNIGHT",
+                                  "FIRE_PIZZA_CANDY",
+                                  "BANANA_BAT_SUNSET",
+                                  "BANANA_BAT_FIELD",
+                                  "BANANA_BAT_OCEAN",
+                                  "BANANA_BAT_MIDNIGHT",
+                                  "BANANA_BAT_CANDY"
+                                ],
+                                "description": "The squad's built-in team icon."
+                              }
+                            },
+                            "required": [
+                              "squadId",
+                              "squadName",
+                              "squadIconKey"
+                            ],
+                            "additionalProperties": false,
+                            "description": "A squad named on the championship: a leader, a champion or a tile holder."
+                          },
+                          "description": "Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed."
+                        }
+                      },
+                      "required": [
+                        "seasonId",
+                        "seasonName",
+                        "year",
+                        "winners"
+                      ],
+                      "additionalProperties": false,
+                      "description": "One plate of a perpetual trophy: a Season's winners."
+                    }
+                  },
+                  "required": [
+                    "trophy",
+                    "plate"
+                  ],
+                  "additionalProperties": false,
+                  "description": "One perpetual trophy plate a squad's name is on (#3140)."
+                },
+                "description": "Every perpetual trophy plate the squad's name is on (`listPerpetualTrophies`), newest Season first, then in the trophies' order; a client keeps this order."
               }
             },
             "required": [
               "squadId",
               "medals",
               "trophies",
-              "years"
+              "years",
+              "plates"
             ],
             "additionalProperties": false,
             "description": "A squad's whole history in the league."
@@ -91840,6 +92283,222 @@
         ],
         "additionalProperties": false,
         "description": "One plate of a perpetual trophy: a Season's winners."
+      },
+      "SquadPerpetualPlateDto": {
+        "type": "object",
+        "properties": {
+          "trophy": {
+            "type": "object",
+            "properties": {
+              "templateId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The contest setup (template) the trophy's contests are made from: with `slotDefinitionIds`, the trophy's key."
+              },
+              "slotDefinitionIds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone."
+              },
+              "name": {
+                "type": "string",
+                "description": "The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as \"Masters Tiered: 1 golfer per tier\", so two setups on one slot never share a name."
+              },
+              "sportLeagueName": {
+                "type": "string"
+              },
+              "contestType": {
+                "type": "string",
+                "enum": [
+                  "TIERED",
+                  "BUDGET_PICK",
+                  "RANDOM_DRAW",
+                  "PICK_EM",
+                  "BRACKET",
+                  "SURVIVOR",
+                  "SQUARES",
+                  "CLUTCH_CARD"
+                ]
+              }
+            },
+            "required": [
+              "templateId",
+              "slotDefinitionIds",
+              "name",
+              "sportLeagueName",
+              "contestType"
+            ],
+            "additionalProperties": false,
+            "description": "The perpetual trophy the plate is on."
+          },
+          "plate": {
+            "type": "object",
+            "properties": {
+              "seasonId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The Season the plate is for."
+              },
+              "seasonName": {
+                "type": "string",
+                "description": "The Season's name, such as \"2025-26\"."
+              },
+              "year": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The Season's championship year, which orders the plates."
+              },
+              "winners": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "squadId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "squadName": {
+                      "type": "string",
+                      "description": "The squad's current name."
+                    },
+                    "squadIconKey": {
+                      "type": "string",
+                      "enum": [
+                        "CAPTAIN_SMILE_SUNSET",
+                        "CAPTAIN_SMILE_FIELD",
+                        "CAPTAIN_SMILE_OCEAN",
+                        "CAPTAIN_SMILE_MIDNIGHT",
+                        "CAPTAIN_SMILE_CANDY",
+                        "CAPTAIN_WINK_SUNSET",
+                        "CAPTAIN_WINK_FIELD",
+                        "CAPTAIN_WINK_OCEAN",
+                        "CAPTAIN_WINK_MIDNIGHT",
+                        "CAPTAIN_WINK_CANDY",
+                        "CHAMPION_BEARD_SUNSET",
+                        "CHAMPION_BEARD_FIELD",
+                        "CHAMPION_BEARD_OCEAN",
+                        "CHAMPION_BEARD_MIDNIGHT",
+                        "CHAMPION_BEARD_CANDY",
+                        "MAVERICK_MASK_SUNSET",
+                        "MAVERICK_MASK_FIELD",
+                        "MAVERICK_MASK_OCEAN",
+                        "MAVERICK_MASK_MIDNIGHT",
+                        "MAVERICK_MASK_CANDY",
+                        "STARFACE_SUNSET",
+                        "STARFACE_FIELD",
+                        "STARFACE_OCEAN",
+                        "STARFACE_MIDNIGHT",
+                        "STARFACE_CANDY",
+                        "HELMET_STRIPE_SUNSET",
+                        "HELMET_STRIPE_FIELD",
+                        "HELMET_STRIPE_OCEAN",
+                        "HELMET_STRIPE_MIDNIGHT",
+                        "HELMET_STRIPE_CANDY",
+                        "HELMET_BOLT_SUNSET",
+                        "HELMET_BOLT_FIELD",
+                        "HELMET_BOLT_OCEAN",
+                        "HELMET_BOLT_MIDNIGHT",
+                        "HELMET_BOLT_CANDY",
+                        "HELMET_HORN_SUNSET",
+                        "HELMET_HORN_FIELD",
+                        "HELMET_HORN_OCEAN",
+                        "HELMET_HORN_MIDNIGHT",
+                        "HELMET_HORN_CANDY",
+                        "HELMET_WING_SUNSET",
+                        "HELMET_WING_FIELD",
+                        "HELMET_WING_OCEAN",
+                        "HELMET_WING_MIDNIGHT",
+                        "HELMET_WING_CANDY",
+                        "HELMET_GRID_SUNSET",
+                        "HELMET_GRID_FIELD",
+                        "HELMET_GRID_OCEAN",
+                        "HELMET_GRID_MIDNIGHT",
+                        "HELMET_GRID_CANDY",
+                        "GOLF_BAG_SUNSET",
+                        "GOLF_BAG_FIELD",
+                        "GOLF_BAG_OCEAN",
+                        "GOLF_BAG_MIDNIGHT",
+                        "GOLF_BAG_CANDY",
+                        "WHISTLE_BADGE_SUNSET",
+                        "WHISTLE_BADGE_FIELD",
+                        "WHISTLE_BADGE_OCEAN",
+                        "WHISTLE_BADGE_MIDNIGHT",
+                        "WHISTLE_BADGE_CANDY",
+                        "STOPWATCH_BADGE_SUNSET",
+                        "STOPWATCH_BADGE_FIELD",
+                        "STOPWATCH_BADGE_OCEAN",
+                        "STOPWATCH_BADGE_MIDNIGHT",
+                        "STOPWATCH_BADGE_CANDY",
+                        "MEGAPHONE_SUNSET",
+                        "MEGAPHONE_FIELD",
+                        "MEGAPHONE_OCEAN",
+                        "MEGAPHONE_MIDNIGHT",
+                        "MEGAPHONE_CANDY",
+                        "FOAM_FINGER_SUNSET",
+                        "FOAM_FINGER_FIELD",
+                        "FOAM_FINGER_OCEAN",
+                        "FOAM_FINGER_MIDNIGHT",
+                        "FOAM_FINGER_CANDY",
+                        "BULL_HEAD_SUNSET",
+                        "BULL_HEAD_FIELD",
+                        "BULL_HEAD_OCEAN",
+                        "BULL_HEAD_MIDNIGHT",
+                        "BULL_HEAD_CANDY",
+                        "LUCKY_DUCK_SUNSET",
+                        "LUCKY_DUCK_FIELD",
+                        "LUCKY_DUCK_OCEAN",
+                        "LUCKY_DUCK_MIDNIGHT",
+                        "LUCKY_DUCK_CANDY",
+                        "TURBO_TURTLE_SUNSET",
+                        "TURBO_TURTLE_FIELD",
+                        "TURBO_TURTLE_OCEAN",
+                        "TURBO_TURTLE_MIDNIGHT",
+                        "TURBO_TURTLE_CANDY",
+                        "FIRE_PIZZA_SUNSET",
+                        "FIRE_PIZZA_FIELD",
+                        "FIRE_PIZZA_OCEAN",
+                        "FIRE_PIZZA_MIDNIGHT",
+                        "FIRE_PIZZA_CANDY",
+                        "BANANA_BAT_SUNSET",
+                        "BANANA_BAT_FIELD",
+                        "BANANA_BAT_OCEAN",
+                        "BANANA_BAT_MIDNIGHT",
+                        "BANANA_BAT_CANDY"
+                      ],
+                      "description": "The squad's built-in team icon."
+                    }
+                  },
+                  "required": [
+                    "squadId",
+                    "squadName",
+                    "squadIconKey"
+                  ],
+                  "additionalProperties": false,
+                  "description": "A squad named on the championship: a leader, a champion or a tile holder."
+                },
+                "description": "Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed."
+              }
+            },
+            "required": [
+              "seasonId",
+              "seasonName",
+              "year",
+              "winners"
+            ],
+            "additionalProperties": false,
+            "description": "One plate of a perpetual trophy: a Season's winners."
+          }
+        },
+        "required": [
+          "trophy",
+          "plate"
+        ],
+        "additionalProperties": false,
+        "description": "One perpetual trophy plate a squad's name is on (#3140)."
       },
       "PerpetualTrophyDto": {
         "type": "object",
@@ -106158,7 +106817,7 @@
         "tags": [
           "History"
         ],
-        "description": "A squad's whole history for its squad page: its contest medals all time (its championship rows' 1sts, 2nds and 3rds summed over every year), its trophy shelf (league championships finished 1st to 3rd in years that are over, and crowned cups' trophies), and its year, as `getSquadYear` reads it, for every year the league has a championship or a cup season in, newest first. A league whose plan lacks PAST_YEARS gets only the current year; each year's championship row is null without CHAMPIONSHIP, and its cup rows empty without CUP_STANDINGS. A squad of another league is 404 SQUAD_NOT_FOUND. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has TROPHY_SHELF (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "A squad's whole history for its squad page: its contest medals all time (its championship rows' 1sts, 2nds and 3rds summed over every year), its trophy shelf (league championships finished 1st to 3rd in years that are over, and crowned cups' trophies), every perpetual trophy plate its name is on (newest Season first, as `listPerpetualTrophies` names the plates), and its year, as `getSquadYear` reads it, for every year the league has a championship or a cup season in, newest first. A league whose plan lacks PAST_YEARS gets only the current year; each year's championship row is null without CHAMPIONSHIP, and its cup rows empty without CUP_STANDINGS. A squad of another league is 404 SQUAD_NOT_FOUND. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has TROPHY_SHELF (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "parameters": [
           {
             "schema": {

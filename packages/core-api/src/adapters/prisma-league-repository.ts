@@ -54,7 +54,8 @@ export class PrismaLeagueRepository implements LeagueRepository {
     // and that row must not keep the league in their list.
     const rows = await this.prisma.league.findMany({
       where: { memberships: { some: { userId, status: MembershipStatus.ACTIVE } } },
-      orderBy: { createdAt: 'desc' },
+      // Newest first, as LeagueListResponse.leagues says; two made at the same moment in id order.
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
     });
     return rows.map(mapToLeague);
   }

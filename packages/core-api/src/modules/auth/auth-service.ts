@@ -21,7 +21,7 @@ import { randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import type { UserRepository } from '@poolmaster/shared/db';
-import { AuthProvider, isKnownLocale, isKnownTimeZone, isSuspendedAccount, UserStatus, type User } from '@poolmaster/shared/domain';
+import { AuthProvider, isKnownLocale, isKnownTimeZone, isSuspendedAccount, type UserStatus, type User } from '@poolmaster/shared/domain';
 import { readJwtSecret } from '../../core/config';
 import { lockMemberRow } from '../../adapters';
 import { afterRollback } from '../../core/unit-of-work';
@@ -131,7 +131,6 @@ export class AuthService {
       username: normalizedUsername,
       firstName,
       lastName,
-      status: UserStatus.ACTIVE,
       isRootAdmin: false,
       authProvider: AuthProvider.EMAIL,
       ...(preferences.timezone !== undefined && { timezone: preferences.timezone }),

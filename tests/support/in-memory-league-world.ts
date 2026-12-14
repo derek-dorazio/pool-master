@@ -51,6 +51,7 @@ import type {
   SquadOwnerInvitation,
   User,
 } from '@poolmaster/shared/domain';
+import { LEAGUE_INVITATION_INITIAL_STATUS, LEAGUE_MEMBERSHIP_INITIAL_STATUS, SQUAD_MEMBERSHIP_INITIAL_STATUS, USER_INITIAL_STATUS } from '@poolmaster/shared/domain';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from './points-profiles';
 import {
   EventEmailDelivery,
@@ -210,7 +211,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     },
     findByIdentifier: unexercised('UserRepository.findByIdentifier'),
     findHolderOtherThan: unexercised('UserRepository.findHolderOtherThan'),
-    create: async (row) => users.insert(row),
+    create: async (row) => users.insert({ ...row, status: USER_INITIAL_STATUS }),
     // Account edits are outside the league world; no league use case writes a user.
     update: async () => {
       throw new Error('in-memory league world does not model user updates');
@@ -323,7 +324,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       if (memberships.where((item) => item.leagueId === row.leagueId && item.userId === row.userId).length) {
         throw new Error(`Unique constraint: membership for ${row.userId} in ${row.leagueId} exists`);
       }
-      return memberships.insert(row);
+      return memberships.insert({ ...row, status: LEAGUE_MEMBERSHIP_INITIAL_STATUS });
     },
     changeRole: async (id, role) => memberships.patch(id, { role }),
     rejoinAsMember: async (id, joinedAt) => memberships.get(id)?.status === LeagueMembershipStatus.INACTIVE
@@ -397,7 +398,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       if (squadMemberships.where((item) => item.leagueId === row.leagueId && item.userId === row.userId).length) {
         throw new Error(`Unique constraint: squad membership for ${row.userId} in ${row.leagueId} exists`);
       }
-      return squadMemberships.insert(row);
+      return squadMemberships.insert({ ...row, status: SQUAD_MEMBERSHIP_INITIAL_STATUS });
     },
     reactivate: async (id, joinedAt) => squadMemberships.get(id)?.status === SquadMembershipStatus.INACTIVE
       ? squadMemberships.patch(id, { status: SquadMembershipStatus.ACTIVE, joinedAt })
@@ -416,8 +417,8 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     findByCode: async (code) => one(leagueInvitations.where((row) => row.inviteCode === code)),
     findPendingByEmails: async (leagueId, emails) => leagueInvitations.where((row) =>
       row.leagueId === leagueId && row.email !== undefined && emails.includes(row.email) && row.status === InvitationStatus.PENDING),
-    create: async (row) => leagueInvitations.insert(row),
-    createMany: async (rows) => rows.map(({ id, ...row }) => leagueInvitations.insert(row, id)),
+    create: async (row) => leagueInvitations.insert({ ...row, status: LEAGUE_INVITATION_INITIAL_STATUS }),
+    createMany: async (rows) => rows.map(({ id, ...row }) => leagueInvitations.insert({ ...row, status: LEAGUE_INVITATION_INITIAL_STATUS }, id)),
     revokePending: async (id) => leagueInvitations.get(id)?.status === InvitationStatus.PENDING
       ? leagueInvitations.patch(id, { status: InvitationStatus.REVOKED })
       : null,
