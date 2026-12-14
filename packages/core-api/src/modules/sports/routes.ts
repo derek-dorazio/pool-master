@@ -8,21 +8,21 @@ import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import '@poolmaster/shared/dto/sport-catalog.dto';
 import type { SportListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { systemClock, type Clock } from '../../core/clock';
-import { readPublicReadCacheTtlMs } from '../../core/public-cache';
-import { ReadCache } from '../../core/read-cache';
+import type { ReadCache } from '../../core/read-cache';
 import type { SportRepository } from '@poolmaster/shared/db';
 import { mapSportToDto } from '../../mappers';
 import { AccessRole } from '../../plugins/route-access';
 
 export interface SportsModuleOptions {
   sports: SportRepository;
+  /** The sports list this container read lately (#1181), built by the composition root (#3244). */
+  sportListCache: ReadCache<SportListResponse>;
 }
 
 export function sportsModule(fastify: FastifyInstance, opts: SportsModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
-  const { sports } = opts;
   // Seeded with the platform and never written, so one read per TTL serves every request (#1181).
-  const lists = new ReadCache<SportListResponse>(readPublicReadCacheTtlMs(process.env));
+  const { sports, sportListCache: lists } = opts;
 
   fastify.get('/', {
     access: { roles: [AccessRole.SIGNED_IN] },
