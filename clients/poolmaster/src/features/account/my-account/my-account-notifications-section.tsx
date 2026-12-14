@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { OptionalEmailCategory } from '@poolmaster/shared/domain';
 import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import { updateUserEmailPreference } from '@/lib/api';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { HelpTip, Notice, QueryState, SectionBody, SectionCard, SectionRow, SectionRows, Switch } from '@/features/shared/ui';
@@ -23,9 +23,6 @@ export function MyAccountNotificationsSection() {
   const mutation = useInvalidatingMutation({
     mutationFn: async (change: EmailPreferenceChange) => {
       const response = await updateUserEmailPreference({ path: { userId: SELF_USER_ID }, body: change });
-      if (!response.data) {
-        throwApiError(response.error, 'Email preference update response is missing data.');
-      }
       return response.data;
     },
     onSuccess: (preferences) => {

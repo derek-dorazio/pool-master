@@ -4,7 +4,6 @@ import { explicitOrderValues, SlotWindowStatusOrder } from '@poolmaster/shared/d
 import { useForm } from 'react-hook-form';
 import { setSeasonSlotWindow } from '@/lib/api';
 import { DateTimeField, DetailEditModal, DisplayPreferencesContext, FormField, formatDateTimeDisplay, Select, useDisplayPreferences, type Fact } from '@/features/shared/ui';
-import { throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -28,8 +27,7 @@ export function SeasonSlotDialog({ onClose, slot, sportLeagueId, timeZone }: { o
   const dialog = useDetailEditDialog(form, current, onClose);
   const saveMutation = useInvalidatingMutation({
     mutationFn: async (values: SlotWindowValues) => {
-      const response = await setSeasonSlotWindow({ path: { seasonSlotId: slot.id }, body: slotWindowRequestBody(values, timeZone) });
-      if (!response.data?.window) throwApiError(response.error, 'The slot window response is missing data.');
+      await setSeasonSlotWindow({ path: { seasonSlotId: slot.id }, body: slotWindowRequestBody(values, timeZone) });
     },
     invalidates: [QueryKeys.sportLeagues.seasons(sportLeagueId)],
     onSuccess: () => dialog.saved(),

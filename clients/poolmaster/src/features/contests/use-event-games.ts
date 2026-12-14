@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ContestStatus } from '@poolmaster/shared/domain';
 import { getEventBracket, listEventParticipants, type SportEventRoundMatchDto, type SportEventParticipantDto } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { CONTEST_POLL_INTERVAL_MS, shouldPollContestEntries } from './contest-status';
 import { teamNamesOf } from './pick-em-board';
@@ -12,9 +11,6 @@ export function eventGamesQueryOptions(eventId: string) {
     queryKey: QueryKeys.sportEvents.games(eventId),
     queryFn: async (): Promise<SportEventRoundMatchDto[]> => {
       const response = await getEventBracket({ path: { eventId } });
-      if (!response.data?.matches) {
-        throwApiError(response.error, 'Event games response is missing data.');
-      }
       return response.data.matches;
     },
     enabled: eventId !== '',
@@ -31,9 +27,6 @@ export function eventFieldQueryOptions(eventId: string) {
     queryKey: QueryKeys.sportEvents.field(eventId),
     queryFn: async (): Promise<SportEventParticipantDto[]> => {
       const response = await listEventParticipants({ path: { eventId } });
-      if (!response.data?.participants) {
-        throwApiError(response.error, 'Event field response is missing data.');
-      }
       return response.data.participants;
     },
     enabled: eventId !== '',

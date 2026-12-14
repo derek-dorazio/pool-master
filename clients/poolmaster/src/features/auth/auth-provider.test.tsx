@@ -318,7 +318,7 @@ describe('AuthProvider', () => {
     );
   });
 
-  it('pool-master-rop.4 clears local state when generated logout returns an error envelope', async () => {
+  it('pool-master-rop.4 clears local state and logs the coded refusal when logout is refused', async () => {
     getCurrentUserMock.mockResolvedValue({
       data: {
         user: buildUser(),
@@ -342,14 +342,9 @@ describe('AuthProvider', () => {
 
     expect(queryClient.getQueryData(AUTH_ME_QUERY_KEY)).toBeNull();
     expect(mockLogger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({
+      expect.objectContaining<Record<string, unknown>>({
         action: 'auth.logout.failed',
-        err: {
-          error: {
-            code: 'AUTH_LOGOUT_FAILED',
-            message: 'Logout failed',
-          },
-        },
+        err: expect.objectContaining({ name: 'ApiError', code: 'AUTH_LOGOUT_FAILED' }),
       }),
       expect.any(String),
     );

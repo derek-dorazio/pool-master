@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ContestType, Sport } from '@poolmaster/shared/domain';
 import { getEventPage, getEventPageAtSportAddress, listEventPages, type EventPageDto } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 
 /** An event page's address as its web address spells it (#2466): sport, sport league, page. */
@@ -16,9 +15,6 @@ export function useEventPageQuery(segments: EventPageSegments | undefined) {
     queryKey: QueryKeys.eventPages.detail(segments?.sportUrlSegment ?? '', segments?.sportLeagueUrlSegment ?? '', segments?.urlSegment ?? ''),
     queryFn: async (): Promise<EventPageDto> => {
       const response = await getEventPage({ path: segments ?? { sportUrlSegment: '', sportLeagueUrlSegment: '', urlSegment: '' } });
-      if (!response.data?.eventPage) {
-        throwApiError(response.error, 'Event page response is missing data.');
-      }
       return response.data.eventPage;
     },
     enabled: segments !== undefined,
@@ -50,9 +46,6 @@ export function useEventPageAtSportAddressQuery(sportUrlSegment: string | undefi
     queryKey: QueryKeys.eventPages.atSportAddress(sportUrlSegment ?? '', urlSegment ?? ''),
     queryFn: async (): Promise<EventPageDto> => {
       const response = await getEventPageAtSportAddress({ path: { sportUrlSegment: sportUrlSegment ?? '', urlSegment: urlSegment ?? '' } });
-      if (!response.data?.eventPage) {
-        throwApiError(response.error, 'Event page response is missing data.');
-      }
       return response.data.eventPage;
     },
     enabled: sportUrlSegment !== undefined && urlSegment !== undefined,
@@ -70,9 +63,6 @@ export function useUpcomingEventPagesQuery(sport: Sport | null, contestType: Con
     queryKey: QueryKeys.eventPages.upcoming(sport, contestType),
     queryFn: async (): Promise<EventPageDto[]> => {
       const response = await listEventPages({ query: { ...(sport ? { sport } : {}), ...(contestType ? { contestType } : {}) } });
-      if (!response.data?.eventPages) {
-        throwApiError(response.error, 'Event page list response is missing data.');
-      }
       return response.data.eventPages;
     },
     retry: false,

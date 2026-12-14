@@ -22,7 +22,7 @@ import {
   syncedSports,
   type EventSyncSubmission,
 } from './root-admin-sync-utils';
-import { ApiError, extractErrorMessage, throwApiError } from '@/lib/errors';
+import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { SeasonSelect } from './season-select';
@@ -95,10 +95,6 @@ export function RootAdminRunEventSyncPage() {
         body: { kinds: [input.kind] },
       });
 
-      if (!response.data) {
-        throwApiError(response.error, 'Event sync response is missing the result payload.');
-      }
-
       return response.data;
     },
     onMutate: (input) => {
@@ -130,7 +126,7 @@ export function RootAdminRunEventSyncPage() {
     },
     invalidates: [QueryKeys.rootAdmin.activity, QueryKeys.rootAdmin.providerSyncRuns],
     onError: (error) => {
-      // ApiError wraps every SDK rejection (see throwApiError) so it is
+      // ApiError wraps every SDK rejection (the client's error interceptor, lib/api.ts) so it is
       // always `instanceof Error`; check for it explicitly rather than
       // `error instanceof Error` to keep distinguishing an expected API
       // rejection from a genuine unexpected exception.

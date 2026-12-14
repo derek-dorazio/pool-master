@@ -10,7 +10,6 @@ import {
   type ContestEntryPlaceDto,
   type MyContestEntriesResponse,
 } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { CONTEST_POLL_INTERVAL_MS, shouldPollContestEntries } from './contest-status';
 import type { MyEntriesState } from './my-contest-entry';
@@ -18,10 +17,6 @@ import type { MyEntriesState } from './my-contest-entry';
 /** One contest's entries, read through the key every page shares for them. */
 async function fetchContestEntries(contestId: string): Promise<ContestEntryListResponse> {
   const response = await listContestEntries({ path: { contestId } });
-
-  if (!response.data) {
-    throwApiError(response.error, 'Contest entries response is missing data.');
-  }
 
   return response.data;
 }
@@ -58,9 +53,6 @@ export function useContestEntryQuery(contestId: string, entryId: string) {
     queryKey: QueryKeys.contestEntries.detail(contestId, entryId),
     queryFn: async (): Promise<ContestEntryDetailResponse> => {
       const response = await getContestEntry({ path: { contestId, entryId } });
-      if (!response.data) {
-        throwApiError(response.error, 'Contest entry response is missing data.');
-      }
       return response.data;
     },
     enabled: Boolean(contestId && entryId),
@@ -92,9 +84,6 @@ export function useMyContestEntries(leagueId: string, enabled: boolean): MyConte
     queryKey: QueryKeys.contestEntries.mine(leagueId),
     queryFn: async (): Promise<MyContestEntriesResponse> => {
       const response = await listMyContestEntries({ path: { id: leagueId } });
-      if (!response.data) {
-        throwApiError(response.error, 'My contest entries response is missing data.');
-      }
       return response.data;
     },
     enabled: enabled && Boolean(leagueId),

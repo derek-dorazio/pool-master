@@ -126,7 +126,7 @@ async function releasedTournament(admin: RegisteredUserContext) {
     created.participantIds.add(id);
     teamIds.push(id);
   }
-  expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: teamIds } })).data?.added).toBe(TEAMS.length);
+  expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: teamIds } })).data.added).toBe(TEAMS.length);
   await setFieldRows({ client: a, path: { eventId }, body: { rows: TEAMS.map((team, index) => ({ playerName: `${team} ${RUN}`, ranking: index + 1, seedNumber: index + 1, oddsToWin: (index + 1) * 4 })) } });
   expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
   expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
@@ -163,7 +163,7 @@ async function releasedTournament(admin: RegisteredUserContext) {
 /** Plays the tournament out: a group draw, a group win, then Atlas and Cobalt through the semifinals and Cobalt the final. */
 async function playOut(admin: RegisteredUserContext, eventId: string): Promise<void> {
   const a = admin.client;
-  expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
+  expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
   const record = async (place: MatchPlace, result: Parameters<typeof resultBody>[0]) => {
     const recorded = await recordEventMatchResult({ throwOnError: false, client: a, path: { eventId, ...place }, body: resultBody(result) });
     expect([recorded.error, recorded.response?.status]).toEqual([undefined, 200]);
@@ -174,7 +174,7 @@ async function playOut(admin: RegisteredUserContext, eventId: string): Promise<v
   await record({ roundNumber: SEMIFINAL_ROUND, matchNumber: 1 }, { winnerSide: MatchSide.HOME, homeScore: 1, awayScore: 0 });
   await record({ roundNumber: SEMIFINAL_ROUND, matchNumber: 2 }, { winnerSide: MatchSide.HOME, homeScore: 3, awayScore: 1 });
   await record({ roundNumber: FINAL_ROUND, matchNumber: 1 }, { winnerSide: MatchSide.AWAY, homeScore: 0, awayScore: 2 });
-  expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
+  expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
 }
 
 /** A league of four: the commissioner and three members. */
@@ -210,13 +210,13 @@ describe('SDK Functional: a soccer tournament\'s group matchday and knockout rou
     });
     expect([sweepstakes.error, sweepstakes.response?.status]).toEqual([undefined, 201]);
     const sweepstakesId = expectDefined(sweepstakes.data).contest.id;
-    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId: sweepstakesId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId: sweepstakesId } })).data.contest.status).toBe(ContestStatus.OPEN);
     const drawEntryIds: string[] = [];
     for (const player of players) {
       drawEntryIds.push(expectDefined((await enterContest({ client: player.client, path: { contestId: sweepstakesId } })).data).entry.id);
     }
     const drawn = await runContestDraw({ client: commissioner.client, path: { contestId: sweepstakesId } });
-    expect(drawn.data?.entries.map((entry) => entry.status)).toEqual(players.map(() => ContestEntryStatus.SUBMITTED));
+    expect(drawn.data.entries.map((entry) => entry.status)).toEqual(players.map(() => ContestEntryStatus.SUBMITTED));
     // The draw deals the whole field, the teams a group stage will put out included.
     const dealt = await getFunctionalPrisma().contestEntryPick.findMany({ where: { entryId: { in: drawEntryIds } }, select: { entryId: true, sportEventParticipantId: true } });
     expect(dealt.map((pick) => teamOf(pick.sportEventParticipantId)).sort((left, right) => left.localeCompare(right))).toEqual([...TEAMS]);
@@ -231,7 +231,7 @@ describe('SDK Functional: a soccer tournament\'s group matchday and knockout rou
     });
     expect([pickEm.error, pickEm.response?.status]).toEqual([undefined, 201]);
     const pickEmId = expectDefined(pickEm.data).contest.id;
-    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId: pickEmId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId: pickEmId } })).data.contest.status).toBe(ContestStatus.OPEN);
     const [member] = members;
     const pickEmEntryId = expectDefined((await enterContest({ client: member.client, path: { contestId: pickEmId } })).data).entry.id;
     const matchday = await entrySlotPath(member.client, pickEmId, pickEmEntryId, eventId);
@@ -255,7 +255,7 @@ describe('SDK Functional: a soccer tournament\'s group matchday and knockout rou
       },
     });
     expect([saved.error, saved.data?.canSubmit]).toEqual([undefined, true]);
-    expect((await submitGamePicks({ client: member.client, path: matchday })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
+    expect((await submitGamePicks({ client: member.client, path: matchday })).data.status).toBe(ContestEntryStatus.SUBMITTED);
 
     // --- Played out and settled --------------------------------------------------------------------
     await playOut(admin, eventId);

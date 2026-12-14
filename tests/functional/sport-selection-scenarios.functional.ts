@@ -277,7 +277,7 @@ describe('SDK Functional: one journey per sport and contest type', () => {
       });
       expect([contest.response?.status, contest.error]).toEqual([201, undefined]);
       const contestId = expectDefined(contest.data).contest.id;
-      expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+      expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
 
       // --- Both teams enter; each picks its lineup, or the commissioner draws them --------------
       const entrants = [commissioner, member];
@@ -311,8 +311,8 @@ describe('SDK Functional: one journey per sport and contest type', () => {
       }
 
       // --- The event plays out and settles the contest ------------------------------------------
-      expect((await setEventSlotsStatus(admin.client, event.id, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
-      expect((await setEventSlotsStatus(admin.client, event.id, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
+      expect((await setEventSlotsStatus(admin.client, event.id, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
+      expect((await setEventSlotsStatus(admin.client, event.id, 'COMPLETED')).data.event.status).toBe('COMPLETED');
       expect(expectDefined((await getContest({ client: member.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
 
       const board = expectMatchesSchema(ContestLeaderboardResponseSchema, (await getContestLeaderboard({ client: member.client, path: { contestId } })).data);

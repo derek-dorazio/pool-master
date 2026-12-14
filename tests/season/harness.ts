@@ -131,16 +131,16 @@ export function sleep(ms: number): Promise<void> {
 
 /** An SDK client on the server, signed in to nothing. */
 export function sdkClient(baseUrl: string): Client {
-  return createClient(createConfig({ baseUrl }));
+  return createClient(createConfig({ baseUrl, throwOnError: true }));
 }
 
-/** Throws with the response's error envelope unless the call answered with data. */
-export async function must<T>(call: Promise<{ data?: T; error?: unknown; response?: Response }>, what: string): Promise<T> {
-  const result = await call;
-  if (result.data === undefined) {
-    throw new Error(`${what} failed (${String(result.response?.status)}): ${JSON.stringify(result.error)}`);
+/** The call's answer; a refusal (the client throws it) is rethrown naming the step and the error envelope. */
+export async function must<T>(call: Promise<{ data: T }>, what: string): Promise<T> {
+  try {
+    return (await call).data;
+  } catch (error) {
+    throw new Error(`${what} failed: ${JSON.stringify(error)}`, { cause: error });
   }
-  return result.data;
 }
 
 /** How long a sign-in's access token is used before signing in again: under the app's token lifetime. */
@@ -154,7 +154,7 @@ export async function signIn(baseUrl: string, identifier: string, password: stri
   const login = () => must(loginUser({ client: sdkClient(baseUrl), body: { identifier, password } }), `Sign in as ${identifier}`);
   let session = await login();
   let signedInAt = Date.now();
-  const client = createClient(createConfig({ baseUrl }));
+  const client = createClient(createConfig({ baseUrl, throwOnError: true }));
   client.interceptors.request.use(async (request: Request) => {
     if (Date.now() - signedInAt > SESSION_REFRESH_MS) {
       session = await login();

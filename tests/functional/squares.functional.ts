@@ -167,7 +167,7 @@ describe('SDK Functional: Super Bowl squares', () => {
     expect([configured.response?.status, configured.error?.error.message]).toEqual([201, undefined]);
     // A draft is the commissioner's alone.
     expect((await getSquaresBoard({ throwOnError: false, client: alice.client, path: { contestId } })).response?.status).toBe(404);
-    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
 
     // --- Claiming boxes ------------------------------------------------------------------------------
     const aliceEntry = expectDefined((await enterContest({ client: alice.client, path: { contestId } })).data).entry.id;

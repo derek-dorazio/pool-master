@@ -1,5 +1,5 @@
 import { type Sport, sportVocabulary } from '@poolmaster/shared/domain';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { useMemo, useState } from 'react';
 import { addEventParticipants } from '@/lib/api';
 import {
@@ -56,9 +56,6 @@ export function EventFieldAddParticipantsModal({
         path: { eventId },
         body: { participantIds },
       });
-      if (!response.data) {
-        throwApiError(response.error, 'Bulk add response is missing data.');
-      }
       return response.data;
     },
     invalidates: fieldWriteKeys(eventId),

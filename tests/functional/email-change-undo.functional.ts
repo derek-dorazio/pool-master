@@ -45,7 +45,7 @@ describe('SDK Functional: undoing an email change (#903 A5)', () => {
       path: { userId: 'me' },
       body: { firstName: 'Taken', lastName: 'Over', email: newEmail },
     });
-    expect(changed.data?.user.email).toBe(newEmail);
+    expect(changed.data.user.email).toBe(newEmail);
 
     const mail = expectDefined((await awaitSentMailTo(user.email, 1, CHANGED_SUBJECT))[0]);
     expect(mail.text).toContain(`was changed to ${newEmail} on`);

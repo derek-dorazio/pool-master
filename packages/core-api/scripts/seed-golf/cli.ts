@@ -75,14 +75,13 @@ function requireEnv(name: SeedEnvName): string {
 
 /** Signs in and returns a client that sends the session's access token. */
 async function signIn(baseUrl: string, identifier: string, password: string): Promise<{ client: Client; isRootAdmin: boolean }> {
-  const login = await loginUser({ client: createClient(createConfig({ baseUrl })), body: { identifier, password } });
-  if (!login.data) {
-    const status = login.response?.status ?? 'none';
-    throw new Error(`Sign-in as ${identifier} failed (HTTP ${status}).`);
-  }
+  const login = await loginUser({ client: createClient(createConfig({ baseUrl, throwOnError: true })), body: { identifier, password } })
+    .catch((error: unknown) => {
+      throw new Error(`Sign-in as ${identifier} failed: ${JSON.stringify(error)}`);
+    });
   const { accessToken } = login.data.tokens;
   // A 429 from the root admin rate limit waits and sends again (#1834).
-  const client = createClient(createConfig({ baseUrl, fetch: fetchWaitingOutRateLimit() }));
+  const client = createClient(createConfig({ baseUrl, fetch: fetchWaitingOutRateLimit(), throwOnError: true }));
   client.interceptors.request.use((request: Request) => {
     request.headers.set('Authorization', `Bearer ${accessToken}`);
     return request;
@@ -92,8 +91,10 @@ async function signIn(baseUrl: string, identifier: string, password: string): Pr
 
 /** The site's environment, from its public /version. */
 async function siteEnvironment(baseUrl: string): Promise<string> {
-  const version = await getVersion({ client: createClient(createConfig({ baseUrl })) });
-  if (!version.data) throw new Error(`Reading ${baseUrl}/api/v1/version failed (HTTP ${version.response?.status ?? 'none'}).`);
+  const version = await getVersion({ client: createClient(createConfig({ baseUrl, throwOnError: true })) })
+    .catch((error: unknown) => {
+      throw new Error(`Reading ${baseUrl}/api/v1/version failed: ${JSON.stringify(error)}`);
+    });
   return version.data.environment;
 }
 

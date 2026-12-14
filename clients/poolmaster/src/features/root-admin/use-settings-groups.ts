@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { getSettingsGroup, type SettingsGroup } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
+import { ApiUnexpectedAnswerError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 
 /**
@@ -13,9 +13,8 @@ export function useSettingsGroupQuery<K extends SettingsGroup['key']>(key: K) {
     queryKey: QueryKeys.rootAdmin.settingsGroup(key),
     queryFn: async (): Promise<Extract<SettingsGroup, { key: K }>> => {
       const response = await getSettingsGroup({ path: { key } });
-      if (!response.data || !isGroup(response.data, key)) {
-        throwApiError(response.error, 'Settings group response is missing data.');
-      }
+      // The API answers the group it was asked for; this narrows the union to it.
+      if (!isGroup(response.data, key)) throw new ApiUnexpectedAnswerError(response.response.status);
       return response.data;
     },
     retry: false,

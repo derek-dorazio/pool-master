@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { useNavigate } from 'react-router';
 import { enterContest } from '@/lib/api';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { buildLeagueContestEntryPath } from '@/features/leagues/league-routing';
 import { Button, Notice } from '@/features/shared/ui';
@@ -39,9 +39,6 @@ export function StartEntryButton({
   const startEntry = useInvalidatingMutation({
     mutationFn: async () => {
       const response = await enterContest({ path: { contestId } });
-      if (!response.data?.entry) {
-        throwApiError(response.error, 'Contest entry creation response is missing data.');
-      }
       return response.data.entry;
     },
     onSuccess: (entry) => {

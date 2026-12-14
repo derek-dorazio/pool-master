@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { undoEmailChange } from "@/lib/api";
-import { extractErrorMessage, hasErrorCode, throwApiError } from "@/lib/errors";
+import { extractErrorMessage, hasErrorCode } from "@/lib/errors";
 import { getLogger } from "@/lib/logger";
 import { useInvalidatingMutation } from "@/lib/mutation-hooks";
 import { Button, LinkButton, Notice, StatusPage } from "@/features/shared/ui";
@@ -23,9 +23,6 @@ export function UndoEmailChangePage() {
   const undoMutation = useInvalidatingMutation({
     mutationFn: async (linkToken: string) => {
       const response = await undoEmailChange({ body: { token: linkToken } });
-      if (!response.data) {
-        throwApiError(response.error, "Email change undo response is missing data.");
-      }
       return response.data;
     },
     onSuccess: async () => {

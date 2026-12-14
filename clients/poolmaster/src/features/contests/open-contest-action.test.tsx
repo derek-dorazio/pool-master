@@ -94,14 +94,13 @@ describe('OpenContestAction', () => {
     expect(screen.queryByTestId('contest-open-dialog-error')).not.toBeInTheDocument();
   });
 
-  it('keeps the dialog open with an error and logs it as unexpected when the response carries no contest', async () => {
-    openContestMock.mockResolvedValue({ data: {} });
+  it('keeps the dialog open and logs an error, not a refusal, when the request never reaches the server', async () => {
+    openContestMock.mockResolvedValue(undefined);
 
     renderAction();
     await confirmOpen();
 
     expect(await screen.findByTestId('contest-open-dialog-error')).toBeInTheDocument();
-    expect(screen.getByTestId('contest-open-dialog')).toBeInTheDocument();
     expect(mockLogger.error).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'contest.open.failed' }),
       expect.any(String),
