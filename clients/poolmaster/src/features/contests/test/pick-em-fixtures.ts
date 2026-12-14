@@ -292,6 +292,7 @@ export function survivorWeekFixture(overrides: Partial<GamePicksResponse> = {}):
 export function survivorLeaderboardFixture(overrides: Partial<SurvivorLeaderboardResponse> = {}): SurvivorLeaderboardResponse {
   return {
     contestId: 'contest-1',
+    rules: { contestType: 'SURVIVOR', lives: 1, reuseTeamsOnceAllUsed: true },
     currentWeekId: 'slot-week-2',
     currentWeekLive: true,
     weeks: [

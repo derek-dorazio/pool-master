@@ -481,6 +481,10 @@ describe('SDK Functional: a survivor season (#719)', () => {
     await pickAndSubmit(bob.client, week1, entries.bob, week1.pick(1, 'away'));
     await pickAndSubmit(cara.client, week1, entries.cara, week1.pick(2, 'away'));
     await playWeek(week1);
+    // The board carries the contest's own rules, the team reuse the request left out written in:
+    // a client words the rules from these and assumes neither.
+    expect(expectMatchesSchema(SurvivorLeaderboardResponseSchema, (await getSurvivorLeaderboard({ client: cara.client, path: { contestId } })).data).rules)
+      .toEqual({ contestType: ContestType.SURVIVOR, lives: 2, reuseTeamsOnceAllUsed: true });
     expect(await board()).toEqual({
       [entries.alice]: ['1', true, 2, null, 1, [SurvivorWeekOutcome.SURVIVED, null]],
       [entries.bob]: ['T2', true, 1, null, 0, [SurvivorWeekOutcome.LIFE_LOST, null]],

@@ -286,4 +286,20 @@ describe('Survivor contest leaderboard', () => {
 
     expect(await screen.findByTestId('survivor-leaderboard-standing-entry-1')).toHaveTextContent('In · 2 lives');
   });
+
+  it('reads a two-life contest\'s rules as a loss costing a life and a second putting the entry out, with whether teams can be picked again, from the rules the API sends with the board', async () => {
+    primeMocks(survivorLeaderboardFixture({ rules: { contestType: 'SURVIVOR', lives: 2, reuseTeamsOnceAllUsed: false } }));
+    renderLeaderboard();
+
+    const rules = await screen.findByTestId('survivor-leaderboard-rules');
+    expect(rules).toHaveTextContent('Pick one team to win each week, and never the same team twice. A loss, a tie or a week not submitted by its first kickoff costs a life. You can lose once and stay in; a second loss puts you out.');
+    expect(rules).not.toHaveTextContent('puts the entry out');
+  });
+
+  it('reads a one-life contest\'s rules as a loss putting the entry out, with teams picked again once every team is used when the contest allows it', async () => {
+    primeMocks(survivorLeaderboardFixture({ rules: { contestType: 'SURVIVOR', lives: 1, reuseTeamsOnceAllUsed: true } }));
+    renderLeaderboard();
+
+    expect(await screen.findByTestId('survivor-leaderboard-rules')).toHaveTextContent('Pick one team to win each week, and never the same team twice until every team has been picked. A loss, a tie or a week not submitted by its first kickoff puts the entry out; the last entries standing win.');
+  });
 });

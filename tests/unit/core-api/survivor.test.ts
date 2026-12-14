@@ -31,6 +31,7 @@ import {
   type SportEventRoundMatch,
   matchParticipantIds,
   firstCoveredSlotOfEvent,
+  storedContestRules,
 } from '@poolmaster/shared/domain';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { ContestOperationError, ContestService } from '../../../packages/core-api/src/modules/contests/service';
@@ -95,7 +96,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
     sportEventIds: [week1.id, week2.id, week3.id],
   });
   world.addConfiguration(contest.id, {
-    rules: { contestType: ContestType.SURVIVOR, ...rules },
+    rules: storedContestRules({ contestType: ContestType.SURVIVOR, ...rules }),
   });
 
   /** The field row the team plays the game from. */
@@ -377,7 +378,7 @@ describe('survivorPredictionEngine', () => {
     };
     const issues = (predictions: Array<{ sportEventRoundMatchId: string; sportEventParticipantId: string }>, eliminatedInWeek: number | null = null) =>
       survivorPredictionEngine.findWeekIssues({
-        configuration: { contestType: ContestType.SURVIVOR },
+        configuration: storedContestRules({ contestType: ContestType.SURVIVOR }),
         gameMatchIds: ['a', 'b'], confidenceCount: 0, heldConfidences: [],
         predictions: predictions.map((prediction) => ({ ...prediction, fedSeasonSeatId: null, confidence: null })),
         season: { ...season, eliminatedInWeek },
@@ -923,7 +924,7 @@ describe('ContestSettlementService — a survivor contest', () => {
       sportEventIds: [context.week1.id, context.week2.id, context.week3.id],
     });
     context.world.addConfiguration(second.id, {
-      rules: { contestType: ContestType.SURVIVOR },
+      rules: storedContestRules({ contestType: ContestType.SURVIVOR }),
     });
     context.playWeek1();
     await settle(context, context.week1.id, later(WEEK_1, 48));
@@ -1014,6 +1015,11 @@ describe('A survivor contest with two lives', () => {
     ]);
     // Week 1's lost life keeps Cara counted in after it; week 2 keeps everyone but Cara.
     expect(board.weeks.map((week) => [week.weekNumber, week.aliveCount])).toEqual([[1, 4], [2, 3], [3, 0]]);
+  });
+
+  it('answers the contest\'s own rules with its board: its lives, and the team reuse written in when the contest named none', async () => {
+    expect((await setup(twoLives).leaderboard()).rules).toEqual({ contestType: ContestType.SURVIVOR, lives: 2, reuseTeamsOnceAllUsed: true });
+    expect((await setup({ reuseTeamsOnceAllUsed: false }).leaderboard()).rules).toEqual({ contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: false });
   });
 
   it('marks a lost life\'s week as a life lost, distinct from the week that puts the entry out', async () => {

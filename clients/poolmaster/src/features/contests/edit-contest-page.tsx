@@ -12,7 +12,6 @@ import {
   type ContestManagementDetailDto,
   type SportEventDto,
 } from '@/lib/api';
-import type { ContestConfigurationRequest } from '@poolmaster/shared/dto';
 import { ApiError, extractErrorMessage, throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
@@ -36,6 +35,7 @@ import {
   parseContestRules,
   toContestRulesValues,
   type ContestRulesBounds,
+  type ContestRulesDraft,
   type ContestRulesValues,
 } from './contest-rules-form';
 import { useContestEventQuery } from './use-contest-schedule';
@@ -61,7 +61,7 @@ type EditContestFormValues = z.infer<typeof editContestFormSchema>;
 
 /** The rules and scoring settings Edit contest sends, or the first thing wrong with them. */
 type EditContestParse =
-  | { configuration: ContestConfigurationRequest; error: null; scoring: ContestScoringRequest | null }
+  | { configuration: ContestRulesDraft & { scoring?: ContestScoringRequest }; error: null; scoring: ContestScoringRequest | null }
   | { configuration: null; error: string; scoring: null };
 
 function FixedValue({ children, label }: { children: string; label: string }) {

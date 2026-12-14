@@ -884,3 +884,13 @@ sends codes and numbers, never these words.
    A new role goes in `SportWordRole` and, unless optional, in `word.` too.
 9. **Sorting follows the words.** An enum with `alphabeticalOrder` sorts by its display
    strings in the reader's language (`compareByEnumOrder(order, undefined, locale)`).
+10. **A function that words a value decides nothing.** A formatter or a sentence builder
+   (`formatContestRules`, `describeSurvivorRules`, `sportWord`) takes codes and numbers the API
+   sent and reads display strings. It applies no default, derives no value and tests no type: a
+   `??` fallback, a sum or product of two fields, or an "is it this kind of contest" check inside
+   one is a decision, and a decision is the API's. The API sends that value resolved, as a
+   required response field computed by the fact's owner, and the formatter's parameter type
+   requires it (a survivor's `lives` and `reuseTeamsOnceAllUsed` are always in a response's
+   rules, and `describeSurvivorRules` takes both). A form's preview words the draft the form
+   holds, which starts from the chosen setup's own values and reads the API's bounds and
+   choices; the API is not asked for sentences and sends none (the opening paragraph above).

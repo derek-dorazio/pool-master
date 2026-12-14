@@ -16202,7 +16202,7 @@ export interface components {
                 updatedAt: string;
             };
         };
-        /** @description The bounds and defaults of the rules a commissioner sets (#2107), the same ones the API checks the rules against. */
+        /** @description The bounds of the rules a commissioner sets (#2107), the same ones the API checks the rules against. */
         ContestRulesLimitsDto: {
             /** @description The most members of the field a budget entry may pick (BudgetContestRules.rosterSize). */
             rosterSizeMax: number;
@@ -16212,8 +16212,6 @@ export interface components {
             maxSquaresPerEntryMax: number;
             /** @description The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this. */
             livesMax: number;
-            /** @description The lives a survivor entry has when the rules leave them out. */
-            livesDefault: number;
             /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
             rankedTopNMax: number | null;
         };
@@ -17616,10 +17614,10 @@ export interface components {
             } | {
                 /** @enum {string} */
                 contestType: "SURVIVOR";
-                /** @description How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1. */
-                lives?: number;
-                /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes. */
-                reuseTeamsOnceAllUsed?: boolean;
+                /** @description How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. */
+                lives: number;
+                /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. */
+                reuseTeamsOnceAllUsed: boolean;
                 /** @description Contest-configuration identifier. */
                 id: string;
                 /** @description Contest that owns the configuration. */
@@ -17636,7 +17634,7 @@ export interface components {
                 /** @description Maximum entries a team may make. Null means unlimited. */
                 maxEntriesPerSquad: number | null;
             };
-            /** @description The bounds and defaults of the rules the commissioner may set on the contest (#2107). */
+            /** @description The bounds of the rules the commissioner may set on the contest (#2107). */
             rulesLimits: {
                 /** @description The most members of the field a budget entry may pick (BudgetContestRules.rosterSize). */
                 rosterSizeMax: number;
@@ -17646,8 +17644,6 @@ export interface components {
                 maxSquaresPerEntryMax: number;
                 /** @description The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this. */
                 livesMax: number;
-                /** @description The lives a survivor entry has when the rules leave them out. */
-                livesDefault: number;
                 /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
                 rankedTopNMax: number | null;
             };
@@ -17950,10 +17946,10 @@ export interface components {
             } | {
                 /** @enum {string} */
                 contestType: "SURVIVOR";
-                /** @description How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1. */
-                lives?: number;
-                /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes. */
-                reuseTeamsOnceAllUsed?: boolean;
+                /** @description How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. */
+                lives: number;
+                /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. */
+                reuseTeamsOnceAllUsed: boolean;
                 /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
             } | {
@@ -17962,7 +17958,7 @@ export interface components {
                 /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
             };
-            /** @description The bounds and defaults of the rules a contest from the template may set (#2107). */
+            /** @description The bounds of the rules a contest from the template may set (#2107). */
             rulesLimits: {
                 /** @description The most members of the field a budget entry may pick (BudgetContestRules.rosterSize). */
                 rosterSizeMax: number;
@@ -17972,8 +17968,6 @@ export interface components {
                 maxSquaresPerEntryMax: number;
                 /** @description The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this. */
                 livesMax: number;
-                /** @description The lives a survivor entry has when the rules leave them out. */
-                livesDefault: number;
                 /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
                 rankedTopNMax: number | null;
             };
@@ -18217,10 +18211,10 @@ export interface components {
                 } | {
                     /** @enum {string} */
                     contestType: "SURVIVOR";
-                    /** @description How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1. */
-                    lives?: number;
-                    /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes. */
-                    reuseTeamsOnceAllUsed?: boolean;
+                    /** @description How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. */
+                    lives: number;
+                    /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. */
+                    reuseTeamsOnceAllUsed: boolean;
                     /** @description Contest-configuration identifier. */
                     id: string;
                     /** @description Contest that owns the configuration. */
@@ -18237,7 +18231,7 @@ export interface components {
                     /** @description Maximum entries a team may make. Null means unlimited. */
                     maxEntriesPerSquad: number | null;
                 };
-                /** @description The bounds and defaults of the rules the commissioner may set on the contest (#2107). */
+                /** @description The bounds of the rules the commissioner may set on the contest (#2107). */
                 rulesLimits: {
                     /** @description The most members of the field a budget entry may pick (BudgetContestRules.rosterSize). */
                     rosterSizeMax: number;
@@ -18247,8 +18241,6 @@ export interface components {
                     maxSquaresPerEntryMax: number;
                     /** @description The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this. */
                     livesMax: number;
-                    /** @description The lives a survivor entry has when the rules leave them out. */
-                    livesDefault: number;
                     /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
                     rankedTopNMax: number | null;
                 };
@@ -18535,10 +18527,10 @@ export interface components {
                 } | {
                     /** @enum {string} */
                     contestType: "SURVIVOR";
-                    /** @description How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1. */
-                    lives?: number;
-                    /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes. */
-                    reuseTeamsOnceAllUsed?: boolean;
+                    /** @description How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. */
+                    lives: number;
+                    /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. */
+                    reuseTeamsOnceAllUsed: boolean;
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 } | {
@@ -18547,7 +18539,7 @@ export interface components {
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 };
-                /** @description The bounds and defaults of the rules a contest from the template may set (#2107). */
+                /** @description The bounds of the rules a contest from the template may set (#2107). */
                 rulesLimits: {
                     /** @description The most members of the field a budget entry may pick (BudgetContestRules.rosterSize). */
                     rosterSizeMax: number;
@@ -18557,8 +18549,6 @@ export interface components {
                     maxSquaresPerEntryMax: number;
                     /** @description The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this. */
                     livesMax: number;
-                    /** @description The lives a survivor entry has when the rules leave them out. */
-                    livesDefault: number;
                     /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
                     rankedTopNMax: number | null;
                 };
@@ -19336,10 +19326,10 @@ export interface components {
                 } | {
                     /** @enum {string} */
                     contestType: "SURVIVOR";
-                    /** @description How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1. */
-                    lives?: number;
-                    /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes. */
-                    reuseTeamsOnceAllUsed?: boolean;
+                    /** @description How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. */
+                    lives: number;
+                    /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. */
+                    reuseTeamsOnceAllUsed: boolean;
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 } | {
@@ -19348,7 +19338,7 @@ export interface components {
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 };
-                /** @description The bounds and defaults of the rules a contest from the template may set (#2107). */
+                /** @description The bounds of the rules a contest from the template may set (#2107). */
                 rulesLimits: {
                     /** @description The most members of the field a budget entry may pick (BudgetContestRules.rosterSize). */
                     rosterSizeMax: number;
@@ -19358,8 +19348,6 @@ export interface components {
                     maxSquaresPerEntryMax: number;
                     /** @description The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this. */
                     livesMax: number;
-                    /** @description The lives a survivor entry has when the rules leave them out. */
-                    livesDefault: number;
                     /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
                     rankedTopNMax: number | null;
                 };
@@ -21965,6 +21953,15 @@ export interface components {
         SurvivorLeaderboardResponse: {
             /** Format: uuid */
             contestId: string;
+            /** @description The contest's survivor rules, the ones its standings are worked out by (#3162): its lives and whether teams can be picked again. The board words its rules from these and assumes neither. */
+            rules: {
+                /** @enum {string} */
+                contestType: "SURVIVOR";
+                /** @description How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. */
+                lives: number;
+                /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. */
+                reuseTeamsOnceAllUsed: boolean;
+            };
             /**
              * Format: uuid
              * @description The week the board opens on, by its `contestSeasonSlotId`: the latest week that has started, else the first. Null for a contest with no weeks.
@@ -22640,10 +22637,10 @@ export interface components {
             } | {
                 /** @enum {string} */
                 contestType: "SURVIVOR";
-                /** @description How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1. */
-                lives?: number;
-                /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes. */
-                reuseTeamsOnceAllUsed?: boolean;
+                /** @description How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. */
+                lives: number;
+                /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. */
+                reuseTeamsOnceAllUsed: boolean;
             } | {
                 /** @enum {string} */
                 contestType: "BRACKET";
@@ -30313,10 +30310,10 @@ export interface components {
                 } | {
                     /** @enum {string} */
                     contestType: "SURVIVOR";
-                    /** @description How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1. */
-                    lives?: number;
-                    /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes. */
-                    reuseTeamsOnceAllUsed?: boolean;
+                    /** @description How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. */
+                    lives: number;
+                    /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. */
+                    reuseTeamsOnceAllUsed: boolean;
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 } | {
@@ -30325,7 +30322,7 @@ export interface components {
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 };
-                /** @description The bounds and defaults of the rules a contest from the template may set (#2107). */
+                /** @description The bounds of the rules a contest from the template may set (#2107). */
                 rulesLimits: {
                     /** @description The most members of the field a budget entry may pick (BudgetContestRules.rosterSize). */
                     rosterSizeMax: number;
@@ -30335,8 +30332,6 @@ export interface components {
                     maxSquaresPerEntryMax: number;
                     /** @description The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this. */
                     livesMax: number;
-                    /** @description The lives a survivor entry has when the rules leave them out. */
-                    livesDefault: number;
                     /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
                     rankedTopNMax: number | null;
                 };
@@ -30700,10 +30695,10 @@ export interface components {
                     } | {
                         /** @enum {string} */
                         contestType: "SURVIVOR";
-                        /** @description How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1. */
-                        lives?: number;
-                        /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes. */
-                        reuseTeamsOnceAllUsed?: boolean;
+                        /** @description How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. */
+                        lives: number;
+                        /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. */
+                        reuseTeamsOnceAllUsed: boolean;
                         /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                         maxEntriesPerSquad: number | null;
                     } | {
@@ -30712,7 +30707,7 @@ export interface components {
                         /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                         maxEntriesPerSquad: number | null;
                     };
-                    /** @description The bounds and defaults of the rules a contest from the template may set (#2107). */
+                    /** @description The bounds of the rules a contest from the template may set (#2107). */
                     rulesLimits: {
                         /** @description The most members of the field a budget entry may pick (BudgetContestRules.rosterSize). */
                         rosterSizeMax: number;
@@ -30722,8 +30717,6 @@ export interface components {
                         maxSquaresPerEntryMax: number;
                         /** @description The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this. */
                         livesMax: number;
-                        /** @description The lives a survivor entry has when the rules leave them out. */
-                        livesDefault: number;
                         /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
                         rankedTopNMax: number | null;
                     };
@@ -31090,10 +31083,10 @@ export interface components {
                         } | {
                             /** @enum {string} */
                             contestType: "SURVIVOR";
-                            /** @description How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1. */
-                            lives?: number;
-                            /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes. */
-                            reuseTeamsOnceAllUsed?: boolean;
+                            /** @description How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. */
+                            lives: number;
+                            /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. */
+                            reuseTeamsOnceAllUsed: boolean;
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
                         } | {
@@ -31102,7 +31095,7 @@ export interface components {
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
                         };
-                        /** @description The bounds and defaults of the rules a contest from the template may set (#2107). */
+                        /** @description The bounds of the rules a contest from the template may set (#2107). */
                         rulesLimits: {
                             /** @description The most members of the field a budget entry may pick (BudgetContestRules.rosterSize). */
                             rosterSizeMax: number;
@@ -31112,8 +31105,6 @@ export interface components {
                             maxSquaresPerEntryMax: number;
                             /** @description The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this. */
                             livesMax: number;
-                            /** @description The lives a survivor entry has when the rules leave them out. */
-                            livesDefault: number;
                             /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
                             rankedTopNMax: number | null;
                         };
@@ -31494,10 +31485,10 @@ export interface components {
                         } | {
                             /** @enum {string} */
                             contestType: "SURVIVOR";
-                            /** @description How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1. */
-                            lives?: number;
-                            /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes. */
-                            reuseTeamsOnceAllUsed?: boolean;
+                            /** @description How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. */
+                            lives: number;
+                            /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. */
+                            reuseTeamsOnceAllUsed: boolean;
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
                         } | {
@@ -31506,7 +31497,7 @@ export interface components {
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
                         };
-                        /** @description The bounds and defaults of the rules a contest from the template may set (#2107). */
+                        /** @description The bounds of the rules a contest from the template may set (#2107). */
                         rulesLimits: {
                             /** @description The most members of the field a budget entry may pick (BudgetContestRules.rosterSize). */
                             rosterSizeMax: number;
@@ -31516,8 +31507,6 @@ export interface components {
                             maxSquaresPerEntryMax: number;
                             /** @description The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this. */
                             livesMax: number;
-                            /** @description The lives a survivor entry has when the rules leave them out. */
-                            livesDefault: number;
                             /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
                             rankedTopNMax: number | null;
                         };

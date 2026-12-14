@@ -212,45 +212,46 @@ describe('pick\'em rules', () => {
 describe('survivor rules', () => {
   const TEAM = sportVocabulary(Sport.FOOTBALL).participant;
 
-  it('names survivor and reads its rules as one winner a week, each team once until all are picked (unless set otherwise), out after a loss', () => {
+  const ONE_LIFE = { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true } as const;
+
+  it('names survivor and reads its rules as one winner a week, each team once (until all are picked where the contest allows it), out after a loss', () => {
     expect(formatContestTypeName(ContestType.SURVIVOR)).toBe('Survivor');
-    expect(formatContestRules({ contestType: ContestType.SURVIVOR }, 0, TEAM, null, null)).toBe(
+    expect(formatContestRules(ONE_LIFE, 0, TEAM, null, null)).toBe(
       'Pick one team to win each week, and never the same team twice until every team has been picked. A loss, a tie or a week not submitted by its first kickoff puts the entry out; the last entries standing win.',
     );
-    expect(formatContestRules({ contestType: ContestType.SURVIVOR, reuseTeamsOnceAllUsed: false }, 0, TEAM, null, null)).toBe(
+    expect(formatContestRules({ ...ONE_LIFE, reuseTeamsOnceAllUsed: false }, 0, TEAM, null, null)).toBe(
       'Pick one team to win each week, and never the same team twice. A loss, a tie or a week not submitted by its first kickoff puts the entry out; the last entries standing win.',
     );
-    expect(describeSurvivorRules(null)).toBe(
-      'Pick one team to win each week. A loss, a tie or a week not submitted by its first kickoff puts the entry out; the last entries standing win.',
-    );
+    expect(describeSurvivorRules(ONE_LIFE)).toBe(formatContestRules(ONE_LIFE, 0, TEAM, null, null));
   });
 
   it('mentions the second life only in a two-life survivor contest, where a loss costs a life and a second puts the entry out', () => {
-    expect(formatContestRules({ contestType: ContestType.SURVIVOR, lives: 2 }, 0, TEAM, null, null)).toBe(
+    expect(formatContestRules({ ...ONE_LIFE, lives: 2 }, 0, TEAM, null, null)).toBe(
       'Pick one team to win each week, and never the same team twice until every team has been picked. A loss, a tie or a week not submitted by its first kickoff costs a life. You can lose once and stay in; a second loss puts you out. The last entries standing win.',
     );
-    expect(formatContestRules({ contestType: ContestType.SURVIVOR, lives: 1 }, 0, TEAM, null, null))
-      .toBe(formatContestRules({ contestType: ContestType.SURVIVOR }, 0, TEAM, null, null));
+    expect(formatContestRules(ONE_LIFE, 0, TEAM, null, null)).not.toContain('lose once');
   });
 
-  it('turns the Lives choice into the survivor rules\' lives, leaving them to the API\'s default until one is chosen, and fills it back', () => {
+  it('turns the Lives choice into the survivor rules\' lives and fills it back from the saved rules, and sends nothing while no setup has filled the lives', () => {
     expect(parseContestRules({ ...SETUP_RULES_VALUES, survivorLives: 2 }, ContestType.SURVIVOR, NO_TIERS, TEAM).configuration)
       .toEqual({ contestType: ContestType.SURVIVOR, reuseTeamsOnceAllUsed: true, lives: 2, maxEntriesPerSquad: 1 });
-    expect(toContestRulesValues({ contestType: ContestType.SURVIVOR, lives: 2, maxEntriesPerSquad: 1 }, SETUP_RULES_VALUES))
+    expect(toContestRulesValues({ ...ONE_LIFE, lives: 2, maxEntriesPerSquad: 1 }, SETUP_RULES_VALUES))
       .toEqual({ ...SETUP_RULES_VALUES, survivorLives: 2 });
-    // A contest saved without lives keeps the API's default, which the Lives choice shows.
-    expect(toContestRulesValues({ contestType: ContestType.SURVIVOR, maxEntriesPerSquad: 1 }, { ...SETUP_RULES_VALUES, survivorLives: 2 }).survivorLives).toBeNull();
+    // Saved rules always carry their lives: the form shows the contest's own, never a value of its own.
+    expect(toContestRulesValues({ ...ONE_LIFE, maxEntriesPerSquad: 1 }, { ...SETUP_RULES_VALUES, survivorLives: 2 }).survivorLives).toBe(1);
+    expect(parseContestRules({ ...SETUP_RULES_VALUES, survivorLives: null }, ContestType.SURVIVOR, NO_TIERS, TEAM))
+      .toEqual({ configuration: null, error: 'Choose a setup to start from.' });
   });
 
-  it('turns the rules fields into survivor rules with the team reuse setting and entry limit, and fills both back', () => {
+  it('turns the rules fields into survivor rules with the lives, the team reuse setting and the entry limit, and fills them back', () => {
     expect(parseContestRules({ ...SETUP_RULES_VALUES, maxEntriesPerTeam: '2' }, ContestType.SURVIVOR, NO_TIERS, TEAM))
-      .toEqual({ configuration: { contestType: ContestType.SURVIVOR, reuseTeamsOnceAllUsed: true, maxEntriesPerSquad: 2 }, error: null });
+      .toEqual({ configuration: { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true, maxEntriesPerSquad: 2 }, error: null });
     expect(parseContestRules({ ...SETUP_RULES_VALUES, survivorReuseTeams: false }, ContestType.SURVIVOR, NO_TIERS, TEAM).configuration)
-      .toEqual({ contestType: ContestType.SURVIVOR, reuseTeamsOnceAllUsed: false, maxEntriesPerSquad: 1 });
-    // Rules with no reuse setting keep the field as it stands: the form has no default of its own (#2629).
-    expect(toContestRulesValues({ contestType: ContestType.SURVIVOR, maxEntriesPerSquad: null }, { ...SETUP_RULES_VALUES, survivorReuseTeams: false }))
-      .toEqual({ ...SETUP_RULES_VALUES, survivorReuseTeams: false, unlimitedEntries: true });
-    expect(toContestRulesValues({ contestType: ContestType.SURVIVOR, reuseTeamsOnceAllUsed: false, maxEntriesPerSquad: 1 }, SETUP_RULES_VALUES))
+      .toEqual({ contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: false, maxEntriesPerSquad: 1 });
+    // Saved rules always carry the reuse setting: the form shows the contest's, whatever it held.
+    expect(toContestRulesValues({ ...ONE_LIFE, maxEntriesPerSquad: null }, { ...SETUP_RULES_VALUES, survivorReuseTeams: false }))
+      .toEqual({ ...SETUP_RULES_VALUES, survivorReuseTeams: true, unlimitedEntries: true });
+    expect(toContestRulesValues({ ...ONE_LIFE, reuseTeamsOnceAllUsed: false, maxEntriesPerSquad: 1 }, SETUP_RULES_VALUES))
       .toEqual({ ...SETUP_RULES_VALUES, survivorReuseTeams: false });
   });
 });
