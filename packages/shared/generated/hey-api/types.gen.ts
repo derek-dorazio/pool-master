@@ -4110,10 +4110,6 @@ export type LeagueInvitationDto = {
      */
     status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
     /**
-     * Maximum accepted joins allowed for the invitation.
-     */
-    maxUses: number;
-    /**
      * How many times the invitation has already been accepted.
      */
     currentUses: number;
@@ -4830,10 +4826,6 @@ export type SendLeagueInvitationsResponse = {
          */
         status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
         /**
-         * Maximum accepted joins allowed for the invitation.
-         */
-        maxUses: number;
-        /**
          * How many times the invitation has already been accepted.
          */
         currentUses: number;
@@ -4994,10 +4986,6 @@ export type GenerateInviteLinkResponse = {
          */
         status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
         /**
-         * Maximum accepted joins allowed for the invitation.
-         */
-        maxUses: number;
-        /**
          * How many times the invitation has already been accepted.
          */
         currentUses: number;
@@ -5060,10 +5048,6 @@ export type ListLeagueInvitationsResponse = {
          * Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
          */
         status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
-        /**
-         * Maximum accepted joins allowed for the invitation.
-         */
-        maxUses: number;
         /**
          * How many times the invitation has already been accepted.
          */
@@ -5131,10 +5115,6 @@ export type ResendLeagueInvitationResponse = {
          * Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock.
          */
         status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
-        /**
-         * Maximum accepted joins allowed for the invitation.
-         */
-        maxUses: number;
         /**
          * How many times the invitation has already been accepted.
          */
@@ -21440,9 +21420,9 @@ export type ParticipantScoringDefinitionId = 'STROKES_TO_PAR_TOTAL' | 'FINISH_PO
  */
 export type ScoredContestEntryPickGolfDto = {
     /**
-     * The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.
+     * Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.
      */
-    scoreToPar: number | null;
+    scoreToPar?: number | null;
     /**
      * scoreToPar as golf's to-par scoring shows it ("E", "+3", "-2"), so a client shows it as given. Null while unscored.
      */
@@ -21486,9 +21466,9 @@ export type ScoredContestEntryPickDto = {
      */
     golf: {
         /**
-         * The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.
+         * Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.
          */
-        scoreToPar: number | null;
+        scoreToPar?: number | null;
         /**
          * scoreToPar as golf's to-par scoring shows it ("E", "+3", "-2"), so a client shows it as given. Null while unscored.
          */
@@ -21732,9 +21712,9 @@ export type ContestEntryStandingDto = {
          */
         golf: {
             /**
-             * The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.
+             * Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.
              */
-            scoreToPar: number | null;
+            scoreToPar?: number | null;
             /**
              * scoreToPar as golf's to-par scoring shows it ("E", "+3", "-2"), so a client shows it as given. Null while unscored.
              */
@@ -22288,9 +22268,9 @@ export type ContestLeaderboardResponse = {
              */
             golf: {
                 /**
-                 * The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.
+                 * Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.
                  */
-                scoreToPar: number | null;
+                scoreToPar?: number | null;
                 /**
                  * scoreToPar as golf's to-par scoring shows it ("E", "+3", "-2"), so a client shows it as given. Null while unscored.
                  */
@@ -34245,10 +34225,6 @@ export type CupProjectedStandingDto = {
      */
     points: number;
     /**
-     * Points the live contests would add (tenths).
-     */
-    gained: number;
-    /**
      * Places gained (positive) or lost (negative) against the standings as they are.
      */
     movement: number;
@@ -34296,10 +34272,6 @@ export type CupProjectionDto = {
          */
         points: number;
         /**
-         * Points the live contests would add (tenths).
-         */
-        gained: number;
-        /**
          * Places gained (positive) or lost (negative) against the standings as they are.
          */
         movement: number;
@@ -34343,10 +34315,6 @@ export type CupProjectionResponse = {
              * Points if the live contests ended now (tenths), the counted contests' included.
              */
             points: number;
-            /**
-             * Points the live contests would add (tenths).
-             */
-            gained: number;
             /**
              * Places gained (positive) or lost (negative) against the standings as they are.
              */

@@ -421,9 +421,9 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       path: { id: league.id, cupId },
     })).data)).projection;
     expect(projection.contests).toEqual([{ contestId: coastContest, name: `Coast Picks ${RUN}` }]);
-    expect(projection.standings.map((row) => [row.squadId === memberSquadId ? 'member' : 'commissioner', row.displayPosition, row.points, row.gained, row.movement])).toEqual([
-      ['member', '1', 250, 100, 0],
-      ['commissioner', '2', 200, 50, -1],
+    expect(projection.standings.map((row) => [row.squadId === memberSquadId ? 'member' : 'commissioner', row.displayPosition, row.points, row.movement])).toEqual([
+      ['member', '1', 250, 0],
+      ['commissioner', '2', 200, -1],
     ]);
 
     // --- Crowning (#2036): no one crowns a cup. It crowns on its own once every contest it counts

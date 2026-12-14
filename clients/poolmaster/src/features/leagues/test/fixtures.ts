@@ -102,7 +102,6 @@ type GeneratedInviteLinkFixture = Pick<
   | 'inviteCode'
   | 'inviteType'
   | 'status'
-  | 'maxUses'
   | 'currentUses'
   | 'invitedBy'
   | 'emailStatus'
@@ -200,7 +199,6 @@ const baseGeneratedInviteLink: GeneratedInviteLinkFixture = {
   inviteCode: 'invite-abc',
   inviteType: 'LINK',
   status: 'PENDING',
-  maxUses: 1,
   currentUses: 0,
   invitedBy: 'user-1',
   emailStatus: null,

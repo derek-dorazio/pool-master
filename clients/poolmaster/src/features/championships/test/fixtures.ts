@@ -102,9 +102,9 @@ export function buildRunningCupProjection(): CupProjectionDto {
     cupId: 'cup-pga',
     contests: [{ contestId: 'contest-4', name: 'Tour Championship Tiers' }],
     standings: [
-      { squadId: 'team-1', position: 1, tied: false, displayPosition: '1', points: 2650, gained: 1000, movement: 1 },
-      { squadId: 'team-2', position: 2, tied: false, displayPosition: '2', points: 2600, gained: 800, movement: -1 },
-      { squadId: 'team-3', position: 3, tied: false, displayPosition: '3', points: 2000, gained: 650, movement: 0 },
+      { squadId: 'team-1', position: 1, tied: false, displayPosition: '1', points: 2650, movement: 1 },
+      { squadId: 'team-2', position: 2, tied: false, displayPosition: '2', points: 2600, movement: -1 },
+      { squadId: 'team-3', position: 3, tied: false, displayPosition: '3', points: 2000, movement: 0 },
     ],
   };
 }

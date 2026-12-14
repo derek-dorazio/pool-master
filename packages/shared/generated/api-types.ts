@@ -7351,8 +7351,6 @@ export interface components {
              * @enum {string}
              */
             status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
-            /** @description Maximum accepted joins allowed for the invitation. */
-            maxUses: number;
             /** @description How many times the invitation has already been accepted. */
             currentUses: number;
             /** @description User ID of the commissioner or actor that issued the invite; null once that account is deleted. */
@@ -7914,8 +7912,6 @@ export interface components {
                  * @enum {string}
                  */
                 status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
-                /** @description Maximum accepted joins allowed for the invitation. */
-                maxUses: number;
                 /** @description How many times the invitation has already been accepted. */
                 currentUses: number;
                 /** @description User ID of the commissioner or actor that issued the invite; null once that account is deleted. */
@@ -8037,8 +8033,6 @@ export interface components {
                  * @enum {string}
                  */
                 status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
-                /** @description Maximum accepted joins allowed for the invitation. */
-                maxUses: number;
                 /** @description How many times the invitation has already been accepted. */
                 currentUses: number;
                 /** @description User ID of the commissioner or actor that issued the invite; null once that account is deleted. */
@@ -8092,8 +8086,6 @@ export interface components {
                  * @enum {string}
                  */
                 status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
-                /** @description Maximum accepted joins allowed for the invitation. */
-                maxUses: number;
                 /** @description How many times the invitation has already been accepted. */
                 currentUses: number;
                 /** @description User ID of the commissioner or actor that issued the invite; null once that account is deleted. */
@@ -8149,8 +8141,6 @@ export interface components {
                  * @enum {string}
                  */
                 status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
-                /** @description Maximum accepted joins allowed for the invitation. */
-                maxUses: number;
                 /** @description How many times the invitation has already been accepted. */
                 currentUses: number;
                 /** @description User ID of the commissioner or actor that issued the invite; null once that account is deleted. */
@@ -20455,8 +20445,8 @@ export interface components {
         ParticipantScoringDefinitionId: "STROKES_TO_PAR_TOTAL" | "FINISH_POSITION_POINTS" | "KNOCKOUT_ROUND_POINTS" | "COMPOSITE_TOTAL";
         /** @description Golf extension of a scored pick: the golfer's contest score and the rounds in it scored as 80 strokes. */
         ScoredContestEntryPickGolfDto: {
-            /** @description The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored. */
-            scoreToPar: number | null;
+            /** @description Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored. */
+            scoreToPar?: number | null;
             /** @description scoreToPar as golf's to-par scoring shows it ("E", "+3", "-2"), so a client shows it as given. Null while unscored. */
             scoreToParText: string | null;
             /** @description Rounds scored as the leaderboard's unplayedRoundToPar because the golfer did not play them: cut, withdrawn, removed from the field, or no score once the field moved past the round. Empty when none. */
@@ -20481,8 +20471,8 @@ export interface components {
             isDropped: boolean;
             /** @description Present for a golf contest; null otherwise. */
             golf: {
-                /** @description The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored. */
-                scoreToPar: number | null;
+                /** @description Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored. */
+                scoreToPar?: number | null;
                 /** @description scoreToPar as golf's to-par scoring shows it ("E", "+3", "-2"), so a client shows it as given. Null while unscored. */
                 scoreToParText: string | null;
                 /** @description Rounds scored as the leaderboard's unplayedRoundToPar because the golfer did not play them: cut, withdrawn, removed from the field, or no score once the field moved past the round. Empty when none. */
@@ -20620,8 +20610,8 @@ export interface components {
                 isDropped: boolean;
                 /** @description Present for a golf contest; null otherwise. */
                 golf: {
-                    /** @description The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored. */
-                    scoreToPar: number | null;
+                    /** @description Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored. */
+                    scoreToPar?: number | null;
                     /** @description scoreToPar as golf's to-par scoring shows it ("E", "+3", "-2"), so a client shows it as given. Null while unscored. */
                     scoreToParText: string | null;
                     /** @description Rounds scored as the leaderboard's unplayedRoundToPar because the golfer did not play them: cut, withdrawn, removed from the field, or no score once the field moved past the round. Empty when none. */
@@ -21002,8 +20992,8 @@ export interface components {
                     isDropped: boolean;
                     /** @description Present for a golf contest; null otherwise. */
                     golf: {
-                        /** @description The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored. */
-                        scoreToPar: number | null;
+                        /** @description Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored. */
+                        scoreToPar?: number | null;
                         /** @description scoreToPar as golf's to-par scoring shows it ("E", "+3", "-2"), so a client shows it as given. Null while unscored. */
                         scoreToParText: string | null;
                         /** @description Rounds scored as the leaderboard's unplayedRoundToPar because the golfer did not play them: cut, withdrawn, removed from the field, or no score once the field moved past the round. Empty when none. */
@@ -29489,8 +29479,6 @@ export interface components {
             displayPosition: string;
             /** @description Points if the live contests ended now (tenths), the counted contests' included. */
             points: number;
-            /** @description Points the live contests would add (tenths). */
-            gained: number;
             /** @description Places gained (positive) or lost (negative) against the standings as they are. */
             movement: number;
         };
@@ -29522,8 +29510,6 @@ export interface components {
                 displayPosition: string;
                 /** @description Points if the live contests ended now (tenths), the counted contests' included. */
                 points: number;
-                /** @description Points the live contests would add (tenths). */
-                gained: number;
                 /** @description Places gained (positive) or lost (negative) against the standings as they are. */
                 movement: number;
             }[];
@@ -29552,8 +29538,6 @@ export interface components {
                     displayPosition: string;
                     /** @description Points if the live contests ended now (tenths), the counted contests' included. */
                     points: number;
-                    /** @description Points the live contests would add (tenths). */
-                    gained: number;
                     /** @description Places gained (positive) or lost (negative) against the standings as they are. */
                     movement: number;
                 }[];

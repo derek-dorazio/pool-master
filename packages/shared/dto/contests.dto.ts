@@ -190,7 +190,7 @@ export type ContestEntryDto = z.infer<typeof ContestEntryDtoSchema>;
  * them as the texts the API gives with each score.
  */
 export const ScoredContestEntryPickGolfDtoSchema = z.object({
-  scoreToPar: z.number().int().nullable().describe('The golfer\'s score in this contest against par: their event total, with every round they did not play scored as the leaderboard\'s unplayedRoundToPar. Differs from the event standing\'s eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.'),
+  scoreToPar: z.number().int().nullable().optional().describe('Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The golfer\'s score in this contest against par: their event total, with every round they did not play scored as the leaderboard\'s unplayedRoundToPar. Differs from the event standing\'s eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.'),
   scoreToParText: z.string().nullable().describe('scoreToPar as golf\'s to-par scoring shows it ("E", "+3", "-2"), so a client shows it as given. Null while unscored.'),
   unplayedRoundNumbers: z.array(z.number().int().min(1)).describe('Rounds scored as the leaderboard\'s unplayedRoundToPar because the golfer did not play them: cut, withdrawn, removed from the field, or no score once the field moved past the round. Empty when none.'),
 }).describe('Golf extension of a scored pick: the golfer\'s contest score and the rounds in it scored as 80 strokes.');

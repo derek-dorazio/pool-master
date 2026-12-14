@@ -265,17 +265,17 @@ describe('cup mappers', () => {
     });
   });
 
-  it('projects a cup with the live contests it counts and each squad\'s projected place, points gained and movement', () => {
+  it('projects a cup with the live contests it counts and each squad\'s projected place, points and movement', () => {
     const view: CupProjectionView = {
       cup: pgaCup,
       contests: [buildCupContest({ id: 'open', name: 'Open Pool', status: ContestStatus.ACTIVE, completedAt: null })],
-      standings: [{ squad: birdies, position: 1, tied: false, displayPosition: '1', points: 300, gained: 120, movement: 2 }],
+      standings: [{ squad: birdies, position: 1, tied: false, displayPosition: '1', points: 300, movement: 2 }],
     };
 
     expect(toCupProjectionDto(view)).toEqual({
       cupId: 'cup-pga',
       contests: [{ contestId: 'open', name: 'Open Pool' }],
-      standings: [{ squadId: 'squad-birdies', position: 1, tied: false, displayPosition: '1', points: 300, gained: 120, movement: 2 }],
+      standings: [{ squadId: 'squad-birdies', position: 1, tied: false, displayPosition: '1', points: 300, movement: 2 }],
     });
   });
 });

@@ -29,7 +29,7 @@ describe('AuthProvider session refresh', () => {
   it('signs the visitor out when refresh succeeds but reading the current user again still fails', async () => {
     getCurrentUserMock.mockRejectedValue(new Error('Unauthorized'));
     refreshTokenMock.mockResolvedValue({
-      data: { accessToken: 'access-2', refreshToken: 'refresh-2', csrfToken: 'csrf-2', expiresIn: 900 },
+      data: { accessToken: 'access-2', refreshToken: 'refresh-2', csrfToken: 'csrf-2' },
     });
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 

@@ -87,7 +87,6 @@ export function toCupProjectionDto(view: CupProjectionView): CupProjectionDto {
       tied: row.tied,
       displayPosition: row.displayPosition,
       points: row.points,
-      gained: row.gained,
       movement: row.movement,
     })),
   };

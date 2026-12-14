@@ -333,7 +333,6 @@ describe('SDK Functional: Leagues', () => {
     expect(invitationResponse.data?.invitation.inviteCode).toBeTruthy();
     expect(invitationResponse.data?.invitation.status).toBe('PENDING');
     expect(invitationResponse.data?.invitation.currentUses).toBe(0);
-    expect(invitationResponse.data?.invitation.maxUses).toBe(1);
     expect(invitationResponse.data?.invitation.invitedBy).toBe(commissioner.userId);
 
     const acceptResponse = await acceptInvitation({

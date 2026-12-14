@@ -162,8 +162,6 @@ export interface CupProjectedStandingView {
   displayPosition: string;
   /** Tenths of a point, the live contests' included. */
   points: number;
-  /** Tenths of a point the live contests would add. */
-  gained: number;
   /** Places gained (positive) or lost against the standings as they are. */
   movement: number;
 }
@@ -345,7 +343,6 @@ export class CupService {
         tied: row.tied,
         displayPosition: row.displayPosition,
         points: row.points,
-        gained: row.points - (current?.points ?? 0),
         movement: (current?.position ?? row.position) - row.position,
       };
     });
