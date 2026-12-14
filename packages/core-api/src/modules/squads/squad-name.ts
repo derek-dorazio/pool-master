@@ -16,11 +16,11 @@
  *     "Unknown User". Failing league-join because someone shares your surname would be a
  *     regression introduced by the constraint, so the default name is disambiguated.
  *
- * The constraint spans inactive squads, so both checks do too.
+ * The constraint spans inactive squads, so a name an inactive team holds is taken too.
  */
 import { randomUUID } from 'node:crypto';
 import type { SquadRepository } from '@poolmaster/shared/db';
-import { formatPersonName, type TeamIconKey } from '@poolmaster/shared/domain';
+import { formatPersonName, type TeamIconKey, type User } from '@poolmaster/shared/domain';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import { SquadOperationError, squadNameTakenError } from './errors';
 
@@ -74,30 +74,32 @@ function buildDefaultSquadName(firstName?: string | null, lastName?: string | nu
 }
 
 /**
- * Builds the default squad name for a user and makes it unique within the league by
- * appending a counter — "Dee Dorazio", then "Dee Dorazio 2", and so on.
+ * Creates a team under its owner's default name, made unique within the league by a counter:
+ * "Dee Dorazio", then "Dee Dorazio 2", and so on. `create` writes the team under the name it is
+ * given; when the league's team name key refuses it (a team holds that name already, an inactive one
+ * too, or one written at the same moment), the next name is tried. The refused write undoes only
+ * itself (the repository runs it in a savepoint), so the caller's transaction goes on (#3158).
  *
- * Never throws for a collision: a default name the user did not choose must not be able
- * to block them joining a league.
+ * Never fails for a taken name: a default name the user did not choose must not be able to block
+ * them joining a league.
  */
-export async function resolveAvailableDefaultSquadName(
-  squadRepo: SquadRepository,
-  leagueId: string,
-  firstName?: string | null,
-  lastName?: string | null,
-): Promise<string> {
-  const base = buildDefaultSquadName(firstName, lastName);
-
+export async function createUnderDefaultSquadName<T>(
+  owner: Pick<User, 'firstName' | 'lastName'>,
+  create: (name: string) => Promise<T>,
+): Promise<T> {
+  const base = buildDefaultSquadName(owner.firstName, owner.lastName);
+  // One insert per try, at most MAX_DEFAULT_NAME_ATTEMPTS; normally one.
   for (let attempt = 1; attempt <= MAX_DEFAULT_NAME_ATTEMPTS; attempt += 1) {
-    const candidate = attempt === 1 ? base : `${base} ${attempt}`;
-    // poolmaster-allow-query-in-loop: bounded by MAX_DEFAULT_NAME_ATTEMPTS
-    const existing = await squadRepo.findByLeagueAndName(leagueId, candidate);
-    if (!existing) {
-      return candidate;
-    }
+    const created = await create(attempt === 1 ? base : `${base} ${attempt}`).then(
+      (team) => ({ team }),
+      (error: unknown) => {
+        if (takenKeyOf(error) === UniqueKey.SQUAD_NAME) return null;
+        throw error;
+      },
+    );
+    if (created) return created.team;
   }
-
-  // Exhausting 50 identically-named members in one league is not a case worth a
-  // deterministic name for; fall back to something guaranteed free.
-  return `${base} ${randomUUID().slice(0, 8)}`;
+  // Exhausting 50 identically-named members in one league is not a case worth a deterministic
+  // name for; fall back to a name no other team holds.
+  return create(`${base} ${randomUUID().slice(0, 8)}`);
 }
