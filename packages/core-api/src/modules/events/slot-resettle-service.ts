@@ -61,7 +61,7 @@ export interface SlotResettleServiceDeps {
   settlement: Pick<ContestSettlementService, 'resettleContest'>;
   findings: Pick<ProviderSyncFindingService, 'resolveResettledSlot'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
-  /** The request queues the Re-settle's job, and that job fans out (`poolmaster-allow-direct-job`). */
+  /** The root admin's request queues the Re-settle's job; the job's own fan-out is its answer. */
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   now: Clock;
   logger?: FastifyBaseLogger;
