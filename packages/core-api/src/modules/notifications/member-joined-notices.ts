@@ -41,11 +41,6 @@ const AT_ONCE_PER_DAY = 3;
 const LOOKBACK_MS = 72 * 60 * 60_000;
 const DAY_MS = 24 * 60 * 60_000;
 
-/** What the routes that add someone to a league are given: the one instance the scheduler sweeps too. */
-export interface MemberJoinedModuleOptions {
-  memberJoined: Pick<MemberJoinedNotices, 'tellJoined'>;
-}
-
 export interface MemberJoinedNoticeDeps extends LeagueMemberDeps {
   memberships: Pick<LeagueMembershipRepository, 'findByLeagues' | 'findActiveJoinedSince' | 'countActiveByLeagues'>;
   leagues: Pick<LeagueRepository, 'findById'>;
