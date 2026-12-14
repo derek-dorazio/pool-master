@@ -16,7 +16,7 @@ export function OpensSoonCard({ leagueCode }: { leagueCode: string }) {
   const location = useLocation();
   const request = useMemo(() => parseStartRequest(location.search), [location.search]);
   const pageQuery = useEventPageAtAnyAddressQuery(request ?? undefined);
-  const page = pageQuery.data;
+  const page = pageQuery.data?.eventPage;
   const offer = page && request?.templateId
     ? page.offers.find((candidate) => candidate.template.id === request.templateId)
     : undefined;
