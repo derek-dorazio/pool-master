@@ -115,6 +115,20 @@ describe('SDK Functional: event pages (#1007)', () => {
     expect(response.error?.error.code).toBe('EVENT_PAGE_NOT_FOUND');
   });
 
+  it('answers 400 FST_ERR_VALIDATION, not a page or a 404, for an address whose page segment no page could have (upper case and a dot)', async () => {
+    const response = await getEventPage({ throwOnError: false, client: getSdkClient(), path: { sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'Championship.Weekend' } });
+
+    expect(response.response?.status).toBe(400);
+    expect(response.error?.error.code).toBe('FST_ERR_VALIDATION');
+  });
+
+  it('answers 400 FST_ERR_VALIDATION at the address from before the league was in it when its sport segment no page could have', async () => {
+    const response = await getEventPageAtSportAddress({ throwOnError: false, client: getSdkClient(), path: { sportUrlSegment: 'Foot_Ball', urlSegment: 'championship-weekend' } });
+
+    expect(response.response?.status).toBe(400);
+    expect(response.error?.error.code).toBe('FST_ERR_VALIDATION');
+  });
+
   it('answers the page at its address from before the league was in it, with its own path to move to', async () => {
     const response = await getEventPageAtSportAddress({ throwOnError: false, client: getSdkClient(), path: { sportUrlSegment: 'football', urlSegment: 'championship-weekend' } });
 

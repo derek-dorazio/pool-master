@@ -1,4 +1,4 @@
-import { EventPageOfferState, isUrlSegment } from '@poolmaster/shared/domain';
+import { EventPageOfferState } from '@poolmaster/shared/domain';
 import type { EventPageDto, EventPageOfferDto } from '@/lib/api';
 import { buildLeagueAdminContestCreatePath, buildLeaguePath } from '@/features/leagues/league-routing';
 
@@ -37,7 +37,8 @@ export function parseStartRequest(search: string | URLSearchParams): StartReques
   const sportUrlSegment = query.get('sport') ?? '';
   const sportLeagueUrlSegment = query.get('league');
   const urlSegment = query.get('page') ?? '';
-  if (!isUrlSegment(sportUrlSegment) || !isUrlSegment(urlSegment) || (sportLeagueUrlSegment !== null && !isUrlSegment(sportLeagueUrlSegment))) {
+  // Whether the named page exists, or could, is the API's answer to the page read (#3162).
+  if (sportUrlSegment === '' || urlSegment === '' || sportLeagueUrlSegment === '') {
     return null;
   }
   return { sportUrlSegment, sportLeagueUrlSegment, urlSegment, templateId: query.get('template') };

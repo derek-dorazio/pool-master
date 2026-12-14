@@ -19,7 +19,7 @@ import type {
   RawServerDefault,
   RouteGenericInterface,
 } from 'fastify';
-import type { RouteAccess } from '../src/plugins/route-access';
+import type { NoScreen, RouteAccess } from '../src/plugins/route-access';
 
 declare module 'fastify' {
   interface RouteShorthandOptions<
@@ -34,5 +34,7 @@ declare module 'fastify' {
   > {
     /** Who may call the route (#3161). Required on every route of the API. */
     access: RouteAccess;
+    /** Set on a route kept on purpose although no screen calls it (#3261). */
+    noScreen?: NoScreen;
   }
 }
