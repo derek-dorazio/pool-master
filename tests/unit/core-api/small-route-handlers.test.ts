@@ -20,7 +20,7 @@ import {
   ContestConfigTemplateService,
 } from '../../../packages/core-api/src/modules/contest-config-templates/service';
 import { createEventPageHandlers } from '../../../packages/core-api/src/modules/event-pages/handler';
-import { EventPageNotFoundError, EventPageService, type EventPageView } from '../../../packages/core-api/src/modules/event-pages/service';
+import { EventPageNotFoundError, EventPageService, type EventPageReadView, type EventPageView } from '../../../packages/core-api/src/modules/event-pages/service';
 import { createLeagueEventEmailSettingsHandlers } from '../../../packages/core-api/src/modules/leagues/event-email-settings-handler';
 import { LeagueEventEmailSettingsService } from '../../../packages/core-api/src/modules/leagues/event-email-settings-service';
 import { LeagueNotFoundError, LeagueOperationError } from '../../../packages/core-api/src/modules/leagues/service';
@@ -232,7 +232,7 @@ describe('contest config template handlers', () => {
 describe('event page handler errors', () => {
   const handlersWith = (getPage: EventPageService['getPage']) => createEventPageHandlers(
     stubInstance(EventPageService, { getPage }),
-    { lists: new ReadCache<EventPageView[]>(60_000), pages: new ReadCache<EventPageView>(60_000) }, () => new Date(),
+    { lists: new ReadCache<EventPageView[]>(60_000), pages: new ReadCache<EventPageReadView>(60_000) }, () => new Date(),
   );
 
   it('answers an address with no page with 404 EVENT_PAGE_NOT_FOUND', async () => {
