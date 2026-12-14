@@ -255,8 +255,8 @@ export const QueryKeys = {
     settingsGroup: (key: QueryKeyId) => ['poolmaster', 'root-admin', 'settings', key] as const,
     // Every Activity read (#1887) sits under this prefix, so a queued job refreshes each grid.
     activity: ['poolmaster', 'root-admin', 'activity'] as const,
-    activityWindow: (scope: QueryKeyId, from: string, to: string | null) =>
-      ['poolmaster', 'root-admin', 'activity', scope, from, to] as const,
+    activityWindow: (scope: QueryKeyId, from: string, to: string | null, view: QueryKeyId) =>
+      ['poolmaster', 'root-admin', 'activity', scope, from, to, view] as const,
     // Every system email (#1872), under `settings`, so an EMAIL_CONFIG save refreshes its On/Off status.
     systemEmails: ['poolmaster', 'root-admin', 'settings', 'system-emails'] as const,
     // The ingestion schedule read (#2086), with whether each sync runs and has a switch; under

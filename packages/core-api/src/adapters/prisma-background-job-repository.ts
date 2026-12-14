@@ -9,6 +9,7 @@ import {
   RETRYABLE_JOB_STATUSES,
   type BackgroundJob,
   type BackgroundJobActivityFilter,
+  type BackgroundJobAttention,
   type BackgroundJobOutcome,
   type BackgroundJobRequest,
   type BackgroundJobResult,
@@ -20,6 +21,9 @@ import { toJsonValue } from './prisma-json-value';
 /** The starter's columns a job is read with: what screens name a person by. */
 const STARTED_BY_SELECT = { id: true, firstName: true, lastName: true, username: true, email: true } as const;
 type StartedByRow = Pick<User, keyof typeof STARTED_BY_SELECT>;
+
+/** Activity's order: newest first, ties by id. */
+const ACTIVITY_ORDER: Prisma.BackgroundJobOrderByWithRelationInput[] = [{ createdAt: 'desc' }, { id: 'desc' }];
 
 /** The stored error is cut to this many characters: a stack or a provider body can be long. */
 export const BACKGROUND_JOB_ERROR_MAX_LENGTH = 2000;
@@ -75,12 +79,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
   async findActivity(filter: BackgroundJobActivityFilter): Promise<BackgroundJob[]> {
     // A league's activity is its own jobs and its events' jobs: its events' ids in one read, then
     // the jobs on the (sport_league_id, created_at) and (sport_event_id, created_at) indexes.
-    const leagueEventIds = filter.sportLeagueId === undefined
-      ? undefined
-      : (await this.prisma.sportEvent.findMany({
-        where: { sportLeagueSeason: { sportLeagueId: filter.sportLeagueId } },
-        select: { id: true },
-      })).map((event) => event.id);
+    const leagueEventIds = filter.sportLeagueId === undefined ? undefined : await this.leagueEventIds(filter.sportLeagueId);
     const rows = await this.prisma.backgroundJob.findMany({
       where: {
         ...(filter.sportEventId !== undefined && { sportEventId: filter.sportEventId }),
@@ -92,11 +91,51 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
         }),
         createdAt: { gte: filter.createdFrom, lte: filter.createdTo },
       },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      orderBy: ACTIVITY_ORDER,
       // The person who started each ADMIN or COMMISSIONER job (#1861), in one more read for them all: never one per row.
       include: { startedBy: { select: STARTED_BY_SELECT } },
     });
     return rows.map((row) => toBackgroundJob(row, row.startedBy));
+  }
+
+  async findAttentionActivity(filter: BackgroundJobActivityFilter, attention: BackgroundJobAttention): Promise<BackgroundJob[]> {
+    // The same scope and window as findActivity, and only the jobs that match one of attention's lists.
+    const leagueEventIds = filter.sportLeagueId === undefined ? undefined : await this.leagueEventIds(filter.sportLeagueId);
+    const rows = await this.prisma.backgroundJob.findMany({
+      where: {
+        AND: [
+          {
+            ...(filter.sportEventId !== undefined && { sportEventId: filter.sportEventId }),
+            ...(filter.sportLeagueId !== undefined && {
+              OR: [
+                { sportLeagueId: filter.sportLeagueId },
+                ...(leagueEventIds && leagueEventIds.length > 0 ? [{ sportEventId: { in: leagueEventIds } }] : []),
+              ],
+            }),
+            createdAt: { gte: filter.createdFrom, lte: filter.createdTo },
+          },
+          {
+            OR: [
+              { status: { in: [...attention.statuses] } },
+              { type: { in: [...attention.types] } },
+              { trigger: { in: [...attention.triggers] } },
+            ],
+          },
+        ],
+      },
+      orderBy: ACTIVITY_ORDER,
+      include: { startedBy: { select: STARTED_BY_SELECT } },
+    });
+    return rows.map((row) => toBackgroundJob(row, row.startedBy));
+  }
+
+  /** The ids of a sport league's events, which a league's Activity takes the jobs of. */
+  private async leagueEventIds(sportLeagueId: string): Promise<string[]> {
+    const events = await this.prisma.sportEvent.findMany({
+      where: { sportLeagueSeason: { sportLeagueId } },
+      select: { id: true },
+    });
+    return events.map((event) => event.id);
   }
 
   async countByScope(filter: { errorType: JobErrorType; since: Date }): Promise<BackgroundJobScopeCount[]> {

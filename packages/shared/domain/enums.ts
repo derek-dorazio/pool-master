@@ -3294,8 +3294,18 @@ export const BackgroundJobKind = {
   SETTLEMENT: 'SETTLEMENT',
   /** An event released for contests, and what its release sets off. */
   RELEASE: 'RELEASE',
-  /** Anything else, such as a leaderboard rebuild. */
-  OTHER: 'OTHER',
+  /** A contest's leaderboard rebuilt after its inputs changed. */
+  LEADERBOARD: 'LEADERBOARD',
+  /** Statuses, locks, dates and tiebreakers worked out again after a change: slots, events, phases, contests going live. */
+  STATUS: 'STATUS',
+  /** Championship years checked and closed, and cups crowned or flagged. */
+  CHAMPIONSHIP: 'CHAMPIONSHIP',
+  /** Players scored from box scores, rated, and placed in tiers. */
+  PLAYERS: 'PLAYERS',
+  /** A squares board or a sweepstakes drawn. */
+  DRAW: 'DRAW',
+  /** Entries' picks voided for an unplayed game, or reopened for a week. */
+  PICKS: 'PICKS',
 } as const;
 export type BackgroundJobKind = (typeof BackgroundJobKind)[keyof typeof BackgroundJobKind];
 /** The order the values are declared in. */
@@ -3304,7 +3314,27 @@ export const BackgroundJobKindOrder = explicitOrder<BackgroundJobKind>({
   [BackgroundJobKind.EMAIL]: 1,
   [BackgroundJobKind.SETTLEMENT]: 2,
   [BackgroundJobKind.RELEASE]: 3,
-  [BackgroundJobKind.OTHER]: 4,
+  [BackgroundJobKind.LEADERBOARD]: 4,
+  [BackgroundJobKind.STATUS]: 5,
+  [BackgroundJobKind.CHAMPIONSHIP]: 6,
+  [BackgroundJobKind.PLAYERS]: 7,
+  [BackgroundJobKind.DRAW]: 8,
+  [BackgroundJobKind.PICKS]: 9,
+});
+
+/**
+ * Which jobs an Activity read answers (#3297). ATTENTION, the read's default, is what a root admin
+ * acts on (`ACTIVITY_ATTENTION`: failed jobs, syncs and jobs a person started); ALL is every job.
+ */
+export const ActivityView = {
+  ATTENTION: 'ATTENTION',
+  ALL: 'ALL',
+} as const;
+export type ActivityView = (typeof ActivityView)[keyof typeof ActivityView];
+/** The order the values are declared in. */
+export const ActivityViewOrder = explicitOrder<ActivityView>({
+  [ActivityView.ATTENTION]: 0,
+  [ActivityView.ALL]: 1,
 });
 
 /** Where one background job stands. */

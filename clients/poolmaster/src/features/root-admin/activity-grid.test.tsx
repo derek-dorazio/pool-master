@@ -105,12 +105,17 @@ function ScopedGrid({ scope }: { scope: ActivityScope }) {
 }
 
 function seed(jobs: ActivityJobDto[] = [ADMIN_SYNC, FAILED_SCORES, COMMISSIONER_EMAIL]) {
-  mocks.listActivity.mockResolvedValue({ data: { jobs } });
+  mocks.listActivity.mockImplementation((options: { query?: { view?: string } }) => Promise.resolve({ data: { view: options.query?.view ?? 'ATTENTION', jobs } }));
   mocks.listProviders.mockResolvedValue({ data: { providers: [] } });
 }
 
 function headers() {
   return within(screen.getByTestId('activity-grid-table')).getAllByRole('columnheader').map((header) => header.textContent.trim());
+}
+
+/** The query of every read the grid asked for, in order. */
+function queries() {
+  return mocks.listActivity.mock.calls.map(([options]) => z.object({ query: z.record(z.string(), z.string()) }).parse(options).query);
 }
 
 /** The query the grid's first read asked for. */
@@ -138,6 +143,19 @@ describe('Activity grid', () => {
     expect(Date.parse(query['from'])).toBeLessThanOrEqual(Date.now() - DAY_MS + 1000);
     expect(headers()).toEqual(expect.arrayContaining(['Sport league', 'Event']));
     expect(screen.getByTestId('activity-grid-filter-summary')).toHaveTextContent('Started');
+  });
+
+  it('opens on the view the API answers by default, asking for none, and Every job asks the API for every job', async () => {
+    seed();
+    renderWithClient(<RootAdminActivityPage />);
+
+    const picker = await screen.findByTestId('activity-grid-view');
+    expect(picker).toHaveValue('ATTENTION');
+    expect(firstQuery()).not.toHaveProperty('view');
+    await userEvent.selectOptions(picker, 'ALL');
+
+    await waitFor(() => expect(queries().some((query) => query['view'] === 'ALL')).toBe(true));
+    await waitFor(() => expect(screen.getByTestId('activity-grid-view')).toHaveValue('ALL'));
   });
 
   it('counts the jobs read, the failed and the running ones, in the page header', async () => {

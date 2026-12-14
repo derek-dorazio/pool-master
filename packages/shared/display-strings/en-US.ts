@@ -1000,7 +1000,16 @@ export const enUS = {
       EMAIL: 'Email',
       SETTLEMENT: 'Settlement',
       RELEASE: 'Release',
-      OTHER: 'Other',
+      LEADERBOARD: 'Leaderboard',
+      STATUS: 'Status and dates',
+      CHAMPIONSHIP: 'Championship',
+      PLAYERS: 'Players',
+      DRAW: 'Draw',
+      PICKS: 'Picks',
+    },
+    ActivityView: {
+      ATTENTION: 'Failures, syncs and jobs people started',
+      ALL: 'Every job',
     },
     BackgroundJobStatus: {
       QUEUED: 'Queued',

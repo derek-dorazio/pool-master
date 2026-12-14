@@ -10,7 +10,7 @@ import { ManagePageHeader } from './manage-page-header';
  */
 export function RootAdminActivityPage() {
   const activity = useActivity(null);
-  const jobs = activity.query.data;
+  const jobs = activity.query.data?.jobs;
   return (
     <section className="space-y-6" data-testid="root-admin-activity-page">
       <ManagePageHeader

@@ -821,6 +821,7 @@ describe('League page', () => {
   it('shows the league\'s jobs on the Activity tab, without the Sport league column, and counts the failed ones on its tab', async () => {
     listActivityMock.mockResolvedValue({
       data: {
+        view: 'ATTENTION',
         jobs: [
           job({}),
           job({ id: '00000000-0000-4000-8000-00000000a002', status: 'FAILED', errorType: 'RATE_LIMITED', lastError: '429', completedAt: null }),

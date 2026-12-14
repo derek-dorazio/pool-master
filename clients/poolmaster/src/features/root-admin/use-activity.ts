@@ -1,9 +1,9 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { ColumnFiltersState } from '@tanstack/react-table';
 import { useCallback, useState } from 'react';
-import { BackgroundJobStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, type ActivityView } from '@poolmaster/shared/domain';
 import { isSpanToNow, type DataGridFilter } from '@/features/shared/ui';
-import { listActivity, type ActivityJobDto } from '@/lib/api';
+import { listActivity, type ActivityJobDto, type ActivityListResponse } from '@/lib/api';
 import { plural } from '@/lib/plural';
 import { QueryKeys } from '@/lib/query-keys';
 
@@ -46,20 +46,23 @@ export function useActivity(scope: ActivityScope, { poll = true }: { poll?: bool
     const next = activityWindow(filters);
     setReadWindow((current) => (current?.from === next.from && current.to === next.to ? current : next));
   }, []);
+  // Unset until the admin picks one: the API answers its default view, and says which it was.
+  const [view, setView] = useState<ActivityView | null>(null);
   const scopeKey = scope === null ? null : 'sportLeagueId' in scope ? `league:${scope.sportLeagueId}` : `event:${scope.sportEventId}`;
 
   const query = useQuery({
     enabled: readWindow !== null,
-    queryKey: QueryKeys.rootAdmin.activityWindow(scopeKey, readWindow?.from ?? '', readWindow?.to ?? null),
-    queryFn: async (): Promise<ActivityJobDto[]> => {
+    queryKey: QueryKeys.rootAdmin.activityWindow(scopeKey, readWindow?.from ?? '', readWindow?.to ?? null, view),
+    queryFn: async (): Promise<ActivityListResponse> => {
       const response = await listActivity({
         query: {
           ...scope,
           from: readWindow?.from,
           ...(readWindow?.to ? { to: readWindow.to } : {}),
+          ...(view === null ? {} : { view }),
         },
       });
-      return response.data.jobs;
+      return response.data;
     },
     placeholderData: keepPreviousData,
     // A page holding the read for a tab that is not open stops re-reading until it is again.
@@ -67,7 +70,7 @@ export function useActivity(scope: ActivityScope, { poll = true }: { poll?: bool
     retry: false,
   });
 
-  return { scope, query, onFiltersChange };
+  return { scope, query, onFiltersChange, setView };
 }
 
 export type ActivityState = ReturnType<typeof useActivity>;
