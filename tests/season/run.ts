@@ -5,7 +5,7 @@
  * server stopped.
  */
 import type { Client } from '@poolmaster/shared/generated/hey-api/client';
-import { listProviders, updateProviderLeague, updateProviderSettings } from '@poolmaster/shared/generated/hey-api';
+import { listProviders, updateIngestionSchedule, updateProviderLeague, updateProviderSettings } from '@poolmaster/shared/generated/hey-api';
 import type { FakeRoute } from '../support/balldontlie-fake-api';
 import type { SmtpSinkServer } from '../support/smtp-sink';
 import { FAKE_VENDOR_API_KEY, freshDatabase, makeCertificate, must, ROOT_ADMIN, signIn, startMailSink, startSeasonServer, type SeasonServer, type TestCertificate } from './harness';
@@ -68,6 +68,9 @@ export class SeasonRun {
       if (providerLeagueId === undefined) throw new Error(`The provider has no ${code} league`);
       await must(updateProviderLeague({ client: admin, path: { providerId: provider.id, providerLeagueId }, body: { statCorrectionHours: STAT_CORRECTION_HOURS } }), `Shorten ${code}'s stat correction window`);
     }
+    // A run's Season ends a month out with no Season after it (`addSyncedSeason`): the shortest
+    // next-Season lead keeps NEXT_SEASON_MISSING (#3303) off Findings, which every row expects empty.
+    await must(updateIngestionSchedule({ client: admin, body: { nextSeasonLeadDays: 1 } }), 'Ask for the next Season a day before the run\'s ends');
     await server.stop();
 
     // Second boot, with the key: the adapter reads the fake.

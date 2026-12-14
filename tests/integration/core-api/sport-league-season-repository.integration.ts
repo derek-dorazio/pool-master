@@ -5,7 +5,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { eventDatesFromSlots, Sport } from '@poolmaster/shared/domain';
+import { eventDatesFromSlots, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport } from '@poolmaster/shared/domain';
 import type { NextSeasonCreate } from '@poolmaster/shared/db';
 import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
@@ -291,7 +291,7 @@ function season2028(defined: { league: { id: string }; mappingId: string }, over
   const id = randomUUID();
   return {
     id, sportLeagueId: defined.league.id, sportLeagueProviderMappingId: defined.mappingId, name: '2028', championshipYear: 2028,
-    startsAt: new Date('2028-01-01T00:00:00.000Z'), endsAt: new Date('2028-12-31T23:59:59.999Z'), providerSeasonId: '2028', currentSeasonId: id, ...overrides,
+    startsAt: new Date('2028-01-01T00:00:00.000Z'), endsAt: new Date('2028-12-31T23:59:59.999Z'), providerSeasonId: '2028', currentSeasonId: id, createdAt: new Date(), ...overrides,
   };
 }
 
@@ -332,6 +332,38 @@ describe('PrismaSportLeagueSeasonRepository.createNextSeason', () => {
 
     await expect(repository.createNextSeason(late, [])).resolves.toBe('CONFLICT');
     await expect(getPrisma().sportLeagueSeason.findUnique({ where: { id: late.id } })).resolves.toBeNull();
+  });
+
+  describe('the league\'s NEXT_SEASON_MISSING finding (#3303)', () => {
+    const SEEN = new Date('2027-11-01T00:00:00.000Z');
+    const openNextSeasonMissing = (sportLeagueId: string) => getPrisma().providerSyncFinding.create({
+      data: { kind: ProviderSyncFindingKind.NEXT_SEASON_MISSING, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId, firstSeenAt: SEEN, lastSeenAt: SEEN, statusChangedAt: SEEN },
+      select: { id: true },
+    });
+    const findingOf = (id: string) => getPrisma().providerSyncFinding.findUniqueOrThrow({ where: { id }, select: { status: true, statusChangedAt: true } });
+
+    it('[leaves-others] resolveNextSeasonMissingIn: createNextSeason resolves it in the write that adds the next Season, at its time, leaving another league\'s open', async () => {
+      const defined = await definedLeague();
+      const other = await definedLeague();
+      const [mine, theirs] = [await openNextSeasonMissing(defined.league.id), await openNextSeasonMissing(other.league.id)];
+      const createdAt = new Date('2027-11-02T00:00:00.000Z');
+
+      await expect(new PrismaSportLeagueSeasonRepository(getPrisma()).createNextSeason(season2028(defined, { createdAt }), [])).resolves.toBe('CREATED');
+
+      await expect(findingOf(mine.id)).resolves.toEqual({ status: ProviderSyncFindingStatus.RESOLVED, statusChangedAt: createdAt });
+      await expect(findingOf(theirs.id)).resolves.toEqual(expect.objectContaining({ status: ProviderSyncFindingStatus.OPEN }));
+    });
+
+    it('stays open when the add rolls back as a CONFLICT', async () => {
+      const defined = await definedLeague();
+      const repository = new PrismaSportLeagueSeasonRepository(getPrisma());
+      await repository.createNextSeason(season2028(defined), []);
+      const finding = await openNextSeasonMissing(defined.league.id);
+
+      await expect(repository.createNextSeason(season2028(defined, { providerSeasonId: '2028-b' }), [])).resolves.toBe('CONFLICT');
+
+      await expect(findingOf(finding.id)).resolves.toEqual(expect.objectContaining({ status: ProviderSyncFindingStatus.OPEN }));
+    });
   });
 });
 

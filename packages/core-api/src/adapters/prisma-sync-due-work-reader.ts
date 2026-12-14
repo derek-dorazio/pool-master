@@ -5,8 +5,8 @@
  */
 
 import type { Prisma, PrismaClient } from '@prisma/client';
-import type { BoxScoreGameView, BoxScoreLeagueRef, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef, UndatedGameView } from '@poolmaster/shared/db';
-import { ContestStatus, gameKickoffWithPrecisionOf, MatchFormat, MatchStatus, overdueStartCutoff, StartPrecision, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, type FieldWindowSlot, ACTIVE_LEAGUE_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
+import type { BoxScoreGameView, BoxScoreLeagueRef, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef, UndatedGameView } from '@poolmaster/shared/db';
+import { ContestStatus, gameKickoffWithPrecisionOf, MatchFormat, MatchStatus, overdueStartCutoff, StartPrecision, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, type FieldWindowSlot, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
 import { gameInPlayWhere } from './prisma-game-in-play';
 import { gameKickoffTimeMissingWhere, gameKickoffWhere } from './prisma-game-kickoff';
 import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder } from './prisma-contest-repository';
@@ -99,6 +99,49 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
     return slots.flatMap((slot) => (slot.startsAt === null || slot.endsAt === null
       ? []
       : [{ sportLeagueId: slot.sportLeagueId, seasonSlotId: slot.id, startsAt: slot.startsAt, endsAt: slot.endsAt }]));
+  }
+
+  async findCoveredSlotsAwaitingSettle(input: { leagues: readonly SyncedLeagueRef[] }): Promise<CoveredSlotAwaitingSettleView[]> {
+    if (input.leagues.length === 0) return [];
+    const slots = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
+      where: {
+        sportLeagueId: { in: input.leagues.map((league) => league.sportLeagueId) },
+        isTestData: false,
+        status: { in: [...NOT_OVER_SEASON_SLOT_STATUSES] },
+        contestSlots: { some: { contest: ACTIVE_CONTEST } },
+        // Its event's play is over: the feed called it final, or it has Matches and every one is decided.
+        eventSlot: {
+          OR: [
+            { feedFinalAt: { not: null } },
+            { rounds: { some: { matches: { some: {} } }, none: { matches: { some: { status: { notIn: [...DECIDED_MATCH_STATUSES] } } } } } },
+          ],
+        },
+      },
+      select: {
+        id: true,
+        sportLeagueId: true,
+        status: true,
+        endsAt: true,
+        season: { select: { sportLeague: { select: { scoringFamily: true } } } },
+        eventSlot: { select: { sportEventId: true, feedFinalAt: true, rounds: { select: { matches: { select: { status: true, scheduledDate: true } } } } } },
+      },
+      orderBy: [{ sportLeagueId: 'asc' }, { id: 'asc' }],
+    });
+    return slots.flatMap((slot) => {
+      if (slot.eventSlot === null) return [];
+      const matches = slot.eventSlot.rounds.flatMap((round) => round.matches);
+      return [{
+        sportLeagueId: slot.sportLeagueId,
+        sportEventId: slot.eventSlot.sportEventId,
+        seasonSlotId: slot.id,
+        scoringFamily: slot.season.sportLeague.scoringFamily,
+        status: slot.status,
+        matchStatuses: matches.map((match) => match.status),
+        matchKickoffs: matches.map((match) => match.scheduledDate),
+        feedFinalAt: slot.eventSlot.feedFinalAt,
+        endsAt: slot.endsAt,
+      }];
+    });
   }
 
   async findCoveredSlotsWithoutStart(input: { leagues: readonly SyncedLeagueRef[] }): Promise<CoveredSlotWithoutStartView[]> {

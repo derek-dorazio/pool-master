@@ -65,6 +65,10 @@ const SeasonLeadDaysSchema = z.number().int().min(0).max(60).describe(
   'How many days before a Season starts its league counts as in season, so the opening slot\'s field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60.',
 );
 
+const NextSeasonLeadDaysSchema = z.number().int().min(1).max(365).describe(
+  'How many days before a sport league\'s current Season ends, with no Season after it, the NEXT_SEASON_MISSING finding asks for the next one (#3303). One value for every league, fed or pushed. 1 to 365.',
+);
+
 const atLeastOneProperty = (value: object) => Object.keys(value).length > 0;
 const AT_LEAST_ONE_PROPERTY = { message: 'At least one scheduling property must be provided.' };
 
@@ -101,7 +105,8 @@ export const IngestionScheduleConfigSchema = z.object({
     'The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league\'s stat correction window after, in a league offering such a contest.',
   ),
   seasonLeadDays: SeasonLeadDaysSchema,
-}).describe('Feed-aware ingestion scheduling configuration, one schedule for every sport league: each sync kind\'s policy, and how long before a Season starts its league goes in season.');
+  nextSeasonLeadDays: NextSeasonLeadDaysSchema,
+}).describe('Feed-aware ingestion scheduling configuration, one schedule for every sport league: each sync kind\'s policy, and how long before a Season starts its league goes in season, and how long before a Season ends its next one is asked for.');
 export type IngestionScheduleConfig = z.infer<typeof IngestionScheduleConfigSchema>;
 
 export const IngestionScheduleConfigPatchSchema = z.object({
@@ -111,9 +116,10 @@ export const IngestionScheduleConfigPatchSchema = z.object({
   [ProviderSyncKind.ROSTER]: IngestionAlwaysOnSchedulePolicyPatchSchema.optional(),
   [ProviderSyncKind.BOX_SCORES]: IngestionFeedSchedulePolicyPatchSchema.optional(),
   seasonLeadDays: SeasonLeadDaysSchema.optional(),
+  nextSeasonLeadDays: NextSeasonLeadDaysSchema.optional(),
 }).refine((value) => Object.keys(value).length > 0, {
   error: 'At least one ingestion schedule change must be provided.',
-}).describe('Partial ingestion schedule update: only the sync kinds, states and properties it names, and the Season lead when given, change.');
+}).describe('Partial ingestion schedule update: only the sync kinds, states and properties it names, and each lead when given, change.');
 export type IngestionScheduleConfigPatch = z.infer<typeof IngestionScheduleConfigPatchSchema>;
 
 export const IngestionSyncScheduleSchema = z.object({
@@ -132,7 +138,8 @@ export const IngestionScheduleSchema = z.object({
   [ProviderSyncKind.ROSTER]: IngestionSyncScheduleSchema,
   [ProviderSyncKind.BOX_SCORES]: IngestionSyncScheduleSchema,
   seasonLeadDays: SeasonLeadDaysSchema,
-}).describe('The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch; and the Season lead.');
+  nextSeasonLeadDays: NextSeasonLeadDaysSchema,
+}).describe('The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch; the Season lead, and the next-Season lead.');
 export type IngestionSchedule = z.infer<typeof IngestionScheduleSchema>;
 
 // --- Published contract (#192) -------------------------------------------------
