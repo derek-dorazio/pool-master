@@ -323,7 +323,7 @@ function createContestConfigTemplateRepo(scoring: ContestScoringSettings = GOLF_
     if (id === PICK_EM_ATS_TEMPLATE_ID) {
       return {
         ...template, id, contestType: ContestType.PICK_EM, templateKey: id, tiebreaker: null, scoring: PICK_EM_ATS_SCORING,
-        rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP },
+        rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null },
       };
     }
     const contestType = Object.values(ContestType).find((type) => templateIdFor(type) === id);
@@ -3032,7 +3032,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
   });
 
-  it('creates a PREDICTION pick\'em contest on an event with games, storing its contest type, mode and no top N', async () => {
+  it('creates a PREDICTION pick\'em contest on an event with games, storing its contest type, mode and a top N of null (every game) when the request leaves it out', async () => {
     const { contestCoreRepo, service } = pickEmService({ gameCount: 3 });
 
     await service.createContest({ leagueId: 'league-1' }, pickEmRequest());
@@ -3578,7 +3578,7 @@ describe('ContestManagementService squares rules (#711)', () => {
     await expect(service.createContest({ leagueId: 'league-1' }, squaresRequest({
       contestType: ContestType.PICK_EM,
       templateId: templateIdFor(ContestType.PICK_EM),
-      configuration: { contestType: ContestType.PICK_EM, maxEntriesPerSquad: 1, mode: PickEmMode.STRAIGHT_UP },
+      configuration: { contestType: ContestType.PICK_EM, maxEntriesPerSquad: 1, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null },
     }))).rejects.toMatchObject({ code: CONTEST_SQUARES_GAME_INVALID });
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
   });

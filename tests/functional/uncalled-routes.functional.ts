@@ -111,7 +111,7 @@ describe('A commissioner\'s pick screen previews (#2687)', () => {
     const preview = await previewGamePicks({
       client: commissioner.client,
       path: { id: league.id },
-      body: { sportEventId: eventId, rules: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP' }, picks: [{ sportEventRoundMatchId: match.id, sportEventParticipantId: rows[0] }] },
+      body: { sportEventId: eventId, rules: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null }, picks: [{ sportEventRoundMatchId: match.id, sportEventParticipantId: rows[0] }] },
     });
 
     const screen = expectMatchesSchema(GamePickPreviewResponseSchema, preview.data);

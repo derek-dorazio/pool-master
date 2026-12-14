@@ -15,8 +15,8 @@ import { homeAndAwayOf, MatchSide } from '../../support/match-sides';
 import { EIGHT_SEEDS, NONE_WITHDRAWN, bracketPick, eightTeamBracket, withResults } from '../../support/bracket-fixtures';
 import { CORRECT_PICK_SCORING, PICK_EM_SCORING } from '../../support/scoring-fixtures';
 
-const STRAIGHT_UP = { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP };
-const CONFIDENCE = { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE };
+const STRAIGHT_UP = { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null };
+const CONFIDENCE = { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, rankedTopN: null };
 const GAMES = ['game-1', 'game-2', 'game-3'];
 
 function picks(...confidences: Array<number | null>) {

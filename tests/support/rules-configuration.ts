@@ -61,7 +61,7 @@ const TEST_RULES: { [Type in ContestType]: Extract<ContestRules, { contestType: 
   [ContestType.BUDGET_PICK]: { contestType: ContestType.BUDGET_PICK, rosterSize: 1, countedScores: 1 },
   [ContestType.RANDOM_DRAW]: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1 },
   [ContestType.CLUTCH_CARD]: { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 1 },
-  [ContestType.PICK_EM]: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP },
+  [ContestType.PICK_EM]: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null },
   [ContestType.SQUARES]: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 1 },
   [ContestType.SURVIVOR]: { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true },
   [ContestType.BRACKET]: { contestType: ContestType.BRACKET },
