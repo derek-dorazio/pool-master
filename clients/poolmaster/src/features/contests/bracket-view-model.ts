@@ -125,7 +125,7 @@ export function drawBracket(games: readonly BracketGame[]): BracketDrawing {
       games: region.games.map((game): BracketDrawnGame => ({
         game,
         // One line per side, side 1 first.
-        lines: [...game.sides].sort((left, right) => left.sideNumber - right.sideNumber).map((side) => {
+        lines: game.sides.map((side) => {
           const line = bracketTeamOf(side);
           return drawLine(game, line, side.team, line ? feederPicks.get(round.roundNumber)?.get(line.holderId) : undefined, openLabel);
         }),
@@ -144,12 +144,8 @@ export function drawBracket(games: readonly BracketGame[]): BracketDrawing {
 
   // Each region once by its seed group, with the name the API gives it.
   const regionNames = new Map(games.flatMap((game) => (game.seedGroupId === null ? [] : [[game.seedGroupId, game.seedGroupName ?? ''] as const])));
+  // The regions in the order the bracket lists them, by their first game: the games arrive in bracket order (#3140).
   const seedGroupIds = [...regionNames.keys()];
-  // The regions in the order the bracket lists them: by their first game.
-  seedGroupIds.sort((left, right) => {
-    const [one, other] = [firstMatch(games, left), firstMatch(games, right)];
-    return one.roundNumber - other.roundNumber || one.matchNumber - other.matchNumber;
-  });
   const regions = seedGroupIds.map((seedGroupId): BracketGroup => {
     const regionRounds = drawnRounds.flatMap(({ round, regions: drawn }) => {
       const region = drawn.find((candidate) => candidate.seedGroupId === seedGroupId);
@@ -173,13 +169,6 @@ export function drawBracket(games: readonly BracketGame[]): BracketDrawing {
     middle: middleRounds.length > 0 ? { label: middleRounds[0].label, seedGroupId: null, rounds: middleRounds, winner: null } : null,
     champion: drawChampion(rounds),
   };
-}
-
-/** A region's first game in bracket order: its earliest round, then the lowest number in that round. */
-function firstMatch(games: readonly BracketGame[], seedGroupId: string): Pick<BracketGame, 'roundNumber' | 'matchNumber'> {
-  const [first] = games.filter((game) => game.seedGroupId === seedGroupId)
-    .sort((left, right) => left.roundNumber - right.roundNumber || left.matchNumber - right.matchNumber);
-  return first;
 }
 
 /** The regions on each half of a desktop bracket: the first, third… on the left, the rest mirrored on the right. */

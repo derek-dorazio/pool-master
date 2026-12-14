@@ -58,7 +58,7 @@ function harness({ missing = [], seasons = [], feedBySeason = {}, unmappedEvents
       resolveLeagueKindOfProviderNotSeenSince: (input) => { resolved.push(input); return Promise.resolve(0); },
     },
     jobs: {
-      request: (type, payload, options) => ({ type, payload, dedupeKey: options?.dedupeKey, runAt: options?.runAt, start: options?.start ?? { trigger: JobTrigger.SCHEDULE } }),
+      request: (type, payload, options) => ({ type, payload, dedupeKey: options.dedupeKey ?? undefined, runAt: options.runAt, start: options.start ?? { trigger: JobTrigger.SCHEDULE } }),
       enqueueRequestReturning: (request) => { queued.push(request); return Promise.resolve({ id: 'job-1' } as BackgroundJob); },
     },
     now: () => RUN_STARTED,

@@ -151,6 +151,7 @@ function liveLeaderboard(contestId: string, entries: ReturnType<typeof standing>
     unplayedRoundToPar: 8,
     unplayedRoundToParText: '+8',
     currentRound: null,
+    roundNumbers: [],
     participants: [],
     asOf: null,
     entries,

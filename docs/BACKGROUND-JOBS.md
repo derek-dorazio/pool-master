@@ -142,7 +142,7 @@ requests out, none when `when` says no), the pinned map in `domain-event-handler
 board rebuild queued anywhere else; an entry point that starts work rather than reacting to a
 change (a webhook, an admin's route, a sweep on a timer) is the only caller that queues a job
 directly. The `// poolmaster-allow-direct-job` markers at those calls are being removed (#3152
-hands the job starter to those entry points alone), and no new one is added. Every request names a `dedupeKey`, or says `// No dedupe: <reason>` on the line before (`poolmaster/job-request-dedupe-key`, #3015). A payload holds only ids, the moment of the change and who asked, with a typed `of` for its cases (`poolmaster/job-payload-shape`, #3014; `rules/architecture-rules.md` §4). A new kind of change is a member of `DomainEvent` and a value of
+hands the job starter to those entry points alone), and no new one is added. Every request names a `dedupeKey`, which its options type requires; `dedupeKey: null`, with the reason on the line before, is for a job each request of which must run (#3015). A job whose run queues jobs (its next run, or one per contest of its subject) answers them in `QueuesJobs` and the runner writes them with its outcome; no handler calls the queue (#3152). A payload holds only ids, the moment of the change and who asked, with a typed `of` for its cases (`poolmaster/job-payload-shape`, #3014; `rules/architecture-rules.md` §4). A new kind of change is a member of `DomainEvent` and a value of
 `DomainEventType`; the map is exhaustive over it, so a type without an entry fails typecheck.
 
 Adding a type: a value in `BackgroundJobType` (domain enum and Prisma enum, by migration), its

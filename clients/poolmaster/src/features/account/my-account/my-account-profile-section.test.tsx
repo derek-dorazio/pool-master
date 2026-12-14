@@ -53,15 +53,14 @@ describe('My account › Profile', () => {
     );
     expect(await screen.findByText('Profile saved')).toBeVisible();
     expect(screen.queryByTestId('my-account-profile-dialog')).not.toBeInTheDocument();
-    expect(mockApi.updateUserUsername).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.getByTestId('my-account-profile-name')).toHaveTextContent('Updated Person'));
     expect(queryClient.getQueryData<AuthSessionUser>(AUTH_ME_QUERY_KEY)).toMatchObject({ email: 'updated@example.com' });
   });
 
-  it('saves a changed username alone, lower-cased, and shows it on the page', async () => {
+  it('saves a changed username, lower-cased, with the unchanged name and email in the one profile request, and shows it on the page', async () => {
     const updated = buildCurrentUser({ username: 'derekd' });
-    primeMyAccountThenRefetches(updated);
-    mockApi.updateUserUsername.mockResolvedValue({ data: { user: updated } });
+    const user = primeMyAccountThenRefetches(updated);
+    mockApi.updateUserProfile.mockResolvedValue({ data: { user: updated } });
 
     renderMyAccount();
 
@@ -70,21 +69,19 @@ describe('My account › Profile', () => {
     fireEvent.click(screen.getByTestId('my-account-profile-save'));
 
     await waitFor(() =>
-      expect(mockApi.updateUserUsername).toHaveBeenCalledWith(expect.objectContaining({
+      expect(mockApi.updateUserProfile).toHaveBeenCalledWith(expect.objectContaining({
         path: { userId: 'me' },
-        body: { username: 'derekd' },
+        body: { email: user.email, firstName: user.firstName, lastName: user.lastName, username: 'derekd' },
       })),
     );
-    expect(mockApi.updateUserProfile).not.toHaveBeenCalled();
     expect(await screen.findByText('Profile saved')).toBeVisible();
     await waitFor(() => expect(screen.getByTestId('my-account-profile-username')).toHaveTextContent('derekd'));
   });
 
-  it('saves both halves when the name and the username changed', async () => {
-    const renamed = buildCurrentUser({ firstName: 'Del' });
-    primeMyAccountThenRefetches(buildCurrentUser({ firstName: 'Del', username: 'del' }));
+  it('saves the name and the username in one request when both changed', async () => {
+    const renamed = buildCurrentUser({ firstName: 'Del', username: 'del' });
+    primeMyAccountThenRefetches(renamed);
     mockApi.updateUserProfile.mockResolvedValue({ data: { user: renamed } });
-    mockApi.updateUserUsername.mockResolvedValue({ data: { user: { ...renamed, username: 'del' } } });
 
     renderMyAccount();
 
@@ -95,7 +92,7 @@ describe('My account › Profile', () => {
 
     expect(await screen.findByText('Profile saved')).toBeVisible();
     expect(mockApi.updateUserProfile).toHaveBeenCalledTimes(1);
-    expect(mockApi.updateUserUsername).toHaveBeenCalledTimes(1);
+    expect(mockApi.updateUserProfile.mock.calls[0]?.[0]).toMatchObject({ body: { firstName: 'Del', username: 'del' } });
   });
 
   it('closes without a call when nothing changed', async () => {
@@ -108,7 +105,6 @@ describe('My account › Profile', () => {
 
     expect(await screen.findByText('Profile saved')).toBeVisible();
     expect(mockApi.updateUserProfile).not.toHaveBeenCalled();
-    expect(mockApi.updateUserUsername).not.toHaveBeenCalled();
   });
 
   it('shows the email problem under the field and sends nothing when the email is not an address', async () => {
@@ -126,7 +122,7 @@ describe('My account › Profile', () => {
 
   it('keeps the dialog open with the server reason when the username is taken', async () => {
     primeMyAccount();
-    mockApi.updateUserUsername.mockResolvedValue({
+    mockApi.updateUserProfile.mockResolvedValue({
       error: { error: { code: 'ACCOUNT_USERNAME_TAKEN', message: 'That username is already taken. Choose another username.' } },
     });
 
@@ -140,7 +136,7 @@ describe('My account › Profile', () => {
     expect(screen.queryByText('Profile saved')).not.toBeInTheDocument();
   });
 
-  it('keeps the dialog open with the server reason when saving the email fails, and sends no username', async () => {
+  it('keeps the dialog open with the server reason when the email is taken, after one request that carried the username too', async () => {
     primeMyAccount();
     mockApi.updateUserProfile.mockResolvedValue({
       error: { error: { code: 'ACCOUNT_EMAIL_TAKEN', message: 'That email is already in use.' } },
@@ -154,7 +150,8 @@ describe('My account › Profile', () => {
     fireEvent.click(screen.getByTestId('my-account-profile-save'));
 
     expect(await within(dialog).findByText('Email is already in use.')).toBeVisible();
-    expect(mockApi.updateUserUsername).not.toHaveBeenCalled();
+    expect(mockApi.updateUserProfile).toHaveBeenCalledTimes(1);
+    expect(mockApi.updateUserProfile.mock.calls[0]?.[0]).toMatchObject({ body: { email: 'taken@example.com', username: 'newname' } });
   });
 
   it.each([

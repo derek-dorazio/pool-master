@@ -6,7 +6,7 @@
 
 import { z } from 'zod';
 import { BackgroundJobType, SeasonSlotStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 
@@ -15,7 +15,7 @@ export const RateLeaguePlayersJobPayloadSchema = z.object({
 });
 
 /** The rating job of one league, one waiting at a time. */
-export function rateLeaguePlayersRequest(queue: Pick<BackgroundJobQueue, 'request'>, sportLeagueId: string): BackgroundJobRequest {
+export function rateLeaguePlayersRequest(queue: JobRequests, sportLeagueId: string): BackgroundJobRequest {
   return queue.request(BackgroundJobType.RATE_LEAGUE_PLAYERS, { sportLeagueId }, {
     dedupeKey: `${BackgroundJobType.RATE_LEAGUE_PLAYERS}:${sportLeagueId}`,
   });

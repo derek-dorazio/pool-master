@@ -23,6 +23,7 @@ import {
   teardownIntegrationTests,
   withoutJsonBodyHeaders,
 } from '../helpers';
+import { whileTableRefuses } from '../refused-writes';
 import { hashRefreshToken } from '../../../packages/core-api/src/modules/auth/refresh-token-hash';
 
 beforeAll(() => setupIntegrationTests());
@@ -46,6 +47,11 @@ async function register(identity = newIdentity(), password = PASSWORD) {
     payload: { ...identity, password, firstName: 'Ada', lastName: 'Account' },
   });
   return { response, identity, password };
+}
+
+/** The profile a registered account already has, for a save that changes one more field. */
+function profileOf(session: { identity: { email: string } }) {
+  return { email: session.identity.email, firstName: 'Ada', lastName: 'Account' };
 }
 
 async function login(identifier: string, password = PASSWORD) {
@@ -404,15 +410,15 @@ describe('profile, username and preferences', () => {
 
     const same = await getApp().inject({
       method: 'PUT',
-      url: '/api/v1/users/me/username',
+      url: '/api/v1/users/me/profile',
       headers: session.bearer,
-      payload: { username: session.identity.username.toUpperCase() },
+      payload: { ...profileOf(session), username: session.identity.username.toUpperCase() },
     });
     const taken = await getApp().inject({
       method: 'PUT',
-      url: '/api/v1/users/me/username',
+      url: '/api/v1/users/me/profile',
       headers: session.bearer,
-      payload: { username: other.identity.username },
+      payload: { ...profileOf(session), username: other.identity.username },
     });
 
     expect(same.statusCode).toBe(200);
@@ -448,9 +454,11 @@ describe('profile, username and preferences', () => {
 
     const response = await getApp().inject({
       method: 'PUT',
-      url: '/api/v1/users/me/username',
+      url: '/api/v1/users/me/profile',
       headers: session.bearer,
-      payload: { username: session.identity.email },
+      // A fresh email, so the save reaches the username check: the planted username is also the
+      // subject's current email, which the email check would refuse first.
+      payload: { ...profileOf(session), email: newIdentity().email, username: session.identity.email },
     });
 
     expect(response.statusCode).toBe(409);
@@ -728,10 +736,10 @@ describe('the root-admin role', () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const session = await signedIn();
     const setRole = (isRootAdmin: boolean) => getApp().inject({
-      method: 'POST',
-      url: `/api/v1/users/${session.userId}/root-admin`,
+      method: 'PUT',
+      url: `/api/v1/users/${session.userId}/profile`,
       headers: admin.headers,
-      payload: { isRootAdmin },
+      payload: { ...profileOf(session), isRootAdmin },
     });
 
     expect((await setRole(true)).statusCode).toBe(200);
@@ -755,13 +763,14 @@ describe('the root-admin role', () => {
     const session = await signedIn();
 
     const response = await getApp().inject({
-      method: 'POST',
-      url: '/api/v1/users/me/root-admin',
+      method: 'PUT',
+      url: '/api/v1/users/me/profile',
       headers: session.bearer,
-      payload: { isRootAdmin: true },
+      payload: { ...profileOf(session), firstName: 'Sneaky', isRootAdmin: true },
     });
 
     expect(response.statusCode).toBe(403);
+    expect((await getPrisma().user.findUniqueOrThrow({ where: { id: session.userId } })).firstName).toBe('Ada');
     expect((await getPrisma().user.findUniqueOrThrow({ where: { id: session.userId } })).isRootAdmin).toBe(false);
   });
 
@@ -770,31 +779,46 @@ describe('the root-admin role', () => {
     const admin = await createTestUser({ isRootAdmin: true });
 
     const response = await getApp().inject({
-      method: 'POST',
-      url: '/api/v1/users/me/root-admin',
+      method: 'PUT',
+      url: '/api/v1/users/me/profile',
       headers: admin.headers,
-      payload: { isRootAdmin: false },
+      payload: { email: admin.user.email, firstName: admin.user.firstName, lastName: admin.user.lastName, isRootAdmin: false },
     });
 
     expect(response.statusCode).toBe(200);
     expect((await getPrisma().user.findUniqueOrThrow({ where: { id: admin.user.id } })).isRootAdmin).toBe(false);
   });
 
-  it('treats granting the role to a user who already holds it as a no-op that writes nothing', async () => {
+  it('treats re-sending the role a user already holds as no role change, signing no one out', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
-    const other = await createTestUser({ isRootAdmin: true });
-    const before = await getPrisma().user.findUniqueOrThrow({ where: { id: other.user.id } });
+    const session = await signedIn();
+    await getPrisma().user.update({ where: { id: session.userId }, data: { isRootAdmin: true } });
 
     const response = await getApp().inject({
-      method: 'POST',
-      url: `/api/v1/users/${other.user.id}/root-admin`,
+      method: 'PUT',
+      url: `/api/v1/users/${session.userId}/profile`,
       headers: admin.headers,
-      payload: { isRootAdmin: true },
+      payload: { ...profileOf(session), isRootAdmin: true },
     });
 
     expect(response.statusCode).toBe(200);
-    const after = await getPrisma().user.findUniqueOrThrow({ where: { id: other.user.id } });
-    expect(after.isRootAdmin).toBe(true);
-    expect(after.updatedAt).toEqual(before.updatedAt);
+    expect((await getPrisma().user.findUniqueOrThrow({ where: { id: session.userId } })).isRootAdmin).toBe(true);
+    expect(await liveRefreshTokens(session.userId)).toBe(1);
+  });
+
+  it('saves a role and a name change together or not at all: when the name write is refused, the granted role is not kept either', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const session = await signedIn();
+
+    const response = await whileTableRefuses(getPrisma(), 'users', 'UPDATE', () => getApp().inject({
+      method: 'PUT',
+      url: `/api/v1/users/${session.userId}/profile`,
+      headers: admin.headers,
+      payload: { ...profileOf(session), firstName: 'Renamed', isRootAdmin: true },
+    }), "NEW.first_name = 'Renamed'");
+
+    expect(response.statusCode).toBe(500);
+    const after = await getPrisma().user.findUniqueOrThrow({ where: { id: session.userId } });
+    expect([after.firstName, after.isRootAdmin]).toEqual(['Ada', false]);
   });
 });

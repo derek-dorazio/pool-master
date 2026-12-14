@@ -24,6 +24,44 @@ function setup(leagues?: LeaguePlanServiceDeps['leagues']) {
   return { world, service, commissioner, rootAdmin };
 }
 
+describe('LeaguePlanService.saveAsRootAdmin: one Customers › Leagues save (#3132)', () => {
+  it('moves the plan and then extends the gifted plan, answering the league as both leave it', async () => {
+    const { world, service, rootAdmin } = setup();
+    const league = world.addLeague({ plan: LeaguePlan.PRO });
+
+    const saved = await service.saveAsRootAdmin(league.id, { plan: LeaguePlan.PREMIUM, extendRenewalMonths: 6 }, rootAdmin.userId);
+
+    expect(saved.plan).toBe(LeaguePlan.PREMIUM);
+    expect(saved.planRenewsAt).toEqual(new Date('2027-04-24T15:00:00.000Z'));
+    expect(world.planChanges.map((change) => [change.fromPlan, change.toPlan])).toEqual([[LeaguePlan.PRO, LeaguePlan.PREMIUM]]);
+  });
+
+  it('only extends when no plan is sent, logging no plan change', async () => {
+    const { world, service, rootAdmin } = setup();
+    const league = world.addLeague({ plan: LeaguePlan.PREMIUM, planRenewsAt: new Date('2026-11-01T00:00:00.000Z') });
+
+    const saved = await service.saveAsRootAdmin(league.id, { extendRenewalMonths: 3 }, rootAdmin.userId);
+
+    expect(saved.planRenewsAt).toEqual(new Date('2027-01-24T15:00:00.000Z'));
+    expect(world.planChanges.filter((change) => change.changeReason === LeaguePlanChangeReason.CHOSEN)).toEqual([]);
+  });
+
+  it('answers the league unchanged when the save sends nothing, and 404 LEAGUE_NOT_FOUND for a missing league', async () => {
+    const { world, service, rootAdmin } = setup();
+    const league = world.addLeague({ plan: LeaguePlan.PRO });
+
+    await expect(service.saveAsRootAdmin(league.id, {}, rootAdmin.userId)).resolves.toMatchObject({ id: league.id, plan: LeaguePlan.PRO });
+    await expect(service.saveAsRootAdmin('missing', {}, rootAdmin.userId)).rejects.toBeInstanceOf(LeagueNotFoundError);
+  });
+
+  it('lets a root admin pick a plan commissioners cannot pick yet', async () => {
+    const { world, service, rootAdmin } = setup();
+    const league = world.addLeague({ plan: LeaguePlan.PRO });
+
+    await expect(service.saveAsRootAdmin(league.id, { plan: LeaguePlan.PLATINUM }, rootAdmin.userId)).resolves.toMatchObject({ plan: LeaguePlan.PLATINUM });
+  });
+});
+
 describe('LeaguePlanService', () => {
   it('moves the league to the chosen plan at once and logs who changed it from which plan', async () => {
     const { world, service, commissioner } = setup();

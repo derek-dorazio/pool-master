@@ -13,7 +13,7 @@ import { GamePickBasis, PickEmMode, ContestType } from '@poolmaster/shared/domai
 import { holderOf, predictedSideOf, realSides } from '../../scoring-families/head-to-head/bracket-picks';
 import { PickWindow } from '../../contests/entry-window';
 import { scoreGamePicks } from '../../scoring-families/head-to-head/game-picks';
-import { PredictionIssueKind, type PredictionEngine, type PredictionIssue } from './prediction-engine';
+import { byKickoffThenPlace, PredictionIssueKind, type PredictionEngine, type PredictionIssue } from './prediction-engine';
 
 export const survivorPredictionEngine: PredictionEngine = {
   contestType: ContestType.SURVIVOR,
@@ -21,6 +21,7 @@ export const survivorPredictionEngine: PredictionEngine = {
   onePickPerRound: true,
   readsEarlierWeeks: true,
   voidsPicksOfUnplayedGames: true,
+  compareGames: byKickoffThenPlace,
 
   tiebreakerGame() {
     return null;

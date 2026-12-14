@@ -40,8 +40,8 @@ const CURRENT = season('s2026', 2026, {
 });
 const EARLIER = season('s2025', 2025);
 
-const { getSeatsMock, setSeatsMock, loadSeedsMock, setNamesMock } = vi.hoisted(() => ({ getSeatsMock: vi.fn(), setSeatsMock: vi.fn(), loadSeedsMock: vi.fn(), setNamesMock: vi.fn() }));
-bindApiMocks({ getSeasonSlotBracketSeats: getSeatsMock, setSeasonSlotBracketSeats: setSeatsMock, loadSeasonSlotProviderSeeds: loadSeedsMock, setSeasonSeedGroupNames: setNamesMock });
+const { getSeatsMock, setSeatsMock, loadSeedsMock } = vi.hoisted(() => ({ getSeatsMock: vi.fn(), setSeatsMock: vi.fn(), loadSeedsMock: vi.fn() }));
+bindApiMocks({ getSeasonSlotBracketSeats: getSeatsMock, setSeasonSlotBracketSeats: setSeatsMock, loadSeasonSlotProviderSeeds: loadSeedsMock });
 
 function renderIn(node: React.ReactNode) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -260,11 +260,11 @@ describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
     await waitFor(() => expect(screen.queryByTestId('root-admin-season-slot-seats-dialog')).not.toBeInTheDocument());
   });
 
-  it('names a region afresh for the Season even after the slot\'s event is released, sending only the name and no seats', async () => {
+  it('names a region afresh for the Season even after the slot\'s event is released, sending only the name in the seats request and no seats', async () => {
     const region = { id: 'region-1', code: 'REGION_1', name: 'Region 1', conferenceId: null, namedPerSeason: true, seasonName: null, shownName: 'Region 1' };
     const named = { ...seats, editable: false, groups: [region], seats: seats.seats.map((seat) => ({ ...seat, seedGroupId: 'region-1' })) };
     getSeatsMock.mockImplementation(() => ({ data: { slot: named } }));
-    setNamesMock.mockImplementation(() => ({ data: { groups: [{ ...region, seasonName: 'South', shownName: 'South' }] } }));
+    setSeatsMock.mockImplementation(() => ({ data: { slot: { ...named, groups: [{ ...region, seasonName: 'South', shownName: 'South' }] } } }));
     const released = { ...seeded, phases: seeded.phases.map((phase) => ({ ...phase, competitions: phase.competitions.map((each) => ({ ...each, slots: each.slots.map((one) => ({ ...one, sportEventId: 'event-1' })) })) })) };
     renderIn(<LeagueStructureSeasonSlotsSection seasons={[released]} sportLeagueId="league-1" timeZone="America/New_York" />);
 
@@ -275,10 +275,29 @@ describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
     await userEvent.type(within(dialog).getByTestId('root-admin-season-slot-seats-dialog-group-name-region-1'), ' South ');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save seeds' }));
 
-    await waitFor(() => expect(setNamesMock).toHaveBeenCalledTimes(1));
-    expect(setNamesMock.mock.calls[0]?.[0]).toMatchObject({ path: { seasonSlotId: 'round-1' }, body: { names: [{ seedGroupId: 'region-1', name: 'South' }] } });
-    expect(setSeatsMock).not.toHaveBeenCalled();
+    await waitFor(() => expect(setSeatsMock).toHaveBeenCalledTimes(1));
+    expect(setSeatsMock.mock.calls[0]?.[0]).toMatchObject({ path: { seasonSlotId: 'round-1' }, body: { seedGroupNames: [{ seedGroupId: 'region-1', name: 'South' }] } });
+    expect(setSeatsMock.mock.calls[0]?.[0]).not.toHaveProperty('body.seats');
     await waitFor(() => expect(screen.queryByTestId('root-admin-season-slot-seats-dialog')).not.toBeInTheDocument());
+  });
+
+  it('saves a region\'s name and a seat in one request, the names and the seats together', async () => {
+    const region = { id: 'region-1', code: 'REGION_1', name: 'Region 1', conferenceId: null, namedPerSeason: true, seasonName: null, shownName: 'Region 1' };
+    const named = { ...seats, groups: [...seats.groups, region] };
+    getSeatsMock.mockImplementation(() => ({ data: { slot: named } }));
+    setSeatsMock.mockImplementation(() => ({ data: { slot: named } }));
+    renderIn(<LeagueStructureSeasonSlotsSection seasons={[seeded]} sportLeagueId="league-1" timeZone="America/New_York" />);
+
+    await userEvent.click(screen.getByTestId('root-admin-league-structure-season-slot-round-1-seeds'));
+    const dialog = await screen.findByTestId('root-admin-season-slot-seats-dialog');
+    await userEvent.type(within(dialog).getByTestId('root-admin-season-slot-seats-dialog-group-name-region-1'), 'South');
+    await userEvent.selectOptions(within(dialog).getByTestId('root-admin-season-slot-seats-dialog-seat-seat-1'), 'p-owls');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save seeds' }));
+
+    await waitFor(() => expect(setSeatsMock).toHaveBeenCalledTimes(1));
+    expect(setSeatsMock.mock.calls[0]?.[0]).toMatchObject({
+      body: { seedGroupNames: [{ seedGroupId: 'region-1', name: 'South' }], seats: [{ seatId: 'seat-1', participantId: 'p-owls' }] },
+    });
   });
 
   it('shows the read\'s failure in place of the seats dialog', async () => {

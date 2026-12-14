@@ -7,7 +7,7 @@
 
 import { z } from 'zod';
 import { BackgroundJobType, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 
@@ -16,7 +16,7 @@ export const RefreshStatusJobPayloadSchema = z.object({
 });
 
 function refreshJob(
-  jobs: Pick<BackgroundJobQueue, 'request'>,
+  jobs: JobRequests,
   type: typeof BackgroundJobType.REFRESH_SLOT_STATUS | typeof BackgroundJobType.REFRESH_EVENT_STATUS,
   sportEventId: string,
 ): BackgroundJobRequest {

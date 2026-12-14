@@ -67,7 +67,7 @@ import {
   type ContestEventChangedEmailsJobPayload,
   type ContestReopenedEmailsJobPayload,
 } from './contest-email-job-requests';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 import { leaderCount } from './live-standings';
 import { errorMessage } from '../../core/error-message';
 
@@ -78,7 +78,7 @@ export interface ContestNoticeDeps extends ContestSummaryDeps, LeagueMemberDeps 
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
   email: Pick<EmailService, 'sendMany'>;
   /** Where an event change queues each contest's email job (#1458); `sportEventChangedJobs` throws without it. */
-  jobs?: Pick<BackgroundJobQueue, 'request'>;
+  jobs?: JobRequests;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
   /** The clock that says whether an event's picks are still open; the real one by default. */
@@ -320,7 +320,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
       .map((slot) => tiebreakerGameChangedEmailsJob(jobs, contest.id, sportEventId, slot)));
   }
 
-  private requireJobs(): Pick<BackgroundJobQueue, 'request'> {
+  private requireJobs(): JobRequests {
     const { jobs } = this.deps;
     if (!jobs) throw new Error('A background job queue is required to tell contests their event changed');
     return jobs;

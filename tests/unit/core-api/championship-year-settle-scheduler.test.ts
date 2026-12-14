@@ -32,7 +32,7 @@ function build(years: Partial<SweepReads>, logger = fakeLogger()) {
     unitOfWork: passThroughUnitOfWork,
     years: repo,
     jobs: {
-      request: (type, payload, options) => ({ type, payload, dedupeKey: options?.dedupeKey, start: options?.start ?? { trigger: JobTrigger.SCHEDULE } }),
+      request: (type, payload, options) => ({ type, payload, dedupeKey: options.dedupeKey ?? undefined, start: options.start ?? { trigger: JobTrigger.SCHEDULE } }),
       enqueueAll: async (requests) => { if (requests.length > 0) inserts += 1; queued.push(...requests); return requests.length; },
     },
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
@@ -93,7 +93,7 @@ describe('ChampionshipYearSettleScheduler (#2666, #2922)', () => {
         findOpenYears: async () => [2020],
         readSettleSeasons: async () => new Map([[2020, [{ sportLeagueId: 'nfl', slotCount: 1, datedSlotCount: 1, latestEndsAt: new Date('2021-02-08T00:00:00.000Z'), statCorrectionHours: 48 }]]]),
       },
-      jobs: { request: (type, payload, options) => ({ type, payload, dedupeKey: options?.dedupeKey, start: { trigger: JobTrigger.SCHEDULE } }), enqueueAll: async (requests) => requests.length },
+      jobs: { request: (type, payload, options) => ({ type, payload, dedupeKey: options.dedupeKey ?? undefined, start: { trigger: JobTrigger.SCHEDULE } }), enqueueAll: async (requests) => requests.length },
       jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
     }));
 

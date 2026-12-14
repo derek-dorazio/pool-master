@@ -35,7 +35,7 @@ Already enforced mechanically, and therefore **not** triggers:
 | A gate sending its refusal without awaiting it | `poolmaster/no-unawaited-send-error` (ESLint) |
 | A repository or Prisma call per loop iteration or `.map` row in the backend | `poolmaster/no-query-in-loop` (ESLint) |
 | A follow-up job or board rebuild queued by the writer instead of a domain event handler | `poolmaster/follow-ups-via-domain-events` (ESLint) |
-| A background job request with no dedupe key and no reason a duplicate is harmless | `poolmaster/job-request-dedupe-key` (ESLint) |
+| A background job request with no dedupe key | the type: `BackgroundJobOptions.dedupeKey` is required, and `null` (each request runs) carries its reason at the call |
 | A job payload with an optional field, a flag, a copied fact or feed data | `poolmaster/job-payload-shape` (ESLint) |
 | A screen keeping one row, a count or an id/status/year slice of a list query | `poolmaster/no-list-lookup` (ESLint) |
 | Direct `fetch`/`axios` in the webapp | `no-restricted-globals` / `no-restricted-imports` in `eslint.config.js` |

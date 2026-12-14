@@ -56,7 +56,7 @@ export function primeMyAccount(overrides: Partial<AuthSessionUser> = {}) {
  */
 export function primeMyAccountThenRefetches(updated: AuthSessionUser, overrides: Partial<AuthSessionUser> = {}) {
   const user = primeMyAccount(overrides);
-  const saves = [mockApi.updateUserProfile, mockApi.updateUserUsername, mockApi.updateUserPreferences, mockApi.disableUser, mockApi.enableUser];
+  const saves = [mockApi.updateUserProfile, mockApi.updateUserPreferences, mockApi.disableUser, mockApi.enableUser];
   mockApi.getUser.mockImplementation(() =>
     Promise.resolve({ data: { user: saves.some((save) => save.mock.calls.length > 0) ? updated : user } }));
   return user;

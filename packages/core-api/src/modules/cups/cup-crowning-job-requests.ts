@@ -11,7 +11,7 @@
 
 import { z } from 'zod';
 import { BackgroundJobType, ContestStatus, isSlotStatusSettled, type BackgroundJobRequest, type Cup } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 
@@ -83,7 +83,7 @@ export const flagCrownedCupCorrectionHandler: DomainEventHandler<typeof DomainEv
 };
 
 /** One cup's crowning run, queued by its slot's run (#2915): waiting only while that cup's run waits. */
-export function crownCupJob(jobs: Pick<BackgroundJobQueue, 'request'>, cup: Pick<Cup, 'id' | 'sportLeagueId'>): BackgroundJobRequest {
+export function crownCupJob(jobs: JobRequests, cup: Pick<Cup, 'id' | 'sportLeagueId'>): BackgroundJobRequest {
   return jobs.request(BackgroundJobType.CROWN_DUE_CUPS, { of: CrownDueCupsOf.CUP, sportLeagueId: cup.sportLeagueId, cupId: cup.id }, {
     dedupeKey: `${BackgroundJobType.CROWN_DUE_CUPS}:${CrownDueCupsOf.CUP}:${cup.id}`,
   });

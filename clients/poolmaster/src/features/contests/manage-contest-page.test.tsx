@@ -235,9 +235,9 @@ describe('Commissioner tools › Contests › one contest', () => {
     expect(previewRosterPicksMock).not.toHaveBeenCalled();
   });
 
-  it('lists the event\'s tiers as Tier 1, Tier 2… with Tier 1 on top, each with its golfer count', async () => {
+  it('lists the event\'s tiers in the order the API sends them, Tier 1 on top, each with its golfer count', async () => {
     primeMocks({
-      managedContest: buildManagedContest({ sportEvents: [{ sportEventId: 'event-1', effectiveTiers: [buildTier(3, 14), buildTier(1, 8), buildTier(2, 1)], tieredRosterChoices: tieredChoices([8, 1, 14]) }] }),
+      managedContest: buildManagedContest({ sportEvents: [{ sportEventId: 'event-1', effectiveTiers: [buildTier(1, 8), buildTier(2, 1), buildTier(3, 14)], tieredRosterChoices: tieredChoices([8, 1, 14]) }] }),
     });
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');

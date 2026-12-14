@@ -16,7 +16,7 @@ import type { Clock } from '../../core/clock';
 import { z } from 'zod';
 import { BackgroundJobType, type BackgroundJobOutcome, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { ContestRepository } from '@poolmaster/shared/db';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 
@@ -27,7 +27,7 @@ export const RecheckEventRemindersJobPayloadSchema = z.object({
 type RecheckEventRemindersJobPayload = z.infer<typeof RecheckEventRemindersJobPayloadSchema>;
 
 /** The job looking again at the event's contests' reminders, due at once. */
-function recheckEventRemindersJob(jobs: Pick<BackgroundJobQueue, 'request'>, sportEventId: string): BackgroundJobRequest {
+function recheckEventRemindersJob(jobs: JobRequests, sportEventId: string): BackgroundJobRequest {
   return jobs.request(BackgroundJobType.RECHECK_EVENT_REMINDERS, { sportEventId }, {
     dedupeKey: `${BackgroundJobType.RECHECK_EVENT_REMINDERS}:${sportEventId}`,
   });
