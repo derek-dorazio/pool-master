@@ -36,10 +36,9 @@ export function createEventPageHandlers(service: EventPageService, caches: Event
     reply: FastifyReply,
   ): Promise<EventPageListResponse> {
     const { sport, contestType } = request.query;
-    const upcoming = request.query.upcoming ?? false;
     // Only a cache key: nothing ever parses it back.
-    const key = [sport ?? '', String(upcoming), contestType ?? ''].join('/');
-    const pages = await current(caches.lists, key, (views) => views, () => service.listPages(sport, upcoming, contestType), now);
+    const key = [sport ?? '', contestType ?? ''].join('/');
+    const pages = await current(caches.lists, key, (views) => views, () => service.listUpcomingPages(sport, contestType), now);
     keepPublicUntil(reply, eventPagesChangeAt(pages));
     return { eventPages: pages.map(toEventPageDto) };
   }

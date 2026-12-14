@@ -65,7 +65,7 @@ describe('Clutch Card page', () => {
     expect(screen.getByTestId('clutch-card-calendar-super-bowl-state')).toHaveTextContent('Opens soon');
     expect(screen.getByTestId('clutch-card-calendar-championship-weekend-closes')).toHaveTextContent('Picks close');
     expect(screen.getByTestId('clutch-card-start')).toHaveAttribute('href', expect.stringContaining('template-nfl-clutch'));
-    expect(listEventPagesMock).toHaveBeenCalledWith(expect.objectContaining({ query: { upcoming: 'true', contestType: 'CLUTCH_CARD' } }));
+    expect(listEventPagesMock).toHaveBeenCalledWith(expect.objectContaining({ query: { contestType: 'CLUTCH_CARD' } }));
   });
 
   it('tells the story without card types or a calendar when no Clutch Card is coming, and points to How to Play', async () => {

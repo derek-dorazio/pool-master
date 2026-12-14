@@ -43,7 +43,7 @@ export function DeleteContestDialog({
       showToast({ title: displayString('page.contests.deleteToast', { contest: contestName }), tone: 'success' });
       onDeleted?.();
     },
-    invalidates: [QueryKeys.contests.list({ leagueId }), QueryKeys.managedContests.all],
+    invalidates: [QueryKeys.contests.byLeague(leagueId), QueryKeys.managedContests.all],
     onError: (error) => {
       const payload = { action: 'contest.delete.failed', data: { leagueCode, contestId }, err: error };
       if (error instanceof ApiError) {

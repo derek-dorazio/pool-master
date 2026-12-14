@@ -32,7 +32,9 @@ import type {
 import {
   eventPlaysMatches,
   isProviderSyncedEvent,
+  ParticipantStatus,
   SportEventStatus,
+  type Participant,
   tierSetSlotOf,
   type SportEvent,
   type SportEventTierSlot,
@@ -146,6 +148,22 @@ export class SportEventParticipantService implements EventFieldReads {
       );
     }
     return row;
+  }
+
+  /**
+   * Who a root admin can add to an event's field (#3136): its sport league's active participants
+   * not on the field yet, best rank first; for a test event only the league's test participants,
+   * the only ones its field takes (#2096), else the roster. 404 EVENT_NOT_FOUND.
+   */
+  async listFieldCandidates(sportEventId: string): Promise<Participant[]> {
+    const event = await this.requireEvent(sportEventId);
+    const [testEvent, field] = await Promise.all([
+      this.deps.sportEvents.isTestEvent(sportEventId),
+      this.deps.field.findBySportEvent(sportEventId),
+    ]);
+    const onField = new Set(field.map((entry) => entry.participantId));
+    const league = await this.deps.participants.findBySportLeague(event.sportLeagueId, testEvent === true);
+    return league.filter((participant) => participant.status === ParticipantStatus.ACTIVE && !onField.has(participant.id));
   }
 
   /**

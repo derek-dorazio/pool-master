@@ -12,6 +12,7 @@ import type {
   ReplaceSportEventTiersRequest,
   SportEventListQuery,
   SportEventListResponse,
+  SyncableEventListQuery,
   SportEventParticipantListResponse,
   SportEventParticipantResponse,
   SportEventResponse,
@@ -31,6 +32,7 @@ import type {
   RaceResultPreviewResponse,
   RaceResultUploadRequest,
 } from '@poolmaster/shared/dto/race-results.dto';
+import type { ParticipantListResponse } from '@poolmaster/shared/dto/participants.dto';
 import type { GameBoxScoreRequest, GameBoxScoreResponse } from '@poolmaster/shared/dto/game-box-score.dto';
 import type { TestSeriesGameRequest, TestSeriesGameResponse } from '@poolmaster/shared/dto/test-series-game.dto';
 import type {
@@ -50,6 +52,7 @@ import {
   mapGolfRoundScorePreviewToDto,
   mapRaceResultPreviewToDto,
   mapSportEventRoundMatchToDto,
+  mapParticipantToDto,
   mapSportEventParticipantToDto,
   mapSportEventContestsToResponse,
   mapSportEventRoundToDto,
@@ -181,6 +184,14 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       return { events };
     },
 
+    /** A root admin's Run event sync (#3136): one Season's events that can run the chosen sync now. */
+    listSyncableEvents: async (request: FastifyRequest<{ Querystring: SyncableEventListQuery }>): Promise<SportEventListResponse> => {
+      const { sportLeagueSeasonId, kind } = request.query;
+      const asOf = now();
+      const events = (await sportEvents.listSyncableEvents(sportLeagueSeasonId, kind)).map((summary) => mapSportEventToDto(summary, asOf));
+      return { events };
+    },
+
     getEvent: async (request: FastifyRequest<EventParams>): Promise<SportEventResponse> => {
       // As in listEvents: a draft is a 404 to anyone but a root admin, whose read alone counts readiness.
       const summary = isRootAdmin(request)
@@ -262,6 +273,11 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     // Every contest's pick screens poll it: the field read in the last 30 seconds answers (#1163).
     listEventParticipants: async (request: FastifyRequest<EventParams>): Promise<SportEventParticipantListResponse> => {
       return { participants: (await field.listCachedEventParticipants(request.params.eventId)).map(mapSportEventParticipantToDto) };
+    },
+
+    /** Who the Add participants dialog offers (#3136): the API decides, the dialog filters nothing but the admin's search. */
+    listEventFieldCandidates: async (request: FastifyRequest<EventParams>): Promise<ParticipantListResponse> => {
+      return { participants: (await field.listFieldCandidates(request.params.eventId)).map(mapParticipantToDto) };
     },
 
     addEventParticipants: async (

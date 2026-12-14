@@ -1,6 +1,5 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
 import { TeamIconKey } from '@poolmaster/shared/domain';
 import { acceptInvitation } from '@/lib/api';
@@ -28,10 +27,7 @@ import {
   buildLeaguePath,
   rememberRecentLeagueCode,
 } from './league-routing';
-import {
-  fetchInvitationPreview,
-  getInvitationPreviewQueryKey,
-} from './invitation-preview';
+import { useInvitationPreviewQuery } from './use-invitation-preview-query';
 import { getTeamIconOption, TEAM_ICON_OPTIONS } from '@/features/teams/team-icon-catalog';
 import { TeamAvatar } from '@/features/teams/team-avatar';
 import { QueryKeys } from '@/lib/query-keys';
@@ -54,12 +50,7 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
   // after the member and unique in the league (#2638).
   const [teamName, setTeamName] = useState('');
   const [selectedIconKey, setSelectedIconKey] = useState<TeamIconKey>(TeamIconKey.CAPTAIN_SMILE_FIELD);
-  const invitationQuery = useQuery({
-    queryKey: getInvitationPreviewQueryKey(inviteCode),
-    queryFn: () => fetchInvitationPreview(inviteCode),
-    enabled: Boolean(inviteCode),
-    retry: false,
-  });
+  const invitationQuery = useInvitationPreviewQuery(inviteCode);
 
   useEffect(() => {
     if (!invitationQuery.isError) {

@@ -7,12 +7,14 @@ import { QueryKeys } from '@/lib/query-keys';
 const logger = getLogger().child({ feature: 'root-admin-sport-league' });
 
 /**
- * What a sport league write makes stale: the sport's league lists, the list of every sport
- * league the Profiles dialogs read, and each profile's "Used by" count, which a league naming
+ * What a sport league write makes stale: the sport's league lists, every one league's read (the
+ * contest pages and the settings dialog share it), the list of every sport league the Profiles
+ * dialogs read, and each profile's "Used by" count, which a league naming
  * another profile changes (#1849).
  */
 export const SPORT_LEAGUE_WRITE_INVALIDATES = [
   QueryKeys.rootAdmin.manageSport.leagues,
+  QueryKeys.sportLeagues.all,
   QueryKeys.sportLeagues.list(),
   QueryKeys.rootAdmin.platformTierProfiles,
   QueryKeys.rootAdmin.platformPricingProfiles,

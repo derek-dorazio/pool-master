@@ -67,7 +67,7 @@ export function ChangeContestEventDialog({
       showToast({ title: displayString('page.contests.changeEventDone'), tone: 'success' });
     },
     invalidates: [
-      QueryKeys.contests.list({ leagueId }),
+      QueryKeys.contests.byLeague(leagueId),
       QueryKeys.contests.detail(contestId),
       QueryKeys.managedContests.all,
     ],

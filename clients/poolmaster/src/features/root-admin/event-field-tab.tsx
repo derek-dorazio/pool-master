@@ -46,7 +46,6 @@ export function EventFieldTab() {
   const tiersQuery = useSportEventSlotTiersQuery(event.id, seasonSlotId);
   const playersQuery = useSportEventPlayerFieldQuery(event.id, playerSet?.seasonSlotId ?? '');
   const entries = useMemo(() => fieldQuery.data ?? [], [fieldQuery.data]);
-  const existingParticipantIds = useMemo(() => new Set(entries.map((entry) => entry.participantId)), [entries]);
   const open = tierSet !== undefined && !tierSet.tiersLocked;
   const tiers = tierSet === undefined ? [] : tiersQuery.data;
   const failedQuery = [fieldQuery, playersQuery, ...(tierSet === undefined ? [] : [tiersQuery])].find((query) => query.isError);
@@ -149,11 +148,8 @@ export function EventFieldTab() {
       {addOpen ? (
         <EventFieldAddParticipantsModal
           eventId={event.id}
-          existingParticipantIds={existingParticipantIds}
           onClose={() => setAddOpen(false)}
           sport={event.sport}
-          sportLeagueId={event.sportLeagueId}
-          testEvent={event.isTestData}
         />
       ) : null}
     </div>

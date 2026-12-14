@@ -188,6 +188,12 @@ export const SportEventListQuerySchema = z.object({
 }).describe('Which events to list: exactly one of a Season, a sport league, or a sport; 400 SPORT_EVENT_FILTER_REQUIRED otherwise.');
 export type SportEventListQuery = z.infer<typeof SportEventListQuerySchema>;
 
+const SyncableEventListQuerySchema = z.object({
+  sportLeagueSeasonId: z.uuid().describe('The Season whose events are listed (SportLeagueSeasonDto).'),
+  kind: EventSyncKindSchema.describe('The sync the events can run now.'),
+}).describe('Which Season\'s events to list, and the sync they can run now (the Run event sync page).');
+export type SyncableEventListQuery = z.infer<typeof SyncableEventListQuerySchema>;
+
 export const SportEventListResponseSchema = z.object({
   events: z.array(SportEventDtoSchema).describe('Matching events, earliest start first.'),
 }).describe('Sport events matching the filters.');
@@ -459,6 +465,7 @@ registerSchema('SportEventProviderMappingDto', SportEventProviderMappingDtoSchem
 registerSchema('SportEventTierSetDto', SportEventTierSetDtoSchema);
 registerSchema('SportEventDto', SportEventDtoSchema);
 registerSchema('SportEventListQuery', SportEventListQuerySchema);
+registerSchema('SyncableEventListQuery', SyncableEventListQuerySchema);
 registerSchema('SportEventListResponse', SportEventListResponseSchema);
 registerSchema('SportEventResponse', SportEventResponseSchema);
 registerSchema('CreateSportEventRequest', CreateSportEventRequestSchema);

@@ -63,18 +63,17 @@ export function useSportLeagueNoun(sport: Sport, sportLeagueId: string | undefin
  * belongs to one league, so this is the league's whole roster, read once and never paged; screens
  * filter it by status and name in the browser.
  */
-export function useLeagueRosterQuery(sportLeagueId: string, options: { enabled?: boolean; testData?: boolean } = {}) {
-  const testData = options.testData ?? false;
+export function useLeagueRosterQuery(sportLeagueId: string) {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.leagueRoster(sportLeagueId, testData),
+    queryKey: QueryKeys.rootAdmin.manageSport.leagueRoster(sportLeagueId),
     queryFn: async (): Promise<ParticipantDto[]> => {
-      const response = await listSportLeagueParticipants({ path: { sportLeagueId }, query: { testData } });
+      const response = await listSportLeagueParticipants({ path: { sportLeagueId } });
       if (!response.data?.participants) {
         throwApiError(response.error, 'The roster response is missing data.');
       }
       return response.data.participants;
     },
-    enabled: sportLeagueId !== '' && (options.enabled ?? true),
+    enabled: sportLeagueId !== '',
     retry: false,
   });
 }

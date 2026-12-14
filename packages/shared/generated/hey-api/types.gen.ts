@@ -403,7 +403,7 @@ export type RegisterRequest = {
  */
 export type LoginRequest = {
     /**
-     * Username or email used to sign in to an existing account.
+     * Username or email used to sign in to an existing account: as long as the longest email or username an account can have.
      */
     identifier: string;
     /**
@@ -417,7 +417,7 @@ export type LoginRequest = {
  */
 export type PasswordResetRequest = {
     /**
-     * Email or username of the account to reset, matched the same way as sign in.
+     * Email or username of the account to reset, matched the same way as sign in, with the same length limit.
      */
     identifier: string;
 };
@@ -7746,16 +7746,6 @@ export type SportLeagueListQuery = {
 };
 
 /**
- * Which of a sport league's participants to list.
- */
-export type SportLeagueParticipantListQuery = {
-    /**
-     * True lists only the league's test participants, the ones a test event's field takes; false or omitted lists its roster, which holds no test participant.
-     */
-    testData?: boolean;
-};
-
-/**
  * Sport leagues matching the filters.
  */
 export type SportLeagueListResponse = {
@@ -12642,6 +12632,20 @@ export type SportEventListQuery = {
      * One Season's events (SportLeagueSeasonDto).
      */
     sportLeagueSeasonId?: string;
+};
+
+/**
+ * Which Season's events to list, and the sync they can run now (the Run event sync page).
+ */
+export type SyncableEventListQuery = {
+    /**
+     * The Season whose events are listed (SportLeagueSeasonDto).
+     */
+    sportLeagueSeasonId: string;
+    /**
+     * The sync the events can run now.
+     */
+    kind: 'FIELD' | 'SCORES';
 };
 
 /**
@@ -36950,21 +36954,17 @@ export type EventPageListQuery = {
      */
     sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
     /**
-     * true: only the pages with a slot coming, the one their primary offer shows (with `contestType`, their soonest offer of that type), soonest first (#1202). Omitted or false: every active page, by sport then display order.
-     */
-    upcoming?: boolean;
-    /**
      * Only offers of this contest type, and only the pages left with one (#2507): the Clutch Card page's calendar asks for CLUTCH_CARD. Omitted: every offer.
      */
     contestType?: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
 };
 
 /**
- * The active event pages.
+ * The active event pages with a slot coming.
  */
 export type EventPageListResponse = {
     /**
-     * The active pages, by sport then display order, or soonest first when only the upcoming ones are asked for. A page between seasons has no offers.
+     * The active pages with a slot coming, the one their primary offer shows (with `contestType`, their soonest offer of that type), soonest first (#1202). A page between seasons has no offers, so it is not listed.
      */
     eventPages: Array<{
         id: string;
@@ -46131,6 +46131,52 @@ export type CreateEventResponses = {
 
 export type CreateEventResponse = CreateEventResponses[keyof CreateEventResponses];
 
+export type ListSyncableEventsData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * The Season whose events are listed (SportLeagueSeasonDto).
+         */
+        sportLeagueSeasonId: string;
+        /**
+         * The sync the events can run now.
+         */
+        kind: 'FIELD' | 'SCORES';
+    };
+    url: '/api/v1/events/syncable';
+};
+
+export type ListSyncableEventsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListSyncableEventsError = ListSyncableEventsErrors[keyof ListSyncableEventsErrors];
+
+export type ListSyncableEventsResponses = {
+    /**
+     * Sport events matching the filters.
+     */
+    200: SportEventListResponse;
+};
+
+export type ListSyncableEventsResponse = ListSyncableEventsResponses[keyof ListSyncableEventsResponses];
+
 export type DeleteEventData = {
     body?: never;
     path: {
@@ -46611,6 +46657,45 @@ export type AddEventParticipantsResponses = {
 };
 
 export type AddEventParticipantsResponse = AddEventParticipantsResponses[keyof AddEventParticipantsResponses];
+
+export type ListEventFieldCandidatesData = {
+    body?: never;
+    path: {
+        eventId: string;
+    };
+    query?: never;
+    url: '/api/v1/events/{eventId}/field-candidates';
+};
+
+export type ListEventFieldCandidatesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListEventFieldCandidatesError = ListEventFieldCandidatesErrors[keyof ListEventFieldCandidatesErrors];
+
+export type ListEventFieldCandidatesResponses = {
+    /**
+     * Participant-list response.
+     */
+    200: ParticipantListResponse;
+};
+
+export type ListEventFieldCandidatesResponse = ListEventFieldCandidatesResponses[keyof ListEventFieldCandidatesResponses];
 
 export type RefreshEventParticipantsData = {
     body?: never;
@@ -49260,12 +49345,7 @@ export type ListSportLeagueParticipantsData = {
     path: {
         sportLeagueId: string;
     };
-    query?: {
-        /**
-         * True lists only the league's test participants, the ones a test event's field takes; false or omitted lists its roster, which holds no test participant.
-         */
-        testData?: boolean;
-    };
+    query?: never;
     url: '/api/v1/sport-leagues/{sportLeagueId}/participants';
 };
 
@@ -49290,6 +49370,45 @@ export type ListSportLeagueParticipantsResponses = {
 };
 
 export type ListSportLeagueParticipantsResponse = ListSportLeagueParticipantsResponses[keyof ListSportLeagueParticipantsResponses];
+
+export type ListSportLeagueTestParticipantsData = {
+    body?: never;
+    path: {
+        sportLeagueId: string;
+    };
+    query?: never;
+    url: '/api/v1/sport-leagues/{sportLeagueId}/test-participants';
+};
+
+export type ListSportLeagueTestParticipantsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListSportLeagueTestParticipantsError = ListSportLeagueTestParticipantsErrors[keyof ListSportLeagueTestParticipantsErrors];
+
+export type ListSportLeagueTestParticipantsResponses = {
+    /**
+     * Participant-list response.
+     */
+    200: ParticipantListResponse;
+};
+
+export type ListSportLeagueTestParticipantsResponse = ListSportLeagueTestParticipantsResponses[keyof ListSportLeagueTestParticipantsResponses];
 
 export type UpdateSportLeagueParticipantRankingsData = {
     body: SportLeagueParticipantRankingsRequest;
@@ -49746,10 +49865,6 @@ export type ListEventPagesData = {
          */
         sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
         /**
-         * true: only the pages with a slot coming, the one their primary offer shows (with `contestType`, their soonest offer of that type), soonest first (#1202). Omitted or false: every active page, by sport then display order.
-         */
-        upcoming?: boolean;
-        /**
          * Only offers of this contest type, and only the pages left with one (#2507): the Clutch Card page's calendar asks for CLUTCH_CARD. Omitted: every offer.
          */
         contestType?: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
@@ -49759,7 +49874,7 @@ export type ListEventPagesData = {
 
 export type ListEventPagesResponses = {
     /**
-     * The active event pages.
+     * The active event pages with a slot coming.
      */
     200: EventPageListResponse;
 };

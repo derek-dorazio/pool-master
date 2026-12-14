@@ -1,7 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
-import { listLeagueInvitations, type LeagueMembershipDto, type ListLeagueInvitationsResponse } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
+import type { LeagueMembershipDto } from '@/lib/api';
 import { QueryKeys } from '@/lib/query-keys';
+import { useLeagueInvitationsQuery } from './use-league-invitations-query';
 import { InvitesPageInvitePeopleSection } from './invites-page-invite-people-section';
 import { InvitesPageWaitingInvitesSection } from './invites-page-waiting-invites-section';
 
@@ -25,19 +24,7 @@ type LeagueInvitationsProps = {
 
 export function LeagueInvitations({ isInactiveLeague, leagueId, membersByUserId }: LeagueInvitationsProps) {
   const invitationsKey = QueryKeys.leagueInvitations.byLeague(leagueId);
-
-  const invitationsQuery = useQuery({
-    queryKey: invitationsKey,
-    queryFn: async (): Promise<ListLeagueInvitationsResponse> => {
-      const response = await listLeagueInvitations({ path: { id: leagueId } });
-      if (!response.data?.invitations) {
-        throwApiError(response.error, 'League invitation list response is missing data.');
-      }
-      return response.data;
-    },
-    enabled: Boolean(leagueId),
-    retry: false,
-  });
+  const invitationsQuery = useLeagueInvitationsQuery(leagueId);
 
   // The invitations arrive newest first, and the API names the join link to share (#3140).
   const invitations = invitationsQuery.data?.invitations;

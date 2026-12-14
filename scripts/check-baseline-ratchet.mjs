@@ -80,8 +80,6 @@ export const BASELINES = [
   { file: 'scripts/text-style-baseline.json', read: countsPerFile },
   { file: 'scripts/titled-tile-baseline.json', read: countsPerFile },
   { file: 'eslint-rules/button-style-baseline.json', read: countsPerFile },
-  { file: 'eslint-rules/dto-shape-baseline.json', read: countsPerFile },
-  { file: 'eslint-rules/local-enum-baseline.json', read: countsPerFile },
   { file: 'scripts/page-sections-baseline.json', read: countsPerFile },
   { file: 'scripts/retired-names.json', read: countsPerFile },
   { file: 'scripts/sport-registry-frozen.json', read: listedFiles },

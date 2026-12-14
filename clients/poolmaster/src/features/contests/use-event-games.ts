@@ -4,6 +4,7 @@ import { getEventBracket, listEventParticipants, type SportEventRoundMatchDto, t
 import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { CONTEST_POLL_INTERVAL_MS, shouldPollContestEntries } from './contest-status';
+import { teamNamesOf } from './pick-em-board';
 
 /** One event's games (its bracket's matches), the shared read; an empty `eventId` reads nothing. */
 export function eventGamesQueryOptions(eventId: string) {
@@ -51,4 +52,14 @@ export function useLeaderboardEventGames(eventId: string, status: ContestStatus 
     enabled: enabled && eventId !== '',
     refetchInterval: shouldPollContestEntries(status) ? CONTEST_POLL_INTERVAL_MS : false,
   });
+}
+
+/** One event's games, the shared read (#3136). */
+export function useEventGamesQuery(eventId: string) {
+  return useQuery(eventGamesQueryOptions(eventId));
+}
+
+/** One event's field as each team's name by its field row: the shared field read, narrowed. */
+export function useEventTeamNamesQuery(eventId: string) {
+  return useQuery({ ...eventFieldQueryOptions(eventId), select: teamNamesOf });
 }

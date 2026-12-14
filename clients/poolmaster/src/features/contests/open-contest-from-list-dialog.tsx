@@ -1,11 +1,10 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import { useQuery } from '@tanstack/react-query';
 import type { ContestDto } from '@/lib/api';
 import { CheckList, ErrorState, LoadingState, refetchFailed } from '@/features/shared/ui';
 import { eventOfFirstSlot } from './contest-events';
 import { getContestReadinessChecks } from './contest-readiness';
 import { OpenContestDialog } from './open-contest-action';
-import { sportEventQueryOptions } from './use-contest-schedule';
+import { useContestEventQuery } from './use-contest-schedule';
 import { useManagedContestQuery } from './use-managed-contest-query';
 
 /**
@@ -24,7 +23,7 @@ export function OpenContestFromListDialog({
   onOpenChange: (open: boolean) => void;
   open: boolean;
 }) {
-  const eventQuery = useQuery(sportEventQueryOptions(open ? eventOfFirstSlot(contest)?.sportEventId ?? '' : ''));
+  const eventQuery = useContestEventQuery(open ? eventOfFirstSlot(contest)?.sportEventId ?? '' : '');
   const managedQuery = useManagedContestQuery(open ? contest.leagueId : undefined, contest.id);
 
   const isLoading = eventQuery.isLoading || managedQuery.isLoading;
