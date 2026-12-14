@@ -33,7 +33,7 @@ import {
   samePlace,
   type ProviderDateSpan,
   type ProviderPlace,
-  type StartPrecision,
+  StartPrecision,
   type StartWithPrecision,
   fedKickoffWriteOf,
   sidesSetAt,
@@ -694,13 +694,14 @@ function feedRoundOf(
  * stored match, with neither side set yet, and exactly one teamless game claims the round. A round
  * of several matches takes nothing: the feed does not say which match the time belongs to. A round
  * with no stored match stays empty: a round's size is read from stored matches (a seated bracket,
- * an admin's), never from the feed's games. Each answer is a slate match of two empty sides, found
+ * an admin's), never from the feed's games. A listing with a day and no time leaves a match's timed
+ * kickoff, a root admin's included (#3063): a day only is a kickoff missing its time. Each answer is a slate match of two empty sides, found
  * in `updateMatches` by that empty pair, so the kickoff is written by the one kickoff writer.
  */
 function teamlessKickoffsOf(
   teamless: readonly ProviderScheduledGame[],
   eventRounds: Pick<EventRounds, 'neutralRounds' | 'roundOfPlace' | 'roundOfGame' | 'roundOfWeek' | 'roundOfWindow'>,
-  stored: ReadonlyArray<{ roundNumber: number; matchNumber: number; sides: ReadonlyArray<{ sportEventParticipantId: string | null }> }>,
+  stored: ReadonlyArray<{ roundNumber: number; matchNumber: number; scheduledDatePrecision: StartPrecision | null; sides: ReadonlyArray<{ sportEventParticipantId: string | null }> }>,
 ): SlateMatch[] {
   const claims = new Map<number, ProviderScheduledGame[]>();
   for (const game of teamless) {
@@ -713,6 +714,8 @@ function teamlessKickoffsOf(
     const [game] = games;
     const [only] = round;
     if (games.length !== 1 || round.length !== 1 || only.sides.some((side) => side.sportEventParticipantId !== null)) return [];
+    // A day with no time is a kickoff missing its time (#3063, #3068): it never replaces a timed one.
+    if (game.scheduledAt?.precision !== StartPrecision.DATE_TIME && only.scheduledDatePrecision === StartPrecision.DATE_TIME) return [];
     const isNeutralSite = eventRounds.neutralRounds.has(roundNumber);
     return [{
       matchNumber: only.matchNumber,

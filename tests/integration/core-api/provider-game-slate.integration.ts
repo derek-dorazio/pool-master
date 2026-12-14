@@ -927,7 +927,7 @@ describe('Provider game slate (#1728)', () => {
       expect(semifinals.map((match) => match.scheduledDate)).toEqual([null, null]);
     });
 
-    it('replaces a root admin\'s kickoff on the not-yet-linked final with the one the feed lists before its teams, as for any Game the feed has not linked', async () => {
+    it('keeps a root admin\'s timed kickoff on the not-yet-linked final while the feed lists it before its teams with a day only, and takes the feed\'s timed listing (#3063)', async () => {
       const { event, externalId } = await placedPlayoff();
       const { providerGames } = integrationSportEventServices();
       await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [] });
@@ -938,8 +938,10 @@ describe('Provider game slate (#1728)', () => {
       expect(entered.statusCode).toBe(200);
 
       await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [listed('final', 2, FINAL_KICKOFF, null, false)] });
+      expect(await finalOf(event.id)).toMatchObject({ scheduledDate: new Date('2027-02-14T22:00:00.000Z'), scheduledDatePrecision: 'DATE_TIME' });
 
-      expect(await finalOf(event.id)).toMatchObject({ scheduledDate: FINAL_KICKOFF, scheduledDatePrecision: 'DATE' });
+      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [listed('final', 2, FINAL_KICKOFF)] });
+      expect(await finalOf(event.id)).toMatchObject({ scheduledDate: FINAL_KICKOFF, scheduledDatePrecision: 'DATE_TIME' });
     });
   });
 

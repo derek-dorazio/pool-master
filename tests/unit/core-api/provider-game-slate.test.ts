@@ -648,6 +648,20 @@ describe('ProviderGameSlateService', () => {
         expect([matchIsNeutralSite(final), homeAwayOf(final).homeSportEventParticipantId, homeAwayOf(final).awaySportEventParticipantId]).toEqual([true, null, null]);
       });
 
+      it('leaves a round\'s only match its timed kickoff when the feed lists the game with a day only, and takes the feed\'s timed listing (#3063)', async () => {
+        const { sync, store } = playoffSetup();
+        await sync(WILD_CARD);
+        const dayOnly: ProviderScheduledGame = { ...listed('final', 3), scheduledAt: dateOnly(new Date('2027-02-14T00:00:00.000Z')) };
+
+        await sync([...WILD_CARD, listed('final', 3)]);
+        await sync([...WILD_CARD, dayOnly]);
+        expect(kickoffsOf(store, 3)).toEqual([FINAL_KICKOFF.toISOString()]);
+
+        const later = new Date(FINAL_KICKOFF.getTime() + HOUR);
+        await sync([...WILD_CARD, { ...listed('final', 3), scheduledAt: timed(later) }]);
+        expect(kickoffsOf(store, 3)).toEqual([later.toISOString()]);
+      });
+
       it('gives nothing to a round of several matches: the feed does not say which match the time belongs to', async () => {
         const { sync, store } = playoffSetup();
         await sync(WILD_CARD);
