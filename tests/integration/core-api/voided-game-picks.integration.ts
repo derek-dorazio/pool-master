@@ -22,7 +22,6 @@ import { slotLabel } from '@poolmaster/shared/display-strings';
 import { PrismaContestEntryRepository, PrismaContestRepository, PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
 import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
 import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/head-to-head';
-import { createPredictionService } from '../../../packages/core-api/src/modules/selections/wiring';
 import { reopenVoidedEntryWeeksJobHandler, voidUnplayedGamePicksJobHandler } from '../../../packages/core-api/src/modules/selections/void-game-picks-job';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
@@ -39,8 +38,7 @@ import {
   integrationBackgroundJobs,
   integrationSyncFindings,
   setupIntegrationTests,
-  teardownIntegrationTests,
-} from '../helpers';
+  teardownIntegrationTests, integrationAdapters, integrationPredictionService } from '../helpers';
 import { seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { expectSameStatementCount } from '../query-scaling';
 import { expectSecondRunWritesNothing } from '../run-twice';
@@ -108,8 +106,8 @@ async function enteredContest(contestType: typeof ContestType.PICK_EM | typeof C
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
       rulesConfigurationId: await newRulesConfigurationId(prisma, contestType === ContestType.PICK_EM
-        ? { contestType, mode: PickEmMode.CONFIDENCE }
-        : { contestType }),
+        ? { contestType, mode: PickEmMode.CONFIDENCE, rankedTopN: null }
+        : { contestType, lives: 1, reuseTeamsOnceAllUsed: true }),
     },
   });
   const stored = expectDefined(await new PrismaContestRepository(getAppPrisma()).findById(contest.id));
@@ -152,7 +150,7 @@ function publish(sportEventId: string, games: GameScoreUpdate[]) {
     { sportEventId },
     {
       now: () => new Date(),
-      prisma: getAppPrisma(),
+      prisma: getAppPrisma(), ports: integrationAdapters(),
       providerId: PROVIDER,
       domainEvents,
       scoringFamilyForEvent: () => headToHeadScoringFamily,
@@ -163,7 +161,7 @@ function publish(sportEventId: string, games: GameScoreUpdate[]) {
 
 /** Runs the queued void jobs as the app's runner does, answering any other job the write queued with no change. */
 async function runVoidJobs() {
-  const predictions = createPredictionService(getAppPrisma(), fakeLogger(), { domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }) });
+  const predictions = integrationPredictionService(getAppPrisma(), { logger: fakeLogger(), domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }) });
   const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.VOID_UNPLAYED_GAME_PICKS }, select: { payload: true } });
   const others = await getPrisma().backgroundJob.findMany({ where: { type: { not: BackgroundJobType.VOID_UNPLAYED_GAME_PICKS } }, select: { type: true } });
   const runner = integrationBackgroundJobs().runWith({
@@ -200,7 +198,7 @@ describe('picks on a game the provider postpones or moves are voided (#2016)', (
     const week2 = await providerWeek(WEEK_2);
     const moved = expectDefined(week1.games[0]);
     const { picksOf, viewOf } = await enteredContest(ContestType.SURVIVOR, [week1, week2]);
-    const service = createPredictionService(getAppPrisma(), fakeLogger(), { domainEvents: testDomainEvents() });
+    const service = integrationPredictionService(getAppPrisma(), { logger: fakeLogger(), domainEvents: testDomainEvents() });
     const pickedTeam = week1.participantOf(rowSideTeam(moved, HOME_SIDE));
     expect((await service.getGamePicks(viewOf(week2))).survivor?.usedTeams?.map((used) => used.participantId)).toEqual([pickedTeam]);
 
@@ -246,7 +244,6 @@ describe('the slot a moved game went to, read for voided picks (#2016)', () => {
 async function survivorPools(count: number, weeks: readonly Week[]) {
   const pools = [];
   for (let index = 0; index < count; index += 1) {
-    // poolmaster-allow-query-in-loop: fixture pools, each its own league
     pools.push(await enteredContest(ContestType.SURVIVOR, weeks));
   }
   return pools;
@@ -260,7 +257,7 @@ async function postpone(week: Awaited<ReturnType<typeof providerWeek>>, game: Ga
   }]);
 }
 
-const predictionsOnApp = () => createPredictionService(getAppPrisma(), fakeLogger(), { domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }) });
+const predictionsOnApp = () => integrationPredictionService(getAppPrisma(), { logger: fakeLogger(), domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }) });
 
 const reopenJobPayloads = async () => (await getPrisma().backgroundJob.findMany({
   where: { type: BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS }, select: { payload: true }, orderBy: { createdAt: 'asc' },

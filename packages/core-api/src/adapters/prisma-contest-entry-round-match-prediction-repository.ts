@@ -12,13 +12,13 @@ import type {
 } from '@poolmaster/shared/db';
 import {
   type BackgroundJobRequest,
-  ContestEntryStatus,
   compareMatchPlaces,
   type ContestType,
   type ContestEntryRoundMatchPrediction,
   type MatchPlace,
 } from '@poolmaster/shared/domain';
 import { toEntrySlotStatus } from './prisma-contest-entry-repository';
+import { moveEntrySlotStatusOf, writeEntrySlotTiebreaker } from './contest-entry-slot-status';
 
 type PredictionRow = Awaited<ReturnType<PrismaClient['contestEntryRoundMatchPrediction']['findMany']>>[number];
 
@@ -225,19 +225,17 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
           include: WITH_MATCH_PLACE,
         })
         : [];
-      const statusChange = slotStatus === null
-        ? {}
-        : { status: slotStatus, submittedAt: slotStatus === ContestEntryStatus.SUBMITTED ? at : null };
       // The tiebreaker rides on the entry's row for the slot (#717, #2016).
-      const tiebreakerChange = tiebreakerValue === undefined ? {} : { tiebreakerValue };
-      const slot = slotStatus !== null || tiebreakerValue !== undefined
-        ? toEntrySlotStatus(await tx.contestEntrySlot.upsert({
-          where: { contestEntryId_contestSeasonSlotId: { contestEntryId, contestSeasonSlotId } },
-          create: { contestEntryId, contestId: locked.contestId, contestSeasonSlotId, ...statusChange, ...tiebreakerChange },
-          update: { ...statusChange, ...tiebreakerChange },
-          select: WEEK_SLOT,
-        }))
-        : before.slot;
+      let slot = tiebreakerValue === undefined
+        ? before.slot
+        : toEntrySlotStatus(await writeEntrySlotTiebreaker(tx, { contestEntryId, contestId: locked.contestId, contestSeasonSlotId }, tiebreakerValue, WEEK_SLOT));
+      if (slotStatus !== null) {
+        // The status moves through its one writer (#3160). `decide` chose the move from the status
+        // read under the entry's lock, so a move that changes nothing is a fault in `decide`.
+        const moved = await moveEntrySlotStatusOf(tx, { contestEntryId, contestId: locked.contestId, contestSeasonSlotId }, slotStatus, at);
+        if (moved === null) throw new Error(`Entry ${contestEntryId} is not in a status its move to ${slotStatus.to} starts from.`);
+        slot = { ...slot, contestSeasonSlotId, status: moved.status, submittedAt: moved.submittedAt ?? undefined };
+      }
       await insertBackgroundJobs(tx, jobs);
       return {
         written: change,

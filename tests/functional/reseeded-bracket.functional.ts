@@ -12,7 +12,7 @@ import {
   releaseEvent,
   setEventRoundMatchups,
 } from '@poolmaster/shared/generated/hey-api';
-import { isAtPlace, type MatchPlace, MatchSide, MatchStatus, ParticipantStandingStatus, Sport } from '@poolmaster/shared/domain';
+import { isAtPlace, type MatchPlace, MatchStatus, ParticipantStandingStatus, Sport } from '@poolmaster/shared/domain';
 import { SportEventBracketResponseSchema, SportEventRoundMatchupsResponseSchema } from '@poolmaster/shared/dto';
 import { buildRegisteredUser, promoteToRootAdmin, createTestEvent, setEventSlotsStatus } from './builders';
 import {
@@ -30,6 +30,7 @@ import type { SportEventRoundMatchDto } from '@poolmaster/shared/dto/bracket.dto
 import { bracketMatch, dtoSideTeam, matchup, matchupTeams, resultBody } from '../support/match-requests';
 import { setFieldRows } from './field-rows';
 import { tierSetSlotPath } from './tier-set-slot';
+import { MatchSide } from '../support/match-sides';
 
 // A reseeded bracket end to end over HTTP (#722), shaped like one NFL conference: seven seeds, the
 // 1 seed on a bye, Wild Card games that link nowhere, a Divisional round the admin places by seed,
@@ -114,8 +115,8 @@ describe('SDK Functional: Reseeded bracket', () => {
       path: { eventId },
       body: { rows: SEEDS.map((seed) => ({ playerName: `Seed ${seed} ${RUN}`, seedNumber: seed })) },
     });
-    expect((await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 2 } })).response?.status).toBe(200);
-    expect((await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 2 } })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
 
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
     const seedRow = (seed: number) => expectDefined(field.find((row) => row.participant.name === `Seed ${seed} ${RUN}`)).id;
@@ -131,6 +132,7 @@ describe('SDK Functional: Reseeded bracket', () => {
       isNeutralSite: false, scheduledDate: null, advancesTo: null, seedGroupCode: 'AFC',
     });
     const loaded = await loadEventBracket({
+      throwOnError: false,
       client: a,
       path: { eventId },
       body: {
@@ -148,15 +150,15 @@ describe('SDK Functional: Reseeded bracket', () => {
     expect([loaded.error, loaded.data?.matches.map((match) => match.seedGroupCode)]).toEqual([undefined, ['AFC', 'AFC', 'AFC', 'AFC', 'AFC', 'AFC']]);
 
     // A draft is placed through the bracket itself, not by reseeding.
-    expectFunctionalError(await proposeEventRoundMatchups({ client: a, path: { eventId, roundNumber: 2 } }), { status: 409, code: 'SPORT_EVENT_NOT_RELEASED' });
+    expectFunctionalError(await proposeEventRoundMatchups({ throwOnError: false, client: a, path: { eventId, roundNumber: 2 } }), { status: 409, code: 'SPORT_EVENT_NOT_RELEASED' });
     // The Divisional round waits on its teams, and release lets it.
-    const released = await releaseEvent({ client: a, path: { eventId } });
+    const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
     expect([released.error, released.data?.event.status]).toEqual([undefined, 'SCHEDULED']);
-    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
 
     // --- What reseeding refuses -----------------------------------------------------------------
-    expectFunctionalError(await proposeEventRoundMatchups({ client: a, path: { eventId, roundNumber: 2 } }), { status: 409, code: 'BRACKET_ROUND_NOT_FINISHED' });
-    expectFunctionalError(await proposeEventRoundMatchups({ client: a, path: { eventId, roundNumber: 3 } }), { status: 422, code: 'BRACKET_NOT_RESEEDED' });
+    expectFunctionalError(await proposeEventRoundMatchups({ throwOnError: false, client: a, path: { eventId, roundNumber: 2 } }), { status: 409, code: 'BRACKET_ROUND_NOT_FINISHED' });
+    expectFunctionalError(await proposeEventRoundMatchups({ throwOnError: false, client: a, path: { eventId, roundNumber: 3 } }), { status: 422, code: 'BRACKET_NOT_RESEEDED' });
 
     // --- Wild Card weekend: the 7 upsets the 2, the 3 and the 5 win -------------------------------
     await recordEventMatchResult({ client: a, path: { eventId, roundNumber: 1, matchNumber: 1 }, body: resultBody({ winnerSide: MatchSide.AWAY, homeScore: 17, awayScore: 24 }) });
@@ -173,6 +175,7 @@ describe('SDK Functional: Reseeded bracket', () => {
     ]);
     expectFunctionalError(
       await setEventRoundMatchups({
+        throwOnError: false,
         client: a,
         path: { eventId, roundNumber: 2 },
         body: { matches: [
@@ -194,11 +197,11 @@ describe('SDK Functional: Reseeded bracket', () => {
     await recordEventMatchResult({ client: a, path: { eventId, roundNumber: 2, matchNumber: 1 }, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 27, awayScore: 14 }) });
     await recordEventMatchResult({ client: a, path: { eventId, roundNumber: 2, matchNumber: 2 }, body: resultBody({ winnerSide: MatchSide.AWAY, homeScore: 16, awayScore: 19 }) });
     expectFunctionalError(
-      await recordEventMatchResult({ client: a, path: { eventId, roundNumber: 1, matchNumber: 2 }, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 31, awayScore: 10 }) }),
+      await recordEventMatchResult({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber: 2 }, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 31, awayScore: 10 }) }),
       { status: 409, code: 'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED' },
     );
     expectFunctionalError(
-      await setEventRoundMatchups({ client: a, path: { eventId, roundNumber: 2 }, body: { matches: proposal } }),
+      await setEventRoundMatchups({ throwOnError: false, client: a, path: { eventId, roundNumber: 2 }, body: { matches: proposal } }),
       { status: 409, code: 'BRACKET_ROUND_ALREADY_PLAYED' },
     );
 

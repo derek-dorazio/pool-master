@@ -12,6 +12,7 @@ import type {
 import { SquadOperationError } from '../../../packages/core-api/src/modules/squads/errors';
 import { SquadService } from '../../../packages/core-api/src/modules/squads/service';
 import {
+  fakeContestEntryStandingRepo,
   fakeLeagueMembershipRepo,
   fakeSquadMembershipRepo,
   fakeSquadOwnerInvitationRepo,
@@ -19,10 +20,11 @@ import {
   fakeUserRepo,
   passThroughMembershipTransaction,
 } from '../../support/repo-fakes';
-import { asPrismaClient } from '../../support/prisma-double';
 import { mockFn } from '../../support/mock-fn';
 import { LeagueRole, type Squad, type SquadMembership, type User } from '../../../packages/shared/domain';
 import { commissionerActor, ownerActor } from '../../support/squad-actors';
+import { takenKeyError } from '../../support/unique-key-taken';
+import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 
 /**
  * #202 step 3.4 — members come off `UserRepository` now, not a raw `prisma.user` select of
@@ -47,8 +49,9 @@ function squadDetails(
   squad: Squad,
   members: Array<{ membership: SquadMembership; user: User }> = [],
   leagueRole: LeagueRole | null = LeagueRole.MEMBER,
+  leagueMembershipStatus: LeagueMembershipStatus | null = leagueRole === null ? null : LeagueMembershipStatus.ACTIVE,
 ): SquadDetails {
-  return { ...squad, members: members.map((member) => ({ ...member, leagueRole })) };
+  return { ...squad, members: members.map((member) => ({ ...member, leagueRole, leagueMembershipStatus })) };
 }
 
 function createLeagueMembershipRepo(
@@ -85,18 +88,8 @@ describe('SquadService', () => {
     updatedAt: new Date('2026-04-07T00:00:00Z'),
   };
 
-  // What is left on prisma: nothing this suite drives. The service still holds it for the
-  // squad-delete transaction, which the delete tests exercise through their own mock.
-  const prismaDouble = {
-    user: {
-      findUnique: jest.fn(),
-      findMany: jest.fn(),
-    },
-  };
-  const prisma = asPrismaClient(prismaDouble);
-
-  const userRepo = fakeUserRepo({ findById: jest.fn() });
-  const userFindById = userRepo.findById as jest.Mock;
+  const userFindById = jest.fn();
+  const userRepo = fakeUserRepo({ findById: userFindById });
 
   beforeEach(() => {
     jest.resetAllMocks();
@@ -160,7 +153,7 @@ describe('SquadService', () => {
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,
       users: userRepo,
-      prisma,
+      standings: fakeContestEntryStandingRepo(),
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
     }));
 
@@ -188,7 +181,7 @@ describe('SquadService', () => {
       create: jest.fn().mockRejectedValue(new Error('owner insert hit the one-team-per-member key')),
     });
     const service = new SquadService({ now: () => new Date(),
-      squads: createSquadRepo({ create: outsideTransaction, findByLeagueAndName: jest.fn().mockResolvedValue(null) }),
+      squads: createSquadRepo({ create: outsideTransaction }),
       squadMemberships: createSquadMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(null),
         create: outsideTransaction,
@@ -197,7 +190,7 @@ describe('SquadService', () => {
         findByLeagueAndUser: jest.fn().mockResolvedValue(baseMembership),
       }),
       users: userRepo,
-      prisma,
+      standings: fakeContestEntryStandingRepo(),
       membershipTransaction: {
         run: async (work) => {
           staged.length = 0;
@@ -240,7 +233,7 @@ describe('SquadService', () => {
         findByLeagueAndUser: jest.fn().mockResolvedValue(baseMembership),
       }),
       users: userRepo,
-      prisma,
+      standings: fakeContestEntryStandingRepo(),
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
     }));
 
@@ -284,7 +277,7 @@ describe('SquadService', () => {
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,
       users: userRepo,
-      prisma,
+      standings: fakeContestEntryStandingRepo(),
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
     }));
 
@@ -335,7 +328,7 @@ describe('SquadService', () => {
           findByLeagueAndUser: jest.fn().mockResolvedValue(baseMembership),
         }),
         users: userRepo,
-        prisma,
+        standings: fakeContestEntryStandingRepo(),
         squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
       }));
     }
@@ -380,6 +373,26 @@ describe('SquadService', () => {
         [['user-1', LeagueRole.COMMISSIONER]],
         [['user-2', LeagueRole.MEMBER]],
         [['user-3', null]],
+      ]);
+    });
+
+    it('says which role change each owner\'s league seat takes: promote an active member, demote an active commissioner, neither for a seat that left or is missing (#3134)', async () => {
+      const squadRepo = createSquadRepo({
+        findDetailsByLeague: jest.fn().mockResolvedValue([
+          squadDetails(squadRow('squad-1'), [owner('squad-1', 'user-1')], LeagueRole.COMMISSIONER),
+          squadDetails(squadRow('squad-2'), [owner('squad-2', 'user-2')], LeagueRole.MEMBER),
+          squadDetails(squadRow('squad-3'), [owner('squad-3', 'user-3')], LeagueRole.MEMBER, LeagueMembershipStatus.INACTIVE),
+          squadDetails(squadRow('squad-4'), [owner('squad-4', 'user-4')], null),
+        ]),
+      });
+
+      const result = await buildService(squadRepo, createSquadMembershipRepo()).listSquads('league-1', 'user-1');
+
+      expect(result.map((squad) => squad.members.map((member) => [member.userId, member.canPromote, member.canDemote]))).toEqual([
+        [['user-1', false, true]],
+        [['user-2', true, false]],
+        [['user-3', false, false]],
+        [['user-4', false, false]],
       ]);
     });
 
@@ -473,7 +486,7 @@ describe('SquadService', () => {
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,
       users: userRepo,
-      prisma,
+      standings: fakeContestEntryStandingRepo(),
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
     }));
 
@@ -570,7 +583,7 @@ describe('SquadService', () => {
           squadMemberships: squadMembershipRepo,
           leagueMemberships: leagueMembershipRepo,
           users: userRepo,
-          prisma,
+          standings: fakeContestEntryStandingRepo(),
           squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
         })),
       };
@@ -593,7 +606,7 @@ describe('SquadService', () => {
       // The whole point of routing through the shared unit after #218 stripped its account
       // cascade: a commissioner removing someone from a team cannot stop them signing in, so the
       // re-invite flow the repo owner described actually works.
-      expect(prismaDouble.user.findUnique).not.toHaveBeenCalled();
+      expect(userRepo.moveStatus).not.toHaveBeenCalled();
     });
 
     it('refuses to remove a co-owner who is the league\'s last active commissioner', async () => {
@@ -666,7 +679,7 @@ describe('SquadService', () => {
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,
       users: userRepo,
-      prisma,
+      standings: fakeContestEntryStandingRepo(),
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
     }));
 
@@ -693,9 +706,9 @@ describe('SquadService', () => {
       };
     }
 
-    it('rejects a user-chosen name another squad in the league already holds', async () => {
+    it('rejects a user-chosen name another squad in the league already holds with SQUAD_NAME_TAKEN, from the repository\'s taken name key', async () => {
       const squadRepo = createSquadRepo({
-        findByLeagueAndName: jest.fn().mockResolvedValue(buildSquadRow({ id: 'squad-other' })),
+        create: jest.fn().mockRejectedValue(await takenKeyError(UniqueKey.SQUAD_NAME)),
       });
       const squadMembershipRepo = createSquadMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(null),
@@ -710,25 +723,24 @@ describe('SquadService', () => {
         squadMemberships: squadMembershipRepo,
         leagueMemberships: leagueMembershipRepo,
         users: userRepo,
-        prisma,
+        standings: fakeContestEntryStandingRepo(),
         squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
       }));
 
       await expect(
         service.createSquad('league-1', 'user-1', { name: 'Existing Team' }),
       ).rejects.toMatchObject({ code: 'SQUAD_NAME_TAKEN' });
-      expect(squadRepo.create).not.toHaveBeenCalled();
+      expect(squadRepo.create).toHaveBeenCalledTimes(1);
     });
 
-    it('disambiguates a colliding DEFAULT name rather than blocking the create', async () => {
+    it('creates the team under the next default name when the league\'s name key refuses the first, rather than blocking the create', async () => {
       // Two members of one league who share a name would otherwise both want
       // "Derek Dorazio". The second must still get a squad.
-      const findByLeagueAndName = jest.fn()
-        .mockResolvedValueOnce(buildSquadRow({ id: 'squad-other', name: "Derek Dorazio" }))
-        .mockResolvedValueOnce(null);
+      const create = jest.fn<ReturnType<SquadRepository['create']>, Parameters<SquadRepository['create']>>()
+        .mockRejectedValueOnce(await takenKeyError(UniqueKey.SQUAD_NAME))
+        .mockResolvedValueOnce(buildSquadRow({ name: "Derek Dorazio 2" }));
       const squadRepo = createSquadRepo({
-        findByLeagueAndName,
-        create: jest.fn().mockResolvedValue(buildSquadRow({ name: "Derek Dorazio 2" })),
+        create,
         findDetailsById: jest.fn().mockResolvedValue(squadDetails(buildSquadRow({ name: "Derek Dorazio 2" }))),
       });
       const squadMembershipRepo = createSquadMembershipRepo({
@@ -755,23 +767,19 @@ describe('SquadService', () => {
         squadMemberships: squadMembershipRepo,
         leagueMemberships: leagueMembershipRepo,
         users: userRepo,
-        prisma,
+        standings: fakeContestEntryStandingRepo(),
         squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
       }));
 
       await service.createSquad('league-1', 'user-1', {});
 
-      expect(findByLeagueAndName).toHaveBeenNthCalledWith(1, 'league-1', "Derek Dorazio");
-      expect(findByLeagueAndName).toHaveBeenNthCalledWith(2, 'league-1', "Derek Dorazio 2");
-      expect(squadRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ name: "Derek Dorazio 2" }),
-      );
+      expect(create.mock.calls.map(([row]) => row.name)).toEqual(["Derek Dorazio", "Derek Dorazio 2"]);
     });
 
-    it('rejects renaming a squad onto a name another squad holds', async () => {
+    it('rejects renaming a squad onto a name another squad holds with SQUAD_NAME_TAKEN, from the repository\'s taken name key', async () => {
       const squadRepo = createSquadRepo({
         findById: jest.fn().mockResolvedValue(buildSquadRow({ name: 'Original Team' })),
-        findByLeagueAndName: jest.fn().mockResolvedValue(buildSquadRow({ id: 'squad-other' })),
+        editDetails: jest.fn().mockRejectedValue(await takenKeyError(UniqueKey.SQUAD_NAME)),
       });
       const squadMembershipRepo = createSquadMembershipRepo({
         findBySquad: jest.fn().mockResolvedValue([]),
@@ -785,22 +793,19 @@ describe('SquadService', () => {
         squadMemberships: squadMembershipRepo,
         leagueMemberships: leagueMembershipRepo,
         users: userRepo,
-        prisma,
+        standings: fakeContestEntryStandingRepo(),
         squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
       }));
 
       await expect(
         service.updateSquad('league-1', 'squad-1', ownerActor('user-1', 'squad-1'), { name: 'Existing Team' }),
       ).rejects.toMatchObject({ code: 'SQUAD_NAME_TAKEN' });
-      expect(squadRepo.editDetails).not.toHaveBeenCalled();
     });
 
     it('allows a squad to keep its own name on update', async () => {
-      // The uniqueness check must exclude the squad being renamed, or a no-op rename
-      // would collide with itself.
+      // The database's key never refuses a row its own name, so a no-op rename goes through.
       const squadRepo = createSquadRepo({
         findById: jest.fn().mockResolvedValue(buildSquadRow()),
-        findByLeagueAndName: jest.fn().mockResolvedValue(buildSquadRow({ id: 'squad-1' })),
         editDetails: jest.fn().mockResolvedValue(buildSquadRow()),
         findDetailsById: jest.fn().mockResolvedValue(squadDetails(buildSquadRow())),
       });
@@ -816,7 +821,7 @@ describe('SquadService', () => {
         squadMemberships: squadMembershipRepo,
         leagueMemberships: leagueMembershipRepo,
         users: userRepo,
-        prisma,
+        standings: fakeContestEntryStandingRepo(),
         squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
       }));
 
@@ -939,7 +944,7 @@ describe('SquadService', () => {
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,
       users: userRepo,
-      prisma,
+      standings: fakeContestEntryStandingRepo(),
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
     }));
 
@@ -951,8 +956,6 @@ describe('SquadService', () => {
     expect(leagueMembershipRepo.inactivate).toHaveBeenCalledWith(baseMembership.id);
     expect(squadRepo.create).not.toHaveBeenCalled();
     // No account writes: two owners lose their league membership and both keep a usable login.
-    // The old cascade read the user row to decide whether to deactivate it; nothing reads it now,
-    // and this suite's prisma fixture has no `$transaction` at all, so the absence is structural.
-    expect(prismaDouble.user.findUnique).not.toHaveBeenCalled();
+    expect(userRepo.moveStatus).not.toHaveBeenCalled();
   });
 });

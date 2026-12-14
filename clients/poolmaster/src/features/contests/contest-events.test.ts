@@ -7,44 +7,14 @@ import {
   eventOfFirstSlot,
   eventOfLastSlot,
   eventOfSlot,
-  hasContestEventStarted,
 } from './contest-events';
 import { buildContestSportEvent } from './test/contest-admin-fixtures';
 import { coverageOfEvents } from './test/covered-slots';
 
-const NOW = new Date('2026-09-15T12:00:00.000Z');
 
 const week1 = buildContestSportEvent({ sportEventId: 'week-1', name: 'Week 1', startDate: '2026-09-06T17:00:00.000Z', status: 'COMPLETED' });
 const week2 = buildContestSportEvent({ sportEventId: 'week-2', name: 'Week 2', startDate: '2026-09-20T17:00:00.000Z' });
 const week3 = buildContestSportEvent({ sportEventId: 'week-3', name: 'Week 3', startDate: '2026-09-27T17:00:00.000Z' });
-
-describe('hasContestEventStarted', () => {
-  it('counts a scheduled event as started once its start time has passed, though its status still says scheduled', () => {
-    expect(hasContestEventStarted({ startDate: '2026-09-15T11:59:00.000Z', status: 'SCHEDULED' }, NOW)).toBe(true);
-  });
-
-  it('counts an event starting at this very moment as started', () => {
-    expect(hasContestEventStarted({ startDate: NOW.toISOString(), status: 'SCHEDULED' }, NOW)).toBe(true);
-  });
-
-  it('counts a scheduled event whose start is still ahead as not started', () => {
-    expect(hasContestEventStarted({ startDate: '2026-09-15T12:01:00.000Z', status: 'SCHEDULED' }, NOW)).toBe(false);
-  });
-
-  it.each(['IN_PROGRESS', 'COMPLETED', 'CANCELLED'] as const)(
-    'counts an event whose status is %s as started even when its start time is still ahead',
-    (status) => {
-      expect(hasContestEventStarted({ startDate: '2099-01-01T00:00:00.000Z', status }, NOW)).toBe(true);
-    },
-  );
-
-  it.each(['DRAFT', 'SCHEDULED'] as const)(
-    'counts a %s event whose start time is still ahead as not started',
-    (status) => {
-      expect(hasContestEventStarted({ startDate: '2099-01-01T00:00:00.000Z', status }, NOW)).toBe(false);
-    },
-  );
-});
 
 describe('the contest\'s current slot and its event', () => {
   it('opens on the event that plays the covered slot the API names current', () => {
@@ -92,8 +62,8 @@ describe('eventOfFirstSlot and eventOfLastSlot', () => {
 describe('entryEventStatus', () => {
   const entry = {
     slots: [
-      { contestSeasonSlotId: 'slot-week-1', status: 'SUBMITTED' as const, submittedAt: '2026-09-05T00:00:00.000Z' },
-      { contestSeasonSlotId: 'slot-week-2', status: 'DRAFT' as const, submittedAt: null },
+      { contestSeasonSlotId: 'slot-week-1', status: 'SUBMITTED' as const },
+      { contestSeasonSlotId: 'slot-week-2', status: 'DRAFT' as const },
     ],
   };
   // Each week's covered slot names the entry slot its picks are kept on (18.A0).
@@ -123,7 +93,7 @@ describe('entrySlotStatus and entryCurrentSlotStatus', () => {
   const { coveredSlots } = coverageOfEvents({ sportEvents: ['week-1', 'week-2'].map((sportEventId) => buildContestSportEvent({ sportEventId })) });
   const [week1, week2] = coveredSlots;
   const entry = {
-    slots: [{ contestSeasonSlotId: week1.entrySlotId, status: 'SUBMITTED' as const, submittedAt: '2026-09-05T00:00:00.000Z' }],
+    slots: [{ contestSeasonSlotId: week1.entrySlotId, status: 'SUBMITTED' as const }],
   };
 
   it('reads the entry\'s status on the slot\'s own entry slot, and DRAFT for a slot it has no row on or no slot', () => {

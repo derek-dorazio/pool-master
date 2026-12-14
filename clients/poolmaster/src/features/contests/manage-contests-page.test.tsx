@@ -168,14 +168,15 @@ describe('ManageContestsPage', () => {
     expect(screen.getByRole('columnheader', { name: 'Event' })).toHaveClass('max-sm:hidden');
   });
 
-  it('lists contests not yet open first, then by their event\'s start, soonest first', async () => {
+  it('lists the contests in the order the API sends them, without re-sorting the rows', async () => {
     primeCommonMocks();
+    // Deliberately not in any order the page could work out, so a re-sort would show.
     listContestsMock.mockResolvedValue(apiSuccess({
       contests: [
-        buildContest({ id: 'open-heritage', status: 'OPEN', ...onEvent(heritage) }),
-        buildContest({ id: 'live-players', status: 'ACTIVE', ...onEvent(players) }),
         buildContest({ id: 'draft-heritage', status: 'DRAFT', ...onEvent(heritage) }),
+        buildContest({ id: 'open-heritage', status: 'OPEN', ...onEvent(heritage) }),
         buildContest({ id: 'draft-masters', status: 'DRAFT', ...onEvent(masters) }),
+        buildContest({ id: 'live-players', status: 'ACTIVE', ...onEvent(players) }),
       ],
     }));
 
@@ -183,10 +184,10 @@ describe('ManageContestsPage', () => {
 
     await screen.findByTestId('manage-contests-row-open-heritage');
     await waitFor(() => expect(rowOrder()).toEqual([
-      'manage-contests-row-draft-masters',
       'manage-contests-row-draft-heritage',
-      'manage-contests-row-live-players',
       'manage-contests-row-open-heritage',
+      'manage-contests-row-draft-masters',
+      'manage-contests-row-live-players',
     ]));
   });
 

@@ -1,9 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { createSportLeagueSeason, getNextSportLeagueSeasonProposal, type NextSportLeagueSeasonProposalResponse } from '@/lib/api';
+import { createSportLeagueSeason, type NextSportLeagueSeasonProposalResponse } from '@/lib/api';
+import { useNextSeasonProposalQuery } from './use-next-season-proposal-query';
 import {
   Button,
   DateTimeField,
@@ -16,7 +16,7 @@ import {
   showToast,
   toDateTimeLocalValue,
 } from '@/features/shared/ui';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -30,19 +30,6 @@ const nextSeasonSchema = z.object({
 });
 
 type NextSeasonValues = z.infer<typeof nextSeasonSchema>;
-
-/** The values the form starts from (#1995): the API's proposal, read once per league. */
-function useNextSeasonProposalQuery(sportLeagueId: string) {
-  return useQuery({
-    queryKey: QueryKeys.sportLeagues.nextSeasonProposal(sportLeagueId),
-    queryFn: async (): Promise<NextSportLeagueSeasonProposalResponse> => {
-      const response = await getNextSportLeagueSeasonProposal({ path: { sportLeagueId } });
-      if (!response.data) throwApiError(response.error, 'The next Season proposal response is missing data.');
-      return response.data;
-    },
-    retry: false,
-  });
-}
 
 function valuesOf(proposal: NextSportLeagueSeasonProposalResponse | undefined, timeZone: string): NextSeasonValues {
   return {
@@ -76,7 +63,7 @@ export function NextSeasonCreateForm({ sportLeagueId, timeZone }: { sportLeagueI
 
   const createMutation = useInvalidatingMutation({
     mutationFn: async (values: NextSeasonValues) => {
-      const response = await createSportLeagueSeason({
+      await createSportLeagueSeason({
         path: { sportLeagueId },
         body: {
           name: values.name,
@@ -86,7 +73,6 @@ export function NextSeasonCreateForm({ sportLeagueId, timeZone }: { sportLeagueI
           providerSeasonId: values.providerSeasonId,
         },
       });
-      if (!response.data?.sportLeagueSeasonId) throwApiError(response.error, 'The Season creation response is missing data.');
       return values.name;
     },
     invalidates: [QueryKeys.sportLeagues.seasons(sportLeagueId), QueryKeys.sportLeagues.detail(sportLeagueId)],

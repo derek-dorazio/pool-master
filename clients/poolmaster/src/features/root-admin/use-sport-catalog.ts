@@ -2,7 +2,6 @@ import { sportLeagueNounOf, type Sport, type SportNoun } from '@poolmaster/share
 import { useQuery } from '@tanstack/react-query';
 import { getParticipant, listSportLeagueParticipants, listSportLeagues, listSports } from '@/lib/api';
 import type { ParticipantDto, SportDto, SportLeagueDto } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 
 /**
@@ -20,9 +19,6 @@ export function useSportsQuery() {
     queryKey: QueryKeys.sports.list,
     queryFn: async (): Promise<SportDto[]> => {
       const response = await listSports();
-      if (!response.data?.sports) {
-        throwApiError(response.error, 'Sport list response is missing data.');
-      }
       return response.data.sports;
     },
     retry: false,
@@ -36,9 +32,6 @@ export function useSportLeaguesOfSportQuery(sport: Sport | undefined) {
     queryKey: QueryKeys.rootAdmin.manageSport.sportLeagues(sport),
     queryFn: async (): Promise<SportLeagueDto[]> => {
       const response = await listSportLeagues({ query: { sport } });
-      if (!response.data?.sportLeagues) {
-        throwApiError(response.error, 'Sport league list response is missing data.');
-      }
       return response.data.sportLeagues;
     },
     enabled: sport !== undefined,
@@ -63,18 +56,14 @@ export function useSportLeagueNoun(sport: Sport, sportLeagueId: string | undefin
  * belongs to one league, so this is the league's whole roster, read once and never paged; screens
  * filter it by status and name in the browser.
  */
-export function useLeagueRosterQuery(sportLeagueId: string, options: { enabled?: boolean; testData?: boolean } = {}) {
-  const testData = options.testData ?? false;
+export function useLeagueRosterQuery(sportLeagueId: string) {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.leagueRoster(sportLeagueId, testData),
+    queryKey: QueryKeys.rootAdmin.manageSport.leagueRoster(sportLeagueId),
     queryFn: async (): Promise<ParticipantDto[]> => {
-      const response = await listSportLeagueParticipants({ path: { sportLeagueId }, query: { testData } });
-      if (!response.data?.participants) {
-        throwApiError(response.error, 'The roster response is missing data.');
-      }
+      const response = await listSportLeagueParticipants({ path: { sportLeagueId } });
       return response.data.participants;
     },
-    enabled: sportLeagueId !== '' && (options.enabled ?? true),
+    enabled: sportLeagueId !== '',
     retry: false,
   });
 }
@@ -85,9 +74,6 @@ export function useParticipantQuery(participantId: string) {
     queryKey: QueryKeys.rootAdmin.manageSport.participant(participantId),
     queryFn: async (): Promise<ParticipantDto> => {
       const response = await getParticipant({ path: { id: participantId } });
-      if (!response.data?.participant) {
-        throwApiError(response.error, 'Participant response is missing data.');
-      }
       return response.data.participant;
     },
     enabled: participantId !== '',

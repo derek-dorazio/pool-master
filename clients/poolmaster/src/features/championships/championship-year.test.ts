@@ -5,7 +5,6 @@ import {
   championshipsTitle,
   describeYearClose,
   championshipsYearTabPaths,
-  championshipYearsOffered,
   isChampionshipYearClosed,
   openChampionshipYears,
   parseChampionshipYearParam,
@@ -18,6 +17,7 @@ const calendar: ChampionshipCalendarResponse = {
     { championshipYear: 2025, isClosed: false, settlesAt: null, closesAfter: [], unfinishedContests: [] },
     { championshipYear: 2024, isClosed: true, settlesAt: null, closesAfter: [], unfinishedContests: [] },
   ],
+  offeredYears: [2026, 2025, 2024],
 };
 
 const US: DisplayPreferences = { timeZone: 'America/New_York', locale: 'en-US', hour12: true };
@@ -42,6 +42,7 @@ const closingCalendar: ChampionshipCalendarResponse = {
     { championshipYear: 2022, isClosed: false, settlesAt: '2023-02-16T03:30:00.000Z', closesAfter: [], unfinishedContests: [] },
     { championshipYear: 2023, isClosed: true, settlesAt: null, closesAfter: [], unfinishedContests: [] },
   ],
+  offeredYears: [2027, 2026, 2025, 2024],
 };
 
 describe('championship year', () => {
@@ -61,11 +62,6 @@ describe('championship year', () => {
   it('says nothing for a closed year, a year with nothing holding it, a year the calendar lacks, or before the calendar loads', () => {
     expect([2023, 2024, 2019].map((year) => describeYearClose(closingCalendar, year, US))).toEqual([null, null, null]);
     expect(describeYearClose(undefined, 2025, US)).toBeNull();
-  });
-
-  it('offers the calendar\'s years and every championship year and cup season once, newest first', () => {
-    expect(championshipYearsOffered([2026, 2024], [2025, 2024], [2026])).toEqual([2026, 2025, 2024]);
-    expect(championshipYearsOffered([], [], [2027])).toEqual([2027]);
   });
 
   it('reads a year as closed only when the calendar closed it, and lists the open years the picker marks Open', () => {

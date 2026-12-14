@@ -11,7 +11,7 @@ const MONDAY = new Date('2025-10-20T23:00:00Z');
 const FRIDAY = new Date('2025-10-24T23:30:00Z');
 
 function game(providerGameId: string, scheduledAt: Date | null): ProviderScheduledGame {
-  return { games: [{ providerGameId, gameNumber: 1 }], homeTeamExternalId: '1', awayTeamExternalId: '2', scheduledAt: scheduledAt === null ? null : timed(scheduledAt) };
+  return { games: [{ providerGameId, gameNumber: 1 }], teams: { homeExternalId: '1', awayExternalId: '2' }, scheduledAt: scheduledAt === null ? null : timed(scheduledAt) };
 }
 
 describe('weekEventDetail', () => {

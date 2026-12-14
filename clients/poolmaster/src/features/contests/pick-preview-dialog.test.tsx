@@ -61,7 +61,6 @@ function rosterPreview(selected: readonly string[] = []): RosterPickPreviewRespo
       tier(1, [['sep-scheffler', 'Scottie Scheffler'], ['sep-mcilroy', 'Rory McIlroy']]),
       tier(2, [['sep-aberg', 'Ludvig Aberg'], ['sep-morikawa', 'Collin Morikawa']]),
     ],
-    availableParticipantIds: ['sep-scheffler', 'sep-mcilroy', 'sep-aberg', 'sep-morikawa'],
     pickCount: selected.length,
     isComplete: selected.length === 2,
     lineupSummary: null,
@@ -155,6 +154,18 @@ describe('Preview contest entry', () => {
     });
   });
 
+  it('says the picks page could not be drawn, with a retry, when the server refuses the preview', async () => {
+    previewRosterPicksMock.mockResolvedValue({ error: { error: { code: 'CONTEST_RULES_INVALID', message: 'Pick at least one golfer per tier.' } }, status: 400 });
+    renderAction();
+
+    openPreview();
+
+    const refusal = await screen.findByTestId('pick-preview-error');
+    expect(refusal).toHaveTextContent('We could not draw the picks page. Please try again.');
+    expect(within(refusal).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.queryByTestId('contest-entry-participant-sep-scheffler')).not.toBeInTheDocument();
+  });
+
   it('closes the preview from its Close button, leaving the setup form as it was', async () => {
     previewRosterPicksMock.mockResolvedValue({ data: rosterPreview() });
     renderAction();
@@ -191,7 +202,7 @@ describe('Preview contest entry', () => {
     previewGamePicksMock.mockImplementation(({ body }: { body: { picks: unknown[] } }) =>
       Promise.resolve({ data: gamesPreview({}, body.picks.length ? bills : null) }));
     renderAction({
-      configuration: { maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'STRAIGHT_UP' },
+      configuration: { maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null },
       scoring: { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'AGAINST_THE_SPREAD' } },
       contestName: 'Week 12 Pick\'em',
       event: nflEvent,
@@ -210,7 +221,7 @@ describe('Preview contest entry', () => {
       path: { id: 'league-1' },
       body: {
         sportEventId: nflEvent.id,
-        rules: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP' },
+        rules: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null },
         picks: [{ sportEventRoundMatchId: 'match-1', sportEventParticipantId: 'sep-bills' }],
         pickBasis: 'AGAINST_THE_SPREAD',
       },
@@ -221,7 +232,7 @@ describe('Preview contest entry', () => {
   it('takes a pick\'em preview\'s tiebreaker as typed, with no Save button and nothing reading "saved"', async () => {
     previewGamePicksMock.mockResolvedValue({ data: gamesPreview() });
     renderAction({
-      configuration: { maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'STRAIGHT_UP' },
+      configuration: { maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null },
       event: nflEvent,
       participant: team,
       contestType: 'PICK_EM',

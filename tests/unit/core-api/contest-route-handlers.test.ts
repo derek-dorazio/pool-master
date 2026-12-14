@@ -5,7 +5,8 @@
  * error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import { ContestType, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, LeaguePlan, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestListResponseSchema, LeaguePlanUsageResponseSchema } from '@poolmaster/shared/dto';
 import { ContestManagementService } from '../../../packages/core-api/src/modules/contest-management/service';
 import {
   createContestHandlers,
@@ -21,8 +22,9 @@ import {
   ContestOperationError,
   ContestService,
 } from '../../../packages/core-api/src/modules/contests/service';
-import { buildBracketLeaderboard, buildContest, buildContestEntryDto, buildContestLeaderboard, buildCoveredSlot, buildPickEmLeaderboard, buildSportEvent, buildSurvivorLeaderboard } from '../../factories';
+import { buildBracketLeaderboard, buildContest, buildLeague, buildContestEntryDto, buildContestLeaderboard, buildCoveredSlot, buildPickEmLeaderboard, buildSportEvent, buildSurvivorLeaderboard } from '../../factories';
 import { expectDefined } from '../../support/expect-defined';
+import { planEntitlementsOver } from '../../support/plan-entitlements';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { refusal } from '../../support/refusal';
 import { stubInstance } from '../../support/stub-instance';
@@ -65,8 +67,8 @@ function contestService(overrides: Partial<ContestService> = {}) {
     getContest: jest.fn((..._args: unknown[]) => Promise.resolve(contest)),
     getContestEntrySummary: jest.fn((..._args: unknown[]) => Promise.resolve({ totals, myEntryIds: ['entry-1'] })),
     findTierSetSeasonSlots: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['event-1', 'season-slot-1']]))),
-    listEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ entries: [entry], picksRevealed: false })),
-    getEntryDetail: jest.fn((..._args: unknown[]) => Promise.resolve({ entry, picksRevealed: true })),
+    listEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ entries: [entry] })),
+    getEntryDetail: jest.fn((..._args: unknown[]) => Promise.resolve({ entry })),
     getLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve(read(buildContestLeaderboard()))),
     getBracketLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve(read(buildBracketLeaderboard()))),
     getPickEmLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve(read(buildPickEmLeaderboard()))),
@@ -90,6 +92,8 @@ function managementService(overrides: Partial<ContestManagementService> = {}) {
 const handlersOver = (fake = contestService()) => createContestHandlers(asContests(fake));
 const asContests = (fake: ReturnType<typeof contestService>) => stubInstance(ContestService, fake);
 const asManagement = (fake: ReturnType<typeof managementService>) => stubInstance(ContestManagementService, fake);
+/** The real plan entitlements, with league-1 on Pro under the shipped plan settings. */
+const proLeagueEntitlements = () => planEntitlementsOver({ findById: async (id) => buildLeague({ id, plan: LeaguePlan.PRO }) });
 
 const contestParams = { contestId: 'contest-1' };
 const entryParams = { contestId: 'contest-1', entryId: 'entry-1' };
@@ -111,6 +115,28 @@ describe('contest read handlers', () => {
     expect(fake.findCurrentSlotIds).toHaveBeenCalledWith([contest]);
     expect(fake.findContestStarts).toHaveBeenCalledWith([contest], new Map([['event-1', masters]]));
     expect(fake.findLiveProgress).toHaveBeenCalledWith([contest]);
+  });
+
+  it('answers the current contests Open first, then Live, each by its start, so no client re-sorts them; a finished year keeps the order it was read in', async () => {
+    const live = buildContest({ id: 'live', leagueId: 'league-1', status: ContestStatus.ACTIVE });
+    const openLater = buildContest({ id: 'open-later', leagueId: 'league-1', status: ContestStatus.OPEN });
+    const openSoon = buildContest({ id: 'open-soon', leagueId: 'league-1', status: ContestStatus.OPEN });
+    const read = [live, openLater, openSoon];
+    const fake = contestService({
+      listByLeague: jest.fn((..._args: unknown[]) => Promise.resolve(read)),
+      findContestStarts: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([
+        ['live', new Date('2026-04-01T12:00:00.000Z')],
+        ['open-later', new Date('2026-05-20T12:00:00.000Z')],
+        ['open-soon', new Date('2026-05-01T12:00:00.000Z')],
+      ]))),
+    });
+    const idsOf = (body: unknown) => ContestListResponseSchema.parse(body).contests.map((listed) => listed.id);
+
+    const current = await callHandler(handlersOver(fake).listContests, stubRequest({ params: { id: 'league-1' }, query: {}, authUser: me }));
+    const finished = await callHandler(handlersOver(fake).listContests, stubRequest({ params: { id: 'league-1' }, query: { finishedYear: 2025 }, authUser: me }));
+
+    expect(idsOf(current.body)).toEqual(['open-soon', 'open-later', 'live']);
+    expect(idsOf(finished.body)).toEqual(['live', 'open-later', 'open-soon']);
   });
 
   it('lists the years a league finished contests in, and the caller\'s own entries in it', async () => {
@@ -153,14 +179,14 @@ describe('contest read handlers', () => {
     expect(reply).toMatchObject({ statusCode: 404, body: { error: { code: 'CONTEST_NOT_FOUND' } } });
   });
 
-  it('lists a contest\'s entries, counting them, and answers one entry with whether its picks show', async () => {
+  it('lists a contest\'s entries, counting them, and answers one entry', async () => {
     const handlers = handlersOver();
 
     const list = await callHandler(handlers.listEntries, stubRequest({ params: contestParams, authUser: me }));
     const one = await callHandler(handlers.getEntry, stubRequest({ params: entryParams, authUser: me }));
 
-    expect(list.body).toEqual({ contestId: 'contest-1', total: 1, picksRevealed: false, entries: [entry] });
-    expect(one.body).toEqual({ contestId: 'contest-1', picksRevealed: true, entry });
+    expect(list.body).toEqual({ contestId: 'contest-1', total: 1, entries: [entry] });
+    expect(one.body).toEqual({ contestId: 'contest-1', entry });
   });
 });
 
@@ -370,9 +396,34 @@ describe('league plan usage handlers', () => {
   it('answers a league\'s plan usage with each open championship year\'s sports leagues and its open contests, never the clock\'s year', async () => {
     const management = managementService();
 
-    const reply = await callHandler(createGetLeaguePlanUsageHandler(asContests(contestService()), asManagement(management)), stubRequest({ params: { id: 'league-1' } }));
+    const reply = await callHandler(createGetLeaguePlanUsageHandler(asContests(contestService()), asManagement(management), proLeagueEntitlements()), stubRequest({ params: { id: 'league-1' } }));
 
     expect(management.listOpenYearSportLeagues).toHaveBeenCalledWith('league-1');
-    expect(reply.body).toEqual({ years: [{ championshipYear: 2025, sportLeagueIds: ['sl-1'] }], openContests: [{ contestId: 'contest-1', name: 'Masters Pool', entryCount: 3 }] });
+    expect(reply.body).toMatchObject({
+      years: [{ championshipYear: 2025, sportLeagueIds: ['sl-1'] }],
+      openContests: [{ contestId: 'contest-1', name: 'Masters Pool', entryCount: 3 }],
+      fullestOpenContest: { contestId: 'contest-1', name: 'Masters Pool', entryCount: 3 },
+      capUsage: { ENTRIES_PER_CONTEST: 3, SPORTS_LEAGUES_PER_YEAR: 1 },
+    });
+  });
+
+  it('answers what moving a Pro league to each other plan would do, lowest first, with Platinum selectable by a root admin only (#3134)', async () => {
+    const handler = createGetLeaguePlanUsageHandler(asContests(contestService()), asManagement(managementService()), proLeagueEntitlements());
+
+    const asCommissioner = await callHandler(handler, stubRequest({ params: { id: 'league-1' }, authUser: me }));
+    const asRootAdmin = await callHandler(handler, stubRequest({ params: { id: 'league-1' }, authUser: authUser('admin-1', { isRootAdmin: true }) }));
+
+    const changes = (reply: typeof asCommissioner) => LeaguePlanUsageResponseSchema.pick({ planChanges: true }).parse(reply.body).planChanges
+      .map((change) => [change.plan, change.isUpgrade, change.selectable]);
+    expect(changes(asCommissioner)).toEqual([
+      [LeaguePlan.FREE, false, true],
+      [LeaguePlan.PREMIUM, true, true],
+      [LeaguePlan.PLATINUM, true, false],
+    ]);
+    expect(changes(asRootAdmin)).toEqual([
+      [LeaguePlan.FREE, false, true],
+      [LeaguePlan.PREMIUM, true, true],
+      [LeaguePlan.PLATINUM, true, true],
+    ]);
   });
 });

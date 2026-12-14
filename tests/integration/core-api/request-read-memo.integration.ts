@@ -1,9 +1,7 @@
-import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import { randomUUID } from 'node:crypto';
 import { LeagueMembershipStatus, LeaguePlan, LeagueRole } from '@poolmaster/shared/domain';
 import {
   PrismaChampionshipProfileRepository,
-  PrismaEmailChangeTransaction,
   PrismaLeagueCupSettingsTransaction,
   PrismaLeagueJoinTransaction,
   PrismaLeagueMembershipRepository,
@@ -14,10 +12,7 @@ import {
   PrismaUserRepository,
 } from '../../../packages/core-api/src/adapters';
 import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
-import { UserService } from '../../../packages/core-api/src/modules/users/user-service';
-import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
-import { PasswordResetService } from '../../../packages/core-api/src/modules/auth/password-reset-service';
-import { EmailChangeUndoService } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
+import { type UserService } from '../../../packages/core-api/src/modules/users/user-service';
 import { emailServiceInto } from '../../support/email-service';
 import { runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
 import {
@@ -25,8 +20,11 @@ import {
   createTestUser,
   getAppPrisma,
   getPrisma,
+  integrationAccountServices,
+  leagueMembershipCache,
   setupIntegrationTests,
   teardownIntegrationTests,
+  integrationAdapters,
 } from '../helpers';
 import { recordStatements, statementCounts } from '../statement-log';
 
@@ -59,15 +57,7 @@ async function seedSquad(leagueId: string, createdBy: string) {
 }
 
 function userService(users: PrismaUserRepository): UserService {
-  const email = emailServiceInto();
-  const appBaseUrl = 'https://app.example.test';
-  return new UserService(
-    users,
-    getAppPrisma(),
-    new PasswordChangedNotifier(users, email, appBaseUrl),
-    new EmailChangeUndoService({ now: () => new Date(), users, prisma: getAppPrisma(), emailChanges: new PrismaEmailChangeTransaction(getAppPrisma()), email, appBaseUrl }),
-    new PasswordResetService({ now: () => new Date(), users, prisma: getAppPrisma(), email, appBaseUrl }), () => new Date(),
-  );
+  return integrationAccountServices(getAppPrisma(), { users, email: emailServiceInto(), appBaseUrl: 'https://app.example.test' }).userService;
 }
 
 describe('request read memo with the Prisma repositories (#1176)', () => {
@@ -142,10 +132,9 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
 
   it('reads no league and no membership after the request deletes the league', async () => {
     const { league, user } = await seedLeague(false);
-    const prisma = getAppPrisma();
     const leagues = new PrismaLeagueRepository(getAppPrisma());
     const memberships = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache);
-    const service = new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache, leagues, memberships, joins: new PrismaLeagueJoinTransaction(getAppPrisma(), leagueMembershipCache), users: new PrismaUserRepository(getAppPrisma()), pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()), championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()), cupSettings: new PrismaLeagueCupSettingsTransaction(getAppPrisma()), prisma });
+    const service = new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache, leagues, memberships, joins: new PrismaLeagueJoinTransaction(getAppPrisma(), leagueMembershipCache), users: new PrismaUserRepository(getAppPrisma()), pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()), championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()), cupSettings: new PrismaLeagueCupSettingsTransaction(getAppPrisma()), contests: integrationAdapters().contests });
 
     const after = await runWithReadMemo(async () => {
       await leagues.findById(league.id);

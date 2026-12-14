@@ -26,13 +26,10 @@ async function seedContestYears(years: number) {
   const prisma = getPrisma();
   const seeded = await seedLeagueWithTeams(0);
   for (let index = 0; index < years; index += 1) {
-    // poolmaster-allow-query-in-loop: a fixture's few Seasons and contests
     const season = await anySeason(prisma, 2040 + index);
-    // poolmaster-allow-query-in-loop: a fixture's few Seasons and contests
     await prisma.contest.create({
       data: { leagueId: seeded.league.id, ...season, name: `Year ${String(index)} pool`, status: index % 2 === 0 ? 'ACTIVE' : 'OPEN', contestType: 'TIERED' },
     });
-    // poolmaster-allow-query-in-loop: a fixture's few Seasons and contests
     await prisma.contest.create({ data: { leagueId: seeded.league.id, ...season, name: `Year ${String(index)} final`, status: 'COMPLETED', contestType: 'TIERED' } });
   }
   return seeded;

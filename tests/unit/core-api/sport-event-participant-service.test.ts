@@ -24,6 +24,7 @@ function setup(sportName: Sport = Sport.GOLF, status: SportEventStatus = SportEv
   const domainEvents = new RecordingDomainEvents();
   const service = new SportEventParticipantService({
     now: () => new Date(),
+    fieldCache: new ReadCache<SportEventParticipantView[]>(),
     sportEvents: store.sportEventRepo(),
     field: store.fieldRepo(),
     participants: store.participantRepo(),
@@ -159,6 +160,37 @@ describe('SportEventParticipantService.getEventParticipant', () => {
   });
 });
 
+describe('SportEventParticipantService — who can join the field', () => {
+  it('offers a real event the league\'s active roster not on the field yet, best rank first, and no test participant', async () => {
+    const { store, service, sport, event } = setup();
+    const onField = store.addParticipant(sport.id, 'On Field', { ranking: 1 });
+    const third = store.addParticipant(sport.id, 'Third', { ranking: 3 });
+    const second = store.addParticipant(sport.id, 'Second', { ranking: 2 });
+    store.addParticipant(sport.id, 'Gone', { ranking: 4, status: 'INACTIVE' });
+    store.addParticipant(sport.id, 'Tester', { isTestData: true });
+    store.addToField(event.id, onField.id);
+
+    expect((await service.listFieldCandidates(event.id)).map(({ id }) => id)).toEqual([second.id, third.id]);
+  });
+
+  it('offers a test event only the league\'s active test participants not on its field (#2096)', async () => {
+    const { store, service, sport, event } = setup();
+    store.slotsByEvent.set(event.id, [{ id: 'slot-test', isTestData: true } as SportLeagueSeasonSlot]);
+    store.addParticipant(sport.id, 'Real');
+    const tester = store.addParticipant(sport.id, 'Tester', { isTestData: true });
+    const entered = store.addParticipant(sport.id, 'Entered tester', { isTestData: true });
+    store.addToField(event.id, entered.id);
+
+    expect((await service.listFieldCandidates(event.id)).map(({ id }) => id)).toEqual([tester.id]);
+  });
+
+  it('answers 404 EVENT_NOT_FOUND for an unknown event', async () => {
+    const { service } = setup();
+
+    await expect(service.listFieldCandidates('missing')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+  });
+});
+
 describe('SportEventParticipantService — changing the field', () => {
   it('adds anyone to the field, skipping ones already on it', async () => {
     const { store, service, sport, event } = setup();
@@ -210,7 +242,7 @@ describe('SportEventParticipantService — changing the field', () => {
     const event = store.addSlottedEvent({ sportLeagueId: store.addSportLeague(sport.id).id, sport: Sport.GOLF, status: SportEventStatus.DRAFT });
     const field = store.fieldRepo();
     const updateMany = jest.spyOn(field, 'updateMany');
-    const service = new SportEventParticipantService({ now: () => new Date(), domainEvents: testDomainEvents(),
+    const service = new SportEventParticipantService({ now: () => new Date(), domainEvents: testDomainEvents(), fieldCache: new ReadCache<SportEventParticipantView[]>(),
       sportEvents: store.sportEventRepo(), field, participants: store.participantRepo(),
       matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined,
     });
@@ -413,6 +445,7 @@ describe('SportEventParticipantService — seeds on a released bracket', () => {
     });
     const service = new SportEventParticipantService({
       now: () => new Date(),
+      fieldCache: new ReadCache<SportEventParticipantView[]>(),
       sportEvents: store.sportEventRepo(), field: store.fieldRepo(), participants: store.participantRepo(),
       matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined, domainEvents: new RecordingDomainEvents(),
     });

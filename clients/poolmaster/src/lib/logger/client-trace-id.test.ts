@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getOrCreateClientTraceId, resetClientTraceIdForTests } from './client-trace-id';
+import type * as ClientTraceIdModule from './client-trace-id';
 
 describe('client trace id', () => {
-  beforeEach(() => {
+  // The in-memory fallback is module state held for the whole tab, so each case loads its own copy of the module.
+  let getOrCreateClientTraceId: typeof ClientTraceIdModule.getOrCreateClientTraceId;
+  beforeEach(async () => {
     window.sessionStorage.clear();
-    resetClientTraceIdForTests();
+    vi.resetModules();
+    ({ getOrCreateClientTraceId } = await import('./client-trace-id'));
   });
 
   it('rule: client trace id reuses the session storage trace id when present', () => {
@@ -41,12 +44,13 @@ describe('client trace id', () => {
     setItemSpy.mockRestore();
   });
 
-  it('rule: client trace id creates different trace ids after reset', () => {
+  it('rule: client trace id creates a different trace id in a new tab, whose session storage is empty', async () => {
     const first = getOrCreateClientTraceId();
-    resetClientTraceIdForTests();
     window.sessionStorage.clear();
+    vi.resetModules();
+    const newTab = await import('./client-trace-id');
 
-    const second = getOrCreateClientTraceId();
+    const second = newTab.getOrCreateClientTraceId();
 
     expect(second).not.toBe(first);
   });

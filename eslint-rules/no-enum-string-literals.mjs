@@ -15,14 +15,14 @@
  * A string that only happens to equal an enum value (a local tone, a CSS keyword) takes
  * `// poolmaster-allow-enum-literal: <reason>` on the line before.
  *
- * Grandfathered files sit on a shrink-only count (`eslint-rules/enum-string-literal-baseline.json`):
- * a file over its count has every hit reported, so it cannot add one, and
- * `rules:check:baseline-ratchet` keeps the counts going down.
+ * Rule: rules/domain-model-conventions-rules.md §17 *The web app holds no domain values*
+ * Why lint: a string-literal union accepts a bare literal wherever the enum is due, so the
+ * compiler cannot see that the enum's member was not used.
  */
-import { relative, sep } from 'node:path';
-
 import { sharedEnumValuesOnDisk } from '../scripts/check-web-shared-imports.mjs';
 import { allowMarkers } from './allow-markers.mjs';
+
+const MARKER = 'poolmaster-allow-enum-literal';
 
 const COMPARISON = new Set(['===', '!==', '==', '!=']);
 
@@ -54,30 +54,23 @@ function isJudgedPosition(node) {
 
 export default {
   meta: {
+    // The comment word that excuses a finding; scripts/check-allow-markers.mjs reads it here.
+    allowMarker: MARKER,
     type: 'problem',
     docs: {
       description: 'No shared enum value written as a string literal in a comparison, a case label or a literal type: name the enum member or use its type.',
     },
-    schema: [{
-      type: 'object',
-      properties: { baseline: { type: 'object', additionalProperties: { type: 'integer', minimum: 0 } } },
-      additionalProperties: false,
-    }],
+    schema: [],
     messages: {
       enumLiteral:
         "'{{value}}' is a value of {{enumNames}}. Name the member (for example {{enumName}}.{{value}}) or use the enum's type instead of the string (rules/domain-model-conventions-rules.md §17). A string that only happens to match takes \"// poolmaster-allow-enum-literal: <reason>\".",
       missingReason: 'poolmaster-allow-enum-literal needs a reason: "// poolmaster-allow-enum-literal: <why this string is not the enum value>".',
       unusedAllow: 'This poolmaster-allow-enum-literal marker excuses nothing; delete it.',
-      overBaseline:
-        "'{{value}}' ({{enumNames}}) — this file has {{found}} enum string literals and eslint-rules/enum-string-literal-baseline.json allows {{allowed}}. Remove the new one: name the enum member.",
     },
   },
   create(context) {
-    const baseline = context.options[0]?.baseline ?? {};
-    const file = relative(context.cwd, context.filename).split(sep).join('/');
-    const allowed = baseline[file] ?? 0;
     const values = sharedEnumValues(context.cwd);
-    const allow = allowMarkers(context, 'poolmaster-allow-enum-literal');
+    const allow = allowMarkers(context, MARKER);
     const hits = [];
 
     return {
@@ -90,10 +83,8 @@ export default {
       },
       'Program:exit'() {
         allow.reportUnused();
-        if (hits.length <= allowed) return;
         for (const { node, data } of hits) {
-          if (allowed === 0) context.report({ node, messageId: 'enumLiteral', data });
-          else context.report({ node, messageId: 'overBaseline', data: { ...data, found: String(hits.length), allowed: String(allowed) } });
+          context.report({ node, messageId: 'enumLiteral', data });
         }
       },
     };

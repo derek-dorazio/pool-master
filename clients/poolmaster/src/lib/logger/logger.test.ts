@@ -1,11 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createLogger, resolveConfiguredLogLevel, resolveDefaultLogLevel } from './logger';
 import type { LogSink } from './types';
-import { resetClientTraceIdForTests } from './client-trace-id';
 
 describe('logger', () => {
   beforeEach(() => {
-    resetClientTraceIdForTests();
     window.sessionStorage.clear();
   });
 
@@ -69,14 +67,13 @@ describe('logger', () => {
 
     expect(sink.write).toHaveBeenCalledWith(
       'error',
-      expect.objectContaining({
+      expect.objectContaining<Record<string, unknown>>({
         data: {
           password: '[REDACTED]',
           nested: {
             refreshToken: '[REDACTED]',
           },
         },
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- expect.objectContaining(...) is Vitest's asymmetric-matcher sentinel, typed any by design.
         err: expect.objectContaining({
           message: 'failed',
         }),
@@ -177,10 +174,9 @@ describe('logger', () => {
     logger.error({ action: 'with.object', err: { code: 'E_RANGE' } });
 
     const payloads = vi.mocked(sink.write).mock.calls.map(([, payload]) => payload);
-    expect(payloads[0]?.err).toMatchObject({
+    expect(payloads[0]?.err).toMatchObject<Record<string, unknown>>({
       name: 'Error',
       message: 'save failed',
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- expect.stringContaining(...) is Vitest's asymmetric-matcher sentinel, typed any by design.
       stack: expect.stringContaining('save failed'),
     });
     expect(payloads[0]?.err).toHaveProperty('cause');

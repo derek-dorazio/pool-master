@@ -33,7 +33,7 @@ import {
   buildRunningCupProjection,
 } from './test/fixtures';
 
-const { getChampionshipCalendarMock, getChampionshipMock, getHistorySummaryMock, getCupProjectionMock, getCupSquadPointsMock, getCurrentUserMock, getLeagueByCodeMock, listChampionshipProfilesMock, listChampionshipYearsMock, listContestResultsMock, listCupSeasonsMock, listCupsMock, listPerpetualTrophiesMock, listRecordsMock, refreshTokenMock } = vi.hoisted(() => ({
+const { getChampionshipCalendarMock, getChampionshipMock, getHistorySummaryMock, getCupProjectionMock, getCupSquadPointsMock, getCurrentUserMock, getLeagueByCodeMock, listChampionshipProfilesMock, listContestResultsMock, listCupsMock, listPerpetualTrophiesMock, listRecordsMock, refreshTokenMock } = vi.hoisted(() => ({
   getChampionshipCalendarMock: vi.fn(),
   getChampionshipMock: vi.fn(),
   getHistorySummaryMock: vi.fn(),
@@ -42,9 +42,7 @@ const { getChampionshipCalendarMock, getChampionshipMock, getHistorySummaryMock,
   getCurrentUserMock: vi.fn(),
   getLeagueByCodeMock: vi.fn(),
   listChampionshipProfilesMock: vi.fn(),
-  listChampionshipYearsMock: vi.fn(),
   listContestResultsMock: vi.fn(),
-  listCupSeasonsMock: vi.fn(),
   listCupsMock: vi.fn(),
   listPerpetualTrophiesMock: vi.fn(),
   listRecordsMock: vi.fn(),
@@ -60,9 +58,7 @@ bindApiMocks({
   getLeagueByCode: getLeagueByCodeMock,
   getUser: getCurrentUserMock,
   listChampionshipProfiles: listChampionshipProfilesMock,
-  listChampionshipYears: listChampionshipYearsMock,
   listContestResults: listContestResultsMock,
-  listCupSeasons: listCupSeasonsMock,
   listCups: listCupsMock,
   listPerpetualTrophies: listPerpetualTrophiesMock,
   listRecords: listRecordsMock,
@@ -117,10 +113,8 @@ function primeViewer(
   )));
   listCupsMock.mockResolvedValue(apiSuccess({ cups }));
   getCupProjectionMock.mockResolvedValue(apiSuccess({ projection: buildRunningCupProjection() }));
-  listChampionshipYearsMock.mockResolvedValue(apiSuccess({ years: [{ year: 2026, isOver: false, leaders: [] }, { year: 2024, isOver: true, leaders: [] }] }));
   getChampionshipCalendarMock.mockResolvedValue(apiSuccess(buildChampionshipCalendar()));
   listChampionshipProfilesMock.mockResolvedValue(apiSuccess(buildChampionshipProfiles()));
-  listCupSeasonsMock.mockResolvedValue(apiSuccess({ championshipYears: [2026, 2025] }));
   getChampionshipMock.mockResolvedValue(apiSuccess({ championship }));
   listContestResultsMock.mockResolvedValue(apiSuccess({ contests: YEAR_CONTESTS }));
   listRecordsMock.mockResolvedValue(apiSuccess({ records: [] }));
@@ -205,7 +199,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-  for (const mock of [getChampionshipCalendarMock, getChampionshipMock, getHistorySummaryMock, getCupProjectionMock, getCupSquadPointsMock, getCurrentUserMock, getLeagueByCodeMock, listChampionshipProfilesMock, listChampionshipYearsMock, listCupSeasonsMock, listCupsMock, listPerpetualTrophiesMock, listRecordsMock, refreshTokenMock]) {
+  for (const mock of [getChampionshipCalendarMock, getChampionshipMock, getHistorySummaryMock, getCupProjectionMock, getCupSquadPointsMock, getCurrentUserMock, getLeagueByCodeMock, listChampionshipProfilesMock, listCupsMock, listPerpetualTrophiesMock, listRecordsMock, refreshTokenMock]) {
     mock.mockReset();
   }
 });
@@ -230,7 +224,7 @@ describe('Championships', () => {
     expect(await screen.findByRole('heading', { name: '2025 Championships' })).toBeInTheDocument();
   });
 
-  it('offers every year with a championship or a cup and every calendar year, newest first, marks the open ones Open, and moves the tab shown to the year chosen', async () => {
+  it('offers the years the calendar offers, as it lists them, marks the open ones Open, and moves the tab shown to the year chosen', async () => {
     primeViewer();
 
     renderChampionships('/league/BIGDAWGS/championships/2026/trophies');
@@ -249,7 +243,7 @@ describe('Championships', () => {
     renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
 
     const picker = await screen.findByRole('combobox', { name: 'Season' });
-    // The years arrive with the league's history; 2024 can only be chosen once it is offered.
+    // The years arrive with the calendar; 2024 can only be chosen once it is offered.
     await within(picker).findByRole('option', { name: '2024' });
     fireEvent.change(picker, { target: { value: '2024' } });
 
@@ -524,13 +518,12 @@ describe('Championships › Trophy case', () => {
       templateId: '11111111-1111-4111-8111-111111111111',
       slotDefinitionIds: ['33333333-3333-4333-8333-333333333333'],
       name: 'Super Bowl Squares',
-      templateName: 'Squares',
       sportLeagueName: 'NFL',
       contestType: 'SQUARES',
       plates: [
-        { seasonId: 'season-2026', seasonName: '2026-27', year: 2026, contestIds: ['bowl-2026'], winners: [casey, birdies] },
-        { seasonId: 'season-2025', seasonName: '2025-26', year: 2025, contestIds: ['bowl-2025'], winners: [] },
-        { seasonId: 'season-2024', seasonName: '2024-25', year: 2024, contestIds: ['bowl-2024'], winners: [birdies] },
+        { seasonId: 'season-2026', seasonName: '2026-27', year: 2026, winners: [casey, birdies] },
+        { seasonId: 'season-2025', seasonName: '2025-26', year: 2025, winners: [] },
+        { seasonId: 'season-2024', seasonName: '2024-25', year: 2024, winners: [birdies] },
       ],
     }] }));
 
@@ -550,12 +543,11 @@ describe('Championships › Trophy case', () => {
       templateId,
       slotDefinitionIds: [],
       name: 'US Open Bracket',
-      templateName: 'Draw bracket',
       sportLeagueName,
       contestType: 'BRACKET',
       plates: [
-        { seasonId: `${sportLeagueName}-2026`, seasonName: '2026', year: 2026, contestIds: [], winners: [] },
-        { seasonId: `${sportLeagueName}-2025`, seasonName: '2025', year: 2025, contestIds: [], winners: [] },
+        { seasonId: `${sportLeagueName}-2026`, seasonName: '2026', year: 2026, winners: [] },
+        { seasonId: `${sportLeagueName}-2025`, seasonName: '2025', year: 2025, winners: [] },
       ],
     } as const);
     listPerpetualTrophiesMock.mockResolvedValue(apiSuccess({ trophies: [
@@ -575,12 +567,11 @@ describe('Championships › Trophy case', () => {
       templateId: '11111111-1111-4111-8111-111111111111',
       slotDefinitionIds: ['33333333-3333-4333-8333-333333333333'],
       name: 'Masters Tiered',
-      templateName: 'Tiered majors pool',
       sportLeagueName: 'PGA Tour',
       contestType: 'TIERED',
       plates: [
-        { seasonId: 'season-2025', seasonName: '2025', year: 2025, contestIds: ['masters-2025'], winners: [] },
-        { seasonId: 'season-2024', seasonName: '2024', year: 2024, contestIds: ['masters-2024'], winners: [] },
+        { seasonId: 'season-2025', seasonName: '2025', year: 2025, winners: [] },
+        { seasonId: 'season-2024', seasonName: '2024', year: 2024, winners: [] },
       ],
     }] }));
 
@@ -1115,8 +1106,6 @@ describe('Championships › on a plan without them', () => {
     expect(notice).not.toHaveTextContent(/plan/i);
     expect(screen.queryByTestId('plan-locked-CHAMPIONSHIP-change')).not.toBeInTheDocument();
     expect(getChampionshipMock).not.toHaveBeenCalled();
-    expect(listChampionshipYearsMock).not.toHaveBeenCalled();
-    expect(listCupSeasonsMock).not.toHaveBeenCalled();
   });
 
   it('tells a commissioner it is the league\'s plan and links to changing it', async () => {
@@ -1151,16 +1140,17 @@ describe('Championships › on a plan without them', () => {
     expect(listCupsMock).not.toHaveBeenCalled();
   });
 
-  it('offers only the open years without past years, and locks a closed year opened from a link', async () => {
+  it('offers only the years the API offers on a plan without past years, shows a closed year opened from a link as the picker\'s value without offering it, and locks it', async () => {
     primeViewer(undefined, undefined, 'MEMBER', featuresWithout(PlanFeature.PAST_YEARS));
+    getChampionshipCalendarMock.mockResolvedValue(apiSuccess(buildChampionshipCalendar({ offeredYears: [2026] })));
 
     renderChampionships('/league/BIGDAWGS/championships/2025');
 
     expect(await screen.findByTestId('plan-locked-PAST_YEARS')).toHaveTextContent('Past years');
     expect(getChampionshipMock).not.toHaveBeenCalled();
-    expect(within(screen.getByTestId('championships-year')).getAllByRole('option').map((option) => option.textContent)).toEqual(['2026 · Open', '2025']);
-    expect(listChampionshipYearsMock).not.toHaveBeenCalled();
-    expect(listCupSeasonsMock).not.toHaveBeenCalled();
+    const picker = screen.getByTestId('championships-year');
+    expect(picker).toHaveValue('2025');
+    expect(within(picker).getAllByRole('option').filter((option) => !(option as HTMLOptionElement).hidden).map((option) => option.textContent)).toEqual(['2026 · Open']);
   });
 
   it('locks the Trophy case\'s cups and perpetual trophies each on its own', async () => {

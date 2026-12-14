@@ -94,14 +94,14 @@ type CreateBody = CreateContestData['body'];
 async function joinLeague(commissioner: Client, leagueId: string, member: RegisteredUserContext): Promise<void> {
   const link = await generateInviteLink({ client: commissioner, path: { id: leagueId }, body: { maxUses: 1 } });
   const accepted = await acceptInvitation({ client: member.client, body: { inviteCode: expectDefined(link.data, 'invite link').invitation.inviteCode } });
-  expect(accepted.data?.membership.userId).toBe(member.userId);
+  expect(accepted.data.membership.userId).toBe(member.userId);
 }
 
 /** A contest made and opened by the commissioner. Answers its id. */
 async function openedContest(commissioner: Client, leagueId: string, body: CreateBody): Promise<string> {
-  const made = await createContest({ client: commissioner, path: { id: leagueId }, body });
+  const made = await createContest({ throwOnError: false, client: commissioner, path: { id: leagueId }, body });
   const contestId = expectDefined(made.data, `contest ${body.name}: ${JSON.stringify(made.error)}`).contest.id;
-  expect((await openContest({ client: commissioner, path: { id: leagueId, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+  expect((await openContest({ client: commissioner, path: { id: leagueId, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
   return contestId;
 }
 
@@ -116,7 +116,7 @@ async function markedReleased(client: Client, event: { sportLeagueId: string; na
   });
   const eventId = expectDefined(made.data, `event ${event.name}`).event.id;
   created.sportEventIds.add(eventId);
-  expect((await addEventParticipants({ client, path: { eventId }, body: { participantIds: [...event.participantIds] } })).data?.added).toBe(event.participantIds.length);
+  expect((await addEventParticipants({ client, path: { eventId }, body: { participantIds: [...event.participantIds] } })).data.added).toBe(event.participantIds.length);
   await getFunctionalPrisma().sportEvent.update({ where: { id: eventId }, data: { status: SportEventStatus.SCHEDULED } });
   return eventId;
 }
@@ -175,7 +175,7 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
     const lateEntrant = await createParticipant({ client: a, body: { sportLeagueId: nascar.id, participantType: 'INDIVIDUAL', name: `Late ${RUN}` } });
     lateEntrantId = expectDefined(lateEntrant.data, 'late entrant').participant.id;
     created.participantIds.add(lateEntrantId);
-    const added = await addEventParticipants({ client: a, path: { eventId: races.unpriced }, body: { participantIds: [lateEntrantId] } });
+    const added = await addEventParticipants({ throwOnError: false, client: a, path: { eventId: races.unpriced }, body: { participantIds: [lateEntrantId] } });
     expect([added.error, added.data?.added]).toEqual([undefined, 1]);
     for (const id of Object.values(races)) created.sportEventIds.add(id);
 
@@ -187,7 +187,7 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
     await joinLeague(commissioner, leagueId, carol);
     // Alice asks Bob, who already has an account, to own her team with her: he is seated on it at once.
     const aliceSquad = await getFunctionalPrisma().squad.findFirstOrThrow({ where: { leagueId, createdBy: alice.userId, isActive: true }, select: { id: true } });
-    const invitation = await createSquadOwnerInvitation({ client: alice.client, path: { id: leagueId, squadId: aliceSquad.id }, body: { email: bob.email } });
+    const invitation = await createSquadOwnerInvitation({ throwOnError: false, client: alice.client, path: { id: leagueId, squadId: aliceSquad.id }, body: { email: bob.email } });
     expect(expectDefined(invitation.data, `co-owner invite: ${JSON.stringify(invitation.error)}`).invitation.status).toBe('ACCEPTED');
 
     const listed = expectDefined((await listContestConfigTemplates({ client: commissioner, query: { sportLeagueId: nascar.id } })).data).templates;
@@ -204,12 +204,12 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
 
     // Bob, the team's second owner, fills and submits the entry Alice made: one driver from each tier.
     for (const sportEventParticipantId of rows) {
-      const picked = await selectContestPick({ client: bob.client, path: { contestId, entryId: entry.id, sportEventParticipantId } });
+      const picked = await selectContestPick({ throwOnError: false, client: bob.client, path: { contestId, entryId: entry.id, sportEventParticipantId } });
       expect([picked.error, picked.response?.status]).toEqual([undefined, 200]);
     }
-    const submitted = await submitContestEntry({ client: bob.client, path: await entrySlotPath(bob.client, contestId, entry.id, races.first) });
+    const submitted = await submitContestEntry({ throwOnError: false, client: bob.client, path: await entrySlotPath(bob.client, contestId, entry.id, races.first) });
     expect([submitted.error, submitted.response?.status]).toEqual([undefined, 200]);
-    const renamed = await updateContestEntry({ client: bob.client, path: { contestId, entryId: entry.id }, body: { name: `Bob's lineup ${RUN}` } });
+    const renamed = await updateContestEntry({ throwOnError: false, client: bob.client, path: { contestId, entryId: entry.id }, body: { name: `Bob's lineup ${RUN}` } });
     expect([renamed.error, renamed.response?.status]).toEqual([undefined, 200]);
 
     // Alice sees what Bob did to their team's entry.
@@ -217,22 +217,22 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
     expect([read.name, read.slots.map((slot) => slot.status)]).toEqual([`Bob's lineup ${RUN}`, [ContestEntryStatus.SUBMITTED]]);
 
     // A blank name is refused by the request's own shape, and the entry keeps its name.
-    expectFunctionalError(await updateContestEntry({ client: bob.client, path: { contestId, entryId: entry.id }, body: { name: '   ' } }), { status: 400, code: 'FST_ERR_VALIDATION' });
+    expectFunctionalError(await updateContestEntry({ throwOnError: false, client: bob.client, path: { contestId, entryId: entry.id }, body: { name: '   ' } }), { status: 400, code: 'FST_ERR_VALIDATION' });
     expect(expectDefined((await getContestEntry({ client: alice.client, path: { contestId, entryId: entry.id } })).data).entry.name).toBe(`Bob's lineup ${RUN}`);
     // An update naming no field is refused as an invalid request, never answered with a 500.
-    expectFunctionalError(await updateContestEntry({ client: bob.client, path: { contestId, entryId: entry.id }, body: {} }), { status: 400, code: 'FST_ERR_VALIDATION' });
+    expectFunctionalError(await updateContestEntry({ throwOnError: false, client: bob.client, path: { contestId, entryId: entry.id }, body: {} }), { status: 400, code: 'FST_ERR_VALIDATION' });
     // Carol, of another team, cannot pick for it.
-    expectFunctionalError(await selectContestPick({ client: carol.client, path: { contestId, entryId: entry.id, sportEventParticipantId: expectDefined(rows[0]) } }), { status: 403, code: 'ENTRY_ACCESS_DENIED' });
+    expectFunctionalError(await selectContestPick({ throwOnError: false, client: carol.client, path: { contestId, entryId: entry.id, sportEventParticipantId: expectDefined(rows[0]) } }), { status: 403, code: 'ENTRY_ACCESS_DENIED' });
   });
 
   it('refuses a new entry with 400 CONTEST_ENTRY_FIELD_NOT_LOADED once a root admin has taken every driver off the open contest\'s race, and writes no entry', async () => {
     const contestId = await openedContest(commissioner, leagueId, tieredOn(races.emptied, 'Emptied field'));
     for (const sportEventParticipantId of await driverRowsOf(races.emptied)) {
-      const removed = await removeEventParticipant({ client: a, path: { eventId: races.emptied, sportEventParticipantId } });
+      const removed = await removeEventParticipant({ throwOnError: false, client: a, path: { eventId: races.emptied, sportEventParticipantId } });
       expect([removed.error, removed.response?.status]).toEqual([undefined, 204]);
     }
 
-    expectFunctionalError(await enterContest({ client: carol.client, path: { contestId } }), { status: 400, code: 'CONTEST_ENTRY_FIELD_NOT_LOADED' });
+    expectFunctionalError(await enterContest({ throwOnError: false, client: carol.client, path: { contestId } }), { status: 400, code: 'CONTEST_ENTRY_FIELD_NOT_LOADED' });
     expect(await getFunctionalPrisma().contestEntry.count({ where: { contestId } })).toBe(0);
   });
 
@@ -240,10 +240,10 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
     const contestId = await openedContest(commissioner, leagueId, tieredOn(races.second, 'Withdrawn'));
     const entry = expectDefined((await enterContest({ client: carol.client, path: { contestId } })).data).entry;
     const withdrawn = expectDefined((await driverRowsOf(races.second)).at(-1));
-    const saved = await updateEventParticipants({ client: a, path: { eventId: races.second }, body: { participants: [{ sportEventParticipantId: withdrawn, status: 'WITHDRAWN' }] } });
+    const saved = await updateEventParticipants({ throwOnError: false, client: a, path: { eventId: races.second }, body: { participants: [{ sportEventParticipantId: withdrawn, status: 'WITHDRAWN' }] } });
     expect(saved.response?.status).toBe(200);
 
-    expectFunctionalError(await selectContestPick({ client: carol.client, path: { contestId, entryId: entry.id, sportEventParticipantId: withdrawn } }), { status: 400, code: 'PARTICIPANT_UNAVAILABLE' });
+    expectFunctionalError(await selectContestPick({ throwOnError: false, client: carol.client, path: { contestId, entryId: entry.id, sportEventParticipantId: withdrawn } }), { status: 400, code: 'PARTICIPANT_UNAVAILABLE' });
     expect(await getFunctionalPrisma().contestEntryPick.count({ where: { entryId: entry.id } })).toBe(0);
   });
 
@@ -253,7 +253,7 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId: races.unpriced } })).data).participants;
     const unpriced = expectDefined(field.find((row) => row.participant.id === lateEntrantId), 'the late entrant\'s row').id;
 
-    expectFunctionalError(await selectContestPick({ client: carol.client, path: { contestId, entryId: entry.id, sportEventParticipantId: unpriced } }), { status: 400, code: 'PRICE_MISSING' });
+    expectFunctionalError(await selectContestPick({ throwOnError: false, client: carol.client, path: { contestId, entryId: entry.id, sportEventParticipantId: unpriced } }), { status: 400, code: 'PRICE_MISSING' });
     expect(await getFunctionalPrisma().contestEntryPick.count({ where: { entryId: entry.id } })).toBe(0);
   });
 
@@ -261,11 +261,11 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
     const contestId = await openedContest(commissioner, leagueId, tieredOn(races.first, 'Wrong room'));
     const entry = expectDefined((await enterContest({ client: carol.client, path: { contestId } })).data).entry;
 
-    expectFunctionalError(await getSelectionState({ client: carol.client, path: { contestId }, query: { entryId: entry.id, sportEventId: races.second } }), { status: 404, code: 'CONTEST_EVENT_NOT_IN_CONTEST' });
-    expectFunctionalError(await submitContestEntry({ client: carol.client, path: { contestId, entryId: entry.id, contestSeasonSlotId: randomUUID() } }), { status: 404, code: 'CONTEST_SLOT_NOT_IN_CONTEST' });
+    expectFunctionalError(await getSelectionState({ throwOnError: false, client: carol.client, path: { contestId }, query: { entryId: entry.id, sportEventId: races.second } }), { status: 404, code: 'CONTEST_EVENT_NOT_IN_CONTEST' });
+    expectFunctionalError(await submitContestEntry({ throwOnError: false, client: carol.client, path: { contestId, entryId: entry.id, contestSeasonSlotId: randomUUID() } }), { status: 404, code: 'CONTEST_SLOT_NOT_IN_CONTEST' });
     // A contest written before contests covered events (#713) covers none, so it has no room.
     const { contestId: eventless } = await seedContestFixture(leagueId, { name: `No event ${RUN}`, contestType: ContestType.TIERED });
-    expectFunctionalError(await getSelectionState({ client: commissioner, path: { contestId: eventless } }), { status: 409, code: 'CONTEST_EVENT_REQUIRED' });
+    expectFunctionalError(await getSelectionState({ throwOnError: false, client: commissioner, path: { contestId: eventless } }), { status: 409, code: 'CONTEST_EVENT_REQUIRED' });
   });
 
   it('answers 404 CONTEST_ENTRY_NOT_FOUND for another contest\'s entry, read or picked for, and saves no pick on either', async () => {
@@ -274,20 +274,20 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
     const other = expectDefined((await enterContest({ client: carol.client, path: { contestId: otherId } })).data).entry;
     const rows = await driverRowsOf(races.first);
 
-    expectFunctionalError(await getContestEntry({ client: carol.client, path: { contestId, entryId: other.id } }), { status: 404, code: 'CONTEST_ENTRY_NOT_FOUND' });
-    expectFunctionalError(await selectContestPick({ client: carol.client, path: { contestId, entryId: other.id, sportEventParticipantId: expectDefined(rows[0]) } }), { status: 404, code: 'CONTEST_ENTRY_NOT_FOUND' });
+    expectFunctionalError(await getContestEntry({ throwOnError: false, client: carol.client, path: { contestId, entryId: other.id } }), { status: 404, code: 'CONTEST_ENTRY_NOT_FOUND' });
+    expectFunctionalError(await selectContestPick({ throwOnError: false, client: carol.client, path: { contestId, entryId: other.id, sportEventParticipantId: expectDefined(rows[0]) } }), { status: 404, code: 'CONTEST_ENTRY_NOT_FOUND' });
     expect(await getFunctionalPrisma().contestEntryPick.count({ where: { entryId: other.id } })).toBe(0);
   });
 
   it('refuses a draw on a contest that is not a random draw, on a draft, and on an open draw nobody has entered', async () => {
     const tiered = await openedContest(commissioner, leagueId, tieredOn(races.first, 'Not a draw'));
-    expectFunctionalError(await runContestDraw({ client: commissioner, path: { contestId: tiered } }), { status: 409, code: 'CONTEST_NOT_RANDOM_DRAW' });
+    expectFunctionalError(await runContestDraw({ throwOnError: false, client: commissioner, path: { contestId: tiered } }), { status: 409, code: 'CONTEST_NOT_RANDOM_DRAW' });
 
     const draft = await createContest({ client: commissioner, path: { id: leagueId }, body: { name: `Draft draw ${RUN}`, sportEventIds: [races.first], contestType: ContestType.RANDOM_DRAW, templateId: templates.draw } });
-    expectFunctionalError(await runContestDraw({ client: commissioner, path: { contestId: expectDefined(draft.data).contest.id } }), { status: 409, code: 'CONTEST_DRAW_NOT_OPEN' });
+    expectFunctionalError(await runContestDraw({ throwOnError: false, client: commissioner, path: { contestId: expectDefined(draft.data).contest.id } }), { status: 409, code: 'CONTEST_DRAW_NOT_OPEN' });
 
     const empty = await openedContest(commissioner, leagueId, { name: `Empty draw ${RUN}`, sportEventIds: [races.first], contestType: ContestType.RANDOM_DRAW, templateId: templates.draw });
-    expectFunctionalError(await runContestDraw({ client: commissioner, path: { contestId: empty } }), { status: 409, code: 'CONTEST_DRAW_NO_ENTRIES' });
+    expectFunctionalError(await runContestDraw({ throwOnError: false, client: commissioner, path: { contestId: empty } }), { status: 409, code: 'CONTEST_DRAW_NO_ENTRIES' });
     expect(await getFunctionalPrisma().contestEntryPick.count({ where: { entry: { contestId: { in: [tiered, empty] } } } })).toBe(0);
   });
 });
@@ -321,20 +321,23 @@ describe('SDK Functional: the game rooms\' refusals', () => {
 
     // Squares: a box nobody holds cannot be cleared, and a board still in Set up cannot be drawn.
     const squaresDraft = await createContest({
+      throwOnError: false,
       client: c, path: { id: league.id },
       body: { name: `Squares ${RUN}`, sportEventIds: [title], contestType: ContestType.SQUARES, templateId: squaresTemplate, sportEventRoundMatchGameId: titleGame.gameId },
     });
     const squaresId = expectDefined(squaresDraft.data, `squares: ${JSON.stringify(squaresDraft.error)}`).contest.id;
-    expectFunctionalError(await drawSquaresNumbers({ client: c, path: { contestId: squaresId } }), { status: 409, code: 'SQUARES_DRAW_CLOSED' });
-    expect((await openContest({ client: c, path: { id: league.id, contestId: squaresId } })).data?.contest.status).toBe(ContestStatus.OPEN);
-    expectFunctionalError(await clearSquaresBox({ client: c, path: { contestId: squaresId, rowIndex: 3, columnIndex: 4 } }), { status: 404, code: 'SQUARES_BOX_NOT_CLAIMED' });
+    expectFunctionalError(await drawSquaresNumbers({ throwOnError: false, client: c, path: { contestId: squaresId } }), { status: 409, code: 'SQUARES_DRAW_CLOSED' });
+    expect((await openContest({ client: c, path: { id: league.id, contestId: squaresId } })).data.contest.status).toBe(ContestStatus.OPEN);
+    expectFunctionalError(await clearSquaresBox({ throwOnError: false, client: c, path: { contestId: squaresId, rowIndex: 3, columnIndex: 4 } }), { status: 404, code: 'SQUARES_BOX_NOT_CLAIMED' });
 
     // Pick'em: a week has no play-in, so a pick naming a seat is refused and nothing is saved.
     const pickEm = await openedContest(c, league.id, { name: `Pick'em ${RUN}`, sportEventIds: [week], contestType: ContestType.PICK_EM, templateId: pickEmTemplate });
     const entry = expectDefined((await enterContest({ client: c, path: { contestId: pickEm } })).data).entry;
-    const slot = await db.contestSeasonSlot.findFirstOrThrow({ where: { contestId: pickEm }, select: { id: true } });
+    // The entry's own slot row: the week's one slot, the one its picks are saved on.
+    const { contestSeasonSlotId } = await db.contestEntrySlot.findFirstOrThrow({ where: { contestEntryId: entry.id }, select: { contestSeasonSlotId: true } });
     expectFunctionalError(await saveGamePicks({
-      client: c, path: { contestId: pickEm, entryId: entry.id, contestSeasonSlotId: slot.id },
+      throwOnError: false,
+      client: c, path: { contestId: pickEm, entryId: entry.id, contestSeasonSlotId },
       body: { picks: [{ sportEventRoundMatchId: weekGame.matchId, fedSeasonSeatId: randomUUID() }] },
     }), { status: 422, code: 'PICK_SEAT_NOT_FED' });
     expect(await db.contestEntryPick.count({ where: { entryId: entry.id } })).toBe(0);

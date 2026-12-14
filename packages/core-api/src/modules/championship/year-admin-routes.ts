@@ -8,9 +8,9 @@ import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 // Registers the named components these routes $ref (#192).
 import '@poolmaster/shared/dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { restrictToRootAdmin } from '../../core/root-admin-guard';
 import { toChampionshipYearAdminDto } from '../../mappers';
 import type { ChampionshipYearAdminService } from './year-admin-service';
+import { AccessRole } from '../../plugins/route-access';
 
 export interface ChampionshipYearsAdminModuleOptions {
   championshipYearsAdmin: Pick<ChampionshipYearAdminService, 'listYears'>;
@@ -18,9 +18,9 @@ export interface ChampionshipYearsAdminModuleOptions {
 
 export function championshipYearsAdminModule(fastify: FastifyInstance, opts: ChampionshipYearsAdminModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
-  restrictToRootAdmin(fastify);
 
   fastify.get('/', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Championship years'],
       summary: 'List the championship years',

@@ -255,6 +255,7 @@ export function getSdkClient(): Client {
   return waitingForQueuedJobs(createClient(
     createConfig({
       baseUrl: getFunctionalBaseUrl(),
+      throwOnError: true,
     }),
   ));
 }
@@ -263,6 +264,7 @@ export function createAuthenticatedClient(accessToken: string): Client {
   const client = createClient(
     createConfig({
       baseUrl: getFunctionalBaseUrl(),
+      throwOnError: true,
     }),
   );
 
@@ -284,6 +286,7 @@ export function createCookieSessionClient(session: {
   const client = createClient(
     createConfig({
       baseUrl: getFunctionalBaseUrl(),
+      throwOnError: true,
     }),
   );
 
@@ -609,7 +612,7 @@ export async function cleanupFunctionalData(): Promise<void> {
 }
 
 export function expectFunctionalError(
-  result: { error?: unknown; response?: Response | undefined; data?: unknown },
+  result: { error: unknown; response?: Response | undefined; data?: unknown },
   expected: FunctionalErrorExpectation,
 ): void {
   expect(result.data).toBeUndefined();

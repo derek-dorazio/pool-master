@@ -43,14 +43,15 @@ whose file, `§` number or section name does not resolve. It lists the pending r
 | A list GET's statement count does not grow with its rows | `rules/testing-rules.md` §9B *Query Scaling Tests* | `npm run rules:check:query-scaling` |
 | No query per loop row where one batched read would do | `rules/review-triggers.md` §5 *Reviewing for performance cost* | `poolmaster/no-query-in-loop` |
 | An index serves every read and every foreign key | `rules/model-change-rules.md` *Indexes Follow The Reads And The Foreign Keys* | `tests/integration/index-check.ts` |
-| No raw SQL beyond what Prisma cannot express, each marked | `rules/service-rules.md` §5 *Prisma and Persistence* | `poolmaster/no-raw-sql` |
+| No raw SQL outside the lock code, and no new marker | `rules/service-rules.md` §5 *Prisma and Persistence* | `poolmaster/no-raw-sql` |
 
 ### Writes
 
 | Rule | Stated in | Check |
 |---|---|---|
 | One named port method per change; no `Partial<Entity>` update | `rules/architecture-rules.md` §5 *One function per question* | `poolmaster/no-catch-all-updates` |
-| A status moves only through a write guarded by the status it moves from | `rules/architecture-rules.md` §5 *One function per question* | `poolmaster/guarded-status-writes` |
+| A lifecycle status has one transition table, one `moveStatus` port method and one adapter file that writes the model (#3223: every write of it, other columns and nested writes included) | `rules/architecture-rules.md` §5 *One function per question* | The move type derived from the table (compile error); `poolmaster/guarded-status-writes` for the owner file |
+| A status with no table yet moves only through a write guarded by the status it moves from | `rules/architecture-rules.md` §5 *One function per question* | `poolmaster/guarded-status-writes` |
 | A filtered write has a `[leaves-others]` test | `rules/testing-rules.md` §9C *A filtered write leaves other rows alone.* | `npm run rules:check:query-cases` |
 | Every write route and every job is one unit of work; a write outside one throws | `rules/architecture-rules.md` §5 *What shares a transaction* | `tests/integration/core-api/unit-of-work.integration.ts`; Pending: #3005 part 3 lint that no repository write is reachable from a GET |
 | Nothing leaves the process inside a unit of work | `rules/architecture-rules.md` §5 *What shares a transaction* | Pending: #3005 part 3 lint that no provider or email call runs inside a write handler |
@@ -60,7 +61,7 @@ whose file, `§` number or section name does not resolve. It lists the pending r
 
 | Rule | Stated in | Check |
 |---|---|---|
-| Prisma is used only in repository adapters | `rules/architecture-rules.md` §5 *The service, layer by layer* | Pending: #3004 move the service queries and lint it |
+| Prisma is used only in repository adapters | `rules/architecture-rules.md` §5 *The service, layer by layer* | Pending: #3004 the composition root hands services ports only, and one dependency-direction rule holds the imports |
 | An in-memory fake passes the contract suite its Prisma adapter passes | `rules/testing-rules.md` §2 *In-memory fakes* | `npm run rules:check:fake-contracts` |
 
 ## 2. Adding a decision

@@ -1,15 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { explicitOrderValues, LeaguePlanOrder } from '@poolmaster/shared/domain';
 import { enumLabel } from '@poolmaster/shared/display-strings';
-import { extendLeaguePlanRenewal, updateLeaguePlan, type CustomerLeagueDto } from '@/lib/api';
+import { updateCustomerLeaguePlan, type CustomerLeagueDto } from '@/lib/api';
 import { buildLeaguePath } from '@/features/leagues/league-routing';
 import { commissionerNames } from './customer-league-columns';
 import { DateDisplay, DetailEditModal, FormField, LinkButton, Select, showToast } from '@/features/shared/ui';
-import { throwApiError } from '@/lib/errors';
-import { refreshAfterWrite, useInvalidatingMutation } from '@/lib/mutation-hooks';
+import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { PREVIEW_EXTEND_MONTHS, previewExtendMonthsLabel } from '@/features/plans/preview-extend-months';
 import {
@@ -19,7 +17,6 @@ import {
   type CustomerLeagueChange,
   type CustomerLeagueFormValues,
 } from './customer-league-edit';
-import { PartialSaveError, runSaveSteps, type SaveStep } from './save-steps';
 
 /**
  * One league on Customers › Leagues (#1883): its Details, an Actions section that opens the league
@@ -27,7 +24,6 @@ import { PartialSaveError, runSaveSteps, type SaveStep } from './save-steps';
  * back to the view (rules/ux-rules.md §12 item 14).
  */
 export function CustomerLeagueDialog({ league, onClose }: { league: CustomerLeagueDto; onClose: () => void }) {
-  const queryClient = useQueryClient();
   const [mode, setMode] = useState<'view' | 'edit'>('view');
   const testId = 'root-admin-customer-league-dialog';
   const form = useForm<CustomerLeagueFormValues>({
@@ -37,25 +33,15 @@ export function CustomerLeagueDialog({ league, onClose }: { league: CustomerLeag
   });
 
   const saveMutation = useInvalidatingMutation({
-    mutationFn: ({ extendMonths, plan }: CustomerLeagueChange) => {
-      const steps: SaveStep[] = [];
-      if (plan !== null) {
-        steps.push({ what: 'plan', run: async () => {
-          const response = await updateLeaguePlan({ path: { id: league.id }, body: { plan } });
-          if (!response.data) throwApiError(response.error, 'Plan change response is missing data.');
-        } });
-      }
-      if (extendMonths !== null) {
-        steps.push({ what: 'preview end', run: async () => {
-          const response = await extendLeaguePlanRenewal({ path: { id: league.id }, body: { months: extendMonths } });
-          if (!response.data) throwApiError(response.error, 'Preview extension response is missing data.');
-        } });
-      }
-      return runSaveSteps(steps);
-    },
-    // A half-applied save still changed the league, so the grid reads it again.
-    onError: (error) => {
-      if (error instanceof PartialSaveError) void refreshAfterWrite(queryClient, [QueryKeys.rootAdmin.manageLeagues, QueryKeys.leagues.all]);
+    // One request (#3132): the plan and the preview's end are saved together or not at all.
+    mutationFn: async ({ extendMonths, plan }: CustomerLeagueChange) => {
+      await updateCustomerLeaguePlan({
+        path: { id: league.id },
+        body: {
+          ...(plan !== null ? { plan } : {}),
+          ...(extendMonths !== null ? { extendRenewalMonths: extendMonths } : {}),
+        },
+      });
     },
     onSuccess: () => {
       showToast({ title: `Saved ${league.name}`, tone: 'success' });

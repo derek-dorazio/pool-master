@@ -73,6 +73,17 @@ and failing to push them again.
 A deploy run whose tests fail reports on the "CI is failing on main" issue, as a
 push run does: `main-ci-health-issue` runs on both.
 
+### Scheduled runs raise an issue when they fail
+
+Every workflow with a `schedule:` trigger (the full-season suite, known flaky tests, BALLDONTLIE
+feed drift, the QA e2e residue sweep, the weekly CodeQL scan) is watched by `.github/workflows/scheduled-run-alarm.yml`
+(#3172). GitHub's `workflow_run` event starts it when one of them completes on `main`, scheduled
+or by hand, and it runs `scripts/ci-failure-report.mjs` against that run: a failure opens
+"Scheduled run failing: <workflow>" (or comments on the open one) with each failed job's redacted
+log tail, and the next green run closes it. `scripts/scheduled-run-alarm.test.mjs` fails when a
+scheduled workflow is missing from the alarm's list. A run GitHub's scheduler skips never
+completes, so it raises nothing.
+
 ### Why the gated jobs carry `!cancelled()`
 
 A path-filter job called `changes` classifies which areas a change touches,
@@ -188,6 +199,7 @@ Rules:
         - service-build
         - service-image-smoke
         - service-mock-provider-build
+        - season-suite
   ✓ Require code scanning results
       CodeQL: security alerts high or higher, other alerts errors
 
@@ -240,14 +252,14 @@ Expected output:
   "bypass_actors": [],
   "current_user_can_bypass": "never",
   "strict_status_checks": true,
-  "required_status_checks": ["changes", "all-contract-gates", "service-lint-typecheck", "service-unit-tests", "service-integration-tests", "service-functional-api-tests", "schema-migration-drift", "poolmaster-unit-tests", "poolmaster-build", "poolmaster-browser-e2e-local", "service-build", "service-image-smoke", "service-mock-provider-build"],
+  "required_status_checks": ["changes", "all-contract-gates", "service-lint-typecheck", "service-unit-tests", "service-integration-tests", "service-functional-api-tests", "schema-migration-drift", "poolmaster-unit-tests", "poolmaster-build", "poolmaster-browser-e2e-local", "service-build", "service-image-smoke", "service-mock-provider-build", "season-suite"],
   "allowed_merge_methods": ["squash"],
   "code_scanning": [{"tool": "CodeQL", "security_alerts_threshold": "high_or_higher", "alerts_threshold": "errors"}]
 }
 ```
 
 If `include` is empty the ruleset applies to nothing. If `bypass_actors` is not empty, or
-the `required_status_checks` list is missing any of the thirteen job names, the gates are
+the `required_status_checks` list is missing any of the fourteen job names, the gates are
 partially bypassed — fix before treating the configuration as complete.
 
 ### Why the marker check matters here
@@ -256,6 +268,38 @@ partially bypassed — fix before treating the configuration as complete.
 literal `<!-- review:triggers -->` marker and **warns** if missing (#284 — it
 used to fail). Because the ruleset refuses direct pushes, every change reaches
 the check; its value now depends on the warning being read.
+
+## CodeQL code scanning
+
+CodeQL is the one security scanner in the gate set. The `protect-main` ruleset refuses a merge
+while a PR adds a CodeQL security alert of high severity or worse, and only the repository owner
+can dismiss an alert.
+
+It runs as GitHub's advanced setup: `.github/workflows/codeql.yml` scans the JavaScript/TypeScript
+source and the workflow files on every PR, every push to `main` and once a week, with CodeQL's
+default query suite. It replaced GitHub's default setup (2026-12-14) because only a workflow can
+read a config file for a repository on a personal account. **Default setup must stay off** in
+Settings → Code security: GitHub refuses the workflow's results while it is on.
+
+`.github/codeql/codeql-config.yml` narrows the scan in two ways, and each carries its reason there:
+
+- **Test code is out of scope** (`tests/`, `*.test.ts`, `*.test.tsx`, `clients/poolmaster/e2e`).
+  It is never deployed. Application source, scripts, the generated SDK and workflows stay in scope.
+- **One query is excluded, `js/missing-rate-limiting`.** It does not check that a route is
+  limited: it looks for a rate-limit plugin registered on the same app variable, or a literal
+  `config.rateLimit` in one call form. It flagged routes this app does limit and would pass a
+  limiter that limits nothing.
+
+What holds that query's job is the request-limit plugin
+(`packages/core-api/src/plugins/request-limit.ts`, #3227): every route has a request limit set by
+its role, counted per user for a role that needs a session and per address otherwise, and the
+route table integration test fails on a route without one or with one looser than its role's
+(`docs/DOMAIN-OPERATIONS.md` A10). Sign-in, sign-up and password reset also keep their own limits
+on tries at a credential.
+
+There is no baseline and no list of accepted alerts. An alert is fixed in code, or the owner
+dismisses it on GitHub with a reason. Excluding another query, or another path, is a change to a
+gate and takes an architecture review (`rules/architecture-principles.md` §6).
 
 ## Job DAG
 
@@ -357,10 +401,9 @@ documentation-only PR runs `all-contract-gates` and `changes` and nothing else.
 | `client` | `poolmaster-unit-tests` |
 | `batch` | `poolmaster-browser-e2e-local` skips when it is `true` |
 
-The two rule-scanner baselines, `scripts/text-style-baseline.json` and
-`scripts/duplicate-baseline.json`, count as documentation: only `rules:check` reads them, and
-`all-contract-gates` runs that on every PR. A web-app sweep that shrinks one runs the client
-jobs only. Every other file under `scripts/` still runs everything.
+The rule-scanner baselines listed in `DOC_ONLY_FILES` count as documentation: only `rules:check`
+reads them, and `all-contract-gates` runs that on every PR. A web-app sweep that shrinks one runs
+the client jobs only. Every other file under `scripts/` still runs everything.
 
 **UI batch branches.** CI also runs on pull requests into `ui-batch/**`
 (`rules/workflow-rules.md` §6 *UI batch branches*). There `changes` runs the classifier with
@@ -555,7 +598,7 @@ typechecked or linted.
 
 The parser is wired with `projectService: true` and
 `tsconfigRootDir: import.meta.dirname`, which requires Node ≥ 20.11 for
-`import.meta.dirname`. CI reads the Node version from `.nvmrc` (26.14.0, the
+`import.meta.dirname`. CI reads the Node version from `.nvmrc` (26.15.0, the
 Active LTS line, since #1385) and the Dockerfiles pin the same version, which
 satisfies that requirement.
 
@@ -618,10 +661,10 @@ gates added by the rule-enforcement hardening epic (`pool-master-1y8`).
 | 2 | Route discipline | `rules:check:route-discipline` | warn-only | 59 | The `service-rules.md §10` grep set: `prisma.*` calls in routes/handlers, inline `.map((`, `additionalProperties: true`, `SuccessResponse` on domain endpoints, inline JSON schemas | `scripts/check-route-discipline.mjs` |
 | 3 | ~~Test-disable discipline~~ | **migrated to ESLint** | blocking via `npm run lint` | 0 | `.skip` / `.todo` / `xit` / `it.fails` / `describe.skip` / `pending()`, plus `*.skip.test.ts` files and `skipped/` dirs. The `SKIP: #NN` escape comment was **removed** — see below. | `eslint-rules/no-disabled-tests.mjs` |
 | 4 | ~~Shared UI controls~~ | **migrated to ESLint** | blocking via `npm run lint` | 0 | Bare `<button>`, `<input>`, `<textarea>` and `<table>` in `features/**` outside `features/shared/ui/`. More precise than the scanner, which also flagged controls inside comments. | `eslint-rules/no-bare-ui-controls.mjs` |
-| 2a | Route authorization | `rules:check:route-authorization` | **blocking** | clean | A route whose full path has a parameter, under any mount (by-id like `/api/v1/contests` or nested like `/api/v1/leagues/:id/squads`), that declares no `preHandler`/`onRequest` hook and is not on `scripts/route-authorization-opt-outs.mjs` with a reason. Also fails a stale or reasonless opt-out. Added by #193; nested mounts since #292. | `scripts/check-route-authorization.mjs` |
-| 2b | Contract verification | `rules:check:contract-verification` | **blocking** | 15 listed gaps | An exported `*ResponseSchema` in `packages/shared/dto` that no test under `tests/` parses (`.safeParse(` / `.parse(` / `expectMatchesSchema(`) and that `scripts/contract-verification-gaps.mjs` does not list. Also fails a listed schema that is checked now or no longer exported, and a list longer than `GAP_CEILING`, so the list only shrinks. Added by #745. | `scripts/check-contract-verification.mjs` |
+| 2a | ~~Route authorization~~ | **replaced by the type** (#3161) | the app does not compile or start | 0 | Every route's required `access` (`plugins/route-access.ts`): a route without it does not compile, and the auth guard refuses to start the app on one that slips past the type. The scanner and its opt-out list are gone. | `packages/core-api/src/plugins/route-access.ts` |
+| 2b | Contract verification | `rules:check:contract-verification` | **blocking** | clean | An exported `*ResponseSchema` in `packages/shared/dto` that no test under `tests/` parses (`.safeParse(` / `.parse(` / `expectMatchesSchema(` / `okBody(`). There is no gap list. Added by #745. | `scripts/check-contract-verification.mjs` |
 | 2c | Query scaling | `rules:check:query-scaling` | **blocking** | clean | A GET route in `packages/shared/generated/openapi.json` whose 200 response holds an array, at any depth, that no test under `tests/` names as `route: 'GET <path>'` in a file calling `expectConstantQueries(` or `expectFixedQueries(`. There is no exemption list. Added by #1242. | `scripts/check-query-scaling.mjs` |
-| 2d | Duplicate code | `rules:check:duplicates` | **blocking** | none: the baseline is empty | A near-identical block (jscpd 5, the Rust engine, run as a binary that writes a JSON report; at least 50 tokens and 8 lines) between two files under `clients/poolmaster/src`, tests excluded, beyond what `scripts/duplicate-baseline.json` allows for that pair. Each baseline entry names the ticket that removes it, or the reason two blocks that only look alike stay. Also fails a pair that now holds fewer copies than its entry, and a baseline whose total `count` is not exactly `BASELINE_CEILING`, so the baseline only shrinks. Under a second on the whole web app. Added by #1287; moved to jscpd 5 by #1409. | `scripts/check-duplicates.mjs` |
+| 2d | Duplicate code | `rules:check:duplicates` | **blocking** | clean | A near-identical block (jscpd 5, the Rust engine, run as a binary that writes a JSON report; at least 50 tokens and 8 lines) between two files under `clients/poolmaster/src`, tests excluded. There is no list of copies allowed to stay. Under a second on the whole web app. Added by #1287; moved to jscpd 5 by #1409. | `scripts/check-duplicates.mjs` |
 | 5 | Form/query mirror | `rules:check:form-query-mirror` | warn-only | 1 | `useEffect` whose deps reference a TanStack Query result and whose body calls a `setState` (the form-overwrite-on-refetch hazard) | `scripts/check-form-query-mirror.mjs` |
 | 6 | Generated API freshness | `api:check` | **blocking** | clean | Re-exports OpenAPI to a tmp dir, regenerates the hey-api SDK, diffs against committed `packages/shared/generated/`. Fails if any file is stale. | `scripts/check-openapi-fresh.mjs` |
 | — | Plan references | `rules:check:plan-references` | warn-only | clean | A `plans/NN` citation in `docs/`, `rules/`, `requirements/`, `tech-specs/`, `AGENTS.md`, `CLAUDE.md`, or any `README.md` under `packages/` or `clients/` whose plan is absent from the tree and which has no `git show <sha>^:plans/NN-…` retrieval command within three lines (#147; `workflow-rules.md §0` governing rule 2). Accepted ADRs are exempt. The two source roots are scanned by file name, not walked wholesale, so build output cannot enter scope (#334). The hint's SHA is not verified — CI's shallow checkout cannot. | `scripts/check-plan-references.mjs` |
@@ -718,6 +761,32 @@ the test runners reads the list.
   07:37 UTC and by hand. It also fails on a ticket that is closed or not an issue, and on an entry
   past its fix-by date, naming it OVERDUE. It is not a PR gate, so a date passing never blocks an
   unrelated PR; the daily CI check reads its result.
+
+### Allow markers (#3123, #3124)
+
+An inline `// poolmaster-allow-<rule>: <reason>` comment excuses one finding of the rule or check
+that reads that word (`rules/workflow-rules.md` §3 *Allow markers*).
+`scripts/check-allow-markers.mjs` holds every marker to two things:
+
+- **It sits where its rule runs.** The check takes each marker word from its owner: an ESLint rule
+  of the local plugin declares it as `meta.allowMarker`, and a check script
+  (`check-computed-test-writes`, `check-balldontlie-league-names`) exports
+  `ALLOW_MARKER` and `readsMarkersIn(path)`. For a rule it asks ESLint's resolved config for the
+  file (`calculateConfigForFile`) whether the rule is on there. A marker in a file its rule or check
+  does not read, or a word nobody owns, fails with its file and line. So does the word with its
+  colon anywhere but the start of its own comment (a doc-block line, or after other words), where
+  no rule reads it. This is how the 173
+  `query-in-loop`, `position` and `list-lookup` markers in `tests/` were found: those rules run on
+  production source only.
+- **One that waits names its ticket.** A marker that waits on other work ends its reason with
+  `(waits on #<n>)`. Any other wording that says it waits fails.
+
+- **On PRs:** `npm run rules:check:allow-markers` (in `rules:check`, `--structure-only`) checks
+  both with no network.
+- **Daily:** the **Known flaky tests** workflow (`.github/workflows/flaky-tests.yml`) also runs the
+  full check, which asks GitHub for each waited-on ticket and fails on one that is closed or is not
+  an issue: the work is done, so the marker and the code it excuses go. Like the flaky list, it is
+  not a PR gate, so a ticket closing never blocks an unrelated PR.
 
 ## Detail: the review triggers check (advisory)
 
@@ -845,10 +914,9 @@ PR_NUMBER=42 node scripts/check-pr-review-triggers.mjs
 |---|---|---|
 | `poolmaster/no-mocked-api` via `npm run lint` (**block**) | A test added a module-level mock of the generated API. | Replace `vi.mock('@/lib/api', ...)` with MSW handlers under a shared test-handler module. See `rules/testing-rules.md §5` and the `pool-master-rop.4` cleanup defect. |
 | `rules:check:route-discipline` (warn) | A route or handler file violates `service-rules.md §10`. | Pull `prisma.*` calls into a service. Move inline `.map((...))` shaping into `packages/core-api/src/mappers/<module>.mapper.ts`. Replace `additionalProperties: true` with `zodToJsonSchema(SomeSchema)`. |
-| `rules:check:route-authorization` (**block**) | A route with a path parameter authorizes nowhere a reader can see, or an opt-out entry is stale or has no reason. | Declare the gate as a `preHandler` (`requireMemberOfLeague`, `requireMemberOfSquad`, `requireCommissionerForContest`, ...). If the route genuinely authorizes in its handler or service, add it to `scripts/route-authorization-opt-outs.mjs` with a one-line reason naming the function that does it. See `rules/service-rules.md` §3 *Route Authorization*. |
-| `rules:check:contract-verification` (**block**) | A response schema is never checked against a live response, or a gap entry is stale. | Add a contract-verification case for the endpoint, or call `expectMatchesSchema(Schema, res.data)` in a functional journey that already gets the response; delete the schema's entry from `scripts/contract-verification-gaps.mjs` if it had one. New schemas never go on that list. See `rules/testing-rules.md` §4 *Contract Verification Gate*. |
+| `rules:check:contract-verification` (**block**) | A response schema is never checked against a live response. | Add a contract-verification case for the endpoint, or call `expectMatchesSchema(Schema, res.data)` in a functional journey that already gets the response. See `rules/testing-rules.md` §4 *Contract Verification Gate*. |
 | `rules:check:query-scaling` (**block**) | A GET route answering with a list has no query-scaling test. | Add an `expectConstantQueries` case that reads the route with 2 and 20 child rows. See `rules/testing-rules.md` §9B *Query Scaling Tests*. |
-| `rules:check:duplicates` (**block**) | A web app file copies a block from another, or a PR removed a listed copy without updating the baseline. | Extract the shared piece and import it in both places (`rules/react-ui-rules.md` §5 *Component Reuse Threshold*). When a PR removes a listed copy, lower that pair's `count` in `scripts/duplicate-baseline.json` (or delete the entry at 0) and lower `BASELINE_CEILING` in `scripts/check-duplicates.mjs` to match. New copies never go on the baseline. |
+| `rules:check:duplicates` (**block**) | A web app file copies a block from another. | Extract the shared piece and import it in both places (`rules/react-ui-rules.md` §5 *Component Reuse Threshold*). |
 | `poolmaster/no-unawaited-send-error` via `npm run lint` (**block**) | A backend `sendError(...)` is discarded (`void sendError(...)` or a bare statement), so a hook could let Fastify run the handler behind its refusal. | Write `await sendError(...)` or `return sendError(...)`. See `rules/service-rules.md` §3 *Route Authorization*. |
 | `poolmaster/no-disabled-tests` via `npm run lint` (**block**) | A test was disabled. There is no exempting comment. | Either fix the test, or delete it and note the coverage gap in the slice's closing comment. |
 | `poolmaster/no-bare-ui-controls` via `npm run lint` (**block**) | A new bare `<button>`, `<input>`, `<textarea>` or `<table>` was introduced outside `features/shared/ui/`. | Use the shared `Button` / `FormField` / `Input` / `Textarea` components, or build the table from `SimpleTable` (`DataGrid` for search and sorting). See `rules/react-ui-rules.md §5A`. |
@@ -1016,7 +1084,7 @@ release, the mock contest feed provider has its own suite, and the full-season s
   - `npm run test:coverage:service:integration` — coverage variant
 - **CI job:** six shards, `service-integration-tests (1/6)` to `(6/6)`, each with its own Postgres service container, run `npm run test:integration -- --shard=k/6 --coverage` with Jest's default Babel provider and upload `coverage-final.json` (#302, #295, #778, #1483, #2441). Shards split by file, so every integration file must pass whichever other files share its shard (§9A isolation). The `service-integration-tests` job turns the shard results into the one verdict branch protection and `deploy-publish-images` depend on, then merges the shards' coverage reports and checks the per-file floors; it skips when the shards skip. How files are split is *Shards split by recorded duration* below.
 - **No type-checking at test time:** `tests/tsconfig.json` sets `isolatedModules`, so ts-jest compiles each file on its own without type-checking, which makes the integration and functional suites about a fifth faster (#778). `npm run typecheck:tests`, a required CI step and pre-push gate, type-checks the same files, and with the flag it also refuses the patterns that can't be compiled file by file. Run it alongside a suite locally.
-- **Missing-index check (#1243):** the app runs on a Prisma client of its own, and when each file ends `teardownIntegrationTests` asks Postgres to plan every distinct statement that client sent, with `enable_seqscan = off` and a generic plan. A plan that reads a table whole, by a sequential scan, an index walked by a column it does not lead on, or an index walked in order with every row filtered, fails the file, unless another index on the table could serve the read, the table is in `REFERENCE_TABLES` (`tests/integration/index-check.ts`), or `tests/integration/table-scan-allowances.ts` lists it with a reason. An allowance a shard never meets is not flagged, so a fix PR deletes its own entry. Rule: `rules/model-change-rules.md` *Indexes Follow The Reads And The Foreign Keys*.
+- **Missing-index check (#1243):** the app runs on a Prisma client of its own, and when each file ends `teardownIntegrationTests` asks Postgres to plan every distinct statement that client sent, with `enable_seqscan = off` and a generic plan, on a plan database of its own (#3070): the integration lane's Jest global setup (`tests/integration/global-setup.cjs`) migrates `<test database>_index_plan`, fills every growing table to the fixed row count `tests/integration/index-plan-database.ts` sets for it, and analyzes it once. Nothing writes there after, so the plans no longer follow what earlier files in the shard left or when autovacuum ran (which made this check fail main at random on 2026-12-10). Locally the database is kept between runs and rebuilt when a migration or that file changes. A plan that reads a table whole, by a sequential scan, an index walked by a column it does not lead on, or an index walked in order with every row filtered, fails the file, unless another index on the table could serve the read, the table is in `REFERENCE_TABLES` (`tests/integration/index-plan-database.ts`), or `tests/integration/table-scan-allowances.ts` lists it with a reason. An allowance a shard never meets is not flagged, so a fix PR deletes its own entry. Rule: `rules/model-change-rules.md` *Indexes Follow The Reads And The Foreign Keys*.
 - **Reproduce one shard locally:** `npm run test:integration -- --shard=1/6` (not the `test:service:integration` alias, which drops the flag: npm reads it as its own config).
 - **Pre-push gate:** only the integration files the change touches (`npm run test:integration -- <files>`); the full suite and the coverage floor are CI's gate (`rules/workflow-rules.md` §3). An unsharded full run takes about an hour in an agent container.
 - **Coverage policy:** **Per-file floors on the merged shard reports**, not in `tests/integration/jest.config.js`: every repository file under `packages/core-api/src/adapters/` reaches 90% lines and 80% branches. See *Repository coverage floor* below.
@@ -1071,18 +1139,19 @@ release, the mock contest feed provider has its own suite, and the full-season s
     - Act 7 (untagged, pre-merge only): a contest over two tournaments (#713, #749). The root admin builds and releases two more tournaments on act 1's tour, each on its own test slot, the same day a week out, through the same Manage pages. The commissioner signs back in (acts 2 and 3 keep the commissioner's and member's generated passwords for this), creates a tiered contest on the first, adds the second on the contest's Events page and opens it. The member signs back in, submits a roster for the first tournament, then switches the entry page to the second (its option reads "Not submitted") and submits a roster there. The root admin starts both and loads round 1 of each; the member's leaderboard switches between them, each showing that tournament's picks, while the entry's contest total is the sum of both tournaments' scores.
     - Acts 1–3 **write to QA on every deploy**. `afterAll` removes every attempt's data through the API with the admin token, in dependency order: the league (with its contest, entry, squads, memberships and invite link), the run's test slots (act 1's and act 7's two, each removed with its tournament, field, rounds, scores and tiers, and the last taking the test players no other field holds, #2075), then any player left, then both users. The seeded tour stays; nothing the run made is left behind.
   - `squad-management.e2e.ts` (untagged, pre-merge only) — squad management against the real API (#363). A fresh commissioner creates a run-named league and join URL; a fresh member joins and, on their own page › Edit, renames the squad and changes its icon in one save (checked on their own page and the Members directory), then invites a co-owner from their own page by a brand-new `@e2e.invalid` address, reading the pending invite code from the response. The co-owner registers through `/team-invite/<code>` and lands on the squad as their own. The commissioner then inactivates the squad from Commissioner tools › Members › Manage, and the root admin deletes it from the same Manage page — delete is root-admin only and requires an inactive squad. Each role keeps its own browser context, because a registered user's password is never kept. It is its own file, not a journey act, because deleting a squad deletes its contest entries. `afterAll` removes the league and the three users through the API.
-  - `racing-journey.e2e.ts` (untagged, pre-merge only) — racing end to end on the shared Manage pages (#623), on Formula 1, an active racing league with a feed (#2075: a league with no feed stays off, so no journey switches one on), in the golden journey's serial, one-`test()`-per-act shape. Act 1: the root admin finds the seeded Formula 1 series, creates ten test drivers in it and a race on a test slot under `/manage/sports/auto-racing`, enters the field, sets each driver's seed in their Field dialog, tiers the field from those seeds (two a tier over the series' five tiers), prices it and releases it. Act 2: a fresh commissioner creates a league and, on Create contest, picks auto racing, the race and tiers, and replaces the points table with 10, 6, 4, 2 before creating and opening the contest. Act 3: a fresh member joins by link and submits one driver from each tier, with no tiebreaker offered. Act 4: the root admin starts the race, checks the Results tab offers no paste or upload, sends the official finishing order by driver id through the test race's result route, as the feed would (one driver did not finish, #2008), completes the race, and reads the settled standing: the entry scores 16, which only the edited table gives (Formula 1's own would give 62). Teardown is the golden journey's.
+  - `racing-journey.e2e.ts` (untagged, pre-merge only) — racing end to end on the shared Manage pages (#623), on Formula 1, an active racing league with a feed (#2075: a league with no provider stays off, so no journey switches one on), in the golden journey's serial, one-`test()`-per-act shape. Act 1: the root admin finds the seeded Formula 1 series, creates ten test drivers in it and a race on a test slot under `/manage/sports/auto-racing`, enters the field, sets each driver's seed in their Field dialog, tiers the field from those seeds (two a tier over the series' five tiers), prices it and releases it. Act 2: a fresh commissioner creates a league and, on Create contest, picks auto racing, the race and tiers, and replaces the points table with 10, 6, 4, 2 before creating and opening the contest. Act 3: a fresh member joins by link and submits one driver from each tier, with no tiebreaker offered. Act 4: the root admin starts the race, checks the Results tab offers no paste or upload, sends the official finishing order by driver id through the test race's result route, as the feed would (one driver did not finish, #2008), completes the race, and reads the settled standing: the entry scores 16, which only the edited table gives (Formula 1's own would give 62). Teardown is the golden journey's.
   - `knockout-journey.e2e.ts` (untagged, pre-merge only) — a knockout contest end to end on the 2025 WNBA playoffs as they were played (#749), in the same serial shape. Act 1: the root admin creates the eight teams in the seeded NCAA Men's Basketball league and a tournament on a quarterfinal test slot a week out, set to three rounds in its settings, sets each team's seed and odds in the field grid, tiers the field from its odds (two a tier), prices it, loads the bracket through the API (Manage has no bracket upload; a bracket arrives from a sport data file) with the 2 seed's opponent left open, completes that pairing on the bracket tab and releases the tournament. Act 2: a fresh commissioner creates a basketball contest on it, one team a tier with all four counting, scored 1, 2, 4 a round with the seed-difference upset bonus. Act 3: a fresh member joins by link and picks the 2, 4, 6 and 7 seeds, each offered with its seed, with no tiebreaker. Act 4: the root admin starts the tournament and names each series' winner on the bracket tab; after the first round the leaderboard shows 6 (the Fever's upset bonus of 3, the Storm eliminated), and after the final and completion the settled entry scores 17 with the Aces as champions (11 without the bonus). The bracket's games carry no times, so nothing depends on the date.
   - `squares-journey.e2e.ts` (untagged, pre-merge only) — a Super Bowl squares contest end to end (#774), in the same serial shape. Act 1: the root admin builds and releases an American football event of one game between two teams on a test slot of the seeded NFL, through the API. Act 2: a fresh commissioner creates a Squares contest on that game from the create screen (the game picker offers it as away vs home), opens it and makes a join link. Act 3: a fresh member joins by link, enters, lands back on the contest page (a squares entry has no page of its own, #1766), and claims a box on its board, which the grid shows under their entry with their claimed count. Act 4: the commissioner signs back in, draws the numbers from the leaderboard, and both digit edges fill in with the box still the member's. Nothing depends on today's date: the game kicks off in 2099.
   - `bowl-games-journey.e2e.ts` (untagged, pre-merge only) — NCAA men's football's bowl games (#2154), in the same serial shape. Act 1: through the API, the root admin builds an event of two bowl games on a test slot of the seeded league's BOWLS definition and releases it with no seeds, tiers or prices, because no tiered or budget setup covers the bowls. Act 2: a fresh commissioner creates a Pick'em contest on the bowls, which starts on straight up, then a Squares contest on the first bowl game, which the game picker offers as away @ home. Nothing depends on today's date: the bowls are in 2099.
+  - `contest-setup-journey.e2e.ts` (untagged, pre-merge only) — every contest type the API serves is set up through the commissioner's own screens (move A of the 12-14 architecture review). Act 1: through the API, on the sport league offering the most contest types, the root admin releases one game between two test teams for each slot the rows' templates play; the rows are the contest types `ContestDto` declares, and a type with no served template (the Clutch Card on a fresh stack) is annotated, never passed silently. Act 2: a fresh commissioner creates a league, then for each type picks the event and the format on Create contest, sizes the counts the template sets for a full field down to the two teams, names it, creates it and opens it. Act 3: a fresh member joins by the league's link and opens each contest page, which must be healthy (as in the screens spec) and offer the way in the API allows (pick, or join the draw). About 25 seconds.
   - `screen-matches-api.e2e.ts` (untagged, pre-merge only) — the screens show what the API decides (#2819, `rules/testing-rules.md` §6 *Browser E2E Tests*). One test: through the API it builds, on the sport league offering the most contest types, one released event of one game between two test teams for each slot the rows' templates play, and for every contest type `ContestDto` declares that the API serves a template for, a league with one contest, its commissioner and one member. It then walks the statuses `ContestDto` declares (Set up, Open, Live, Final), one step each, moving every contest on together through the real endpoints (open; the game's slot started and its first period scored; its winner named and its slot completed). In each, the commissioner and the member open League Home, the contest page and (the commissioner) the manage page, and each screen must show no `role="alert"`, no raw display key or enum code and no API answer of 4xx or 5xx, and offer exactly the `data-action` names the API's answers allow that viewer (`e2e/helpers/screen-actions.ts`). Open is checked twice, before and after the member enters, for the entry limit. Checks are soft, so one status's failure still lets the later ones run. A contest type with no served template (the Clutch Card on a fresh stack) is annotated as skipped. About two and a half minutes.
   - `phone-layout.e2e.ts` (untagged, pre-merge only) — the app at iPhone width (#929): Chromium with a 390px viewport, touch and an iPhone user agent, which stands in for both phone browsers because page width is decided by the CSS. A fresh commissioner registers, creates a run-named league and opens Create contest through the Commissioner tools gear. Each page along the way must be no wider than the screen, and the league home and Create contest are also checked at 320px (a wider page makes the phone zoom out or scroll sideways), and every visible form field must be at least 16px (smaller, and iOS Safari zooms in on tap). `afterAll` removes the league and the user through the API.
 - **Credentials:** `POOLMASTER_E2E_ADMIN_PASSWORD` (required, no default — a missing value fails the spec immediately) and `POOLMASTER_E2E_ADMIN_IDENTIFIER` (defaults to the admin username). Users the suite registers get `@e2e.invalid` addresses.
 - **Test-name marker (#1401):** every spec names what it creates through `e2e/helpers/test-marker.ts`: a run id (the start time in base 36, then four hex characters), names `E2E <label> <runId>`, users `e2e-<role>-<runId>` at `@e2e.invalid`, league codes `E2E<letter><RUNID>`. The residue sweep finds leftovers by the same module, so a spec that names something any other way is never swept. `e2e/helpers/test-marker.test.ts` (run by the web app's Vitest) pins every shape the specs use and rejects names with no run id.
 - **Residue sweep (#1401):** each spec's `afterAll` removes what it made, but a cancelled or timed-out run never reaches it. The **Sweep QA e2e residue** workflow (`.github/workflows/sweep-qa-e2e-residue.yml`, nightly at 08:00 UTC, about 3 AM Eastern, and by hand) runs `npm run e2e:sweep-residue --workspace @poolmaster/poolmaster` against QA with the e2e admin secrets. It removes, through the admin API and the teardown helpers, every run older than two hours (`SWEEP_MIN_AGE_HOURS`, or the dispatch input): leagues, then the run-labelled test slots of every sport league (#2075), each with its event and the test participants of its field that no other field holds, then any players left, and users (never a root admin). Seeded leagues stay. It refuses any site but QA and localhost, writes what it removed to the step summary, and fails the run when a removal fails. Queued emails to `@e2e.invalid` addresses stay. `residue-sweep.e2e.ts` leaves a run behind on purpose and sweeps it, and the `poolmaster-browser-e2e-local` job runs the sweep over the whole local stack after the suite.
-- **Concurrency:** `fullyParallel: true`, except `golden-journey.e2e.ts`, `racing-journey.e2e.ts`, `knockout-journey.e2e.ts`, `squares-journey.e2e.ts` and `bowl-games-journey.e2e.ts`, whose acts run serially in one worker because each consumes the one before it. No spec shares data with another; every name a run creates carries a run id computed inside the test body.
+- **Concurrency:** `fullyParallel: true`, except `golden-journey.e2e.ts`, `racing-journey.e2e.ts`, `knockout-journey.e2e.ts`, `squares-journey.e2e.ts`, `bowl-games-journey.e2e.ts` and `contest-setup-journey.e2e.ts`, whose acts run serially in one worker because each consumes the one before it. No spec shares data with another; every name a run creates carries a run id computed inside the test body.
 - **Retries:** 1 in CI, 0 locally.
-- **Artifacts on failure:** trace, screenshot, video, in both jobs. A trace records every `fill()` value and request and response body, so the config's `globalTeardown` (`e2e/redact-artifacts.ts`) scrubs usernames, email addresses, passwords and session tokens out of everything in `test-results/` before the HTML reporter copies it. It is a denylist: text is redacted, recognised media is kept, and anything else — or a trace it cannot rewrite — is deleted rather than kept. It cannot scrub pixels: screenshots, video and the trace's filmstrip still show what was typed into the identifier field (password fields render masked).
+- **Artifacts on failure:** trace, screenshot, video, in both jobs. The local-stack job also uploads them, with the server logs and a 14-day retention, when the job passes but a test failed before passing on its retry (#3229): the failed attempt's trace is the evidence for that test's entry in `tests/flaky-tests.json`. A trace records every `fill()` value and request and response body, so the config's `globalTeardown` (`e2e/redact-artifacts.ts`) scrubs usernames, email addresses, passwords and session tokens out of everything in `test-results/` before the HTML reporter copies it. It is a denylist: text is redacted, recognised media is kept, and anything else — or a trace it cannot rewrite — is deleted rather than kept. It cannot scrub pixels: screenshots, video and the trace's filmstrip still show what was typed into the identifier field (password fields render masked).
 - **Local commands:**
   - `npm run test:poolmaster:browser-e2e` — run every spec
   - `npm run test:poolmaster:browser-e2e:smoke` — run only `@smoke`
@@ -1109,7 +1178,7 @@ release, the mock contest feed provider has its own suite, and the full-season s
 - **Environment:** its own fresh database (`SEASON_DATABASE_URL`, default `poolmaster_season_test`; it refuses any but a local `*_test` one), the real app in a child process, a fake provider vendor over TLS that checks every request and reply against the vendored vendor documents, and an SMTP sink. How it works is [`tests/season/README.md`](../tests/season/README.md).
 - **Scope:** a whole season per contest type, through the API: league, email invites, contests from setups, picks, results through the sync, settlement, a correction's re-settle and the championship year's close. Wiring only; the cases stay in unit suites (`rules/testing-rules.md` §2).
 - **Local command:** `npm run test:season` (builds `@poolmaster/shared` first). Takes several minutes of real time: kickoffs and pick locks run on the clock.
-- **CI:** not a PR gate. The **Full-season suite** workflow (`.github/workflows/season.yml`) runs nightly at 07:17 UTC (about 2:17 AM Eastern; GitHub may start a scheduled run late or skip it) and by hand (`workflow_dispatch`); the daily CI check reads its result. Each row file is its own job (a matrix read from the folder, so a new row file joins on its own), so a slow row can't push the others past their limit and a failure names its row. Run one row locally with `npm run test:season -- tests/season/<row>.season.ts`.
+- **CI:** the stability gate (`rules/architecture-principles.md` §5, move A). The **CI** workflow runs it (`season-rows`, calling `.github/workflows/season.yml`) on every pull request and main push whose changed files touch `packages/core-api/`, `packages/shared/` or `tests/season/` (the classifier's `season` output in `scripts/ci-changed-areas.mjs`; a shared build input or an unclassified path runs it too), and its one summary check, `season-suite`, is required on `main`: green when every row passed or when no row had to run. Each row file is its own job (a matrix read from the folder, so a new row file joins on its own), so a slow row can't push the others past their limit and a failure names its row. Rows bring kickoffs forward rather than waiting for them, so the gate takes about as long as its longest row, about 6 minutes after `npm ci`. The **Full-season suite** workflow also runs nightly at 07:17 UTC (about 2:17 AM Eastern; GitHub may start a scheduled run late or skip it) and by hand (`workflow_dispatch`). Run one row locally with `npm run test:season -- tests/season/<row>.season.ts`.
 - **Coverage:** none.
 
 ### Shards split by recorded duration (#2441)
@@ -1161,8 +1230,7 @@ Query Runs In A Repository Test*.
   integration test title carries as `[<case>]` under a title naming `<Class or port>.<method>`, or the method nested under one naming the class or port. No baseline.
 - **Job run-twice tests:** `npm run rules:check:job-repeat-tests` (in `rules:check`) fails a
   `BackgroundJobType` that no integration test title names with `[run-twice]` (`rules/testing-rules.md`
-  §8A). Baseline: `scripts/job-repeat-baseline.json`.
-- **All three baselines only shrink:** `rules:check:baseline-ratchet` refuses a new entry.
+  §8A). No baseline.
 - **Reproduce locally:** one full unsharded run, then the check (a partial run makes everything it
   skipped look untested):
   ```
@@ -1197,14 +1265,13 @@ The two suite-level thresholds are intentionally **regression floors**, not targ
 ```
 .github/workflows/ci.yml             — workflow definition
 .github/dependabot.yml               — weekly dependency update PRs
+.github/workflows/codeql.yml         — CodeQL code scanning (advanced setup)
+.github/codeql/codeql-config.yml     — what CodeQL scans, and the one excluded query
 package.json                         — npm script wiring (rules:check chain, api:check)
 scripts/rule-check-utils.mjs         — shared file-walk + reporting helpers
 eslint-rules/no-mocked-api.mjs       — gate 1 (migrated from scripts/)
 scripts/check-route-discipline.mjs   — gate 2
-scripts/check-route-authorization.mjs — gate 2a, with its opt-out list in
-                                        scripts/route-authorization-opt-outs.mjs
-scripts/check-contract-verification.mjs — gate 2b, with its known gaps in
-                                        scripts/contract-verification-gaps.mjs
+scripts/check-contract-verification.mjs — gate 2b
 scripts/check-query-scaling.mjs — gate 2c
 eslint-rules/no-disabled-tests.mjs — gate 3 (migrated from scripts/)
 eslint-rules/no-bare-ui-controls.mjs — gate 4 (migrated from scripts/)
@@ -1213,6 +1280,8 @@ scripts/check-openapi-fresh.mjs      — gate 6
 scripts/check-plan-references.mjs    — plan references (warn-only, #147)
 scripts/check-flaky-tests.mjs        — known flaky tests list (shape on PRs; tickets and
                                         fix-by dates daily, .github/workflows/flaky-tests.yml)
+scripts/check-allow-markers.mjs      — allow markers sit where their rule runs, and waiting ones name
+                                        a ticket (shape on PRs; ticket states daily, flaky-tests.yml)
 scripts/check-pr-review-triggers.mjs    — review triggers gate (PRs only)
 scripts/check-schema-migration-drift.mjs — schema/migration drift gate (#340),
                                           run by the schema-migration-drift job

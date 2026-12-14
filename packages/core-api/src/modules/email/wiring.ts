@@ -5,25 +5,17 @@
  */
 
 import { systemClock } from '../../core/clock';
-import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailConfig } from '@poolmaster/shared/dto';
-import {
-  PrismaEmailMessageRepository,
-  PrismaEmailOptOutRepository,
-  PrismaEmailSuppressionRepository,
-  PrismaUserRepository,
-} from '../../adapters';
+import type { EmailMessageRepository, EmailOptOutRepository, EmailSuppressionRepository, UserRepository } from '@poolmaster/shared/db';
 import { readAppEnv, readJwtSecret } from '../../core/config';
-import { ROUTE_UNIT_OF_WORK } from '../../core/unit-of-work';
-import { PrismaUnitOfWork } from '../../adapters/prisma-unit-of-work';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { EmailDeliveryEvents } from './email-delivery-events';
 import { EmailMessageRetention } from './email-message-retention';
 import { EmailPreferencesService } from './email-preferences-service';
 import { EmailSender } from './email-sender';
 import { EmailService } from './email-service';
-import { EmailTestService } from './email-test-service';
+import { EmailTestService, type EmailTestServiceOptions } from './email-test-service';
 import { SystemEmailAdminService } from './system-email-admin-service';
 import { createMailDeliveryProvider, readApplicationBaseUrl, readMailDeliveryConfig } from './mail-delivery';
 import { UnsubscribeTokens } from './unsubscribe-tokens';
@@ -43,8 +35,18 @@ export interface EmailOutbox {
   systemEmails: SystemEmailAdminService;
 }
 
+/** The ports the outbox reads and writes, named as the composition root names them (#3004). */
+export interface EmailPorts {
+  readonly emailMessages: EmailMessageRepository;
+  readonly emailOptOuts: EmailOptOutRepository;
+  readonly emailSuppressions: EmailSuppressionRepository;
+  readonly users: UserRepository;
+}
+
 export function createEmailOutbox(options: {
-  prisma: PrismaClient;
+  ports: EmailPorts;
+  /** The unit of work a root admin's test email is recorded in: the composition root's, over the app's client. */
+  unitOfWork: EmailTestServiceOptions['unitOfWork'];
   readConfig: () => EmailConfig;
   planEntitlements: Pick<PlanEntitlementsService, 'forPlan' | 'featureStartsAt'>;
   env?: NodeJS.ProcessEnv;
@@ -59,9 +61,7 @@ export function createEmailOutbox(options: {
 }): EmailOutbox {
   const mailConfig = readMailDeliveryConfig(options.env);
   const transport = createMailDeliveryProvider(mailConfig, options.logger);
-  const messages = new PrismaEmailMessageRepository(options.prisma);
-  const suppressions = new PrismaEmailSuppressionRepository(options.prisma);
-  const optOuts = new PrismaEmailOptOutRepository(options.prisma);
+  const { emailMessages: messages, emailSuppressions: suppressions, emailOptOuts: optOuts, users } = options.ports;
   const unsubscribeTokens = new UnsubscribeTokens(readJwtSecret());
   const sender = new EmailSender({ now: systemClock,
     messages,
@@ -84,7 +84,6 @@ export function createEmailOutbox(options: {
     logger: options.logger,
   });
   const deliveryEvents = new EmailDeliveryEvents({ messages, suppressions, logger: options.logger });
-  const users = new PrismaUserRepository(options.prisma);
   const preferences = new EmailPreferencesService({
     users,
     optOuts,
@@ -98,7 +97,7 @@ export function createEmailOutbox(options: {
     messages,
     users,
     environment: readAppEnv(options.env ?? process.env),
-    unitOfWork: new PrismaUnitOfWork(options.prisma, ROUTE_UNIT_OF_WORK),
+    unitOfWork: options.unitOfWork,
   });
   const retention = new EmailMessageRetention(messages);
   const systemEmails = new SystemEmailAdminService({ now: systemClock,

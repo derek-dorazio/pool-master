@@ -11,7 +11,6 @@ import {
   type Fact,
 } from '@/features/shared/ui';
 import { updateParticipant, type SportLeagueParticipantOverviewDto } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -56,7 +55,6 @@ export function LeagueParticipantDialog({
   const saveMutation = useInvalidatingMutation({
     mutationFn: async (values: ParticipantValues) => {
       const response = await updateParticipant({ path: { id: participant.id }, body: participantUpdateBody(current, values) });
-      if (!response.data?.participant) throwApiError(response.error, 'Participant update response is missing data.');
       return response.data.participant;
     },
     invalidates: [QueryKeys.rootAdmin.manageSport.leagueParticipantOverviews(sportLeagueId)],

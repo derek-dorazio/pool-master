@@ -7,7 +7,7 @@ import { registerSchema } from './schema-registry';
 import { ContestTiebreakerDtoSchema } from './contest-tiebreaker.dto';
 import { SportEventRoundSlotDtoSchema } from './bracket.dto';
 import { ContestEntryStatus, HomeAway, MatchStatus, PickEmMode, PickOutcome, PredictionVoidReason, ContestType, SportEventStatus, SurvivorWeekOutcome } from '../domain/enums';
-import { SURVIVOR_LIVES_MAX } from '../domain/contest-rules';
+import { SURVIVOR_LIVES_MAX, SurvivorContestRulesSchema } from '../domain/contest-rules';
 
 // --- Requests ---
 
@@ -132,7 +132,6 @@ export const GamePicksResponseSchema = z.object({
   slate: GamePicksSlateDtoSchema.nullable().describe('A ranked pick\'em\'s slate (#2165); null in every other pool, which picks every game.'),
   survivor: GamePicksSurvivorDtoSchema.nullable().describe('A survivor pool\'s season for the entry; null in the other pools.'),
   status: z.enum(ContestEntryStatus).describe('The entry\'s status on this entry slot: DRAFT while picking, SUBMITTED once every game is picked and submitted. Only a submitted week counts.'),
-  submittedAt: z.iso.datetime().nullable(),
   picksCloseInRound: z.number().int().nullable().describe('A bracket that starts after the event\'s opening round (a second-chance bracket, #721): its first round, whose first game closes the picks; that round\'s games are in `games`. Null for a bracket that starts with the event, whose picks close at the event\'s start, and in a pick\'em or survivor pool (#3076). A client words the close from this and works out no round of its own.'),
   ownEntry: z.boolean().describe('Whether the caller is on the entry\'s team, and so sees every pick on it.'),
   canSubmit: z.boolean().describe('Whether the caller can submit the event now: their own draft entry, every game picked with valid confidence values and the tiebreaker given, before the first game starts.'),
@@ -147,7 +146,7 @@ export const GamePicksResponseSchema = z.object({
   tiebreaker: ContestTiebreakerDtoSchema.nullable().describe('The contest\'s tiebreaker (#368): what the guess is of and the range a save takes. Null when the contest has none, and its entries submit without a guess.'),
   points: z.number().int().nullable().describe('Points so far: a bracket\'s round values and upset bonuses, a pick\'em pick\'s 1 point, or its confidence value, for each correct pick. Null on another team\'s entry until all its picks are revealed.'),
   maxPossiblePoints: z.number().int().nullable().describe('Points so far plus what every pick still pending is worth: the most the entry can still reach. Null where points is.'),
-  games: z.array(GamePickGameDtoSchema).describe('The entry slot\'s games in game-number order: a pick\'em or survivor week\'s own slot\'s, a bracket\'s covered rounds\'. Cancelled games are left out: they are not picked. In a pick\'em or survivor pool so are games postponed or moved to another week (#2016).'),
+  games: z.array(GamePickGameDtoSchema).describe('The entry slot\'s games in the order its pick screen lists them (#3140), which a client keeps: a bracket by round then match, a pick\'em or survivor week by kickoff, then round and match. They are a pick\'em or survivor week\'s own slot\'s, a bracket\'s covered rounds\'. Cancelled games are left out: they are not picked. In a pick\'em or survivor pool so are games postponed or moved to another week (#2016).'),
   voidedPicks: z.array(VoidedGamePickDtoSchema).describe('The entry\'s picks voided because their games were postponed or moved to another week (#2016), in game order. Empty on another team\'s entry.'),
 }).describe('A prediction contest entry\'s picks on one event\'s games.');
 export type GamePicksResponse = z.infer<typeof GamePicksResponseSchema>;
@@ -310,6 +309,7 @@ export type SurvivorLeaderboardEntryDto = z.infer<typeof SurvivorLeaderboardEntr
 
 export const SurvivorLeaderboardResponseSchema = z.object({
   contestId: z.uuid(),
+  rules: SurvivorContestRulesSchema.describe('The contest\'s survivor rules, the ones its standings are worked out by (#3162): its lives and whether teams can be picked again. The board words its rules from these and assumes neither.'),
   currentWeekId: z.uuid().nullable().describe('The week the board opens on, by its `contestSeasonSlotId`: the latest week that has started, else the first. Null for a contest with no weeks.'),
   currentWeekLive: z.boolean().describe('Whether the current week is being played: it has started and is not yet decided.'),
   weeks: z.array(SurvivorLeaderboardWeekDtoSchema).describe('The contest\'s weeks in week order.'),

@@ -1,5 +1,0 @@
-{
-  "$comment": "poolmaster/no-clock-year-or-league-tables (rules/domain-model-conventions-rules.md §17): the clock-year and league-keyed-table hits each file may still have. A file over its count reports every hit, so a listed file cannot add one. Counts only go down (rules:check:baseline-ratchet): read the Season or the fact from the model, then lower or delete the entry. scripts/clock-year-baseline.test.mjs fails an entry above what the file has now. Nothing is ever added.",
-  "clients/poolmaster/src/features/contest-types/illustrations.tsx": 1,
-  "clients/poolmaster/src/features/contest-types/sport-blurbs.ts": 1
-}

@@ -20,16 +20,12 @@ import {
   setSeasonSlotBracketSeats,
   type SeasonSlotBracketSeatsResponse,
 } from '@poolmaster/shared/generated/hey-api';
-import { awaitJobsIdle, must, sleep } from './harness';
-import { addSyncedSeason, awaitJob, awaitPickRoom, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, pickRoster, seasonCast, settledWinners, keysLeaning, type CastLeague, openFindings, pickBySeed, seasonSlots, syncAndRelease, syncEvents, syncField, syncScores, type Member, type SeasonSlot, type SyncedLeague } from './journey';
+import { awaitJobsIdle, must } from './harness';
+import { addSyncedSeason, awaitJob, awaitPickRoom, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, pickRoster, seasonCast, settledWinners, keysLeaning, kickOffNow, SCHEDULE_AHEAD_MS, type CastLeague, openFindings, pickBySeed, seasonSlots, syncAndRelease, syncEvents, syncField, syncScores, type Member, type SeasonSlot, type SyncedLeague } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { SeriesWorld, type SeriesDialect, type SeriesGameRow, type SeriesTeam } from './world/series-world';
 
-/** Time from scheduling a setting-up wave's games to their start: enough to release, set up both leagues' contests and pick. */
-const FIRST_WAVE_LEAD_MS = 3 * 60 * 1000;
-/** Time from scheduling a later wave's games to their start: enough to sync and pick. */
-const NEXT_WAVE_LEAD_MS = 75 * 1000;
 /** The slot kinds a postseason plays, in the order it plays them: a wave is one kind's matches. */
 const ROUND_ORDER: readonly SeasonSlot['slotKind'][] = ['PLAY_IN', 'ROUND_OF_64', 'ROUND_OF_32', 'ROUND_OF_16', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL'];
 
@@ -107,7 +103,10 @@ async function playOn(active: SeasonRun, world: SeriesWorld, { dialect, rosterSe
   // The Season's teams are the teams its games name (#2907), and a series league's slate is its
   // postseason: the vendor lists a regular-season game for every team on the Season's first day,
   // which the run's Season (moved to start yesterday) holds.
-  const regularSeasonDay = new Date(Date.now() - 12 * 60 * 60 * 1000);
+  // A minute ago, so the playoffs usually start in the same calendar week as the last regular-season
+  // games, as the NHL's and WNBA's 2025 playoffs did. The vendor marks each playoff game postseason,
+  // so none lands in that week's event (#3214), and the row waits for no week to end.
+  const regularSeasonDay = new Date(Date.now() - 60 * 1000);
   // Each team against the next, the last against the first, so an odd count leaves no team out.
   for (const [index, team] of world.teams.entries()) {
     if (index % 2 === 0 || index === world.teams.length - 1) {
@@ -170,16 +169,31 @@ async function playOn(active: SeasonRun, world: SeriesWorld, { dialect, rosterSe
   /** When the last wave's scores were read: a Clutch Card's tier set is built after it. */
   let scoredAt = new Date();
   let wave = earliest(seatedMatches(world, slots, seats, seriesGamesOf));
+  /**
+   * The first game of each series of the round a play-in feeds whose two teams are already seated:
+   * the vendor lists it with the play-in, as the league publishes it, so the round has a lock and
+   * the bracket filled before the play-in takes entries until then. Its wave plays it as game 1.
+   */
+  const listedEarly = new Map<string, SeriesGameRow>();
+  const seriesKey = (match: Pick<WaveMatch, 'seasonSlotId' | 'matchNumber'>) => `${match.seasonSlotId}#${match.matchNumber}`;
   while (wave.length > 0) {
-    // A wave that sets contests up (the release's, and the first past any play-in) needs the longer lead.
     const clutchCard = clutchCards[wave[0].slotKind];
     // A Clutch Card on a later round picks from a tier set built once the round before has completed,
     // its Games' final box scores are read and its players rated again: until then a card on it
     // cannot open (CONTEST_PICKS_NOT_TIERED). The wave is scheduled once the set is built.
     if (clutchCard !== undefined && released) await awaitJob(active.admin, 'BUILD_PLAYER_TIER_SETS', scoredAt);
-    const lead = playoffEventId === undefined || plays.some((own) => own.drawn === undefined) || clutchCard !== undefined ? FIRST_WAVE_LEAD_MS : NEXT_WAVE_LEAD_MS;
-    const startsAt = new Date(Date.now() + lead);
-    const games = wave.flatMap((match) => Array.from({ length: match.games }, (_, game) => world.schedule(year, match.slotKind === 'PLAY_IN' ? 'playIn' : 'postseason', match.winner.team, match.loser.team, new Date(startsAt.getTime() + game * 1000))));
+    const startsAt = new Date(Date.now() + SCHEDULE_AHEAD_MS);
+    const games = wave.flatMap((match) => {
+      // A series listed early plays its later games after its Game 1: the feed numbers a series' games in the order they start.
+      const listed = listedEarly.get(seriesKey(match));
+      const first = listed?.at ?? startsAt;
+      return Array.from({ length: match.games }, (_, game) => (game === 0 && listed) || world.schedule(year, match.slotKind === 'PLAY_IN' ? 'playIn' : 'postseason', match.winner.team, match.loser.team, new Date(first.getTime() + game * 1000)));
+    });
+    if (wave[0].slotKind === 'PLAY_IN') {
+      for (const match of earliest(seatedMatches(world, slots, seats, seriesGamesOf).filter((each) => each.slotKind !== 'PLAY_IN'))) {
+        listedEarly.set(seriesKey(match), world.schedule(year, 'postseason', match.winner.team, match.loser.team, new Date(startsAt.getTime() + 60_000)));
+      }
+    }
     await syncEvents(active, league);
 
     if (playoffEventId === undefined) {
@@ -241,7 +255,8 @@ async function playOn(active: SeasonRun, world: SeriesWorld, { dialect, rosterSe
       }
     }
 
-    await sleep(Math.max(0, startsAt.getTime() + 5_000 - Date.now()));
+    // The vendor brings the wave forward to start now; the better seed wins every game.
+    await kickOffNow(active, league, [playoffEventId], (to) => world.bringForward(games, to));
     for (const game of games) world.finish(game, 5, 2);
     scoredAt = new Date();
     await syncScores(active, [playoffEventId]);
@@ -366,7 +381,8 @@ async function bracketMatches(active: SeasonRun, world: SeriesWorld, eventId: st
     const row = participants.find((each) => each.id === fieldRowId);
     return row ? { team: world.teamNamed(row.participant.name), seed: row.seedNumber } : null;
   };
-  const scheduled = (a: SeriesTeam, b: SeriesTeam) => world.games.some((game: SeriesGameRow) => game.kind !== 'regular' && ((game.home === a && game.visitor === b) || (game.home === b && game.visitor === a)));
+  // A series listed early (its first game with a play-in) is still to play: only a played one is skipped.
+  const scheduled = (a: SeriesTeam, b: SeriesTeam) => world.games.some((game: SeriesGameRow) => game.kind !== 'regular' && game.state === 'final' && ((game.home === a && game.visitor === b) || (game.home === b && game.visitor === a)));
   return matches.flatMap((match) => {
     const slot = slots.find((each) => each.id === match.slot.seasonSlotId);
     const [side1, side2] = [1, 2].map((side) => entrant(match.sides.find((each) => each.sideNumber === side)?.sportEventParticipantId ?? null));

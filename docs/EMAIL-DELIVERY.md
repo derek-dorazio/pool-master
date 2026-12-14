@@ -642,8 +642,8 @@ It goes to the league's active commissioners and every active member who owns an
 board, once each. It lists the top 10, and anyone tied with the 10th, then the reader's entries
 placed below them, each with its total as the leaderboard shows it and its movement since the
 contest's last standings email. Each standings email records every entry's place
-(`contest_entries.last_standings_email_position`) after it is queued, for the next one to measure
-from. After a round it also names the reader's golfers who missed the cut in it. The
+(`contest_entry_standings_email_positions`, a row of its own so the entry's update time stays as it
+was, #3122) after it is queued, for the next one to measure from. After a round it also names the reader's golfers who missed the cut in it. The
 subject (the contest and its event, its covered slot for a week, or the event's round or bracket round; per person) keeps a
 second job or task from sending one twice.
 

@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/shared/display-strings';
 import type { SquaresContestRules } from '@poolmaster/shared/domain';
 import { useState } from 'react';
 import { updateContestConfiguration } from '@/lib/api';
-import { ApiError, extractErrorMessage, throwApiError } from '@/lib/errors';
+import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -38,13 +38,10 @@ export function SquaresBoxLimitDialog({
   const [value, setValue] = useState(String(rules.maxSquaresPerEntry));
   const saveMutation = useInvalidatingMutation({
     mutationFn: async (maxSquaresPerEntry: number) => {
-      const response = await updateContestConfiguration({
+      await updateContestConfiguration({
         path: { id: leagueId, contestId },
         body: { ...rules, maxSquaresPerEntry, maxEntriesPerSquad: fixedEntryLimit },
       });
-      if (response.error) {
-        throwApiError(response.error);
-      }
     },
     onSuccess: () => {
       logger.info({ action: 'contest.boxLimit.succeeded', data: { leagueCode, contestId } }, 'Changed squares box limit');

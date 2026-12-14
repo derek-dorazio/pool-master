@@ -35,8 +35,13 @@ export function combineJobsForWrite(...writes: readonly JobsForWrite[]): JobsFor
 export interface BackgroundJobOptions {
   /** Due at once when omitted. */
   runAt?: Date;
-  /** One job waiting for its first try per subject: a key such a job holds queues nothing. */
-  dedupeKey?: string;
+  /**
+   * One job waiting for its first try per subject: a key such a job holds queues nothing, so a
+   * request made twice (a double submit, a retried write, two sweeps) runs once. Every request
+   * names its key (#3015). `null` says each request runs as a job of its own, for the rare job
+   * whose payload differs per request and whose second run does no harm; the call says why.
+   */
+  dedupeKey: string | null;
   /**
    * The provider a sync job reads, by its Provider code (#2040), where its payload does not name
    * one (`BACKGROUND_JOB_SCOPES`). The queue keys the job to that Provider row.
@@ -57,12 +62,34 @@ export class InvalidBackgroundJobPayloadError extends Error {
   }
 }
 
+/**
+ * Builds job requests and writes nothing (#3152): what a job builder, a domain event handler and
+ * a job's handler hold. The request is written by whoever is handed it: the adapter writing its
+ * cause, or the job runner for a job's own answer (`QueuesJobs`).
+ */
+export interface JobRequests {
+  /** A job checked against its type's schema. */
+  request<T extends BackgroundJobType>(type: T, payload: BackgroundJobPayload<T>, options: BackgroundJobOptions): BackgroundJobRequest;
+}
+
+/**
+ * Writes job requests (#3152): held only by what starts work with no write behind it, which is a
+ * sweep, an admin or webhook route that starts work on request, and the job runner. A service
+ * raises a domain event instead, and a job answers `QueuesJobs`.
+ */
+export interface JobStarter {
+  /** Queues one job built with `request`, wakes the runner, and answers the job. */
+  enqueueRequestReturning(request: BackgroundJobRequest): Promise<BackgroundJob>;
+  /** Queues jobs built with `request` in one write and wakes the runner; resolves to how many were written. */
+  enqueueAll(requests: readonly BackgroundJobRequest[]): Promise<number>;
+}
+
 /** The one way to queue a background job; checks the payload against its type's schema first. */
-export class BackgroundJobQueue {
+export class BackgroundJobQueue implements JobRequests, JobStarter {
   private runner?: { wake(): void };
 
   constructor(private readonly options: {
-    jobs: Pick<BackgroundJobRepository, 'enqueueAll' | 'enqueueReturning' | 'requeueFailed' | 'hasActiveJob'>;
+    jobs: Pick<BackgroundJobRepository, 'enqueueAll' | 'enqueueReturning' | 'requeueFailed'>;
     /** What started the work in progress, for a job queued without its own `start` (#1861). */
     currentStart: () => JobStart;
     now: Clock;
@@ -85,7 +112,7 @@ export class BackgroundJobQueue {
   request<T extends BackgroundJobType>(
     type: T,
     payload: BackgroundJobPayload<T>,
-    options: BackgroundJobOptions = {},
+    options: BackgroundJobOptions,
   ): BackgroundJobRequest {
     const parsed = BACKGROUND_JOB_PAYLOADS[type].safeParse(payload);
     if (!parsed.success) throw new InvalidBackgroundJobPayloadError(type, parsed.error.message);
@@ -97,7 +124,7 @@ export class BackgroundJobQueue {
       type,
       payload: parsed.data,
       runAt: options.runAt,
-      dedupeKey: options.dedupeKey,
+      ...(options.dedupeKey !== null && { dedupeKey: options.dedupeKey }),
       start: options.start ?? this.options.currentStart(),
       ...scope,
       ...(providerId !== undefined && { providerId }),
@@ -120,11 +147,6 @@ export class BackgroundJobQueue {
     const written = await this.options.jobs.enqueueAll(requests);
     this.queued();
     return written;
-  }
-
-  /** Whether a job of `type` about this event runs, or is queued due by `now` (#2927). */
-  hasActiveJob(type: BackgroundJobType, sportEventId: string, now: Date): Promise<boolean> {
-    return this.options.jobs.hasActiveJob({ type, sportEventId, now });
   }
 
   /**

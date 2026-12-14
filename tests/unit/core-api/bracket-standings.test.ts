@@ -13,7 +13,6 @@ import { expect } from '@jest/globals';
 import {
   ContestEntryStatus,
   ContestStatus,
-  MatchSide,
   PickOutcome,
   ContestType,
   SportEventStatus,
@@ -47,6 +46,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { buildPickEmLeaderboard } from '../../factories';
+import { MatchSide } from '../../support/match-sides';
 
 const T0 = new Date('2027-03-01T00:00:00.000Z');
 /** The bracket tips off at noon on 18 March; the test's clock is set either side of it. */
@@ -268,7 +268,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
       .map((row) => [row.contestEntryId, row.contestSeasonSlotId, row.totalScore]))
       .toEqual([['entry-alice', eventSlot, 12], ['entry-bob', eventSlot, 12], ['entry-cara', eventSlot, 5]]);
     expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.COMPLETED);
-    expect(summary).toEqual({ contestId: context.contest.id, slotsSettled: 1, standingsUpserted: 3, completed: true, recheckAt: null });
+    expect(summary).toEqual({ contestId: context.contest.id, slotsSettled: 1, standingsUpserted: 3, completed: true, waiting: null });
   });
 
   it('leaves the contest ACTIVE when its championship write fails, and a retry completes it without freezing its slot again', async () => {
@@ -291,7 +291,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     await expect(settle()).rejects.toThrow('championship write failed');
     expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.ACTIVE);
 
-    await expect(settle()).resolves.toEqual({ contestId: context.contest.id, slotsSettled: 0, standingsUpserted: 3, completed: true, recheckAt: null });
+    await expect(settle()).resolves.toEqual({ contestId: context.contest.id, slotsSettled: 0, standingsUpserted: 3, completed: true, waiting: null });
   });
 
   it('freezes the same points and places the live bracket leaderboard showed with every result in, before the event completed', async () => {
@@ -517,6 +517,20 @@ describe('Stored bracket leaderboards (#1435)', () => {
 
     await expect(context.contestService.rebuildLeaderboardSnapshots({ sportEventIds: [context.sportEvent.id], contestIds: [] })).resolves.toBe(1);
     expect(context.world.leaderboardSnapshots.rows.size).toBe(0);
+  });
+
+  it('drops every stored board that can no longer be shown in one delete, however many there are, and counts each', async () => {
+    const context = setup();
+    context.play(ROUND_ONE_CHALK);
+    await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id);
+    const slotKey = { contestId: context.contest.id, contestSeasonSlotId: 'a covered slot' };
+    const defaultKey = { contestId: context.contest.id, contestSeasonSlotId: null };
+    jest.spyOn(context.deps.leaderboardSnapshots, 'findKeysByContestsOrEvents').mockResolvedValue([defaultKey, slotKey]);
+    const deleteAll = jest.spyOn(context.deps.leaderboardSnapshots, 'deleteAll');
+    context.setNow(BEFORE_START);
+
+    await expect(context.contestService.rebuildLeaderboardSnapshots({ sportEventIds: [context.sportEvent.id], contestIds: [] })).resolves.toBe(2);
+    expect(deleteAll.mock.calls).toEqual([[[defaultKey, slotKey]]]);
   });
 
   it('logs a rebuild that fails for another reason, keeps the stored board and counts it as unchanged', async () => {

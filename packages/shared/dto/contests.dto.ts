@@ -8,6 +8,8 @@ import {
   ContestEntryStatus,
   ContestStatus,
   ContestFormat,
+  LineupValue,
+  MatchSideOutcome,
   ParticipantScoringDefinitionIdSchema,
   ParticipantType,
   ScoringFamily,
@@ -92,7 +94,6 @@ export const ContestCoveredSlotDtoSchema = z.object({
   sportEventId: z.uuid().nullable().describe('The event that plays the slot, one of the contest\'s `sportEvents`; null until an event does.'),
   entrySlotId: z.uuid().describe('The covered slot (`contestSeasonSlotId`) an entry picks and submits this slot on (#2016, 18.A0): the entry slot its status, picks and tiebreaker are kept on, and the one the game-pick, roster and submit routes name. In a contest picked slot by slot (pick\'em, survivor) each slot is its own; in any other, every slot names the contest\'s one entry slot, its first.'),
   competitionCode: z.string().describe('The competition the slot is in, such as REGULAR or CFP; nothing parses it.'),
-  competitionName: z.string().nullable().describe('That competition\'s name, such as "Bowls", when it has one.'),
   closesAt: z.iso.datetime().nullable().optional().describe('When the slot\'s picks close and are revealed (#2016): its first covered Game\'s start, or a squares grid\'s own Game\'s kickoff. A contest picked slot by slot (pick\'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot\'s under the whole contest\'s cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.'),
   isOpen: z.boolean().optional().describe('Whether the slot takes picks now (#2016): the contest takes picks and has dealt no draw, the slot\'s matchups are known (every side of its games decided; a slot played as a field at once), and its picks have not closed. Present on the one-contest read only.'),
   isRevealed: z.boolean().optional().describe('Whether the slot\'s picks are shown to the whole league (#2016): from its close once the contest is live, at once after a draw, and on a final contest. Present on the one-contest read only.'),
@@ -129,6 +130,7 @@ export const ContestDtoSchema = z.object({
   entryCount: z.number().optional().describe('Number of entries that have submitted at least one event. Present on the list and single-contest reads; omitted on the contest writes.'),
   enteredSquadCount: z.number().int().min(0).optional().describe('Number of squads with at least one entry that submitted an event (#1197). Single-contest read only.'),
   allEntryCount: z.number().int().min(0).optional().describe('Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes.'),
+  isFull: z.boolean().optional().describe('Whether the contest holds as many entries as it takes (#3133): `allEntryCount` has reached `entriesPerContest`, by the one rule the entry create applies (every team\'s drafts count). Never true for a contest with no limit. Apart from the viewer: `canEnter` also weighs their team. A client says a contest is full, or leaves it out of the contests taking entries, on this answer alone and never compares the counts itself. Present on the list and single-contest reads; omitted on the contest writes.'),
   membersPick: z.boolean().describe('Whether the contest\'s members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type.'),
   entriesOpen: z.boolean().optional().describe('Whether the contest takes entries and entry changes now (#2881), by the one rule the entry create, update and withdraw apply: it is Open, undrawn, its league is active, and none of its events has started. A client says entries are open, shows when they close, and offers changes on this answer alone; it does not judge it from the status or the clock. Present on the list and single-contest reads; omitted on the contest writes.'),
   canEnter: z.boolean().optional().describe('Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest\'s most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.'),
@@ -153,31 +155,38 @@ export const ContestEntryParticipantDetailDtoSchema = z.object({
   sportEventId: z.string().describe('The event of the contest the pick is in (#713).'),
   participantId: z.string(),
   participantName: z.string(),
-  participantStatus: z.string().nullable().optional(),
   pickedAt: z.iso.datetime().describe('When the participant was added to the contest entry.'),
+  tierNumber: z.number().int().nullable().describe('In a tiered contest, the pick\'s tier (1 is the top) in the set its event\'s picks come from (#3140); null in any other contest, or for a pick in no tier. Show it as given.'),
+  price: z.number().nullable().describe('In a budget contest, the pick\'s price in the set its event\'s picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given.'),
 }).describe('Contest entry participant detail. Picks remain pointers to event participants; scores are returned by the contest leaderboard endpoint.');
 export type ContestEntryParticipantDetailDto = z.infer<typeof ContestEntryParticipantDetailDtoSchema>;
 
 export const ContestEntrySlotDtoSchema = z.object({
   contestSeasonSlotId: z.uuid().describe('One covered slot of the entry\'s contest (`ContestCoveredSlotDto.contestSeasonSlotId`).'),
   status: z.enum(ContestEntryStatus).describe('DRAFT until the owner submits complete picks for this slot; only a SUBMITTED slot counts on the leaderboard, in standings and at settlement (#481, per event since #713, per slot since #2016).'),
-  submittedAt: z.iso.datetime().nullable().describe('When the slot\'s picks were submitted; null while a draft.'),
 }).describe('An entry\'s status on one covered slot of its contest (#2016): "submit week 6". Pick\'em and survivor entries have one per covered slot; every other entry one, for its contest\'s first covered slot.');
 export type ContestEntrySlotDto = z.infer<typeof ContestEntrySlotDtoSchema>;
+
+const ContestEntrySpendDtoSchema = z.object({
+  sportEventId: z.uuid().describe('One of the contest\'s events the entry has picks in.'),
+  spent: z.number().describe('What the entry\'s picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by.'),
+  salaryCap: z.number().nullable().describe('The event\'s salary cap (#2050); null when its set has none.'),
+}).describe('A budget entry\'s spend in one event (#3140).');
 
 export const ContestEntryDtoSchema = z.object({
   id: z.string(),
   contestId: z.string(),
   squadId: z.string(),
   squadName: z.string(),
-  entryNumber: z.number().int().min(1),
   name: z.string(),
   slots: z.array(ContestEntrySlotDtoSchema).describe('The entry\'s status on each covered slot it has a row for, in the contest\'s slot order (#2016).'),
   tiebreakerValue: z.number().int().nullable().optional().describe('A roster contest entry\'s tiebreaker, kept on its one slot row (#2016); null until given, and in every other contest, whose tiebreaker is guessed with its game picks.'),
   picksCount: z.number().int().min(0).describe('Number of roster picks currently saved on this entry. Always populated, even when picks are hidden from non-owners.'),
   createdAt: z.iso.datetime().describe('When the contest entry was created.'),
   updatedAt: z.iso.datetime().describe('When the contest entry was last updated.'),
-  participants: z.array(ContestEntryParticipantDetailDtoSchema).optional().describe('The entry\'s picked participants, each naming its event. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.'),
+  participants: z.array(ContestEntryParticipantDetailDtoSchema).optional().describe('The entry\'s picked participants, each naming its event, in lineup order (#3140): by the contest\'s event order, then tier 1 first, then the dearest first, a pick with no tier or price after those with one, then by name; a client keeps this order. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.'),
+  lineupValue: z.enum(LineupValue).nullable().optional().describe('The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.'),
+  spends: z.array(ContestEntrySpendDtoSchema).optional().describe('In a budget contest, the entry\'s spend in each of the contest\'s events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.'),
 }).describe('A contest entry: the one shape every entry read and write returns (#248 collapsed the summary and detail variants, which differed by `participants`).');
 export type ContestEntryDto = z.infer<typeof ContestEntryDtoSchema>;
 
@@ -192,7 +201,7 @@ export type ContestEntryDto = z.infer<typeof ContestEntryDtoSchema>;
  * them as the texts the API gives with each score.
  */
 export const ScoredContestEntryPickGolfDtoSchema = z.object({
-  scoreToPar: z.number().int().nullable().describe('The golfer\'s score in this contest against par: their event total, with every round they did not play scored as the leaderboard\'s unplayedRoundToPar. Differs from the event standing\'s eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.'),
+  scoreToPar: z.number().int().nullable().optional().describe('Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The golfer\'s score in this contest against par: their event total, with every round they did not play scored as the leaderboard\'s unplayedRoundToPar. Differs from the event standing\'s eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.'),
   scoreToParText: z.string().nullable().describe('scoreToPar as golf\'s to-par scoring shows it ("E", "+3", "-2"), so a client shows it as given. Null while unscored.'),
   unplayedRoundNumbers: z.array(z.number().int().min(1)).describe('Rounds scored as the leaderboard\'s unplayedRoundToPar because the golfer did not play them: cut, withdrawn, removed from the field, or no score once the field moved past the round. Empty when none.'),
 }).describe('Golf extension of a scored pick: the golfer\'s contest score and the rounds in it scored as 80 strokes.');
@@ -204,12 +213,30 @@ export const ScoredContestEntryPickRaceDtoSchema = z.object({
 }).describe('Finish-position extension of a scored pick: the runner\'s points from the contest\'s points table.');
 export type ScoredContestEntryPickRaceDto = z.infer<typeof ScoredContestEntryPickRaceDtoSchema>;
 
+const KnockoutTeamGameDtoSchema = z.object({
+  roundNumber: z.number().int().describe('The round the match was played in; the board\'s round names name it.'),
+  opponentId: z.string().nullable().describe('The field row (`sportEventParticipantId`, as `participants[].id`) the team played; null where the other side was never filled, as in a walkover.'),
+  outcome: z.enum([MatchSideOutcome.WON, MatchSideOutcome.LOST, MatchSideOutcome.TIED]).describe('How the match went for the team: WON, LOST, or TIED for a group matchday that ended level.'),
+  score: z.number().int().nullable().describe('The team\'s score in the match; null for a match with no score, such as a walkover.'),
+  opponentScore: z.number().int().nullable().describe('The opponent\'s score in the match; null as `score` is.'),
+}).describe('One completed match of a picked team\'s, from its own side (#3140).');
+
+const KnockoutTeamNextGameDtoSchema = z.object({
+  roundNumber: z.number().int().describe('The round the match is in.'),
+  opponentId: z.string().nullable().describe('The field row the team plays; null until the other side is decided.'),
+  startsAt: z.iso.datetime().nullable().describe('The match\'s scheduled start; null until one is set.'),
+  inProgress: z.boolean().describe('Whether the match is under way now.'),
+}).describe('A picked team\'s next match while it is still in (#3140): its earliest match still to be played, or under way.');
+
 export const ScoredContestEntryPickKnockoutDtoSchema = z.object({
   points: z.number().int().nullable().describe('The team\'s points in this contest: each round it won a match in scores that round\'s value, plus the upset bonus when the contest has one on. A bye counts as a win: a team placed straight into a later round scores each skipped round\'s value once that round is decided, with no upset bonus. Null until the bracket has a result.'),
   pointsText: z.string().nullable().describe('points as the leaderboard\'s scoring definition shows it (#2122), the text a client shows as the pick\'s total. Null when points is null.'),
   wins: z.number().int().min(0).describe('Matches the team has won, each bye whose skipped round is decided counted as a win.'),
   upsetBonusPoints: z.number().int().min(0).describe('The part of the points that is upset bonus; 0 when the bonus is off.'),
   isAlive: z.boolean().describe('False once the team has lost a match.'),
+  outInRoundNumber: z.number().int().nullable().describe('The round of the knockout match the team lost (#3140); null while it is in, and for a team out without losing one (withdrawn, or left out of the knockout by a group stage). A client says which round a team went out in from this alone.'),
+  games: z.array(KnockoutTeamGameDtoSchema).describe('Every completed match of the team\'s, group matchdays included, in round then match order (#3140). A client lists these as the team\'s results and never reads them off the bracket.'),
+  nextGame: KnockoutTeamNextGameDtoSchema.nullable().describe('While the team is in, its next match (#3140); null once it is out or has no match left.'),
 }).describe('Head-to-head extension of a scored pick: the team\'s knockout points and how they came about.');
 export type ScoredContestEntryPickKnockoutDto = z.infer<typeof ScoredContestEntryPickKnockoutDtoSchema>;
 
@@ -229,7 +256,7 @@ export const ScoredContestEntryPickDtoSchema = z.object({
   sportEventParticipantId: z.string().describe('The picked field row. Its scores are the matching entry of `participants`; a pick is a pointer, not a copy.'),
   pickedAt: z.iso.datetime().describe('When this participant was picked.'),
   slot: z.number().int().nullable().describe('Deprecated, always null: picks have no slot column (#632, #2042). Kept because a stored leaderboard is served by tasks on older code during a rolling deploy, and a board format may only add fields (rules/service-rules.md, Response Rules).'),
-  isCounting: z.boolean().describe('Whether this pick currently counts toward the entry\'s total under the counting rule.'),
+  isCounting: z.boolean().optional().describe('Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). Whether this pick currently counts toward the entry\'s total under the counting rule.'),
   isDropped: z.boolean().describe('Whether this scored pick is currently dropped because better picks fill the counting places.'),
   golf: ScoredContestEntryPickGolfDtoSchema.nullable().describe('Present for a golf contest; null otherwise.'),
   race: ScoredContestEntryPickRaceDtoSchema.nullable().describe('Present for a finish-position contest (a horse race); null otherwise.'),
@@ -240,7 +267,7 @@ export type ScoredContestEntryPickDto = z.infer<typeof ScoredContestEntryPickDto
 
 export const ContestEntryEventResultDtoSchema = z.object({
   sportEventId: z.string().describe('The event.'),
-  totalScore: z.number().int().nullable().describe('The entry\'s score in the event: the sum of its counting picks\' contest scores there, or, for an event it missed, a missed lineup\'s score (golf: 80 strokes a round for each counted pick). Null until a pick is scored.'),
+  totalScore: z.number().int().nullable().optional().describe('Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The entry\'s score in the event: the sum of its counting picks\' contest scores there, or, for an event it missed, a missed lineup\'s score (golf: 80 strokes a round for each counted pick). Null until a pick is scored.'),
   totalScoreText: z.string().nullable().describe('totalScore as the leaderboard\'s scoring definition shows it ("+3" to par, "25" points). Null until a pick is scored.'),
   position: z.number().int().nullable().describe('The entry\'s rank in the event, 1 best; null while unscored. Once the event is settled, an entry that missed it ranks too, scored as a missed lineup (#714).'),
   displayPosition: z.string().nullable().describe('Position as shown, "T" prefixed for a tie.'),
@@ -250,15 +277,15 @@ export type ContestEntryEventResultDto = z.infer<typeof ContestEntryEventResultD
 export const ContestEntryStandingDtoSchema = z.object({
   entryId: z.string().describe('Contest entry identifier.'),
   entryName: z.string().describe('Entry display name.'),
-  entryNumber: z.number().int().min(1).describe('Entry number, for squads allowed several entries.'),
+  entryNumber: z.number().int().min(1).optional().describe('Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). Entry number, for squads allowed several entries.'),
   squadId: z.string().describe('Squad identifier.'),
   squadName: z.string().describe('Squad display name.'),
   position: z.number().int().nullable().describe('The entry\'s rank in the contest by its total, direction-free: 1 is best in every sport. Null while unscored.'),
   tied: z.boolean().describe('Whether another entry shares this place; false while unscored.'),
   displayPosition: z.string().nullable().describe('Position as shown, "T" prefixed for a tie.'),
-  countingPickLimit: z.number().int().min(0).describe('How many picks count toward the shown event\'s score under the counting rule: its N.'),
-  scoredPickCount: z.number().int().min(0).describe('How many of the entry\'s picks in the shown event currently have an event standing.'),
-  totalScore: z.number().int().nullable().describe('The entry\'s contest total, in the unit of the response\'s scoring definition (a golf to-par total, a race\'s points): the sum of its scores in the events it submitted (#713). In a one-event contest, that event\'s score. Null until a pick is scored.'),
+  countingPickLimit: z.number().int().min(0).optional().describe('Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). How many picks count toward the shown event\'s score under the counting rule: its N.'),
+  scoredPickCount: z.number().int().min(0).optional().describe('Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). How many of the entry\'s picks in the shown event currently have an event standing.'),
+  totalScore: z.number().int().nullable().optional().describe('Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The entry\'s contest total, in the unit of the response\'s scoring definition (a golf to-par total, a race\'s points): the sum of its scores in the events it submitted (#713). In a one-event contest, that event\'s score. Null until a pick is scored.'),
   totalScoreText: z.string().nullable().describe('totalScore as the leaderboard\'s scoring definition shows it ("+3" to par, "25" points). Null until a pick is scored.'),
   events: z.array(ContestEntryEventResultDtoSchema).describe('The entry\'s score and place in each event it submitted whose picks are revealed, in the contest\'s event order.'),
   picks: z.array(ScoredContestEntryPickDtoSchema).describe('The entry\'s picks in the shown event, counting picks first; empty when it did not submit that event.'),
@@ -284,16 +311,17 @@ export const ContestLeaderboardResponseSchema = z.object({
   scoringDefinitionId: ParticipantScoringDefinitionIdSchema.describe(
     'The participant scoring definition this leaderboard was ranked by. Positions are already ranked and direction-free, and every score comes with its text as this definition shows it.',
   ),
-  levelScoreText: z.string().describe('A score of 0 as the scoring definition shows it ("E" to par, "0" points): what a live board shows for every entry while none has a score yet.'),
+  levelScoreText: z.string().optional().describe('Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). A score of 0 as the scoring definition shows it ("E" to par, "0" points): what a live board shows for every entry while none has a score yet.'),
   standsLevel: z.boolean().describe('Whether the board stands level (#1768, #2632): the contest is live and no entry has a score yet, so every entry holds 1st together ("T1"; "1" alone) and its total reads `levelScoreText`. False otherwise, a final board with nothing scored included, whose entries stay unplaced.'),
   countingRule: ContestCountingRuleDtoSchema,
   upsetBonus: z.boolean().describe('Whether the contest scores an upset bonus (#1748): a knockout contest whose bonus rule is on, so a client shows each pick\'s bonus in its own column even before any team has earned one. False for every other contest.'),
-  unplayedRoundToPar: z.number().int().nullable().describe('What each round a golfer did not play adds to their contest score, in strokes over par: the contest\'s setting, so a client states it in its footnote and shows an unplayed round as this to-par. Null for a contest not scored by golf\'s to-par total.'),
+  unplayedRoundToPar: z.number().int().nullable().optional().describe('Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). What each round a golfer did not play adds to their contest score, in strokes over par: the contest\'s setting, so a client states it in its footnote and shows an unplayed round as this to-par. Null for a contest not scored by golf\'s to-par total.'),
   unplayedRoundToParText: z.string().nullable().describe('unplayedRoundToPar as golf\'s to-par scoring shows it ("+8"). Null when unplayedRoundToPar is.'),
   currentRound: z.object({
     roundNumber: z.number().int().min(1).describe('The round the shown event\'s field is on: the highest round any participant is still playing, else the highest any has finished.'),
     isComplete: z.boolean().describe('Whether that round has finished: no participant is still playing it.'),
   }).nullable().describe('The round the shown event\'s field is on, for the leaderboard header. Null before a single round is scored, and for an event scored by match or by finish, which has no rounds.'),
+  roundNumbers: z.array(z.number().int().min(1)).describe('The rounds the board shows a column for, in round order (#3140): every round a field row has, and each round a withdrawn golfer\'s pick counts as unplayed. A client draws these columns and never works them out from the field.'),
   participants: z.array(SportEventParticipantDtoSchema).describe('The shown event\'s field, as the event publishes it: in seed order, unseeded last. Picks point into it by sportEventParticipantId.'),
   entries: z.array(ContestEntryStandingDtoSchema).describe('Contest entries that submitted at least one revealed event, best total first.'),
   asOf: z.iso.datetime().nullable().describe('Latest standing timestamp the leaderboard reflects, or null when there is none.'),
@@ -315,7 +343,7 @@ export const ContestResponseSchema = z.object({
 export type ContestResponse = z.infer<typeof ContestResponseSchema>;
 
 export const ContestListResponseSchema = z.object({
-  contests: z.array(ContestDtoSchema),
+  contests: z.array(ContestDtoSchema).describe('The current contests in the order every screen lists them: OPEN first, then ACTIVE, then DRAFT, each by startsAt, soonest first, with no start yet last. With `finishedYear`, the finished contests, newest finished first. A client filters this list and keeps its order.'),
 }).describe('Contest-list response.');
 export type ContestListResponse = z.infer<typeof ContestListResponseSchema>;
 
@@ -337,7 +365,6 @@ export type ContestEntryResponse = z.infer<typeof ContestEntryResponseSchema>;
 
 export const ContestEntryDetailResponseSchema = z.object({
   contestId: z.string().describe('Contest that owns the entry.'),
-  picksRevealed: z.boolean().describe('Whether any of the contest\'s events has its picks visible to non-owners: once the contest is live and that event has started, or once a random draw has dealt.'),
   entry: ContestEntryDtoSchema,
 }).describe('Expanded contest-entry detail response.');
 export type ContestEntryDetailResponse = z.infer<typeof ContestEntryDetailResponseSchema>;
@@ -345,7 +372,6 @@ export type ContestEntryDetailResponse = z.infer<typeof ContestEntryDetailRespon
 export const ContestEntryListResponseSchema = z.object({
   contestId: z.string().describe('Contest whose entries are being returned.'),
   total: z.number().describe('Total number of entries in the contest.'),
-  picksRevealed: z.boolean().describe('Whether any of the contest\'s events has its picks visible to non-owners: once the contest is live and that event has started, or once a random draw has dealt.'),
   entries: z.array(ContestEntryDtoSchema).describe('Entries for the contest, the requester\'s own squad\'s first. Each entry lists participants[]: all of them for the requester\'s own entries, and only the revealed events\' picks for everyone else\'s. The requester\'s entry ids alone are `myEntryIds` on `getContest`.'),
 }).describe('Contest-entry list response.');
 export type ContestEntryListResponse = z.infer<typeof ContestEntryListResponseSchema>;
@@ -386,6 +412,7 @@ registerSchema('ContestDto', ContestDtoSchema);
 registerSchema('ContestProgressDto', ContestProgressDtoSchema);
 registerSchema('ContestEntryDto', ContestEntryDtoSchema);
 registerSchema('ContestEntryParticipantDetailDto', ContestEntryParticipantDetailDtoSchema);
+registerSchema('ContestEntrySpendDto', ContestEntrySpendDtoSchema);
 registerSchema('ParticipantScoringDefinitionId', ParticipantScoringDefinitionIdSchema);
 registerSchema('ScoredContestEntryPickGolfDto', ScoredContestEntryPickGolfDtoSchema);
 registerSchema('ScoredContestEntryPickDto', ScoredContestEntryPickDtoSchema);

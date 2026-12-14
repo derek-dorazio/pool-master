@@ -10,7 +10,6 @@ import type { Sport } from '@poolmaster/shared/domain';
 import type {
   ContestLeaderboardResponse,
   ScoredContestEntryPickDto,
-  SportEventRoundMatchDto,
   SportEventParticipantDto,
 } from '@/lib/api';
 
@@ -96,13 +95,11 @@ export interface EntryTiebreakerUi {
 }
 
 /**
- * What a board knows beyond its response, for a family that describes a team's games (#1748):
- * the shown event's games, and how its rounds and kick-offs read. A board that reads none (a
- * league home's card) leaves it out, and the family shows only what the response says.
+ * How a board reads its rounds and kick-offs, for a family that describes a team's games (#1748).
+ * A board that has none (a league home's card) leaves it out, and the family shows only what the
+ * response says without naming rounds.
  */
 export interface LeaderboardContext {
-  /** The shown event's games (its bracket's matches), in match order. */
-  games: readonly SportEventRoundMatchDto[];
   /** A round as the event's bracket screens name it: "Sweet 16". */
   roundName: (roundNumber: number) => string;
   /** A game's start as the viewer reads it. */

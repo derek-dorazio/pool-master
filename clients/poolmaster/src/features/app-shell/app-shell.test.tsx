@@ -4,16 +4,10 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PRODUCT_NAME } from '@poolmaster/shared/domain';
 import { bindApiMocks } from '@/test/msw-api';
-// `./app-shell.tsx?raw` and `./app-shell` are DIFFERENT modules: Vite's `?raw`
-// query yields the file's source as a string, which the assertions below read.
-// import-x's resolver strips the query, sees one module, and `no-duplicates`
-// (#345 Phase 1) wants them merged -- its autofix did merge them, which silently
-// pointed `AppShell` at the raw-text module. Not a style exemption; the rule is
-// wrong here, and it reports on both lines, so the exemption is a block.
-/* eslint-disable import-x/no-duplicates */
-import appShellSource from './app-shell.tsx?raw';
 import { AppShell } from './app-shell';
-/* eslint-enable import-x/no-duplicates */
+
+/** The shell's own source text (Vite's `?raw`), which the address test below reads. */
+const appShellSource = Object.values(import.meta.glob<string>('./app-shell.tsx', { query: '?raw', import: 'default', eager: true }))[0] ?? '';
 
 const {
   listLeaguesMock,

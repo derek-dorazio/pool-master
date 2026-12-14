@@ -1,5 +1,3 @@
-import { leagueMembershipCache } from '../../core/wiring';
-import { systemClock } from '../../core/clock';
 import type { FastifyInstance } from 'fastify';
 // Registers ErrorEnvelope, which this module's error responses $ref (#192).
 import '@poolmaster/shared/dto/errors.dto';
@@ -9,54 +7,32 @@ import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import '@poolmaster/shared/dto/team-owner-invitations.dto';
 // #217 — the register-and-accept route returns AuthResponse, so its module registers here too.
 import '@poolmaster/shared/dto/auth.dto';
-import {
-  PrismaLeagueMembershipRepository,
-  PrismaLeagueRepository,
-  PrismaSquadMembershipRepository,
-  PrismaMembershipTransaction,
-  PrismaSquadOwnerInvitationRepository,
-  PrismaSquadRepository,
-  PrismaUserRepository,
-} from '../../adapters';
-import { getAppPrisma } from '../../core/prisma-context';
-import type { MemberJoinedModuleOptions } from '../notifications/member-joined-notices';
-import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
 import { createRegisterAndAcceptOwnerInvitationHandler, createSquadOwnerInvitationHandlers } from '../squads/owner-invitation-handler';
-import { SquadOwnerInvitationService } from '../squads/owner-invitation-service';
-import { AuthService } from '../auth/auth-service';
+import type { SquadOwnerInvitationService } from '../squads/owner-invitation-service';
+import type { AuthService } from '../auth/auth-service';
 import type { SignInRateLimitModuleOptions } from '../auth/sign-in-rate-limit';
+import { AccessRole } from '../../plugins/route-access';
 
-export function teamInvitationsModule(fastify: FastifyInstance, opts: MailModuleOptions & MemberJoinedModuleOptions & SignInRateLimitModuleOptions): void {
+export interface TeamInvitationsModuleOptions extends SignInRateLimitModuleOptions {
+  squadOwnerInvitationService: SquadOwnerInvitationService;
+  authService: AuthService;
+}
+
+export function teamInvitationsModule(fastify: FastifyInstance, opts: TeamInvitationsModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const prisma = getAppPrisma(fastify);
-  const invitationRepo = new PrismaSquadOwnerInvitationRepository(prisma);
-  const membershipRepo = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
-  const squadRepo = new PrismaSquadRepository(prisma);
-  const squadMembershipRepo = new PrismaSquadMembershipRepository(prisma);
-  const userRepo = new PrismaUserRepository(prisma);
-  const service = new SquadOwnerInvitationService({ now: systemClock,
-    squadOwnerInvitations: invitationRepo,
-    leagueMemberships: membershipRepo,
-    squads: squadRepo,
-    squadMemberships: squadMembershipRepo,
-    users: userRepo,
-    leagues: new PrismaLeagueRepository(prisma),
-    membershipTransaction: new PrismaMembershipTransaction(prisma, leagueMembershipCache),
-    email: opts.email,
-    memberJoined: opts.memberJoined,
-    appBaseUrl: readApplicationBaseUrl(process.env),
-    logger: fastify.log,
-  });
+  const service = opts.squadOwnerInvitationService;
   const handlers = createSquadOwnerInvitationHandlers(service);
   // #217 — this module is the only one that exposes register-and-accept, so it is the only one
-  // that builds its handler, with an AuthService and the process's one sign-up limit.
+  // that builds its handler, with the auth service and the process's one sign-up limit.
   const registerAndAcceptInvitation = createRegisterAndAcceptOwnerInvitationHandler(
     service,
-    { authService: new AuthService(userRepo, prisma, systemClock, fastify.log), signInRateLimit: opts.signInRateLimit },
+    { authService: opts.authService, signInRateLimit: opts.signInRateLimit },
   );
 
   fastify.get('/:inviteCode', {
+    // Holding the invite code is the permission: it previews the squad an owner invite joins (#217).
+    access: { roles: [AccessRole.INVITE_HOLDER] },
     schema: {
       tags: ['Squads'],
       summary: 'Preview a co-owner invitation by invite code',
@@ -73,6 +49,7 @@ export function teamInvitationsModule(fastify: FastifyInstance, opts: MailModule
   });
 
   fastify.post('/accept', {
+    access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: ['Squads'],
       summary: 'Accept a co-owner invitation using an invite code',
@@ -91,6 +68,8 @@ export function teamInvitationsModule(fastify: FastifyInstance, opts: MailModule
   });
 
   fastify.post('/register', {
+    // #217 — the caller has no account yet; it needs a PENDING invite code and uses the invited email.
+    access: { roles: [AccessRole.INVITE_HOLDER] },
     schema: {
       tags: ['Squads'],
       summary: 'Register a new account against a co-owner invitation and accept it',

@@ -1,24 +1,21 @@
 import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ContestType, type ContestScoring, type Sport, type SportNoun } from '@poolmaster/shared/domain';
-import type { ContestConfigurationRequest } from '@poolmaster/shared/dto';
 import { useRef, useState } from 'react';
 import {
-  previewGamePicks,
-  previewRosterPicks,
   type ContestTiebreakerDto,
   type GamePickPreviewRequest,
   type RosterPickPreviewRequest,
   type SportEventDto,
 } from '@/lib/api';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
-import { QueryKeys } from '@/lib/query-keys';
+import { extractErrorMessage } from '@/lib/errors';
+import { useGamePickPreviewQuery, useRosterPickPreviewQuery } from './use-pick-preview-query';
 import { Button, ErrorState, HelpTip, LoadingState, Notice, ReadOnlyDetailModal, StatStrip } from '@/features/shared/ui';
 import { TiebreakerNumberField } from './tiebreaker-number-field';
 import { parseTiebreakerGuess } from './contest-tiebreaker';
 import { BracketView } from './bracket-view';
 import { drawBracket } from './bracket-view-model';
 import { getNextIncompleteGroupId, rosterProgressItems } from './contest-entry-helpers';
+import type { ContestRulesDraft } from './contest-rules-form';
 import { contestScoreUnit } from './contest-sport';
 import { PickEmGames } from './pick-em-games';
 import {
@@ -38,18 +35,6 @@ import { RosterContestEntryLineupSection } from './roster-contest-entry-lineup-s
 export type PickPreviewEvent = Pick<SportEventDto, 'id' | 'participantCount' | 'name' | 'weekName' | 'pricing' | 'sport' | 'sportLeagueId'>;
 
 const previewError = () => displayString('page.contests.previewFailed');
-
-/** A trial tap's answer replaces the screen without a loading flash: the last screen stays until it lands. */
-const previewQueryDefaults = { placeholderData: keepPreviousData, retry: false, staleTime: Infinity } as const;
-
-/** A preview's answer, or the refusal it met. */
-async function previewData<T>(call: Promise<{ data?: T; error?: unknown }>): Promise<T> {
-  const response = await call;
-  if (!response.data) {
-    throwApiError(response.error, 'Pick preview response is missing data.');
-  }
-  return response.data;
-}
 
 /** The dialog before a preview's first answer: drawing it, or why it could not be drawn. */
 function PreviewPending({ query }: { query: { error: Error | null; isError: boolean; refetch: () => Promise<unknown> } }) {
@@ -80,11 +65,7 @@ function RosterPickPreview({
   const [chosenGroupId, setChosenGroupId] = useState<string | null | undefined>(undefined);
   const groupToggleRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const request: RosterPickPreviewRequest = { sportEventId, rules, sportEventParticipantIds: trialIds };
-  const previewQuery = useQuery({
-    ...previewQueryDefaults,
-    queryKey: QueryKeys.pickPreviews.roster(leagueId, request),
-    queryFn: () => previewData(previewRosterPicks({ path: { id: leagueId }, body: request })),
-  });
+  const previewQuery = useRosterPickPreviewQuery(leagueId, request);
   const preview = previewQuery.data;
   if (!preview) {
     return <PreviewPending query={previewQuery} />;
@@ -149,11 +130,7 @@ function GamePickPreview({
   const [tiebreakerText, setTiebreakerText] = useState('');
   const [tiebreakerValue, setTiebreakerValue] = useState<number | null>(null);
   const request: GamePickPreviewRequest = { sportEventId: event.id, rules, picks, ...(pickBasis === undefined ? {} : { pickBasis }) };
-  const previewQuery = useQuery({
-    ...previewQueryDefaults,
-    queryKey: QueryKeys.pickPreviews.games(leagueId, request),
-    queryFn: () => previewData(previewGamePicks({ path: { id: leagueId }, body: request })),
-  });
+  const previewQuery = useGamePickPreviewQuery(leagueId, request);
   const preview = previewQuery.data;
   if (!preview) {
     return <PreviewPending query={previewQuery} />;
@@ -224,7 +201,7 @@ export function PickPreviewAction({
   tiebreaker,
 }: {
   /** The rules as they stand, or null while they don't read. */
-  configuration: ContestConfigurationRequest | null;
+  configuration: ContestRulesDraft | null;
   contestName: string;
   event: PickPreviewEvent | null;
   leagueId: string;

@@ -2,18 +2,6 @@
   "$comment": "The one sanctioned way to raise a rule-scanner baseline, for a PR that makes a scanner stricter: one entry per raised baseline entry, { file, key, now, reason }. rules:check:baseline-ratchet lets that exact count through, and the reviewer sees it in the diff. Delete the entry once the baseline is back at or below its base. See rules/react-ui-rules.md §5 Shared-Component and Helper Adoption Gate.",
   "raises": [
     {
-      "file": "eslint-rules/raw-sql-baseline.json",
-      "key": "packages/core-api/src/adapters/prisma-game-player-stat-repository.ts",
-      "now": 1,
-      "reason": "#2844: the per-Game transaction advisory locks a box score write takes before replacing their stat rows, so two overlapping reads of one Game run one after the other; Prisma has no advisory-lock API"
-    },
-    {
-      "file": "eslint-rules/raw-sql-baseline.json",
-      "key": "packages/core-api/src/core/unit-of-work.ts",
-      "now": 3,
-      "reason": "#3005: a savepoint around a write that may fail on a constraint the caller answers, so the failure undoes only that write and not the whole unit of work; Prisma has no savepoint API"
-    },
-    {
       "file": "scripts/retired-names.json",
       "key": "listSeasonYears",
       "now": 0,
@@ -78,18 +66,6 @@
       "key": "ensureCup",
       "now": 0,
       "reason": "retired by #2036"
-    },
-    {
-      "file": "eslint-rules/raw-sql-baseline.json",
-      "key": "packages/core-api/src/adapters/root-admin-lock.ts",
-      "now": 1,
-      "reason": "#2474: the active root admins' row locks the last-root-admin rule takes inside the write's transaction; Prisma has no row locks"
-    },
-    {
-      "file": "eslint-rules/raw-sql-baseline.json",
-      "key": "packages/core-api/src/adapters/prisma-league-membership-repository.ts",
-      "now": 1,
-      "reason": "#2409: the league row lock the last-commissioner rule takes inside the write's transaction; Prisma has no row locks"
     },
     {
       "file": "scripts/retired-names.json",
@@ -491,18 +467,6 @@
       "file": "scripts/retired-names.json",
       "key": "advancesToSide",
       "now": 0,
-      "reason": "retired by #2184"
-    },
-    {
-      "file": "scripts/retired-names.json",
-      "key": "homeShootoutScore",
-      "now": 6,
-      "reason": "retired by #2184"
-    },
-    {
-      "file": "scripts/retired-names.json",
-      "key": "awayShootoutScore",
-      "now": 5,
       "reason": "retired by #2184"
     },
     {
@@ -1638,12 +1602,6 @@
       "key": "contestEntryMatchPrediction",
       "now": 0,
       "reason": "retired by #2016"
-    },
-    {
-      "file": "eslint-rules/positional-pick-baseline.json",
-      "key": "packages/core-api/src/adapters/prisma-contest-entry-round-match-prediction-repository.ts",
-      "now": 1,
-      "reason": "renamed from prisma-contest-entry-match-prediction-repository.ts by #2016; same one use"
     },
     {
       "file": "scripts/retired-names.json",
@@ -3119,6 +3077,174 @@
       "key": "timeRescheduledEventGoLiveHandler",
       "now": 0,
       "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "hasContestEventStarted",
+      "now": 0,
+      "reason": "retired by #3129"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "isContestFull",
+      "now": 0,
+      "reason": "retired by #3133"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "teamGames",
+      "now": 0,
+      "reason": "retired by #3140"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "resolveRoundNumbers",
+      "now": 0,
+      "reason": "retired by #3140"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "platesWonBy",
+      "now": 0,
+      "reason": "retired by #3140"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "sortLeaguesNewestFirst",
+      "now": 0,
+      "reason": "retired by #3140"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "getLeagueCreatedAtTime",
+      "now": 0,
+      "reason": "retired by #3140"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "orderCurrentContests",
+      "now": 0,
+      "reason": "retired by #3140"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "compareContestRows",
+      "now": 0,
+      "reason": "retired by #3140"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "byFeaturedOrder",
+      "now": 0,
+      "reason": "retired by #3140"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "bySportLeagueDisplayOrder",
+      "now": 0,
+      "reason": "retired by #3140"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "contestCapacityCount",
+      "now": 0,
+      "reason": "retired by #3133"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "holdGameKickoffForRootAdmin",
+      "now": 5,
+      "reason": "retired by #3281"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "holdGamePeriodsForRootAdmin",
+      "now": 5,
+      "reason": "retired by #3281"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "enteredKickoffsOf",
+      "now": 7,
+      "reason": "retired by #3281"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "fedKickoffWriteOf",
+      "now": 6,
+      "reason": "retired by #3281"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "waivedValuesOfSource",
+      "now": 8,
+      "reason": "retired by #3281"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PERIOD_SCORES_DISAGREE",
+      "now": 17,
+      "reason": "retired by #3281"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "requireTestEvent",
+      "now": 13,
+      "reason": "retired by #3284"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SPORT_EVENT_NOT_TEST_DATA",
+      "now": 5,
+      "reason": "retired by #3284"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "TIER_REPLACE_WOULD_ORPHAN_ASSIGNMENTS",
+      "now": 4,
+      "reason": "retired by #3287"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "selectedProviderMappingId",
+      "now": 26,
+      "reason": "retired by #3288"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "GolfRoundScoreUploadRequest",
+      "now": 7,
+      "reason": "retired by #3283"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "RaceResultUploadRequest",
+      "now": 7,
+      "reason": "retired by #3283"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ValuationSource.MANUAL",
+      "now": 9,
+      "reason": "retired by #3287"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EventSlotsTab",
+      "now": 2,
+      "reason": "retired by #3284"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "useLineupPickValues",
+      "now": 0,
+      "reason": "retired by #3140"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "lineupSpend",
+      "now": 0,
+      "reason": "retired by #3140"
     }
   ]
 }

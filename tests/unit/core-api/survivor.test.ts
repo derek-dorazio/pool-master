@@ -15,7 +15,7 @@
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
 import { NO_POLLS } from '../../support/poll-ranks';
-import { AWAY_SIDE, HOME_SIDE, legacyMatch, withHomeAway, homeAwayOf, type HomeAwayFields } from '../../support/match-sides';
+import { AWAY_SIDE, HOME_SIDE, homeAwayOf, legacyMatch, MatchSide, type HomeAwayFields, withHomeAway } from '../../support/match-sides';
 import { fakeLogger } from '../../support/fake-logger';
 import { expect, jest } from '@jest/globals';
 import {
@@ -23,7 +23,6 @@ import {
   PredictionVoidReason,
   ContestStatus,
   HomeAway,
-  MatchSide,
   MatchStatus,
   ContestType,
   SportEventStatus,
@@ -32,6 +31,7 @@ import {
   type SportEventRoundMatch,
   matchParticipantIds,
   firstCoveredSlotOfEvent,
+  storedContestRules,
 } from '@poolmaster/shared/domain';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { ContestOperationError, ContestService } from '../../../packages/core-api/src/modules/contests/service';
@@ -96,7 +96,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
     sportEventIds: [week1.id, week2.id, week3.id],
   });
   world.addConfiguration(contest.id, {
-    rules: { contestType: ContestType.SURVIVOR, ...rules },
+    rules: storedContestRules({ contestType: ContestType.SURVIVOR, ...rules }),
   });
 
   /** The field row the team plays the game from. */
@@ -378,7 +378,7 @@ describe('survivorPredictionEngine', () => {
     };
     const issues = (predictions: Array<{ sportEventRoundMatchId: string; sportEventParticipantId: string }>, eliminatedInWeek: number | null = null) =>
       survivorPredictionEngine.findWeekIssues({
-        configuration: { contestType: ContestType.SURVIVOR },
+        configuration: storedContestRules({ contestType: ContestType.SURVIVOR }),
         gameMatchIds: ['a', 'b'], confidenceCount: 0, heldConfidences: [],
         predictions: predictions.map((prediction) => ({ ...prediction, fedSeasonSeatId: null, confidence: null })),
         season: { ...season, eliminatedInWeek },
@@ -806,6 +806,12 @@ describe('ContestService.getSurvivorLeaderboard', () => {
     context.world.contests.set(context.contest.id, { ...context.contest, contestType: ContestType.PICK_EM });
     await expect(context.leaderboard()).rejects.toBeInstanceOf(ContestOperationError);
   });
+
+  it('refuses the board of a survivor contest with no stored rules, rather than assume one life for it', async () => {
+    const context = setup();
+    const service = new ContestService({ ...context.deps, configurations: { ...context.deps.configurations, findByContest: async () => null } });
+    await expect(service.getSurvivorLeaderboard(context.contest.id, context.userOf('Alice'))).rejects.toThrow('has no survivor rules');
+  });
 });
 
 describe('ContestSettlementService — a survivor contest', () => {
@@ -924,7 +930,7 @@ describe('ContestSettlementService — a survivor contest', () => {
       sportEventIds: [context.week1.id, context.week2.id, context.week3.id],
     });
     context.world.addConfiguration(second.id, {
-      rules: { contestType: ContestType.SURVIVOR },
+      rules: storedContestRules({ contestType: ContestType.SURVIVOR }),
     });
     context.playWeek1();
     await settle(context, context.week1.id, later(WEEK_1, 48));
@@ -1015,6 +1021,11 @@ describe('A survivor contest with two lives', () => {
     ]);
     // Week 1's lost life keeps Cara counted in after it; week 2 keeps everyone but Cara.
     expect(board.weeks.map((week) => [week.weekNumber, week.aliveCount])).toEqual([[1, 4], [2, 3], [3, 0]]);
+  });
+
+  it('answers the contest\'s own rules with its board: its lives, and the team reuse written in when the contest named none', async () => {
+    expect((await setup(twoLives).leaderboard()).rules).toEqual({ contestType: ContestType.SURVIVOR, lives: 2, reuseTeamsOnceAllUsed: true });
+    expect((await setup({ reuseTeamsOnceAllUsed: false }).leaderboard()).rules).toEqual({ contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: false });
   });
 
   it('marks a lost life\'s week as a life lost, distinct from the week that puts the entry out', async () => {

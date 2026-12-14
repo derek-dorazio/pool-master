@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
+import { updateContest } from './prisma-contest-repository';
 import type {
   ContestConfigTemplateRepository,
   ContestConfigTemplateUpdate,
@@ -61,18 +62,17 @@ export class PrismaContestConfigurationRepository
   /** Edit contest's one write: the rules and entry limit, any scoring and name, in one transaction (#2018, #2120, #2626). */
   async editSettings(id: string, edit: ContestConfigurationEdit): Promise<ContestConfiguration> {
     const row = await forgettingReads([ReadMemoKey.contestConfiguration, ReadMemoKey.contest], () => this.prisma.$transaction(async (tx) => {
-      const { scoringConfigurationId, rulesConfigurationId } = await tx.contestConfiguration.findUniqueOrThrow({
+      const { contestId, scoringConfigurationId, rulesConfigurationId } = await tx.contestConfiguration.findUniqueOrThrow({
         where: { id },
-        select: { scoringConfigurationId: true, rulesConfigurationId: true },
+        select: { contestId: true, scoringConfigurationId: true, rulesConfigurationId: true },
       });
+      // The contest's own row is written by its owner (#3223), before the configuration is read back with it.
+      if (edit.contestName !== undefined) await updateContest(tx, contestId, { name: edit.contestName });
       if (edit.scoring !== undefined) await replaceScoring(tx, scoringConfigurationId, edit.scoring);
       await replaceRules(tx, rulesConfigurationId, edit.rules);
       return tx.contestConfiguration.update({
         where: { id },
-        data: {
-          maxEntriesPerSquad: edit.maxEntriesPerSquad,
-          ...(edit.contestName !== undefined && { contest: { update: { name: edit.contestName } } }),
-        },
+        data: { maxEntriesPerSquad: edit.maxEntriesPerSquad },
         include: CONFIGURATION_INCLUDE,
         relationLoadStrategy: 'join',
       });
@@ -100,7 +100,8 @@ export class PrismaContestConfigTemplateRepository
     const rows = await this.prisma.contestConfigTemplate.findMany({
       where: { sportLeagueId: { in: [...new Set(sportLeagueIds)] }, active: true },
       select: { sportLeagueId: true, contestType: true },
-      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }, { templateKey: 'asc' }],
+      // The catalog's template order (#3140): a format sits where its default does.
+      orderBy: [{ isDefault: 'desc' }, { sortOrder: 'asc' }, { name: 'asc' }, { templateKey: 'asc' }],
     });
     const offered = new Map<string, ContestType[]>();
     for (const row of rows) {
@@ -140,9 +141,13 @@ export class PrismaContestConfigTemplateRepository
       where,
       include: TEMPLATE_INCLUDE,
       relationLoadStrategy: 'join',
+      // The catalog order (#3140): the platform's sport league order (sport, league place, name),
+      // then each league's defaults first, then by sort order, so a client lists them as sent.
       orderBy: [
         { sportLeague: { sport: { displayOrder: 'asc' } } },
+        { sportLeague: { displayOrder: { sort: 'asc', nulls: 'last' } } },
         { sportLeague: { name: 'asc' } },
+        { isDefault: 'desc' },
         { sortOrder: 'asc' },
         { name: 'asc' },
         { templateKey: 'asc' },

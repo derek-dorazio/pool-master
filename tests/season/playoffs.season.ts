@@ -6,15 +6,11 @@
  * `season.season.ts` for what the suite proves and `README.md` for how a run is built.
  */
 import { claimSquaresBox, drawSquaresNumbers, getSeasonSlotBracketSeats, getSquaresBoard, listCups, listEventSquaresGames, loadSeasonSlotProviderSeeds, runContestDraw, updateIngestionSchedule } from '@poolmaster/shared/generated/hey-api';
-import { awaitJobsIdle, must, sleep } from './harness';
-import { addSyncedSeason, awaitJob, awaitPickRoom, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, openFindings, pickBySeed, pickRoster, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member } from './journey';
+import { awaitJobsIdle, must } from './harness';
+import { addSyncedSeason, awaitJob, awaitPickRoom, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickBySeed, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { NflWorld, type NflGameRow, type NflTeam } from './world/nfl-world';
-
-/** Time from scheduling a round's games to their kickoff: enough to sync and for both leagues to set up and pick. */
-const FIRST_ROUND_LEAD_MS = 6 * 60 * 1000;
-const NEXT_ROUND_LEAD_MS = 4 * 60 * 1000;
 
 let run: SeasonRun | undefined;
 
@@ -63,8 +59,10 @@ test('a synced postseason\'s bracket, playoff survivor, rosters, squares and Clu
     }
   }
   const scheduleRound = (round: number, pairs: ReadonlyArray<readonly [NflTeam, NflTeam]>, at: Date) => pairs.map(([home, visitor]) => world.schedule(year, { postseason: true, week: weekOf(round) }, home, visitor, at));
-  let kickoff = new Date(Date.now() + FIRST_ROUND_LEAD_MS);
-  let round = scheduleRound(0, conferences.flatMap((conference) => [[conference[1], conference[6]], [conference[2], conference[5]], [conference[3], conference[4]]] as const), kickoff);
+  let round = scheduleRound(0, conferences.flatMap((conference) => [[conference[1], conference[6]], [conference[2], conference[5]], [conference[3], conference[4]]] as const), new Date(Date.now() + SCHEDULE_AHEAD_MS));
+  // The vendor posts the Super Bowl's kickoff before anyone knows who plays in it (#3252).
+  const superBowlKickoff = new Date(Date.now() + 6 * 60 * 60 * 1000);
+  const listedSuperBowl = world.listBeforeTeams(year, { postseason: true, week: weekOf(postseason.length - 1) }, superBowlKickoff);
 
   await syncAndRelease(active, league, async () => undefined);
   // The roster sync reads the players once the events sync has mapped their teams, and their ratings follow.
@@ -95,8 +93,15 @@ test('a synced postseason\'s bracket, playoff survivor, rosters, squares and Clu
     survivorSlots: Awaited<ReturnType<typeof coveredSlots>>;
     survivorEntries: Map<Member, string>;
   }
-  const { defaultSportEventRoundMatchGameId: squaresGameId } = await must(listEventSquaresGames({ client: cast[0].commissioner.client, path: { eventId: playoffEventId } }), 'List the squares games');
+  // Squares opens on the Super Bowl from the start: its one match takes the kickoff the vendor posted
+  // before its teams are known, so its Game has a lock and is the default, the final's coming first (#3252).
+  const squaresGames = await must(listEventSquaresGames({ client: cast[0].commissioner.client, path: { eventId: playoffEventId } }), 'List the squares games');
+  const squaresGameId = squaresGames.defaultSportEventRoundMatchGameId;
   if (squaresGameId === null) throw new Error('The playoffs offer no squares game');
+  expect(squaresGames.games.length).toBeGreaterThan(0);
+  const [superBowlChoice] = squaresGames.games;
+  expect([superBowlChoice.sportEventRoundMatchGameId, superBowlChoice.scheduledDate, superBowlChoice.match.roundNumber, superBowlChoice.match.sides.map((side) => side.sportEventParticipantId)])
+    .toEqual([squaresGameId, superBowlKickoff.toISOString(), postseason.length, [null, null]]);
 
   // Clutch Cards: the whole playoffs picked now, the conference finals and the Super Bowl each
   // once its round is set. A BEST member picks the best-rated players, a WORST member the worst.
@@ -132,8 +137,8 @@ test('a synced postseason\'s bracket, playoff survivor, rosters, squares and Clu
     for (const member of members) await enter(member, drawn.id);
     await must(runContestDraw({ client: commissioner, path: { contestId: drawn.id } }), 'Run the draw');
 
-    // Squares on the first Wild Card game, in both leagues: each member claims a row of ten
-    // boxes, then the commissioner draws the digits, which closes claiming.
+    // Squares on the Super Bowl before its teams are known, in both leagues: each member claims a
+    // row of ten boxes, then the commissioner draws the digits, which closes claiming.
     const squares = await contestFromSetup(commissioner, leagueId, league.id, 'nfl-squares', [playoffEventId], `${castLeague.name} Squares`, { squaresGameId });
     for (const [row, member] of members.entries()) {
       const contestEntryId = await enter(member, squares.id);
@@ -164,12 +169,12 @@ test('a synced postseason\'s bracket, playoff survivor, rosters, squares and Clu
   };
   await pickSurvivorRound(0);
 
-  // Each round: its games kick off, the better seed wins, the sync reads it, and the vendor
+  // Each round: the vendor brings its games forward to kick off now, the better seed wins, the sync reads it, and the vendor
   // schedules the next round from the winners: the 1 seed hosts the worst seed left.
   const winnersOf = (games: readonly NflGameRow[]) => games.map((game) => game.home);
   let left = conferences.map((conference) => [conference[0]]);
   for (let index = 0; index < postseason.length; index += 1) {
-    await sleep(Math.max(0, kickoff.getTime() + 5_000 - Date.now()));
+    await kickOffNow(active, league, [playoffEventId], (to) => world.bringForward(round, to));
     playRound(round);
     await syncScores(active, [playoffEventId]);
     if (index === postseason.length - 1) break;
@@ -178,8 +183,10 @@ test('a synced postseason\'s bracket, playoff survivor, rosters, squares and Clu
       ? [[left[0][0], left[1][0]]]
       : left.flatMap((teams) => Array.from({ length: teams.length / 2 }, (_, pair) => [teams[pair], teams[teams.length - 1 - pair]] as const));
     left = left.map(() => []);
-    kickoff = new Date(Date.now() + NEXT_ROUND_LEAD_MS);
-    round = scheduleRound(index + 1, pairs, kickoff);
+    // The Super Bowl's listed game takes its teams under the same id; every other round is scheduled new.
+    round = index + 1 === postseason.length - 1
+      ? [world.nameTeams(listedSuperBowl, pairs[0][0], pairs[0][1], new Date(Date.now() + SCHEDULE_AHEAD_MS))]
+      : scheduleRound(index + 1, pairs, new Date(Date.now() + SCHEDULE_AHEAD_MS));
     // The events sync reads the new games, and the field sync places the reseeded round from them.
     await syncEvents(active, league);
     await syncField(active, playoffEventId);
@@ -219,12 +226,17 @@ test('a synced postseason\'s bracket, playoff survivor, rosters, squares and Clu
     expect(clutchCup?.contests.map((contest) => contest.contestId).sort()).toEqual(roundCards.map((card) => card.id).sort());
     expect(keysLeaning(castLeague, 'BEST')).toContain(castLeague.members.find((member) => member.squadId === clutchCup?.standings[0]?.squadId)?.key);
 
-    // The squares grid settled on the game's quarter scores (the visitor down the side, 13 in
-    // quarters of 3; the home team across the top, 27 in quarters of 6), each moment won by the box
-    // at those last digits: the member holding it, or nobody when it is unclaimed.
+    // The squares grid settled on the game's quarter scores, side 1's team down the side and side
+    // 2's across the top: the home team 27 in quarters of 6, the visitor 13 in quarters of 3. Each
+    // moment is won by the box at those last digits: the member holding it, or nobody when it is unclaimed.
     const board = await must(getSquaresBoard({ client: castLeague.commissioner.client, path: { contestId: squares.id } }), 'Read the squares grid');
     expect(board.contestStatus).toBe('COMPLETED');
-    expect(board.winners.map((moment) => [moment.periodNumber, moment.rowScore, moment.columnScore])).toEqual([[1, 3, 6], [2, 6, 12], [3, 9, 18], [4, 13, 27]]);
+    const named = (team: NflTeam, name: string | null) => name === team.full_name || name === team.name;
+    const squaresGame = world.games.find((game) => [game.home, game.visitor].some((team) => named(team, board.rowTeamName)) && [game.home, game.visitor].some((team) => named(team, board.columnTeamName)));
+    if (squaresGame === undefined) throw new Error(`No game between ${String(board.rowTeamName)} and ${String(board.columnTeamName)}`);
+    const quarters = (perQuarter: number, total: number) => [perQuarter, perQuarter * 2, perQuarter * 3, total];
+    const [rows, columns] = named(squaresGame.home, board.rowTeamName) ? [quarters(6, 27), quarters(3, 13)] : [quarters(3, 13), quarters(6, 27)];
+    expect(board.winners.map((moment) => [moment.periodNumber, moment.rowScore, moment.columnScore])).toEqual([1, 2, 3, 4].map((period, index) => [period, rows[index], columns[index]]));
     const digits = board.digits;
     if (digits === null) throw new Error('The squares digits were never drawn');
     for (const moment of board.winners) {
@@ -235,6 +247,5 @@ test('a synced postseason\'s bracket, playoff survivor, rosters, squares and Clu
       const holder = board.boxes.find((box) => box.rowIndex === row && box.columnIndex === column);
       expect(moment.contestEntryId).toBe(holder?.contestEntryId ?? null);
     }
-    expect(board.entries.reduce((sum, entry) => sum + entry.periodsWon, 0)).toBe(board.winners.filter((moment) => moment.contestEntryId !== null).length);
   }
 });

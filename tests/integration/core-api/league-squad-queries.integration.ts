@@ -1,4 +1,3 @@
-import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import { randomUUID } from 'node:crypto';
 import type { MembershipRepositories } from '@poolmaster/shared/db';
 import {
@@ -32,7 +31,8 @@ import {
   getAppPrisma,
   getPrisma,
   setupIntegrationTests,
-  teardownIntegrationTests,
+  teardownIntegrationTests, leagueMembershipCache,
+  integrationAdapters,
 } from '../helpers';
 import { emailServiceInto } from '../../support/email-service';
 import { anySeasonId } from '../../support/contest-rows';
@@ -71,7 +71,7 @@ function leagueService() {
     pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()),
     championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()),
       cupSettings: new PrismaLeagueCupSettingsTransaction(getAppPrisma()),
-    prisma: getAppPrisma(),
+    contests: integrationAdapters().contests,
   });
 }
 
@@ -392,15 +392,6 @@ describe('PrismaSquadRepository squad details', () => {
     await expect(repo.findById(randomUUID())).resolves.toBeNull();
     expect((await repo.findByLeague(league.id)).map((squad) => squad.id)).toEqual([active.id]);
     expect((await repo.findByLeague(league.id, true)).map((squad) => squad.id)).toEqual([active.id, retired.id]);
-  });
-
-  it('finds a team by its name in the league, an inactive one too, and null for a name no team has', async () => {
-    const { league, commissioner } = await createLeague('Names');
-    const retired = await createSquad(league.id, 'Retired Name', commissioner.id, false);
-    const repo = new PrismaSquadRepository(getAppPrisma());
-
-    await expect(repo.findByLeagueAndName(league.id, 'Retired Name')).resolves.toMatchObject({ id: retired.id, isActive: false });
-    await expect(repo.findByLeagueAndName(league.id, 'No Such Team')).resolves.toBeNull();
   });
 
   it('changes only the details an edit names, keeping the icon when only the name changes', async () => {

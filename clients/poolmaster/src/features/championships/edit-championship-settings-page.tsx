@@ -5,17 +5,18 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { z } from 'zod';
+import { UpdateLeagueCupSettingsRequestSchema } from '@poolmaster/shared/dto';
 import { updateLeagueCupSettings, type ChampionshipProfilesResponse, type LeagueDto } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { formPageSave } from '@/lib/form-page-save';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { syncLeagueCaches } from '@/features/leagues/league-cache';
 import { buildLeagueAdminPath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { hasPlanFeature } from '@/features/plans/plan-features';
 import { PlanLockedNotice } from '@/features/plans/plan-locked-notice';
-import { useChampionshipCalendarQuery, useChampionshipProfilesQuery } from './use-championship-query';
+import { championshipReads, useChampionshipCalendarQuery, useChampionshipProfilesQuery } from './use-championship-query';
+import { cupReads } from './use-cups-query';
+import { requestMaxLength } from '@/features/shared/ui/request-bounds';
 import { Checkbox, ChoiceCard, ChoiceCardText, FormField, FormPage, FormSection, Input, Notice, QueryState, Text, formatNumberList } from '@/features/shared/ui';
 import {
   championshipProfileWords,
@@ -30,10 +31,12 @@ import {
 /** The form's choice for the league's own custom points, beside the platform profiles' ids. */
 const CUSTOM_CHOICE = 'custom';
 
+const CUP_NAME_MAX = requestMaxLength(UpdateLeagueCupSettingsRequestSchema.shape.cupName);
+
 /** The form's checks, with the custom points bounds the profiles read sent. */
 function championshipSettingsFormSchema(limits: CustomPointsLimits) {
   return z.object({
-    cupName: z.string().trim().min(1, 'Championship name is required').max(100, 'Championship name must be 100 characters or fewer'),
+    cupName: z.string().trim().min(1, 'Championship name is required').max(CUP_NAME_MAX, `Championship name must be ${String(CUP_NAME_MAX)} characters or fewer`),
     pointsChoice: z.string().min(1),
     customPoints: z.string(),
     platformChampionshipProfileId: z.string().min(1),
@@ -152,9 +155,6 @@ function ChampionshipSettingsForm({ currentYear, league, profiles }: { currentYe
           hallOfLameVisible: values.hallOfLameVisible,
         },
       });
-      if (!response.data?.league) {
-        throwApiError(response.error, 'Championship settings response is missing data.');
-      }
       return response.data.league;
     },
     onSuccess: (updated) => {
@@ -162,7 +162,7 @@ function ChampionshipSettingsForm({ currentYear, league, profiles }: { currentYe
       void navigate(settingsPath);
     },
     // Open cups and the open year score on the profiles as they stand, and the championship is named by the cup name.
-    invalidates: [QueryKeys.cups.all, QueryKeys.championship.all],
+    invalidates: [...cupReads(league.id), ...championshipReads(league.id)],
   });
 
   return (

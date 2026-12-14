@@ -19,14 +19,10 @@
  * Root admin pages (`features/root-admin/**`) are not localized (Derek, 2026-12-04), so the
  * config leaves them out, with tests and stories.
  *
- * GRANDFATHERED FILES — the `baseline` option maps a file, from the repo root, to the typed
- * strings it may still have (`eslint-rules/page-text-baseline.json`). A file at or under its count
- * passes; one over it reports every string it has, so a listed file cannot add one. The counts
- * only go down (`rules:check:baseline-ratchet`), and `scripts/page-text-baseline.test.mjs` fails a
- * count above what the file has now.
+ * Rule: rules/ux-rules.md §16 *Display Strings*
+ * Why lint: JSX text is a string to the compiler; whether it is member-facing English is a
+ * meaning only the rule sees.
  */
-import { relative, sep } from 'node:path';
-
 const WORD = /[A-Za-z]{2}/;
 
 /** Attributes whose string the reader sees or hears, by exact name. */
@@ -100,22 +96,13 @@ export default {
     docs: {
       description: 'A page shows its sentences through displayString (page.<feature>.* keys), never English typed in JSX.',
     },
-    schema: [{
-      type: 'object',
-      properties: { baseline: { type: 'object', additionalProperties: { type: 'integer', minimum: 0 } } },
-      additionalProperties: false,
-    }],
+    schema: [],
     messages: {
       typedText:
         '"{{text}}" is English typed in a page. Add it to the display-string modules under a page.<feature>.* key and show it with displayString (rules/ux-rules.md §16 *Display Strings*).',
-      overBaseline:
-        '"{{text}}" is English typed in a page — this file has {{found}} typed strings and eslint-rules/page-text-baseline.json allows {{allowed}}. Remove the new one: add it under a page.<feature>.* key and show it with displayString (rules/ux-rules.md §16 *Display Strings*).',
     },
   },
   create(context) {
-    const baseline = context.options[0]?.baseline ?? {};
-    const file = relative(context.cwd, context.filename).split(sep).join('/');
-    const allowed = baseline[file] ?? 0;
     const typed = [];
     const add = (node, text) => {
       if (WORD.test(text)) typed.push({ node, text: text.trim().replace(/\s+/g, ' ').slice(0, 60) });
@@ -135,10 +122,8 @@ export default {
         for (const [found, text] of shownStrings(attribute.value, [])) add(found, text);
       },
       'Program:exit'() {
-        if (typed.length <= allowed) return;
         for (const { node, text } of typed) {
-          if (allowed === 0) context.report({ node, messageId: 'typedText', data: { text } });
-          else context.report({ node, messageId: 'overBaseline', data: { text, found: String(typed.length), allowed: String(allowed) } });
+          context.report({ node, messageId: 'typedText', data: { text } });
         }
       },
     };

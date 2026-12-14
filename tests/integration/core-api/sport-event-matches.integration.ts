@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, HomeAway, JobTrigger, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, matchCompletedAt, matchIsNeutralSite, Sport, gameNumbered, matchSpread, shootoutScoreOf, sideParticipantId, gameScoreOf, StartPrecision } from '@poolmaster/shared/domain';
+import { BackgroundJobType, HomeAway, ProviderCode, JobTrigger, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, matchCompletedAt, matchIsNeutralSite, Sport, gameNumbered, matchSpread, shootoutScoreOf, sideParticipantId, gameScoreOf, StartPrecision } from '@poolmaster/shared/domain';
 import type { SportEventRoundMatch } from '@poolmaster/shared/domain';
 import type { MatchResultWrite, MatchSideWrite, SportEventRoundMatchWrite } from '@poolmaster/shared/db';
 import { expectDefined } from '../../support/expect-defined';
@@ -507,6 +507,34 @@ describe('PrismaSportEventRoundMatchRepository', () => {
 
     await expect(getPrisma().sportEventRoundMatch.count({ where: { sportEventId: event.id } })).resolves.toBe(0);
     await expect(getPrisma().sportEventRoundMatchSide.count({ where: { sportEventId: event.id } })).resolves.toBe(0);
+  });
+});
+
+describe('A feed\'s bracket write (#3265)', () => {
+  /** A bracket's matches as a feed writes them: each Game 1 holding the id given, the final's none. */
+  const fedBracket = (entryOf: (name: string) => { id: string }, ids: readonly [string, string]) => fourTeamBracket(entryOf)
+    .map((match, index) => ({ ...match, gameOneExternalId: ids[index] ?? null }));
+  /** The provider id each of the event's Game 1s holds, by match number. */
+  const gameOneIds = async (sportEventId: string) => {
+    const [matches, games] = await Promise.all([repos().matches.findBySportEvent(sportEventId), repos().games.findBySportEvent(sportEventId, ProviderCode.BALLDONTLIE)]);
+    return matches.map((match) => [match.matchNumber, games.find((each) => each.game.sportEventRoundMatchId === match.id && each.game.gameNumber === 1)?.externalId ?? null]);
+  };
+
+  it('writes each Game 1 holding its feed game\'s provider id with its match, on a load and on an add, and a reload frees only the event\'s own ids, leaving another event\'s alone', async () => {
+    const { event, entryOf } = await createBracketEvent();
+    const other = await createBracketEvent();
+    await repos().matches.replaceBracket(other.event.id, { providerCode: ProviderCode.BALLDONTLIE, matches: fedBracket(other.entryOf, ['other-1', 'other-2']) });
+
+    await repos().matches.replaceBracket(event.id, { providerCode: ProviderCode.BALLDONTLIE, matches: fedBracket(entryOf, ['g-1', 'g-2']) });
+    expect(await gameOneIds(event.id)).toEqual([[1, 'g-1'], [2, 'g-2'], [3, null]]);
+    // Loaded again with the same ids: the event's old Games, and their ids, went first.
+    await repos().matches.replaceBracket(event.id, { providerCode: ProviderCode.BALLDONTLIE, matches: fedBracket(entryOf, ['g-1', 'g-2']) });
+    expect(await gameOneIds(event.id)).toEqual([[1, 'g-1'], [2, 'g-2'], [3, null]]);
+    await repos().matches.addMatches(event.id, { providerCode: ProviderCode.BALLDONTLIE, matches: [{ ...fourTeamBracket(entryOf)[0], id: randomUUID(), matchNumber: 4, advancesToMatchId: null, advancesToSideNumber: null, gameOneExternalId: 'g-4' }] });
+
+    // Round 1's added match reads before round 2's final.
+    expect(await gameOneIds(event.id)).toEqual([[1, 'g-1'], [2, 'g-2'], [4, 'g-4'], [3, null]]);
+    expect(await gameOneIds(other.event.id)).toEqual([[1, 'other-1'], [2, 'other-2'], [3, null]]);
   });
 });
 

@@ -1,23 +1,19 @@
 import { type ReactNode, useEffect, useMemo, useRef } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { getUser, logoutUser, refreshToken } from '@/lib/api';
+import { useQueryClient } from '@tanstack/react-query';
+import { AUTH_LIFECYCLE, logoutUser } from '@/lib/api';
 import { useAppliedColorScheme } from '@/lib/color-scheme';
 import { getLogger } from '@/lib/logger';
 import { DisplayPreferencesContext, displayPreferencesOf } from '@/features/shared/ui';
-import {
-  AUTH_ME_QUERY_KEY,
-  AUTH_REFRESH_QUERY_KEY,
-  clearAuthSession,
-  setAuthSessionUser,
-  type AuthSessionData,
-} from './auth-session-cache';
+import { clearAuthSession, setAuthSessionUser } from './auth-session-cache';
+import { useAuthMeQuery, useAuthRefreshQuery } from './use-auth-session-queries';
 import { AuthContext, type AuthContextValue } from './auth-context';
 import { forgetSignedInUserId, rememberSignedInUserId } from './signed-in-user';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const logger = getLogger().child({
+  // One logger for the provider's life, so the session effect below depends on it without re-running.
+  const logger = useMemo(() => getLogger().child({
     feature: 'auth-provider',
-  });
+  }), []);
   const queryClient = useQueryClient();
   // The refresh-guard ref intentionally only resets in the refresh-success
   // path (after a /auth/refresh attempt that recovers a valid session). It is
@@ -26,43 +22,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // and clear the local session each time refresh fails. See pool-master-dxd.12.
   const attemptedRefreshRef = useRef(false);
 
-  const meQuery = useQuery<AuthSessionData>({
-    queryKey: AUTH_ME_QUERY_KEY,
-    queryFn: async () => {
-      logger.debug(
-        {
-          action: 'auth.me.started',
-        },
-        'Loading current auth user',
-      );
-
-      // #202 — `GET /users/me`. Reading a user is one operation whose subject is a
-      // parameter; `me` resolves to the authenticated caller. There is no `/auth/me`.
-      const response = await getUser({ path: { userId: 'me' } });
-      if (!response.data?.user) {
-        throw new Error('Current user profile is missing from the auth response.');
-      }
-      return response.data.user;
-    },
-    retry: false,
-  });
-
-  const refreshQuery = useQuery({
-    queryKey: AUTH_REFRESH_QUERY_KEY,
-    queryFn: async () => {
-      logger.debug(
-        {
-          action: 'auth.refresh.started',
-        },
-        'Refreshing auth session',
-      );
-
-      const response = await refreshToken();
-      return response.data ?? null;
-    },
-    enabled: false,
-    retry: false,
-  });
+  const meQuery = useAuthMeQuery(logger);
+  const refreshQuery = useAuthRefreshQuery(logger);
 
   useEffect(() => {
     if (!meQuery.data) {
@@ -82,8 +43,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     );
   }, [meQuery.data, logger]);
 
+  // Keyed on the lookup's error and the two refetch functions, never the whole queries: those
+  // change on every query state change and would re-run the session refresh
+  // (rules/react-ui-rules.md §5 Server Data Form-State Hazard).
+  const { error: meError, refetch: refetchMe } = meQuery;
+  const { refetch: refetchRefresh } = refreshQuery;
   useEffect(() => {
-    if (!meQuery.error) {
+    if (!meError) {
       return;
     }
     if (attemptedRefreshRef.current) {
@@ -97,13 +63,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     logger.warn(
       {
         action: 'auth.me.failed',
-        err: meQuery.error,
+        err: meError,
       },
       'Current auth user lookup failed; attempting refresh',
     );
 
-    void refreshQuery
-      .refetch()
+    void refetchRefresh()
       .then(async (result) => {
         if (cancelled) {
           return;
@@ -120,7 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
 
-        const meResult = await meQuery.refetch();
+        const meResult = await refetchMe();
         // Read through a function: the cleanup can set the flag during the await above,
         // which narrowing on the variable cannot see.
         if (isCancelled()) {
@@ -165,18 +130,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-    // Keyed on meQuery.error, the two refetch functions and queryClient on purpose:
+    // Keyed on meError, the two refetch functions and queryClient on purpose:
     // depending on the whole queries would re-run the session refresh on every query
     // state change (rules/react-ui-rules.md §5 Server Data Form-State Hazard).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [meQuery.error, meQuery.refetch, queryClient, refreshQuery.refetch]);
+  }, [logger, meError, refetchMe, queryClient, refetchRefresh]);
 
   const user = meQuery.data ?? null;
   // Keyed on the three fields, so a refetch that changes nothing else re-renders no date.
+  const timezone = user?.timezone;
+  const locale = user?.locale;
+  const timeFormat = user?.timeFormat;
   const displayPreferences = useMemo(
-    () => displayPreferencesOf(user),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- rules/react-ui-rules.md §5: narrow fields, not the whole user
-    [user?.timezone, user?.locale, user?.timeFormat],
+    () => displayPreferencesOf({ timezone, locale, timeFormat }),
+    [timezone, locale, timeFormat],
   );
 
   const isLoading = meQuery.isLoading || refreshQuery.isFetching;
@@ -200,7 +166,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         'Clearing authenticated session',
       );
 
-      const logoutResponse = await logoutUser().catch((error: unknown) => {
+      await logoutUser({ meta: AUTH_LIFECYCLE }).catch((error: unknown) => {
         logger.warn(
           {
             action: 'auth.logout.failed',
@@ -210,15 +176,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         );
         return null;
       });
-      if (logoutResponse?.error) {
-        logger.warn(
-          {
-            action: 'auth.logout.failed',
-            err: logoutResponse.error,
-          },
-          'Logout request failed; clearing local session anyway',
-        );
-      }
       clearAuthSession(queryClient);
       forgetSignedInUserId();
       logger.info(

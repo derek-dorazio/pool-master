@@ -17,16 +17,20 @@
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
+  BackgroundJobRepository,
   ContestConfigurationRepository,
   ContestRepository,
   SlotStatusRepository,
   SportEventRoundMatchRepository,
   SportEventRepository,
 } from '@poolmaster/shared/db';
-import type { AutoReleaseCheck, BackgroundJobOutcome, Contest, SportEvent, SportEventRoundMatch } from '@poolmaster/shared/domain';
+import type { AutoReleaseCheck, BackgroundJobOutcome, BackgroundJobRequest, Contest, SportEvent, SportEventRoundMatch } from '@poolmaster/shared/domain';
 import {
   BackgroundJobType,
+  CONTEST_GOES_LIVE_FROM,
+  CONTEST_STATUS_MOVES,
   ContestStatus,
+  isDeclaredStatusMove,
   eventFeedRef,
   eventPlaysMatches,
   isRosterContestType,
@@ -35,21 +39,22 @@ import {
   SeasonSlotStatus,
   ContestType,
   SportEventStatus,
-  isDeclaredSportEventTransition,
+  declaredStatusMove,
+  SPORT_EVENT_STATUS_MOVES,
   hasSportEventStarted,
 } from '@poolmaster/shared/domain';
 import { ContestCutoffKind, contestCutoff, cutoffTiming, isSlotFieldDecided, slotWaitsForFeedingGames, type EventTiming } from '../contests/entry-window';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { ContestLifecycle } from '../contests/contest-lifecycle';
 import { settleContestJob, type SettleSlotContestsJobPayload } from '../contests/settle-slot-job-requests';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 import { PermanentBackgroundJobError } from '../background-jobs/background-job-runner';
 import { settleGameContestJob, type SettleGameContestJobPayload, type SettleGameContestsJobPayload } from '../contests/settle-game-job-requests';
 import type { JobsForWrite } from '../background-jobs';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 import { DomainEventType, type DomainEvents } from '../domain-events';
-import { activateEventContestsJob, CONTEST_STATUSES_AT_CUTOFF, CONTEST_STATUSES_STARTABLE, type EventContestsJobPayload } from './event-contests-job-requests';
-import { DISCARD_BACKGROUND_JOB, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
+import { activateEventContestsJob, CONTEST_STATUSES_AT_CUTOFF, type EventContestsJobPayload } from './event-contests-job-requests';
+import { DISCARD_BACKGROUND_JOB, QueuesJobs, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 
 export interface FinishedSportEventSettlement {
   /** The contests a finished slot settles (18.A): every one covering it still to complete, squares aside. */
@@ -69,8 +74,10 @@ export interface FinishedSportEventSettlement {
  */
 export interface EventSettlementDeps {
   contestSettlement: FinishedSportEventSettlement;
-  /** Where a finished slot's job queues one settle job per contest covering it (18.A). */
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll' | 'hasActiveJob'>;
+  /** Builds the settle job a finished slot's job answers per contest covering it (18.A). */
+  jobs: JobRequests;
+  /** Reads whether the event's go-live job is still to run (#2927): a read of the job table, never the queue (#3152). */
+  activeJobs: Pick<BackgroundJobRepository, 'hasActiveJob'>;
   /** Where a finished slot's job reads whether the slot completed or was cancelled, as it runs (#3014). */
   slots: Pick<SlotStatusRepository, 'findBySportEvent'>;
 }
@@ -128,12 +135,10 @@ export interface EventLifecycleContestDeps {
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   /** Where a draft field contest that can never open is raised (#2015). */
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent'>;
-  /** Where the go-live job queues itself again at the next contest's cutoff (#2927). */
-  goLiveJobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  /** Builds the go-live job's own next run, at the next contest's cutoff (#2927). */
+  goLiveJobs: JobRequests;
 }
 
-/** A contest starts from OPEN; any other status is left where it is. */
-const STARTABLE: readonly ContestStatus[] = CONTEST_STATUSES_STARTABLE;
 /** The contests read at a cutoff (`CONTEST_STATUSES_AT_CUTOFF`): the lifecycle sweep finds events by the same list. */
 const AT_CUTOFF: readonly ContestStatus[] = CONTEST_STATUSES_AT_CUTOFF;
 
@@ -181,10 +186,13 @@ export class EventLifecycleService {
       );
       return { sportEvent: before, fromStatus, toStatus: input.toStatus };
     }
-    // Lifecycle invariants, not refusals: every caller moves only along a declared transition
-    // (the slot follower checks first and skips drafts) and only the release moves a draft, so
-    // breaking either is a fault in the caller (a 500).
-    if (fromStatus !== input.toStatus && !isDeclaredSportEventTransition(fromStatus, input.toStatus)) {
+    // A status moving to itself is no move: nothing is written and nothing follows.
+    if (fromStatus === input.toStatus) return { sportEvent: before, fromStatus, toStatus: input.toStatus };
+    // Lifecycle invariants, not refusals: every caller moves only along a declared move (the slot
+    // follower checks first and skips drafts) and only the release moves a draft, so breaking
+    // either is a fault in the caller (a 500).
+    const move = declaredStatusMove(SPORT_EVENT_STATUS_MOVES, fromStatus, input.toStatus);
+    if (move === null) {
       throw new Error(`Sport event ${input.sportEventId} cannot transition from ${fromStatus} to ${input.toStatus}`);
     }
     const isRelease = fromStatus === SportEventStatus.DRAFT && input.toStatus === SportEventStatus.SCHEDULED;
@@ -207,13 +215,13 @@ export class EventLifecycleService {
 
     // Written only while the event is still where it was read (#1159): of two callers making the
     // change at once, one writes it and runs the side effects below, and the other stops here.
-    const updated = await this.sportEvents.transitionStatus(input.sportEventId, {
-      from: fromStatus,
-      to: input.toStatus,
+    const moved = (await this.sportEvents.moveStatus([input.sportEventId], {
+      ...move,
       ...(endDate && { endDate }),
       ...(isRelease && input.release && { release: { releasedAt: now, autoReleaseCheck: input.release.autoReleaseCheck } }),
       ...(jobs.length > 0 && { jobs }),
-    });
+    })).at(0);
+    const updated = moved === undefined ? null : await this.sportEvents.findById(moved);
     if (!updated) {
       const current = await this.sportEvents.findById(input.sportEventId);
       if (!current) {
@@ -280,13 +288,16 @@ export class EventLifecycleService {
       ? { notLive: new Set<string>(), goLivePending: false }
       : await this.contestsNotLive(payload.sportEventId, now, async () => (await this.contestDeps.contests.findSquaresOnGames([payload.sportEventRoundMatchGameId], [ContestStatus.OPEN])).map((contest) => contest.id));
     const contestIds = toSettle.contestIds.filter((contestId) => !notLive.has(contestId));
-    // poolmaster-allow-direct-job: a decided Game's job fans out one settle job per squares contest on it (#2691)
-    const queued = await this.settlement.jobs.enqueueAll(contestIds.map((contestId) => settleGameContestJob(this.settlement.jobs, { ...payload, contestId })));
-    this.logger?.info(
-      { action: 'events.settleGameContests.queued', data: { sportEventId: payload.sportEventId, sportEventRoundMatchGameId: payload.sportEventRoundMatchGameId, contests: contestIds.length, queued, notLive: notLive.size } },
-      'Queued a settle job for each squares contest on a decided Game',
-    );
-    return (await this.waitForGoLive(payload.sportEventId, { notLive, goLivePending }, new Date(payload.completedAt), now)) ?? { changedCount: queued };
+    const settleJobs = contestIds.map((contestId) => settleGameContestJob(this.settlement.jobs, { ...payload, contestId }));
+    const wait = await this.waitForGoLive(payload.sportEventId, { notLive, goLivePending }, new Date(payload.completedAt), now);
+    // One settle job per squares contest on the decided Game (#2691), and the go-live job a wait asks for.
+    return new QueuesJobs([...settleJobs, ...(wait?.jobs ?? [])], (queued) => {
+      this.logger?.info(
+        { action: 'events.settleGameContests.queued', data: { sportEventId: payload.sportEventId, sportEventRoundMatchGameId: payload.sportEventRoundMatchGameId, contests: contestIds.length, queued, notLive: notLive.size } },
+        'Queued a settle job for each squares contest on a decided Game',
+      );
+      return wait?.again ?? { changedCount: queued };
+    });
   }
 
   /** The SETTLE_GAME_CONTEST job (#2691): one squares contest settles on its decided Game. */
@@ -320,13 +331,16 @@ export class EventLifecycleService {
       ? await this.contestsNotLive(payload.sportEventId, now, () => this.contestDeps.contests.findIdsCoveringSeasonSlot(payload.seasonSlotId, [ContestStatus.OPEN]))
       : { notLive: new Set<string>(), goLivePending: false };
     const contestIds = (await this.settlement.contestSettlement.contestIdsToSettleOnSlot(payload.seasonSlotId)).filter((contestId) => !notLive.has(contestId));
-    // poolmaster-allow-direct-job: a finished slot's job fans out one settle job per contest covering it (18.A)
-    const queued = await this.settlement.jobs.enqueueAll(contestIds.map((contestId) => settleContestJob(this.settlement.jobs, contestId, settleAt)));
-    this.logger?.info(
-      { action: 'events.settleSlotContests.queued', data: { seasonSlotId: payload.seasonSlotId, sportEventId: payload.sportEventId, contests: contestIds.length, queued, notLive: notLive.size } },
-      'Queued a settle job for each contest covering a finished slot',
-    );
-    return (await this.waitForGoLive(payload.sportEventId, { notLive, goLivePending }, settleAt, now)) ?? { changedCount: queued };
+    const settleJobs = contestIds.map((contestId) => settleContestJob(this.settlement.jobs, contestId, settleAt));
+    const wait = await this.waitForGoLive(payload.sportEventId, { notLive, goLivePending }, settleAt, now);
+    // One settle job per contest covering the finished slot (18.A), and the go-live job a wait asks for.
+    return new QueuesJobs([...settleJobs, ...(wait?.jobs ?? [])], (queued) => {
+      this.logger?.info(
+        { action: 'events.settleSlotContests.queued', data: { seasonSlotId: payload.seasonSlotId, sportEventId: payload.sportEventId, contests: contestIds.length, queued, notLive: notLive.size } },
+        'Queued a settle job for each contest covering a finished slot',
+      );
+      return wait?.again ?? { changedCount: queued };
+    });
   }
 
   /**
@@ -338,7 +352,7 @@ export class EventLifecycleService {
   private async contestsNotLive(sportEventId: string, now: Date, readOpen: () => Promise<string[]>): Promise<{ notLive: ReadonlySet<string>; goLivePending: boolean }> {
     const open = await readOpen();
     if (open.length === 0) return { notLive: new Set(), goLivePending: false };
-    const goLivePending = await this.settlement.jobs.hasActiveJob(BackgroundJobType.ACTIVATE_EVENT_CONTESTS, sportEventId, now);
+    const goLivePending = await this.settlement.activeJobs.hasActiveJob({ type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS, sportEventId, now });
     return { notLive: new Set(goLivePending ? open : await readOpen()), goLivePending };
   }
 
@@ -348,16 +362,17 @@ export class EventLifecycleService {
    * and could not take them live, or it was lost. Settling never takes a contest live, so the job
    * runs again for them: at once while the event's go-live job runs or is due (jobs run in order
    * of their run time, so it runs after that job); otherwise it raises CONTEST_NOT_LIVE_AT_SETTLE,
-   * queues a go-live job and looks again in `GO_LIVE_RECHECK_MS`, so a go-live job that cannot move the contest is not run again
+   * asks for a go-live job and looks again in `GO_LIVE_RECHECK_MS`, so a go-live job that cannot move the contest is not run again
    * and again. Past `GO_LIVE_WAIT_MS` from the finish it gives up and logs an error, since the
-   * contests never went live. Answers undefined when nothing waits.
+   * contests never went live. Answers undefined when nothing waits, else when the settle job runs
+   * again and the go-live job it answers with that.
    */
   private async waitForGoLive(
     sportEventId: string,
     { notLive, goLivePending }: { notLive: ReadonlySet<string>; goLivePending: boolean },
     finishedAt: Date,
     now: Date,
-  ): Promise<RunAgainLater | undefined> {
+  ): Promise<{ again: RunAgainLater; jobs: BackgroundJobRequest[] } | undefined> {
     if (notLive.size === 0) return undefined;
     if (now.getTime() - finishedAt.getTime() >= GO_LIVE_WAIT_MS) {
       this.logger?.error(
@@ -369,10 +384,11 @@ export class EventLifecycleService {
     if (!goLivePending) {
       // No go-live job is left, so it ran and could not take them live, or it was lost: a defect a root admin sees.
       await this.raiseContestNotLiveAtSettle(sportEventId);
-      // poolmaster-allow-direct-job: a settle job that finds its contests not live and no go-live job queues one and waits for it (#2927)
-      await this.settlement.jobs.enqueueAll([activateEventContestsJob(this.settlement.jobs, sportEventId)]);
     }
-    return new RunAgainLater(new Date(now.getTime() + (goLivePending ? 0 : GO_LIVE_RECHECK_MS)), `${notLive.size} contest(s) not live yet`);
+    return {
+      again: new RunAgainLater(new Date(now.getTime() + (goLivePending ? 0 : GO_LIVE_RECHECK_MS)), `${notLive.size} contest(s) not live yet`),
+      jobs: goLivePending ? [] : [activateEventContestsJob(this.settlement.jobs, sportEventId)],
+    };
   }
 
   /**
@@ -402,7 +418,7 @@ export class EventLifecycleService {
    * whether it has started. One already completed did start, so its contests still go live first,
    * as they would have inline. A retry finds the contests already live and moves none. A run that
    * moves nothing, or skips the event, leaves no job row (#1865): the sweep queues one per due event.
-   * It then queues itself again at the earliest cutoff still ahead of an OPEN contest on the event
+   * It then answers its own next run, at the earliest cutoff still ahead of an OPEN contest on the event
    * (#2927), so each contest goes live at its cutoff rather than at the sweep's next pass. Anything
    * that sets or moves a cutoff queues it to run now, which works out that time again.
    */
@@ -417,12 +433,11 @@ export class EventLifecycleService {
       return DISCARD_BACKGROUND_JOB;
     }
     const { activated, nextCutoff } = await this.goLive(sportEvent, now);
-    if (nextCutoff !== undefined) {
-      // poolmaster-allow-direct-job: the go-live job continues as one more, at the next contest's cutoff (#2927)
-      await this.contestDeps.goLiveJobs.enqueueAll([activateEventContestsJob(this.contestDeps.goLiveJobs, sportEvent.id, nextCutoff)]);
-    }
     // A sweep's pass over an event with nothing past its cutoff yet leaves no job row (#1865).
-    return activated === 0 ? DISCARD_BACKGROUND_JOB : { changedCount: activated };
+    const end = activated === 0 ? DISCARD_BACKGROUND_JOB : { changedCount: activated };
+    if (nextCutoff === undefined) return end;
+    // The go-live job continues as one more, at the next contest's cutoff (#2927).
+    return new QueuesJobs([activateEventContestsJob(this.contestDeps.goLiveJobs, sportEvent.id, nextCutoff)], () => end);
   }
 
   /**
@@ -436,7 +451,7 @@ export class EventLifecycleService {
   private async goLive(sportEvent: SportEvent, now: Date): Promise<{ activated: number; nextCutoff?: Date }> {
     let nextCutoff: number | undefined;
     const atCutoff = await this.contestDeps.contests.findBySportEvent(sportEvent.id, AT_CUTOFF);
-    const candidates = atCutoff.filter((contest) => STARTABLE.includes(contest.status));
+    const candidates = atCutoff.filter((contest) => isDeclaredStatusMove(CONTEST_STATUS_MOVES, contest.status, ContestStatus.ACTIVE));
     // The event's games, read once and only when a contest's cutoff is a game's start.
     let games: readonly SportEventRoundMatch[] | undefined;
     // A squares contest's cutoff is in its configuration: all of them read at once (#1183).
@@ -470,7 +485,7 @@ export class EventLifecycleService {
     for (const [startsAt, due] of dueByStart) {
       // One guarded write per cutoff moment (the event's start, a squares game's kickoff), not per contest.
       const activated = new Set(await this.contestLifecycle.transitionAll(due.map(({ contest }) => contest.id), {
-        from: STARTABLE,
+        from: CONTEST_GOES_LIVE_FROM,
         to: ContestStatus.ACTIVE,
         startsAt: new Date(startsAt),
         // Its handler tells the league E1, "Contest is live".

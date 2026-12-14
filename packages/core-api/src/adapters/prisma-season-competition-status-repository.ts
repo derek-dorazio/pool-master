@@ -11,7 +11,8 @@ import type {
   SeasonCompetitionStatusState,
   SeasonPhaseStatusState,
 } from '@poolmaster/shared/db';
-import { SlotKind, type BackgroundJobRequest, type SeasonCompetitionStatus } from '@poolmaster/shared/domain';
+import { SlotKind, type BackgroundJobRequest, type SeasonCompetitionStatusMove } from '@poolmaster/shared/domain';
+import { moveSeasonCompetitionStatus, moveSeasonPhaseStatus } from './season-competition-status';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 
 const REAL_SLOT = { isTestData: false } as const;
@@ -80,13 +81,9 @@ export class PrismaSeasonCompetitionStatusRepository implements SeasonCompetitio
     return slots.map((slot) => slot.sportLeagueSeasonCompetitionId);
   }
 
-  async moveCompetition(seasonCompetitionId: string, { from, to }: SeasonCompetitionMove, jobs: readonly BackgroundJobRequest[]): Promise<boolean> {
+  async moveCompetitionStatus(seasonCompetitionId: string, move: SeasonCompetitionMove, jobs: readonly BackgroundJobRequest[]): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
-      const moved = await tx.sportLeagueSeasonCompetition.updateMany({
-        where: { id: seasonCompetitionId, status: from.status, championParticipantId: from.championParticipantId },
-        data: { status: to.status, championParticipantId: to.championParticipantId },
-      });
-      if (moved.count === 0) return false;
+      if (!(await moveSeasonCompetitionStatus(tx, seasonCompetitionId, move))) return false;
       await insertBackgroundJobs(tx, jobs);
       return true;
     });
@@ -114,8 +111,8 @@ export class PrismaSeasonCompetitionStatusRepository implements SeasonCompetitio
     };
   }
 
-  async movePhase(seasonPhaseId: string, { from, to }: { from: SeasonCompetitionStatus; to: SeasonCompetitionStatus }): Promise<boolean> {
-    const moved = await this.prisma.sportLeagueSeasonPhase.updateMany({ where: { id: seasonPhaseId, status: from }, data: { status: to } });
-    return moved.count === 1;
+  async movePhaseStatus(seasonPhaseId: string, move: SeasonCompetitionStatusMove): Promise<boolean> {
+    return (await moveSeasonPhaseStatus(this.prisma, [seasonPhaseId], move)).length === 1;
   }
+
 }

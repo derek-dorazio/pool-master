@@ -3,7 +3,6 @@
  * and standalone contest routes under /api/v1/contests.
  */
 
-import { leagueMembershipCache } from '../../core/wiring';
 import type { FastifyInstance } from 'fastify';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
@@ -11,50 +10,43 @@ import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import '@poolmaster/shared/dto/contests.dto';
 // Registers ErrorEnvelope and SuccessResponse, which this module's routes $ref (#192).
 import '@poolmaster/shared/dto';
+import type { ContestRepository, LeagueRepository } from '@poolmaster/shared/db';
 import {
-  PrismaContestRepository,
-  PrismaLeagueMembershipRepository,
-  PrismaLeagueRepository,
-} from '../../adapters';
-import {
-  requireCommissioner,
-  requireCommissionerForContest,
   leagueFromPath,
   leagueOfContest,
   leagueOfContestRow,
-  requireMemberOfLeague,
+  leagueScope,
   requireWritableLeague,
+  type LeagueScopedModuleOptions,
 } from '../leagues/permissions';
-import { createContestService } from './wiring';
+import type { ContestService } from './service';
 import {
   createContestHandlers,
   createCreateContestHandler,
   createGetLeaguePlanUsageHandler,
   createListSportLeaguesUsedHandler,
 } from './handler';
-import { createContestManagementService } from '../contest-management/wiring';
-import type { DomainEventsModuleOptions } from '../domain-events';
-import { getAppPrisma } from '../../core/prisma-context';
-import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
+import type { ContestManagementService } from '../contest-management/service';
 import type { PlanModuleOptions } from '../plans/routes';
+import { AccessRole } from '../../plugins/route-access';
 
-export function contestsModule(fastify: FastifyInstance, opts: MailModuleOptions & PlanModuleOptions & DomainEventsModuleOptions): void {
+export interface ContestsModuleOptions extends PlanModuleOptions, LeagueScopedModuleOptions {
+  contestService: ContestService;
+  contestManagementService: ContestManagementService;
+  /** The league a route's path names, for the inactive-league refusal. */
+  leagues: Pick<LeagueRepository, 'findById'>;
+}
+
+export function contestsModule(fastify: FastifyInstance, opts: ContestsModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const prisma = getAppPrisma(fastify);
-  const membershipRepo = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
+  const { leagueMemberships: membershipRepo, contestService, contestManagementService } = opts;
   // Every write here is refused in an inactive league (#2692).
-  const writableLeague = requireWritableLeague(new PrismaLeagueRepository(prisma), leagueFromPath);
-  const contestService = createContestService(prisma, fastify.log, {
-    planEntitlements: opts.planEntitlements,
-    email: opts.email,
-    appBaseUrl: readApplicationBaseUrl(process.env),
-  });
+  const writableLeague = requireWritableLeague(opts.leagues, leagueFromPath);
   const handlers = createContestHandlers(contestService);
-  const contestManagementService = createContestManagementService(prisma, fastify.log, opts.planEntitlements, { domainEvents: opts.domainEvents });
   const createContest = createCreateContestHandler(contestService, contestManagementService);
   const listSportLeaguesUsed = createListSportLeaguesUsedHandler(contestManagementService);
-  const getLeaguePlanUsage = createGetLeaguePlanUsageHandler(contestService, contestManagementService);
+  const getLeaguePlanUsage = createGetLeaguePlanUsageHandler(contestService, contestManagementService, opts.planEntitlements);
 
   // --- League-scoped contest routes (under /api/v1/leagues/:id/contests) ---
   // Note: These are registered under the leagues prefix, so :id = leagueId
@@ -74,7 +66,7 @@ export function contestsModule(fastify: FastifyInstance, opts: MailModuleOptions
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireMemberOfLeague(membershipRepo, leagueFromPath),
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: handlers.listContests,
   });
 
@@ -91,7 +83,7 @@ export function contestsModule(fastify: FastifyInstance, opts: MailModuleOptions
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireMemberOfLeague(membershipRepo, leagueFromPath),
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: handlers.listFinishedYears,
   });
 
@@ -108,7 +100,7 @@ export function contestsModule(fastify: FastifyInstance, opts: MailModuleOptions
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireMemberOfLeague(membershipRepo, leagueFromPath),
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: handlers.listMyEntries,
   });
 
@@ -138,7 +130,8 @@ export function contestsModule(fastify: FastifyInstance, opts: MailModuleOptions
         },
       },
     },
-    preHandler: [requireCommissioner(membershipRepo), writableLeague],
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
+    preHandler: writableLeague,
     handler: createContest,
   });
 
@@ -157,7 +150,7 @@ export function contestsModule(fastify: FastifyInstance, opts: MailModuleOptions
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: listSportLeaguesUsed,
   });
 
@@ -166,7 +159,7 @@ export function contestsModule(fastify: FastifyInstance, opts: MailModuleOptions
       tags: ['Contests'],
       summary: 'Show what a league uses of its plan\'s caps',
       description:
-        'What the league uses of its plan\'s caps now (#972), for the commissioner Plan page: the different sports leagues of each championship year not yet closed, drafts included, and every contest still taking entries with its entries, drafts included, as the entry cap counts them. The page warns before a lower plan whose caps these are over. Commissioners of the league only.',
+        'What the league uses of its plan\'s caps now (#972), for the commissioner Plan page: the different sports leagues of each championship year not yet closed, drafts included, and every contest still taking entries with its entries, drafts included, as the entry cap counts them; the fullest open contest and the most it uses of each cap; and, for each other plan, what moving there would stop and hide and whether this viewer may pick it (#3134): a root admin any plan, a commissioner one offered now. The page shows these answers and works none of them out. Commissioners of the league only (root admins bypass).',
       operationId: 'getLeaguePlanUsage',
       response: {
         200: schemaRef('LeaguePlanUsageResponse'),
@@ -174,7 +167,7 @@ export function contestsModule(fastify: FastifyInstance, opts: MailModuleOptions
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: getLeaguePlanUsage,
   });
 }
@@ -183,35 +176,27 @@ export function contestsModule(fastify: FastifyInstance, opts: MailModuleOptions
  * Standalone contest routes — registered at /api/v1/contests for
  * operations that use contestId rather than leagueId.
  */
-export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOptions & PlanModuleOptions): void {
+export interface ContestsByIdModuleOptions extends LeagueScopedModuleOptions {
+  contestService: ContestService;
+  /** The contest a route's path names: its league is the route's access scope. */
+  contests: ContestRepository;
+  leagues: Pick<LeagueRepository, 'findById'>;
+}
+
+export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const prisma = getAppPrisma(fastify);
-  const membershipRepo = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
-  const contestService = createContestService(prisma, fastify.log, {
-    planEntitlements: opts.planEntitlements,
-    email: opts.email,
-    appBaseUrl: readApplicationBaseUrl(process.env),
-  });
-  const contestRepo = new PrismaContestRepository(prisma);
+  const { leagueMemberships: membershipRepo, contestService, contests: contestRepo } = opts;
   const handlers = createContestHandlers(contestService);
-  // Sage Pass 3 — the update and delete routes below change contest state on behalf of a
-  // commissioner. The fastify-level auth guard only proves a valid session, not league
-  // commissioner role. The contest-scoped helper resolves leagueId from the contest's row.
-  const requireContestCommissioner = requireCommissionerForContest(
-    contestRepo,
-    membershipRepo,
-  );
-  // #193 — the read-only gate: any active member of the league that owns the contest. Every
-  // route here either declares a gate or is on scripts/route-authorization-opt-outs.mjs with
-  // the reason it authorizes elsewhere; `npm run rules:check` fails a route that does neither.
-  const requireContestLeagueMember = requireMemberOfLeague(membershipRepo, leagueOfContest(contestRepo));
+  // The league that owns the contest in the path (Sage Pass 3, #193): its members read, its
+  // commissioner changes contest state; every route declares which (#3161).
+  const contestLeague = leagueScope(membershipRepo, leagueOfContest(contestRepo));
   // Every write here is refused in an inactive league (#2692).
-  const writableContestLeague = requireWritableLeague(new PrismaLeagueRepository(prisma), leagueOfContest(contestRepo));
-  // #2089 — the same gate for a leaderboard, which is answered from its stored board: the
+  const writableContestLeague = requireWritableLeague(opts.leagues, leagueOfContest(contestRepo));
+  // #2089 — the same league for a leaderboard, which is answered from its stored board: the
   // league comes from the contest's own row, the one read the service needs while the board is
   // current, so a poll reads nothing more of the contest.
-  const requireLeaderboardReader = requireMemberOfLeague(membershipRepo, leagueOfContestRow(contestRepo));
+  const leaderboardLeague = leagueScope(membershipRepo, leagueOfContestRow(contestRepo));
 
   // --- Contest CRUD ---
   fastify.get('/:contestId', {
@@ -228,7 +213,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireContestLeagueMember,
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
     handler: handlers.getContest,
   });
 
@@ -247,7 +232,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireContestLeagueMember,
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
     handler: handlers.listEntries,
   });
 
@@ -266,7 +251,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireContestLeagueMember,
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
     handler: handlers.getEntry,
   });
 
@@ -289,7 +274,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireLeaderboardReader,
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leaderboardLeague },
     handler: handlers.getLeaderboard,
   });
 
@@ -311,7 +296,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireLeaderboardReader,
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leaderboardLeague },
     handler: handlers.getBracketLeaderboard,
   });
 
@@ -333,7 +318,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireLeaderboardReader,
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leaderboardLeague },
     handler: handlers.getPickEmLeaderboard,
   });
 
@@ -355,7 +340,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireLeaderboardReader,
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leaderboardLeague },
     handler: handlers.getSurvivorLeaderboard,
   });
 
@@ -375,7 +360,8 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [requireContestLeagueMember, writableContestLeague],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
+    preHandler: writableContestLeague,
     handler: handlers.createMyEntry,
   });
 
@@ -394,7 +380,8 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [requireContestLeagueMember, writableContestLeague],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
+    preHandler: writableContestLeague,
     handler: handlers.withdrawEntry,
   });
 
@@ -417,7 +404,8 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
     },
     // League members only, then the read-only gate (#2692), so a caller from another league is told
     // they are not a member before anything about this one; the service then authorizes on the entry's team.
-    preHandler: [requireContestLeagueMember, writableContestLeague],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
+    preHandler: writableContestLeague,
     handler: handlers.updateEntry,
   });
 
@@ -436,7 +424,8 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [requireContestCommissioner, writableContestLeague],
+    access: { roles: [AccessRole.COMMISSIONER], scope: contestLeague },
+    preHandler: writableContestLeague,
     handler: handlers.deleteContest,
   });
 }

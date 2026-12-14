@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { addSportLeagueSeasonProviderId, type SportLeagueSeasonDto } from '@/lib/api';
 import { Button, FormField, InlineError, Input, Select, showToast } from '@/features/shared/ui';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -36,11 +36,10 @@ export function SeasonProviderIdForm({ season, sportLeagueId }: { season: SportL
 
   const addMutation = useInvalidatingMutation({
     mutationFn: async (values: ProviderIdValues) => {
-      const response = await addSportLeagueSeasonProviderId({
+      await addSportLeagueSeasonProviderId({
         path: { sportLeagueId, sportLeagueSeasonId: season.id },
         body: { providerLeagueId: values.providerLeagueId, providerSeasonId: values.providerSeasonId },
       });
-      if (!response.data?.sportLeagueSeasonProviderMappingId) throwApiError(response.error, 'The Season provider id response is missing data.');
       return values.providerSeasonId;
     },
     invalidates: [QueryKeys.sportLeagues.seasons(sportLeagueId)],

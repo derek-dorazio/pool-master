@@ -19,6 +19,7 @@ import type { LeagueRepository } from '@poolmaster/shared/db';
 import { giftEndsAt, LeaguePlan, type League } from '@poolmaster/shared/domain';
 import { LeagueNotFoundError, LeagueOperationError } from '../leagues/service';
 import type { PlanEntitlementsService } from './plan-entitlements-service';
+import { mayPickPlan } from './plan-change-preview';
 
 /**
  * How long the Premium gift every new league starts with runs (the #931 plan §3). The
@@ -76,7 +77,7 @@ export class LeaguePlanService {
       logger?.debug({ action: 'leaguePlan.change.unchanged', data: { leagueId, plan } }, 'League is already on that plan');
       return league;
     }
-    if (!actor.isRootAdmin && !this.deps.planEntitlements.forPlan(plan).commissionerSelectable) {
+    if (!mayPickPlan(actor, this.deps.planEntitlements.forPlan(plan))) {
       logger?.warn({ action: 'leaguePlan.change.notSelectable', data: { leagueId, plan } }, 'Rejected a plan commissioners cannot pick yet');
       throw new LeagueOperationError('That plan is not available yet.', 'LEAGUE_PLAN_NOT_AVAILABLE');
     }
@@ -94,6 +95,20 @@ export class LeaguePlanService {
       data: { leagueId, fromPlan: league.plan, toPlan: plan, changedById: actor.userId },
     }, 'Changed league plan');
     return updated;
+  }
+
+  /**
+   * A root admin's one save of a league on Customers › Leagues (#3132): the plan, then the gifted
+   * plan's end, each only when sent. The caller's unit of work holds both, so a refused part leaves
+   * the league as it was. Answers the league as the save leaves it; 404 for a missing league.
+   */
+  async saveAsRootAdmin(leagueId: string, save: { plan?: LeaguePlan; extendRenewalMonths?: number }, userId: string): Promise<League> {
+    let league = save.plan === undefined ? null : await this.changePlan(leagueId, save.plan, { userId, isRootAdmin: true });
+    if (save.extendRenewalMonths !== undefined) league = await this.extendRenewal(leagueId, save.extendRenewalMonths, userId);
+    if (league !== null) return league;
+    const unchanged = await this.deps.leagues.findById(leagueId);
+    if (!unchanged) throw new LeagueNotFoundError(leagueId);
+    return unchanged;
   }
 
   /**

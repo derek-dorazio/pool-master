@@ -1,4 +1,15 @@
 export type {
+  EmailChangeUndoTokenRepository,
+  LiveEmailChangeUndoLink,
+  PasswordResetTokenIssue,
+  PasswordResetTokenRepository,
+  RefreshTokenIssue,
+  RefreshTokenRepository,
+  StoredRefreshToken,
+  UserCredentials,
+  UserCredentialsRepository,
+} from './account-access-ports';
+export type {
   ContestConfigTemplateRepository,
   ContestConfigTemplateUpdate,
   ContestConfigurationEdit,
@@ -7,6 +18,12 @@ export type {
   ContestEntryPickParticipant,
   ContestEntryPickRepository,
   ContestEntryPickWithParticipant,
+  ContestEntryPickWriter,
+  ContestEntrySlotKey,
+  EntryEventUnderLock,
+  LockedEntryPick,
+  MemberPickWrite,
+  RandomDrawWrite,
   ContestEntrySlotStandingRepository,
   ContestEntrySlotStandingResult,
   ContestEntrySlotStandingWrite,
@@ -25,7 +42,8 @@ export type {
   ContestEntryUpdate,
   PendingDrawReceipts,
   DrawOwingReceipts,
-  ContestStatusTransition,
+  ContestStatusMoveTimes,
+  ContestStatusMoveWrite,
   ReminderCheck,
   ContestCreateResult,
   ContestYearFull,
@@ -82,6 +100,7 @@ export type {
   SquadRepository,
   StandingsEmailPosition,
   StandingsEmailPositionRepository,
+  UserDeleteDependencyCounts,
   UserRepository,
   UserUpdate,
   LeagueDetails,
@@ -125,11 +144,13 @@ export type {
   SportEventRoundMatchPatch,
   SportEventRoundMatchRepository,
   SportEventRoundMatchWrite,
+  FeedMatchWrite,
+  FeedBracketWrite,
 } from './match-ports';
 export type { UnfinishedRankedContest, PollRankReader } from './poll-rank-ports';
 export type { SlotTiebreakerGame, SlotTiebreakerRepository, SlotTiebreakerState, SlotTiebreakerWrite } from './slot-tiebreaker-ports';
 export type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketRound, EventBracketSeats, EventSeedGroup, PlayInMatchAdvances, PlayInSeatPickVoids, SeasonSeatGroup, SeasonSeatTeam, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView } from './bracket-seat-ports';
-export type { SlotStatusRepository, SlotStatusSetBy, SlotStatusState, UnplayedSlotCandidate } from './slot-status-ports';
+export type { SeasonSlotStatusMoveWrite, SlotStatusRepository, SlotStatusSetBy, SlotStatusState, UnplayedSlotCandidate } from './slot-status-ports';
 export type { SeasonCompetitionMove, SeasonCompetitionStatusRepository, SeasonCompetitionStatusState, SeasonPhaseStatusState } from './season-competition-status-ports';
 export type {
   ParticipantMatchQuery,
@@ -169,7 +190,7 @@ export type {
   ClutchCardOfferingReader,
   PlayerSetRow,
   PlayerSetPlacement,
-  SportEventStatusTransition,
+  SportEventStatusMoveWrite,
   SportEventUpdate,
   SportLeagueFilters,
   SportLeagueHeldEvent,

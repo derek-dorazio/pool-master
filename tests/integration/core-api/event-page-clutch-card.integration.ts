@@ -8,12 +8,11 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestType, ProviderCode, ScoringDefinition, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { PrismaPlatformScoringProfileRepository } from '../../../packages/core-api/src/adapters';
-import { createEventPageService } from '../../../packages/core-api/src/modules/event-pages/wiring';
 import { freshEventEdition, keyedSlotDefinitionId, seasonSlotOfDefinition } from '../../support/event-edition';
 import { syncLeagueTo } from '../../support/league-sync';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationEventPages, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { createEventOnSlots } from '../../support/slotted-events';
 import { uniqueTestSlotLabel } from '../../support/test-slots';
@@ -105,8 +104,8 @@ async function page(sportLeagueId: string, options: { daysAhead: number; withTie
 }
 
 /** The scratch pages this file made, as the service lists them. */
-async function listed(upcoming: boolean, contestType?: ContestType) {
-  const views = await createEventPageService(getAppPrisma()).listPages(Sport.FOOTBALL, upcoming, contestType);
+async function listed(contestType?: ContestType) {
+  const views = await integrationEventPages().listUpcomingPages(Sport.FOOTBALL, contestType);
   return views.filter((view) => view.page.urlSegment.startsWith(URL_SEGMENT_PREFIX));
 }
 
@@ -115,7 +114,7 @@ describe('The Clutch Card on the event pages (#2507)', () => {
     const offering = await page(await league(true), { daysAhead: 30, withTiered: true });
     const notOffering = await page(await league(false), { daysAhead: 30, withTiered: true });
 
-    const views = await listed(false);
+    const views = await listed();
 
     expect(views.map((view) => [view.page.id, view.offers.map((each) => each.offer.template.contestType)])).toEqual(expect.arrayContaining([
       [offering.id, [ContestType.TIERED, ContestType.CLUTCH_CARD]],
@@ -130,7 +129,7 @@ describe('The Clutch Card on the event pages (#2507)', () => {
       select: { weights: { select: { stat: true, points: true, perUnits: true }, orderBy: { orderIndex: 'asc' } } },
     });
 
-    const [view] = (await listed(false)).filter((each) => each.page.id === offering.id);
+    const [view] = (await listed()).filter((each) => each.page.id === offering.id);
 
     expect(view.offers.map((each) => [each.offer.template.contestType, each.scoringProfile])).toEqual([
       [ContestType.TIERED, null],
@@ -144,11 +143,10 @@ describe('The Clutch Card on the event pages (#2507)', () => {
     const sooner = await page(clutchLeague, { daysAhead: 20 });
     const notOffering = await page(await league(false), { daysAhead: 10, withTiered: true });
 
-    const all = await listed(false, ContestType.CLUTCH_CARD);
-    const upcoming = await listed(true, ContestType.CLUTCH_CARD);
+    const upcoming = await listed(ContestType.CLUTCH_CARD);
 
-    expect(all.map((view) => view.page.id)).not.toContain(notOffering.id);
-    expect(all.every((view) => view.offers.every((each) => each.offer.template.contestType === ContestType.CLUTCH_CARD))).toBe(true);
+    expect(upcoming.map((view) => view.page.id)).not.toContain(notOffering.id);
+    expect(upcoming.every((view) => view.offers.every((each) => each.offer.template.contestType === ContestType.CLUTCH_CARD))).toBe(true);
     expect(upcoming.map((view) => view.page.id)).toEqual([sooner.id, later.id]);
   });
 });

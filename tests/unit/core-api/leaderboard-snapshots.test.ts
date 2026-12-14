@@ -12,6 +12,7 @@ import {
   readLeaderboardSnapshotMaxAgeMs,
 } from '../../../packages/core-api/src/modules/contests/leaderboard-snapshots';
 import { inMemoryBackgroundJobs, type InMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { endOfAnswer } from '../../support/job-answers';
 
 function setup() {
   const jobs = inMemoryBackgroundJobs();
@@ -69,7 +70,9 @@ describe('rebuildLeaderboardsJobHandler (#2691)', () => {
       { contestId: 'contest-2', contestSeasonSlotId: null },
     ]);
     const rebuildLeaderboardSnapshots = jest.fn(async (_changes: { sportEventIds: readonly string[]; contestIds: readonly string[] }) => 3);
-    const run = rebuildLeaderboardsJobHandler({ snapshots: { findKeysByContestsOrEvents }, jobs: queue, rebuilder: { rebuildLeaderboardSnapshots } });
+    const answer = rebuildLeaderboardsJobHandler({ snapshots: { findKeysByContestsOrEvents }, jobs: queue, rebuilder: { rebuildLeaderboardSnapshots } });
+    // The job as the runner ends it: the rebuilds it answers are written to the job table.
+    const run = async (payload: Parameters<typeof answer>[0]) => endOfAnswer(await answer(payload), (requests) => jobs.enqueueAll(requests));
     return { jobs, run, findKeysByContestsOrEvents, rebuildLeaderboardSnapshots };
   }
 

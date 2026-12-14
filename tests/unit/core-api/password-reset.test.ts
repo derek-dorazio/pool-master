@@ -24,8 +24,7 @@ import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions } from '../../support/in-memory-email-messages';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
 import { AuthProvider, EmailSubjectKind, type User } from '../../../packages/shared/domain';
-import { fakeUserRepo } from '../../support/repo-fakes';
-import { asPrismaClient } from '../../support/prisma-double';
+import { fakePasswordResetTokenRepo, fakeRefreshTokenRepo, fakeUserCredentialsRepo, fakeUserRepo } from '../../support/repo-fakes';
 import { fakeLogger } from '../../support/fake-logger';
 import { stubInstance } from '../../support/stub-instance';
 import { asFastifyReply, asFastifyRequest } from '../../support/fastify-doubles';
@@ -53,30 +52,27 @@ function buildService(overrides: {
   liveLink?: boolean;
   claimed?: number;
 } = {}) {
-  const tx = {
-    passwordResetToken: {
-      deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
-      updateMany: jest.fn().mockResolvedValue({ count: overrides.claimed ?? 0 }),
-      create: jest.fn().mockResolvedValue({ id: 'reset-1' }),
-      findUniqueOrThrow: jest.fn().mockResolvedValue({ userId: USER.id }),
-    },
-    user: { update: jest.fn().mockResolvedValue({}) },
-    refreshToken: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-  };
-  const prisma = {
-    user: { findUnique: jest.fn().mockResolvedValue({ passwordHash: 'stored-hash' }) },
-    passwordResetToken: {
-      count: jest.fn().mockResolvedValue(overrides.issuedThisHour ?? 0),
-      findUnique: jest.fn().mockResolvedValue(overrides.liveLink ? { id: 'reset-1' } : null),
-    },
-    $transaction: jest.fn().mockImplementation(async (work: (client: typeof tx) => Promise<unknown>) => work(tx)),
-  };
+  const findCredentials = jest.fn().mockResolvedValue({ passwordHash: 'stored-hash' });
+  const setPasswordHash = jest.fn().mockResolvedValue(undefined);
+  const issue = jest.fn().mockResolvedValue({ id: 'reset-1' });
+  const claim = jest.fn().mockResolvedValue(overrides.claimed === 1 ? USER.id : null);
+  const cancelOpen = jest.fn().mockResolvedValue(0);
+  const revokeAllOfUser = jest.fn().mockResolvedValue(1);
+  const ports = { findCredentials, setPasswordHash, issue, claim, cancelOpen, revokeAllOfUser };
   const outbox = inMemoryEmailMessages();
   if (overrides.recordEmail) outbox.record = overrides.recordEmail;
   const logger = fakeLogger();
   const service = new PasswordResetService({
     users: fakeUserRepo({ findByIdentifier: jest.fn().mockResolvedValue(overrides.user === undefined ? USER : overrides.user), findById: jest.fn().mockResolvedValue(USER) }),
-    prisma: asPrismaClient(prisma),
+    userCredentials: fakeUserCredentialsRepo({ findByUserId: findCredentials, setPasswordHash }),
+    passwordResetTokens: fakePasswordResetTokenRepo({
+      countIssuedSince: jest.fn().mockResolvedValue(overrides.issuedThisHour ?? 0),
+      isLive: jest.fn().mockResolvedValue(overrides.liveLink === true),
+      issue,
+      claim,
+      cancelOpen,
+    }),
+    refreshTokens: fakeRefreshTokenRepo({ revokeAllOfUser }),
     email: new EmailService({ now: () => new Date(),
       messages: outbox,
       suppressions: inMemoryEmailSuppressions(),
@@ -92,7 +88,7 @@ function buildService(overrides: {
     now: overrides.now ?? (() => new Date()),
     ...overrides.limits,
   });
-  return { service, prisma, tx, outbox, logger };
+  return { service, ports, outbox, logger };
 }
 
 describe('SlidingWindowRateLimiter', () => {
@@ -204,13 +200,13 @@ describe('PasswordResetService.requestReset', () => {
   });
 
   it('sends nothing for an account that signs in without a password', async () => {
-    const { service, prisma, outbox } = buildService();
-    prisma.user.findUnique.mockResolvedValue({ passwordHash: null });
+    const { service, ports, outbox } = buildService();
+    ports.findCredentials.mockResolvedValue({ passwordHash: null });
 
     await service.requestReset('riley@example.com');
 
     expect(outbox.rows).toEqual([]);
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(ports.issue).not.toHaveBeenCalled();
   });
 });
 
@@ -246,39 +242,39 @@ describe('readPerMinuteLimit', () => {
 
 describe('PasswordResetService.confirmReset', () => {
   it('refuses mismatched passwords before it touches any link', async () => {
-    const { service, prisma } = buildService();
+    const { service, ports } = buildService();
 
     await expect(service.confirmReset('token', 'NewPass-1234', 'NewPass-5678'))
       .rejects.toMatchObject({ code: 'PASSWORD_CONFIRMATION_MISMATCH', statusCode: 400 });
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(ports.claim).not.toHaveBeenCalled();
   });
 
-  it('refuses a dead link with PASSWORD_RESET_LINK_INVALID before hashing or opening a transaction', async () => {
-    const { service, prisma } = buildService();
+  it('refuses a dead link with PASSWORD_RESET_LINK_INVALID before hashing or claiming it', async () => {
+    const { service, ports } = buildService();
 
     await expect(service.confirmReset('dead-token', 'NewPass-1234', 'NewPass-1234'))
       .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID', statusCode: 400 });
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(ports.claim).not.toHaveBeenCalled();
   });
 
   it('sets the new password, cancels the open links, signs the account out and emails that the password changed', async () => {
-    const { service, tx, outbox, logger } = buildService({ liveLink: true, claimed: 1 });
+    const { service, ports, outbox, logger } = buildService({ liveLink: true, claimed: 1 });
 
     await service.confirmReset('live-token', 'NewPass-1234', 'NewPass-1234');
 
-    expect(tx.user.update).toHaveBeenCalledWith({ where: { id: USER.id }, data: { passwordHash: expect.any(String) } });
-    expect(tx.passwordResetToken.updateMany).toHaveBeenCalledTimes(2);
-    expect(tx.refreshToken.updateMany).toHaveBeenCalledTimes(1);
+    expect(ports.setPasswordHash).toHaveBeenCalledWith(USER.id, expect.any(String));
+    expect(ports.cancelOpen).toHaveBeenCalledWith(USER.id, expect.any(Date));
+    expect(ports.revokeAllOfUser).toHaveBeenCalledWith(USER.id, expect.any(Date), null);
     expect(outbox.rows.map((row) => row.templateKey)).toEqual(['PASSWORD_CHANGED']);
     expect(logger.info).toHaveBeenCalledWith(expect.objectContaining({ action: 'authService.passwordReset.confirmed' }), expect.any(String));
   });
 
   it('refuses a live link another click claimed first with PASSWORD_RESET_LINK_INVALID, changing no password', async () => {
-    const { service, tx } = buildService({ liveLink: true, claimed: 0 });
+    const { service, ports } = buildService({ liveLink: true, claimed: 0 });
 
     await expect(service.confirmReset('live-token', 'NewPass-1234', 'NewPass-1234'))
       .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID', statusCode: 400 });
-    expect(tx.user.update).not.toHaveBeenCalled();
+    expect(ports.setPasswordHash).not.toHaveBeenCalled();
   });
 });
 

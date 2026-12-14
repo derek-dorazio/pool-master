@@ -16,6 +16,10 @@
  * Where a payload is waiting on a decision, the line before the declaration says so:
  *   // poolmaster-allow-job-payload-shape: <the ticket that settles it>
  * A marker without a reason is an error, and so is one that excuses nothing.
+ *
+ * Rule: rules/architecture-rules.md §4 *Background jobs run on one server task*
+ * Why lint until #3152: a mapped payload type built only from ids, instants and the actor will
+ * refuse other fields; today the payload schema is a free zod object.
  */
 import { allowMarkers } from './allow-markers.mjs';
 
@@ -49,6 +53,8 @@ function isZodCall(call, name) {
 /** @type {import('eslint').Rule.RuleModule} */
 export default {
   meta: {
+    // The comment word that excuses a finding; scripts/check-allow-markers.mjs reads it here.
+    allowMarker: MARKER,
     type: 'problem',
     docs: {
       description: 'A job payload holds ids, the moment of the change and who asked: no optional field, flag or list of anything but ids (#3014).',

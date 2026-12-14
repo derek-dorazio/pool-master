@@ -5,8 +5,8 @@
  * `sendError` returns `reply.send(...)`, and a Fastify reply finishes later than that call
  * returns (the etag `onSend` hook runs first). An async `preHandler` that sends without awaiting
  * resolves while `reply.sent` is still false, so Fastify runs the handler as well: the caller
- * gets the 403 and the write lands anyway. That is how `requireCommissionerForContest` behaved
- * until #193. `service-rules.md` §3 *Route Authorization* makes every gate await its rejection;
+ * gets the 403 and the write lands anyway. That is how the contest commissioner gate behaved
+ * until #193. `service-rules.md` §3 *Route Authorization* makes every access check await its rejection;
  * this rule makes that permanent (#458).
  *
  * `@typescript-eslint/no-floating-promises` does not cover it: `void` is how that rule is told a
@@ -15,6 +15,11 @@
  * Allowed: `await sendError(...)`, `return sendError(...)`, an arrow returning it, or any use of
  * the value. Handlers are covered as well as hooks — returning the reply is the convention there,
  * and there is no case in which discarding it is the intent.
+ *
+ * Rule: rules/service-rules.md §3 *Route Authorization*
+ * Why lint: the standard `@typescript-eslint/no-floating-promises` (on, through
+ * `strictTypeChecked`) treats `void sendError(...)` as a deliberately ignored promise, and that
+ * `void` is exactly the bug; the compiler sees a legal `void` expression.
  */
 const NAME = 'sendError';
 

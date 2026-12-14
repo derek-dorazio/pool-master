@@ -75,7 +75,7 @@ import { eventsModule } from '../../../packages/core-api/src/modules/events/rout
 import { IngestionService } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
-import { rootAdminRateLimitPlugin } from '../../../packages/core-api/src/plugins/root-admin-rate-limit';
+import { requestLimitPlugin } from '../../../packages/core-api/src/plugins/request-limit';
 import {
   PrismaBackgroundJobRepository,
   PrismaProviderSyncRunRepository,
@@ -100,7 +100,8 @@ import {
   integrationEventSyncJobs,
   setupIntegrationTests,
   teardownIntegrationTests,
-  withoutJsonBodyHeaders, integrationSportEventServices, integrationEventLifecycle, integrationProviderSettings, integrationSyncFindings, integrationSeasonTeams, integrationSlotStatuses, integrationSlotResettles, integrationEmailConfig,
+  withoutJsonBodyHeaders, integrationSportEventServices, integrationProviderSettings, integrationSyncFindings, integrationSeasonTeams, integrationSlotStatuses, integrationSlotResettles, integrationEventsModuleServices, integrationParticipantService,
+  integrationEventFieldCache,
 } from '../helpers';
 import type {
   ProviderParticipant,
@@ -361,10 +362,9 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     SYNC_LEAGUE_EVENTS: (payload, context) => leagueEventsSync.run(payload, context),
   });
 
-  app.decorate('prisma', prisma);
   app.setErrorHandler(globalErrorHandler);
   await app.register(authGuard);
-  await app.register(rootAdminRateLimitPlugin);
+  await app.register(requestLimitPlugin);
   const activity = new ActivityService({ now: () => new Date(),
     jobs: new PrismaBackgroundJobRepository(prisma),
     retries: backgroundJobs.queue,
@@ -389,30 +389,32 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     providerSettings: providerRows.settingsService,
   });
   await app.register(activityModule, { prefix: '/api/v1/activity', activity });
-  await app.register(participantsModule, { prefix: '/api/v1/participants', domainEvents: testDomainEvents({ queue: backgroundJobs.queue }) });
+  await app.register(participantsModule, { prefix: '/api/v1/participants', participantService: integrationParticipantService(prisma, testDomainEvents({ queue: backgroundJobs.queue })), eventFieldCache: integrationEventFieldCache });
   await app.register(eventsModule, {
     prefix: '/api/v1/events',
-    eventLifecycleService: integrationEventLifecycle(prisma),
     ingestionService,
-    providerRegistry: registry,
+    eventFieldCache: integrationEventFieldCache,
     cdn: new RecordingCdnInvalidator(),
-    domainEvents: testDomainEvents(),
-    webhookProviderIds: providerRows.webhookProviderIds,
+    ...integrationEventsModuleServices(prisma, { providerRegistry: registry, webhookProviderIds: providerRows.webhookProviderIds, domainEvents: testDomainEvents() }),
     slotTiebreakers: new SlotTiebreakerService({ now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(prisma), findings: integrationSyncFindings(prisma), domainEvents: testDomainEvents() }),
     slotStatuses: integrationSlotStatuses(prisma),
     slotResettles: integrationSlotResettles(prisma),
-    findings: integrationSyncFindings(prisma),
-    readEmailConfig: integrationEmailConfig,
   });
   await app.ready();
 
   return app;
 }
 
+/** How long a test waits for a manual sync run to finish. */
+const PROVIDER_SYNC_RUN_DEADLINE_MS = 10_000;
+
 async function waitForProviderSyncRun(
   syncRunId: string,
 ): Promise<{ status: string; outcomeCode: string | null; errorMessage: string | null; stats: unknown; errorCount: number; detailsJson: unknown }> {
-  for (let attempt = 0; attempt < 20; attempt += 1) {
+  // Polls until the run is done, up to a deadline: a slow runner takes longer than a fixed few
+  // polls (#3170).
+  const deadline = Date.now() + PROVIDER_SYNC_RUN_DEADLINE_MS;
+  while (Date.now() < deadline) {
     const row = await getPrisma().providerSyncRun.findUnique({
       where: { id: syncRunId },
       select: { status: true, outcomeCode: true, errorMessage: true, stats: true, errorCount: true, detailsJson: true },
@@ -421,11 +423,11 @@ async function waitForProviderSyncRun(
       return row;
     }
     await new Promise((resolve) => {
-      setTimeout(resolve, 25);
+      setTimeout(resolve, 50);
     });
   }
 
-  throw new Error(`Provider sync run ${syncRunId} did not finish in time.`);
+  throw new Error(`Provider sync run ${syncRunId} did not finish within ${String(PROVIDER_SYNC_RUN_DEADLINE_MS)} ms.`);
 }
 
 describe('Contract verification (root admin)', () => {
@@ -469,8 +471,7 @@ describe('Contract verification (root admin)', () => {
     const rootAdmin = await createTestUser({ displayName: 'Root Admin Filter Required', isRootAdmin: true });
     const refusals: Array<{ url: string; code: string }> = [
       { url: '/api/v1/events', code: 'SPORT_EVENT_FILTER_REQUIRED' },
-      // #2983 — exactly one list: a sport needs its statuses, and two lists are never mixed.
-      { url: '/api/v1/events?sport=GOLF', code: 'SPORT_EVENT_FILTER_REQUIRED' },
+      // #2983 — exactly one list: two lists are never mixed.
       { url: `/api/v1/events?sportLeagueId=${randomUUID()}&sportLeagueSeasonId=${randomUUID()}`, code: 'SPORT_EVENT_FILTER_REQUIRED' },
       { url: '/api/v1/participants', code: 'SEARCH_TERM_REQUIRED' },
       { url: '/api/v1/participants?q=ab', code: 'SEARCH_TERM_REQUIRED' },
@@ -493,8 +494,6 @@ describe('Contract verification (root admin)', () => {
       `/api/v1/participants?sportLeagueId=${sportLeagueId}`,
       '/api/v1/participants?q=scheffler',
       `/api/v1/participants/${randomUUID()}/provider-mappings`,
-      '/api/v1/events?sport=GOLF&status=DRAFT',
-      '/api/v1/events?sport=GOLF&status=SCHEDULED&status=COMPLETED',
       `/api/v1/events?sportLeagueId=${sportLeagueId}`,
     ];
     for (const url of refused) {
@@ -513,7 +512,8 @@ describe('Contract verification (root admin)', () => {
     }
 
     const answered = [
-      '/api/v1/events?sport=GOLF&status=SCHEDULED&status=IN_PROGRESS',
+      // #3142 — a sport's events a contest can be made on: the API decides which.
+      '/api/v1/events?sport=GOLF',
       `/api/v1/events?sportLeagueSeasonId=${randomUUID()}`,
     ];
     for (const url of answered) {
@@ -590,17 +590,16 @@ describe('Contract verification (root admin)', () => {
     expect(detailRes.json<UserResponse>().user.id).toBe(rootAdmin.user.id);
     expect(detailRes.json()).not.toHaveProperty('viewerAuthority');
 
+    // #3132: the role is part of the one profile save.
     const setRootAdminRes = await getApp().inject({
-      method: 'POST',
-      url: `/api/v1/users/${targetUser.user.id}/root-admin`,
+      method: 'PUT',
+      url: `/api/v1/users/${targetUser.user.id}/profile`,
       headers: rootAdmin.headers,
-      payload: {
-        isRootAdmin: true,
-        reason: 'Contract verification',
-      },
+      payload: { email: targetUser.user.email, firstName: targetUser.user.firstName, lastName: targetUser.user.lastName, isRootAdmin: true },
     });
     expect(setRootAdminRes.statusCode).toBe(200);
-    expect(SuccessResponseSchema.safeParse(setRootAdminRes.json()).success).toBe(true);
+    expect(UserResponseSchema.safeParse(setRootAdminRes.json()).success).toBe(true);
+    expect(setRootAdminRes.json<UserResponse>().user.isRootAdmin).toBe(true);
 
     const resetPasswordRes = await getApp().inject({
       method: 'POST',
@@ -803,7 +802,7 @@ describe('Contract verification (root admin)', () => {
 
     const inactivateRes = await getApp().inject({
       method: 'POST',
-      // The league routes always served root admins — `requireCommissioner` grants them — so
+      // The league routes always served root admins — `COMMISSIONER` access admits them — so
       // the `/admin/leagues/*` duplicates are gone and these are the same operations.
       url: `/api/v1/leagues/${league.id}/inactivate`,
       headers: withoutJsonBodyHeaders(rootAdmin.headers),
@@ -1053,12 +1052,10 @@ describe('Contract verification (root admin)', () => {
     expect(userRes.json<ErrorEnvelope>().error.code).toBe('USER_NOT_FOUND');
 
     const missingRoleChangeRes = await getApp().inject({
-      method: 'POST',
-      url: '/api/v1/users/00000000-0000-0000-0000-000000000000/root-admin',
+      method: 'PUT',
+      url: '/api/v1/users/00000000-0000-0000-0000-000000000000/profile',
       headers: rootAdmin.headers,
-      payload: {
-        isRootAdmin: true,
-      },
+      payload: { email: 'missing-role-change@integration.test', firstName: 'Missing', lastName: 'User', isRootAdmin: true },
     });
     expect(missingRoleChangeRes.statusCode).toBe(404);
     expect(ErrorEnvelopeSchema.safeParse(missingRoleChangeRes.json()).success).toBe(true);
@@ -1367,7 +1364,6 @@ describe('Contract verification (root admin)', () => {
 
       // The sport league's ranking upload is gone: rankings come from the feed (#2008).
       for (const url of [`/api/v1/sport-leagues/${leagueId}/participants/rankings/upload/preview`, `/api/v1/sport-leagues/${leagueId}/participants/rankings/upload`]) {
-        // poolmaster-allow-query-in-loop: two removed routes, each asked once
         const removed = await getApp().inject({ method: 'POST', url, headers: rootAdmin.headers, payload: { rows: [{ participantId: created.participantIds[0], ranking: 2 }] } });
         expect(removed.statusCode).toBe(404);
       }
@@ -1463,7 +1459,6 @@ describe('Contract verification (root admin)', () => {
       });
       expect(addRes.statusCode).toBe(200);
       for (const url of [`/api/v1/events/${eventId}/participants/upload/preview`, `/api/v1/events/${eventId}/participants/upload`]) {
-        // poolmaster-allow-query-in-loop: two removed routes, each asked once
         const removed = await getApp().inject({ method: 'POST', url, headers: rootAdmin.headers, payload: { rows: [{ participantId: created.participantIds[0], ranking: 3 }] } });
         expect(removed.statusCode).toBe(404);
       }
@@ -1640,7 +1635,6 @@ describe('Contract verification (root admin)', () => {
         { method: 'POST', path: 'prices/auto-assign', payload: await standardPricingIn(getPrisma()) },
       ] as const;
       for (const write of slotWrites) {
-        // poolmaster-allow-query-in-loop: four routes, one request each
         const lockedRes = await getApp().inject({ method: write.method, url: slotRoute(write.path), headers: rootAdmin.headers, payload: write.payload });
         expect([write.path, lockedRes.statusCode, ErrorEnvelopeSchema.safeParse(lockedRes.json()).success, lockedRes.json<ErrorEnvelope>().error.code]).toEqual([write.path, 409, true, 'SPORT_EVENT_TIERS_LOCKED']);
       }

@@ -6,6 +6,28 @@ import { classifyChanges, uiBatchViolations } from './ci-changed-areas.mjs';
 // #300 — the cases that matter are the ones where skipping would be wrong, so most of these assert
 // that something runs rather than that it is skipped.
 describe('ci-changed-areas (#300)', () => {
+  it('runs the full-season suite for an API, shared-package or season-suite change', () => {
+    for (const file of ['packages/core-api/src/modules/events/service.ts', 'packages/shared/domain/match-sides.ts', 'tests/season/journey.ts']) {
+      assert.equal(classifyChanges([file]).season, true, file);
+    }
+  });
+
+  it('skips the full-season suite for a web-app-only, other-test-only or documentation-only change', () => {
+    for (const file of ['clients/poolmaster/src/features/leagues/league-detail-page.tsx', 'tests/unit/core-api/provider-game-slate.test.ts', 'docs/CI-AND-QUALITY-GATES.md']) {
+      assert.equal(classifyChanges([file]).season, false, file);
+    }
+  });
+
+  it('runs the full-season suite when a shared build input or an unclassified path changes, or the file list is missing', () => {
+    assert.equal(classifyChanges(['.github/workflows/season.yml']).season, true);
+    assert.equal(classifyChanges(['a-new-top-level/thing.ts']).season, true);
+    assert.equal(classifyChanges([]).season, true);
+  });
+
+  it('runs the full-season suite on every code push to main', () => {
+    assert.equal(classifyChanges(['clients/poolmaster/src/main.tsx'], { allOrNothing: true }).season, true);
+  });
+
   it('skips every code job for a documentation-only change', () => {
     const r = classifyChanges([
       'docs/CI-AND-QUALITY-GATES.md',
@@ -135,16 +157,6 @@ describe('ci-changed-areas: rule-scanner baselines', () => {
     const r = classifyChanges([
       'clients/poolmaster/src/features/leagues/league-detail-page.tsx',
       'scripts/text-style-baseline.json',
-      'scripts/duplicate-baseline.json',
-    ]);
-    assert.deepEqual({ code: r.code, service: r.service, client: r.client },
-      { code: true, service: false, client: true });
-  });
-
-  it('runs only the client suites when a root admin sweep shrinks the query-states baseline', () => {
-    const r = classifyChanges([
-      'clients/poolmaster/src/features/root-admin/root-admin-events-page.tsx',
-      'eslint-rules/query-states-baseline.mjs',
     ]);
     assert.deepEqual({ code: r.code, service: r.service, client: r.client },
       { code: true, service: false, client: true });
@@ -177,27 +189,6 @@ describe('ci-changed-areas: UI batch pull requests', () => {
       'clients/poolmaster/src/features/contests/squares-winners.tsx',
       'scripts/titled-tile-baseline.json',
     ]), []);
-  });
-
-  it('accepts a sweep that lowers the card-corner baseline, like the other rule baselines', () => {
-    assert.deepEqual(uiBatchViolations([
-      'clients/poolmaster/src/features/contests/pick-em-games.tsx',
-      'scripts/card-corner-baseline.json',
-    ]), []);
-  });
-
-  it('accepts a sweep that moves a root admin page onto QueryState and drops it from the query-states baseline', () => {
-    assert.deepEqual(uiBatchViolations([
-      'clients/poolmaster/src/features/root-admin/root-admin-events-page.tsx',
-      'eslint-rules/query-states-baseline.mjs',
-    ]), []);
-  });
-
-  it('still refuses a change to the lint rule itself beside its baseline', () => {
-    assert.deepEqual(uiBatchViolations([
-      'eslint-rules/query-states-baseline.mjs',
-      'eslint-rules/no-hand-written-query-states.mjs',
-    ]), ['eslint-rules/no-hand-written-query-states.mjs']);
   });
 
   it('refuses shared, service, test, script and dependency changes (the web app\'s package.json too), which need the full suites', () => {

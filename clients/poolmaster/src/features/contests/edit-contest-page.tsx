@@ -1,7 +1,6 @@
 import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
-import { ContestFormat, ContestStatus, type ContestScoringRequest, formatContestTypeName, sportVocabulary } from '@poolmaster/shared/domain';
+import { ContestFormat, ContestStatus, type ContestScoring, type ContestScoringRequest, formatContestTypeName, sportVocabulary } from '@poolmaster/shared/domain';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQuery } from '@tanstack/react-query';
 import { Lock } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -13,8 +12,7 @@ import {
   type ContestManagementDetailDto,
   type SportEventDto,
 } from '@/lib/api';
-import type { ContestConfigurationRequest } from '@poolmaster/shared/dto';
-import { ApiError, extractErrorMessage, throwApiError } from '@/lib/errors';
+import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -37,9 +35,10 @@ import {
   parseContestRules,
   toContestRulesValues,
   type ContestRulesBounds,
+  type ContestRulesDraft,
   type ContestRulesValues,
 } from './contest-rules-form';
-import { sportEventQueryOptions } from './use-contest-schedule';
+import { useContestEventQuery } from './use-contest-schedule';
 import { useContestQuery } from './use-contest-query';
 import { useManagedContestQuery } from './use-managed-contest-query';
 import { MemberPreview } from './member-preview';
@@ -62,8 +61,8 @@ type EditContestFormValues = z.infer<typeof editContestFormSchema>;
 
 /** The rules and scoring settings Edit contest sends, or the first thing wrong with them. */
 type EditContestParse =
-  | { configuration: ContestConfigurationRequest; error: null; scoring: ContestScoringRequest | null }
-  | { configuration: null; error: string; scoring: null };
+  | { configuration: ContestRulesDraft & { scoring?: ContestScoringRequest }; error: null; scoring: ContestScoringRequest | null; draft: ContestScoring }
+  | { configuration: null; error: string; scoring: null; draft: null };
 
 function FixedValue({ children, label }: { children: string; label: string }) {
   return (
@@ -131,17 +130,18 @@ function EditContestForm({
   // configuration to send, with the scoring settings when the definition takes any.
   const parseRules = (submitted: EditContestFormValues): EditContestParse => {
     const rules = parseContestRules(submitted, contestType, bounds, participant);
-    const scoring = scoringSettingsUi.parse(submitted);
+    const scoring = scoringSettingsUi.parse(submitted, managedContest.scoring);
     if (rules.error !== null) {
-      return { configuration: null, error: rules.error, scoring: null };
+      return { configuration: null, error: rules.error, scoring: null, draft: null };
     }
     if (scoring.error !== null) {
-      return { configuration: null, error: scoring.error, scoring: null };
+      return { configuration: null, error: scoring.error, scoring: null, draft: null };
     }
     return {
       configuration: scoring.scoring ? { ...rules.configuration, scoring: scoring.scoring } : rules.configuration,
       error: null,
       scoring: scoring.scoring,
+      draft: scoring.draft,
     };
   };
 
@@ -152,20 +152,17 @@ function EditContestForm({
         throw new Error(parsed.error);
       }
       // One write (#2626): the rules and the name land together or not at all.
-      const configurationResponse = await updateContestConfiguration({
+      await updateContestConfiguration({
         path: { id: leagueId, contestId: contest.id },
         body: { ...parsed.configuration, name: submitted.contestName.trim() },
       });
-      if (!configurationResponse.data?.contest) {
-        throwApiError(configurationResponse.error, 'Contest update response is missing data.');
-      }
     },
     onSuccess: () => {
       logger.info({ action: 'contest.save.succeeded', data: { leagueCode, contestId: contest.id } }, 'Saved contest');
       void navigate(contestPath);
     },
     invalidates: [
-      QueryKeys.contests.list({ leagueId }),
+      QueryKeys.contests.byLeague(leagueId),
       QueryKeys.contests.detail(contest.id),
       QueryKeys.managedContests.all,
     ],
@@ -181,7 +178,7 @@ function EditContestForm({
 
   const parsedPreview = parseRules(values);
   const previewRules = parsedPreview.configuration
-    ? membersWillSeeRules(parsedPreview.configuration, parsedPreview.scoring, { participant, salaryCap, setupScoring: managedContest.scoring, tierCount })
+    ? membersWillSeeRules(parsedPreview.configuration, parsedPreview, { participant, salaryCap, tierCount })
     : null;
 
   const errorMessage = rulesError
@@ -297,7 +294,7 @@ export function EditContestPage() {
   const contestQuery = useContestQuery(contestId);
   const managedContestQuery = useManagedContestQuery(league?.id, contestId);
   const contest = contestQuery.data ?? null;
-  const eventQuery = useQuery(sportEventQueryOptions((contest ? eventOfFirstSlot(contest)?.sportEventId : undefined) ?? ''));
+  const eventQuery = useContestEventQuery((contest ? eventOfFirstSlot(contest)?.sportEventId : undefined) ?? '');
   const contestPath = buildLeagueAdminContestPath(leagueCode, contestId);
 
   if (!league) {

@@ -84,7 +84,7 @@ export async function loadPickEmScoring(
     throw new PickEmRulesMissingError(contestId);
   }
   const { pickBasis, pointsPerWin } = configuration.scoring.settings;
-  return { mode: rules.mode, pickBasis, pointsPerWin, tiebreaker: configuration.tiebreaker, rankedTopN: rules.rankedTopN ?? null };
+  return { mode: rules.mode, pickBasis, pointsPerWin, tiebreaker: configuration.tiebreaker, rankedTopN: rules.rankedTopN };
 }
 
 /** The week's games as they count (#743, #762): what both the week's standings and the season leaderboard read. */

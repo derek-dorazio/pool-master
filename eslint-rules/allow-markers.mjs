@@ -4,8 +4,12 @@
  * flagged node, or before the statement holding it, excuses that node. A marker without a colon
  * and a reason is reported, and so is one that excuses nothing: a fix removes the comment that names its ticket.
  *
+ * The rule declares its word once, as `const MARKER = 'poolmaster-allow-…'` and `meta.allowMarker:
+ * MARKER`: scripts/check-allow-markers.mjs reads it there to refuse a marker where the rule does
+ * not run (rules/workflow-rules.md §3 *Allow markers*).
+ *
  * Usage, inside `create(context)`:
- *   const allow = allowMarkers(context, 'poolmaster-allow-…');
+ *   const allow = allowMarkers(context, MARKER);
  *   if (!allow.covers(node)) context.report(...);   // covers returns the marker comment, or null
  *   'Program:exit'() { allow.reportUnused(); }
  * The rule declares the `missingReason` and `unusedAllow` messages.

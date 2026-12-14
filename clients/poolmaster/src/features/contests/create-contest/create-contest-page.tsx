@@ -7,7 +7,7 @@ import {
   sportVocabulary,
 } from '@poolmaster/shared/domain';
 import { createContest } from '@/lib/api';
-import { ApiError, extractErrorMessage, throwApiError } from '@/lib/errors';
+import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -94,7 +94,7 @@ export function CreateContestPage() {
       if (parsed.error !== null) {
         throw new Error(parsed.error);
       }
-      const scoring = scoringSettingsUiFor(template.scoring).parse(submitted);
+      const scoring = scoringSettingsUiFor(template.scoring).parse(submitted, template.scoring);
       if (scoring.error !== null) {
         throw new Error(scoring.error);
       }
@@ -114,9 +114,6 @@ export function CreateContestPage() {
         configuration: scoring.scoring ? { ...parsed.configuration, scoring: scoring.scoring } : parsed.configuration,
       };
       const response = await createContest({ path: { id: league.id }, body });
-      if (!response.data?.contest) {
-        throwApiError(response.error, 'Contest creation response is missing data.');
-      }
       return response.data.contest.id;
     },
     onMutate: (submitted) => {
@@ -135,7 +132,7 @@ export function CreateContestPage() {
       void navigate(buildLeagueAdminContestPath(leagueCode, savedContestId));
     },
     invalidates: (savedContestId) => [
-      QueryKeys.contests.list({ leagueId: league?.id }),
+      QueryKeys.contests.byLeague(league?.id),
       QueryKeys.contests.detail(savedContestId),
       QueryKeys.managedContests.all,
       QueryKeys.plans.sportLeaguesUsedAll(league?.id),
@@ -207,7 +204,7 @@ export function CreateContestPage() {
         || templatesQuery.isPending
         || draft.isSquaresGameMissing
         || draft.rulesError !== null
-        || draft.parsedScoring.error !== null
+        || draft.scoringError !== null
         || (values.contestType === ContestType.BUDGET_PICK && draft.isBudgetUnavailable)}
       onSubmit={(submitEvent) => {
         createMutation.reset();
@@ -268,12 +265,13 @@ export function CreateContestPage() {
       />
       <CreateContestRulesSection
         bounds={draft.rulesBounds}
+        isLoadingPresets={selectedEvent !== null && templatesQuery.isPending}
         onChange={changeRules}
         rulesError={draft.rulesError}
         salaryCap={draft.salaryCap}
         ScoringFields={draft.scoringSettingsUi.Fields}
         scoringBounds={draft.scoringBounds}
-        scoringError={draft.parsedScoring.error}
+        scoringError={draft.scoringError}
         scoresPicks={draft.scoresPicks}
         sport={draft.sport}
         tierCount={draft.tierCount}

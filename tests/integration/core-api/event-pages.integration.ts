@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import {
   Sport,
   SportEventStatus,
-  isUrlSegment,
+  URL_SEGMENT_PATTERN,
 } from '@poolmaster/shared/domain';
 import { PrismaEventPageRepository } from '../../../packages/core-api/src/adapters';
 import { createContestOpeningReader } from '../../../packages/core-api/src/modules/contest-management/wiring';
@@ -16,8 +16,7 @@ import {
   getAppPrisma,
   getPrisma,
   setupIntegrationTests,
-  teardownIntegrationTests,
-} from '../helpers';
+  teardownIntegrationTests, integrationAdapters } from '../helpers';
 import { freshEventEdition, putEventInSlot, keyedSlotDefinitionId, seasonSlotOfDefinition } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
@@ -63,7 +62,7 @@ describe('Seeded event pages', () => {
 
     expect(rows.length).toBeGreaterThan(0);
     const problems = rows.flatMap((page) => [
-      ...(isUrlSegment(page.urlSegment) ? [] : [`${page.urlSegment}: not a valid URL segment`]),
+      ...(URL_SEGMENT_PATTERN.test(page.urlSegment) ? [] : [`${page.urlSegment}: not a valid URL segment`]),
       ...(page.offers.filter((offer) => offer.isPrimary).length === 1 ? [] : [`${page.urlSegment}: not exactly one primary offer`]),
       ...page.offers.flatMap((offer) => [
         ...(offer.template.active ? [] : [`${page.urlSegment}: ${offer.template.templateKey} is inactive`]),
@@ -305,7 +304,7 @@ describe('createContestOpeningReader.nextSquaresLock', () => {
     })) as [string, string];
     await createMatchRow(prisma, { ...onRound, teams: played, matchNumber: 1, scheduledDate: sportEvent.startDate, result: { winnerSideNumber: 1, scores: [24, 17] } });
     const ahead = await createMatchRow(prisma, { ...onRound, matchNumber: 2, scheduledDate: new Date('2030-01-24T20:00:00.000Z') });
-    const reader = createContestOpeningReader(getAppPrisma());
+    const reader = createContestOpeningReader(integrationAdapters());
     const state = await reader.findById(sportEvent.id);
     if (state === null) throw new Error('The event was not read back.');
 

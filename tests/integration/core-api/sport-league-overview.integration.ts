@@ -148,7 +148,7 @@ describe('PrismaSportLeagueOverviewReader', () => {
     // The cancelled event is not the next start.
     expect(facts.nextEventStarts.get(tour.id)).toEqual(earliest.startDate);
     expect(statements).toHaveLength(STATEMENTS);
-    await expect(findUnindexedScans(getPrisma(), statements.map(({ sql }) => ({ sql, test: 'PrismaSportLeagueOverviewReader.readFacts' })))).resolves.toEqual([]);
+    await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'PrismaSportLeagueOverviewReader.readFacts' })))).resolves.toEqual([]);
   });
 
   it('reads a league\'s next start from its slots still to come: one whose posted start passed an hour ago has started and is not next, the later one is (#2977)', async () => {
@@ -251,11 +251,11 @@ describe('PrismaSportEventRepository.recordAutoReleaseCheck', () => {
     const repository = new PrismaSportEventRepository(getAppPrisma());
     await repository.recordAutoReleaseCheck(byHand.id, { checkedAt: NOW, outcome: AutoReleaseCheckOutcome.HELD, failedChecks: [ReleaseCheckKey.TIERS_ASSIGNED] });
 
-    await repository.transitionStatus(auto.id, {
-      from: 'DRAFT', to: 'SCHEDULED',
+    await repository.moveStatus([auto.id], {
+      from: ['DRAFT'], to: 'SCHEDULED',
       release: { releasedAt: NOW, autoReleaseCheck: { checkedAt: NOW, outcome: AutoReleaseCheckOutcome.RELEASED, failedChecks: [] } },
     });
-    await repository.transitionStatus(byHand.id, { from: 'DRAFT', to: 'SCHEDULED', release: { releasedAt: NOW, autoReleaseCheck: null } });
+    await repository.moveStatus([byHand.id], { from: ['DRAFT'], to: 'SCHEDULED', release: { releasedAt: NOW, autoReleaseCheck: null } });
 
     await expect(repository.findAutoReleaseCheck(auto.id)).resolves.toEqual({ checkedAt: NOW, outcome: AutoReleaseCheckOutcome.RELEASED, failedChecks: [] });
     await expect(repository.findAutoReleaseCheck(byHand.id)).resolves.toBeNull();

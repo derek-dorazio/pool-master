@@ -13,10 +13,9 @@ import {
 import { buildLeagueAdminTeamPath } from '@/features/leagues/league-routing';
 import { QueryKeys } from '@/lib/query-keys';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import type { TeamMember } from './my-team-shared';
 
-type OwnerRole = TeamMember['leagueRole'];
 type ActiveAction = 'promote' | 'demote' | 'remove' | null;
 
 export function TeamOwnerActionMenu({
@@ -24,24 +23,25 @@ export function TeamOwnerActionMenu({
   canManageLeagueRole,
   leagueCode,
   leagueId,
-  ownerName,
-  ownerRole,
-  ownerUserId,
+  owner,
   teamId,
 }: {
   activeOwnerCount: number;
   canManageLeagueRole: boolean;
   leagueCode: string;
   leagueId: string;
-  ownerName: string;
-  ownerRole: OwnerRole;
-  ownerUserId: string;
+  /** The owner row, with the role changes its league seat takes (#3134), as the API answers them. */
+  owner: Pick<TeamMember, 'userId' | 'user' | 'canPromote' | 'canDemote'>;
   teamId: string;
 }) {
+  const ownerName = owner.user.name;
+  const ownerUserId = owner.userId;
   const [activeAction, setActiveAction] = useState<ActiveAction>(null);
 
-  const canPromote = canManageLeagueRole && ownerRole === LeagueRole.MEMBER;
-  const canDemote = canManageLeagueRole && ownerRole === LeagueRole.COMMISSIONER;
+  // Whether the viewer manages the league is the API's `managesLeague`; which change the seat
+  // takes is the owner row's own answer. The menu compares no role.
+  const canPromote = canManageLeagueRole && owner.canPromote;
+  const canDemote = canManageLeagueRole && owner.canDemote;
   const removeRequiresInactivation = activeOwnerCount <= 1;
   const testPrefix = 'team-home-owner-actions';
   const ownerKey = `${teamId}-${ownerUserId}`;
@@ -63,10 +63,6 @@ export function TeamOwnerActionMenu({
         body: { role: nextRole },
       });
 
-      if (!response.data?.membership) {
-        throwApiError(response.error, 'League member role response is missing data.');
-      }
-
       return response.data.membership;
     },
     onSuccess: (_membership, nextRole) => {
@@ -84,10 +80,6 @@ export function TeamOwnerActionMenu({
       const response = await removeSquadOwner({
         path: { id: leagueId, squadId: teamId, userId: ownerUserId },
       });
-
-      if (!response.data?.membership) {
-        throwApiError(response.error, 'Remove owner response is missing data.');
-      }
 
       return response.data.membership;
     },
@@ -143,7 +135,7 @@ export function TeamOwnerActionMenu({
                 {displayString('page.teams.ownerOnlyInactivate', { owner: ownerName })}
               </Text>
               <LinkButton
-                className="mt-3"
+                placement={{ spaceAbove: true }}
                 onClick={closeDialog}
                 size="sm"
                 to={buildLeagueAdminTeamPath(leagueCode, teamId)}

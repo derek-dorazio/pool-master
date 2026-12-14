@@ -9,7 +9,6 @@ import {
   sportVocabulary,
 } from '@poolmaster/shared/domain';
 import { eventNameLabel, slotLabel, displayString } from '@poolmaster/shared/display-strings';
-import { useQuery } from '@tanstack/react-query';
 import { Lock, Trophy } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
@@ -45,7 +44,7 @@ import { ContestStatusCard } from './contest-status-card';
 import { ChangeContestEventDialog } from './change-contest-event-dialog';
 import { SquaresBoxLimitDialog } from './squares-box-limit-dialog';
 import { DeleteContestDialog } from './delete-contest-dialog';
-import { sportEventQueryOptions } from './use-contest-schedule';
+import { useContestEventQuery } from './use-contest-schedule';
 import { useContestQuery } from './use-contest-query';
 import { useManagedContestQuery } from './use-managed-contest-query';
 
@@ -71,7 +70,6 @@ function ContestTiersSection({
   tiers: EffectiveTierDto[];
   title: string;
 }) {
-  const sortedTiers = [...tiers].sort((left, right) => left.tierNumber - right.tierNumber);
 
   return (
     <SectionCard
@@ -79,9 +77,9 @@ function ContestTiersSection({
       testId="contest-tiers"
       title={title}
     >
-      {sortedTiers.length ? (
+      {tiers.length ? (
         <SectionRows>
-          {sortedTiers.map((tier) => (
+          {tiers.map((tier) => (
             <SectionRow
               layout="setting"
               key={tier.tierKey}
@@ -115,7 +113,7 @@ export function ManageContestPage() {
   // The first event: its start is when entries close, and the status card counts down to it.
   const firstEventId = (contest ? eventOfFirstSlot(contest)?.sportEventId : undefined)
     ?? managedContestQuery.data?.sportEvents.at(0)?.sportEventId;
-  const eventQuery = useQuery(sportEventQueryOptions(firstEventId ?? ''));
+  const eventQuery = useContestEventQuery(firstEventId ?? '');
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isChangeEventOpen, setIsChangeEventOpen] = useState(false);
   const [isBoxLimitOpen, setIsBoxLimitOpen] = useState(false);
@@ -163,10 +161,10 @@ export function ManageContestPage() {
   const tierCount = managedContest.sportEvents.at(0)?.effectiveTiers.length ?? 0;
   const rules = formatContestRules(
     configuration,
+    managedContest.scoring,
     tierCount,
     sportVocabulary(event.sport).participant,
     managedContest.salaryCap,
-    managedContest.scoring,
   );
   const eventLabel = event.venue ? `${eventNameLabel(event)} · ${event.venue}` : eventNameLabel(event);
   const isMultiEvent = contest.sportEvents.length > 1;

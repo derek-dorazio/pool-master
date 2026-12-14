@@ -2,7 +2,7 @@
  * The short mappers (#1481): each one's nullable and optional fields, its rollups and its dates,
  * one named case per branch.
  */
-import { AWAY_SIDE, HOME_SIDE, legacyMatch, type HomeAwayFields } from '../../support/match-sides';
+import { AWAY_SIDE, HOME_SIDE, legacyMatch, MatchSide, type HomeAwayFields } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import type { LeaguePaymentRecord, PayerPaymentRecord } from '@poolmaster/shared/db';
 import {
@@ -23,7 +23,6 @@ import {
   type SportEventRoundMatch,
   HomeAway,
   MatchEnding,
-  MatchSide,
   MatchSideOutcome,
   PeriodKind,
   PeriodUnit,
@@ -44,7 +43,7 @@ import { toEmailTestResponseDto } from '../../../packages/core-api/src/mappers/e
 import { toGamePickPreviewResponse, toGamePicksResponse } from '../../../packages/core-api/src/mappers/game-picks.mapper';
 import { mapGolfRoundScorePreviewToDto } from '../../../packages/core-api/src/mappers/golf-scores.mapper';
 import { toLeagueDto } from '../../../packages/core-api/src/mappers/leagues.mapper';
-import { toPlanFeatureGroupDtos } from '../../../packages/core-api/src/mappers/plans.mapper';
+import { toLeaguePlanUsageResponse, toPlanFeatureGroupDtos } from '../../../packages/core-api/src/mappers/plans.mapper';
 import { toPickEmLeaderboardResponse, toPickEmLeaderboardSnapshotResponse, type PickEmLeaderboardEntryRow } from '../../../packages/core-api/src/mappers/pick-em-leaderboard.mapper';
 import { mapRaceResultPreviewToDto } from '../../../packages/core-api/src/mappers/race-results.mapper';
 import { toSelectionGroupDto } from '../../../packages/core-api/src/mappers/selections.mapper';
@@ -320,19 +319,19 @@ describe('toEmailTestResponseDto', () => {
 });
 
 describe('auth mappers', () => {
-  const tokens = { accessToken: 'a', refreshToken: 'r', csrfToken: 'c', expiresIn: 900, sessionId: 's' };
+  const tokens = { accessToken: 'a', refreshToken: 'r', csrfToken: 'c', sessionId: 's' };
 
   it('answers a sign-in with the user and the tokens, never the session id', () => {
     const user = buildUser({ id: 'u1' });
 
     const dto = toAuthResponse(user, tokens);
 
-    expect(dto.tokens).toEqual({ accessToken: 'a', refreshToken: 'r', csrfToken: 'c', expiresIn: 900 });
+    expect(dto.tokens).toEqual({ accessToken: 'a', refreshToken: 'r', csrfToken: 'c' });
     expect(dto.user.id).toBe('u1');
   });
 
   it('answers a refresh with the new tokens, never the session id', () => {
-    expect(toTokenRefreshResponse(tokens)).toEqual({ accessToken: 'a', refreshToken: 'r', csrfToken: 'c', expiresIn: 900 });
+    expect(toTokenRefreshResponse(tokens)).toEqual({ accessToken: 'a', refreshToken: 'r', csrfToken: 'c' });
   });
 });
 
@@ -482,6 +481,7 @@ describe('toSurvivorLeaderboardResponse', () => {
     const week = { contestSeasonSlotId: 'slot-e1', sportEventId: 'e1', roundNumber: 1, outcome: null, team: 'Chiefs', teamShortName: 'KC' };
     const response = toSurvivorLeaderboardResponse({
       contestId: 'c1',
+      rules: { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true },
       currentWeekId: null,
       currentWeekLive: false,
       weeks: [],
@@ -555,10 +555,9 @@ describe('toGamePicksResponse', () => {
     expect(toGamePicksResponse(view([], null)).slate).toBeNull();
   });
 
-  it('sends a game with no pick as a null pick, an unsubmitted entry\'s submission time as null, and the contest\'s tiebreaker with its range', () => {
+  it('sends a game with no pick as a null pick, and the contest\'s tiebreaker with its range', () => {
     const dto = toGamePicksResponse(view([game({})], null));
 
-    expect(dto.submittedAt).toBeNull();
     expect(dto.tiebreaker).toEqual({ kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 });
     expect(dto.games[0]).toEqual(expect.objectContaining({ sportEventRoundMatchId: 'm1', matchNumber: 3, kickoff: ISO, pick: null }));
   });
@@ -566,7 +565,6 @@ describe('toGamePicksResponse', () => {
   it('sends an unscored pick\'s outcome and points as null', () => {
     const dto = toGamePicksResponse(view([game({ pick })], AT));
 
-    expect(dto.submittedAt).toBe(ISO);
     expect(dto.games[0].pick).toEqual({
       sportEventParticipantId: 'h', fedSeasonSeatId: null, sideNumber: HOME_SIDE, confidence: 2, pickedAt: ISO, outcome: null, points: null, survivorOutcome: null,
     });
@@ -615,5 +613,28 @@ describe('toGamePickPreviewResponse', () => {
     const dto = toGamePickPreviewResponse(preview);
 
     expect(dto).toEqual(expect.objectContaining({ sportEventId: 'e1', pickedCount: 0, gameCount: 0, games: [] }));
+  });
+});
+
+describe('toLeaguePlanUsageResponse', () => {
+  it('answers no fullest contest and zero use for a league with nothing open, and carries a move\'s warnings through', () => {
+    const empty = toLeaguePlanUsageResponse({ years: [], openContests: [] }, []);
+    expect(empty).toEqual({ years: [], openContests: [], fullestOpenContest: null, capUsage: { ENTRIES_PER_CONTEST: 0, SPORTS_LEAGUES_PER_YEAR: 0 }, planChanges: [] });
+
+    const over = { contestId: 'c-1', name: 'Big', entryCount: 40 };
+    const dto = toLeaguePlanUsageResponse(
+      { years: [{ championshipYear: 2026, sportLeagueIds: ['sl-1', 'sl-2'] }], openContests: [over] },
+      [{
+        plan: LeaguePlan.FREE,
+        selectable: true,
+        isUpgrade: false,
+        entriesLimit: 20,
+        contestsOverEntries: [over],
+        sportLeaguesOver: { championshipYear: 2026, sportLeagueIds: ['sl-1', 'sl-2'], limit: 1 },
+        hiddenFeatures: [PlanFeature.CHAMPIONSHIP],
+      }],
+    );
+    expect(dto.fullestOpenContest).toEqual(over);
+    expect(dto.planChanges[0]?.sportLeaguesOver).toEqual({ championshipYear: 2026, sportLeagueIds: ['sl-1', 'sl-2'], limit: 1 });
   });
 });

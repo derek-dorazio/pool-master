@@ -5,13 +5,11 @@
  * for what the suite proves and `README.md` for how a run is built.
  */
 import { runContestDraw } from '@poolmaster/shared/generated/hey-api';
-import { must, sleep } from './harness';
-import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, enter, entrySlotOf, keysLeaning, openFindings, pickRoster, seasonCast, settledWinners, syncAndRelease, syncScores } from './journey';
+import { must } from './harness';
+import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, settledWinners, syncAndRelease, syncScores } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { F1World } from './world/f1-world';
-
-const KICKOFF_LEAD_MS = 4 * 60 * 1000;
 
 let run: SeasonRun | undefined;
 
@@ -27,7 +25,7 @@ test('a synced race weekend\'s roster contests are set up, picked, raced and set
   world.rank(year - 1, world.drivers);
   world.rank(year, world.drivers);
   const [slot] = league.slots;
-  const weekend = world.schedule(year, slot.name ?? slot.key, new Date(Date.now() + KICKOFF_LEAD_MS));
+  const weekend = world.schedule(year, slot.name ?? slot.key, new Date(Date.now() + SCHEDULE_AHEAD_MS));
 
   const events = await syncAndRelease(run, league, runAutoReleaseSweep);
   expect(await openFindings(run.admin)).toEqual([]);
@@ -53,7 +51,8 @@ test('a synced race weekend\'s roster contests are set up, picked, raced and set
     plays.push({ castLeague, picked, drawn });
   }
 
-  await sleep(Math.max(0, new Date(weekend.end).getTime() + 5_000 - Date.now()));
+  // The vendor brings the weekend forward to start now, and its sessions are run.
+  await kickOffNow(run, league, [event.id], (to) => world.bringForward(weekend, to));
   // The drivers finish in the field's order: the standings' order.
   world.finish(weekend, world.drivers);
   await syncScores(run, [event.id]);

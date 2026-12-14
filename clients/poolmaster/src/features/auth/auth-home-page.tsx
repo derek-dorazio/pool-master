@@ -1,12 +1,12 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { useEffect, useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { LoginRequestSchema } from "@poolmaster/shared/dto";
-import { loginUser } from "@/lib/api";
+import { AUTH_LIFECYCLE, loginUser } from "@/lib/api";
 import { InvitationCard } from "@/features/leagues/invitation-card";
 import {
   Notice,
@@ -16,9 +16,9 @@ import {
   Heading,
   Input,
   LinkButton,
+  PanelTabbedCard,
   PasswordInput,
   refetchFailed,
-  TabbedCard,
 } from "@/features/shared/ui";
 import { HowItWorksSteps } from "@/features/contest-types/how-it-works";
 import {
@@ -26,17 +26,11 @@ import {
   joinTeamHeadline,
   signInHeadline,
 } from "@/features/contest-types/public-headlines";
-import {
-  fetchInvitationPreview,
-  getInvitationPreviewQueryKey,
-} from "@/features/leagues/invitation-preview";
-import {
-  fetchTeamOwnerInvitationPreview,
-  getTeamOwnerInvitationPreviewQueryKey,
-} from "@/features/teams/team-owner-invitation-preview";
+import { useInvitationPreviewQuery } from "@/features/leagues/use-invitation-preview-query";
+import { useTeamOwnerInvitationPreviewQuery } from "@/features/teams/use-team-owner-invitation-preview-query";
 import { parseRouteState } from "@/routes/route-state";
 import { resolvePostAuthDestination } from "./post-auth-destination";
-import { ApiError, extractErrorMessage, throwApiError } from "@/lib/errors";
+import { ApiError, extractErrorMessage } from "@/lib/errors";
 import { getLogger } from "@/lib/logger";
 import { setAuthSessionUser, type AuthSessionUser } from "./auth-session-cache";
 import { useAuth } from "./auth-context";
@@ -71,7 +65,7 @@ function parseTeamInviteCode(path: string | undefined) {
 }
 
 function isUnexpectedAuthError(error: unknown): boolean {
-  // ApiError wraps every SDK rejection (see throwApiError) so it is always
+  // ApiError wraps every SDK rejection (the client's error interceptor, lib/api.ts) so it is always
   // `instanceof Error`; a plain `error instanceof Error` check no longer
   // distinguishes an expected API rejection from a genuine unexpected
   // exception the way it did when SDK errors were thrown as plain objects.
@@ -101,18 +95,8 @@ export function AuthHomePage() {
     () => parseTeamInviteCode(destination),
     [destination],
   );
-  const invitePreviewQuery = useQuery({
-    queryKey: getInvitationPreviewQueryKey(inviteCode ?? ""),
-    queryFn: () => fetchInvitationPreview(inviteCode ?? ""),
-    enabled: Boolean(inviteCode),
-    retry: false,
-  });
-  const teamInvitePreviewQuery = useQuery({
-    queryKey: getTeamOwnerInvitationPreviewQueryKey(teamInviteCode ?? ""),
-    queryFn: () => fetchTeamOwnerInvitationPreview(teamInviteCode ?? ""),
-    enabled: Boolean(teamInviteCode),
-    retry: false,
-  });
+  const invitePreviewQuery = useInvitationPreviewQuery(inviteCode);
+  const teamInvitePreviewQuery = useTeamOwnerInvitationPreviewQuery(teamInviteCode);
   // An event page's start (#1008) waits behind sign-up; the banner says what it is starting.
   const startRequest = useMemo(() => parseStartReturnPath(destination), [destination]);
   const inviteContext = invitePreviewQuery.data ?? null;
@@ -192,11 +176,8 @@ export function AuthHomePage() {
     try {
       const response = await loginUser({
         body: values,
+        meta: AUTH_LIFECYCLE,
       });
-
-      if (!response.data) {
-        throwApiError(response.error, "Login response is missing data.");
-      }
 
       setAuthSessionUser(queryClient, response.data.user);
       const loginDestination = resolvePostAuthDestination(
@@ -309,7 +290,7 @@ export function AuthHomePage() {
       </FormField>
 
       <Button
-        className="w-full"
+        placement={{ width: "full" }}
         data-testid="auth-login-submit"
         disabled={isSubmitting}
         type="submit"
@@ -350,10 +331,9 @@ export function AuthHomePage() {
             testId="auth-invite-preview-error"
           />
         ) : null}
-        <TabbedCard
+        <PanelTabbedCard
           aria-label={displayString('page.auth.authHomeSignInOr')}
           onValueChange={(nextMode) => setMode(nextMode === "register" ? "register" : "login")}
-          radius="panel"
           tabs={[
             { content: loginView, label: displayString('page.auth.authHomeSignIn'), testId: "auth-mode-login", value: "login" },
             {

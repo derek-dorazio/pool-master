@@ -465,9 +465,7 @@ before the first comma) mean two homes, and one of them is a copy, a mapping or 
 `rules:check:schema-docs` fails a model without its `Definitive for:` line, two models claiming
 one concept, a field without a well-formed source line, and a field whose definition changed
 while its comment did not. A blank line between a comment and its model or field does not detach
-it. Any line still waiting is listed by name (`Model`, `Model.field`) in
-`scripts/schema-docs-baseline.json`, so a new field cannot hide behind one documented in the same
-diff; the list only shrinks, and today it is empty.
+it. There is no list of lines allowed to wait: a model or field lands with its comment.
 
 ### No nullable either/or parents
 
@@ -925,7 +923,7 @@ and filtering in the browser.
 (Derek, 2026-11-18: root admin grids load every row and filter on the client, with no server
 search and no paging). `listCustomerLeagues` and `listCustomerUsers` (#1882) answer from a
 fixed number of grouped queries, so they cost the same for any number of rows (a pinned
-query-count test holds each), and are rate limited per address. They replaced the searched
+query-count test holds each), and take the root admin request limit. They replaced the searched
 user list and `listLeagues`'s every-league scope (#1896); `listLeagues` reads only the
 caller's own leagues. A new whole-platform read
 for a root admin grid follows the same three conditions: grouped queries, a scaling test,
@@ -975,7 +973,7 @@ by where it sits in an array or by counting.
 - **Enforced (#2115):** `poolmaster/no-positional-pick` reports `[n]` with a literal index,
   `.at(n)` and `[x.length - 1]` on a list named `rounds`, `slots`, `phases`, `events`,
   `games`, `matches`, `sides`, `seasons`, `regions` or `fieldRows` in production source.
-  Files that still have one sit on a shrink-only count (`eslint-rules/positional-pick-baseline.json`).
+  No list lets a file keep one.
   It cannot see `indexOf(...) + 1`, a counter, or a list under another name; review still
   owns those.
 
@@ -1041,22 +1039,67 @@ never works one out from other data, however reliable the inference looks.
   send, filled in by our code because it is usually right. "It is on the slot" covers only
   what the slot actually records.
 - **Results and box scores are fed; facts the feed does not state are entered.** A Game's
-  status, scores, period scores, positions and player stats come from the feed (`domain-model-concepts.md` §4 *Not in the model*). A
-  root admin writes them only on a test event: the admin result routes refuse a real event
-  (409 `SPORT_EVENT_NOT_TEST_DATA`, #2074), and the test data loader writes them for test
-  events only. The two exceptions on a real event are a one-off remediation of a feed failure
-  that was not foreseen, which is never designed in as a path, and period scores a root admin
-  enters for a real big game (a Super Bowl's quarters, slice 18d); both stand behind a waived
-  finding, so the feed does not overwrite them. A fact the feed does not send at all (playoff
-  seeds, a slot's games the feed names no place for) is not a result: it is entered on real
-  events by a root admin or a skill, as above. So is a Game's kickoff the feed sends none of, or
-  only its day (#3066): a root admin's entry stands behind the Game's waived GAME_KICKOFF_MISSING
-  until the feed's first timed kickoff replaces it and resolves the finding (`fedKickoffWriteOf`).
+  status, scores, period scores, positions and player stats come from the feed. A fact the feed
+  does not send at all (playoff seeds, a slot's games the feed names no place for) is not a
+  result: it is entered on real events by a root admin or a skill, as above. A value the feed
+  does send, or will send later, that a root admin fills in early or corrects is an admin
+  override, and *A fed value and an admin's override* below is its one rule.
 - **Known violations.** None left for seeds: the BALLDONTLIE adapters' standings ranks
   (`toMlbSeeds`, `toNbaSeedRanks`, `toNhlSeedRanks`) and the bracket built from them were
   deleted by #2182. A seed is always set by a root admin: loaded with one press from a provider
   league whose `playoff_seeds` is `SENT` (NFL, WNBA `playoff_seed`), or keyed in or pasted
   through the `set-bracket-seeds` skill. No sync writes a seat.
+
+### A fed value and an admin's override
+
+A feed and a root admin can both write the same fact. This section is the one answer to "may an
+admin change a value the feed owns, and what does the next sync do?" (Derek, 2026-12-14,
+decisions log #3260; the architecture is `docs/adr/0016-fed-values-and-admin-overrides.md`). A
+ticket never asks it again for one field: it reads the fact's policy, or proposes one.
+
+1. **One writer per fact, and every write says where it came from.** A fact a feed can state is
+   saved by one writer, used by the sync and by the admin route alike. Its command carries a
+   required source: the feed (provider and sync run), an admin (user and a required note) or the
+   system (which calculation). A write with no source does not compile. The source's kind is
+   the enum `FactSource` (FEED, ADMIN, SYSTEM; it lands with #3281), and it is the one code the API sends wherever
+   it says where a value came from. An admin value's kind (FILL, CORRECTION) and its override's
+   status are codes of their own, never folded into the source; the screen words all three
+   (`ux-rules.md` §12 *League Pages and Commissioner Tools* item 18).
+2. **Each fact has one policy**, in one exhaustive table beside the writers, which is the one
+   place to look:
+   - **Feed only.** Identity: provider ids and mappings. No admin entry.
+   - **Fill.** An admin may enter the value while the feed has none.
+   - **Correct.** An admin may also replace a value the feed has stated.
+   Results, box scores, names and statuses on real events are *correct* facts. Corrections are
+   exceptions and are expected to be rare. The three policies, and identity as feed only, are
+   on the decisions log (#3260, 2026-12-14).
+3. **An admin's entry is an `AdminOverride` row**, a fill or a correction, keyed to our own row
+   (never a provider id, so it survives a provider switch), with who, when and why. Only an
+   admin's entry makes a row; a feed's changes are the sync run's change rows. A closed row is
+   history and is never edited or reopened: changing or putting back an override is a new row.
+   At most one override stands per fact and subject.
+4. **A sync is never blocked by an override.** The writer asks one decision function what an
+   automatic write may do, and the run goes on either way:
+   - A **fill** gives way to the feed's value. If the feed's value differs from the fill, the
+     run raises a warning that stays until a root admin acknowledges it or puts the value back
+     as a correction.
+   - A **correction** is held. While the feed sends a different value, the run raises a warning
+     that stays until a root admin removes the override (the feed's value is then written) or
+     keeps it, with a reason, as a final decision recorded on the override. A kept override is
+     quiet while the feed repeats the value the admin ruled on, and is flagged again if the
+     feed sends a new different value. When the feed comes to agree, the override closes.
+   - Entering the value the feed already has is refused; nothing is overridden.
+   - Removing a fill returns the value to missing.
+5. **A tier the system works out from fed data** follows the same rule: an admin's placement
+   holds for that one row, and every other row keeps following the feed.
+6. **The API states each action's consequence** (what the value becomes, whether a settled slot
+   settles again) and the screen confirms it before acting. The screen works nothing out. The
+   contract is `service-rules.md` §4 *A root admin action answers its consequence before it
+   is taken*, which holds for every root admin action, not only overrides.
+
+In transition: the facts move onto this rule one family at a time. Until a family's slice lands
+it keeps the mechanism it has today (`architecture-principles.md` §5 *In transition*, row G),
+and no new one is added.
 
 ### The model, not the clock, says what happened
 
@@ -1251,7 +1294,10 @@ shared function, and every consumer reads that.
   saying "keep in sync with …"; a total, position, tie marker or score-to-par computed from
   stored rows when the feed sent it.
 - This is `rules/architecture-rules.md` §4 *Service Topology* ("one code path per piece of
-  business logic") applied to facts and across the backend/web boundary.
+  business logic") applied to facts and across the backend/web boundary. On the web side the
+  screen renders the API's answer without sorting, grouping, filtering, counting or deriving
+  from it; the user's own sort and filter in `DataGrid` is the one exception
+  (`rules/react-ui-rules.md` §3 *The web never reworks an API answer*).
 
 ### The web app holds no domain values
 
@@ -1290,11 +1336,14 @@ screen renders what it is sent.
   bounds in their Zod schemas. Some of these are imported by the web app today; those imports
   are residue too. A change that touches one moves it to an API field, and no new import or
   constant is added.
-- *Enforced (#2107):* `rules:check:web-shared-imports` lets the web app import from
-  `@poolmaster/shared` and `/domain` only types, enums and the vocabulary patterns its
-  baseline lists with reasons (order lists, formatters, the brand, image paths, sport display
-  words, schemas); every other name sits on a per-name count that only falls. Three lint
-  rules hold the same line on the web's own code, each with a shrink-only per-file baseline:
+- *Enforced:* the web app imports only the contract: the generated SDK and its types, the
+  enums and their order lists, and the display strings (`architecture-principles.md` principle
+  4). Under #3162 the contract is its own package entry, the web depends on it alone, and one
+  dependency-direction rule refuses any other shared import. Until #3162 lands,
+  `rules:check:web-shared-imports` (#2107) holds the line with a per-name count that only
+  falls; no name is added to its list, and #3162 deletes the check and the list. Three lint
+  rules hold the same line on the web's own code (their per-file lists are #2825's and #3136's
+  to delete):
   `poolmaster/no-enum-string-literals` (a shared enum value compared, used as a `case` label
   or written as a literal type), `poolmaster/no-dto-shaped-local-types` (a local type copying
   a generated one under another name) and `poolmaster/no-local-enums` (an enum of the web

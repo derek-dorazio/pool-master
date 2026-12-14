@@ -16,7 +16,7 @@ export function OpensSoonCard({ leagueCode }: { leagueCode: string }) {
   const location = useLocation();
   const request = useMemo(() => parseStartRequest(location.search), [location.search]);
   const pageQuery = useEventPageAtAnyAddressQuery(request ?? undefined);
-  const page = pageQuery.data;
+  const page = pageQuery.data?.eventPage;
   const offer = page && request?.templateId
     ? page.offers.find((candidate) => candidate.template.id === request.templateId)
     : undefined;
@@ -28,7 +28,7 @@ export function OpensSoonCard({ leagueCode }: { leagueCode: string }) {
 
   return offer.state === EventPageOfferState.OPEN ? (
     <Notice data-testid="league-opens-soon" title={displayString('page.eventPages.opensSoonOpenTitle', { name: copy.name })} tone="info">
-      <LinkButton className="mt-3" data-testid="league-opens-soon-set-up" size="sm" to={buildStartDestination(leagueCode, request, offer)}>
+      <LinkButton placement={{ spaceAbove: true }} data-testid="league-opens-soon-set-up" size="sm" to={buildStartDestination(leagueCode, request, offer)}>
         {displayString('page.eventPages.opensSoonSetUp', { contestType: offerCopy.contestTypeName })}
       </LinkButton>
     </Notice>

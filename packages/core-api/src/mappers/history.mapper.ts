@@ -1,6 +1,6 @@
 import { TrophyKind, isHallOfLameRecord, scoreRankOf } from '@poolmaster/shared/domain';
-import type { ContestResultSummaryDto, HistorySummaryDto, PerpetualTrophyDto, RecordDto, RecordStandDto, RecurringSportLeagueDto, SquadHistoryDto, SquadYearDto } from '@poolmaster/shared/dto';
-import type { ContestResultView, HistorySummaryView, PerpetualTrophyView, RecordStandView, RecordView, RecurringSportLeagueView, SquadHistoryView, SquadYearView } from '../modules/history/service';
+import type { ContestResultSummaryDto, HistorySummaryDto, PerpetualTrophyDto, PerpetualTrophyPlateDto, RecordDto, RecordStandDto, RecurringSportLeagueDto, SquadHistoryDto, SquadYearDto } from '@poolmaster/shared/dto';
+import type { ContestResultView, HistorySummaryView, PerpetualPlateView, PerpetualTrophyView, RecordStandView, RecordView, RecurringSportLeagueView, SquadHistoryView, SquadYearView } from '../modules/history/service';
 import { championshipName, toChampionshipSquadDto, toChampionshipStandingRowDto } from './championship.mapper';
 import { cupName, toCupStandingRowDto } from './cups.mapper';
 
@@ -85,6 +85,7 @@ export function toSquadHistoryDto(view: SquadHistoryView): SquadHistoryDto {
           sportLeagueId: trophy.cup.cup.sportLeagueId,
         })),
     years: view.years.map(toSquadYearDto),
+    plates: view.plates.map(({ trophy, plate }) => ({ trophy: toPerpetualTrophySummaryDto(trophy), plate: toPerpetualPlateDto(plate) })),
   };
 }
 
@@ -105,20 +106,25 @@ function toRecordStandDto(view: RecordStandView): RecordStandDto {
 }
 
 export function toPerpetualTrophyDto(view: PerpetualTrophyView): PerpetualTrophyDto {
+  return { ...toPerpetualTrophySummaryDto(view), plates: view.plates.map(toPerpetualPlateDto) };
+}
+
+function toPerpetualTrophySummaryDto(view: Omit<PerpetualTrophyView, 'plates'>): Omit<PerpetualTrophyDto, 'plates'> {
   return {
     templateId: view.templateId,
     slotDefinitionIds: [...view.slotDefinitionIds],
     name: view.name,
-    templateName: view.templateName,
     sportLeagueName: view.sportLeagueName,
     contestType: view.contestType,
-    plates: view.plates.map((plate) => ({
-      seasonId: plate.seasonId,
-      seasonName: plate.seasonName,
-      year: plate.year,
-      contestIds: [...plate.contestIds],
-      winners: plate.winners.map(toChampionshipSquadDto),
-    })),
+  };
+}
+
+function toPerpetualPlateDto(plate: PerpetualPlateView): PerpetualTrophyPlateDto {
+  return {
+    seasonId: plate.seasonId,
+    seasonName: plate.seasonName,
+    year: plate.year,
+    winners: plate.winners.map(toChampionshipSquadDto),
   };
 }
 

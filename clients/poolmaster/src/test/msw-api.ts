@@ -27,7 +27,8 @@ export interface ApiMockResult {
 }
 
 /** A bound mock answers an SDK result, or nothing: the server then answers with a network error. */
-type ApiMock = Mock<(options: Record<string, unknown>) => Promise<ApiMockResult | undefined> | ApiMockResult | undefined>;
+export type ApiMockAnswer = (options: Record<string, unknown>) => Promise<ApiMockResult | undefined> | ApiMockResult | undefined;
+type ApiMock = Mock<ApiMockAnswer>;
 
 /**
  * What a hand-rolled `vi.fn()` answered, read as a bound mock's answer, for a test that wraps one

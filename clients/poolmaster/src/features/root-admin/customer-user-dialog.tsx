@@ -1,12 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { setUserRootAdmin, updateUserProfile, type CustomerUserDto } from '@/lib/api';
+import { updateUserProfile, type CustomerUserDto } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-context';
 import { ConfirmDialog, DateDisplay, DetailEditModal, FormField, Input, Select, showToast } from '@/features/shared/ui';
-import { throwApiError } from '@/lib/errors';
-import { refreshAfterWrite, useInvalidatingMutation } from '@/lib/mutation-hooks';
+import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { useCustomerUserActions } from './customer-user-actions';
 import {
@@ -18,7 +16,6 @@ import {
 } from './customer-user-edit';
 import { customerUserName, customerUserRole } from './customer-user-facts';
 import { UserStatusBadge } from './user-status-badge';
-import { PartialSaveError, runSaveSteps, type SaveStep } from './save-steps';
 
 const TEST_ID = 'root-admin-customer-user-dialog';
 
@@ -29,7 +26,6 @@ const TEST_ID = 'root-admin-customer-user-dialog';
 export function CustomerUserDialog({ onClose, user }: { onClose: () => void; user: CustomerUserDto }) {
   const auth = useAuth();
   const isSelf = auth.user?.id === user.id;
-  const queryClient = useQueryClient();
   const [mode, setMode] = useState<'view' | 'edit'>('view');
   // A save that grants or removes root admin waits here for its own confirm.
   const [roleChange, setRoleChange] = useState<CustomerUserChange | null>(null);
@@ -42,32 +38,23 @@ export function CustomerUserDialog({ onClose, user }: { onClose: () => void; use
   const { actions, dialogs } = useCustomerUserActions({ isSelf, onDeleted: onClose, user });
 
   const saveMutation = useInvalidatingMutation({
-    mutationFn: ({ isRootAdmin, name: newName }: CustomerUserChange) => {
-      const steps: SaveStep[] = [];
-      if (newName !== null) {
-        steps.push({ what: 'name', run: async () => {
-          // The profile write takes the email too; the account's own is sent unchanged.
-          const response = await updateUserProfile({ path: { userId: user.id }, body: { email: user.email, ...newName } });
-          if (!response.data?.user) throwApiError(response.error, 'Profile update response is missing the user.');
-        } });
-      }
-      if (isRootAdmin !== null) {
-        steps.push({ what: 'role', run: async () => {
-          const response = await setUserRootAdmin({ path: { userId: user.id }, body: { isRootAdmin } });
-          if (!response.data?.success) throwApiError(response.error, 'Role change response is missing success confirmation.');
-        } });
-      }
-      return runSaveSteps(steps);
-    },
-    // A half-applied save still changed the user, so the grid reads them again.
-    onError: (error) => {
-      if (error instanceof PartialSaveError) void refreshAfterWrite(queryClient, [QueryKeys.rootAdmin.users, QueryKeys.users.detail(user.id)]);
+    // One request (#3132): the name and the role are saved together or not at all.
+    mutationFn: async ({ isRootAdmin, name: newName }: CustomerUserChange) => {
+      // The profile write takes the email too; the account's own is sent unchanged.
+      await updateUserProfile({
+        path: { userId: user.id },
+        body: {
+          email: user.email,
+          ...(newName ?? { firstName: user.firstName, lastName: user.lastName }),
+          ...(isRootAdmin !== null ? { isRootAdmin } : {}),
+        },
+      });
     },
     onSuccess: () => {
       showToast({ title: `Saved ${name}`, tone: 'success' });
       setMode('view');
     },
-    invalidates: [QueryKeys.rootAdmin.users, QueryKeys.users.detail(user.id)],
+    invalidates: [QueryKeys.rootAdmin.users],
   });
 
   const cancelEdit = () => {

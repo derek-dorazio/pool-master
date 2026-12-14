@@ -2,7 +2,7 @@ import { eventNameLabel, displayString } from '@poolmaster/shared/display-string
 import { ContestOpening } from '@poolmaster/shared/domain';
 import { useEffect, useMemo, useState } from 'react';
 import { setContestCoverage, type ContestOfferingDto, type SportEventDto } from '@/lib/api';
-import { ApiError, extractErrorMessage, throwApiError } from '@/lib/errors';
+import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -52,13 +52,10 @@ export function ChangeContestEventDialog({
 
   const changeMutation = useInvalidatingMutation({
     mutationFn: async (offering: ContestOfferingDto) => {
-      const response = await setContestCoverage({
+      await setContestCoverage({
         path: { id: leagueId, contestId },
         body: { sportEventIds: [offering.sportEventId], startingSlotId: offering.startingSlotId },
       });
-      if (response.error) {
-        throwApiError(response.error);
-      }
     },
     onSuccess: (_data, offering) => {
       logger.info({ action: 'contest.event.change.succeeded', data: { leagueCode, contestId, sportEventId: offering.sportEventId, startingSlotId: offering.startingSlotId } }, 'Changed contest event');
@@ -67,7 +64,7 @@ export function ChangeContestEventDialog({
       showToast({ title: displayString('page.contests.changeEventDone'), tone: 'success' });
     },
     invalidates: [
-      QueryKeys.contests.list({ leagueId }),
+      QueryKeys.contests.byLeague(leagueId),
       QueryKeys.contests.detail(contestId),
       QueryKeys.managedContests.all,
     ],

@@ -2,10 +2,9 @@
  * The league membership repository against Postgres: each read with a row it must return and one it must
  * leave out, and each write with the rows it must change and leave alone (#2816).
  */
-import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import { LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
 import { PrismaLeagueMembershipRepository } from '../../../packages/core-api/src/adapters';
-import { cleanupTestData, createTestUser, getAppPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, getAppPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache } from '../helpers';
 import { addMember, createLeague } from '../league-fixture';
 
 beforeAll(() => setupIntegrationTests());

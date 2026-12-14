@@ -250,9 +250,8 @@ const ContestRulesLimitsDtoSchema = registerSchema('ContestRulesLimitsDto', z.ob
   picksPerEntryMax: z.number().int().min(1).describe('The most members of the field a random draw may deal one entry (RandomDrawContestRules.picksPerEntry).'),
   maxSquaresPerEntryMax: z.number().int().min(1).describe('The most boxes one squares entry may claim: the whole grid (SquaresContestRules.maxSquaresPerEntry).'),
   livesMax: z.number().int().min(1).describe('The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this.'),
-  livesDefault: z.number().int().min(1).describe('The lives a survivor entry has when the rules leave them out.'),
   rankedTopNMax: z.number().int().min(1).nullable().describe("The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered."),
-}).describe('The bounds and defaults of the rules a commissioner sets (#2107), the same ones the API checks the rules against.'));
+}).describe('The bounds of the rules a commissioner sets (#2107), the same ones the API checks the rules against.'));
 export type ContestRulesLimitsDto = z.infer<typeof ContestRulesLimitsDtoSchema>;
 
 const ContestTemplateSlotDtoSchema = z.object({
@@ -261,9 +260,7 @@ const ContestTemplateSlotDtoSchema = z.object({
   name: z.string().nullable().describe('The league\'s proper name for the slot, such as "Super Bowl"; null: screens use the word for its kind.'),
   slotKind: z.enum(SlotKind).describe('What kind of slot it is: a WEEK of games, a postseason ROUND, a TOURNAMENT of its own, a PLAY_IN.'),
   weekNumber: z.number().int().nullable().describe('For a WEEK slot, its week; null otherwise.'),
-  sportLeagueCompetitionId: z.uuid().describe('The competition the slot is in (#2153); a template\'s slots all sit in one.'),
   competitionCode: z.string().describe('That competition\'s code, such as REGULAR or CFP; nothing parses it.'),
-  competitionOrderIndex: z.number().int().min(1).describe('That competition\'s place in its phase.'),
   phase: z.enum(LeaguePhase).describe('Its phase\'s kind: PRESEASON, REGULAR, POSTSEASON_CONFERENCE or POSTSEASON.'),
   matchFormat: z.enum(MatchFormat).describe('How the slot\'s games are contested: HEAD_TO_HEAD or FIELD.'),
 }).describe('One slot definition a contest template covers (#2010), with the facts screens show.');
@@ -284,7 +281,7 @@ export const ContestConfigTemplateDtoSchema = z.object({
   isDefault: z.boolean().describe('Whether the template should be preselected in the create flow.'),
   active: z.boolean().describe('Whether the template is currently selectable.'),
   configuration: ContestRulesWithEntryLimitSchema.describe('The rules and entries-per-team limit a contest made from the template copies.'),
-  rulesLimits: ContestRulesLimitsDtoSchema.describe('The bounds and defaults of the rules a contest from the template may set (#2107).'),
+  rulesLimits: ContestRulesLimitsDtoSchema.describe('The bounds of the rules a contest from the template may set (#2107).'),
   fixedEntryLimit: z.number().int().min(1).nullable().describe('The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team\'s. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.'),
   scoring: ContestScoringDtoSchema.describe('How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.'),
   scoringBounds: ContestScoringBoundsDtoSchema.describe('The bounds of each scoring setting a contest from the template may set (#2018).'),
@@ -304,7 +301,7 @@ export type ListContestConfigTemplatesQuery = z.infer<
 >;
 
 export const ContestConfigTemplateListResponseSchema = z.object({
-  templates: z.array(ContestConfigTemplateDtoSchema),
+  templates: z.array(ContestConfigTemplateDtoSchema).describe('In the catalog order: the platform\'s sport league order (by sport, then each league\'s place among its sport\'s, then name), then each league\'s defaults first, then by sort order, name and key. A league\'s formats come in the order of SportLeagueDto.contestTypes, each led by its default. A client keeps this order.'),
 }).describe('Available seeded contest templates for commissioner create flow.');
 export type ContestConfigTemplateListResponse = z.infer<
   typeof ContestConfigTemplateListResponseSchema
@@ -359,7 +356,7 @@ export type EffectiveTierDto = z.infer<typeof EffectiveTierDtoSchema>;
 export const ContestManagementSportEventDtoSchema = z.object({
   sportEventId: z.string().describe('One event the contest covers.'),
   effectiveTiers: z.array(EffectiveTierDtoSchema).describe(
-    "Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured.",
+    "Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3), Tier 1 first in tier-number order, which a client keeps (#3140). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured.",
   ),
   tieredRosterChoices: z.array(TieredRosterChoiceDtoSchema).describe('The picks per tier the tiered contest may take on these tiers (#2107), as on SportEventDto.tieredRosterChoices. Empty for any other format, and while the tiers are not all filled.'),
 }).describe('One event of a managed contest, with the tiers it inherits from it (#713).');
@@ -378,7 +375,7 @@ export const ContestManagementDetailDtoSchema = z.object({
     ContestStatus.COMPLETED,
   ]),
   configuration: ContestConfigurationDtoSchema.describe('Current commissioner-managed contest configuration.'),
-  rulesLimits: ContestRulesLimitsDtoSchema.describe('The bounds and defaults of the rules the commissioner may set on the contest (#2107).'),
+  rulesLimits: ContestRulesLimitsDtoSchema.describe('The bounds of the rules the commissioner may set on the contest (#2107).'),
   fixedEntryLimit: z.number().int().min(1).nullable().describe('The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team\'s. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.'),
   scoring: ContestScoringDtoSchema.describe('How the contest scores (#2018), copied from its template; its settings change with the rules while it is a draft.'),
   scoringBounds: ContestScoringBoundsDtoSchema.describe('The bounds of each scoring setting the commissioner may set on the contest (#2018).'),
@@ -426,8 +423,6 @@ const ContestOfferingDtoSchema = z.object({
   startsAt: z.iso.datetime().nullable().describe('The covered slots\' earliest start; null until one has its games.'),
   endsAt: z.iso.datetime().nullable().describe('The covered slots\' latest end; null until one has its games.'),
   opening: z.enum([ContestOpening.OPEN, ContestOpening.NOT_YET]).describe('OPEN: a contest of the offering can be created now. NOT_YET: its event is not released or its field is not loaded. An offering that can no longer open is left out.'),
-  openingReason: z.enum(ContestOpeningReason).nullable().describe('Why it is NOT_YET (EVENT_NOT_RELEASED or FIELD_NOT_LOADED); null when OPEN.'),
-  defaultScoring: ContestScoringDtoSchema.describe('The template\'s scoring, which a contest made from the offering starts with (#2018).'),
   teams: z.array(ContestOfferingTeamDtoSchema).describe('The teams seated in its covered slots\' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round.'),
 }).describe('A template plus the Season slots a contest made from it would cover now (#2020). Computed on each read, never stored.');
 export type ContestOfferingDto = z.infer<typeof ContestOfferingDtoSchema>;

@@ -175,9 +175,9 @@ A bordered box.
 - **Use when:** a card that is not a page section: a landing tile, a panel, a frame for a list.
 - **Don't use when:** the box has a title; that is a `SectionCard`.
 - **Props that matter:** `variant` (`subtle`; `inverse` or `inverseDeep` for a navy panel);
-  `padding` (`sm`, or `none` plus your own); `radius="panel"`, the one larger corner, only for
-  the panels `rules/ux-rules.md` §12 item 13 names (`poolmaster/no-panel-corner`). A page never
-  types `rounded-2xl`, `rounded-3xl` or `rounded-4xl`.
+  `padding` (`sm`, or `none` plus your own). A `Tile` always has the one 8px content corner; the
+  larger corner is `PanelCard` (the same props), only for the panels `rules/ux-rules.md` §12
+  item 13 names. A page never types `rounded-2xl`, `rounded-3xl` or `rounded-4xl`.
 - **Story:** [tile.stories.tsx](./tile.stories.tsx)
 
 ### `StatusBadge` and `Chip`
@@ -324,8 +324,8 @@ A page's views as underlined tabs on the header's bottom line.
 
 ### `TabbedCard`
 A card whose views switch by quiet tabs along its top, such as Sign in / Create account.
-- **Props that matter:** `tabs`, `value`, `onValueChange`, `radius="panel"` for a card that
-  stands apart from the page.
+- **Props that matter:** `tabs`, `value`, `onValueChange`. `PanelTabbedCard` is the same card
+  as a panel that stands apart from the page.
 - **Story:** [tabbed-card.stories.tsx](./tabbed-card.stories.tsx)
 
 ### `Tabs` and `SegmentedControl`
@@ -358,6 +358,12 @@ Choices kept in the page's link, as a row of pill links that scrolls on a phone.
 A column of indented links in a card, such as every sport and league beside How to Play's cards.
 - **Props that matter:** each item's `depth` and `tone` (`heading`, `muted`).
 - **Story:** [choice-list.stories.tsx](./choice-list.stories.tsx)
+
+### `LockedChoice`
+A choice that can no longer be changed, such as a pick'em side once picks lock: the line of a
+small choice button, not a button, with a check on the chosen one.
+- **Props that matter:** `isChosen`, and `chosenLabel` for the check's announced words.
+- **Story:** [locked-choice.stories.tsx](./locked-choice.stories.tsx)
 
 ### `DropdownMenu`
 The one dropdown menu: a button that opens a short list of choices. It never opens on hover.
@@ -487,7 +493,8 @@ on its edges, a number beside each row and column, and cells holding a short cod
 ## Dialogs
 
 Every dialog is one of four types (`rules/ux-rules.md` §3 *Placement And Layout Conventions*).
-Feature code never opens the raw `Modal`.
+The dialog frame they share is private to `modal-templates.tsx`, so feature code cannot open a
+raw one.
 
 ### `FormModal`
 Edit or create something of up to three simple fields, opened by a query parameter so Back and
@@ -501,7 +508,7 @@ Yes or no before a destructive or irreversible action: inactivate, delete, leave
 - **Props that matter:** `tone="danger"` when it destroys or removes; `confirmationInput` for
   type-to-confirm; `error` for why the last try failed (a red `Notice` above the buttons, and the
   dialog stays open).
-- **Story:** [confirm-dialog.stories.tsx](./confirm-dialog.stories.tsx)
+- **Story:** [modal-templates.stories.tsx](./modal-templates.stories.tsx)
 
 ### `PickerModal` and `ReadOnlyDetailModal`
 Choose an item from a list; or look only: payloads and metadata, a sentence on why an action
@@ -511,12 +518,11 @@ isn't available (`size="sm"`), or a whole page shown unboxed (`size="xl"`,
 `detailContent` its details stand alone, with no box under them.
 - **Story:** [modal-templates.stories.tsx](./modal-templates.stories.tsx)
 
-### `DialogActions` and `Modal`
+### `DialogActions`
 `DialogActions` is the shared footer of `FormModal` and `ConfirmDialog`: Cancel, then the one
-action, both held while it runs. `Modal` is the base the templates are built on; add a template
-only when a dialog shape repeats across features.
-- **Story:** [dialog-actions.stories.tsx](./dialog-actions.stories.tsx),
-  [modal.stories.tsx](./modal.stories.tsx)
+action, both held while it runs. The dialog frame the templates are built on is not exported;
+add a template only when a dialog shape repeats across features.
+- **Story:** [dialog-actions.stories.tsx](./dialog-actions.stories.tsx)
 
 ## Feedback
 
@@ -568,11 +574,12 @@ view: an event page's hero button, or a pick page's submit section. Wider screen
 ### `Button` and `LinkButton`
 Every button and every link drawn as a button.
 - **Props that matter:** `variant` (`primary`, `secondary`, `ghost`, `inverse`, `danger`, `icon`,
-  `link`), `size` (`sm`, `md`, `lg`, `icon`), `layout="row"` for a button drawn as a line of
-  content (a list row, a card toggle, a pick).
-- **Don't:** restyle it with `className`, which only places it (margin, width, flex);
-  `poolmaster/no-button-style-override` fails a size, padding, corner, colour or type class.
-  A new look is a variant here.
+  `link`, `count` for a count that opens what it counts, `choice` with `isSelected` for a picked
+  option row), `size` (`sm`, `smIconOnPhone`, `md`, `lg`, `icon`, `iconSm`), `layout="row"` for a
+  button drawn as a line of content (a list row, a card toggle, a pick), and `placement` for where
+  it sits (`width`, `spaceAbove`, `spaceAfter`, `atRowEnd`, `noShrink`, `inLine`).
+- **Don't:** look for `className`: it has none. A new look is a variant here, a new placement a
+  `placement` field. A button `shared/ui` draws itself (a tile's face) uses `buttonVariants`.
 - **Story:** [button.stories.tsx](./button.stories.tsx)
 
 ## Product pieces
@@ -640,12 +647,8 @@ Each check fails CI. Those with a baseline list today's exceptions, and the list
 | `rules:check:duplicates` | a new near-identical block in the web app |
 | `poolmaster/no-hand-written-query-states` | a hand-drawn loading, error or empty line |
 | `poolmaster/no-inline-display-format` | `toLocaleString`, display `toFixed` or `new Intl.*Format` |
-| `poolmaster/no-panel-corner` | `radius="panel"` outside the named panels |
-| `poolmaster/no-button-style-override` | a `className` that restyles a `Button`, `LinkButton` or menu item |
-| `poolmaster/no-raw-modal` | a raw `Modal` in feature code, or a green success box instead of a toast |
 | `poolmaster/no-bare-ui-controls` | a bare `<button>`, `<input>`, `<textarea>` or `<table>` |
 | `poolmaster/no-ad-hoc-more-info` | `InfoPopover` or a hand-built tooltip instead of the four more-info pieces |
-| `poolmaster/no-button-row-override` | `normal-case` or `tracking-normal` on a button instead of `layout="row"` |
 | `poolmaster/no-raw-theme-colors` | a raw colour-scale class or a literal colour |
 | `poolmaster/no-arbitrary-type-sizes` | a hand-typed `tracking-[…]` or `text-[…px]` |
 

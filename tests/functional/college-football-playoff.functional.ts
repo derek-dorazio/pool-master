@@ -154,25 +154,26 @@ describe('SDK Functional: College Football Playoff', () => {
     expect(tiered.templateKey).toBe('cfp-tiered-pick-3');
 
     const contest = await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: { name: `Playoff Pool ${RUN}`, sportEventIds: [event.id], contestType: ContestType.TIERED, templateId: tiered.id },
     });
     expect(contest.response?.status).toBe(201);
     const contestId = expectDefined(contest.data).contest.id;
-    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
 
     // One team from each tier. Texas Tech, the 4 seed, is in the first tier though Oregon, the 5
     // seed in the second, has the better odds.
     const lineup = ['Texas Tech Red Raiders', 'Oregon Ducks', 'Miami Hurricanes'];
     const entryId = expectDefined((await enterContest({ client: member.client, path: { contestId } })).data).entry.id;
     for (const team of lineup) {
-      expect((await selectContestPick({ client: member.client, path: { contestId, entryId, sportEventParticipantId: rowOf(team) } })).response?.status).toBe(200);
+      expect((await selectContestPick({ throwOnError: false, client: member.client, path: { contestId, entryId, sportEventParticipantId: rowOf(team) } })).response?.status).toBe(200);
     }
-    expect((await submitContestEntry({ client: member.client, path: await entrySlotPath(member.client, contestId, entryId, event.id) })).response?.status).toBe(200);
+    expect((await submitContestEntry({ throwOnError: false, client: member.client, path: await entrySlotPath(member.client, contestId, entryId, event.id) })).response?.status).toBe(200);
 
     // --- Kickoff, then settled -----------------------------------------------------------------------
-    expect((await setEventSlotsStatus(a, event.id, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, event.id, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
     const board = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data);
     const points = Object.fromEntries(board.entries.flatMap((entry) => entry.picks)
       .map((pick) => [expectDefined(field.find((row) => row.id === pick.sportEventParticipantId)).participant.name, pick.knockout?.points]));
@@ -184,7 +185,7 @@ describe('SDK Functional: College Football Playoff', () => {
       'Miami Hurricanes': 7,
     });
 
-    expect((await setEventSlotsStatus(a, event.id, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, event.id, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     expect(expectDefined((await getContest({ client: member.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
     const settled = await getFunctionalPrisma().contestEntryStanding.findUniqueOrThrow({ where: { contestEntryId: entryId } });
     expect([settled.totalScore, settled.displayPosition]).toEqual([11, '1']);

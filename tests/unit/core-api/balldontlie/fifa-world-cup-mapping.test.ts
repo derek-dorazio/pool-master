@@ -131,18 +131,24 @@ describe('a World Cup edition as one event (10h.3a)', () => {
 
 describe('a World Cup edition\'s games (10h.3a)', () => {
   it('gives each coded match with both teams decided as a game with its code, never a round worked out, a group match with no place for the slate to place by its window (#2241), and leaves out undecided sides', () => {
-    const games = toWorldCupScheduledGames([...knockout(fullKnockout2026), ...(groupMatch2022 === undefined ? [] : [groupMatch2022])]);
+    const games = toWorldCupScheduledGames([...knockout(fullKnockout2026), ...(groupMatch2022 === undefined ? [] : [groupMatch2022])]).filter((game) => game.teams !== null);
     expect(games).toHaveLength(17);
-    expect(games[16]).toEqual({ games: [{ providerGameId: '2201', gameNumber: 1 }], homeTeamExternalId: '29', awayTeamExternalId: '13', scheduledAt: timed(new Date('2022-11-20T16:00:00.000Z')) });
+    expect(games[16]).toEqual({ games: [{ providerGameId: '2201', gameNumber: 1 }], teams: { homeExternalId: '29', awayExternalId: '13' }, scheduledAt: timed(new Date('2022-11-20T16:00:00.000Z')) });
     expect(games[0]).toEqual({
       games: [{ providerGameId: '2673', gameNumber: 1 }],
       slotPlace: post(2),
-      homeTeamExternalId: String(byVendorNumber(73).home_team?.id),
-      awayTeamExternalId: String(byVendorNumber(73).away_team?.id),
+      teams: { homeExternalId: String(byVendorNumber(73).home_team?.id), awayExternalId: String(byVendorNumber(73).away_team?.id) },
       scheduledAt: timed(new Date(byVendorNumber(73).datetime ?? '')),
     });
     const settled = fullKnockout2026.map((match) => (match.match_number === 89 ? { ...match, away_team: { id: 7, name: 'Germany' }, away_team_source: null, datetime: undefined } : match));
-    expect(toWorldCupScheduledGames(settled).find((game) => game.games[0]?.providerGameId === '2689')).toMatchObject({ slotPlace: post(3), homeTeamExternalId: '23', awayTeamExternalId: '7', scheduledAt: null });
+    expect(toWorldCupScheduledGames(settled).find((game) => game.games[0]?.providerGameId === '2689')).toMatchObject({ slotPlace: post(3), teams: { homeExternalId: '23', awayExternalId: '7' }, scheduledAt: null });
+  });
+
+  it('gives a knockout match with neither team decided yet with no teams, its code and its kickoff (#3252), and leaves out one with one team decided, the knockout\'s state while the other tie is still to play', () => {
+    const final = byVendorNumber(104);
+    const listed = { ...final, home_team: undefined, away_team: undefined, datetime: '2026-07-19T19:00:00.000Z' };
+    expect(toWorldCupScheduledGames([listed])).toEqual([{ games: [{ providerGameId: String(final.id), gameNumber: 1 }], slotPlace: post(7), teams: null, scheduledAt: timed(new Date('2026-07-19T19:00:00.000Z')) }]);
+    expect(toWorldCupScheduledGames([{ ...listed, home_team: { id: 7, name: 'Germany' } }])).toEqual([]);
   });
 
   it('refuses a decided match with no id', () => {

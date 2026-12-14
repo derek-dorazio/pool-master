@@ -3,9 +3,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
 import { type z } from 'zod';
-import { UserProfileUpdateRequestSchema, UserUsernameUpdateRequestSchema } from '@poolmaster/shared/dto';
-import { updateUserProfile, updateUserUsername, type UserDto } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
+import { UserProfileUpdateRequestSchema } from '@poolmaster/shared/dto';
+import { updateUserProfile, type UserDto } from '@/lib/api';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { AUTH_ME_QUERY_KEY, setAuthSessionUser } from '@/features/auth/auth-session-cache';
@@ -13,7 +12,9 @@ import { FormField, FormModal, Input, SectionCard, SectionRow, SectionRows, show
 import { useSectionDialog } from './use-section-dialog';
 import { SELF_USER_ID } from '../user-routing';
 
-const ProfileFormSchema = UserProfileUpdateRequestSchema.extend(UserUsernameUpdateRequestSchema.shape);
+const ProfileFormSchema = UserProfileUpdateRequestSchema.pick({ email: true, firstName: true, lastName: true }).extend({
+  username: UserProfileUpdateRequestSchema.shape.username.unwrap(),
+});
 type ProfileFormValues = z.infer<typeof ProfileFormSchema>;
 
 const PROFILE_FIELDS = [
@@ -28,9 +29,8 @@ function valuesOf(user: UserDto): ProfileFormValues {
 }
 
 /**
- * My account › Profile: name, email and username, edited together in one dialog. Each half is
- * its own call, sent only when it changed, and the session takes each answer as it arrives, so a
- * refused username still keeps a saved name.
+ * My account › Profile: name, email and username, edited together in one dialog and saved in one
+ * request (#3132), so a refused username leaves the name unsaved too and the dialog says why.
  */
 export function MyAccountProfileSection({ user }: { user: UserDto }) {
   const queryClient = useQueryClient();
@@ -51,21 +51,14 @@ export function MyAccountProfileSection({ user }: { user: UserDto }) {
         firstName: values.firstName.trim(),
         lastName: values.lastName.trim(),
       };
-      if (profile.email !== user.email || profile.firstName !== user.firstName || profile.lastName !== user.lastName) {
-        const response = await updateUserProfile({ path: { userId: SELF_USER_ID }, body: profile });
-        if (!response.data?.user) {
-          throwApiError(response.error, 'Profile update response is missing data.');
-        }
-        setAuthSessionUser(queryClient, response.data.user);
-      }
       const nextUsername = values.username.trim().toLowerCase();
-      if (nextUsername !== user.username) {
-        const response = await updateUserUsername({ path: { userId: SELF_USER_ID }, body: { username: nextUsername } });
-        if (!response.data?.user) {
-          throwApiError(response.error, 'Username update response is missing data.');
-        }
-        setAuthSessionUser(queryClient, response.data.user);
-      }
+      const renames = nextUsername !== user.username;
+      if (!renames && profile.email === user.email && profile.firstName === user.firstName && profile.lastName === user.lastName) return;
+      const response = await updateUserProfile({
+        path: { userId: SELF_USER_ID },
+        body: { ...profile, ...(renames ? { username: nextUsername } : {}) },
+      });
+      setAuthSessionUser(queryClient, response.data.user);
     },
     onSuccess: () => {
       dialog.close();

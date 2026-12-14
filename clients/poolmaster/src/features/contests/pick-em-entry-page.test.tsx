@@ -144,7 +144,7 @@ describe('Pick\'em contest entry page', () => {
     expect(within(screen.getByTestId('pick-em-picks-body')).queryByText(/Tap the team/)).not.toBeInTheDocument();
   });
 
-  it('opens on the week being picked, lists its games in kickoff order with the away team first, and never reads the roster selection room', async () => {
+  it('opens on the week being picked, lists its games in the order the API sends them, never re-sorted by kickoff, with the away team first, and never reads the roster selection room', async () => {
     primeMocks();
     renderPickEmEntry();
 
@@ -153,7 +153,7 @@ describe('Pick\'em contest entry page', () => {
       path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-week-1' },
     }));
     const games = within(screen.getByTestId('pick-em-games')).getAllByRole('listitem').map((item) => item.getAttribute('data-testid'));
-    expect(games).toEqual(['pick-em-game-1-2', 'pick-em-game-1-3', 'pick-em-game-1-1']);
+    expect(games).toEqual(['pick-em-game-1-1', 'pick-em-game-1-2', 'pick-em-game-1-3']);
     const sunday = within(screen.getByTestId('pick-em-game-1-2')).getAllByRole('button').map((button) => button.textContent);
     expect(sunday).toEqual(['Bills', 'Chiefs']);
     expect(screen.getByTestId('pick-em-progress')).toHaveTextContent('Picked0 of 3Points0 ptsMax3 pts');
@@ -246,7 +246,7 @@ describe('Pick\'em contest entry page', () => {
     });
     primeMocks({ week: pickEmWeekFixture({ games: picked, tiebreakerValue: 44, canSubmit: true }) });
     submitGamePicksMock.mockResolvedValue({
-      data: pickEmWeekFixture({ games: picked, tiebreakerValue: 44, status: 'SUBMITTED', submittedAt: '2099-09-02T12:00:00.000Z' }),
+      data: pickEmWeekFixture({ games: picked, tiebreakerValue: 44, status: 'SUBMITTED' }),
     });
     renderPickEmEntry();
 

@@ -61,6 +61,7 @@ import type {
   ContestEntryRepository,
   ContestRepository,
   LeagueMembershipRepository,
+  LockedEntryPick,
   PendingDrawReceipts,
   SportEventParticipantRepository,
   ParticipantRepository,
@@ -74,7 +75,6 @@ import {
   type ContestEntryPickService,
   type EntryChangeResult,
   type LockedEntryEvent,
-  type LockedEntryPick,
 } from '../contest-entry-picks';
 import type { ContestService, EntrySubmittedReceiptInput } from '../contests/service';
 import { areEventPicksOpen, areEventPicksRevealed, contestEventWindow } from '../contests/entry-window';
@@ -262,7 +262,6 @@ export class SelectionService {
       contestType: rules.contestType,
       rosterSize,
       selectionGroups: buildSelectionGroups({ tiers, selectionParticipants }, engine, rosterSize, pickedIds),
-      availableSportEventParticipantIds: [...available],
       pickCount: picked.length,
       isComplete: rosterSize > 0 && engine.findLineupIssues(lineup).length === 0,
       lineupSummary: engine.summarizeLineup({
@@ -1015,9 +1014,9 @@ export class SelectionService {
         engine,
       }),
       selectionGroups: buildSelectionGroups(context, engine, rosterSize, selectedSportEventParticipantIds),
-      availableSportEventParticipantIds: [...availableSportEventParticipantIds],
       myEntryId,
       selectedEntryId: resolvedSelectedEntryId,
+      askedEntryHidden: input.selectedEntryId ? !canViewSelectedEntry(input.selectedEntryId) : false,
       selectedEntryName: selectedEntry?.name ?? null,
       tiebreakerValue: contestEntrySlotTiebreaker(contestEntryById.get(resolvedSelectedEntryId ?? '') ?? { slots: [] }, context.entrySlotId),
       tiebreaker: context.configuration?.tiebreaker ?? null,

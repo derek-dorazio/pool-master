@@ -92,8 +92,8 @@ Use those conventions as the starting point, but bias toward a consumer app:
     the dialog stays open.
   - No description line under a dialog's title unless it says what will happen
     ("Sam Lee will no longer be an owner of Incubus").
-  - The `poolmaster/no-raw-modal` ESLint rule fails feature code that renders
-    the raw `Modal` or Radix's dialog root; only `shared/ui` draws them.
+  - The dialog frame is private to `shared/ui`'s dialog types (#3163): feature
+    code has no raw `Modal` to import, and does not draw Radix's dialog itself.
 - **Settings sections: see it, then Edit** (#1597). A page of someone's settings
   (My account; league settings as they move over) shows every setting as it
   stands, never behind a dialog: a `SectionCard` per group with `edit`, its rows
@@ -209,9 +209,8 @@ Use those conventions as the starting point, but bias toward a consumer app:
   a failure reading again cannot fix (not found, no access), which passes `onRetry={null}`. A
   button's pending label ("Saving...") is not a page state. The shared parts are named in
   `clients/poolmaster/src/features/shared/ui/README.md`, and
-  `poolmaster/no-hand-written-query-states` fails a hand-drawn state in feature code (root
-  admin files still on the old look sit on a shrink-only list in
-  `eslint-rules/query-states-baseline.mjs`).
+  `poolmaster/no-hand-written-query-states` fails a hand-drawn state in feature code, root
+  admin included.
 
 ## 7. Forms And Validation
 
@@ -393,7 +392,10 @@ administration area (root admin included), reusing the same shared components.
    entries marked where they fall, and offers a **My entries** switch while the viewer
    has an entry on it: on, the board lists only theirs, each at its real place, with
    search within them, kept in the address as `?mine=1` (`MyEntriesToggle`,
-   in `ScoreboardGrid` and the lineup board alike). A link can name one entry as
+   in `ScoreboardGrid` and the lineup board alike). The board is purpose-built UI, not a
+   `DataGrid`, so the API answers the switch and the search (`mine` and `search` on the
+   leaderboard read, #3173); the browser never filters the board's rows
+   (`rules/react-ui-rules.md` §3 *The web never reworks an API answer*). A link can name one entry as
    `?entry=<id>`, as emails do: the page opens on it (a lineup row expands, a bracket's
    dialog opens, a squares entry's boxes light up as the viewer's own do, a standings row is
    highlighted) and scrolls to it, and closing it drops `?entry=` from the address
@@ -610,22 +612,20 @@ administration area (root admin included), reusing the same shared components.
 
     Pages never draw their own rounded box (#1591). A box that holds content
     is a `SectionCard` (titled) or a `Tile` (untitled), both with the one 8px
-    content corner. `Tile`'s only other corner is `radius="panel"`, for a
-    panel that stands apart from the content: a navy hero (the league home's `HeroTile`
+    content corner. The only other corner is `PanelCard` (and
+    `PanelTabbedCard`), for a panel that stands apart from the content: a navy hero (the league home's `HeroTile`
     and the contest lifecycle panel's), the signed-out home's sign-in card,
     the invite join card (`PublicInviteJoinPage`) and the event pages' own
     panels: the photo hero, an event page's offer cards and next-up card,
     and the Start page's card (#1638). The Coming up cards are content, on member pages
-    too, and keep the content corner. The ESLint rule `poolmaster/no-panel-corner` fails
-    `radius="panel"` anywhere else (#1697); its ignores in `eslint.config.js`
-    are this list, so a new panel adds its file to both in the same PR. A box telling the user something
+    too, and keep the content corner. `Tile` has no corner prop (#3163), so a
+    panel is one a reviewer sees by name; a new panel is added to this list in
+    the same PR. A box telling the user something
     they must know is a `Notice`, and a clickable box is a `Button` or a link
     row; a choice in a dialog is a `ConfirmDialog` with Cancel and its one
     action. `npm run rules:check:card-corners` counts `rounded-2xl`,
-    `rounded-3xl` and `rounded-4xl` outside `features/shared/ui`; its
-    baseline, `scripts/card-corner-baseline.json`, lists the pages still
-    waiting for their cleanup (the picks pages #1579 rebuilds among them) and
-    only ever shrinks.
+    `rounded-3xl` and `rounded-4xl` outside `features/shared/ui` and fails on
+    any; no list lets a page keep one.
 
 14. **Root admin speaks the domain model.** Manage names things by the model's
     words (Sport league, Event, Field, Participant, Round, Match, Contest
@@ -654,16 +654,44 @@ administration area (root admin included), reusing the same shared components.
     leads to a page of its own (a sport league, an event), and in ⤢ when its
     details open in a dialog over the grid (a participant, a contest template,
     a job). A row never does both.
-16. **Results and fields come from the feed; no page enters them.** Every active
-    league is provider-synced, so the League and Event pages show results,
-    participants and odds but offer no tool that adds or rewrites them by hand:
-    no result entry or correction, no postpone, no withdrawn-participant
-    replacement, no roster upload and no Tools tab (`domain-model-concepts.md` §4 *Not in the model*). A correction is a
-    Re-settle from the feed, which runs by itself and emails the root admins (#3060). Test events take their results through the admin
-    API on a test slot only, never from a screen. A dialog may still edit what
-    the feed never sends, such as a participant's short name, or a value the
-    platform sets (tier and price). The golf-round and race-order panels an
-    unsynced event still shows leave with #2008.
+16. **Results and fields come from the feed; an admin corrects one in place.**
+    Every active league gets its data through a provider (a licensed feed, or
+    the push provider of loaded documents), so the League and Event pages show
+    the fed results, participants and odds. A root admin who fills or corrects a
+    fed value on a real event does it where the value is shown, with the shared
+    override control, under `domain-model-conventions-rules.md` §17 *A fed value
+    and an admin's override*: a round's results as one grid on the event's
+    Rounds and results tab, a match's periods and final in its dialog, and a
+    participant's results this Season in their dialog, each linking to its
+    event. There is no separate result-entry screen and no Tools tab. A
+    correction asks for its note and confirms its consequence (item 17); a
+    correction on a settled slot settles it again and emails as #3060 does. A
+    push league's data arrives as a loaded document, never a roster or result
+    paste. A dialog still edits what the feed never sends, such as a
+    participant's short name, or a value the platform sets (tier and price). In
+    transition: a value family keeps today's refusal on real events
+    (`SPORT_EVENT_NOT_TEST_DATA`) until its override slice lands, and test
+    events take their results through the admin API on a test slot.
+17. **A root admin confirm says what will happen.** Before an action that changes
+    state for others, the `ConfirmDialog` shows the consequence the API sends
+    (`service-rules.md` §4 *A root admin action answers its consequence before
+    it is taken*), one sentence per action family worded from display strings: "3
+    contests go live and 41 members are emailed", never "This will change the
+    status". A consequence that depends on what the admin entered is fetched from
+    its preview when they reach the confirm step. The screen counts nothing and
+    adds no clause of its own; a fact the sentence needs and the answer lacks is
+    asked of the API. An action with no consequence yet keeps its current text
+    until its family gains one.
+18. **Where a value came from has three words.** The API sends three codes per
+    value and the screen words each from display strings: its source
+    (`FactSource`, which lands with #3281: FEED is **Feed**, SYSTEM is **Worked out**, ADMIN is
+    **Admin**), the kind of an admin value (FILL is **Fill**, CORRECTION is
+    **Correction**), and the override's status (a kept override shows **Kept**, a
+    badge of its own). A screen never folds two codes into one word, and never
+    invents another source word: "Set by: Auto", "Status set: By its games" and
+    "Chosen: By the rule" give way to these words as each screen gets the shared
+    override control. "Release: Auto / Manual" is a setting, not a source, and
+    stays.
 
 ## 13. Event Pages
 
@@ -854,9 +882,7 @@ sends codes and numbers, never these words.
    expression shows, and a string given to a user-facing attribute (`aria-label`, `alt`,
    `placeholder`, `title`, `label` and the other names the rule lists, and any name ending in
    `Label`, `Message`, `Text`, `Title`, `Body`, `Note`, `Heading`, `Hint`, `Caption` or
-   `Fallback`). Pages that still type English are counted in
-   `eslint-rules/page-text-baseline.json`, per file, so a listed file cannot add a string; it only
-   shrinks, one area's PR at a time (#1962). The rule reads only a page's JSX, so it does not see a
+   `Fallback`). No list lets a page keep one. The rule reads only a page's JSX, so it does not see a
    string reached through a variable or one in a `.ts` file. That is not leave to type one there: a
    new copy module, or a `.ts` helper that returns a sentence, is not allowed, and today's
    (`*-copy.ts`, `format-guides.ts`) move with their area's PR.
@@ -880,9 +906,10 @@ sends codes and numbers, never these words.
 7. **No word maps anywhere else.** No `Record<SharedEnum | ApiErrorCode, string>` is declared
    outside `display-strings/`. `rules:check:display-strings` enforces it, together with an
    entry for every enum value and error code, no unused `word.` or `sport.` key or error context, and every
-   other language having exactly the `en-US` keys. Today's maps are on
-   `scripts/display-strings-allowlist.json`; the ticket that moves a map deletes its entry,
-   and the check fails an entry whose map is gone, so the list only shrinks.
+   other language having exactly the `en-US` keys. There is no allowlist: every map fails.
+   A sentence about each value of an enum, apart from its name (who a plan is for, what a
+   sign-in method reads as), goes in the module's `enumLine` section, one sentence for every
+   value, and is read with `enumLine('<Enum>', code)`.
 8. **Sport words are read by role.** The roles are one typed list, `SportWordRole`
    (`sport-word-roles.ts`). A sport has an entry for every role it uses; a role it leaves out
    reads the generic `word.<role>` (a sport that plays no bracket says "match"), and an
@@ -893,3 +920,13 @@ sends codes and numbers, never these words.
    A new role goes in `SportWordRole` and, unless optional, in `word.` too.
 9. **Sorting follows the words.** An enum with `alphabeticalOrder` sorts by its display
    strings in the reader's language (`compareByEnumOrder(order, undefined, locale)`).
+10. **A function that words a value decides nothing.** A formatter or a sentence builder
+   (`formatContestRules`, `describeSurvivorRules`, `sportWord`) takes codes and numbers the API
+   sent and reads display strings. It applies no default, derives no value and tests no type: a
+   `??` fallback, a sum or product of two fields, or an "is it this kind of contest" check inside
+   one is a decision, and a decision is the API's. The API sends that value resolved, as a
+   required response field computed by the fact's owner, and the formatter's parameter type
+   requires it (a survivor's `lives` and `reuseTeamsOnceAllUsed` are always in a response's
+   rules, and `describeSurvivorRules` takes both). A form's preview words the draft the form
+   holds, which starts from the chosen setup's own values and reads the API's bounds and
+   choices; the API is not asked for sentences and sends none (the opening paragraph above).

@@ -14,7 +14,6 @@
  *
  * Each method is here because golf already does it and a second family does it differently.
  */
-import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import type { DomainEvents } from '../domain-events';
 import type { BoardLayout, CompetitionFieldSource, ContestRoundCoverage, ContestScoringSettings, SportEvent } from '@poolmaster/shared/domain';
@@ -23,6 +22,19 @@ import type { ParticipantScore } from '../contests/contest-leaderboard-calculato
 import type { SportEventParticipantView } from '../events/sport-event-participant-service';
 import type { LiveScorePersistenceResult } from '../ingestion/core/score-publisher';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
+import type {
+  ContestRepository,
+  FieldGameRepository,
+  ParticipantProviderMappingRepository,
+  ParticipantRepository,
+  SlotStatusRepository,
+  SportEventParticipantRepository,
+  SportEventRepository,
+  SportEventRoundMatchGameRepository,
+  SportEventRoundMatchRepository,
+  SportEventRoundRepository,
+  SportLeagueSeasonRepository,
+} from '@poolmaster/shared/db';
 
 /** What picks an event's scoring family off it: its sport, and its sport league's family when not the sport's (#934). */
 export type ScoringFamilyEvent = Pick<SportEvent, 'sport' | 'scoringFamily'>;
@@ -30,8 +42,23 @@ export type ScoringFamilyEvent = Pick<SportEvent, 'sport' | 'scoringFamily'>;
 /** What scoring a field reads off its event. */
 export type FieldScoringEvent = ScoringFamilyEvent & Pick<SportEvent, 'roundCount' | 'status' | 'slotDefinitions'>;
 
+/** The ports a family's live-score writer reads and writes, as the composition root names them (#3004). */
+export interface LiveScoreWritePorts {
+  readonly contests: ContestRepository;
+  readonly fieldGames: FieldGameRepository;
+  readonly participantProviderMappings: ParticipantProviderMappingRepository;
+  readonly participants: ParticipantRepository;
+  readonly slotStatuses: SlotStatusRepository;
+  readonly sportEventParticipants: SportEventParticipantRepository;
+  readonly sportEventRoundMatchGames: SportEventRoundMatchGameRepository;
+  readonly sportEventRoundMatches: SportEventRoundMatchRepository;
+  readonly sportEventRounds: SportEventRoundRepository;
+  readonly sportEvents: SportEventRepository;
+  readonly sportLeagueSeasons: SportLeagueSeasonRepository;
+}
+
 export interface LiveScoreWriteDeps {
-  prisma: PrismaClient;
+  ports: LiveScoreWritePorts;
   providerId: string;
   /** What follows the changes a write makes (#1946): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;

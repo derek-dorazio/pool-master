@@ -16,6 +16,8 @@ import {
   updateContestEntry,
   selectContestPick,
 } from '@poolmaster/shared/generated/hey-api';
+import { ContestEntryDeletionResponseSchema } from '@poolmaster/shared/dto';
+import { expectMatchesSchema } from '../support/expect-matches-schema';
 import {
   ContestStatus,
 
@@ -222,13 +224,14 @@ describe('SDK Functional: Contests and Entries', () => {
       },
     });
 
-    expect(templatesResponse.data?.templates.length).toBeGreaterThan(0);
-    const defaultTemplate = templatesResponse.data?.templates.find(
+    expect(templatesResponse.data.templates.length).toBeGreaterThan(0);
+    const defaultTemplate = templatesResponse.data.templates.find(
       (template) => template.isDefault,
     );
     expect(defaultTemplate).toBeDefined();
 
     const createResponse = await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: {
         id: league.id,
@@ -257,30 +260,30 @@ describe('SDK Functional: Contests and Entries', () => {
       },
     });
 
-    expect(configurationResponse.data?.contest.id).toBe(contestId);
-    expect(configurationResponse.data?.contest.templateId).toBe(defaultTemplate?.id);
+    expect(configurationResponse.data.contest.id).toBe(contestId);
+    expect(configurationResponse.data.contest.templateId).toBe(defaultTemplate?.id);
     // A draft on an event still to start, picking from a loaded field, has nothing holding Open back (#2015).
-    expect(configurationResponse.data?.contest.openBlockedBy).toBeNull();
+    expect(configurationResponse.data.contest.openBlockedBy).toBeNull();
     // A draft that is not squares can still move to another start (#2634).
-    expect(configurationResponse.data?.contest.canChangeCoverage).toBe(true);
+    expect(configurationResponse.data.contest.canChangeCoverage).toBe(true);
     // A draft's rules can still be edited (#2873).
-    expect(configurationResponse.data?.contest.canEditRules).toBe(true);
+    expect(configurationResponse.data.contest.canEditRules).toBe(true);
     const templateRules = expectDefined(defaultTemplate).configuration;
     if (templateRules.contestType === ContestType.PICK_EM || templateRules.contestType === ContestType.BRACKET || templateRules.contestType === ContestType.SURVIVOR
       || templateRules.contestType === ContestType.SQUARES) {
       throw new Error('the default golf template is a roster template');
     }
-    expect(configurationResponse.data?.contest.configuration).toMatchObject({
+    expect(configurationResponse.data.contest.configuration).toMatchObject({
       contestType: templateRules.contestType,
       countedScores: templateRules.countedScores,
     });
-    expect(configurationResponse.data?.contest.sportEvents.map((event) => event.sportEventId)).toEqual([
+    expect(configurationResponse.data.contest.sportEvents.map((event) => event.sportEventId)).toEqual([
       importedEvent.sportEventId,
     ]);
     // pool-master-41t — the commissioner detail echoes the linked event's
     // effective tiers read-only (plans/124 §4.6/§5.3). seedImportedGolfEvent
     // splits the 80-golfer field across six tiers.
-    const echoedTiers = configurationResponse.data?.contest.sportEvents[0]?.effectiveTiers ?? [];
+    const echoedTiers = configurationResponse.data.contest.sportEvents[0]?.effectiveTiers ?? [];
     expect(echoedTiers).toHaveLength(6);
     expect(echoedTiers[0]).toMatchObject({
       tierKey: 'A',
@@ -290,6 +293,7 @@ describe('SDK Functional: Contests and Entries', () => {
 
     // #117 — a draft takes no entries until the commissioner opens it to the league.
     const draftEntryResponse = await enterContest({
+      throwOnError: false,
       client: commissioner.client,
       path: {
         contestId,
@@ -301,7 +305,7 @@ describe('SDK Functional: Contests and Entries', () => {
       client: commissioner.client,
       path: { id: league.id, contestId },
     });
-    expect(openResponse.data?.contest.status).toBe(ContestStatus.OPEN);
+    expect(openResponse.data.contest.status).toBe(ContestStatus.OPEN);
 
     const entryResponse = await enterContest({
       client: commissioner.client,
@@ -310,8 +314,7 @@ describe('SDK Functional: Contests and Entries', () => {
       },
     });
 
-    expect(entryResponse.data?.contestId).toBe(contestId);
-    expect(entryResponse.data?.entry.entryNumber).toBe(1);
+    expect(entryResponse.data.contestId).toBe(contestId);
   });
 
   it('runs managed contest entry lifecycle against an imported event-backed field and rejects participants from another event', async () => {
@@ -334,7 +337,7 @@ describe('SDK Functional: Contests and Entries', () => {
         sportLeagueId: await seededSportLeagueId(getFunctionalPrisma(), 'GOLF', 'PGA TOUR'),
       },
     });
-    const defaultTemplate = templatesResponse.data?.templates.find(
+    const defaultTemplate = templatesResponse.data.templates.find(
       (template) => template.isDefault,
     );
     expect(defaultTemplate).toBeDefined();
@@ -358,12 +361,12 @@ describe('SDK Functional: Contests and Entries', () => {
       },
     });
 
-    const contestId = createResponse.data?.contest.id as string;
+    const contestId = createResponse.data.contest.id;
     const openResponse = await openContest({
       client: commissioner.client,
       path: { id: league.id, contestId },
     });
-    expect(openResponse.data?.contest.status).toBe(ContestStatus.OPEN);
+    expect(openResponse.data.contest.status).toBe(ContestStatus.OPEN);
     const firstEntryResponse = await enterContest({
       client: commissioner.client,
       path: {
@@ -384,39 +387,39 @@ describe('SDK Functional: Contests and Entries', () => {
       client: commissioner.client,
       path: {
         contestId,
-        entryId: firstEntryResponse.data?.entry.id as string,
+        entryId: firstEntryResponse.data.entry.id,
         sportEventParticipantId: selectedParticipant.sportEventParticipantId,
       },
     });
 
-    expect(selectionResponse.data?.contestId).toBe(contestId);
-    expect(selectionResponse.data?.picks).toHaveLength(1);
-    expect(selectionResponse.data?.picks[0]?.participantId).toBe(
+    expect(selectionResponse.data.contestId).toBe(contestId);
+    expect(selectionResponse.data.picks).toHaveLength(1);
+    expect(selectionResponse.data.picks[0]?.participantId).toBe(
       selectedParticipant.sportEventParticipantId,
     );
-    expect(selectionResponse.data?.entryStatus).toBe('DRAFT');
+    expect(selectionResponse.data.entryStatus).toBe('DRAFT');
 
     const entryDetailResponse = await getContestEntry({
       client: commissioner.client,
       path: {
         contestId,
-        entryId: firstEntryResponse.data?.entry.id as string,
+        entryId: firstEntryResponse.data.entry.id,
       },
     });
 
-    expect(entryDetailResponse.data?.entry.participants).toEqual([
+    expect(entryDetailResponse.data.entry.participants).toEqual([
       expect.objectContaining({
         participantId: selectedParticipant.participantId,
         participantName: selectedParticipant.participantName,
-        participantStatus: 'ACTIVE',
       }),
     ]);
 
     const outsiderSelectionResponse = await selectContestPick({
+      throwOnError: false,
       client: commissioner.client,
       path: {
         contestId,
-        entryId: secondEntryResponse.data?.entry.id as string,
+        entryId: secondEntryResponse.data.entry.id,
         sportEventParticipantId: outsiderParticipant.sportEventParticipantId,
       },
     });
@@ -428,7 +431,7 @@ describe('SDK Functional: Contests and Entries', () => {
   });
 
   it('lets a signed-out visitor read the active contest templates, each with its name and description, for the How to Play page', async () => {
-    const response = await listContestConfigTemplates({ client: getSdkClient(), query: { active: true } });
+    const response = await listContestConfigTemplates({ throwOnError: false, client: getSdkClient(), query: { active: true } });
 
     expect(response.response?.status).toBe(200);
     const templates = expectDefined(response.data).templates;
@@ -439,7 +442,7 @@ describe('SDK Functional: Contests and Entries', () => {
   });
 
   it('lets a signed-out visitor list the sport leagues, each named with its sport and carrying no second display name', async () => {
-    const response = await listSportLeagues({ client: getSdkClient() });
+    const response = await listSportLeagues({ throwOnError: false, client: getSdkClient() });
 
     expect(response.response?.status).toBe(200);
     const sportLeagues = expectDefined(response.data).sportLeagues;
@@ -452,7 +455,7 @@ describe('SDK Functional: Contests and Entries', () => {
 
   it('still refuses a signed-out visitor one sport league\'s own read with 401', async () => {
     const list = expectDefined((await listSportLeagues({ client: getSdkClient() })).data).sportLeagues;
-    const response = await getSportLeague({ client: getSdkClient(), path: { sportLeagueId: expectDefined(list[0]).id } });
+    const response = await getSportLeague({ throwOnError: false, client: getSdkClient(), path: { sportLeagueId: expectDefined(list[0]).id } });
 
     expect(response.response?.status).toBe(401);
   });
@@ -472,12 +475,13 @@ describe('SDK Functional: Contests and Entries', () => {
         sportLeagueId: await seededSportLeagueId(getFunctionalPrisma(), 'GOLF', 'PGA TOUR'),
       },
     });
-    const defaultTemplate = templatesResponse.data?.templates.find(
+    const defaultTemplate = templatesResponse.data.templates.find(
       (template) => template.isDefault,
     );
     expect(defaultTemplate).toBeDefined();
 
     const missingTemplateResponse = await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: {
         id: league.id,
@@ -497,6 +501,7 @@ describe('SDK Functional: Contests and Entries', () => {
 
     // #245 — neither a template nor a configuration: the documented 400, not a generic one.
     const emptyCreateResponse = await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: {
         id: league.id,
@@ -534,7 +539,7 @@ describe('SDK Functional: Contests and Entries', () => {
     });
 
     expect(listResponse.data).toBeDefined();
-    const listedContest = listResponse.data?.contests.find((contest) => contest.id === contestId);
+    const listedContest = listResponse.data.contests.find((contest) => contest.id === contestId);
     expect(listedContest).toBeDefined();
     expect(listedContest?.name).toBe('Functional Contest');
     expect(listedContest?.status).toBe('DRAFT');
@@ -548,13 +553,14 @@ describe('SDK Functional: Contests and Entries', () => {
     });
 
     expect(detailResponse.data).toBeDefined();
-    expect(detailResponse.data?.contest.id).toBe(contestId);
-    expect(detailResponse.data?.contest.name).toBe('Functional Contest');
-    expect(detailResponse.data?.contest.status).toBe('DRAFT');
-    expect(detailResponse.data?.contest.leagueId).toBe(league.id);
-    expect(detailResponse.data?.contest.contestType).toBe('BUDGET_PICK');
+    expect(detailResponse.data.contest.id).toBe(contestId);
+    expect(detailResponse.data.contest.name).toBe('Functional Contest');
+    expect(detailResponse.data.contest.status).toBe('DRAFT');
+    expect(detailResponse.data.contest.leagueId).toBe(league.id);
+    expect(detailResponse.data.contest.contestType).toBe('BUDGET_PICK');
 
     const deleteResponse = await deleteContest({
+      throwOnError: false,
       client: commissioner.client,
       path: {
         contestId,
@@ -564,6 +570,7 @@ describe('SDK Functional: Contests and Entries', () => {
     expect(deleteResponse.response?.status).toBe(204);
 
     const deletedContest = await getContest({
+      throwOnError: false,
       client: commissioner.client,
       path: {
         contestId,
@@ -588,11 +595,11 @@ describe('SDK Functional: Contests and Entries', () => {
     });
 
     // A team with no entry yet can enter, on the single read and the league's list alike (#2633).
-    expect((await getContest({ client: commissioner.client, path: { contestId } })).data?.contest.canEnter).toBe(true);
-    expect((await listContests({ client: commissioner.client, path: { id: league.id } })).data?.contests.find((contest) => contest.id === contestId)?.canEnter).toBe(true);
+    expect((await getContest({ client: commissioner.client, path: { contestId } })).data.contest.canEnter).toBe(true);
+    expect((await listContests({ client: commissioner.client, path: { id: league.id } })).data.contests.find((contest) => contest.id === contestId)?.canEnter).toBe(true);
     // And it takes entries, on both reads (#2881).
-    expect((await getContest({ client: commissioner.client, path: { contestId } })).data?.contest.entriesOpen).toBe(true);
-    expect((await listContests({ client: commissioner.client, path: { id: league.id } })).data?.contests.find((contest) => contest.id === contestId)?.entriesOpen).toBe(true);
+    expect((await getContest({ client: commissioner.client, path: { contestId } })).data.contest.entriesOpen).toBe(true);
+    expect((await listContests({ client: commissioner.client, path: { id: league.id } })).data.contests.find((contest) => contest.id === contestId)?.entriesOpen).toBe(true);
 
     const enterResponse = await enterContest({
       client: commissioner.client,
@@ -602,12 +609,12 @@ describe('SDK Functional: Contests and Entries', () => {
     });
 
     expect(enterResponse.data).toBeDefined();
-    expect(enterResponse.data?.contestId).toBe(contestId);
+    expect(enterResponse.data.contestId).toBe(contestId);
     // The fixture contest covers no slot yet, so the entry holds no slot status.
-    expect(enterResponse.data?.entry.slots).toEqual([]);
-    expect(enterResponse.data?.entry.entryNumber).toBe(1);
+    expect(enterResponse.data.entry.slots).toEqual([]);
 
     const secondEnterResponse = await enterContest({
+      throwOnError: false,
       client: commissioner.client,
       path: {
         contestId,
@@ -627,15 +634,15 @@ describe('SDK Functional: Contests and Entries', () => {
     });
 
     expect(entriesResponse.data).toBeDefined();
-    expect(entriesResponse.data?.contestId).toBe(contestId);
-    expect(entriesResponse.data?.entries).toHaveLength(1);
+    expect(entriesResponse.data.contestId).toBe(contestId);
+    expect(entriesResponse.data.entries).toHaveLength(1);
 
     // The contest read names the viewer's entry and counts it among every entry, drafts
     // included, but not among submitted ones (#1197).
     const contestWithEntry = await getContest({ client: commissioner.client, path: { contestId } });
     // At its one entry the team is at its limit, so no read offers another, as the create refuses one (#2633).
-    expect(contestWithEntry.data?.contest).toMatchObject({
-      myEntryIds: [enterResponse.data?.entry.id],
+    expect(contestWithEntry.data.contest).toMatchObject({
+      myEntryIds: [enterResponse.data.entry.id],
       entryCount: 0,
       enteredSquadCount: 0,
       allEntryCount: 1,
@@ -643,7 +650,7 @@ describe('SDK Functional: Contests and Entries', () => {
     });
     // The league-wide read lists it among the viewer's entries in current contests (#1197).
     const myEntriesWithEntry = await listMyContestEntries({ client: commissioner.client, path: { id: league.id } });
-    expect(myEntriesWithEntry.data?.entries.map((entry) => entry.id)).toEqual([enterResponse.data?.entry.id]);
+    expect(myEntriesWithEntry.data.entries.map((entry) => entry.id)).toEqual([enterResponse.data.entry.id]);
 
     // The league's contest list counts submitted entries only (#481): this one is still an
     // unsubmitted draft with no picks, so it is listed above but not counted.
@@ -651,8 +658,8 @@ describe('SDK Functional: Contests and Entries', () => {
       client: commissioner.client,
       path: { id: league.id },
     });
-    expect(listedWithEntry.data?.contests.find((contest) => contest.id === contestId)?.entryCount).toBe(0);
-    expect(listedWithEntry.data?.contests.find((contest) => contest.id === contestId)?.canEnter).toBe(false);
+    expect(listedWithEntry.data.contests.find((contest) => contest.id === contestId)?.entryCount).toBe(0);
+    expect(listedWithEntry.data.contests.find((contest) => contest.id === contestId)?.canEnter).toBe(false);
 
     const leaveResponse = await withdrawContestEntry({
       client: commissioner.client,
@@ -662,9 +669,9 @@ describe('SDK Functional: Contests and Entries', () => {
       },
     });
 
-    expect(leaveResponse.data).toBeDefined();
-    expect(leaveResponse.data?.contestId).toBe(contestId);
-    expect(leaveResponse.data?.deleted).toBe(true);
+    expectMatchesSchema(ContestEntryDeletionResponseSchema, leaveResponse.data);
+    expect(leaveResponse.data.contestId).toBe(contestId);
+    expect(leaveResponse.data.deleted).toBe(true);
 
     const afterLeaveEntries = await listContestEntries({
       client: commissioner.client,
@@ -674,18 +681,18 @@ describe('SDK Functional: Contests and Entries', () => {
     });
 
     expect(afterLeaveEntries.data).toBeDefined();
-    expect(afterLeaveEntries.data?.entries).toHaveLength(0);
+    expect(afterLeaveEntries.data.entries).toHaveLength(0);
 
     const contestAfterLeave = await getContest({ client: commissioner.client, path: { contestId } });
-    expect(contestAfterLeave.data?.contest).toMatchObject({ myEntryIds: [], allEntryCount: 0 });
+    expect(contestAfterLeave.data.contest).toMatchObject({ myEntryIds: [], allEntryCount: 0 });
     const myEntriesAfterLeave = await listMyContestEntries({ client: commissioner.client, path: { id: league.id } });
-    expect(myEntriesAfterLeave.data?.entries).toEqual([]);
+    expect(myEntriesAfterLeave.data.entries).toEqual([]);
 
     const listedAfterLeave = await listContests({
       client: commissioner.client,
       path: { id: league.id },
     });
-    expect(listedAfterLeave.data?.contests.find((contest) => contest.id === contestId)?.entryCount).toBe(0);
+    expect(listedAfterLeave.data.contests.find((contest) => contest.id === contestId)?.entryCount).toBe(0);
 
     const reenterResponse = await enterContest({
       client: commissioner.client,
@@ -695,9 +702,8 @@ describe('SDK Functional: Contests and Entries', () => {
     });
 
     expect(reenterResponse.data).toBeDefined();
-    expect(reenterResponse.data?.contestId).toBe(contestId);
-    expect(reenterResponse.data?.entry.slots).toEqual([]);
-    expect(reenterResponse.data?.entry.entryNumber).toBe(1);
+    expect(reenterResponse.data.contestId).toBe(contestId);
+    expect(reenterResponse.data.entry.slots).toEqual([]);
   });
 
   it('re-enters a multi-entry contest after leaving it, numbering the new entry past the one the team still holds', async () => {
@@ -714,14 +720,14 @@ describe('SDK Functional: Contests and Entries', () => {
     const second = expectDefined((await enterContest({ client: commissioner.client, path: { contestId } })).data).entry;
     // Withdrawing entry 1 by name keeps entry 2 (#2673).
     await withdrawContestEntry({ client: commissioner.client, path: { contestId, entryId: first.id } });
-    expect((await listContestEntries({ client: commissioner.client, path: { contestId } })).data?.entries.map((entry) => entry.id)).toEqual([second.id]);
+    expect((await listContestEntries({ client: commissioner.client, path: { contestId } })).data.entries.map((entry) => entry.id)).toEqual([second.id]);
 
-    const reenterResponse = await enterContest({ client: commissioner.client, path: { contestId } });
+    const reenterResponse = await enterContest({ throwOnError: false, client: commissioner.client, path: { contestId } });
 
     expect(reenterResponse.response?.status).toBe(201);
-    expect(reenterResponse.data?.entry.entryNumber).toBe(3);
     const entries = await listContestEntries({ client: commissioner.client, path: { contestId } });
-    expect(entries.data?.entries.map((entry) => entry.entryNumber).sort()).toEqual([2, 3]);
+    // A default entry name is the team's name and the entry's number.
+    expect(entries.data.entries.map((entry) => entry.name.slice(entry.squadName.length + 1)).sort()).toEqual(['2', '3']);
   });
 
   it('renames a team-owned contest entry and rejects duplicate names through the generated SDK', async () => {
@@ -754,12 +760,12 @@ describe('SDK Functional: Contests and Entries', () => {
       },
     });
 
-    expect(enterResponse.data?.entry.id).toBeTruthy();
+    expect(enterResponse.data.entry.id).toBeTruthy();
 
     const secondEntry = await prisma.contestEntry.create({
       data: {
         contestId,
-        squadId: enterResponse.data?.entry.squadId as string,
+        squadId: enterResponse.data.entry.squadId,
         entryNumber: 2,
         name: 'Rename Functional League Entry 2',
       },
@@ -769,7 +775,7 @@ describe('SDK Functional: Contests and Entries', () => {
       client: commissioner.client,
       path: {
         contestId,
-        entryId: enterResponse.data?.entry.id as string,
+        entryId: enterResponse.data.entry.id,
       },
       body: {
         name: 'Sunday Charge',
@@ -777,8 +783,8 @@ describe('SDK Functional: Contests and Entries', () => {
     });
 
     expect(renameResponse.data).toBeDefined();
-    expect(renameResponse.data?.entry.id).toBe(enterResponse.data?.entry.id);
-    expect(renameResponse.data?.entry.name).toBe('Sunday Charge');
+    expect(renameResponse.data.entry.id).toBe(enterResponse.data.entry.id);
+    expect(renameResponse.data.entry.name).toBe('Sunday Charge');
 
     const entriesResponse = await listContestEntries({
       client: commissioner.client,
@@ -787,10 +793,11 @@ describe('SDK Functional: Contests and Entries', () => {
       },
     });
 
-    expect(entriesResponse.data?.entries.find((entry) => entry.id === enterResponse.data?.entry.id)?.name)
+    expect(entriesResponse.data.entries.find((entry) => entry.id === enterResponse.data.entry.id)?.name)
       .toBe('Sunday Charge');
 
     const duplicateRenameResponse = await updateContestEntry({
+      throwOnError: false,
       client: commissioner.client,
       path: {
         contestId,
@@ -845,8 +852,8 @@ describe('SDK Functional: Contests and Entries', () => {
       },
     });
 
-    expect(entryResponse.data?.entry.id).toBeTruthy();
-    expect(entryResponse.data?.entry.tiebreakerValue ?? null).toBeNull();
+    expect(entryResponse.data.entry.id).toBeTruthy();
+    expect(entryResponse.data.entry.tiebreakerValue ?? null).toBeNull();
     // The tiebreaker is kept on the entry's row for the contest's event (#2016), so it covers one.
     const sportEvent = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Tiebreaker Event', status: 'SCHEDULED', slots: [{ startsAt: new Date('2099-04-10T12:00:00.000Z') }] });
     createdSportEventIds.push(sportEvent.id);
@@ -856,25 +863,25 @@ describe('SDK Functional: Contests and Entries', () => {
       client: commissioner.client,
       path: {
         contestId,
-        entryId: entryResponse.data?.entry.id as string,
+        entryId: entryResponse.data.entry.id,
       },
       body: {
         tiebreakerValue: -12,
       },
     });
 
-    expect(updateResponse.data?.entry.id).toBe(entryResponse.data?.entry.id);
-    expect(updateResponse.data?.entry.tiebreakerValue).toBe(-12);
+    expect(updateResponse.data.entry.id).toBe(entryResponse.data.entry.id);
+    expect(updateResponse.data.entry.tiebreakerValue).toBe(-12);
 
     const refreshedEntryResponse = await getContestEntry({
       client: commissioner.client,
       path: {
         contestId,
-        entryId: entryResponse.data?.entry.id as string,
+        entryId: entryResponse.data.entry.id,
       },
     });
 
-    expect(refreshedEntryResponse.data?.entry.tiebreakerValue).toBe(-12);
+    expect(refreshedEntryResponse.data.entry.tiebreakerValue).toBe(-12);
   });
 
   // pool-master-eux.5: contest-entry detail keeps picks as pointers after legacy score fields are removed.
@@ -937,12 +944,12 @@ describe('SDK Functional: Contests and Entries', () => {
       },
     });
 
-    const entryId = entryResponse.data?.entry.id;
+    const entryId = entryResponse.data.entry.id;
     expect(entryId).toBeTruthy();
 
     await prisma.contestEntryPick.create({
       data: {
-        entryId: entryId as string,
+        entryId: entryId,
         sportEventParticipantId: sportEventParticipant.id,
         isAutoPicked: false,
       },
@@ -952,16 +959,15 @@ describe('SDK Functional: Contests and Entries', () => {
       client: commissioner.client,
       path: {
         contestId,
-        entryId: entryId as string,
+        entryId: entryId,
       },
     });
 
-    expect(detailResponse.data?.entry.id).toBe(entryId);
-    expect(detailResponse.data?.entry.participants).toEqual([
+    expect(detailResponse.data.entry.id).toBe(entryId);
+    expect(detailResponse.data.entry.participants).toEqual([
       expect.objectContaining({
         participantId: participant.id,
         participantName: participant.name,
-        participantStatus: 'ACTIVE',
       }),
     ]);
   });
@@ -983,6 +989,7 @@ describe('SDK Functional: Contests and Entries', () => {
     expect(contestId).toBeTruthy();
 
     const enterResponse = await enterContest({
+      throwOnError: false,
       client: outsider.client,
       path: {
         contestId,
@@ -1020,10 +1027,10 @@ describe('SDK Functional: Contests and Entries', () => {
     const acceptResponse = await acceptInvitation({
       client: member.client,
       body: {
-        inviteCode: inviteLinkResponse.data?.invitation.inviteCode as string,
+        inviteCode: inviteLinkResponse.data.invitation.inviteCode,
       },
     });
-    expect(acceptResponse.data?.membership.userId).toBe(member.userId);
+    expect(acceptResponse.data.membership.userId).toBe(member.userId);
 
     const { contestId: lockedContestId } = await seedContestFixture(league.id, {
       name: 'Locked Contest',
@@ -1087,6 +1094,7 @@ describe('SDK Functional: Contests and Entries', () => {
 
 
     const lockedEntryResponse = await enterContest({
+      throwOnError: false,
       client: member.client,
       path: {
         contestId: lockedContestId,
@@ -1105,13 +1113,13 @@ describe('SDK Functional: Contests and Entries', () => {
       },
     });
 
-    expect(entryResponse.data?.entry.id).toBeTruthy();
+    expect(entryResponse.data.entry.id).toBeTruthy();
 
     const selectionResponse = await selectContestPick({
       client: commissioner.client,
       path: {
         contestId: selectableContestId,
-        entryId: entryResponse.data?.entry.id as string,
+        entryId: entryResponse.data.entry.id,
         sportEventParticipantId: sportEventParticipant.id,
       },
     });
@@ -1119,20 +1127,21 @@ describe('SDK Functional: Contests and Entries', () => {
     expect(selectionResponse.data).toBeDefined();
     // The team's entry takes changes until the entry cutoff, and its commissioner manages the contest (#2873).
     const contestWithEntry = await getContest({ client: commissioner.client, path: { contestId: selectableContestId } });
-    expect(contestWithEntry.data?.contest).toMatchObject({ canEditPicks: true, canManage: true });
+    expect(contestWithEntry.data.contest).toMatchObject({ canEditPicks: true, canManage: true });
 
     const leaveAfterSelectionResponse = await withdrawContestEntry({
+      throwOnError: false,
       client: commissioner.client,
       path: {
         contestId: selectableContestId,
-        entryId: entryResponse.data?.entry.id as string,
+        entryId: entryResponse.data.entry.id,
       },
     });
 
     // Withdrawing goes until the entry cutoff, picks made or not (#2673): the entry goes with its pick.
     expect(leaveAfterSelectionResponse.response?.status).toBe(200);
     const contestAfterLeave = await getContest({ client: commissioner.client, path: { contestId: selectableContestId } });
-    expect(contestAfterLeave.data?.contest).toMatchObject({ myEntryIds: [], canWithdraw: false, canEditPicks: false, canEnter: true });
+    expect(contestAfterLeave.data.contest).toMatchObject({ myEntryIds: [], canWithdraw: false, canEditPicks: false, canEnter: true });
   });
 
   // pool-master-dxd.13 — pre-event-start, non-owning squad members must not
@@ -1158,10 +1167,10 @@ describe('SDK Functional: Contests and Entries', () => {
     const acceptResponse = await acceptInvitation({
       client: member.client,
       body: {
-        inviteCode: inviteLinkResponse.data?.invitation.inviteCode as string,
+        inviteCode: inviteLinkResponse.data.invitation.inviteCode,
       },
     });
-    expect(acceptResponse.data?.membership.userId).toBe(member.userId);
+    expect(acceptResponse.data.membership.userId).toBe(member.userId);
 
     const { contestId } = await seedContestFixture(league.id, {
       name: 'Visibility Contest',
@@ -1210,12 +1219,12 @@ describe('SDK Functional: Contests and Entries', () => {
       client: member.client,
       path: { contestId },
     });
-    const memberEntryId = memberEntryResponse.data?.entry.id;
+    const memberEntryId = memberEntryResponse.data.entry.id;
     expect(memberEntryId).toBeTruthy();
 
     await prisma.contestEntryPick.create({
       data: {
-        entryId: memberEntryId as string,
+        entryId: memberEntryId,
         sportEventParticipantId: sportEventParticipant.id,
         isAutoPicked: false,
       },
@@ -1228,26 +1237,24 @@ describe('SDK Functional: Contests and Entries', () => {
       client: commissioner.client,
       path: {
         contestId,
-        entryId: memberEntryId as string,
+        entryId: memberEntryId,
       },
     });
-    expect(preEventNonOwnerResponse.data?.picksRevealed).toBe(false);
-    expect(preEventNonOwnerResponse.data?.entry.id).toBe(memberEntryId);
-    expect(preEventNonOwnerResponse.data?.entry.picksCount).toBe(1);
-    expect(preEventNonOwnerResponse.data?.entry.participants).toBeUndefined();
+    expect(preEventNonOwnerResponse.data.entry.id).toBe(memberEntryId);
+    expect(preEventNonOwnerResponse.data.entry.picksCount).toBe(1);
+    expect(preEventNonOwnerResponse.data.entry.participants).toBeUndefined();
 
     // 2) Member viewing their OWN entry while contest is OPEN must see picks.
     const preEventOwnerResponse = await getContestEntry({
       client: member.client,
       path: {
         contestId,
-        entryId: memberEntryId as string,
+        entryId: memberEntryId,
       },
     });
-    expect(preEventOwnerResponse.data?.picksRevealed).toBe(false);
-    expect(preEventOwnerResponse.data?.entry.picksCount).toBe(1);
-    expect(preEventOwnerResponse.data?.entry.participants?.length).toBe(1);
-    expect(preEventOwnerResponse.data?.entry.participants?.[0]?.participantId).toBe(participant.id);
+    expect(preEventOwnerResponse.data.entry.picksCount).toBe(1);
+    expect(preEventOwnerResponse.data.entry.participants?.length).toBe(1);
+    expect(preEventOwnerResponse.data.entry.participants?.[0]?.participantId).toBe(participant.id);
 
     // 3) Start the event and move the contest past OPEN, as going live does; non-owners now
     //    see picks (an event's picks are revealed when it starts, #713).
@@ -1266,18 +1273,16 @@ describe('SDK Functional: Contests and Entries', () => {
       client: commissioner.client,
       path: {
         contestId,
-        entryId: memberEntryId as string,
+        entryId: memberEntryId,
       },
     });
-    expect(postEventNonOwnerResponse.data?.picksRevealed).toBe(true);
-    expect(postEventNonOwnerResponse.data?.entry.picksCount).toBe(1);
-    expect(postEventNonOwnerResponse.data?.entry.participants?.length).toBe(1);
-    expect(postEventNonOwnerResponse.data?.entry.participants?.[0]?.participantId).toBe(participant.id);
+    expect(postEventNonOwnerResponse.data.entry.picksCount).toBe(1);
+    expect(postEventNonOwnerResponse.data.entry.participants?.length).toBe(1);
+    expect(postEventNonOwnerResponse.data.entry.participants?.[0]?.participantId).toBe(participant.id);
   });
 
   // pool-master-dxd.13 — listContestEntries must mirror the same redaction
-  // contract: pre-event-start the response carries picksRevealed=false,
-  // entries[].participants is omitted for non-owning entries, and the
+  // contract: pre-event-start entries[].participants is omitted for non-owning entries, and the
   // requester's own entries still bundle participants. Post-event-start
   // every entry includes participants[].
   it('listContestEntries redacts non-owner picks pre-event and reveals all picks once contest moves past OPEN', async () => {
@@ -1299,7 +1304,7 @@ describe('SDK Functional: Contests and Entries', () => {
     await acceptInvitation({
       client: member.client,
       body: {
-        inviteCode: inviteLinkResponse.data?.invitation.inviteCode as string,
+        inviteCode: inviteLinkResponse.data.invitation.inviteCode,
       },
     });
 
@@ -1352,8 +1357,8 @@ describe('SDK Functional: Contests and Entries', () => {
       client: member.client,
       path: { contestId },
     });
-    const commissionerEntryId = commissionerEntryResponse.data?.entry.id as string;
-    const memberEntryId = memberEntryResponse.data?.entry.id as string;
+    const commissionerEntryId = commissionerEntryResponse.data.entry.id;
+    const memberEntryId = memberEntryResponse.data.entry.id;
 
     await prisma.contestEntryPick.create({
       data: {
@@ -1379,15 +1384,13 @@ describe('SDK Functional: Contests and Entries', () => {
     expect(submitted.count).toBe(1);
 
     // Pre-event-start, member's perspective:
-    // - picksRevealed=false at the response level.
     // - the member's own entry has participants[].
     // - the commissioner's entry has picksCount but no participants[].
     const preEventListResponse = await listContestEntriesOp({
       client: member.client,
       path: { contestId },
     });
-    expect(preEventListResponse.data?.picksRevealed).toBe(false);
-    const preEntries = preEventListResponse.data?.entries ?? [];
+    const preEntries = preEventListResponse.data.entries;
     const preMemberEntry = preEntries.find((entry) => entry.id === memberEntryId);
     const preCommissionerEntry = preEntries.find((entry) => entry.id === commissionerEntryId);
     expect(preMemberEntry?.picksCount).toBe(1);
@@ -1412,8 +1415,7 @@ describe('SDK Functional: Contests and Entries', () => {
       client: member.client,
       path: { contestId },
     });
-    expect(postEventListResponse.data?.picksRevealed).toBe(true);
-    const postEntries = postEventListResponse.data?.entries ?? [];
+    const postEntries = postEventListResponse.data.entries;
     expect(postEntries.find((entry) => entry.id === memberEntryId)?.participants?.length).toBe(1);
     expect(postEntries.find((entry) => entry.id === commissionerEntryId)?.participants?.length).toBe(1);
   });

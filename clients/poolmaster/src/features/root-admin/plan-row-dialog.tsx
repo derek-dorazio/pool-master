@@ -45,7 +45,6 @@ export function PlanRowDialog<V extends FieldValues>({
     group,
     placeRefusal,
     resolver,
-    subject: 'Plans settings',
     toForm,
     toValue,
   });

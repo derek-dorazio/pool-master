@@ -120,7 +120,10 @@ describe('a bracket pick of a play-in-fed seat (10h.2f.2)', () => {
     // Every contest is made with its configuration (#2014): the seeded bracket contest type's.
     const templateId = await fixtureTemplateId(prisma, { sportLeagueId: fixture.event.sportLeagueId, contestType: ContestType.BRACKET });
     await prisma.contestConfiguration.create({ data: { contestId, templateId, scoringConfigurationId: await templateScoringConfigurationId(prisma, templateId), rulesConfigurationId: await templateRulesConfigurationId(prisma, templateId) } });
-    const contestSeasonSlotId = expectDefined((await prisma.contestSeasonSlot.findFirstOrThrow({ where: { contestId }, select: { id: true } }))).id;
+    // A bracket's entries pick on its one entry slot, the first covered slot in play order: the
+    // entry's own slot row names it. The contest covers three slots, so an unordered read of them
+    // could name a later one, depending on where earlier files' deleted rows left room.
+    const { contestSeasonSlotId } = await prisma.contestEntrySlot.findFirstOrThrow({ where: { contestEntryId: entryId }, select: { contestSeasonSlotId: true } });
 
     const refused = await getApp().inject({
       method: 'PUT', url: `/api/v1/selections/${contestId}/entries/${entryId}/slots/${contestSeasonSlotId}/game-picks`, headers: owner.headers,

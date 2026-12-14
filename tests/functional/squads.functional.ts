@@ -4,11 +4,14 @@ import {
   createLeagueSquad,
   createSquadOwnerInvitation,
   generateInviteLink,
+  getTeamOwnerInvitationPreview,
   loginUser,
   listLeagueSquads,
   registerWithTeamOwnerInvitation,
   leaveLeague,
 } from '@poolmaster/shared/generated/hey-api';
+import { TeamOwnerInvitationPreviewResponseSchema } from '@poolmaster/shared/dto';
+import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { randomUUID } from 'node:crypto';
 import { buildLeagueWithCommissioner, buildRegisteredUser } from './builders';
 import {
@@ -48,7 +51,7 @@ describe('SDK Functional: Squads', () => {
         client: commissionerClient,
         path: { id: league.id },
       });
-      const commissionerSquadId = squadsResponse.data?.squads[0]?.id as string;
+      const commissionerSquadId = squadsResponse.data.squads[0]?.id;
       expect(commissionerSquadId).toBeTruthy();
 
       const inviteEmail = `stranger-${randomUUID().slice(0, 8)}@functional.test`;
@@ -60,8 +63,11 @@ describe('SDK Functional: Squads', () => {
 
       // No account behind this address, so the invitation really is PENDING — unlike the
       // existing-user case, which `createSquadOwnerInvitation` accepts on the spot.
-      expect(inviteResponse.data?.invitation.status).toBe('PENDING');
-      const inviteCode = inviteResponse.data?.invitation.inviteCode as string;
+      expect(inviteResponse.data.invitation.status).toBe('PENDING');
+      const inviteCode = inviteResponse.data.invitation.inviteCode;
+
+      const preview = await getTeamOwnerInvitationPreview({ client: getSdkClient(), path: { inviteCode } });
+      expect(expectMatchesSchema(TeamOwnerInvitationPreviewResponseSchema, preview.data).invitation.status).toBe('PENDING');
 
       const password = 'Stranger-pass-1!';
       const registerResponse = await registerWithTeamOwnerInvitation({
@@ -75,9 +81,9 @@ describe('SDK Functional: Squads', () => {
         },
       });
 
-      expect(registerResponse.data?.user.email).toBe(inviteEmail);
-      expect(registerResponse.data?.tokens.accessToken).toBeTruthy();
-      const newUserId = registerResponse.data?.user.id as string;
+      expect(registerResponse.data.user.email).toBe(inviteEmail);
+      expect(registerResponse.data.tokens.accessToken).toBeTruthy();
+      const newUserId = registerResponse.data.user.id;
 
       // In the league, on the invited squad, in one request.
       const membership = await getFunctionalPrisma().leagueMembership.findFirstOrThrow({
@@ -99,7 +105,7 @@ describe('SDK Functional: Squads', () => {
         client: getSdkClient(),
         body: { identifier: inviteEmail, password },
       });
-      expect(loginResponse.data?.user.id).toBe(newUserId);
+      expect(loginResponse.data.user.id).toBe(newUserId);
 
       expect(commissioner.userId).not.toBe(newUserId);
     });
@@ -115,7 +121,7 @@ describe('SDK Functional: Squads', () => {
         client: commissionerClient,
         path: { id: league.id },
       });
-      const commissionerSquadId = squadsResponse.data?.squads[0]?.id as string;
+      const commissionerSquadId = squadsResponse.data.squads[0]?.id;
 
       const inviteResponse = await createSquadOwnerInvitation({
         client: commissionerClient,
@@ -125,12 +131,13 @@ describe('SDK Functional: Squads', () => {
 
       // The existing-user path provisions immediately, so there is nothing left to register
       // against. Asserted because it is the branch that makes this whole route's scope narrow.
-      expect(inviteResponse.data?.invitation.status).toBe('ACCEPTED');
+      expect(inviteResponse.data.invitation.status).toBe('ACCEPTED');
 
       const registerResponse = await registerWithTeamOwnerInvitation({
+        throwOnError: false,
         client: getSdkClient(),
         body: {
-          inviteCode: inviteResponse.data?.invitation.inviteCode as string,
+          inviteCode: inviteResponse.data.invitation.inviteCode,
           username: `dupe-${randomUUID().slice(0, 8)}`,
           password: 'Dupe-pass-1!',
           firstName: 'Dupe',
@@ -165,7 +172,7 @@ describe('SDK Functional: Squads', () => {
       });
       await acceptInvitation({
         client: member.client,
-        body: { inviteCode: link.data?.invitation.inviteCode as string },
+        body: { inviteCode: link.data.invitation.inviteCode },
       });
       const memberSquad = await getFunctionalPrisma().squad.findFirstOrThrow({
         where: { leagueId: league.id, createdBy: member.userId },
@@ -177,10 +184,10 @@ describe('SDK Functional: Squads', () => {
         path: { id: league.id, squadId: memberSquad.id },
         body: { email: inviteEmail },
       });
-      expect(invite.data?.invitation.status).toBe('PENDING');
+      expect(invite.data.invitation.status).toBe('PENDING');
 
       // The team's only owner leaves the league, which inactivates the team.
-      const left = await leaveLeague({ client: member.client, path: { id: league.id } });
+      const left = await leaveLeague({ throwOnError: false, client: member.client, path: { id: league.id } });
       expect(left.response?.status).toBeLessThan(300);
       const inactive = await getFunctionalPrisma().squad.findUniqueOrThrow({ where: { id: memberSquad.id } });
       expect(inactive.isActive).toBe(false);
@@ -188,8 +195,8 @@ describe('SDK Functional: Squads', () => {
       return {
         league,
         commissioner,
-        inviteId: invite.data?.invitation.id as string,
-        inviteCode: invite.data?.invitation.inviteCode as string,
+        inviteId: invite.data.invitation.id,
+        inviteCode: invite.data.invitation.inviteCode,
         inviteEmail,
         squadId: memberSquad.id,
       };
@@ -211,6 +218,7 @@ describe('SDK Functional: Squads', () => {
       });
 
       const reinvite = await createSquadOwnerInvitation({
+        throwOnError: false,
         client: commissioner.client,
         path: { id: league.id, squadId: otherSquad.id },
         body: { email: inviteEmail },
@@ -226,6 +234,7 @@ describe('SDK Functional: Squads', () => {
       const invitee = await buildRegisteredUser({ email: inviteEmail, displayName: 'Late Invitee' });
 
       const accepted = await acceptTeamOwnerInvitation({
+        throwOnError: false,
         client: invitee.client,
         body: { inviteCode },
       });
@@ -243,6 +252,7 @@ describe('SDK Functional: Squads', () => {
       const { inviteCode, inviteEmail, squadId } = await buildTeamLeftOwnerless();
 
       const registered = await registerWithTeamOwnerInvitation({
+        throwOnError: false,
         client: getSdkClient(),
         body: {
           inviteCode,
@@ -285,13 +295,13 @@ describe('SDK Functional: Squads', () => {
     const acceptResponse = await acceptInvitation({
       client: invitee.client,
       body: {
-        inviteCode: inviteResponse.data?.invitation.inviteCode as string,
+        inviteCode: inviteResponse.data.invitation.inviteCode,
       },
     });
 
     expect(acceptResponse.data).toBeDefined();
-    expect(acceptResponse.data?.membership.leagueId).toBe(league.id);
-    expect(acceptResponse.data?.membership.userId).toBe(invitee.userId);
+    expect(acceptResponse.data.membership.leagueId).toBe(league.id);
+    expect(acceptResponse.data.membership.userId).toBe(invitee.userId);
 
     const commissionerSquads = await listLeagueSquads({
       client: commissioner.client,
@@ -300,8 +310,8 @@ describe('SDK Functional: Squads', () => {
       },
     });
 
-    const commissionerTeam = commissionerSquads.data?.squads.find(
-      (squad) => squad.createdBy === commissioner.userId,
+    const commissionerTeam = commissionerSquads.data.squads.find(
+      (squad) => squad.members.some((member) => member.userId === commissioner.userId),
     );
 
     expect(commissionerTeam).toBeDefined();
@@ -330,6 +340,7 @@ describe('SDK Functional: Squads', () => {
     expect(inviteeTeam?.memberships).toHaveLength(1);
 
     const duplicateCreateResponse = await createLeagueSquad({
+      throwOnError: false,
       client: commissioner.client,
       path: {
         id: league.id,
@@ -361,9 +372,10 @@ describe('SDK Functional: Squads', () => {
       },
     });
 
-    expect(listResponse.data?.squads).toHaveLength(1);
+    expect(listResponse.data.squads).toHaveLength(1);
 
     const outsiderResponse = await createLeagueSquad({
+      throwOnError: false,
       client: outsider.client,
       path: {
         id: league.id,
@@ -401,10 +413,6 @@ describe('SDK Functional: Squads', () => {
       },
     });
 
-    if (!relogin.data) {
-      throw new Error('Expected relogin after root-admin promotion to succeed.');
-    }
-
     const rootClient = createAuthenticatedClient(relogin.data.tokens.accessToken);
     const response = await listLeagueSquads({
       client: rootClient,
@@ -413,6 +421,6 @@ describe('SDK Functional: Squads', () => {
       },
     });
 
-    expect(response.data?.squads).toHaveLength(1);
+    expect(response.data.squads).toHaveLength(1);
   });
 });

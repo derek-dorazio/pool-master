@@ -20,7 +20,7 @@ import {
   ContestConfigTemplateService,
 } from '../../../packages/core-api/src/modules/contest-config-templates/service';
 import { createEventPageHandlers } from '../../../packages/core-api/src/modules/event-pages/handler';
-import { EventPageNotFoundError, EventPageService, type EventPageView } from '../../../packages/core-api/src/modules/event-pages/service';
+import { EventPageNotFoundError, EventPageService, type EventPageReadView, type EventPageView } from '../../../packages/core-api/src/modules/event-pages/service';
 import { createLeagueEventEmailSettingsHandlers } from '../../../packages/core-api/src/modules/leagues/event-email-settings-handler';
 import { LeagueEventEmailSettingsService } from '../../../packages/core-api/src/modules/leagues/event-email-settings-service';
 import { LeagueNotFoundError, LeagueOperationError } from '../../../packages/core-api/src/modules/leagues/service';
@@ -48,6 +48,8 @@ describe('championship handlers', () => {
     now: () => new Date(),
     years: { readCalendarInput: () => Promise.resolve({ contestYears: [], unfinishedContests: [], closedYears: [2025], unfinishedSlots: [], currentSeasonYears: [2026] }) },
     settleSeasons: { readSettleSeasons: () => Promise.resolve(new Map()) },
+    cups: { findChampionshipYears: () => Promise.resolve([]) },
+    planEntitlements: platinumEntitlements(),
   });
 
   it('answers a league\'s championship calendar with its current year and each year open or closed', async () => {
@@ -230,7 +232,7 @@ describe('contest config template handlers', () => {
 describe('event page handler errors', () => {
   const handlersWith = (getPage: EventPageService['getPage']) => createEventPageHandlers(
     stubInstance(EventPageService, { getPage }),
-    { lists: new ReadCache<EventPageView[]>(60_000), pages: new ReadCache<EventPageView>(60_000) }, () => new Date(),
+    { lists: new ReadCache<EventPageView[]>(60_000), pages: new ReadCache<EventPageReadView>(60_000) }, () => new Date(),
   );
 
   it('answers an address with no page with 404 EVENT_PAGE_NOT_FOUND', async () => {
@@ -311,9 +313,9 @@ describe('selection handlers', () => {
     entries: [],
     picks: [],
     selectionGroups: [],
-    availableSportEventParticipantIds: [],
     myEntryId: null,
     selectedEntryId: null,
+    askedEntryHidden: false,
     selectedEntryName: null,
     tiebreakerValue: null,
     tiebreaker: null,
@@ -421,6 +423,6 @@ describe('selection handlers', () => {
     expect(predictions.getGamePicks).toHaveBeenCalledWith(actor);
     expect(predictions.saveGamePicks).toHaveBeenCalledWith({ ...actor, picks: [], tiebreakerValue: 41 });
     expect(predictions.submitGamePicks).toHaveBeenCalledWith({ ...entryEvent, actorUserId: undefined });
-    expect(submitted.body).toMatchObject({ submittedAt: null, games: [] });
+    expect(submitted.body).toMatchObject({ games: [] });
   });
 });

@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { listSportLeagues, type SportLeagueListResponse } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 
 /** Every sport league, and each sport's offered contest types: one read, shared by both hooks below. */
@@ -9,9 +8,6 @@ function sportLeagueListQuery<Selected>(select: (response: SportLeagueListRespon
     queryKey: QueryKeys.sportLeagues.list(),
     queryFn: async (): Promise<SportLeagueListResponse> => {
       const response = await listSportLeagues();
-      if (!response.data?.sportLeagues) {
-        throwApiError(response.error, 'Sport league list response is missing data.');
-      }
       return response.data;
     },
     select,

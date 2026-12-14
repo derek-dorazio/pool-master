@@ -1,6 +1,6 @@
 ---
 name: add-frontend-feature
-description: Building a feature in clients/poolmaster — generated SDK usage, query-key factories, mutation cache behavior, state ownership, forms, theme tokens, and selectors. Use for any React work in the PoolMaster web app.
+description: Building a feature in clients/poolmaster — generated SDK usage, generated query options, mutation cache behavior, state ownership, forms, theme tokens, and selectors. Use for any React work in the PoolMaster web app.
 user-invocable: true
 allowed-tools: [Read, Grep, Glob, Edit, Write, Bash]
 ---
@@ -37,7 +37,9 @@ several are scanner-enforced, so a miss fails CI rather than review.
   React Hook Form owns non-trivial form drafts. Redux is not introduced.
 - **SDK and types** — generated operations and types through `@/lib/api`. No handwritten
   fetch wrappers, no parallel DTOs, no shapes derived by reading backend source.
-- **Query keys and mutations** — keys come from the query-key factory. Every mutation
+- **Query keys and mutations** — a read spreads its operation's generated query options and a
+  write names stale reads with `readsOf`; a folder not yet moved keeps the query-key factory
+  (`rules/react-ui-rules.md` §4 *Generated Query Options*). Every mutation
   explicitly invalidates, updates cache, or navigates away. "The next render will refetch"
   is not one of those three.
 - **Component reuse** — repeated markup and helpers get extracted or routed to shared UI
@@ -70,9 +72,10 @@ several are scanner-enforced, so a miss fails CI rather than review.
   If a dependency-array lint rule tells you to depend on the whole query object, the rule
   is wrong here and the code is right. Suppress it inline with a comment naming that rule
   section; do not widen the deps.
-- **Error handling.** Throw through the shared `ApiError` / `throwApiError` helper in
-  `clients/poolmaster/src/lib/errors.ts`, and read messages back through
-  `extractErrorMessage`. Do not fork a local copy of that helper —
+- **Error handling.** SDK calls throw on refusal, already coded as `ApiError` by the client's
+  interceptor (`rules/react-ui-rules.md` §3 *Required Patterns*): read `response.data` with no
+  guard, and read messages back through `extractErrorMessage` from
+  `clients/poolmaster/src/lib/errors.ts`. Do not fork a local copy of that helper —
   the `poolmaster/no-duplicate-extract-error-message` lint rule exists because it has happened.
 
 ## UX defaults

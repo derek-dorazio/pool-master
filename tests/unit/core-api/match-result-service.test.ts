@@ -1,9 +1,9 @@
 import { testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
-import { BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, isAtPlace, matchCompletedAt, matchPlaceOf, type MatchPlace, MatchEnding, PeriodUnit, type SlotPeriods, MatchSide, MatchSideOutcome, SlotKind, MatchStatus, ParticipantStandingStatus, PeriodKind, Sport, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, isAtPlace, matchCompletedAt, matchPlaceOf, type MatchPlace, MatchEnding, PeriodUnit, type SlotPeriods, MatchSideOutcome, SlotKind, MatchStatus, ParticipantStandingStatus, PeriodKind, Sport, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { MatchResultService, type MatchResultServiceDeps, describeScoreProblem, gameStandings } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
-import { bracketInput, homeAwayOf, homeAwayPeriod, homeAwayResult, legacyMatch, placeTeam, type HomeAwayResultRequest } from '../../support/match-sides';
+import { bracketInput, homeAwayOf, homeAwayPeriod, homeAwayResult, legacyMatch, MatchSide, placeTeam, type HomeAwayResultRequest } from '../../support/match-sides';
 import { InMemorySportEvents, NO_BRACKET_SEATS, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { expectDefined } from '../../support/expect-defined';
 import { eventRebuildJob, eventLiveStandingsJob } from '../../support/recording-leaderboard-rebuilds';
@@ -1229,5 +1229,20 @@ describe('MatchResultService on matches missing a Game or a side (#2046)', () =>
     const match = legacyMatch({ id: 'm', homeSportEventParticipantId: 'home-team', status: MatchStatus.SCHEDULED });
 
     expect(gameStandings([match], AS_OF).map((row) => [row.sportEventParticipantId, row.status])).toEqual([['home-team', ParticipantStandingStatus.ACTIVE]]);
+  });
+
+  it('keeps a team ACTIVE in a week until every game it plays is played or cancelled, with one standing row for it (#3265)', () => {
+    const played = legacyMatch({ id: 'm1', matchNumber: 1, homeSportEventParticipantId: 'busy', awaySportEventParticipantId: 'rested', status: MatchStatus.COMPLETED });
+    const cancelled = legacyMatch({ id: 'm2', matchNumber: 2, homeSportEventParticipantId: 'other', awaySportEventParticipantId: 'busy', status: MatchStatus.CANCELLED });
+    const toPlay = legacyMatch({ id: 'm3', matchNumber: 3, homeSportEventParticipantId: 'busy', awaySportEventParticipantId: 'other', status: MatchStatus.SCHEDULED });
+    const statuses = (matches: ReturnType<typeof legacyMatch>[]) => gameStandings(matches, AS_OF).map((row) => [row.sportEventParticipantId, row.status]).sort(([left], [right]) => left.localeCompare(right));
+
+    // One row per team: a row per game would leave the busy team's standing to whichever is written last.
+    expect(statuses([toPlay, played, cancelled])).toEqual([
+      ['busy', ParticipantStandingStatus.ACTIVE], ['other', ParticipantStandingStatus.ACTIVE], ['rested', ParticipantStandingStatus.COMPLETE],
+    ]);
+    expect(statuses([played, cancelled])).toEqual([
+      ['busy', ParticipantStandingStatus.COMPLETE], ['other', ParticipantStandingStatus.COMPLETE], ['rested', ParticipantStandingStatus.COMPLETE],
+    ]);
   });
 });

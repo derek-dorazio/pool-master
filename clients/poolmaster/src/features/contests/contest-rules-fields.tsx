@@ -303,10 +303,11 @@ const RULES_INPUTS: Record<EditableContestType, (props: RulesInputsProps) => Rea
   [ContestType.BRACKET]: () => <BracketRulesInputs />,
   [ContestType.SURVIVOR]: ({ bounds, onChange, values }: RulesInputsProps) => {
     const choices = survivorLivesChoices(bounds.limits);
-    const lives = values.survivorLives ?? bounds.limits?.livesDefault ?? null;
+    // The setup's lives, which the form starts from: none until a setup fills it.
+    const lives = values.survivorLives;
     return (
     <div className="space-y-4">
-      {lives !== null && <Text as="p" data-testid="contest-survivor-rules" variant="meta">{describeSurvivorRules(values.survivorReuseTeams, lives)}</Text>}
+      {lives !== null && <Text as="p" data-testid="contest-survivor-rules" variant="meta">{describeSurvivorRules({ lives, reuseTeamsOnceAllUsed: values.survivorReuseTeams })}</Text>}
       {lives !== null && (
       <FormField label={displayString('page.contests.rulesLives')}>
         <SegmentedControl

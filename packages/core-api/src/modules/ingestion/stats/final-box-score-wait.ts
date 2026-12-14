@@ -19,7 +19,7 @@
 import type { FinalBoxScoreAwaitedGame, GamePlayerStatRepository } from '@poolmaster/shared/db';
 import type { Clock } from '../../../core/clock';
 import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue } from '../../background-jobs/background-job-queue';
+import type { JobRequests } from '../../background-jobs/background-job-queue';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import { syncEventBoxScoresJob } from './event-box-score-sync-job';
 
@@ -33,15 +33,19 @@ const FINAL_BOX_SCORE_OVERDUE_CHECK_EVERY_MS = 30 * MINUTE_MS;
 
 export interface FinalBoxScoreWaitDeps {
   stats: Pick<GamePlayerStatRepository, 'findFinalBoxScoreAwaitedGames'>;
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  jobs: JobRequests;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfSeasonSlots'>;
   now: Clock;
 }
 
-/** What a contest still waits on: how many Games, and when to look again. */
-interface FinalBoxScoreWaiting {
+/**
+ * What a job still waits on: how many Games, when to look again, and the box score reads it asks
+ * for. The job answers the reads with its wait (`QueuesJobs`), and the runner queues them.
+ */
+export interface FinalBoxScoreWaiting {
   games: number;
   recheckAt: Date;
+  readJobs: readonly BackgroundJobRequest[];
 }
 
 /** Whether a Game's wait has run out: past its provider league's wait after its final, or no provider reads it at all. */
@@ -55,7 +59,7 @@ export class FinalBoxScoreWait {
   /**
    * Whether work on these Season slots still waits on a final box score: null when
    * none of their final Games does (their findings of the kind resolve), else what it waits on,
-   * having asked for the reads and told a root admin of the Games past their wait.
+   * with the reads to ask for, having told a root admin of the Games past their wait.
    */
   async waitingOn(seasonSlotIds: readonly string[]): Promise<FinalBoxScoreWaiting | null> {
     const games = await this.deps.stats.findFinalBoxScoreAwaitedGames(seasonSlotIds);
@@ -64,12 +68,10 @@ export class FinalBoxScoreWait {
       return null;
     }
     const now = this.deps.now();
-    // poolmaster-allow-direct-job: a waiting settlement asks for the box score read it waits on; no change was written
-    await this.deps.jobs.enqueueAll(this.readJobs(games));
     const overdue = games.filter((game) => isOverdue(game, now));
     await this.deps.findings.raise(overdue.map(missingFinding));
     const every = overdue.length > 0 ? FINAL_BOX_SCORE_OVERDUE_CHECK_EVERY_MS : FINAL_BOX_SCORE_CHECK_EVERY_MS;
-    return { games: games.length, recheckAt: new Date(now.getTime() + every) };
+    return { games: games.length, recheckAt: new Date(now.getTime() + every), readJobs: this.readJobs(games) };
   }
 
   /** One read per event of its waiting Games, at the league's provider; a Game no provider reads asks for none. */

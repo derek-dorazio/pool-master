@@ -73,7 +73,7 @@ import {
   listEvents,
   listParticipants,
   listSportLeagueConferences,
-  listSportLeagueParticipants,
+  listSportLeagueTestParticipants,
   listPlatformPricingProfiles,
   listProviders,
   listSportLeagues,
@@ -89,7 +89,6 @@ import {
   removeEventParticipant,
   setEventRoundMatchups,
   setEventSlotStatus,
-  setSeasonSeedGroupNames,
   setSeasonSlotBracketSeats,
   setSeasonSlotPlayInLinks,
   setSeasonTeams,
@@ -215,7 +214,7 @@ async function playersOnSite(client: Client, leagueName: string, players: Readon
   const byName = new Map(participants.map((p) => [p.name.toLowerCase(), p.id]));
   // The league's test participants (#2096), which take no feed id: a re-run finds them by name above.
   const testIds = new Set((await must(
-    listSportLeagueParticipants({ client, path: { sportLeagueId }, query: { testData: true } }),
+    listSportLeagueTestParticipants({ client, path: { sportLeagueId } }),
     `List ${leagueName} test players`,
   )).participants.map((p) => p.id));
   const codes = new Set(players.flatMap((player) => Object.keys(player.feedIds ?? {}) as ProviderCode[]));
@@ -808,7 +807,7 @@ class Loader {
     const plan = this.fieldChanges(league, event, participantIds, storedField, seatSlots.length > 0);
     const picked: StoredFieldRow[] = [];
     for (const row of plan.removed) {
-      const result = await removeEventParticipant({ client, path: { eventId, sportEventParticipantId: row.id } });
+      const result = await removeEventParticipant({ throwOnError: false, client, path: { eventId, sportEventParticipantId: row.id } });
       if (result.error?.error.code === 'EVENT_PARTICIPANT_HAS_PICKS') {
         picked.push(row);
       } else if (result.error !== undefined || !result.response?.ok) {
@@ -849,7 +848,7 @@ class Loader {
       const group = found(groups.find((each) => each.code === code), `${event.name}: seed group ${code}`);
       return group.seasonName === name ? [] : [{ seedGroupId: group.id, name }];
     });
-    if (writes.length > 0) await must(setSeasonSeedGroupNames({ client, path: { seasonSlotId: slot.id }, body: { names: writes } }), `Name the seed groups of ${event.name}`);
+    if (writes.length > 0) await must(setSeasonSlotBracketSeats({ client, path: { seasonSlotId: slot.id }, body: { seedGroupNames: writes } }), `Name the seed groups of ${event.name}`);
   }
 
   /** The event's Season slots that have bracket seats (10h.2c.5), with their seats; none for an unseated event. */
@@ -1046,7 +1045,7 @@ class Loader {
     };
     // Tiers and prices follow the field's one order (#1807), on the event's tier-set slot (#2044).
     const { event: read } = await must(getEvent({ client, path }), `Read ${event.name}`);
-    // poolmaster-allow-list-lookup: the event's own sets, one of which is its tier-set slot
+    // The event's own sets, one of which is its tier-set slot.
     const tierSet = read.tierSets.find((set) => set.isTierSetSlot);
     if (tierSet === undefined) throw new Error(`${event.name} has no tier-set slot to tier and price.`);
     const slotPath = { eventId, seasonSlotId: tierSet.seasonSlotId };
@@ -1285,7 +1284,7 @@ export async function selectTestSeedEventsOnSite(
 async function setTestSlots(client: Client, stored: Pick<SportEventDto, 'id' | 'name'>, toStatus: typeof SportEventStatus.IN_PROGRESS | typeof SportEventStatus.COMPLETED) {
   const { event } = await must(getEvent({ client, path: { eventId: stored.id } }), `Read ${stored.name}`);
   for (const slot of testSlotsToSet(event.slots, toStatus)) {
-    const { error } = await setEventSlotStatus({ client, path: { eventId: event.id, seasonSlotId: slot.id }, body: { toStatus } });
+    const { error } = await setEventSlotStatus({ throwOnError: false, client, path: { eventId: event.id, seasonSlotId: slot.id }, body: { toStatus } });
     if (error !== undefined) return error;
   }
   return undefined;

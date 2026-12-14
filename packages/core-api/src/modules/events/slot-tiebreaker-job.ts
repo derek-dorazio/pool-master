@@ -7,7 +7,7 @@
 
 import { z } from 'zod';
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 
@@ -16,7 +16,7 @@ export const RefreshSlotTiebreakersJobPayloadSchema = z.object({
 });
 
 /** The job running the rule for the event's slots, due at once. */
-function refreshSlotTiebreakersJob(jobs: Pick<BackgroundJobQueue, 'request'>, sportEventId: string): BackgroundJobRequest {
+function refreshSlotTiebreakersJob(jobs: JobRequests, sportEventId: string): BackgroundJobRequest {
   return jobs.request(BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, { sportEventId }, {
     dedupeKey: `${BackgroundJobType.REFRESH_SLOT_TIEBREAKERS}:${sportEventId}`,
   });

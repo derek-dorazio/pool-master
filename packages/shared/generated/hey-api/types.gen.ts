@@ -246,7 +246,7 @@ export type UserResponse = {
 };
 
 /**
- * Profile update payload. Sent by the user themselves or by a root admin (access rule A6).
+ * Profile update payload: every field of one save, written together or not at all (#3132). Sent by the user themselves or by a root admin (access rule A6).
  */
 export type UserProfileUpdateRequest = {
     /**
@@ -261,16 +261,14 @@ export type UserProfileUpdateRequest = {
      * Updated last name.
      */
     lastName: string;
-};
-
-/**
- * Username update payload.
- */
-export type UserUsernameUpdateRequest = {
     /**
-     * Updated unique login username.
+     * Updated login username, unique across usernames AND emails because login accepts either (409 ACCOUNT_USERNAME_TAKEN). Left out, it is unchanged.
      */
-    username: string;
+    username?: string;
+    /**
+     * Whether the user holds the platform root-admin role after the save. Root admin only (403 otherwise); the platform keeps at least one root admin (409 ACCOUNT_LAST_ROOT_ADMIN), and a demotion revokes the user's sessions. Left out, it is unchanged.
+     */
+    isRootAdmin?: boolean;
 };
 
 /**
@@ -334,16 +332,6 @@ export type UserDeleteRequest = {
 };
 
 /**
- * Root-admin role-change payload.
- */
-export type SetUserRootAdminRequest = {
-    /**
-     * Whether the target user should hold the platform-level root-admin role after the change.
-     */
-    isRootAdmin: boolean;
-};
-
-/**
  * Root-admin status-change payload.
  */
 export type SetUserStatusRequest = {
@@ -374,10 +362,6 @@ export type AuthTokensDto = {
      * Anti-CSRF token that must be echoed on state-changing browser requests.
      */
     csrfToken: string;
-    /**
-     * Access-token lifetime in seconds from the time it was issued.
-     */
-    expiresIn: number;
 };
 
 /**
@@ -419,7 +403,7 @@ export type RegisterRequest = {
  */
 export type LoginRequest = {
     /**
-     * Username or email used to sign in to an existing account.
+     * Username or email used to sign in to an existing account: as long as the longest email or username an account can have.
      */
     identifier: string;
     /**
@@ -433,7 +417,7 @@ export type LoginRequest = {
  */
 export type PasswordResetRequest = {
     /**
-     * Email or username of the account to reset, matched the same way as sign in.
+     * Email or username of the account to reset, matched the same way as sign in, with the same length limit.
      */
     identifier: string;
 };
@@ -561,10 +545,6 @@ export type AuthResponse = {
          * Anti-CSRF token that must be echoed on state-changing browser requests.
          */
         csrfToken: string;
-        /**
-         * Access-token lifetime in seconds from the time it was issued.
-         */
-        expiresIn: number;
     };
 };
 
@@ -584,10 +564,6 @@ export type TokenRefreshResponse = {
      * Anti-CSRF token that must be echoed on state-changing browser requests.
      */
     csrfToken: string;
-    /**
-     * Access-token lifetime in seconds from the time it was issued.
-     */
-    expiresIn: number;
 };
 
 /**
@@ -1932,6 +1908,20 @@ export type UpdateLeaguePlanRequest = {
 };
 
 /**
+ * A root admin's save of one league on Customers › Leagues (#3132): its plan and its gifted plan's end, written together or not at all.
+ */
+export type UpdateCustomerLeaguePlanRequest = {
+    /**
+     * The plan to move the league to, any plan a root admin may pick. Left out, the plan is unchanged.
+     */
+    plan?: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
+    /**
+     * How many months from now the league's gifted plan runs to, as extendLeaguePlanRenewal. Left out, the renewal date is unchanged.
+     */
+    extendRenewalMonths?: number;
+};
+
+/**
  * How far to extend a gifted plan: its renewal date moves to this many months from now, and never earlier than it is.
  */
 export type ExtendPlanRenewalRequest = {
@@ -2003,7 +1993,96 @@ export type OpenContestUsageDto = {
 };
 
 /**
- * What a league uses of its plan's caps now (#972), for the commissioner Plan page.
+ * The most the league uses of each cap now, for the comparison's "you use" line.
+ */
+export type PlanCapUsageDto = {
+    /**
+     * Entries in the league's fullest open contest, drafts included; 0 when none is open.
+     */
+    ENTRIES_PER_CONTEST: number;
+    /**
+     * Different sports leagues of the league's busiest open championship year; 0 when it has none.
+     */
+    SPORTS_LEAGUES_PER_YEAR: number;
+};
+
+/**
+ * The open championship year over a plan's sports leagues a year.
+ */
+export type PlanSportLeaguesOverDto = {
+    /**
+     * The open championship year using the most sports leagues.
+     */
+    championshipYear: number;
+    /**
+     * Its different sports leagues.
+     */
+    sportLeagueIds: Array<string>;
+    /**
+     * The plan's sports leagues a year, which that year is over.
+     */
+    limit: number;
+};
+
+/**
+ * What moving the league to one plan would stop and hide (#3134), worked out by the API so the page only shows it.
+ */
+export type PlanChangeDto = {
+    /**
+     * The plan the league could move to.
+     */
+    plan: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
+    /**
+     * Whether this viewer may move the league to it now: a root admin any plan, a commissioner only a plan offered now (`commissionerSelectable`). The page offers the move on this alone.
+     */
+    selectable: boolean;
+    /**
+     * Whether the plan is above the one the league is on.
+     */
+    isUpgrade: boolean;
+    /**
+     * The plan's entries per contest when some open contest is over it, else null.
+     */
+    entriesLimit: number | null;
+    /**
+     * Open contests holding more entries than the plan takes, fullest first: on that plan they take no new entry. Empty for a higher plan.
+     */
+    contestsOverEntries: Array<{
+        contestId: string;
+        /**
+         * The contest's name.
+         */
+        name: string;
+        /**
+         * Its entries, drafts included: what the plan's `ENTRIES_PER_CONTEST` cap counts.
+         */
+        entryCount: number;
+    }>;
+    /**
+     * The open championship year using more sports leagues than the plan allows, or null: on that plan the year takes no contest in another sports league.
+     */
+    sportLeaguesOver: {
+        /**
+         * The open championship year using the most sports leagues.
+         */
+        championshipYear: number;
+        /**
+         * Its different sports leagues.
+         */
+        sportLeagueIds: Array<string>;
+        /**
+         * The plan's sports leagues a year, which that year is over.
+         */
+        limit: number;
+    } | null;
+    /**
+     * Features the league has now and the plan lacks, in `PlanFeature` order: hidden on that plan, never deleted. Empty for a higher plan.
+     */
+    hiddenFeatures: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
+};
+
+/**
+ * What a league uses of its plan's caps now (#972), and what moving to each other plan would do (#3134), for the commissioner Plan page.
  */
 export type LeaguePlanUsageResponse = {
     /**
@@ -2032,6 +2111,89 @@ export type LeaguePlanUsageResponse = {
          * Its entries, drafts included: what the plan's `ENTRIES_PER_CONTEST` cap counts.
          */
         entryCount: number;
+    }>;
+    /**
+     * The open contest with the most entries, or null when none is open.
+     */
+    fullestOpenContest: {
+        contestId: string;
+        /**
+         * The contest's name.
+         */
+        name: string;
+        /**
+         * Its entries, drafts included: what the plan's `ENTRIES_PER_CONTEST` cap counts.
+         */
+        entryCount: number;
+    } | null;
+    /**
+     * The most the league uses of each cap now, for the comparison's "you use" line.
+     */
+    capUsage: {
+        /**
+         * Entries in the league's fullest open contest, drafts included; 0 when none is open.
+         */
+        ENTRIES_PER_CONTEST: number;
+        /**
+         * Different sports leagues of the league's busiest open championship year; 0 when it has none.
+         */
+        SPORTS_LEAGUES_PER_YEAR: number;
+    };
+    /**
+     * What moving to each other plan would do, lowest plan first; the league's own plan is left out.
+     */
+    planChanges: Array<{
+        /**
+         * The plan the league could move to.
+         */
+        plan: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
+        /**
+         * Whether this viewer may move the league to it now: a root admin any plan, a commissioner only a plan offered now (`commissionerSelectable`). The page offers the move on this alone.
+         */
+        selectable: boolean;
+        /**
+         * Whether the plan is above the one the league is on.
+         */
+        isUpgrade: boolean;
+        /**
+         * The plan's entries per contest when some open contest is over it, else null.
+         */
+        entriesLimit: number | null;
+        /**
+         * Open contests holding more entries than the plan takes, fullest first: on that plan they take no new entry. Empty for a higher plan.
+         */
+        contestsOverEntries: Array<{
+            contestId: string;
+            /**
+             * The contest's name.
+             */
+            name: string;
+            /**
+             * Its entries, drafts included: what the plan's `ENTRIES_PER_CONTEST` cap counts.
+             */
+            entryCount: number;
+        }>;
+        /**
+         * The open championship year using more sports leagues than the plan allows, or null: on that plan the year takes no contest in another sports league.
+         */
+        sportLeaguesOver: {
+            /**
+             * The open championship year using the most sports leagues.
+             */
+            championshipYear: number;
+            /**
+             * Its different sports leagues.
+             */
+            sportLeagueIds: Array<string>;
+            /**
+             * The plan's sports leagues a year, which that year is over.
+             */
+            limit: number;
+        } | null;
+        /**
+         * Features the league has now and the plan lacks, in `PlanFeature` order: hidden on that plan, never deleted. Empty for a higher plan.
+         */
+        hiddenFeatures: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
     }>;
 };
 
@@ -2342,6 +2504,14 @@ export type SquadOwnerDto = {
      * The owner's role in the squad's league; null only if they hold no membership there.
      */
     leagueRole: 'COMMISSIONER' | 'MEMBER' | null;
+    /**
+     * Whether the owner's league seat may be made commissioner (#3134): an active member. Only a viewer who manages the league may do it.
+     */
+    canPromote: boolean;
+    /**
+     * Whether the owner's league seat may be made a member (#3134): an active commissioner. The write still refuses demoting the last active commissioner (LEAGUE_LAST_COMMISSIONER_REQUIRED).
+     */
+    canDemote: boolean;
 };
 
 /**
@@ -2350,7 +2520,6 @@ export type SquadOwnerDto = {
 export type SquadDto = {
     id: string;
     leagueId: string;
-    createdBy: string;
     /**
      * Squad display name.
      */
@@ -2416,6 +2585,14 @@ export type SquadDto = {
          * The owner's role in the squad's league; null only if they hold no membership there.
          */
         leagueRole: 'COMMISSIONER' | 'MEMBER' | null;
+        /**
+         * Whether the owner's league seat may be made commissioner (#3134): an active member. Only a viewer who manages the league may do it.
+         */
+        canPromote: boolean;
+        /**
+         * Whether the owner's league seat may be made a member (#3134): an active commissioner. The write still refuses demoting the last active commissioner (LEAGUE_LAST_COMMISSIONER_REQUIRED).
+         */
+        canDemote: boolean;
     }>;
 };
 
@@ -2429,7 +2606,6 @@ export type SquadResponse = {
     squad: {
         id: string;
         leagueId: string;
-        createdBy: string;
         /**
          * Squad display name.
          */
@@ -2495,6 +2671,14 @@ export type SquadResponse = {
              * The owner's role in the squad's league; null only if they hold no membership there.
              */
             leagueRole: 'COMMISSIONER' | 'MEMBER' | null;
+            /**
+             * Whether the owner's league seat may be made commissioner (#3134): an active member. Only a viewer who manages the league may do it.
+             */
+            canPromote: boolean;
+            /**
+             * Whether the owner's league seat may be made a member (#3134): an active commissioner. The write still refuses demoting the last active commissioner (LEAGUE_LAST_COMMISSIONER_REQUIRED).
+             */
+            canDemote: boolean;
         }>;
     };
 };
@@ -2506,7 +2690,6 @@ export type SquadListResponse = {
     squads: Array<{
         id: string;
         leagueId: string;
-        createdBy: string;
         /**
          * Squad display name.
          */
@@ -2572,6 +2755,14 @@ export type SquadListResponse = {
              * The owner's role in the squad's league; null only if they hold no membership there.
              */
             leagueRole: 'COMMISSIONER' | 'MEMBER' | null;
+            /**
+             * Whether the owner's league seat may be made commissioner (#3134): an active member. Only a viewer who manages the league may do it.
+             */
+            canPromote: boolean;
+            /**
+             * Whether the owner's league seat may be made a member (#3134): an active commissioner. The write still refuses demoting the last active commissioner (LEAGUE_LAST_COMMISSIONER_REQUIRED).
+             */
+            canDemote: boolean;
         }>;
     }>;
 };
@@ -3527,6 +3718,10 @@ export type ChampionshipCalendarResponse = {
             name: string;
         }>;
     }>;
+    /**
+     * The years Championships and a team's history offer in their year picker (#3135), newest first, for the league's plan: with PAST_YEARS every year in `years` and, with CUP_STANDINGS, every season the league has a cup in; without PAST_YEARS only the open years. The pages read this one list and merge nothing.
+     */
+    offeredYears: Array<number>;
 };
 
 /**
@@ -3691,13 +3886,21 @@ export type ChangeLeagueMemberRoleRequest = {
 };
 
 /**
- * Authenticated invitation-acceptance payload.
+ * Authenticated invitation-acceptance payload. The membership, the team and its chosen name and icon are written together or not at all.
  */
 export type AcceptInvitationRequest = {
     /**
      * Invite code from the invite URL or invitation email.
      */
     inviteCode: string;
+    /**
+     * Name for the joiner's team, unique in the league. Left out, the team keeps the name the league gives it on joining (after the member, made unique).
+     */
+    teamName?: string;
+    /**
+     * Built-in team icon for the joiner's team, from the curated PoolMaster team icon catalog. Left out, the team keeps its icon.
+     */
+    teamIconKey?: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
 };
 
 /**
@@ -3907,10 +4110,6 @@ export type LeagueInvitationDto = {
      */
     status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
     /**
-     * Maximum accepted joins allowed for the invitation.
-     */
-    maxUses: number;
-    /**
      * How many times the invitation has already been accepted.
      */
     currentUses: number;
@@ -3922,14 +4121,6 @@ export type LeagueInvitationDto = {
      * When the invite stops being valid, if it expires.
      */
     expiresAt?: string | null;
-    /**
-     * When the invitation was accepted, if applicable.
-     */
-    acceptedAt?: string | null;
-    /**
-     * User ID that accepted the invite, when known.
-     */
-    acceptedBy?: string | null;
     /**
      * Where the latest email of an email invite stands; null for a join link, which has no email, and for an email invite whose email is over 30 days old, once the outbox has deleted it.
      */
@@ -4326,6 +4517,9 @@ export type LeagueContextResponse = {
  * League-list response, with the viewer's memberships once as an array.
  */
 export type LeagueListResponse = {
+    /**
+     * The caller's leagues, newest first (by when each was created); a client keeps this order.
+     */
     leagues: Array<{
         /**
          * Internal league identifier used for authenticated management APIs.
@@ -4494,6 +4688,9 @@ export type LeagueListResponse = {
  * League-members response. Each member is the membership edge with the user embedded.
  */
 export type LeagueMembersResponse = {
+    /**
+     * The league's active members in the order they joined, first member first; a client keeps this order.
+     */
     members: Array<{
         /**
          * Membership record identifier.
@@ -4632,10 +4829,6 @@ export type SendLeagueInvitationsResponse = {
          */
         status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
         /**
-         * Maximum accepted joins allowed for the invitation.
-         */
-        maxUses: number;
-        /**
          * How many times the invitation has already been accepted.
          */
         currentUses: number;
@@ -4647,14 +4840,6 @@ export type SendLeagueInvitationsResponse = {
          * When the invite stops being valid, if it expires.
          */
         expiresAt?: string | null;
-        /**
-         * When the invitation was accepted, if applicable.
-         */
-        acceptedAt?: string | null;
-        /**
-         * User ID that accepted the invite, when known.
-         */
-        acceptedBy?: string | null;
         /**
          * Where the latest email of an email invite stands; null for a join link, which has no email, and for an email invite whose email is over 30 days old, once the outbox has deleted it.
          */
@@ -4804,10 +4989,6 @@ export type GenerateInviteLinkResponse = {
          */
         status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
         /**
-         * Maximum accepted joins allowed for the invitation.
-         */
-        maxUses: number;
-        /**
          * How many times the invitation has already been accepted.
          */
         currentUses: number;
@@ -4819,14 +5000,6 @@ export type GenerateInviteLinkResponse = {
          * When the invite stops being valid, if it expires.
          */
         expiresAt?: string | null;
-        /**
-         * When the invitation was accepted, if applicable.
-         */
-        acceptedAt?: string | null;
-        /**
-         * User ID that accepted the invite, when known.
-         */
-        acceptedBy?: string | null;
         /**
          * Where the latest email of an email invite stands; null for a join link, which has no email, and for an email invite whose email is over 30 days old, once the outbox has deleted it.
          */
@@ -4879,10 +5052,6 @@ export type ListLeagueInvitationsResponse = {
          */
         status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
         /**
-         * Maximum accepted joins allowed for the invitation.
-         */
-        maxUses: number;
-        /**
          * How many times the invitation has already been accepted.
          */
         currentUses: number;
@@ -4894,14 +5063,6 @@ export type ListLeagueInvitationsResponse = {
          * When the invite stops being valid, if it expires.
          */
         expiresAt?: string | null;
-        /**
-         * When the invitation was accepted, if applicable.
-         */
-        acceptedAt?: string | null;
-        /**
-         * User ID that accepted the invite, when known.
-         */
-        acceptedBy?: string | null;
         /**
          * Where the latest email of an email invite stands; null for a join link, which has no email, and for an email invite whose email is over 30 days old, once the outbox has deleted it.
          */
@@ -4919,6 +5080,10 @@ export type ListLeagueInvitationsResponse = {
          */
         updatedAt: string;
     }>;
+    /**
+     * The join link to share: the newest join link still usable (status PENDING), one of `invitations`; null when the league has none. Older join links keep working until cancelled and are listed with the rest.
+     */
+    joinLinkId: string | null;
 };
 
 /**
@@ -4954,10 +5119,6 @@ export type ResendLeagueInvitationResponse = {
          */
         status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
         /**
-         * Maximum accepted joins allowed for the invitation.
-         */
-        maxUses: number;
-        /**
          * How many times the invitation has already been accepted.
          */
         currentUses: number;
@@ -4969,14 +5130,6 @@ export type ResendLeagueInvitationResponse = {
          * When the invite stops being valid, if it expires.
          */
         expiresAt?: string | null;
-        /**
-         * When the invitation was accepted, if applicable.
-         */
-        acceptedAt?: string | null;
-        /**
-         * User ID that accepted the invite, when known.
-         */
-        acceptedBy?: string | null;
         /**
          * Where the latest email of an email invite stands; null for a join link, which has no email, and for an email invite whose email is over 30 days old, once the outbox has deleted it.
          */
@@ -5077,11 +5230,6 @@ export type TeamOwnerInvitationDto = {
      * Who sent it; null once that account is deleted.
      */
     invitedBy: string | null;
-    acceptedBy?: string | null;
-    /**
-     * ISO 8601 datetime string.
-     */
-    acceptedAt?: string | null;
     /**
      * ISO 8601 datetime string.
      */
@@ -5123,11 +5271,6 @@ export type TeamOwnerInvitationResponse = {
          * Who sent it; null once that account is deleted.
          */
         invitedBy: string | null;
-        acceptedBy?: string | null;
-        /**
-         * ISO 8601 datetime string.
-         */
-        acceptedAt?: string | null;
         /**
          * ISO 8601 datetime string.
          */
@@ -5167,11 +5310,6 @@ export type TeamOwnerInvitationListResponse = {
          * Who sent it; null once that account is deleted.
          */
         invitedBy: string | null;
-        acceptedBy?: string | null;
-        /**
-         * ISO 8601 datetime string.
-         */
-        acceptedAt?: string | null;
         /**
          * ISO 8601 datetime string.
          */
@@ -5326,32 +5464,6 @@ export type ContestScoringDto = {
  * The bounds of each scoring setting a commissioner may change (#2018), the same ones the API checks.
  */
 export type ContestScoringBoundsDto = {
-    /**
-     * The range of what an unplayed golf round scores against par.
-     */
-    unplayedRoundToPar: {
-        /**
-         * The lowest value taken.
-         */
-        min: number;
-        /**
-         * The highest value taken.
-         */
-        max: number;
-    };
-    /**
-     * The range of how many finishing places score.
-     */
-    finishPlaces: {
-        /**
-         * The lowest value taken.
-         */
-        min: number;
-        /**
-         * The highest value taken.
-         */
-        max: number;
-    };
     /**
      * The range of what one finishing place scores.
      */
@@ -7096,9 +7208,9 @@ export type ParticipantDto = {
      */
     status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
     /**
-     * Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings.
+     * Deprecated (#2040): always empty. Optional since #3137 and removed by #3212 once #3137 has deployed (a stored leaderboard carries it). A participant's feed ids are its provider mappings.
      */
-    externalIds: {
+    externalIds?: {
         [key: string]: string;
     };
     /**
@@ -7182,9 +7294,9 @@ export type ParticipantListResponse = {
          */
         status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
         /**
-         * Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings.
+         * Deprecated (#2040): always empty. Optional since #3137 and removed by #3212 once #3137 has deployed (a stored leaderboard carries it). A participant's feed ids are its provider mappings.
          */
-        externalIds: {
+        externalIds?: {
             [key: string]: string;
         };
         /**
@@ -7255,9 +7367,9 @@ export type ParticipantResponse = {
          */
         status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
         /**
-         * Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings.
+         * Deprecated (#2040): always empty. Optional since #3137 and removed by #3212 once #3137 has deployed (a stored leaderboard carries it). A participant's feed ids are its provider mappings.
          */
-        externalIds: {
+        externalIds?: {
             [key: string]: string;
         };
         /**
@@ -7617,21 +7729,11 @@ export type SportLeagueListQuery = {
 };
 
 /**
- * Which of a sport league's participants to list.
- */
-export type SportLeagueParticipantListQuery = {
-    /**
-     * True lists only the league's test participants, the ones a test event's field takes; false or omitted lists its roster, which holds no test participant.
-     */
-    testData?: boolean;
-};
-
-/**
  * Sport leagues matching the filters.
  */
 export type SportLeagueListResponse = {
     /**
-     * Matching sport leagues, by name.
+     * Matching sport leagues in the platform's sport league order: by their sport's display order, then each league's place among its sport's leagues (unplaced ones after), then by name. A client keeps this order.
      */
     sportLeagues: Array<{
         /**
@@ -12031,10 +12133,6 @@ export type SportEventDto = {
      */
     readinessStatus: 'NOT_RELEASED' | 'PENDING_FIELD' | 'CONTEST_ELIGIBLE' | 'EVENT_STARTED';
     /**
-     * Why the event is or is not contest-eligible right now: not released yet (DRAFT), no field loaded, or already started.
-     */
-    readinessReasons: Array<'EVENT_NOT_RELEASED' | 'FIELD_NOT_LOADED' | 'EVENT_STARTED'>;
-    /**
      * Whether a contest can be created on the event right now: it is released, its field is loaded, and it has not started.
      */
     contestEligible: boolean;
@@ -12518,17 +12616,13 @@ export type SportEventDto = {
 };
 
 /**
- * Which events to list: exactly one of a Season, a sport league, or a sport with statuses; 400 SPORT_EVENT_FILTER_REQUIRED otherwise.
+ * Which events to list: exactly one of a Season, a sport league, or a sport; 400 SPORT_EVENT_FILTER_REQUIRED otherwise.
  */
 export type SportEventListQuery = {
     /**
-     * A sport's events in the `status` statuses (both required together): what contest setup chooses from.
+     * A sport's events a contest can be made on now, soonest first: what contest setup chooses from. The API decides which events qualify (not finished or called off; for anyone but a root admin, also released and only of sport leagues switched on).
      */
     sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
-    /**
-     * With `sport` only: events in one of these lifecycle statuses; repeat the parameter for several. Contest setup asks for the statuses an event can still take a contest in.
-     */
-    status?: Array<'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
     /**
      * One sport league's events, every Season (root admin only).
      */
@@ -12537,6 +12631,20 @@ export type SportEventListQuery = {
      * One Season's events (SportLeagueSeasonDto).
      */
     sportLeagueSeasonId?: string;
+};
+
+/**
+ * Which Season's events to list, and the sync they can run now (the Run event sync page).
+ */
+export type SyncableEventListQuery = {
+    /**
+     * The Season whose events are listed (SportLeagueSeasonDto).
+     */
+    sportLeagueSeasonId: string;
+    /**
+     * The sync the events can run now.
+     */
+    kind: 'FIELD' | 'SCORES';
 };
 
 /**
@@ -12711,10 +12819,6 @@ export type SportEventListResponse = {
          * Contest-setup readiness right now.
          */
         readinessStatus: 'NOT_RELEASED' | 'PENDING_FIELD' | 'CONTEST_ELIGIBLE' | 'EVENT_STARTED';
-        /**
-         * Why the event is or is not contest-eligible right now: not released yet (DRAFT), no field loaded, or already started.
-         */
-        readinessReasons: Array<'EVENT_NOT_RELEASED' | 'FIELD_NOT_LOADED' | 'EVENT_STARTED'>;
         /**
          * Whether a contest can be created on the event right now: it is released, its field is loaded, and it has not started.
          */
@@ -13371,10 +13475,6 @@ export type SportEventResponse = {
          * Contest-setup readiness right now.
          */
         readinessStatus: 'NOT_RELEASED' | 'PENDING_FIELD' | 'CONTEST_ELIGIBLE' | 'EVENT_STARTED';
-        /**
-         * Why the event is or is not contest-eligible right now: not released yet (DRAFT), no field loaded, or already started.
-         */
-        readinessReasons: Array<'EVENT_NOT_RELEASED' | 'FIELD_NOT_LOADED' | 'EVENT_STARTED'>;
         /**
          * Whether a contest can be created on the event right now: it is released, its field is loaded, and it has not started.
          */
@@ -14540,9 +14640,9 @@ export type SportEventParticipantDto = {
          */
         status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
         /**
-         * Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings.
+         * Deprecated (#2040): always empty. Optional since #3137 and removed by #3212 once #3137 has deployed (a stored leaderboard carries it). A participant's feed ids are its provider mappings.
          */
-        externalIds: {
+        externalIds?: {
             [key: string]: string;
         };
         /**
@@ -14750,9 +14850,9 @@ export type SportEventParticipantListResponse = {
              */
             status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
             /**
-             * Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings.
+             * Deprecated (#2040): always empty. Optional since #3137 and removed by #3212 once #3137 has deployed (a stored leaderboard carries it). A participant's feed ids are its provider mappings.
              */
-            externalIds: {
+            externalIds?: {
                 [key: string]: string;
             };
             /**
@@ -15013,9 +15113,9 @@ export type SportEventParticipantResponse = {
              */
             status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
             /**
-             * Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings.
+             * Deprecated (#2040): always empty. Optional since #3137 and removed by #3212 once #3137 has deployed (a stored leaderboard carries it). A participant's feed ids are its provider mappings.
              */
-            externalIds: {
+            externalIds?: {
                 [key: string]: string;
             };
             /**
@@ -15148,7 +15248,7 @@ export type SportEventParticipantResponse = {
 };
 
 /**
- * The bounds and defaults of the rules a commissioner sets (#2107), the same ones the API checks the rules against.
+ * The bounds of the rules a commissioner sets (#2107), the same ones the API checks the rules against.
  */
 export type ContestRulesLimitsDto = {
     /**
@@ -15167,10 +15267,6 @@ export type ContestRulesLimitsDto = {
      * The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this.
      */
     livesMax: number;
-    /**
-     * The lives a survivor entry has when the rules leave them out.
-     */
-    livesDefault: number;
     /**
      * The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.
      */
@@ -16796,93 +16892,6 @@ export type ContestOfferingDto = {
      */
     opening: 'OPEN' | 'NOT_YET';
     /**
-     * Why it is NOT_YET (EVENT_NOT_RELEASED or FIELD_NOT_LOADED); null when OPEN.
-     */
-    openingReason: 'EVENT_NOT_RELEASED' | 'FIELD_NOT_LOADED' | 'FIELD_NOT_DECIDED' | 'BRACKET_NOT_SET' | 'PICKS_NOT_TIERED' | 'EVENT_STARTED' | 'NO_GAME_LEFT' | null;
-    /**
-     * The template's scoring, which a contest made from the offering starts with (#2018).
-     */
-    defaultScoring: {
-        scoringDefinition: 'STROKES_TO_PAR_TOTAL';
-        /**
-         * To-par total settings: what an unplayed round scores against par.
-         */
-        settings: {
-            /**
-             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-             */
-            unplayedRoundToPar: number;
-        };
-    } | {
-        scoringDefinition: 'FINISH_POSITION_POINTS';
-        /**
-         * Finish-position points settings: what each place scores and the "did not finish" value.
-         */
-        settings: {
-            /**
-             * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
-             */
-            places: Array<{
-                /**
-                 * The finishing place, 1 the winner.
-                 */
-                place: number;
-                /**
-                 * What that place scores.
-                 */
-                points: number;
-            }>;
-            /**
-             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-             */
-            didNotFinishPoints: number;
-        };
-    } | {
-        scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
-        /**
-         * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
-         */
-        settings: {
-            /**
-             * What a win in the contest's first covered round scores.
-             */
-            pointsPerWin: number;
-            /**
-             * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
-             */
-            roundMultiplier: number;
-            /**
-             * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
-             */
-            upsetBonusPerSeed: number;
-        };
-    } | {
-        scoringDefinition: 'COMPOSITE_TOTAL';
-        /**
-         * Composite total settings: none. The contest's scoring profile weighs each stat.
-         */
-        settings: {
-            [key: string]: never;
-        };
-    } | {
-        scoringDefinition: 'CORRECT_PICK';
-        /**
-         * A pick'em's settings; null for a survivor, which scores survival, not points.
-         */
-        settings: {
-            /**
-             * What a correct pick scores; in a confidence pool, times the pick's confidence.
-             */
-            pointsPerWin: number;
-            /**
-             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
-             */
-            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
-        } | null;
-    } | {
-        scoringDefinition: 'SQUARES_PERIOD_WIN';
-    };
-    /**
      * The teams seated in its covered slots' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round.
      */
     teams: Array<{
@@ -16953,93 +16962,6 @@ export type ContestOfferingListResponse = {
          * OPEN: a contest of the offering can be created now. NOT_YET: its event is not released or its field is not loaded. An offering that can no longer open is left out.
          */
         opening: 'OPEN' | 'NOT_YET';
-        /**
-         * Why it is NOT_YET (EVENT_NOT_RELEASED or FIELD_NOT_LOADED); null when OPEN.
-         */
-        openingReason: 'EVENT_NOT_RELEASED' | 'FIELD_NOT_LOADED' | 'FIELD_NOT_DECIDED' | 'BRACKET_NOT_SET' | 'PICKS_NOT_TIERED' | 'EVENT_STARTED' | 'NO_GAME_LEFT' | null;
-        /**
-         * The template's scoring, which a contest made from the offering starts with (#2018).
-         */
-        defaultScoring: {
-            scoringDefinition: 'STROKES_TO_PAR_TOTAL';
-            /**
-             * To-par total settings: what an unplayed round scores against par.
-             */
-            settings: {
-                /**
-                 * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
-                 */
-                unplayedRoundToPar: number;
-            };
-        } | {
-            scoringDefinition: 'FINISH_POSITION_POINTS';
-            /**
-             * Finish-position points settings: what each place scores and the "did not finish" value.
-             */
-            settings: {
-                /**
-                 * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
-                 */
-                places: Array<{
-                    /**
-                     * The finishing place, 1 the winner.
-                     */
-                    place: number;
-                    /**
-                     * What that place scores.
-                     */
-                    points: number;
-                }>;
-                /**
-                 * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
-                 */
-                didNotFinishPoints: number;
-            };
-        } | {
-            scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
-            /**
-             * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
-             */
-            settings: {
-                /**
-                 * What a win in the contest's first covered round scores.
-                 */
-                pointsPerWin: number;
-                /**
-                 * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
-                 */
-                roundMultiplier: number;
-                /**
-                 * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
-                 */
-                upsetBonusPerSeed: number;
-            };
-        } | {
-            scoringDefinition: 'COMPOSITE_TOTAL';
-            /**
-             * Composite total settings: none. The contest's scoring profile weighs each stat.
-             */
-            settings: {
-                [key: string]: never;
-            };
-        } | {
-            scoringDefinition: 'CORRECT_PICK';
-            /**
-             * A pick'em's settings; null for a survivor, which scores survival, not points.
-             */
-            settings: {
-                /**
-                 * What a correct pick scores; in a confidence pool, times the pick's confidence.
-                 */
-                pointsPerWin: number;
-                /**
-                 * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
-                 */
-                pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
-            } | null;
-        } | {
-            scoringDefinition: 'SQUARES_PERIOD_WIN';
-        };
         /**
          * The teams seated in its covered slots' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round.
          */
@@ -17141,7 +17063,7 @@ export type ContestManagementSportEventDto = {
      */
     sportEventId: string;
     /**
-     * Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured.
+     * Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3), Tier 1 first in tier-number order, which a client keeps (#3140). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured.
      */
     effectiveTiers: Array<{
         /**
@@ -17214,7 +17136,7 @@ export type ContestManagementDetailDto = {
          */
         sportEventId: string;
         /**
-         * Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured.
+         * Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3), Tier 1 first in tier-number order, which a client keeps (#3140). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured.
          */
         effectiveTiers: Array<{
             /**
@@ -17372,9 +17294,9 @@ export type ContestManagementDetailDto = {
          */
         mode: 'STRAIGHT_UP' | 'CONFIDENCE';
         /**
-         * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.
+         * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.
          */
-        rankedTopN?: number | null;
+        rankedTopN: number | null;
         /**
          * Contest-configuration identifier.
          */
@@ -17408,13 +17330,13 @@ export type ContestManagementDetailDto = {
     } | {
         contestType: 'SURVIVOR';
         /**
-         * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.
+         * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second.
          */
-        lives?: number;
+        lives: number;
         /**
-         * Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes.
+         * Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams.
          */
-        reuseTeamsOnceAllUsed?: boolean;
+        reuseTeamsOnceAllUsed: boolean;
         /**
          * Contest-configuration identifier.
          */
@@ -17443,7 +17365,7 @@ export type ContestManagementDetailDto = {
         maxEntriesPerSquad: number | null;
     };
     /**
-     * The bounds and defaults of the rules the commissioner may set on the contest (#2107).
+     * The bounds of the rules the commissioner may set on the contest (#2107).
      */
     rulesLimits: {
         /**
@@ -17462,10 +17384,6 @@ export type ContestManagementDetailDto = {
          * The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this.
          */
         livesMax: number;
-        /**
-         * The lives a survivor entry has when the rules leave them out.
-         */
-        livesDefault: number;
         /**
          * The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.
          */
@@ -17562,32 +17480,6 @@ export type ContestManagementDetailDto = {
      * The bounds of each scoring setting the commissioner may set on the contest (#2018).
      */
     scoringBounds: {
-        /**
-         * The range of what an unplayed golf round scores against par.
-         */
-        unplayedRoundToPar: {
-            /**
-             * The lowest value taken.
-             */
-            min: number;
-            /**
-             * The highest value taken.
-             */
-            max: number;
-        };
-        /**
-         * The range of how many finishing places score.
-         */
-        finishPlaces: {
-            /**
-             * The lowest value taken.
-             */
-            min: number;
-            /**
-             * The highest value taken.
-             */
-            max: number;
-        };
         /**
          * The range of what one finishing place scores.
          */
@@ -17730,17 +17622,9 @@ export type ContestTemplateSlotDto = {
      */
     weekNumber: number | null;
     /**
-     * The competition the slot is in (#2153); a template's slots all sit in one.
-     */
-    sportLeagueCompetitionId: string;
-    /**
      * That competition's code, such as REGULAR or CFP; nothing parses it.
      */
     competitionCode: string;
-    /**
-     * That competition's place in its phase.
-     */
-    competitionOrderIndex: number;
     /**
      * Its phase's kind: PRESEASON, REGULAR, POSTSEASON_CONFERENCE or POSTSEASON.
      */
@@ -17792,17 +17676,9 @@ export type ContestConfigTemplateDto = {
          */
         weekNumber: number | null;
         /**
-         * The competition the slot is in (#2153); a template's slots all sit in one.
-         */
-        sportLeagueCompetitionId: string;
-        /**
          * That competition's code, such as REGULAR or CFP; nothing parses it.
          */
         competitionCode: string;
-        /**
-         * That competition's place in its phase.
-         */
-        competitionOrderIndex: number;
         /**
          * Its phase's kind: PRESEASON, REGULAR, POSTSEASON_CONFERENCE or POSTSEASON.
          */
@@ -17910,9 +17786,9 @@ export type ContestConfigTemplateDto = {
          */
         mode: 'STRAIGHT_UP' | 'CONFIDENCE';
         /**
-         * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.
+         * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.
          */
-        rankedTopN?: number | null;
+        rankedTopN: number | null;
         /**
          * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
@@ -17930,13 +17806,13 @@ export type ContestConfigTemplateDto = {
     } | {
         contestType: 'SURVIVOR';
         /**
-         * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.
+         * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second.
          */
-        lives?: number;
+        lives: number;
         /**
-         * Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes.
+         * Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams.
          */
-        reuseTeamsOnceAllUsed?: boolean;
+        reuseTeamsOnceAllUsed: boolean;
         /**
          * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
@@ -17949,7 +17825,7 @@ export type ContestConfigTemplateDto = {
         maxEntriesPerSquad: number | null;
     };
     /**
-     * The bounds and defaults of the rules a contest from the template may set (#2107).
+     * The bounds of the rules a contest from the template may set (#2107).
      */
     rulesLimits: {
         /**
@@ -17968,10 +17844,6 @@ export type ContestConfigTemplateDto = {
          * The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this.
          */
         livesMax: number;
-        /**
-         * The lives a survivor entry has when the rules leave them out.
-         */
-        livesDefault: number;
         /**
          * The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.
          */
@@ -18068,32 +17940,6 @@ export type ContestConfigTemplateDto = {
      * The bounds of each scoring setting a contest from the template may set (#2018).
      */
     scoringBounds: {
-        /**
-         * The range of what an unplayed golf round scores against par.
-         */
-        unplayedRoundToPar: {
-            /**
-             * The lowest value taken.
-             */
-            min: number;
-            /**
-             * The highest value taken.
-             */
-            max: number;
-        };
-        /**
-         * The range of how many finishing places score.
-         */
-        finishPlaces: {
-            /**
-             * The lowest value taken.
-             */
-            min: number;
-            /**
-             * The highest value taken.
-             */
-            max: number;
-        };
         /**
          * The range of what one finishing place scores.
          */
@@ -18204,7 +18050,7 @@ export type ContestManagementResponse = {
              */
             sportEventId: string;
             /**
-             * Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured.
+             * Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3), Tier 1 first in tier-number order, which a client keeps (#3140). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured.
              */
             effectiveTiers: Array<{
                 /**
@@ -18362,9 +18208,9 @@ export type ContestManagementResponse = {
              */
             mode: 'STRAIGHT_UP' | 'CONFIDENCE';
             /**
-             * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.
+             * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.
              */
-            rankedTopN?: number | null;
+            rankedTopN: number | null;
             /**
              * Contest-configuration identifier.
              */
@@ -18398,13 +18244,13 @@ export type ContestManagementResponse = {
         } | {
             contestType: 'SURVIVOR';
             /**
-             * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.
+             * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second.
              */
-            lives?: number;
+            lives: number;
             /**
-             * Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes.
+             * Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams.
              */
-            reuseTeamsOnceAllUsed?: boolean;
+            reuseTeamsOnceAllUsed: boolean;
             /**
              * Contest-configuration identifier.
              */
@@ -18433,7 +18279,7 @@ export type ContestManagementResponse = {
             maxEntriesPerSquad: number | null;
         };
         /**
-         * The bounds and defaults of the rules the commissioner may set on the contest (#2107).
+         * The bounds of the rules the commissioner may set on the contest (#2107).
          */
         rulesLimits: {
             /**
@@ -18452,10 +18298,6 @@ export type ContestManagementResponse = {
              * The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this.
              */
             livesMax: number;
-            /**
-             * The lives a survivor entry has when the rules leave them out.
-             */
-            livesDefault: number;
             /**
              * The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.
              */
@@ -18552,32 +18394,6 @@ export type ContestManagementResponse = {
          * The bounds of each scoring setting the commissioner may set on the contest (#2018).
          */
         scoringBounds: {
-            /**
-             * The range of what an unplayed golf round scores against par.
-             */
-            unplayedRoundToPar: {
-                /**
-                 * The lowest value taken.
-                 */
-                min: number;
-                /**
-                 * The highest value taken.
-                 */
-                max: number;
-            };
-            /**
-             * The range of how many finishing places score.
-             */
-            finishPlaces: {
-                /**
-                 * The lowest value taken.
-                 */
-                min: number;
-                /**
-                 * The highest value taken.
-                 */
-                max: number;
-            };
             /**
              * The range of what one finishing place scores.
              */
@@ -18718,6 +18534,9 @@ export type ListContestConfigTemplatesQuery = {
  * Available seeded contest templates for commissioner create flow.
  */
 export type ContestConfigTemplateListResponse = {
+    /**
+     * In the catalog order: the platform's sport league order (by sport, then each league's place among its sport's, then name), then each league's defaults first, then by sort order, name and key. A league's formats come in the order of SportLeagueDto.contestTypes, each led by its default. A client keeps this order.
+     */
     templates: Array<{
         /**
          * Seeded contest template identifier.
@@ -18756,17 +18575,9 @@ export type ContestConfigTemplateListResponse = {
              */
             weekNumber: number | null;
             /**
-             * The competition the slot is in (#2153); a template's slots all sit in one.
-             */
-            sportLeagueCompetitionId: string;
-            /**
              * That competition's code, such as REGULAR or CFP; nothing parses it.
              */
             competitionCode: string;
-            /**
-             * That competition's place in its phase.
-             */
-            competitionOrderIndex: number;
             /**
              * Its phase's kind: PRESEASON, REGULAR, POSTSEASON_CONFERENCE or POSTSEASON.
              */
@@ -18874,9 +18685,9 @@ export type ContestConfigTemplateListResponse = {
              */
             mode: 'STRAIGHT_UP' | 'CONFIDENCE';
             /**
-             * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.
+             * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.
              */
-            rankedTopN?: number | null;
+            rankedTopN: number | null;
             /**
              * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
@@ -18894,13 +18705,13 @@ export type ContestConfigTemplateListResponse = {
         } | {
             contestType: 'SURVIVOR';
             /**
-             * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.
+             * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second.
              */
-            lives?: number;
+            lives: number;
             /**
-             * Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes.
+             * Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams.
              */
-            reuseTeamsOnceAllUsed?: boolean;
+            reuseTeamsOnceAllUsed: boolean;
             /**
              * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
@@ -18913,7 +18724,7 @@ export type ContestConfigTemplateListResponse = {
             maxEntriesPerSquad: number | null;
         };
         /**
-         * The bounds and defaults of the rules a contest from the template may set (#2107).
+         * The bounds of the rules a contest from the template may set (#2107).
          */
         rulesLimits: {
             /**
@@ -18932,10 +18743,6 @@ export type ContestConfigTemplateListResponse = {
              * The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this.
              */
             livesMax: number;
-            /**
-             * The lives a survivor entry has when the rules leave them out.
-             */
-            livesDefault: number;
             /**
              * The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.
              */
@@ -19032,32 +18839,6 @@ export type ContestConfigTemplateListResponse = {
          * The bounds of each scoring setting a contest from the template may set (#2018).
          */
         scoringBounds: {
-            /**
-             * The range of what an unplayed golf round scores against par.
-             */
-            unplayedRoundToPar: {
-                /**
-                 * The lowest value taken.
-                 */
-                min: number;
-                /**
-                 * The highest value taken.
-                 */
-                max: number;
-            };
-            /**
-             * The range of how many finishing places score.
-             */
-            finishPlaces: {
-                /**
-                 * The lowest value taken.
-                 */
-                min: number;
-                /**
-                 * The highest value taken.
-                 */
-                max: number;
-            };
             /**
              * The range of what one finishing place scores.
              */
@@ -19975,17 +19756,9 @@ export type ContestConfigTemplateResponse = {
              */
             weekNumber: number | null;
             /**
-             * The competition the slot is in (#2153); a template's slots all sit in one.
-             */
-            sportLeagueCompetitionId: string;
-            /**
              * That competition's code, such as REGULAR or CFP; nothing parses it.
              */
             competitionCode: string;
-            /**
-             * That competition's place in its phase.
-             */
-            competitionOrderIndex: number;
             /**
              * Its phase's kind: PRESEASON, REGULAR, POSTSEASON_CONFERENCE or POSTSEASON.
              */
@@ -20093,9 +19866,9 @@ export type ContestConfigTemplateResponse = {
              */
             mode: 'STRAIGHT_UP' | 'CONFIDENCE';
             /**
-             * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.
+             * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.
              */
-            rankedTopN?: number | null;
+            rankedTopN: number | null;
             /**
              * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
@@ -20113,13 +19886,13 @@ export type ContestConfigTemplateResponse = {
         } | {
             contestType: 'SURVIVOR';
             /**
-             * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.
+             * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second.
              */
-            lives?: number;
+            lives: number;
             /**
-             * Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes.
+             * Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams.
              */
-            reuseTeamsOnceAllUsed?: boolean;
+            reuseTeamsOnceAllUsed: boolean;
             /**
              * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
@@ -20132,7 +19905,7 @@ export type ContestConfigTemplateResponse = {
             maxEntriesPerSquad: number | null;
         };
         /**
-         * The bounds and defaults of the rules a contest from the template may set (#2107).
+         * The bounds of the rules a contest from the template may set (#2107).
          */
         rulesLimits: {
             /**
@@ -20151,10 +19924,6 @@ export type ContestConfigTemplateResponse = {
              * The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this.
              */
             livesMax: number;
-            /**
-             * The lives a survivor entry has when the rules leave them out.
-             */
-            livesDefault: number;
             /**
              * The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.
              */
@@ -20251,32 +20020,6 @@ export type ContestConfigTemplateResponse = {
          * The bounds of each scoring setting a contest from the template may set (#2018).
          */
         scoringBounds: {
-            /**
-             * The range of what an unplayed golf round scores against par.
-             */
-            unplayedRoundToPar: {
-                /**
-                 * The lowest value taken.
-                 */
-                min: number;
-                /**
-                 * The highest value taken.
-                 */
-                max: number;
-            };
-            /**
-             * The range of how many finishing places score.
-             */
-            finishPlaces: {
-                /**
-                 * The lowest value taken.
-                 */
-                min: number;
-                /**
-                 * The highest value taken.
-                 */
-                max: number;
-            };
             /**
              * The range of what one finishing place scores.
              */
@@ -21281,10 +21024,6 @@ export type ContestCoveredSlotDto = {
      */
     competitionCode: string;
     /**
-     * That competition's name, such as "Bowls", when it has one.
-     */
-    competitionName: string | null;
-    /**
      * When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.
      */
     closesAt?: string | null;
@@ -21310,10 +21049,6 @@ export type ContestEntrySlotDto = {
      * DRAFT until the owner submits complete picks for this slot; only a SUBMITTED slot counts on the leaderboard, in standings and at settlement (#481, per event since #713, per slot since #2016).
      */
     status: 'DRAFT' | 'SUBMITTED';
-    /**
-     * When the slot's picks were submitted; null while a draft.
-     */
-    submittedAt: string | null;
 };
 
 /**
@@ -21325,9 +21060,9 @@ export type ContestEntryEventResultDto = {
      */
     sportEventId: string;
     /**
-     * The entry's score in the event: the sum of its counting picks' contest scores there, or, for an event it missed, a missed lineup's score (golf: 80 strokes a round for each counted pick). Null until a pick is scored.
+     * Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The entry's score in the event: the sum of its counting picks' contest scores there, or, for an event it missed, a missed lineup's score (golf: 80 strokes a round for each counted pick). Null until a pick is scored.
      */
-    totalScore: number | null;
+    totalScore?: number | null;
     /**
      * totalScore as the leaderboard's scoring definition shows it ("+3" to par, "25" points). Null until a pick is scored.
      */
@@ -21476,10 +21211,6 @@ export type ContestDto = {
          */
         competitionCode: string;
         /**
-         * That competition's name, such as "Bowls", when it has one.
-         */
-        competitionName: string | null;
-        /**
          * When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.
          */
         closesAt?: string | null;
@@ -21517,6 +21248,10 @@ export type ContestDto = {
      * Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes.
      */
     allEntryCount?: number;
+    /**
+     * Whether the contest holds as many entries as it takes (#3133): `allEntryCount` has reached `entriesPerContest`, by the one rule the entry create applies (every team's drafts count). Never true for a contest with no limit. Apart from the viewer: `canEnter` also weighs their team. A client says a contest is full, or leaves it out of the contests taking entries, on this answer alone and never compares the counts itself. Present on the list and single-contest reads; omitted on the contest writes.
+     */
+    isFull?: boolean;
     /**
      * Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type.
      */
@@ -21609,7 +21344,6 @@ export type ContestEntryDto = {
     contestId: string;
     squadId: string;
     squadName: string;
-    entryNumber: number;
     name: string;
     /**
      * The entry's status on each covered slot it has a row for, in the contest's slot order (#2016).
@@ -21623,10 +21357,6 @@ export type ContestEntryDto = {
          * DRAFT until the owner submits complete picks for this slot; only a SUBMITTED slot counts on the leaderboard, in standings and at settlement (#481, per event since #713, per slot since #2016).
          */
         status: 'DRAFT' | 'SUBMITTED';
-        /**
-         * When the slot's picks were submitted; null while a draft.
-         */
-        submittedAt: string | null;
     }>;
     /**
      * A roster contest entry's tiebreaker, kept on its one slot row (#2016); null until given, and in every other contest, whose tiebreaker is guessed with its game picks.
@@ -21645,7 +21375,7 @@ export type ContestEntryDto = {
      */
     updatedAt: string;
     /**
-     * The entry's picked participants, each naming its event. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.
+     * The entry's picked participants, each naming its event, in lineup order (#3140): by the contest's event order, then tier 1 first, then the dearest first, a pick with no tier or price after those with one, then by name; a client keeps this order. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.
      */
     participants?: Array<{
         pickId: string;
@@ -21656,11 +21386,39 @@ export type ContestEntryDto = {
         sportEventId: string;
         participantId: string;
         participantName: string;
-        participantStatus?: string | null;
         /**
          * When the participant was added to the contest entry.
          */
         pickedAt: string;
+        /**
+         * In a tiered contest, the pick's tier (1 is the top) in the set its event's picks come from (#3140); null in any other contest, or for a pick in no tier. Show it as given.
+         */
+        tierNumber: number | null;
+        /**
+         * In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given.
+         */
+        price: number | null;
+    }>;
+    /**
+     * The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.
+     */
+    lineupValue?: 'TIER' | 'PRICE' | null;
+    /**
+     * In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.
+     */
+    spends?: Array<{
+        /**
+         * One of the contest's events the entry has picks in.
+         */
+        sportEventId: string;
+        /**
+         * What the entry's picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by.
+         */
+        spent: number;
+        /**
+         * The event's salary cap (#2050); null when its set has none.
+         */
+        salaryCap: number | null;
     }>;
 };
 
@@ -21676,11 +21434,36 @@ export type ContestEntryParticipantDetailDto = {
     sportEventId: string;
     participantId: string;
     participantName: string;
-    participantStatus?: string | null;
     /**
      * When the participant was added to the contest entry.
      */
     pickedAt: string;
+    /**
+     * In a tiered contest, the pick's tier (1 is the top) in the set its event's picks come from (#3140); null in any other contest, or for a pick in no tier. Show it as given.
+     */
+    tierNumber: number | null;
+    /**
+     * In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given.
+     */
+    price: number | null;
+};
+
+/**
+ * A budget entry's spend in one event (#3140).
+ */
+export type ContestEntrySpendDto = {
+    /**
+     * One of the contest's events the entry has picks in.
+     */
+    sportEventId: string;
+    /**
+     * What the entry's picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by.
+     */
+    spent: number;
+    /**
+     * The event's salary cap (#2050); null when its set has none.
+     */
+    salaryCap: number | null;
 };
 
 export type ParticipantScoringDefinitionId = 'STROKES_TO_PAR_TOTAL' | 'FINISH_POSITION_POINTS' | 'KNOCKOUT_ROUND_POINTS' | 'COMPOSITE_TOTAL';
@@ -21690,9 +21473,9 @@ export type ParticipantScoringDefinitionId = 'STROKES_TO_PAR_TOTAL' | 'FINISH_PO
  */
 export type ScoredContestEntryPickGolfDto = {
     /**
-     * The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.
+     * Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.
      */
-    scoreToPar: number | null;
+    scoreToPar?: number | null;
     /**
      * scoreToPar as golf's to-par scoring shows it ("E", "+3", "-2"), so a client shows it as given. Null while unscored.
      */
@@ -21724,9 +21507,9 @@ export type ScoredContestEntryPickDto = {
      */
     slot: number | null;
     /**
-     * Whether this pick currently counts toward the entry's total under the counting rule.
+     * Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). Whether this pick currently counts toward the entry's total under the counting rule.
      */
-    isCounting: boolean;
+    isCounting?: boolean;
     /**
      * Whether this scored pick is currently dropped because better picks fill the counting places.
      */
@@ -21736,9 +21519,9 @@ export type ScoredContestEntryPickDto = {
      */
     golf: {
         /**
-         * The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.
+         * Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.
          */
-        scoreToPar: number | null;
+        scoreToPar?: number | null;
         /**
          * scoreToPar as golf's to-par scoring shows it ("E", "+3", "-2"), so a client shows it as given. Null while unscored.
          */
@@ -21785,6 +21568,56 @@ export type ScoredContestEntryPickDto = {
          * False once the team has lost a match.
          */
         isAlive: boolean;
+        /**
+         * The round of the knockout match the team lost (#3140); null while it is in, and for a team out without losing one (withdrawn, or left out of the knockout by a group stage). A client says which round a team went out in from this alone.
+         */
+        outInRoundNumber: number | null;
+        /**
+         * Every completed match of the team's, group matchdays included, in round then match order (#3140). A client lists these as the team's results and never reads them off the bracket.
+         */
+        games: Array<{
+            /**
+             * The round the match was played in; the board's round names name it.
+             */
+            roundNumber: number;
+            /**
+             * The field row (`sportEventParticipantId`, as `participants[].id`) the team played; null where the other side was never filled, as in a walkover.
+             */
+            opponentId: string | null;
+            /**
+             * How the match went for the team: WON, LOST, or TIED for a group matchday that ended level.
+             */
+            outcome: 'WON' | 'LOST' | 'TIED';
+            /**
+             * The team's score in the match; null for a match with no score, such as a walkover.
+             */
+            score: number | null;
+            /**
+             * The opponent's score in the match; null as `score` is.
+             */
+            opponentScore: number | null;
+        }>;
+        /**
+         * While the team is in, its next match (#3140); null once it is out or has no match left.
+         */
+        nextGame: {
+            /**
+             * The round the match is in.
+             */
+            roundNumber: number;
+            /**
+             * The field row the team plays; null until the other side is decided.
+             */
+            opponentId: string | null;
+            /**
+             * The match's scheduled start; null until one is set.
+             */
+            startsAt: string | null;
+            /**
+             * Whether the match is under way now.
+             */
+            inProgress: boolean;
+        } | null;
     } | null;
     /**
      * Present for a contest scored by composite total (a Clutch Card); null otherwise.
@@ -21835,9 +21668,9 @@ export type ContestEntryStandingDto = {
      */
     entryName: string;
     /**
-     * Entry number, for squads allowed several entries.
+     * Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). Entry number, for squads allowed several entries.
      */
-    entryNumber: number;
+    entryNumber?: number;
     /**
      * Squad identifier.
      */
@@ -21859,17 +21692,17 @@ export type ContestEntryStandingDto = {
      */
     displayPosition: string | null;
     /**
-     * How many picks count toward the shown event's score under the counting rule: its N.
+     * Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). How many picks count toward the shown event's score under the counting rule: its N.
      */
-    countingPickLimit: number;
+    countingPickLimit?: number;
     /**
-     * How many of the entry's picks in the shown event currently have an event standing.
+     * Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). How many of the entry's picks in the shown event currently have an event standing.
      */
-    scoredPickCount: number;
+    scoredPickCount?: number;
     /**
-     * The entry's contest total, in the unit of the response's scoring definition (a golf to-par total, a race's points): the sum of its scores in the events it submitted (#713). In a one-event contest, that event's score. Null until a pick is scored.
+     * Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The entry's contest total, in the unit of the response's scoring definition (a golf to-par total, a race's points): the sum of its scores in the events it submitted (#713). In a one-event contest, that event's score. Null until a pick is scored.
      */
-    totalScore: number | null;
+    totalScore?: number | null;
     /**
      * totalScore as the leaderboard's scoring definition shows it ("+3" to par, "25" points). Null until a pick is scored.
      */
@@ -21883,9 +21716,9 @@ export type ContestEntryStandingDto = {
          */
         sportEventId: string;
         /**
-         * The entry's score in the event: the sum of its counting picks' contest scores there, or, for an event it missed, a missed lineup's score (golf: 80 strokes a round for each counted pick). Null until a pick is scored.
+         * Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The entry's score in the event: the sum of its counting picks' contest scores there, or, for an event it missed, a missed lineup's score (golf: 80 strokes a round for each counted pick). Null until a pick is scored.
          */
-        totalScore: number | null;
+        totalScore?: number | null;
         /**
          * totalScore as the leaderboard's scoring definition shows it ("+3" to par, "25" points). Null until a pick is scored.
          */
@@ -21920,9 +21753,9 @@ export type ContestEntryStandingDto = {
          */
         slot: number | null;
         /**
-         * Whether this pick currently counts toward the entry's total under the counting rule.
+         * Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). Whether this pick currently counts toward the entry's total under the counting rule.
          */
-        isCounting: boolean;
+        isCounting?: boolean;
         /**
          * Whether this scored pick is currently dropped because better picks fill the counting places.
          */
@@ -21932,9 +21765,9 @@ export type ContestEntryStandingDto = {
          */
         golf: {
             /**
-             * The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.
+             * Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.
              */
-            scoreToPar: number | null;
+            scoreToPar?: number | null;
             /**
              * scoreToPar as golf's to-par scoring shows it ("E", "+3", "-2"), so a client shows it as given. Null while unscored.
              */
@@ -21981,6 +21814,56 @@ export type ContestEntryStandingDto = {
              * False once the team has lost a match.
              */
             isAlive: boolean;
+            /**
+             * The round of the knockout match the team lost (#3140); null while it is in, and for a team out without losing one (withdrawn, or left out of the knockout by a group stage). A client says which round a team went out in from this alone.
+             */
+            outInRoundNumber: number | null;
+            /**
+             * Every completed match of the team's, group matchdays included, in round then match order (#3140). A client lists these as the team's results and never reads them off the bracket.
+             */
+            games: Array<{
+                /**
+                 * The round the match was played in; the board's round names name it.
+                 */
+                roundNumber: number;
+                /**
+                 * The field row (`sportEventParticipantId`, as `participants[].id`) the team played; null where the other side was never filled, as in a walkover.
+                 */
+                opponentId: string | null;
+                /**
+                 * How the match went for the team: WON, LOST, or TIED for a group matchday that ended level.
+                 */
+                outcome: 'WON' | 'LOST' | 'TIED';
+                /**
+                 * The team's score in the match; null for a match with no score, such as a walkover.
+                 */
+                score: number | null;
+                /**
+                 * The opponent's score in the match; null as `score` is.
+                 */
+                opponentScore: number | null;
+            }>;
+            /**
+             * While the team is in, its next match (#3140); null once it is out or has no match left.
+             */
+            nextGame: {
+                /**
+                 * The round the match is in.
+                 */
+                roundNumber: number;
+                /**
+                 * The field row the team plays; null until the other side is decided.
+                 */
+                opponentId: string | null;
+                /**
+                 * The match's scheduled start; null until one is set.
+                 */
+                startsAt: string | null;
+                /**
+                 * Whether the match is under way now.
+                 */
+                inProgress: boolean;
+            } | null;
         } | null;
         /**
          * Present for a contest scored by composite total (a Clutch Card); null otherwise.
@@ -22070,9 +21953,9 @@ export type ContestLeaderboardResponse = {
      */
     scoringDefinitionId: 'STROKES_TO_PAR_TOTAL' | 'FINISH_POSITION_POINTS' | 'KNOCKOUT_ROUND_POINTS' | 'COMPOSITE_TOTAL';
     /**
-     * A score of 0 as the scoring definition shows it ("E" to par, "0" points): what a live board shows for every entry while none has a score yet.
+     * Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). A score of 0 as the scoring definition shows it ("E" to par, "0" points): what a live board shows for every entry while none has a score yet.
      */
-    levelScoreText: string;
+    levelScoreText?: string;
     /**
      * Whether the board stands level (#1768, #2632): the contest is live and no entry has a score yet, so every entry holds 1st together ("T1"; "1" alone) and its total reads `levelScoreText`. False otherwise, a final board with nothing scored included, whose entries stay unplaced.
      */
@@ -22099,9 +21982,9 @@ export type ContestLeaderboardResponse = {
      */
     upsetBonus: boolean;
     /**
-     * What each round a golfer did not play adds to their contest score, in strokes over par: the contest's setting, so a client states it in its footnote and shows an unplayed round as this to-par. Null for a contest not scored by golf's to-par total.
+     * Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). What each round a golfer did not play adds to their contest score, in strokes over par: the contest's setting, so a client states it in its footnote and shows an unplayed round as this to-par. Null for a contest not scored by golf's to-par total.
      */
-    unplayedRoundToPar: number | null;
+    unplayedRoundToPar?: number | null;
     /**
      * unplayedRoundToPar as golf's to-par scoring shows it ("+8"). Null when unplayedRoundToPar is.
      */
@@ -22119,6 +22002,10 @@ export type ContestLeaderboardResponse = {
          */
         isComplete: boolean;
     } | null;
+    /**
+     * The rounds the board shows a column for, in round order (#3140): every round a field row has, and each round a withdrawn golfer's pick counts as unplayed. A client draws these columns and never works them out from the field.
+     */
+    roundNumbers: Array<number>;
     /**
      * The shown event's field, as the event publishes it: in seed order, unseeded last. Picks point into it by sportEventParticipantId.
      */
@@ -22192,9 +22079,9 @@ export type ContestLeaderboardResponse = {
              */
             status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
             /**
-             * Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings.
+             * Deprecated (#2040): always empty. Optional since #3137 and removed by #3212 once #3137 has deployed (a stored leaderboard carries it). A participant's feed ids are its provider mappings.
              */
-            externalIds: {
+            externalIds?: {
                 [key: string]: string;
             };
             /**
@@ -22337,9 +22224,9 @@ export type ContestLeaderboardResponse = {
          */
         entryName: string;
         /**
-         * Entry number, for squads allowed several entries.
+         * Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). Entry number, for squads allowed several entries.
          */
-        entryNumber: number;
+        entryNumber?: number;
         /**
          * Squad identifier.
          */
@@ -22361,17 +22248,17 @@ export type ContestLeaderboardResponse = {
          */
         displayPosition: string | null;
         /**
-         * How many picks count toward the shown event's score under the counting rule: its N.
+         * Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). How many picks count toward the shown event's score under the counting rule: its N.
          */
-        countingPickLimit: number;
+        countingPickLimit?: number;
         /**
-         * How many of the entry's picks in the shown event currently have an event standing.
+         * Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). How many of the entry's picks in the shown event currently have an event standing.
          */
-        scoredPickCount: number;
+        scoredPickCount?: number;
         /**
-         * The entry's contest total, in the unit of the response's scoring definition (a golf to-par total, a race's points): the sum of its scores in the events it submitted (#713). In a one-event contest, that event's score. Null until a pick is scored.
+         * Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The entry's contest total, in the unit of the response's scoring definition (a golf to-par total, a race's points): the sum of its scores in the events it submitted (#713). In a one-event contest, that event's score. Null until a pick is scored.
          */
-        totalScore: number | null;
+        totalScore?: number | null;
         /**
          * totalScore as the leaderboard's scoring definition shows it ("+3" to par, "25" points). Null until a pick is scored.
          */
@@ -22385,9 +22272,9 @@ export type ContestLeaderboardResponse = {
              */
             sportEventId: string;
             /**
-             * The entry's score in the event: the sum of its counting picks' contest scores there, or, for an event it missed, a missed lineup's score (golf: 80 strokes a round for each counted pick). Null until a pick is scored.
+             * Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The entry's score in the event: the sum of its counting picks' contest scores there, or, for an event it missed, a missed lineup's score (golf: 80 strokes a round for each counted pick). Null until a pick is scored.
              */
-            totalScore: number | null;
+            totalScore?: number | null;
             /**
              * totalScore as the leaderboard's scoring definition shows it ("+3" to par, "25" points). Null until a pick is scored.
              */
@@ -22422,9 +22309,9 @@ export type ContestLeaderboardResponse = {
              */
             slot: number | null;
             /**
-             * Whether this pick currently counts toward the entry's total under the counting rule.
+             * Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). Whether this pick currently counts toward the entry's total under the counting rule.
              */
-            isCounting: boolean;
+            isCounting?: boolean;
             /**
              * Whether this scored pick is currently dropped because better picks fill the counting places.
              */
@@ -22434,9 +22321,9 @@ export type ContestLeaderboardResponse = {
              */
             golf: {
                 /**
-                 * The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.
+                 * Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.
                  */
-                scoreToPar: number | null;
+                scoreToPar?: number | null;
                 /**
                  * scoreToPar as golf's to-par scoring shows it ("E", "+3", "-2"), so a client shows it as given. Null while unscored.
                  */
@@ -22483,6 +22370,56 @@ export type ContestLeaderboardResponse = {
                  * False once the team has lost a match.
                  */
                 isAlive: boolean;
+                /**
+                 * The round of the knockout match the team lost (#3140); null while it is in, and for a team out without losing one (withdrawn, or left out of the knockout by a group stage). A client says which round a team went out in from this alone.
+                 */
+                outInRoundNumber: number | null;
+                /**
+                 * Every completed match of the team's, group matchdays included, in round then match order (#3140). A client lists these as the team's results and never reads them off the bracket.
+                 */
+                games: Array<{
+                    /**
+                     * The round the match was played in; the board's round names name it.
+                     */
+                    roundNumber: number;
+                    /**
+                     * The field row (`sportEventParticipantId`, as `participants[].id`) the team played; null where the other side was never filled, as in a walkover.
+                     */
+                    opponentId: string | null;
+                    /**
+                     * How the match went for the team: WON, LOST, or TIED for a group matchday that ended level.
+                     */
+                    outcome: 'WON' | 'LOST' | 'TIED';
+                    /**
+                     * The team's score in the match; null for a match with no score, such as a walkover.
+                     */
+                    score: number | null;
+                    /**
+                     * The opponent's score in the match; null as `score` is.
+                     */
+                    opponentScore: number | null;
+                }>;
+                /**
+                 * While the team is in, its next match (#3140); null once it is out or has no match left.
+                 */
+                nextGame: {
+                    /**
+                     * The round the match is in.
+                     */
+                    roundNumber: number;
+                    /**
+                     * The field row the team plays; null until the other side is decided.
+                     */
+                    opponentId: string | null;
+                    /**
+                     * The match's scheduled start; null until one is set.
+                     */
+                    startsAt: string | null;
+                    /**
+                     * Whether the match is under way now.
+                     */
+                    inProgress: boolean;
+                } | null;
             } | null;
             /**
              * Present for a contest scored by composite total (a Clutch Card); null otherwise.
@@ -22654,10 +22591,6 @@ export type ContestResponse = {
              */
             competitionCode: string;
             /**
-             * That competition's name, such as "Bowls", when it has one.
-             */
-            competitionName: string | null;
-            /**
              * When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.
              */
             closesAt?: string | null;
@@ -22695,6 +22628,10 @@ export type ContestResponse = {
          * Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes.
          */
         allEntryCount?: number;
+        /**
+         * Whether the contest holds as many entries as it takes (#3133): `allEntryCount` has reached `entriesPerContest`, by the one rule the entry create applies (every team's drafts count). Never true for a contest with no limit. Apart from the viewer: `canEnter` also weighs their team. A client says a contest is full, or leaves it out of the contests taking entries, on this answer alone and never compares the counts itself. Present on the list and single-contest reads; omitted on the contest writes.
+         */
+        isFull?: boolean;
         /**
          * Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type.
          */
@@ -22766,6 +22703,9 @@ export type ContestResponse = {
  * Contest-list response.
  */
 export type ContestListResponse = {
+    /**
+     * The current contests in the order every screen lists them: OPEN first, then ACTIVE, then DRAFT, each by startsAt, soonest first, with no start yet last. With `finishedYear`, the finished contests, newest finished first. A client filters this list and keeps its order.
+     */
     contests: Array<{
         id: string;
         name: string;
@@ -22887,10 +22827,6 @@ export type ContestListResponse = {
              */
             competitionCode: string;
             /**
-             * That competition's name, such as "Bowls", when it has one.
-             */
-            competitionName: string | null;
-            /**
              * When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.
              */
             closesAt?: string | null;
@@ -22928,6 +22864,10 @@ export type ContestListResponse = {
          * Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes.
          */
         allEntryCount?: number;
+        /**
+         * Whether the contest holds as many entries as it takes (#3133): `allEntryCount` has reached `entriesPerContest`, by the one rule the entry create applies (every team's drafts count). Never true for a contest with no limit. Apart from the viewer: `canEnter` also weighs their team. A client says a contest is full, or leaves it out of the contests taking entries, on this answer alone and never compares the counts itself. Present on the list and single-contest reads; omitted on the contest writes.
+         */
+        isFull?: boolean;
         /**
          * Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type.
          */
@@ -23031,7 +22971,6 @@ export type ContestEntryResponse = {
         contestId: string;
         squadId: string;
         squadName: string;
-        entryNumber: number;
         name: string;
         /**
          * The entry's status on each covered slot it has a row for, in the contest's slot order (#2016).
@@ -23045,10 +22984,6 @@ export type ContestEntryResponse = {
              * DRAFT until the owner submits complete picks for this slot; only a SUBMITTED slot counts on the leaderboard, in standings and at settlement (#481, per event since #713, per slot since #2016).
              */
             status: 'DRAFT' | 'SUBMITTED';
-            /**
-             * When the slot's picks were submitted; null while a draft.
-             */
-            submittedAt: string | null;
         }>;
         /**
          * A roster contest entry's tiebreaker, kept on its one slot row (#2016); null until given, and in every other contest, whose tiebreaker is guessed with its game picks.
@@ -23067,7 +23002,7 @@ export type ContestEntryResponse = {
          */
         updatedAt: string;
         /**
-         * The entry's picked participants, each naming its event. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.
+         * The entry's picked participants, each naming its event, in lineup order (#3140): by the contest's event order, then tier 1 first, then the dearest first, a pick with no tier or price after those with one, then by name; a client keeps this order. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.
          */
         participants?: Array<{
             pickId: string;
@@ -23078,11 +23013,39 @@ export type ContestEntryResponse = {
             sportEventId: string;
             participantId: string;
             participantName: string;
-            participantStatus?: string | null;
             /**
              * When the participant was added to the contest entry.
              */
             pickedAt: string;
+            /**
+             * In a tiered contest, the pick's tier (1 is the top) in the set its event's picks come from (#3140); null in any other contest, or for a pick in no tier. Show it as given.
+             */
+            tierNumber: number | null;
+            /**
+             * In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given.
+             */
+            price: number | null;
+        }>;
+        /**
+         * The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.
+         */
+        lineupValue?: 'TIER' | 'PRICE' | null;
+        /**
+         * In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.
+         */
+        spends?: Array<{
+            /**
+             * One of the contest's events the entry has picks in.
+             */
+            sportEventId: string;
+            /**
+             * What the entry's picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by.
+             */
+            spent: number;
+            /**
+             * The event's salary cap (#2050); null when its set has none.
+             */
+            salaryCap: number | null;
         }>;
     };
 };
@@ -23096,10 +23059,6 @@ export type ContestEntryDetailResponse = {
      */
     contestId: string;
     /**
-     * Whether any of the contest's events has its picks visible to non-owners: once the contest is live and that event has started, or once a random draw has dealt.
-     */
-    picksRevealed: boolean;
-    /**
      * A contest entry: the one shape every entry read and write returns (#248 collapsed the summary and detail variants, which differed by `participants`).
      */
     entry: {
@@ -23107,7 +23066,6 @@ export type ContestEntryDetailResponse = {
         contestId: string;
         squadId: string;
         squadName: string;
-        entryNumber: number;
         name: string;
         /**
          * The entry's status on each covered slot it has a row for, in the contest's slot order (#2016).
@@ -23121,10 +23079,6 @@ export type ContestEntryDetailResponse = {
              * DRAFT until the owner submits complete picks for this slot; only a SUBMITTED slot counts on the leaderboard, in standings and at settlement (#481, per event since #713, per slot since #2016).
              */
             status: 'DRAFT' | 'SUBMITTED';
-            /**
-             * When the slot's picks were submitted; null while a draft.
-             */
-            submittedAt: string | null;
         }>;
         /**
          * A roster contest entry's tiebreaker, kept on its one slot row (#2016); null until given, and in every other contest, whose tiebreaker is guessed with its game picks.
@@ -23143,7 +23097,7 @@ export type ContestEntryDetailResponse = {
          */
         updatedAt: string;
         /**
-         * The entry's picked participants, each naming its event. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.
+         * The entry's picked participants, each naming its event, in lineup order (#3140): by the contest's event order, then tier 1 first, then the dearest first, a pick with no tier or price after those with one, then by name; a client keeps this order. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.
          */
         participants?: Array<{
             pickId: string;
@@ -23154,11 +23108,39 @@ export type ContestEntryDetailResponse = {
             sportEventId: string;
             participantId: string;
             participantName: string;
-            participantStatus?: string | null;
             /**
              * When the participant was added to the contest entry.
              */
             pickedAt: string;
+            /**
+             * In a tiered contest, the pick's tier (1 is the top) in the set its event's picks come from (#3140); null in any other contest, or for a pick in no tier. Show it as given.
+             */
+            tierNumber: number | null;
+            /**
+             * In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given.
+             */
+            price: number | null;
+        }>;
+        /**
+         * The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.
+         */
+        lineupValue?: 'TIER' | 'PRICE' | null;
+        /**
+         * In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.
+         */
+        spends?: Array<{
+            /**
+             * One of the contest's events the entry has picks in.
+             */
+            sportEventId: string;
+            /**
+             * What the entry's picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by.
+             */
+            spent: number;
+            /**
+             * The event's salary cap (#2050); null when its set has none.
+             */
+            salaryCap: number | null;
         }>;
     };
 };
@@ -23201,7 +23183,6 @@ export type MyContestEntriesResponse = {
         contestId: string;
         squadId: string;
         squadName: string;
-        entryNumber: number;
         name: string;
         /**
          * The entry's status on each covered slot it has a row for, in the contest's slot order (#2016).
@@ -23215,10 +23196,6 @@ export type MyContestEntriesResponse = {
              * DRAFT until the owner submits complete picks for this slot; only a SUBMITTED slot counts on the leaderboard, in standings and at settlement (#481, per event since #713, per slot since #2016).
              */
             status: 'DRAFT' | 'SUBMITTED';
-            /**
-             * When the slot's picks were submitted; null while a draft.
-             */
-            submittedAt: string | null;
         }>;
         /**
          * A roster contest entry's tiebreaker, kept on its one slot row (#2016); null until given, and in every other contest, whose tiebreaker is guessed with its game picks.
@@ -23237,7 +23214,7 @@ export type MyContestEntriesResponse = {
          */
         updatedAt: string;
         /**
-         * The entry's picked participants, each naming its event. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.
+         * The entry's picked participants, each naming its event, in lineup order (#3140): by the contest's event order, then tier 1 first, then the dearest first, a pick with no tier or price after those with one, then by name; a client keeps this order. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.
          */
         participants?: Array<{
             pickId: string;
@@ -23248,11 +23225,39 @@ export type MyContestEntriesResponse = {
             sportEventId: string;
             participantId: string;
             participantName: string;
-            participantStatus?: string | null;
             /**
              * When the participant was added to the contest entry.
              */
             pickedAt: string;
+            /**
+             * In a tiered contest, the pick's tier (1 is the top) in the set its event's picks come from (#3140); null in any other contest, or for a pick in no tier. Show it as given.
+             */
+            tierNumber: number | null;
+            /**
+             * In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given.
+             */
+            price: number | null;
+        }>;
+        /**
+         * The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.
+         */
+        lineupValue?: 'TIER' | 'PRICE' | null;
+        /**
+         * In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.
+         */
+        spends?: Array<{
+            /**
+             * One of the contest's events the entry has picks in.
+             */
+            sportEventId: string;
+            /**
+             * What the entry's picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by.
+             */
+            spent: number;
+            /**
+             * The event's salary cap (#2050); null when its set has none.
+             */
+            salaryCap: number | null;
         }>;
     }>;
     /**
@@ -23295,10 +23300,6 @@ export type ContestEntryListResponse = {
      */
     total: number;
     /**
-     * Whether any of the contest's events has its picks visible to non-owners: once the contest is live and that event has started, or once a random draw has dealt.
-     */
-    picksRevealed: boolean;
-    /**
      * Entries for the contest, the requester's own squad's first. Each entry lists participants[]: all of them for the requester's own entries, and only the revealed events' picks for everyone else's. The requester's entry ids alone are `myEntryIds` on `getContest`.
      */
     entries: Array<{
@@ -23306,7 +23307,6 @@ export type ContestEntryListResponse = {
         contestId: string;
         squadId: string;
         squadName: string;
-        entryNumber: number;
         name: string;
         /**
          * The entry's status on each covered slot it has a row for, in the contest's slot order (#2016).
@@ -23320,10 +23320,6 @@ export type ContestEntryListResponse = {
              * DRAFT until the owner submits complete picks for this slot; only a SUBMITTED slot counts on the leaderboard, in standings and at settlement (#481, per event since #713, per slot since #2016).
              */
             status: 'DRAFT' | 'SUBMITTED';
-            /**
-             * When the slot's picks were submitted; null while a draft.
-             */
-            submittedAt: string | null;
         }>;
         /**
          * A roster contest entry's tiebreaker, kept on its one slot row (#2016); null until given, and in every other contest, whose tiebreaker is guessed with its game picks.
@@ -23342,7 +23338,7 @@ export type ContestEntryListResponse = {
          */
         updatedAt: string;
         /**
-         * The entry's picked participants, each naming its event. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.
+         * The entry's picked participants, each naming its event, in lineup order (#3140): by the contest's event order, then tier 1 first, then the dearest first, a pick with no tier or price after those with one, then by name; a client keeps this order. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.
          */
         participants?: Array<{
             pickId: string;
@@ -23353,11 +23349,39 @@ export type ContestEntryListResponse = {
             sportEventId: string;
             participantId: string;
             participantName: string;
-            participantStatus?: string | null;
             /**
              * When the participant was added to the contest entry.
              */
             pickedAt: string;
+            /**
+             * In a tiered contest, the pick's tier (1 is the top) in the set its event's picks come from (#3140); null in any other contest, or for a pick in no tier. Show it as given.
+             */
+            tierNumber: number | null;
+            /**
+             * In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given.
+             */
+            price: number | null;
+        }>;
+        /**
+         * The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.
+         */
+        lineupValue?: 'TIER' | 'PRICE' | null;
+        /**
+         * In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.
+         */
+        spends?: Array<{
+            /**
+             * One of the contest's events the entry has picks in.
+             */
+            sportEventId: string;
+            /**
+             * What the entry's picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by.
+             */
+            spent: number;
+            /**
+             * The event's salary cap (#2050); null when its set has none.
+             */
+            salaryCap: number | null;
         }>;
     }>;
 };
@@ -23483,8 +23507,11 @@ export type SelectionStateResponse = {
          */
         pickedAt: string;
     }>;
-    availableParticipantIds: Array<string>;
     selectedEntryId?: string | null;
+    /**
+     * Whether the entry asked for (`entryId`) is one whose picks the viewer may not see in this event (#3133): another team's, while the event's picks are still hidden, or no entry of the contest. The room then answers the viewer's own entry (`selectedEntryId`) instead. False when no entry is asked for. A client shows the asked entry's picks as hidden on this answer alone, never by comparing `selectedEntryId` with the entry it asked for.
+     */
+    askedEntryHidden: boolean;
     selectedEntryName?: string | null;
     tiebreakerValue?: number | null;
     /**
@@ -23688,6 +23715,20 @@ export type SaveGamePicksRequest = {
  */
 export type SurvivorLeaderboardResponse = {
     contestId: string;
+    /**
+     * The contest's survivor rules, the ones its standings are worked out by (#3162): its lives and whether teams can be picked again. The board words its rules from these and assumes neither.
+     */
+    rules: {
+        contestType: 'SURVIVOR';
+        /**
+         * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second.
+         */
+        lives: number;
+        /**
+         * Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams.
+         */
+        reuseTeamsOnceAllUsed: boolean;
+    };
     /**
      * The week the board opens on, by its `contestSeasonSlotId`: the latest week that has started, else the first. Null for a contest with no weeks.
      */
@@ -24148,7 +24189,6 @@ export type GamePicksResponse = {
      * The entry's status on this entry slot: DRAFT while picking, SUBMITTED once every game is picked and submitted. Only a submitted week counts.
      */
     status: 'DRAFT' | 'SUBMITTED';
-    submittedAt: string | null;
     /**
      * A bracket that starts after the event's opening round (a second-chance bracket, #721): its first round, whose first game closes the picks; that round's games are in `games`. Null for a bracket that starts with the event, whose picks close at the event's start, and in a pick'em or survivor pool (#3076). A client words the close from this and works out no round of its own.
      */
@@ -24216,7 +24256,7 @@ export type GamePicksResponse = {
      */
     maxPossiblePoints: number | null;
     /**
-     * The entry slot's games in game-number order: a pick'em or survivor week's own slot's, a bracket's covered rounds'. Cancelled games are left out: they are not picked. In a pick'em or survivor pool so are games postponed or moved to another week (#2016).
+     * The entry slot's games in the order its pick screen lists them (#3140), which a client keeps: a bracket by round then match, a pick'em or survivor week by kickoff, then round and match. They are a pick'em or survivor week's own slot's, a bracket's covered rounds'. Cancelled games are left out: they are not picked. In a pick'em or survivor pool so are games postponed or moved to another week (#2016).
      */
     games: Array<{
         sportEventRoundMatchId: string;
@@ -24520,10 +24560,6 @@ export type RosterPickPreviewResponse = {
         }>;
     }>;
     /**
-     * The field rows that can be picked: every row not withdrawn.
-     */
-    availableParticipantIds: Array<string>;
-    /**
      * How many of the trial picks are in the event's field.
      */
     pickCount: number;
@@ -24581,19 +24617,19 @@ export type GamePickPreviewRequest = {
          */
         mode: 'STRAIGHT_UP' | 'CONFIDENCE';
         /**
-         * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.
+         * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.
          */
-        rankedTopN?: number | null;
+        rankedTopN: number | null;
     } | {
         contestType: 'SURVIVOR';
         /**
-         * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.
+         * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second.
          */
-        lives?: number;
+        lives: number;
         /**
-         * Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes.
+         * Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams.
          */
-        reuseTeamsOnceAllUsed?: boolean;
+        reuseTeamsOnceAllUsed: boolean;
     } | {
         contestType: 'BRACKET';
     };
@@ -24669,7 +24705,7 @@ export type GamePickPreviewResponse = {
      */
     tiebreakerMatchId: string | null;
     /**
-     * The games an entry would pick, in game-number order: cancelled games left out.
+     * The games an entry would pick, in the order its pick screen lists them (#3140): a bracket by round then match, a pick'em or survivor week by kickoff, then round and match. A client keeps this order. Cancelled games are left out.
      */
     games: Array<{
         sportEventRoundMatchId: string;
@@ -31506,22 +31542,6 @@ export type SlotResettleResponse = {
     canResettle: boolean;
 };
 
-export type SetSeasonSeedGroupNamesRequest = {
-    /**
-     * The groups to name, each once; groups left out keep their name.
-     */
-    names: Array<{
-        /**
-         * A seed group of the slot's competition that takes a name each Season (SeasonSlotSeatGroupDto.id).
-         */
-        seedGroupId: string;
-        /**
-         * Its name this Season as the league publishes it ("East"), or null to clear it.
-         */
-        name: string | null;
-    }>;
-};
-
 export type SeasonSeedGroupListResponse = {
     /**
      * Every seed group of the slot's competition, in bracket order, with its name this Season.
@@ -31954,9 +31974,9 @@ export type SeasonSlotBracketSeatsResponse = {
 
 export type SetSeasonSlotBracketSeatsRequest = {
     /**
-     * The seats to set, each once; seats left out keep their team.
+     * The seats to set, each once; seats left out keep their team. Left out, no seat changes, so a released event's slot (409 SPORT_EVENT_BRACKET_LOCKED for seats) can still have its group names corrected.
      */
-    seats: Array<{
+    seats?: Array<{
         /**
          * One of the slot's seats (SeasonSlotSeatDto.id).
          */
@@ -31969,6 +31989,19 @@ export type SetSeasonSlotBracketSeatsRequest = {
          * On a seat whose group the Season sets (`groupSetPerSeason`), its group, one of the slot's `groups`, set with the team (422 BRACKET_SEAT_GROUP_REQUIRED for one without the other), or null with a null team to empty it. Left out or null on every other seat (422 BRACKET_SEAT_GROUP_FIXED otherwise).
          */
         seedGroupId?: string | null;
+    }>;
+    /**
+     * Seed groups to name this Season, each once, written before the seats; groups left out keep their name.
+     */
+    seedGroupNames?: Array<{
+        /**
+         * A seed group of the slot's competition that takes a name each Season (SeasonSlotSeatGroupDto.id).
+         */
+        seedGroupId: string;
+        /**
+         * Its name this Season as the league publishes it ("East"), or null to clear it.
+         */
+        name: string | null;
     }>;
     /**
      * When the bracket was announced, for a past Season's seats (the test data file carries it): each seat whose team changes takes it. Left out, the time of this write. A game between two seated teams is their match's game only if it kicks off after both were set, so a past Season's games link only when this is stated.
@@ -33364,10 +33397,6 @@ export type SquaresEntryDto = {
      */
     boxCount: number;
     /**
-     * How many scoring moments its boxes won so far.
-     */
-    periodsWon: number;
-    /**
      * Its settled place, "T1" when shared; null until the contest is Final.
      */
     displayPosition: string | null;
@@ -33774,10 +33803,6 @@ export type SquaresBoardResponse = {
          */
         boxCount: number;
         /**
-         * How many scoring moments its boxes won so far.
-         */
-        periodsWon: number;
-        /**
          * Its settled place, "T1" when shared; null until the contest is Final.
          */
         displayPosition: string | null;
@@ -33925,10 +33950,6 @@ export type CupDto = {
      * The sports league, such as "PGA TOUR".
      */
     sportLeagueName: string;
-    /**
-     * Which of the sports league's cups it is.
-     */
-    cupDefinitionId: string;
     /**
      * What the cup is called: its display strings (`cupName.<KIND>`) are its name, its one line and its (?) text. NAMED fills `{{name}}` from `properName`.
      */
@@ -34094,10 +34115,6 @@ export type CupListResponse = {
          * The sports league, such as "PGA TOUR".
          */
         sportLeagueName: string;
-        /**
-         * Which of the sports league's cups it is.
-         */
-        cupDefinitionId: string;
         /**
          * What the cup is called: its display strings (`cupName.<KIND>`) are its name, its one line and its (?) text. NAMED fills `{{name}}` from `properName`.
          */
@@ -34391,10 +34408,6 @@ export type CupProjectedStandingDto = {
      */
     points: number;
     /**
-     * Points the live contests would add (tenths).
-     */
-    gained: number;
-    /**
      * Places gained (positive) or lost (negative) against the standings as they are.
      */
     movement: number;
@@ -34442,10 +34455,6 @@ export type CupProjectionDto = {
          */
         points: number;
         /**
-         * Points the live contests would add (tenths).
-         */
-        gained: number;
-        /**
          * Places gained (positive) or lost (negative) against the standings as they are.
          */
         movement: number;
@@ -34489,10 +34498,6 @@ export type CupProjectionResponse = {
              * Points if the live contests ended now (tenths), the counted contests' included.
              */
             points: number;
-            /**
-             * Points the live contests would add (tenths).
-             */
-            gained: number;
             /**
              * Places gained (positive) or lost (negative) against the standings as they are.
              */
@@ -35518,17 +35523,9 @@ export type EventPageOfferDto = {
              */
             weekNumber: number | null;
             /**
-             * The competition the slot is in (#2153); a template's slots all sit in one.
-             */
-            sportLeagueCompetitionId: string;
-            /**
              * That competition's code, such as REGULAR or CFP; nothing parses it.
              */
             competitionCode: string;
-            /**
-             * That competition's place in its phase.
-             */
-            competitionOrderIndex: number;
             /**
              * Its phase's kind: PRESEASON, REGULAR, POSTSEASON_CONFERENCE or POSTSEASON.
              */
@@ -35636,9 +35633,9 @@ export type EventPageOfferDto = {
              */
             mode: 'STRAIGHT_UP' | 'CONFIDENCE';
             /**
-             * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.
+             * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.
              */
-            rankedTopN?: number | null;
+            rankedTopN: number | null;
             /**
              * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
@@ -35656,13 +35653,13 @@ export type EventPageOfferDto = {
         } | {
             contestType: 'SURVIVOR';
             /**
-             * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.
+             * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second.
              */
-            lives?: number;
+            lives: number;
             /**
-             * Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes.
+             * Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams.
              */
-            reuseTeamsOnceAllUsed?: boolean;
+            reuseTeamsOnceAllUsed: boolean;
             /**
              * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
@@ -35675,7 +35672,7 @@ export type EventPageOfferDto = {
             maxEntriesPerSquad: number | null;
         };
         /**
-         * The bounds and defaults of the rules a contest from the template may set (#2107).
+         * The bounds of the rules a contest from the template may set (#2107).
          */
         rulesLimits: {
             /**
@@ -35694,10 +35691,6 @@ export type EventPageOfferDto = {
              * The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this.
              */
             livesMax: number;
-            /**
-             * The lives a survivor entry has when the rules leave them out.
-             */
-            livesDefault: number;
             /**
              * The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.
              */
@@ -35795,32 +35788,6 @@ export type EventPageOfferDto = {
          */
         scoringBounds: {
             /**
-             * The range of what an unplayed golf round scores against par.
-             */
-            unplayedRoundToPar: {
-                /**
-                 * The lowest value taken.
-                 */
-                min: number;
-                /**
-                 * The highest value taken.
-                 */
-                max: number;
-            };
-            /**
-             * The range of how many finishing places score.
-             */
-            finishPlaces: {
-                /**
-                 * The lowest value taken.
-                 */
-                min: number;
-                /**
-                 * The highest value taken.
-                 */
-                max: number;
-            };
-            /**
              * The range of what one finishing place scores.
              */
             placePoints: {
@@ -35916,10 +35883,6 @@ export type EventPageOfferDto = {
      * OPEN: Create contest would take the contest on the next slot's event now. NOT_YET: the event is still to open (not released, field not loaded, or a bracket's teams not set); show when it is expected from its start date.
      */
     state: 'OPEN' | 'NOT_YET';
-    /**
-     * What a NOT_YET offer waits for: EVENT_NOT_RELEASED, FIELD_NOT_LOADED or BRACKET_NOT_SET. Null when OPEN.
-     */
-    waitingFor: 'EVENT_NOT_RELEASED' | 'FIELD_NOT_LOADED' | 'FIELD_NOT_DECIDED' | 'BRACKET_NOT_SET' | 'PICKS_NOT_TIERED' | 'EVENT_STARTED' | 'NO_GAME_LEFT' | null;
     /**
      * The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest.
      */
@@ -36073,10 +36036,6 @@ export type EventPageDto = {
      */
     sportLeagueName: string;
     /**
-     * The slot definition the page shows (#2010, #2050), such as the NFL's conference championships: each Season has a slot of it, and every offer is shown with the next one not yet over.
-     */
-    sportLeagueCompetitionSlotId: string;
-    /**
      * The page's ways to play in order, each with its next slot. Offers with no slot left to take the contest are left out, so an active page can have none: it is between seasons.
      */
     offers: Array<{
@@ -36122,17 +36081,9 @@ export type EventPageDto = {
                  */
                 weekNumber: number | null;
                 /**
-                 * The competition the slot is in (#2153); a template's slots all sit in one.
-                 */
-                sportLeagueCompetitionId: string;
-                /**
                  * That competition's code, such as REGULAR or CFP; nothing parses it.
                  */
                 competitionCode: string;
-                /**
-                 * That competition's place in its phase.
-                 */
-                competitionOrderIndex: number;
                 /**
                  * Its phase's kind: PRESEASON, REGULAR, POSTSEASON_CONFERENCE or POSTSEASON.
                  */
@@ -36240,9 +36191,9 @@ export type EventPageDto = {
                  */
                 mode: 'STRAIGHT_UP' | 'CONFIDENCE';
                 /**
-                 * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.
+                 * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.
                  */
-                rankedTopN?: number | null;
+                rankedTopN: number | null;
                 /**
                  * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                  */
@@ -36260,13 +36211,13 @@ export type EventPageDto = {
             } | {
                 contestType: 'SURVIVOR';
                 /**
-                 * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.
+                 * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second.
                  */
-                lives?: number;
+                lives: number;
                 /**
-                 * Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes.
+                 * Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams.
                  */
-                reuseTeamsOnceAllUsed?: boolean;
+                reuseTeamsOnceAllUsed: boolean;
                 /**
                  * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                  */
@@ -36279,7 +36230,7 @@ export type EventPageDto = {
                 maxEntriesPerSquad: number | null;
             };
             /**
-             * The bounds and defaults of the rules a contest from the template may set (#2107).
+             * The bounds of the rules a contest from the template may set (#2107).
              */
             rulesLimits: {
                 /**
@@ -36298,10 +36249,6 @@ export type EventPageDto = {
                  * The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this.
                  */
                 livesMax: number;
-                /**
-                 * The lives a survivor entry has when the rules leave them out.
-                 */
-                livesDefault: number;
                 /**
                  * The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.
                  */
@@ -36399,32 +36346,6 @@ export type EventPageDto = {
              */
             scoringBounds: {
                 /**
-                 * The range of what an unplayed golf round scores against par.
-                 */
-                unplayedRoundToPar: {
-                    /**
-                     * The lowest value taken.
-                     */
-                    min: number;
-                    /**
-                     * The highest value taken.
-                     */
-                    max: number;
-                };
-                /**
-                 * The range of how many finishing places score.
-                 */
-                finishPlaces: {
-                    /**
-                     * The lowest value taken.
-                     */
-                    min: number;
-                    /**
-                     * The highest value taken.
-                     */
-                    max: number;
-                };
-                /**
                  * The range of what one finishing place scores.
                  */
                 placePoints: {
@@ -36520,10 +36441,6 @@ export type EventPageDto = {
          * OPEN: Create contest would take the contest on the next slot's event now. NOT_YET: the event is still to open (not released, field not loaded, or a bracket's teams not set); show when it is expected from its start date.
          */
         state: 'OPEN' | 'NOT_YET';
-        /**
-         * What a NOT_YET offer waits for: EVENT_NOT_RELEASED, FIELD_NOT_LOADED or BRACKET_NOT_SET. Null when OPEN.
-         */
-        waitingFor: 'EVENT_NOT_RELEASED' | 'FIELD_NOT_LOADED' | 'FIELD_NOT_DECIDED' | 'BRACKET_NOT_SET' | 'PICKS_NOT_TIERED' | 'EVENT_STARTED' | 'NO_GAME_LEFT' | null;
         /**
          * The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest.
          */
@@ -36682,10 +36599,6 @@ export type EventPageResponse = {
          */
         sportLeagueName: string;
         /**
-         * The slot definition the page shows (#2010, #2050), such as the NFL's conference championships: each Season has a slot of it, and every offer is shown with the next one not yet over.
-         */
-        sportLeagueCompetitionSlotId: string;
-        /**
          * The page's ways to play in order, each with its next slot. Offers with no slot left to take the contest are left out, so an active page can have none: it is between seasons.
          */
         offers: Array<{
@@ -36731,17 +36644,9 @@ export type EventPageResponse = {
                      */
                     weekNumber: number | null;
                     /**
-                     * The competition the slot is in (#2153); a template's slots all sit in one.
-                     */
-                    sportLeagueCompetitionId: string;
-                    /**
                      * That competition's code, such as REGULAR or CFP; nothing parses it.
                      */
                     competitionCode: string;
-                    /**
-                     * That competition's place in its phase.
-                     */
-                    competitionOrderIndex: number;
                     /**
                      * Its phase's kind: PRESEASON, REGULAR, POSTSEASON_CONFERENCE or POSTSEASON.
                      */
@@ -36849,9 +36754,9 @@ export type EventPageResponse = {
                      */
                     mode: 'STRAIGHT_UP' | 'CONFIDENCE';
                     /**
-                     * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.
+                     * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.
                      */
-                    rankedTopN?: number | null;
+                    rankedTopN: number | null;
                     /**
                      * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
@@ -36869,13 +36774,13 @@ export type EventPageResponse = {
                 } | {
                     contestType: 'SURVIVOR';
                     /**
-                     * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.
+                     * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second.
                      */
-                    lives?: number;
+                    lives: number;
                     /**
-                     * Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes.
+                     * Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams.
                      */
-                    reuseTeamsOnceAllUsed?: boolean;
+                    reuseTeamsOnceAllUsed: boolean;
                     /**
                      * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
@@ -36888,7 +36793,7 @@ export type EventPageResponse = {
                     maxEntriesPerSquad: number | null;
                 };
                 /**
-                 * The bounds and defaults of the rules a contest from the template may set (#2107).
+                 * The bounds of the rules a contest from the template may set (#2107).
                  */
                 rulesLimits: {
                     /**
@@ -36907,10 +36812,6 @@ export type EventPageResponse = {
                      * The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this.
                      */
                     livesMax: number;
-                    /**
-                     * The lives a survivor entry has when the rules leave them out.
-                     */
-                    livesDefault: number;
                     /**
                      * The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.
                      */
@@ -37008,32 +36909,6 @@ export type EventPageResponse = {
                  */
                 scoringBounds: {
                     /**
-                     * The range of what an unplayed golf round scores against par.
-                     */
-                    unplayedRoundToPar: {
-                        /**
-                         * The lowest value taken.
-                         */
-                        min: number;
-                        /**
-                         * The highest value taken.
-                         */
-                        max: number;
-                    };
-                    /**
-                     * The range of how many finishing places score.
-                     */
-                    finishPlaces: {
-                        /**
-                         * The lowest value taken.
-                         */
-                        min: number;
-                        /**
-                         * The highest value taken.
-                         */
-                        max: number;
-                    };
-                    /**
                      * The range of what one finishing place scores.
                      */
                     placePoints: {
@@ -37129,10 +37004,6 @@ export type EventPageResponse = {
              * OPEN: Create contest would take the contest on the next slot's event now. NOT_YET: the event is still to open (not released, field not loaded, or a bracket's teams not set); show when it is expected from its start date.
              */
             state: 'OPEN' | 'NOT_YET';
-            /**
-             * What a NOT_YET offer waits for: EVENT_NOT_RELEASED, FIELD_NOT_LOADED or BRACKET_NOT_SET. Null when OPEN.
-             */
-            waitingFor: 'EVENT_NOT_RELEASED' | 'FIELD_NOT_LOADED' | 'FIELD_NOT_DECIDED' | 'BRACKET_NOT_SET' | 'PICKS_NOT_TIERED' | 'EVENT_STARTED' | 'NO_GAME_LEFT' | null;
             /**
              * The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest.
              */
@@ -37211,34 +37082,10 @@ export type EventPageResponse = {
             } | null;
         }>;
     };
-};
-
-/**
- * Filters for the event page list.
- */
-export type EventPageListQuery = {
     /**
-     * Only this sport's pages. Omitted: every sport's.
+     * The page to show as next up (#3140): the sport's first upcoming page, soonest first, whose primary offer's slot starts after this page's; when this page has no dated primary offer, the sport's soonest other upcoming page. Null for a retired page, or when nothing comes after it. Show it as given.
      */
-    sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
-    /**
-     * true: only the pages with a slot coming, the one their primary offer shows (with `contestType`, their soonest offer of that type), soonest first (#1202). Omitted or false: every active page, by sport then display order.
-     */
-    upcoming?: boolean;
-    /**
-     * Only offers of this contest type, and only the pages left with one (#2507): the Clutch Card page's calendar asks for CLUTCH_CARD. Omitted: every offer.
-     */
-    contestType?: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
-};
-
-/**
- * The active event pages.
- */
-export type EventPageListResponse = {
-    /**
-     * The active pages, by sport then display order, or soonest first when only the upcoming ones are asked for. A page between seasons has no offers.
-     */
-    eventPages: Array<{
+    nextUp: {
         id: string;
         /**
          * The sport the page belongs to.
@@ -37310,10 +37157,6 @@ export type EventPageListResponse = {
          */
         sportLeagueName: string;
         /**
-         * The slot definition the page shows (#2010, #2050), such as the NFL's conference championships: each Season has a slot of it, and every offer is shown with the next one not yet over.
-         */
-        sportLeagueCompetitionSlotId: string;
-        /**
          * The page's ways to play in order, each with its next slot. Offers with no slot left to take the contest are left out, so an active page can have none: it is between seasons.
          */
         offers: Array<{
@@ -37359,17 +37202,9 @@ export type EventPageListResponse = {
                      */
                     weekNumber: number | null;
                     /**
-                     * The competition the slot is in (#2153); a template's slots all sit in one.
-                     */
-                    sportLeagueCompetitionId: string;
-                    /**
                      * That competition's code, such as REGULAR or CFP; nothing parses it.
                      */
                     competitionCode: string;
-                    /**
-                     * That competition's place in its phase.
-                     */
-                    competitionOrderIndex: number;
                     /**
                      * Its phase's kind: PRESEASON, REGULAR, POSTSEASON_CONFERENCE or POSTSEASON.
                      */
@@ -37477,9 +37312,9 @@ export type EventPageListResponse = {
                      */
                     mode: 'STRAIGHT_UP' | 'CONFIDENCE';
                     /**
-                     * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.
+                     * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.
                      */
-                    rankedTopN?: number | null;
+                    rankedTopN: number | null;
                     /**
                      * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
@@ -37497,13 +37332,13 @@ export type EventPageListResponse = {
                 } | {
                     contestType: 'SURVIVOR';
                     /**
-                     * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.
+                     * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second.
                      */
-                    lives?: number;
+                    lives: number;
                     /**
-                     * Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes.
+                     * Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams.
                      */
-                    reuseTeamsOnceAllUsed?: boolean;
+                    reuseTeamsOnceAllUsed: boolean;
                     /**
                      * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
@@ -37516,7 +37351,7 @@ export type EventPageListResponse = {
                     maxEntriesPerSquad: number | null;
                 };
                 /**
-                 * The bounds and defaults of the rules a contest from the template may set (#2107).
+                 * The bounds of the rules a contest from the template may set (#2107).
                  */
                 rulesLimits: {
                     /**
@@ -37535,10 +37370,6 @@ export type EventPageListResponse = {
                      * The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this.
                      */
                     livesMax: number;
-                    /**
-                     * The lives a survivor entry has when the rules leave them out.
-                     */
-                    livesDefault: number;
                     /**
                      * The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.
                      */
@@ -37636,32 +37467,6 @@ export type EventPageListResponse = {
                  */
                 scoringBounds: {
                     /**
-                     * The range of what an unplayed golf round scores against par.
-                     */
-                    unplayedRoundToPar: {
-                        /**
-                         * The lowest value taken.
-                         */
-                        min: number;
-                        /**
-                         * The highest value taken.
-                         */
-                        max: number;
-                    };
-                    /**
-                     * The range of how many finishing places score.
-                     */
-                    finishPlaces: {
-                        /**
-                         * The lowest value taken.
-                         */
-                        min: number;
-                        /**
-                         * The highest value taken.
-                         */
-                        max: number;
-                    };
-                    /**
                      * The range of what one finishing place scores.
                      */
                     placePoints: {
@@ -37758,9 +37563,583 @@ export type EventPageListResponse = {
              */
             state: 'OPEN' | 'NOT_YET';
             /**
-             * What a NOT_YET offer waits for: EVENT_NOT_RELEASED, FIELD_NOT_LOADED or BRACKET_NOT_SET. Null when OPEN.
+             * The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest.
              */
-            waitingFor: 'EVENT_NOT_RELEASED' | 'FIELD_NOT_LOADED' | 'FIELD_NOT_DECIDED' | 'BRACKET_NOT_SET' | 'PICKS_NOT_TIERED' | 'EVENT_STARTED' | 'NO_GAME_LEFT' | null;
+            nextSlot: {
+                /**
+                 * The Season slot the offer is shown with: one of its slot definition's, in the current or a coming Season.
+                 */
+                seasonSlotId: string;
+                /**
+                 * The sport event that owns the slot: the one Create contest starts on.
+                 */
+                sportEventId: string;
+                /**
+                 * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+                 */
+                name: string | null;
+                /**
+                 * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+                 */
+                weekName: {
+                    /**
+                     * The event's sport league's name, such as "NFL". Data, never translated.
+                     */
+                    league: string;
+                    /**
+                     * The week's number in its phase, from 1.
+                     */
+                    weekNumber: number;
+                } | null;
+                /**
+                 * The year the slot's Season is named for (SportEventDto.championshipYear).
+                 */
+                championshipYear: number;
+                /**
+                 * When the slot starts (#2623): its first game, else its published window; never its event's start, which for a later round of a postseason is weeks earlier. Null while neither is known: show "Date to be set".
+                 */
+                startDate: string | null;
+                /**
+                 * When the slot ends: its last game, else its published window; null when not known.
+                 */
+                endDate: string | null;
+                /**
+                 * Whether the slot has started, by the one rule (hasSeasonSlotStarted): show it as under way. Never work it out from startDate.
+                 */
+                hasStarted: boolean;
+            };
+            /**
+             * When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given.
+             */
+            closesAt: string;
+            /**
+             * For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup.
+             */
+            scoringProfile: {
+                /**
+                 * The scoring profile's code. Its screen words are the display strings keyed by it (scoringProfile.<CODE>.name, .description).
+                 */
+                code: string;
+                /**
+                 * The stats it counts, in the profile's own order (the order a box score lists them). Show them in this order; never sort or filter them.
+                 */
+                weights: Array<{
+                    /**
+                     * The stat counted.
+                     */
+                    stat: 'PASSING_TOUCHDOWNS' | 'RUSHING_TOUCHDOWNS' | 'RECEIVING_TOUCHDOWNS' | 'RECEPTIONS' | 'PASSING_YARDS' | 'RUSHING_YARDS' | 'RECEIVING_YARDS' | 'POINTS' | 'REBOUNDS' | 'ASSISTS' | 'GOALS' | 'SHOTS_ON_GOAL' | 'SHOTS_ON_TARGET' | 'TOTAL_BASES' | 'RUNS' | 'RUNS_BATTED_IN' | 'WALKS' | 'STOLEN_BASES';
+                    /**
+                     * Points earned for every perUnits of the stat.
+                     */
+                    points: number;
+                    /**
+                     * How many of the stat earn the points: 1 for "per touchdown", 10 for "per 10 yards".
+                     */
+                    perUnits: number;
+                }>;
+            } | null;
+        }>;
+    } | null;
+};
+
+/**
+ * Filters for the event page list.
+ */
+export type EventPageListQuery = {
+    /**
+     * Only this sport's pages. Omitted: every sport's.
+     */
+    sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
+    /**
+     * Only offers of this contest type, and only the pages left with one (#2507): the Clutch Card page's calendar asks for CLUTCH_CARD. Omitted: every offer.
+     */
+    contestType?: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
+};
+
+/**
+ * The active event pages with a slot coming.
+ */
+export type EventPageListResponse = {
+    /**
+     * The active pages with a slot coming, the one their primary offer shows (with `contestType`, their soonest offer of that type), soonest first (#1202). A page between seasons has no offers, so it is not listed.
+     */
+    eventPages: Array<{
+        id: string;
+        /**
+         * The sport the page belongs to.
+         */
+        sport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
+        /**
+         * The sport's name, such as "Football", as the page titles it (#2107).
+         */
+        sportName: string;
+        /**
+         * The sport's stored URL segment, such as football: the first segment of the page's web address.
+         */
+        sportUrlSegment: string;
+        /**
+         * The page's sport league's stored URL segment, such as nfl: the second segment of the page's web address (#2466).
+         */
+        sportLeagueUrlSegment: string;
+        /**
+         * The page's URL segment, unique site-wide, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
+         */
+        urlSegment: string;
+        /**
+         * The page's web address, /play/<sportUrlSegment>/<sportLeagueUrlSegment>/<urlSegment>, built by the API from the three stored segments. Link to it as given.
+         */
+        path: string;
+        /**
+         * Where the page sits among its sport's pages, lower first.
+         */
+        displayOrder: number;
+        /**
+         * False for a retired page: it has no offers, and its URL goes to redirectTo, or says the page has moved.
+         */
+        isActive: boolean;
+        /**
+         * For a retired page with a successor, the page its URL now goes to; null otherwise.
+         */
+        redirectTo: {
+            /**
+             * The sport the page belongs to.
+             */
+            sport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
+            /**
+             * The sport's name, such as "Football", as the page titles it (#2107).
+             */
+            sportName: string;
+            /**
+             * The sport's stored URL segment, such as football: the first segment of the page's web address.
+             */
+            sportUrlSegment: string;
+            /**
+             * The page's sport league's stored URL segment, such as nfl: the second segment of the page's web address (#2466).
+             */
+            sportLeagueUrlSegment: string;
+            /**
+             * The page's URL segment, unique site-wide, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year).
+             */
+            urlSegment: string;
+            /**
+             * The page's web address, /play/<sportUrlSegment>/<sportLeagueUrlSegment>/<urlSegment>, built by the API from the three stored segments. Link to it as given.
+             */
+            path: string;
+        } | null;
+        /**
+         * The sport league whose slot the page shows (#2050).
+         */
+        sportLeagueId: string;
+        /**
+         * The sport league as screens away from its sport's own pages name it, such as "NFL".
+         */
+        sportLeagueName: string;
+        /**
+         * The page's ways to play in order, each with its next slot. Offers with no slot left to take the contest are left out, so an active page can have none: it is between seasons.
+         */
+        offers: Array<{
+            id: string;
+            /**
+             * The contest setup the offer starts as: Create contest's ?template=.
+             */
+            template: {
+                /**
+                 * Seeded contest template identifier.
+                 */
+                id: string;
+                /**
+                 * Sport league this template is offered for. Every template belongs to one sport league; two leagues offering the same setup each have their own copy, with the same templateKey.
+                 */
+                sportLeagueId: string;
+                /**
+                 * How a contest from the template covers its slots (#2010): ONE_SLOT, the one slot chosen; ALL_LISTED, every listed slot of the chosen event; FROM_SLOT, the chosen slot and every later listed slot of its Season.
+                 */
+                coverageMode: 'ONE_SLOT' | 'ALL_LISTED' | 'FROM_SLOT';
+                /**
+                 * The slot definitions the template covers, in play order. It is offered on an event that has a Season slot of one of them.
+                 */
+                slots: Array<{
+                    /**
+                     * The slot definition's id (SportLeagueCompetitionSlot).
+                     */
+                    id: string;
+                    /**
+                     * Its code in its league, such as WEEK_14, FINAL or MASTERS. An identifier; nothing parses it.
+                     */
+                    key: string;
+                    /**
+                     * The league's proper name for the slot, such as "Super Bowl"; null: screens use the word for its kind.
+                     */
+                    name: string | null;
+                    /**
+                     * What kind of slot it is: a WEEK of games, a postseason ROUND, a TOURNAMENT of its own, a PLAY_IN.
+                     */
+                    slotKind: 'WEEK' | 'PLAY_IN' | 'ROUND_OF_64' | 'ROUND_OF_32' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'THIRD_PLACE' | 'FINAL' | 'TOURNAMENT';
+                    /**
+                     * For a WEEK slot, its week; null otherwise.
+                     */
+                    weekNumber: number | null;
+                    /**
+                     * That competition's code, such as REGULAR or CFP; nothing parses it.
+                     */
+                    competitionCode: string;
+                    /**
+                     * Its phase's kind: PRESEASON, REGULAR, POSTSEASON_CONFERENCE or POSTSEASON.
+                     */
+                    phase: 'PRESEASON' | 'REGULAR' | 'POSTSEASON_CONFERENCE' | 'POSTSEASON';
+                    /**
+                     * How the slot's games are contested: HEAD_TO_HEAD or FIELD.
+                     */
+                    matchFormat: 'HEAD_TO_HEAD' | 'FIELD';
+                }>;
+                /**
+                 * The format a contest made from the template plays: follows from its contest type (#2051), never stored.
+                 */
+                contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
+                /**
+                 * How an entry picks in a contest created from this template.
+                 */
+                contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
+                /**
+                 * Stable machine key for the template.
+                 */
+                templateKey: string;
+                /**
+                 * Commissioner-facing template label.
+                 */
+                name: string;
+                /**
+                 * Commissioner-facing template description.
+                 */
+                description: string;
+                /**
+                 * Display order for template selection.
+                 */
+                sortOrder: number;
+                /**
+                 * Whether the template should be preselected in the create flow.
+                 */
+                isDefault: boolean;
+                /**
+                 * Whether the template is currently selectable.
+                 */
+                active: boolean;
+                /**
+                 * The rules and entries-per-team limit a contest made from the template copies.
+                 */
+                configuration: {
+                    contestType: 'TIERED';
+                    /**
+                     * How many golfers an entry picks from each of the event's tiers. The entry's total picks is the event's tier count times this.
+                     */
+                    picksPerTier: number;
+                    /**
+                     * How many golfer scores count toward the entry total, best first. At most the roster size.
+                     */
+                    countedScores: number;
+                    /**
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
+                     */
+                    maxEntriesPerSquad: number | null;
+                } | {
+                    contestType: 'BUDGET_PICK';
+                    /**
+                     * How many golfers an entry picks, from anywhere in the field.
+                     */
+                    rosterSize: number;
+                    /**
+                     * How many golfer scores count toward the entry total, best first. At most the roster size.
+                     */
+                    countedScores: number;
+                    /**
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
+                     */
+                    maxEntriesPerSquad: number | null;
+                } | {
+                    contestType: 'RANDOM_DRAW';
+                    /**
+                     * How many members of the field the draw deals each entry.
+                     */
+                    picksPerEntry: number;
+                    /**
+                     * How many golfer scores count toward the entry total, best first. At most the roster size.
+                     */
+                    countedScores: number;
+                    /**
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
+                     */
+                    maxEntriesPerSquad: number | null;
+                } | {
+                    contestType: 'CLUTCH_CARD';
+                    /**
+                     * How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this.
+                     */
+                    picksPerTier: number;
+                    /**
+                     * How many player scores count toward the entry total, best first. At most the entry's total picks.
+                     */
+                    countedScores: number;
+                    /**
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
+                     */
+                    maxEntriesPerSquad: number | null;
+                } | {
+                    contestType: 'PICK_EM';
+                    /**
+                     * STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.
+                     */
+                    mode: 'STRAIGHT_UP' | 'CONFIDENCE';
+                    /**
+                     * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.
+                     */
+                    rankedTopN: number | null;
+                    /**
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
+                     */
+                    maxEntriesPerSquad: number | null;
+                } | {
+                    contestType: 'SQUARES';
+                    /**
+                     * How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away.
+                     */
+                    maxSquaresPerEntry: number;
+                    /**
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
+                     */
+                    maxEntriesPerSquad: number | null;
+                } | {
+                    contestType: 'SURVIVOR';
+                    /**
+                     * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second.
+                     */
+                    lives: number;
+                    /**
+                     * Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams.
+                     */
+                    reuseTeamsOnceAllUsed: boolean;
+                    /**
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
+                     */
+                    maxEntriesPerSquad: number | null;
+                } | {
+                    contestType: 'BRACKET';
+                    /**
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
+                     */
+                    maxEntriesPerSquad: number | null;
+                };
+                /**
+                 * The bounds of the rules a contest from the template may set (#2107).
+                 */
+                rulesLimits: {
+                    /**
+                     * The most members of the field a budget entry may pick (BudgetContestRules.rosterSize).
+                     */
+                    rosterSizeMax: number;
+                    /**
+                     * The most members of the field a random draw may deal one entry (RandomDrawContestRules.picksPerEntry).
+                     */
+                    picksPerEntryMax: number;
+                    /**
+                     * The most boxes one squares entry may claim: the whole grid (SquaresContestRules.maxSquaresPerEntry).
+                     */
+                    maxSquaresPerEntryMax: number;
+                    /**
+                     * The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this.
+                     */
+                    livesMax: number;
+                    /**
+                     * The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.
+                     */
+                    rankedTopNMax: number | null;
+                };
+                /**
+                 * The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.
+                 */
+                fixedEntryLimit: number | null;
+                /**
+                 * How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.
+                 */
+                scoring: {
+                    scoringDefinition: 'STROKES_TO_PAR_TOTAL';
+                    /**
+                     * To-par total settings: what an unplayed round scores against par.
+                     */
+                    settings: {
+                        /**
+                         * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
+                         */
+                        unplayedRoundToPar: number;
+                    };
+                } | {
+                    scoringDefinition: 'FINISH_POSITION_POINTS';
+                    /**
+                     * Finish-position points settings: what each place scores and the "did not finish" value.
+                     */
+                    settings: {
+                        /**
+                         * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
+                         */
+                        places: Array<{
+                            /**
+                             * The finishing place, 1 the winner.
+                             */
+                            place: number;
+                            /**
+                             * What that place scores.
+                             */
+                            points: number;
+                        }>;
+                        /**
+                         * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
+                         */
+                        didNotFinishPoints: number;
+                    };
+                } | {
+                    scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
+                    /**
+                     * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
+                     */
+                    settings: {
+                        /**
+                         * What a win in the contest's first covered round scores.
+                         */
+                        pointsPerWin: number;
+                        /**
+                         * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
+                         */
+                        roundMultiplier: number;
+                        /**
+                         * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+                         */
+                        upsetBonusPerSeed: number;
+                    };
+                } | {
+                    scoringDefinition: 'COMPOSITE_TOTAL';
+                    /**
+                     * Composite total settings: none. The contest's scoring profile weighs each stat.
+                     */
+                    settings: {
+                        [key: string]: never;
+                    };
+                } | {
+                    scoringDefinition: 'CORRECT_PICK';
+                    /**
+                     * A pick'em's settings; null for a survivor, which scores survival, not points.
+                     */
+                    settings: {
+                        /**
+                         * What a correct pick scores; in a confidence pool, times the pick's confidence.
+                         */
+                        pointsPerWin: number;
+                        /**
+                         * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                         */
+                        pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+                    } | null;
+                } | {
+                    scoringDefinition: 'SQUARES_PERIOD_WIN';
+                };
+                /**
+                 * The bounds of each scoring setting a contest from the template may set (#2018).
+                 */
+                scoringBounds: {
+                    /**
+                     * The range of what one finishing place scores.
+                     */
+                    placePoints: {
+                        /**
+                         * The lowest value taken.
+                         */
+                        min: number;
+                        /**
+                         * The highest value taken.
+                         */
+                        max: number;
+                    };
+                    /**
+                     * The range of what a runner that did not finish scores.
+                     */
+                    didNotFinishPoints: {
+                        /**
+                         * The lowest value taken.
+                         */
+                        min: number;
+                        /**
+                         * The highest value taken.
+                         */
+                        max: number;
+                    };
+                    /**
+                     * The range of what a win in the first covered round scores.
+                     */
+                    pointsPerWin: {
+                        /**
+                         * The lowest value taken.
+                         */
+                        min: number;
+                        /**
+                         * The highest value taken.
+                         */
+                        max: number;
+                    };
+                    /**
+                     * The range of what each later round multiplies a win by.
+                     */
+                    roundMultiplier: {
+                        /**
+                         * The lowest value taken.
+                         */
+                        min: number;
+                        /**
+                         * The highest value taken.
+                         */
+                        max: number;
+                    };
+                    /**
+                     * The range of what each seed of difference adds to an upset.
+                     */
+                    upsetBonusPerSeed: {
+                        /**
+                         * The lowest value taken.
+                         */
+                        min: number;
+                        /**
+                         * The highest value taken.
+                         */
+                        max: number;
+                    };
+                };
+                /**
+                 * The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.
+                 */
+                tiebreaker: {
+                    /**
+                     * What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+                     */
+                    kind: 'WINNING_SCORE_TO_PAR' | 'GAME_TOTAL_POINTS';
+                    /**
+                     * The lowest guess a save takes.
+                     */
+                    min: number;
+                    /**
+                     * The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE.
+                     */
+                    max: number;
+                } | null;
+            };
+            /**
+             * Where the offer sits on its page, first first.
+             */
+            sortOrder: number;
+            /**
+             * The offer whose next slot heads the page: its dates are the page's. A page has one.
+             */
+            isPrimary: boolean;
+            /**
+             * OPEN: Create contest would take the contest on the next slot's event now. NOT_YET: the event is still to open (not released, field not loaded, or a bracket's teams not set); show when it is expected from its start date.
+             */
+            state: 'OPEN' | 'NOT_YET';
             /**
              * The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest.
              */
@@ -37858,13 +38237,96 @@ export type ListContestResultsQuery = {
      */
     place?: number;
     /**
-     * Only the contests that went final at or after this instant, within the year (#1782): League Home lists the last few days' finals without reading the whole year.
-     */
-    finishedSince?: string;
-    /**
      * The squad whose finish each listed contest carries in squadFinish, without narrowing the list (#1570): any finish of its in the contest, counted or not. Defaults to squadId. A squad outside the league is 404 SQUAD_NOT_FOUND.
      */
     finishOf?: string;
+    /**
+     * True lists only the contests finishOf's squad has an entry in, placed or not (#3135): a team's Past contests, a year at a time. Refused without finishOf or squadId (400 SQUAD_ID_REQUIRED).
+     */
+    enteredOnly?: boolean;
+};
+
+/**
+ * Whose finish each recently final contest carries.
+ */
+export type ListRecentlyFinalContestsQuery = {
+    /**
+     * The squad whose finish each listed contest carries in squadFinish: the viewer's team on League Home. A squad outside the league is 404 SQUAD_NOT_FOUND.
+     */
+    finishOf?: string;
+};
+
+/**
+ * A team's latest past contests (#3135), for My team's Past contests before All.
+ */
+export type SquadLatestContestsResponse = {
+    /**
+     * The team's newest past contests, the ones it entered, newest first, at most three: early in a year they run back into the year before.
+     */
+    contests: Array<{
+        contestId: string;
+        name: string;
+        /**
+         * The sports league its events are in, such as "PGA Tour".
+         */
+        sportLeagueName: string;
+        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
+        /**
+         * When it went final (instant).
+         */
+        completedAt: string;
+        /**
+         * Entries ranked in it; for a squares contest, every entry in it. 0 when nobody placed.
+         */
+        rankedEntryCount: number;
+        /**
+         * COUNTED: squads placed and earned championship points. NOT_COUNTED: its places earn nothing, as the championship profile decides (#2035); not written since cup weights went (#2023). NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes.
+         */
+        count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT' | 'NOT_IN_CHAMPIONSHIP';
+        /**
+         * The squads that finished 1st, several on a tie, in name order; empty when nobody placed, and for a squares contest.
+         */
+        winners: Array<{
+            squadId: string;
+            /**
+             * The squad's current name.
+             */
+            squadName: string;
+            /**
+             * The squad's built-in team icon.
+             */
+            squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
+        }>;
+        /**
+         * The finish of `finishOf`, else of the squadId filter's squad; null without either, when that squad did not place in the contest, and for a squares contest.
+         */
+        squadFinish: {
+            /**
+             * The squad's place from its best entry, 1 best.
+             */
+            place: number;
+            /**
+             * Whether another squad shares this place.
+             */
+            tied: boolean;
+            /**
+             * The place as shown: "T2" for a shared 2nd.
+             */
+            displayPlace: string;
+            /**
+             * Championship points in tenths of a point, as earned at settlement: 725 is 72.5.
+             */
+            points: number;
+        } | null;
+        /**
+         * Whether the squad `squadFinish` is for had an entry in the contest, placed or not: a team's Past contests are the ones it entered. False without `finishOf` or the squadId filter.
+         */
+        squadEntered: boolean;
+    }>;
+    /**
+     * Whether All would show more: a contest past these, or another year with finished contests.
+     */
+    hasMore: boolean;
 };
 
 /**
@@ -39395,6 +39857,61 @@ export type SquadHistoryDto = {
             };
         }>;
     }>;
+    /**
+     * Every perpetual trophy plate the squad's name is on (`listPerpetualTrophies`), newest Season first, then in the trophies' order; a client keeps this order.
+     */
+    plates: Array<{
+        /**
+         * The perpetual trophy the plate is on.
+         */
+        trophy: {
+            /**
+             * The contest setup (template) the trophy's contests are made from: with `slotDefinitionIds`, the trophy's key.
+             */
+            templateId: string;
+            /**
+             * For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone.
+             */
+            slotDefinitionIds: Array<string>;
+            /**
+             * The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as "Masters Tiered: 1 golfer per tier", so two setups on one slot never share a name.
+             */
+            name: string;
+            sportLeagueName: string;
+            contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
+        };
+        /**
+         * One plate of a perpetual trophy: a Season's winners.
+         */
+        plate: {
+            /**
+             * The Season the plate is for.
+             */
+            seasonId: string;
+            /**
+             * The Season's name, such as "2025-26".
+             */
+            seasonName: string;
+            /**
+             * The Season's championship year, which orders the plates.
+             */
+            year: number;
+            /**
+             * Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed.
+             */
+            winners: Array<{
+                squadId: string;
+                /**
+                 * The squad's current name.
+                 */
+                squadName: string;
+                /**
+                 * The squad's built-in team icon.
+                 */
+                squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
+            }>;
+        };
+    }>;
 };
 
 /**
@@ -39635,6 +40152,61 @@ export type SquadHistoryResponse = {
                     trophy: 'CHAMPION' | 'RUNNER_UP' | 'THIRD' | null;
                 };
             }>;
+        }>;
+        /**
+         * Every perpetual trophy plate the squad's name is on (`listPerpetualTrophies`), newest Season first, then in the trophies' order; a client keeps this order.
+         */
+        plates: Array<{
+            /**
+             * The perpetual trophy the plate is on.
+             */
+            trophy: {
+                /**
+                 * The contest setup (template) the trophy's contests are made from: with `slotDefinitionIds`, the trophy's key.
+                 */
+                templateId: string;
+                /**
+                 * For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone.
+                 */
+                slotDefinitionIds: Array<string>;
+                /**
+                 * The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as "Masters Tiered: 1 golfer per tier", so two setups on one slot never share a name.
+                 */
+                name: string;
+                sportLeagueName: string;
+                contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
+            };
+            /**
+             * One plate of a perpetual trophy: a Season's winners.
+             */
+            plate: {
+                /**
+                 * The Season the plate is for.
+                 */
+                seasonId: string;
+                /**
+                 * The Season's name, such as "2025-26".
+                 */
+                seasonName: string;
+                /**
+                 * The Season's championship year, which orders the plates.
+                 */
+                year: number;
+                /**
+                 * Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed.
+                 */
+                winners: Array<{
+                    squadId: string;
+                    /**
+                     * The squad's current name.
+                     */
+                    squadName: string;
+                    /**
+                     * The squad's built-in team icon.
+                     */
+                    squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
+                }>;
+            };
         }>;
     };
 };
@@ -39922,10 +40494,6 @@ export type PerpetualTrophyPlateDto = {
      */
     year: number;
     /**
-     * The Season's contests on the trophy, usually one; the one completed last first.
-     */
-    contestIds: Array<string>;
-    /**
      * Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed.
      */
     winners: Array<{
@@ -39939,6 +40507,62 @@ export type PerpetualTrophyPlateDto = {
          */
         squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
     }>;
+};
+
+/**
+ * One perpetual trophy plate a squad's name is on (#3140).
+ */
+export type SquadPerpetualPlateDto = {
+    /**
+     * The perpetual trophy the plate is on.
+     */
+    trophy: {
+        /**
+         * The contest setup (template) the trophy's contests are made from: with `slotDefinitionIds`, the trophy's key.
+         */
+        templateId: string;
+        /**
+         * For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone.
+         */
+        slotDefinitionIds: Array<string>;
+        /**
+         * The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as "Masters Tiered: 1 golfer per tier", so two setups on one slot never share a name.
+         */
+        name: string;
+        sportLeagueName: string;
+        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
+    };
+    /**
+     * One plate of a perpetual trophy: a Season's winners.
+     */
+    plate: {
+        /**
+         * The Season the plate is for.
+         */
+        seasonId: string;
+        /**
+         * The Season's name, such as "2025-26".
+         */
+        seasonName: string;
+        /**
+         * The Season's championship year, which orders the plates.
+         */
+        year: number;
+        /**
+         * Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed.
+         */
+        winners: Array<{
+            squadId: string;
+            /**
+             * The squad's current name.
+             */
+            squadName: string;
+            /**
+             * The squad's built-in team icon.
+             */
+            squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
+        }>;
+    };
 };
 
 /**
@@ -39957,10 +40581,6 @@ export type PerpetualTrophyDto = {
      * The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as "Masters Tiered: 1 golfer per tier", so two setups on one slot never share a name.
      */
     name: string;
-    /**
-     * The contest setup's name, the end of the trophy's name.
-     */
-    templateName: string;
     sportLeagueName: string;
     contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
     /**
@@ -39979,10 +40599,6 @@ export type PerpetualTrophyDto = {
          * The Season's championship year, which orders the plates.
          */
         year: number;
-        /**
-         * The Season's contests on the trophy, usually one; the one completed last first.
-         */
-        contestIds: Array<string>;
         /**
          * Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed.
          */
@@ -40020,10 +40636,6 @@ export type PerpetualTrophyListResponse = {
          * The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as "Masters Tiered: 1 golfer per tier", so two setups on one slot never share a name.
          */
         name: string;
-        /**
-         * The contest setup's name, the end of the trophy's name.
-         */
-        templateName: string;
         sportLeagueName: string;
         contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
         /**
@@ -40042,10 +40654,6 @@ export type PerpetualTrophyListResponse = {
              * The Season's championship year, which orders the plates.
              */
             year: number;
-            /**
-             * The Season's contests on the trophy, usually one; the one completed last first.
-             */
-            contestIds: Array<string>;
             /**
              * Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed.
              */
@@ -41196,7 +41804,7 @@ export type ActivityJobDto = {
     /**
      * The job's handler. Its kind follows from it.
      */
-    type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'SETTLE_GAME_CONTEST' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'REFRESH_SEASON_SLOT_DATES' | 'REFRESH_EVENT_LOCKS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'YEAR_IN_REVIEW_EMAILS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS' | 'CONTEST_ENTRY_REMINDERS' | 'SWEEPSTAKES_DRAW_RECEIPTS' | 'CHECK_CHAMPIONSHIP_YEAR' | 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS' | 'LEAGUE_MEMBER_JOINED_EMAILS' | 'LEAGUE_COMMISSIONER_NOTICES' | 'SPORT_EVENT_LIVE_STANDINGS' | 'CONTEST_LIVE_STANDINGS' | 'SPORT_EVENT_STILL_DRAFT_EMAILS' | 'DRAW_SWEEPSTAKES' | 'CHECK_PROVIDER_FINDINGS' | 'REOPEN_VOIDED_ENTRY_WEEKS';
+    type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'SETTLE_GAME_CONTEST' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'REFRESH_SEASON_SLOT_DATES' | 'REFRESH_EVENT_LOCKS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'YEAR_IN_REVIEW_EMAILS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS' | 'CONTEST_ENTRY_REMINDERS' | 'SWEEPSTAKES_DRAW_RECEIPTS' | 'CHECK_CHAMPIONSHIP_YEAR' | 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS' | 'LEAGUE_MEMBER_JOINED_EMAILS' | 'LEAGUE_COMMISSIONER_NOTICES' | 'SPORT_EVENT_LIVE_STANDINGS' | 'CONTEST_LIVE_STANDINGS' | 'SPORT_EVENT_STILL_DRAFT_EMAILS' | 'DRAW_SWEEPSTAKES' | 'CHECK_PROVIDER_FINDINGS' | 'REOPEN_VOIDED_ENTRY_WEEKS' | 'TELL_SETTLED_EVENT_START';
     /**
      * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
      */
@@ -41337,7 +41945,7 @@ export type ActivityListResponse = {
         /**
          * The job's handler. Its kind follows from it.
          */
-        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'SETTLE_GAME_CONTEST' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'REFRESH_SEASON_SLOT_DATES' | 'REFRESH_EVENT_LOCKS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'YEAR_IN_REVIEW_EMAILS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS' | 'CONTEST_ENTRY_REMINDERS' | 'SWEEPSTAKES_DRAW_RECEIPTS' | 'CHECK_CHAMPIONSHIP_YEAR' | 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS' | 'LEAGUE_MEMBER_JOINED_EMAILS' | 'LEAGUE_COMMISSIONER_NOTICES' | 'SPORT_EVENT_LIVE_STANDINGS' | 'CONTEST_LIVE_STANDINGS' | 'SPORT_EVENT_STILL_DRAFT_EMAILS' | 'DRAW_SWEEPSTAKES' | 'CHECK_PROVIDER_FINDINGS' | 'REOPEN_VOIDED_ENTRY_WEEKS';
+        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'SETTLE_GAME_CONTEST' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'REFRESH_SEASON_SLOT_DATES' | 'REFRESH_EVENT_LOCKS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'YEAR_IN_REVIEW_EMAILS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS' | 'CONTEST_ENTRY_REMINDERS' | 'SWEEPSTAKES_DRAW_RECEIPTS' | 'CHECK_CHAMPIONSHIP_YEAR' | 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS' | 'LEAGUE_MEMBER_JOINED_EMAILS' | 'LEAGUE_COMMISSIONER_NOTICES' | 'SPORT_EVENT_LIVE_STANDINGS' | 'CONTEST_LIVE_STANDINGS' | 'SPORT_EVENT_STILL_DRAFT_EMAILS' | 'DRAW_SWEEPSTAKES' | 'CHECK_PROVIDER_FINDINGS' | 'REOPEN_VOIDED_ENTRY_WEEKS' | 'TELL_SETTLED_EVENT_START';
         /**
          * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
          */
@@ -41463,7 +42071,7 @@ export type ActivityJobResponse = {
         /**
          * The job's handler. Its kind follows from it.
          */
-        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'SETTLE_GAME_CONTEST' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'REFRESH_SEASON_SLOT_DATES' | 'REFRESH_EVENT_LOCKS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'YEAR_IN_REVIEW_EMAILS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS' | 'CONTEST_ENTRY_REMINDERS' | 'SWEEPSTAKES_DRAW_RECEIPTS' | 'CHECK_CHAMPIONSHIP_YEAR' | 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS' | 'LEAGUE_MEMBER_JOINED_EMAILS' | 'LEAGUE_COMMISSIONER_NOTICES' | 'SPORT_EVENT_LIVE_STANDINGS' | 'CONTEST_LIVE_STANDINGS' | 'SPORT_EVENT_STILL_DRAFT_EMAILS' | 'DRAW_SWEEPSTAKES' | 'CHECK_PROVIDER_FINDINGS' | 'REOPEN_VOIDED_ENTRY_WEEKS';
+        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'SETTLE_GAME_CONTEST' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'REFRESH_SEASON_SLOT_DATES' | 'REFRESH_EVENT_LOCKS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'YEAR_IN_REVIEW_EMAILS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS' | 'CONTEST_ENTRY_REMINDERS' | 'SWEEPSTAKES_DRAW_RECEIPTS' | 'CHECK_CHAMPIONSHIP_YEAR' | 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS' | 'LEAGUE_MEMBER_JOINED_EMAILS' | 'LEAGUE_COMMISSIONER_NOTICES' | 'SPORT_EVENT_LIVE_STANDINGS' | 'CONTEST_LIVE_STANDINGS' | 'SPORT_EVENT_STILL_DRAFT_EMAILS' | 'DRAW_SWEEPSTAKES' | 'CHECK_PROVIDER_FINDINGS' | 'REOPEN_VOIDED_ENTRY_WEEKS' | 'TELL_SETTLED_EVENT_START';
         /**
          * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
          */
@@ -42016,12 +42624,14 @@ export type GetHealthData = {
     url: '/health';
 };
 
-export type GetHealthResponses = {
+export type GetHealthErrors = {
     /**
-     * Default Response
+     * Standard API error envelope.
      */
-    200: unknown;
+    429: ErrorEnvelope;
 };
+
+export type GetHealthError = GetHealthErrors[keyof GetHealthErrors];
 
 export type GetRootVersionData = {
     body?: never;
@@ -42029,6 +42639,15 @@ export type GetRootVersionData = {
     query?: never;
     url: '/version/';
 };
+
+export type GetRootVersionErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type GetRootVersionError = GetRootVersionErrors[keyof GetRootVersionErrors];
 
 export type GetRootVersionResponses = {
     /**
@@ -42113,6 +42732,10 @@ export type RefreshTokenErrors = {
      * Standard API error envelope.
      */
     401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type RefreshTokenError = RefreshTokenErrors[keyof RefreshTokenErrors];
@@ -42138,6 +42761,10 @@ export type LogoutUserErrors = {
      * Standard API error envelope.
      */
     400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type LogoutUserError = LogoutUserErrors[keyof LogoutUserErrors];
@@ -42275,6 +42902,10 @@ export type DeleteUserErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type DeleteUserError = DeleteUserErrors[keyof DeleteUserErrors];
@@ -42317,6 +42948,10 @@ export type GetUserErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetUserError = GetUserErrors[keyof GetUserErrors];
@@ -42363,6 +42998,10 @@ export type UpdateUserProfileErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type UpdateUserProfileError = UpdateUserProfileErrors[keyof UpdateUserProfileErrors];
@@ -42375,52 +43014,6 @@ export type UpdateUserProfileResponses = {
 };
 
 export type UpdateUserProfileResponse = UpdateUserProfileResponses[keyof UpdateUserProfileResponses];
-
-export type UpdateUserUsernameData = {
-    body: UserUsernameUpdateRequest;
-    path: {
-        /**
-         * `me` for the authenticated caller, or a user id.
-         */
-        userId: string;
-    };
-    query?: never;
-    url: '/api/v1/users/{userId}/username';
-};
-
-export type UpdateUserUsernameErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    400: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    404: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    409: ErrorEnvelope;
-};
-
-export type UpdateUserUsernameError = UpdateUserUsernameErrors[keyof UpdateUserUsernameErrors];
-
-export type UpdateUserUsernameResponses = {
-    /**
-     * Single-user response.
-     */
-    200: UserResponse;
-};
-
-export type UpdateUserUsernameResponse = UpdateUserUsernameResponses[keyof UpdateUserUsernameResponses];
 
 export type UpdateUserPreferencesData = {
     body: UserPreferencesUpdateRequest;
@@ -42455,6 +43048,10 @@ export type UpdateUserPreferencesErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type UpdateUserPreferencesError = UpdateUserPreferencesErrors[keyof UpdateUserPreferencesErrors];
@@ -42497,6 +43094,10 @@ export type GetUserEmailPreferencesErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetUserEmailPreferencesError = GetUserEmailPreferencesErrors[keyof GetUserEmailPreferencesErrors];
@@ -42539,6 +43140,10 @@ export type UpdateUserEmailPreferenceErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type UpdateUserEmailPreferenceError = UpdateUserEmailPreferenceErrors[keyof UpdateUserEmailPreferenceErrors];
@@ -42581,6 +43186,10 @@ export type ListUserPaymentsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListUserPaymentsError = ListUserPaymentsErrors[keyof ListUserPaymentsErrors];
@@ -42627,6 +43236,10 @@ export type ChangeUserPasswordErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ChangeUserPasswordError = ChangeUserPasswordErrors[keyof ChangeUserPasswordErrors];
@@ -42719,6 +43332,10 @@ export type DisableUserErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type DisableUserError = DisableUserErrors[keyof DisableUserErrors];
@@ -42765,6 +43382,10 @@ export type EnableUserErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type EnableUserError = EnableUserErrors[keyof EnableUserErrors];
@@ -42828,62 +43449,21 @@ export type SetUserStatusResponses = {
 
 export type SetUserStatusResponse = SetUserStatusResponses[keyof SetUserStatusResponses];
 
-export type SetUserRootAdminData = {
-    body: SetUserRootAdminRequest;
-    path: {
-        /**
-         * `me` for the authenticated caller, or a user id.
-         */
-        userId: string;
-    };
-    query?: never;
-    url: '/api/v1/users/{userId}/root-admin';
-};
-
-export type SetUserRootAdminErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    400: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    404: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    409: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    429: ErrorEnvelope;
-};
-
-export type SetUserRootAdminError = SetUserRootAdminErrors[keyof SetUserRootAdminErrors];
-
-export type SetUserRootAdminResponses = {
-    /**
-     * Minimal success response envelope.
-     */
-    200: SuccessResponse;
-};
-
-export type SetUserRootAdminResponse = SetUserRootAdminResponses[keyof SetUserRootAdminResponses];
-
 export type GetVersionData = {
     body?: never;
     path?: never;
     query?: never;
     url: '/api/v1/version/';
 };
+
+export type GetVersionErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type GetVersionError = GetVersionErrors[keyof GetVersionErrors];
 
 export type GetVersionResponses = {
     /**
@@ -42910,6 +43490,10 @@ export type ListLeaguesErrors = {
      * Standard API error envelope.
      */
     401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListLeaguesError = ListLeaguesErrors[keyof ListLeaguesErrors];
@@ -42939,6 +43523,10 @@ export type CreateLeagueErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type CreateLeagueError = CreateLeagueErrors[keyof CreateLeagueErrors];
@@ -42978,6 +43566,10 @@ export type DeleteLeagueErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type DeleteLeagueError = DeleteLeagueErrors[keyof DeleteLeagueErrors];
@@ -43013,6 +43605,10 @@ export type GetLeagueErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetLeagueError = GetLeagueErrors[keyof GetLeagueErrors];
@@ -43048,6 +43644,10 @@ export type GetLeagueByCodeErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetLeagueByCodeError = GetLeagueByCodeErrors[keyof GetLeagueByCodeErrors];
@@ -43087,6 +43687,10 @@ export type UpdateLeagueDetailsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type UpdateLeagueDetailsError = UpdateLeagueDetailsErrors[keyof UpdateLeagueDetailsErrors];
@@ -43130,6 +43734,10 @@ export type UpdateLeagueCupSettingsErrors = {
      * Standard API error envelope.
      */
     422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type UpdateLeagueCupSettingsError = UpdateLeagueCupSettingsErrors[keyof UpdateLeagueCupSettingsErrors];
@@ -43173,6 +43781,10 @@ export type UpdateLeaguePlanErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type UpdateLeaguePlanError = UpdateLeaguePlanErrors[keyof UpdateLeaguePlanErrors];
@@ -43266,6 +43878,53 @@ export type ExtendLeaguePlanRenewalResponses = {
 
 export type ExtendLeaguePlanRenewalResponse = ExtendLeaguePlanRenewalResponses[keyof ExtendLeaguePlanRenewalResponses];
 
+export type UpdateCustomerLeaguePlanData = {
+    body: UpdateCustomerLeaguePlanRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/leagues/{id}/customer-plan';
+};
+
+export type UpdateCustomerLeaguePlanErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type UpdateCustomerLeaguePlanError = UpdateCustomerLeaguePlanErrors[keyof UpdateCustomerLeaguePlanErrors];
+
+export type UpdateCustomerLeaguePlanResponses = {
+    /**
+     * Single-league response.
+     */
+    200: LeagueResponse;
+};
+
+export type UpdateCustomerLeaguePlanResponse = UpdateCustomerLeaguePlanResponses[keyof UpdateCustomerLeaguePlanResponses];
+
 export type GetLeagueFavoriteSportLeaguesData = {
     body?: never;
     path: {
@@ -43288,6 +43947,10 @@ export type GetLeagueFavoriteSportLeaguesErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetLeagueFavoriteSportLeaguesError = GetLeagueFavoriteSportLeaguesErrors[keyof GetLeagueFavoriteSportLeaguesErrors];
@@ -43327,6 +43990,10 @@ export type UpdateLeagueEventEmailSettingsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type UpdateLeagueEventEmailSettingsError = UpdateLeagueEventEmailSettingsErrors[keyof UpdateLeagueEventEmailSettingsErrors];
@@ -43366,6 +44033,10 @@ export type UpdateLeagueFeatureSwitchesErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type UpdateLeagueFeatureSwitchesError = UpdateLeagueFeatureSwitchesErrors[keyof UpdateLeagueFeatureSwitchesErrors];
@@ -43401,6 +44072,10 @@ export type GetLeagueSetupGuideErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetLeagueSetupGuideError = GetLeagueSetupGuideErrors[keyof GetLeagueSetupGuideErrors];
@@ -43440,6 +44115,10 @@ export type ConfirmLeagueSetupSettingsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ConfirmLeagueSetupSettingsError = ConfirmLeagueSetupSettingsErrors[keyof ConfirmLeagueSetupSettingsErrors];
@@ -43479,6 +44158,10 @@ export type DismissLeagueSetupGuideErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type DismissLeagueSetupGuideError = DismissLeagueSetupGuideErrors[keyof DismissLeagueSetupGuideErrors];
@@ -43518,6 +44201,10 @@ export type InactivateLeagueErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type InactivateLeagueError = InactivateLeagueErrors[keyof InactivateLeagueErrors];
@@ -43557,6 +44244,10 @@ export type ActivateLeagueErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ActivateLeagueError = ActivateLeagueErrors[keyof ActivateLeagueErrors];
@@ -43588,6 +44279,10 @@ export type ListLeagueInvitationsErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListLeagueInvitationsError = ListLeagueInvitationsErrors[keyof ListLeagueInvitationsErrors];
@@ -43623,6 +44318,10 @@ export type SendLeagueInvitationsErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type SendLeagueInvitationsError = SendLeagueInvitationsErrors[keyof SendLeagueInvitationsErrors];
@@ -43663,6 +44362,10 @@ export type ResendLeagueInvitationErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ResendLeagueInvitationError = ResendLeagueInvitationErrors[keyof ResendLeagueInvitationErrors];
@@ -43698,6 +44401,10 @@ export type GenerateInviteLinkErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GenerateInviteLinkError = GenerateInviteLinkErrors[keyof GenerateInviteLinkErrors];
@@ -43738,6 +44445,10 @@ export type RevokeInviteLinkErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type RevokeInviteLinkError = RevokeInviteLinkErrors[keyof RevokeInviteLinkErrors];
@@ -43769,6 +44480,10 @@ export type ListLeagueMembersErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListLeagueMembersError = ListLeagueMembersErrors[keyof ListLeagueMembersErrors];
@@ -43809,6 +44524,10 @@ export type ChangeMemberRoleErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ChangeMemberRoleError = ChangeMemberRoleErrors[keyof ChangeMemberRoleErrors];
@@ -43843,7 +44562,15 @@ export type LeaveLeagueErrors = {
     /**
      * Standard API error envelope.
      */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type LeaveLeagueError = LeaveLeagueErrors[keyof LeaveLeagueErrors];
@@ -43863,6 +44590,15 @@ export type ListLeaguePlansData = {
     query?: never;
     url: '/api/v1/plans/';
 };
+
+export type ListLeaguePlansErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListLeaguePlansError = ListLeaguePlansErrors[keyof ListLeaguePlansErrors];
 
 export type ListLeaguePlansResponses = {
     /**
@@ -43895,6 +44631,10 @@ export type ListLeaguePaymentsErrors = {
      * CONTEST_NOT_FOUND — no such contest in this league.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListLeaguePaymentsError = ListLeaguePaymentsErrors[keyof ListLeaguePaymentsErrors];
@@ -43931,6 +44671,10 @@ export type GetContestExpansionErrors = {
      * CONTEST_NOT_FOUND — no such contest in this league.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetContestExpansionError = GetContestExpansionErrors[keyof GetContestExpansionErrors];
@@ -43975,6 +44719,10 @@ export type ExpandContestErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ExpandContestError = ExpandContestErrors[keyof ExpandContestErrors];
@@ -44062,6 +44810,10 @@ export type ListLeagueSquadsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListLeagueSquadsError = ListLeagueSquadsErrors[keyof ListLeagueSquadsErrors];
@@ -44101,6 +44853,10 @@ export type CreateLeagueSquadErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type CreateLeagueSquadError = CreateLeagueSquadErrors[keyof CreateLeagueSquadErrors];
@@ -44185,6 +44941,10 @@ export type GetLeagueSquadErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetLeagueSquadError = GetLeagueSquadErrors[keyof GetLeagueSquadErrors];
@@ -44225,6 +44985,10 @@ export type UpdateLeagueSquadErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type UpdateLeagueSquadError = UpdateLeagueSquadErrors[keyof UpdateLeagueSquadErrors];
@@ -44265,6 +45029,10 @@ export type InactivateLeagueSquadErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type InactivateLeagueSquadError = InactivateLeagueSquadErrors[keyof InactivateLeagueSquadErrors];
@@ -44305,6 +45073,10 @@ export type AddSquadOwnerErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type AddSquadOwnerError = AddSquadOwnerErrors[keyof AddSquadOwnerErrors];
@@ -44346,6 +45118,10 @@ export type RemoveSquadOwnerErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type RemoveSquadOwnerError = RemoveSquadOwnerErrors[keyof RemoveSquadOwnerErrors];
@@ -44385,6 +45161,10 @@ export type ListSquadOwnerInvitationsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListSquadOwnerInvitationsError = ListSquadOwnerInvitationsErrors[keyof ListSquadOwnerInvitationsErrors];
@@ -44425,6 +45205,10 @@ export type CreateSquadOwnerInvitationErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type CreateSquadOwnerInvitationError = CreateSquadOwnerInvitationErrors[keyof CreateSquadOwnerInvitationErrors];
@@ -44466,6 +45250,10 @@ export type ReplaceSquadOwnerErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ReplaceSquadOwnerError = ReplaceSquadOwnerErrors[keyof ReplaceSquadOwnerErrors];
@@ -44506,6 +45294,10 @@ export type RevokeSquadOwnerInvitationErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type RevokeSquadOwnerInvitationError = RevokeSquadOwnerInvitationErrors[keyof RevokeSquadOwnerInvitationErrors];
@@ -44537,6 +45329,10 @@ export type GetInvitationPreviewErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetInvitationPreviewError = GetInvitationPreviewErrors[keyof GetInvitationPreviewErrors];
@@ -44570,6 +45366,10 @@ export type AcceptInvitationErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type AcceptInvitationError = AcceptInvitationErrors[keyof AcceptInvitationErrors];
@@ -44601,6 +45401,10 @@ export type GetTeamOwnerInvitationPreviewErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetTeamOwnerInvitationPreviewError = GetTeamOwnerInvitationPreviewErrors[keyof GetTeamOwnerInvitationPreviewErrors];
@@ -44634,6 +45438,10 @@ export type AcceptTeamOwnerInvitationErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type AcceptTeamOwnerInvitationError = AcceptTeamOwnerInvitationErrors[keyof AcceptTeamOwnerInvitationErrors];
@@ -44711,6 +45519,10 @@ export type ListContestsErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListContestsError = ListContestsErrors[keyof ListContestsErrors];
@@ -44754,6 +45566,10 @@ export type CreateContestErrors = {
      * The event, format or template cannot make this contest. The event: SPORT_EVENT_NOT_FOUND, SPORT_EVENT_NOT_RELEASED, SPORT_EVENT_FIELD_NOT_LOADED. The cutoff, one code per kind: CONTEST_FIRST_GAME_STARTED (the event has started) or CONTEST_SQUARES_GAME_STARTED (the squares game has kicked off). The format, which follows from the contest type: CONTEST_FORMAT_NOT_ALLOWED (the event does not allow it). The games of a pick'em or survivor contest: CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED, or CONTEST_EVENT_SPREAD_MISSING (a pick'em pool against the spread on a week with a game lacking its spread). CONTEST_SPREAD_NOT_OFFERED: a pick'em pool against the spread from a template whose setup offers no spread (#792, #2016). The coverage: CONTEST_COVERAGE_NO_LISTED_SLOT (the events hold none of the slots the template lists), CONTEST_COVERAGE_SLOT_NOT_CHOSEN (a one-slot template lists several of them and no `startingSlotId` chooses one), CONTEST_COVERAGE_SLOT_NOT_COVERABLE (`startingSlotId` is not a listed slot of the events). The configuration: CONTEST_RULES_CONTEST_TYPE_MISMATCH (rules of another contest type than the contest's), CONTEST_TIER_FIELD_OUT_OF_RANGE, CONTEST_BUDGET_FIELD_OUT_OF_RANGE (counted scores above the roster size), CONTEST_CONFIGURATION_INVALID (template missing, inactive, or for another contest type), or CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH (the template is one sport league's own preset and the event belongs to another league; a template with no sport league is offered for every league of its sport).
      */
     422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type CreateContestError = CreateContestErrors[keyof CreateContestErrors];
@@ -44785,6 +45601,10 @@ export type ListContestFinishedYearsErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListContestFinishedYearsError = ListContestFinishedYearsErrors[keyof ListContestFinishedYearsErrors];
@@ -44816,6 +45636,10 @@ export type ListMyContestEntriesErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListMyContestEntriesError = ListMyContestEntriesErrors[keyof ListMyContestEntriesErrors];
@@ -44860,6 +45684,10 @@ export type ListSportLeaguesUsedErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListSportLeaguesUsedError = ListSportLeaguesUsedErrors[keyof ListSportLeaguesUsedErrors];
@@ -44891,13 +45719,17 @@ export type GetLeaguePlanUsageErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetLeaguePlanUsageError = GetLeaguePlanUsageErrors[keyof GetLeaguePlanUsageErrors];
 
 export type GetLeaguePlanUsageResponses = {
     /**
-     * What a league uses of its plan's caps now (#972), for the commissioner Plan page.
+     * What a league uses of its plan's caps now (#972), and what moving to each other plan would do (#3134), for the commissioner Plan page.
      */
     200: LeaguePlanUsageResponse;
 };
@@ -44926,6 +45758,10 @@ export type ListContestOfferingsErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListContestOfferingsError = ListContestOfferingsErrors[keyof ListContestOfferingsErrors];
@@ -44970,6 +45806,10 @@ export type GetContestOfferingAtSlotErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetContestOfferingAtSlotError = GetContestOfferingAtSlotErrors[keyof GetContestOfferingAtSlotErrors];
@@ -45010,6 +45850,10 @@ export type GetContestConfigurationErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetContestConfigurationError = GetContestConfigurationErrors[keyof GetContestConfigurationErrors];
@@ -45058,6 +45902,10 @@ export type UpdateContestConfigurationErrors = {
      * CONTEST_RULES_CONTEST_TYPE_MISMATCH — the rules are of another contest type than the contest's. CONTEST_TIER_FIELD_OUT_OF_RANGE — the tiered rules do not fit the event's tiers. CONTEST_BUDGET_FIELD_OUT_OF_RANGE — counted scores above the roster size.
      */
     422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type UpdateContestConfigurationError = UpdateContestConfigurationErrors[keyof UpdateContestConfigurationErrors];
@@ -45106,6 +45954,10 @@ export type OpenContestErrors = {
      * CONTEST_TIER_FIELD_OUT_OF_RANGE — the stored configuration no longer fits the event's tiers; edit the draft first. CONTEST_RULES_CONTEST_TYPE_MISMATCH or CONTEST_BUDGET_FIELD_OUT_OF_RANGE — stored rules that break their contest type's checks.
      */
     422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type OpenContestError = OpenContestErrors[keyof OpenContestErrors];
@@ -45154,6 +46006,10 @@ export type SetContestCoverageErrors = {
      * SPORT_EVENT_NOT_RELEASED or SPORT_EVENT_FIELD_NOT_LOADED — an event contests cannot be built on yet. CONTEST_FIRST_GAME_STARTED or CONTEST_SQUARES_GAME_STARTED — its cutoff has passed: the event has started, or the squares game has kicked off. CONTEST_EVENTS_LEAGUE_MISMATCH — an event from another sport league. CONTEST_EVENTS_SEASON_MISMATCH — an event of another Season than the contest's, fixed at creation. CONTEST_COVERAGE_NO_LISTED_SLOT, CONTEST_COVERAGE_SLOT_NOT_CHOSEN or CONTEST_COVERAGE_SLOT_NOT_COVERABLE — the events and starting slot do not give the template a slot to cover, as at create. CONTEST_DRAW_SINGLE_EVENT, CONTEST_BRACKET_SINGLE_EVENT, CONTEST_SQUARES_SINGLE_EVENT or CONTEST_CLUTCH_CARD_SINGLE_EVENT — a one-event contest given more. CONTEST_TIER_FIELD_OUT_OF_RANGE — the rules do not fit the new event. CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED or CONTEST_EVENT_SPREAD_MISSING — a week that cannot be picked under the pick'em rules.
      */
     422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type SetContestCoverageError = SetContestCoverageErrors[keyof SetContestCoverageErrors];
@@ -45193,6 +46049,10 @@ export type DeleteContestErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type DeleteContestError = DeleteContestErrors[keyof DeleteContestErrors];
@@ -45228,6 +46088,10 @@ export type GetContestErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetContestError = GetContestErrors[keyof GetContestErrors];
@@ -45267,6 +46131,10 @@ export type ListContestEntriesErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListContestEntriesError = ListContestEntriesErrors[keyof ListContestEntriesErrors];
@@ -45307,6 +46175,10 @@ export type WithdrawContestEntryErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type WithdrawContestEntryError = WithdrawContestEntryErrors[keyof WithdrawContestEntryErrors];
@@ -45347,6 +46219,10 @@ export type GetContestEntryErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetContestEntryError = GetContestEntryErrors[keyof GetContestEntryErrors];
@@ -45391,6 +46267,10 @@ export type UpdateContestEntryErrors = {
      * Standard API error envelope.
      */
     422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type UpdateContestEntryError = UpdateContestEntryErrors[keyof UpdateContestEntryErrors];
@@ -45435,6 +46315,10 @@ export type GetContestLeaderboardErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetContestLeaderboardError = GetContestLeaderboardErrors[keyof GetContestLeaderboardErrors];
@@ -45474,6 +46358,10 @@ export type GetBracketLeaderboardErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetBracketLeaderboardError = GetBracketLeaderboardErrors[keyof GetBracketLeaderboardErrors];
@@ -45513,6 +46401,10 @@ export type GetPickEmLeaderboardErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetPickEmLeaderboardError = GetPickEmLeaderboardErrors[keyof GetPickEmLeaderboardErrors];
@@ -45552,6 +46444,10 @@ export type GetSurvivorLeaderboardErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetSurvivorLeaderboardError = GetSurvivorLeaderboardErrors[keyof GetSurvivorLeaderboardErrors];
@@ -45595,6 +46491,10 @@ export type EnterContestErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type EnterContestError = EnterContestErrors[keyof EnterContestErrors];
@@ -45635,6 +46535,10 @@ export type ListCupsErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListCupsError = ListCupsErrors[keyof ListCupsErrors];
@@ -45666,6 +46570,10 @@ export type ListCupSeasonsErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListCupSeasonsError = ListCupSeasonsErrors[keyof ListCupSeasonsErrors];
@@ -45706,6 +46614,10 @@ export type GetCupProjectionErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetCupProjectionError = GetCupProjectionErrors[keyof GetCupProjectionErrors];
@@ -45743,6 +46655,10 @@ export type GetCupSquadPointsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetCupSquadPointsError = GetCupSquadPointsErrors[keyof GetCupSquadPointsErrors];
@@ -45774,6 +46690,10 @@ export type ListChampionshipYearsErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListChampionshipYearsError = ListChampionshipYearsErrors[keyof ListChampionshipYearsErrors];
@@ -45805,6 +46725,10 @@ export type GetChampionshipCalendarErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetChampionshipCalendarError = GetChampionshipCalendarErrors[keyof GetChampionshipCalendarErrors];
@@ -45849,6 +46773,10 @@ export type ListChampionshipProfilesErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListChampionshipProfilesError = ListChampionshipProfilesErrors[keyof ListChampionshipProfilesErrors];
@@ -45892,6 +46820,10 @@ export type GetChampionshipErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetChampionshipError = GetChampionshipErrors[keyof GetChampionshipErrors];
@@ -45923,6 +46855,10 @@ export type GetHistorySummaryErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetHistorySummaryError = GetHistorySummaryErrors[keyof GetHistorySummaryErrors];
@@ -45954,6 +46890,10 @@ export type ListPerpetualTrophiesErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListPerpetualTrophiesError = ListPerpetualTrophiesErrors[keyof ListPerpetualTrophiesErrors];
@@ -45985,6 +46925,10 @@ export type ListRecordsErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListRecordsError = ListRecordsErrors[keyof ListRecordsErrors];
@@ -46021,6 +46965,10 @@ export type GetSquadHistoryErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetSquadHistoryError = GetSquadHistoryErrors[keyof GetSquadHistoryErrors];
@@ -46057,6 +47005,10 @@ export type GetSquadRecurringContestsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetSquadRecurringContestsError = GetSquadRecurringContestsErrors[keyof GetSquadRecurringContestsErrors];
@@ -46102,6 +47054,10 @@ export type GetSquadYearErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetSquadYearError = GetSquadYearErrors[keyof GetSquadYearErrors];
@@ -46134,13 +47090,13 @@ export type ListContestResultsData = {
          */
         place?: number;
         /**
-         * Only the contests that went final at or after this instant, within the year (#1782): League Home lists the last few days' finals without reading the whole year.
-         */
-        finishedSince?: string;
-        /**
          * The squad whose finish each listed contest carries in squadFinish, without narrowing the list (#1570): any finish of its in the contest, counted or not. Defaults to squadId. A squad outside the league is 404 SQUAD_NOT_FOUND.
          */
         finishOf?: string;
+        /**
+         * True lists only the contests finishOf's squad has an entry in, placed or not (#3135): a team's Past contests, a year at a time. Refused without finishOf or squadId (400 SQUAD_ID_REQUIRED).
+         */
+        enteredOnly?: boolean;
     };
     url: '/api/v1/leagues/{id}/history/contests';
 };
@@ -46162,6 +47118,10 @@ export type ListContestResultsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListContestResultsError = ListContestResultsErrors[keyof ListContestResultsErrors];
@@ -46174,6 +47134,90 @@ export type ListContestResultsResponses = {
 };
 
 export type ListContestResultsResponse = ListContestResultsResponses[keyof ListContestResultsResponses];
+
+export type GetSquadLatestContestsData = {
+    body?: never;
+    path: {
+        id: string;
+        squadId: string;
+    };
+    query?: never;
+    url: '/api/v1/leagues/{id}/history/squads/{squadId}/latest-contests';
+};
+
+export type GetSquadLatestContestsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type GetSquadLatestContestsError = GetSquadLatestContestsErrors[keyof GetSquadLatestContestsErrors];
+
+export type GetSquadLatestContestsResponses = {
+    /**
+     * A team's latest past contests (#3135), for My team's Past contests before All.
+     */
+    200: SquadLatestContestsResponse;
+};
+
+export type GetSquadLatestContestsResponse = GetSquadLatestContestsResponses[keyof GetSquadLatestContestsResponses];
+
+export type ListRecentlyFinalContestsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * The squad whose finish each listed contest carries in squadFinish: the viewer's team on League Home. A squad outside the league is 404 SQUAD_NOT_FOUND.
+         */
+        finishOf?: string;
+    };
+    url: '/api/v1/leagues/{id}/history/recently-final';
+};
+
+export type ListRecentlyFinalContestsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListRecentlyFinalContestsError = ListRecentlyFinalContestsErrors[keyof ListRecentlyFinalContestsErrors];
+
+export type ListRecentlyFinalContestsResponses = {
+    /**
+     * A year's final contests.
+     */
+    200: ContestResultListResponse;
+};
+
+export type ListRecentlyFinalContestsResponse = ListRecentlyFinalContestsResponses[keyof ListRecentlyFinalContestsResponses];
 
 export type ListContestConfigTemplatesData = {
     body?: never;
@@ -46200,6 +47244,10 @@ export type ListContestConfigTemplatesErrors = {
      * Standard API error envelope.
      */
     400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListContestConfigTemplatesError = ListContestConfigTemplatesErrors[keyof ListContestConfigTemplatesErrors];
@@ -46265,13 +47313,9 @@ export type ListEventsData = {
     path?: never;
     query?: {
         /**
-         * A sport's events in the `status` statuses (both required together): what contest setup chooses from.
+         * A sport's events a contest can be made on now, soonest first: what contest setup chooses from. The API decides which events qualify (not finished or called off; for anyone but a root admin, also released and only of sport leagues switched on).
          */
         sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
-        /**
-         * With `sport` only: events in one of these lifecycle statuses; repeat the parameter for several. Contest setup asks for the statuses an event can still take a contest in.
-         */
-        status?: Array<'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
         /**
          * One sport league's events, every Season (root admin only).
          */
@@ -46297,6 +47341,10 @@ export type ListEventsErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListEventsError = ListEventsErrors[keyof ListEventsErrors];
@@ -46354,6 +47402,52 @@ export type CreateEventResponses = {
 };
 
 export type CreateEventResponse = CreateEventResponses[keyof CreateEventResponses];
+
+export type ListSyncableEventsData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * The Season whose events are listed (SportLeagueSeasonDto).
+         */
+        sportLeagueSeasonId: string;
+        /**
+         * The sync the events can run now.
+         */
+        kind: 'FIELD' | 'SCORES';
+    };
+    url: '/api/v1/events/syncable';
+};
+
+export type ListSyncableEventsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListSyncableEventsError = ListSyncableEventsErrors[keyof ListSyncableEventsErrors];
+
+export type ListSyncableEventsResponses = {
+    /**
+     * Sport events matching the filters.
+     */
+    200: SportEventListResponse;
+};
+
+export type ListSyncableEventsResponse = ListSyncableEventsResponses[keyof ListSyncableEventsResponses];
 
 export type DeleteEventData = {
     body?: never;
@@ -46416,6 +47510,10 @@ export type GetEventErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetEventError = GetEventErrors[keyof GetEventErrors];
@@ -46541,6 +47639,10 @@ export type ListEventRoundsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListEventRoundsError = ListEventRoundsErrors[keyof ListEventRoundsErrors];
@@ -46733,6 +47835,10 @@ export type ListEventParticipantsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListEventParticipantsError = ListEventParticipantsErrors[keyof ListEventParticipantsErrors];
@@ -46835,6 +47941,45 @@ export type AddEventParticipantsResponses = {
 };
 
 export type AddEventParticipantsResponse = AddEventParticipantsResponses[keyof AddEventParticipantsResponses];
+
+export type ListEventFieldCandidatesData = {
+    body?: never;
+    path: {
+        eventId: string;
+    };
+    query?: never;
+    url: '/api/v1/events/{eventId}/field-candidates';
+};
+
+export type ListEventFieldCandidatesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListEventFieldCandidatesError = ListEventFieldCandidatesErrors[keyof ListEventFieldCandidatesErrors];
+
+export type ListEventFieldCandidatesResponses = {
+    /**
+     * Participant-list response.
+     */
+    200: ParticipantListResponse;
+};
+
+export type ListEventFieldCandidatesResponse = ListEventFieldCandidatesResponses[keyof ListEventFieldCandidatesResponses];
 
 export type RefreshEventParticipantsData = {
     body?: never;
@@ -46946,6 +48091,10 @@ export type ListEventSlotParticipantsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListEventSlotParticipantsError = ListEventSlotParticipantsErrors[keyof ListEventSlotParticipantsErrors];
@@ -46978,6 +48127,10 @@ export type ListEventSlotTiersErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListEventSlotTiersError = ListEventSlotTiersErrors[keyof ListEventSlotTiersErrors];
@@ -47577,6 +48730,10 @@ export type GetEventBracketErrors = {
      * Standard API error envelope.
      */
     422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetEventBracketError = GetEventBracketErrors[keyof GetEventBracketErrors];
@@ -47663,6 +48820,10 @@ export type ListEventSquaresGamesErrors = {
      * Standard API error envelope.
      */
     422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListEventSquaresGamesError = ListEventSquaresGamesErrors[keyof ListEventSquaresGamesErrors];
@@ -47946,53 +49107,6 @@ export type GetSeasonSeedGroupsResponses = {
 };
 
 export type GetSeasonSeedGroupsResponse = GetSeasonSeedGroupsResponses[keyof GetSeasonSeedGroupsResponses];
-
-export type SetSeasonSeedGroupNamesData = {
-    body: SetSeasonSeedGroupNamesRequest;
-    path: {
-        seasonSlotId: string;
-    };
-    query?: never;
-    url: '/api/v1/events/season-slots/{seasonSlotId}/seed-group-names';
-};
-
-export type SetSeasonSeedGroupNamesErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    400: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    404: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    422: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    429: ErrorEnvelope;
-};
-
-export type SetSeasonSeedGroupNamesError = SetSeasonSeedGroupNamesErrors[keyof SetSeasonSeedGroupNamesErrors];
-
-export type SetSeasonSeedGroupNamesResponses = {
-    /**
-     * Default Response
-     */
-    200: SeasonSeedGroupListResponse;
-};
-
-export type SetSeasonSeedGroupNamesResponse = SetSeasonSeedGroupNamesResponses[keyof SetSeasonSeedGroupNamesResponses];
 
 export type SetSeasonTeamsData = {
     body: SetSeasonTeamsRequest;
@@ -48788,6 +49902,10 @@ export type ListSportsErrors = {
      * Standard API error envelope.
      */
     401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListSportsError = ListSportsErrors[keyof ListSportsErrors];
@@ -48818,6 +49936,10 @@ export type ListSportLeaguesErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListSportLeaguesError = ListSportLeaguesErrors[keyof ListSportLeaguesErrors];
@@ -48925,6 +50047,10 @@ export type GetSportLeagueErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetSportLeagueError = GetSportLeagueErrors[keyof GetSportLeagueErrors];
@@ -49297,6 +50423,10 @@ export type ListSportLeagueSeasonsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListSportLeagueSeasonsError = ListSportLeagueSeasonsErrors[keyof ListSportLeagueSeasonsErrors];
@@ -49531,12 +50661,7 @@ export type ListSportLeagueParticipantsData = {
     path: {
         sportLeagueId: string;
     };
-    query?: {
-        /**
-         * True lists only the league's test participants, the ones a test event's field takes; false or omitted lists its roster, which holds no test participant.
-         */
-        testData?: boolean;
-    };
+    query?: never;
     url: '/api/v1/sport-leagues/{sportLeagueId}/participants';
 };
 
@@ -49549,6 +50674,10 @@ export type ListSportLeagueParticipantsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListSportLeagueParticipantsError = ListSportLeagueParticipantsErrors[keyof ListSportLeagueParticipantsErrors];
@@ -49561,6 +50690,45 @@ export type ListSportLeagueParticipantsResponses = {
 };
 
 export type ListSportLeagueParticipantsResponse = ListSportLeagueParticipantsResponses[keyof ListSportLeagueParticipantsResponses];
+
+export type ListSportLeagueTestParticipantsData = {
+    body?: never;
+    path: {
+        sportLeagueId: string;
+    };
+    query?: never;
+    url: '/api/v1/sport-leagues/{sportLeagueId}/test-participants';
+};
+
+export type ListSportLeagueTestParticipantsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListSportLeagueTestParticipantsError = ListSportLeagueTestParticipantsErrors[keyof ListSportLeagueTestParticipantsErrors];
+
+export type ListSportLeagueTestParticipantsResponses = {
+    /**
+     * Participant-list response.
+     */
+    200: ParticipantListResponse;
+};
+
+export type ListSportLeagueTestParticipantsResponse = ListSportLeagueTestParticipantsResponses[keyof ListSportLeagueTestParticipantsResponses];
 
 export type UpdateSportLeagueParticipantRankingsData = {
     body: SportLeagueParticipantRankingsRequest;
@@ -50017,10 +51185,6 @@ export type ListEventPagesData = {
          */
         sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
         /**
-         * true: only the pages with a slot coming, the one their primary offer shows (with `contestType`, their soonest offer of that type), soonest first (#1202). Omitted or false: every active page, by sport then display order.
-         */
-        upcoming?: boolean;
-        /**
          * Only offers of this contest type, and only the pages left with one (#2507): the Clutch Card page's calendar asks for CLUTCH_CARD. Omitted: every offer.
          */
         contestType?: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
@@ -50028,9 +51192,18 @@ export type ListEventPagesData = {
     url: '/api/v1/event-pages/';
 };
 
+export type ListEventPagesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListEventPagesError = ListEventPagesErrors[keyof ListEventPagesErrors];
+
 export type ListEventPagesResponses = {
     /**
-     * The active event pages.
+     * The active event pages with a slot coming.
      */
     200: EventPageListResponse;
 };
@@ -50062,6 +51235,10 @@ export type GetEventPageErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetEventPageError = GetEventPageErrors[keyof GetEventPageErrors];
@@ -50096,6 +51273,10 @@ export type GetEventPageAtSportAddressErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetEventPageAtSportAddressError = GetEventPageAtSportAddressErrors[keyof GetEventPageAtSportAddressErrors];
@@ -50303,6 +51484,10 @@ export type GetParticipantErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetParticipantError = GetParticipantErrors[keyof GetParticipantErrors];
@@ -51702,6 +52887,10 @@ export type ReceiveBalldontlieWebhookErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ReceiveBalldontlieWebhookError = ReceiveBalldontlieWebhookErrors[keyof ReceiveBalldontlieWebhookErrors];
@@ -51731,6 +52920,10 @@ export type ReceiveSesEventErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ReceiveSesEventError = ReceiveSesEventErrors[keyof ReceiveSesEventErrors];
@@ -51761,6 +52954,10 @@ export type UnsubscribeFromEmailErrors = {
      * Standard API error envelope.
      */
     400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type UnsubscribeFromEmailError = UnsubscribeFromEmailErrors[keyof UnsubscribeFromEmailErrors];
@@ -51809,6 +53006,10 @@ export type GetSelectionStateErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetSelectionStateError = GetSelectionStateErrors[keyof GetSelectionStateErrors];
@@ -51854,6 +53055,10 @@ export type UnselectContestPickErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type UnselectContestPickError = UnselectContestPickErrors[keyof UnselectContestPickErrors];
@@ -51899,6 +53104,10 @@ export type SelectContestPickErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type SelectContestPickError = SelectContestPickErrors[keyof SelectContestPickErrors];
@@ -51944,6 +53153,10 @@ export type SubmitContestEntryErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type SubmitContestEntryError = SubmitContestEntryErrors[keyof SubmitContestEntryErrors];
@@ -51989,6 +53202,10 @@ export type GetGamePicksErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetGamePicksError = GetGamePicksErrors[keyof GetGamePicksErrors];
@@ -52038,6 +53255,10 @@ export type SaveGamePicksErrors = {
      * Standard API error envelope.
      */
     422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type SaveGamePicksError = SaveGamePicksErrors[keyof SaveGamePicksErrors];
@@ -52083,6 +53304,10 @@ export type SubmitGamePicksErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type SubmitGamePicksError = SubmitGamePicksErrors[keyof SubmitGamePicksErrors];
@@ -52126,6 +53351,10 @@ export type RunContestDrawErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type RunContestDrawError = RunContestDrawErrors[keyof RunContestDrawErrors];
@@ -52169,6 +53398,10 @@ export type GetSquaresBoardErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetSquaresBoardError = GetSquaresBoardErrors[keyof GetSquaresBoardErrors];
@@ -52214,6 +53447,10 @@ export type ClearSquaresBoxErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ClearSquaresBoxError = ClearSquaresBoxErrors[keyof ClearSquaresBoxErrors];
@@ -52259,6 +53496,10 @@ export type ClaimSquaresBoxErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ClaimSquaresBoxError = ClaimSquaresBoxErrors[keyof ClaimSquaresBoxErrors];
@@ -52302,6 +53543,10 @@ export type DrawSquaresNumbersErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type DrawSquaresNumbersError = DrawSquaresNumbersErrors[keyof DrawSquaresNumbersErrors];
@@ -52345,6 +53590,10 @@ export type PreviewRosterPicksErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type PreviewRosterPicksError = PreviewRosterPicksErrors[keyof PreviewRosterPicksErrors];
@@ -52384,6 +53633,10 @@ export type PreviewGamePicksErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type PreviewGamePicksError = PreviewGamePicksErrors[keyof PreviewGamePicksErrors];

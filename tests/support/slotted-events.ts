@@ -8,7 +8,7 @@
  * Test code only.
  */
 import type { PrismaClient, SportEvent as SportEventRow, SportEventRound } from '@prisma/client';
-import { newEventIds } from './sport-event-rows';
+import { createSportEventRow } from './sport-event-rows';
 import { eventDatesFromSlots, SportEventStatus, type CompetitionFormat } from '@poolmaster/shared/domain';
 import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { dailyRoundSchedule, roundsInSlots } from '../../packages/core-api/src/modules/events/sport-event-round-service';
@@ -70,7 +70,7 @@ export async function createEventOnSlots(
   const dates = eventDatesFromSlots(slots);
   if (dates === null) throw new Error(`Season slots ${input.seasonSlotIds.join(', ')} have no start to date an event by.`);
   const events = new PrismaSportEventRepository(prisma);
-  const [event] = await events.createMany([{
+  const event = await createSportEventRow(events, {
     name: input.name,
     venue: input.venue,
     location: input.location,
@@ -82,7 +82,7 @@ export async function createEventOnSlots(
     sportLeagueSeasonId: input.sportLeagueSeasonId,
     autoLifecycleEnabled: input.autoLifecycleEnabled ?? true,
     seasonSlotIds: input.seasonSlotIds,
-  }], newEventIds(1));
+  });
   await createEventRounds(prisma, event.id, input.rounds ?? 0);
   // Its slots lock from their starts, as the lock-time job the event's creation queues locks them (#3078).
   await refreshEventLockRows(prisma, [event.id]);

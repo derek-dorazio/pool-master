@@ -2,65 +2,50 @@ import { displayString } from '@poolmaster/shared/display-strings';
 /**
  * Head to head's leaderboard (knockout brackets, #699, #1748): after the total, a Wins column, an
  * Upset column when the contest scores an upset bonus, and a Status chip saying whether the team
- * is still in, or the round it went out in. Where the board has read the event's games, a
- * team's Wins open every game it played and its next one, and the entry's Stats switch puts its
+ * is still in, or the round it went out in. A team's Wins open every game it played and its next
+ * one, as its pick's knockout block gives them (#3140), and the entry's Stats switch puts its
  * latest game under its name. A pick's total is its knockout round points, shown as the API's
  * text for them. Until the bracket has a result no team has points.
  */
 
 import {
   MatchSideOutcome,
-  MatchStatus,
   ParticipantStandingStatus,
   type Sport,
   sportVocabulary,
   SportEventParticipantStatus,
 } from '@poolmaster/shared/domain';
-import type { ScoredContestEntryPickDto, SportEventRoundMatchDto, SportEventParticipantDto } from '@/lib/api';
-import { opposingSide, sideOfTeam } from '@/lib/match-sides';
+import type { ScoredContestEntryPickDto, SportEventParticipantDto } from '@/lib/api';
 import type { LeaderboardContext, LeaderboardDetailCell, LeaderboardDetailColumn, ScoringFamilyUi } from './types';
 
-/** A team's games, from its own side: who it played, whether it won, and the score its way round. */
-interface TeamGame {
-  match: SportEventRoundMatchDto;
-  opponentId: string | null;
-  won: boolean;
-  /**
-   * "81–76", the team's score first; null for a game with no score, such as a walkover. A word
-   * joiner follows the dash, which a line may otherwise break after, so a score never splits.
-   */
-  score: string | null;
+/** One of a picked team's completed games, as its knockout block sends it (#3140). */
+type KnockoutTeamGame = NonNullable<ScoredContestEntryPickDto['knockout']>['games'][number];
+
+/**
+ * "81–76", the team's score first; null for a game with no score, such as a walkover. A word
+ * joiner follows the dash, which a line may otherwise break after, so a score never splits.
+ */
+function scoreLine(game: KnockoutTeamGame): string | null {
+  return game.score === null || game.opponentScore === null ? null : `${String(game.score)}–\u2060${String(game.opponentScore)}`;
 }
 
-function teamGames(games: readonly SportEventRoundMatchDto[], teamId: string): TeamGame[] {
-  return games
-    .flatMap((match) => {
-      const side = sideOfTeam(match, teamId);
-      if (side === undefined) return [];
-      const opponent = opposingSide(match, side.sideNumber);
-      const own = side.score;
-      const theirs = opponent?.score ?? null;
-      return [{
-        match,
-        opponentId: opponent?.sportEventParticipantId ?? null,
-        won: side.outcome === MatchSideOutcome.WON,
-        score: own === null || theirs === null ? null : `${String(own)}–\u2060${String(theirs)}`,
-      }];
-    })
-    .sort((left, right) => left.match.roundNumber - right.match.roundNumber || left.match.matchNumber - right.match.matchNumber);
-}
+/** The words for how a game went, by the outcome the API sends. */
+const RESULT_VERB = {
+  [MatchSideOutcome.WON]: 'page.contests.h2hBeat',
+  [MatchSideOutcome.LOST]: 'page.contests.h2hLostTo',
+  [MatchSideOutcome.TIED]: 'page.contests.h2hDrewWith',
+} as const satisfies Record<KnockoutTeamGame['outcome'], string>;
 
-/** "beat Gonzaga 81–76", "lost to Arizona 70–74". */
-function describeResult(game: TeamGame, nameOf: (id: string | null) => string): string {
-  const opponent = nameOf(game.opponentId);
-  const verb = game.won ? displayString('page.contests.h2hBeat', { opponent }) : displayString('page.contests.h2hLostTo', { opponent });
-  return [verb, game.score].filter((part) => part !== null).join(' ');
+/** "beat Gonzaga 81–76", "lost to Arizona 70–74", "drew with Ghana 1–1". */
+function describeResult(game: KnockoutTeamGame, nameOf: (id: string | null) => string): string {
+  const verb = displayString(RESULT_VERB[game.outcome], { opponent: nameOf(game.opponentId) });
+  return [verb, scoreLine(game)].filter((part) => part !== null).join(' ');
 }
 
 /**
  * The Status chip: the champion, "In" for a team still in the bracket, "Out · Sweet 16" for one
- * knocked out (the round from the game it lost, where the board has read the games), the sport's
- * word for a withdrawn team, or null (a dash) before the team has any knockout result.
+ * knocked out (the round the API says it lost in, where the board names rounds), the sport's word
+ * for a withdrawn team, or null (a dash) before the team has any knockout result.
  */
 export function formatKnockoutStatus(
   pick: ScoredContestEntryPickDto,
@@ -81,9 +66,8 @@ export function formatKnockoutStatus(
   if (knockout.isAlive) {
     return { text: displayString('page.contests.h2hIn'), chip: 'success' };
   }
-  const lost = teamGames(context?.games ?? [], participant.id)
-    .find((game) => game.match.status === MatchStatus.COMPLETED && !game.won);
-  return { text: lost && context ? displayString('page.contests.h2hOutRound', { round: context.roundName(lost.match.roundNumber) }) : displayString('page.contests.h2hOut'), chip: 'neutral' };
+  const outIn = knockout.outInRoundNumber;
+  return { text: outIn !== null && context ? displayString('page.contests.h2hOutRound', { round: context.roundName(outIn) }) : displayString('page.contests.h2hOut'), chip: 'neutral' };
 }
 
 export const headToHeadUi: ScoringFamilyUi = {
@@ -106,22 +90,19 @@ export const headToHeadUi: ScoringFamilyUi = {
       pickDetail(entryId, pick, participant) {
         const knockout = pick.knockout;
         const points = knockout?.points ?? null;
-        const games = teamGames(context?.games ?? [], participant.id);
-        const played = games.filter((game) => game.match.status === MatchStatus.COMPLETED);
+        // The team's results and its next game are the API's (#3140), in play order.
+        const played = knockout?.games ?? [];
         const latest = played.at(-1);
-        // A team still in plays next in the earliest round it has a game not yet finished.
-        const next = knockout?.isAlive
-          ? games.find((game) => game.match.isUnplayed || game.match.status === MatchStatus.IN_PROGRESS)
-          : undefined;
+        const next = knockout?.nextGame ?? null;
         const facts = context ? [
-          ...played.map((game) => ({ label: context.roundName(game.match.roundNumber), value: describeResult(game, nameOf) })),
+          ...played.map((game) => ({ label: context.roundName(game.roundNumber), value: describeResult(game, nameOf) })),
           ...(next ? [{
-            label: context.roundName(next.match.roundNumber),
+            label: context.roundName(next.roundNumber),
             value: displayString('page.contests.h2hNext', {
               opponent: nameOf(next.opponentId),
-              when: next.match.status === MatchStatus.IN_PROGRESS
+              when: next.inProgress
                 ? displayString('page.contests.h2hPlayingNow')
-                : next.match.scheduledDate === null ? displayString('page.contests.h2hTimeToBeSet') : context.formatStart(next.match.scheduledDate),
+                : next.startsAt === null ? displayString('page.contests.h2hTimeToBeSet') : context.formatStart(next.startsAt),
             }),
           }] : []),
         ] : [];
@@ -148,7 +129,7 @@ export const headToHeadUi: ScoringFamilyUi = {
               ...formatKnockoutStatus(pick, participant, sport, context),
             },
           ],
-          statLine: latest && context ? `${context.roundName(latest.match.roundNumber)}: ${describeResult(latest, nameOf)}` : undefined,
+          statLine: latest && context ? `${context.roundName(latest.roundNumber)}: ${describeResult(latest, nameOf)}` : undefined,
         };
       },
     };

@@ -92,7 +92,7 @@ export async function writePlayerFieldRows(
     ...(toCreate.length === 0 ? [] : [prisma.sportEventParticipant.createMany({
       data: toCreate.map(([participantId, teamSportEventParticipantId]) => ({ sportEventId, participantId, teamSportEventParticipantId })),
     })]),
-    // poolmaster-allow-query-in-loop: one statement per team row gaining players, in one transaction
+    // poolmaster-allow-query-in-loop: one statement per team row gaining players, in one transaction (waits on #2835)
     ...[...movedIdsByTeamRowId].map(([teamSportEventParticipantId, ids]) => prisma.sportEventParticipant.updateMany({
       where: { id: { in: ids } },
       data: { teamSportEventParticipantId, status: SportEventParticipantStatus.ACTIVE },

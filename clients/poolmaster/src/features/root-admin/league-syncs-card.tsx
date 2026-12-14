@@ -10,7 +10,7 @@ import {
   useDisplayPreferences,
 } from '@/features/shared/ui';
 import { syncLeagueEvents } from '@/lib/api';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -31,7 +31,6 @@ export function LeagueSyncsCard({ isSynced, sportLeagueId }: { isSynced: boolean
   const syncNow = useInvalidatingMutation({
     mutationFn: async () => {
       const response = await syncLeagueEvents({ path: { sportLeagueId }, body: {} });
-      if (!response.data?.job) throwApiError(response.error, 'Sync now response is missing data.');
       return response.data.job;
     },
     invalidates: [QueryKeys.rootAdmin.manageSport.leagueSyncs(sportLeagueId)],

@@ -76,10 +76,16 @@ export function toContestRules(row: RulesConfigurationRow): ContestRules {
 
 /**
  * The settings row these rules write, as a nested create under their configuration. A survivor's
- * `lives` and reuse are stored as given: the service writes them in (`storedContestRules`), and the
- * database refuses a survivor row without them rather than this adapter inventing one.
+ * `lives` and reuse, and a pick'em's `rankedTopN`, are stored as given: `ContestRules` always
+ * carries them (`storedContestRules` writes them in from a request), so this adapter invents none.
  */
-function settingsCreate(rules: ContestRules): Omit<Prisma.ContestRulesConfigurationCreateInput, 'contestType'> {
+/**
+ * A rules configuration's rows, named by its own relations only, so no write of it can reach a
+ * model with a status transition table through the template or contest it hangs from (#3223).
+ */
+type RulesSettingsCreate = Pick<Prisma.ContestRulesConfigurationCreateInput, 'tierPicks' | 'budgetPick' | 'randomDraw' | 'pickEm' | 'survivor' | 'squares'>;
+
+function settingsCreate(rules: ContestRules): RulesSettingsCreate {
   switch (rules.contestType) {
     case ContestType.TIERED:
     case ContestType.CLUTCH_CARD:
@@ -89,11 +95,8 @@ function settingsCreate(rules: ContestRules): Omit<Prisma.ContestRulesConfigurat
     case ContestType.RANDOM_DRAW:
       return { randomDraw: { create: { picksPerEntry: rules.picksPerEntry, countedScores: rules.countedScores } } };
     case ContestType.PICK_EM:
-      return { pickEm: { create: { mode: rules.mode, rankedTopN: rules.rankedTopN ?? null } } };
-    case ContestType.SURVIVOR: {
-      if (rules.lives === undefined || rules.reuseTeamsOnceAllUsed === undefined) {
-        throw new Error('Survivor rules are stored with their lives and team reuse set (storedContestRules)');
-      }
+      return { pickEm: { create: { mode: rules.mode, rankedTopN: rules.rankedTopN } } };
+    case ContestType.SURVIVOR:
       return {
         survivor: {
           create: {
@@ -102,7 +105,6 @@ function settingsCreate(rules: ContestRules): Omit<Prisma.ContestRulesConfigurat
           },
         },
       };
-    }
     case ContestType.SQUARES:
       return { squares: { create: { maxSquaresPerEntry: rules.maxSquaresPerEntry } } };
     case ContestType.BRACKET:
@@ -111,7 +113,7 @@ function settingsCreate(rules: ContestRules): Omit<Prisma.ContestRulesConfigurat
 }
 
 /** A new rules configuration holding these rules, as one nested create. */
-export function rulesConfigurationCreate(rules: ContestRules): Prisma.ContestRulesConfigurationCreateInput {
+export function rulesConfigurationCreate(rules: ContestRules): RulesSettingsCreate & Pick<Prisma.ContestRulesConfigurationCreateInput, 'contestType'> {
   return { contestType: rules.contestType, ...settingsCreate(rules) };
 }
 

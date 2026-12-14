@@ -105,9 +105,9 @@ every file is held per file to at least **80% of lines and 80% of branches**:
 
 A file under its floor when the floor came in is a named exception at its number then, rounded
 down. An exception only tightens: the check fails when the file improves until the exception is
-raised, and when it reaches the floor until the exception is deleted. A new or lowered exception
-fails `rules:check:baseline-ratchet` unless `scripts/baseline-raises.json` declares it, so a new
-file always lands at the floor.
+raised, and when it reaches the floor until the exception is deleted. No exception is added and
+none is lowered (`architecture-principles.md` principle 8): a new file lands at the floor, and
+`rules:check:baseline-ratchet` fails a new or lowered one.
 
 The webapp enforces per-folder coverage floors on top of its whole-suite floor:
 every `clients/poolmaster/src/features/*` folder and every `src/lib` folder must
@@ -260,6 +260,11 @@ type-aware rules hold `tests/**` to this.
 - **A partial Prisma double** stays an uncast object literal, so the test reads its delegates
   as `jest.Mock`s rather than `any`, and crosses into `PrismaClient` once at the constructor through
   `asPrismaClient` in `tests/support/prisma-double.ts`.
+- **A spy that calls through to the real method** on a prototype reads the method first with
+  `callThrough(Class.prototype, 'method')` from `tests/support/call-through.ts`, then calls
+  `method(this, ...args)` inside `mockImplementation`. The method keeps its own parameters and
+  result, and never runs without its instance; `jest/unbound-method` refuses the bare
+  `const m = Class.prototype.method` it replaces.
 - **A logger** is `fakeLogger()` from `tests/support/fake-logger.ts`: a whole
   `FastifyBaseLogger` of `jest.fn()`s, not a local literal of the methods the test expects.
 - **A sport-data provider** is `fakeSportDataProvider(overrides)`, and a `ProviderRegistry`
@@ -306,8 +311,11 @@ type-aware rules hold `tests/**` to this.
   leave COMPUTED fields to the code. `npm run rules:check:computed-test-writes`
   (`scripts/check-computed-test-writes.mjs`, in `rules:check`) fails a Prisma write in test code
   that sets one, unless the line before says why the real computation cannot run:
-  `// poolmaster-allow-computed-write: <why>`. Writes found when the check came in are counted
-  in `scripts/computed-test-writes-baseline.json`, which only goes down. The check reads the
+  `// poolmaster-allow-computed-write: <why>`. No list lets a file keep any. Under #3160 a status
+  or computed column is written only by its owner's port method, and a builder reaches a
+  computed state by calling that method, so new test code adds no such marker; the few states
+  the code cannot produce (an old stored format, a race) are written in one support module
+  (`architecture-principles.md` §5 *In transition*). The check reads the
   object literal written as `data` (or `create`/`update`), so `const data = { seedGroupId };
   create({ data })` gets past it; review holds that.
 - Never clear a type error or lint finding with `as X`, `as unknown as T` or `as never` on a
@@ -569,7 +577,7 @@ each test type says how to write it.
 | Route integration | Job test (§6, §8A) | A job does its work against stored rows, is harmless run twice, and handles data that arrives late. Gate: every job type has a `[run-twice]` test (`rules:check:job-repeat-tests`) | Every branch of the handler's logic (unit) | adds or changes a job type | CI shards, real DB |
 | Contract | Contract verification (§4) | Live request and response shapes against the shared DTO schemas, on representative endpoints | Behaviour | adds or changes a DTO or a route's shape | CI, real DB |
 | FAPI | Functional API flow (`tests/functional`; §6 *Backend Functional API Tests*) | A user flow through the generated SDK over real HTTP | Exhaustive branches or query cases | adds or changes a user flow, or a step of one | CI shards, real DB |
-| Full season | Season row (`tests/season`; its README) | A whole season for one league shape from a fresh database: league, email invites, contests from setups, picks, results through the sync from a fake provider vendor, settlement, re-settle, the year's close; the wiring across modules, jobs and sweeps | A branch's cases (unit) | adds a contest type, a league shape or a settle path | nightly and on demand (`season.yml`), not a PR gate: kickoffs and locks run on real time |
+| Full season | Season row (`tests/season`; its README) | A whole season for one league shape from a fresh database: league, email invites, contests from setups, picks, results through the sync from a fake provider vendor, settlement, re-settle, the year's close; the wiring across modules, jobs and sweeps | A branch's cases (unit) | adds a contest type, a league shape or a settle path | nightly and on demand (`season.yml`), and the stability gate: a red night is a defect fixed before other API work merges (`workflow-rules.md` §2 *Know The CI Baseline Before You Start*), and it becomes a required check on PRs that touch the API (`architecture-principles.md` §5, move A) |
 | Web unit | Component, hook or utility test (§5) | Local UI logic and component behaviour | What the API answers | adds or changes UI logic | every push |
 | Web integration | Page test with MSW (§5) | A page's loading, empty and error states, forms and mutations against the generated client's real shapes | Whether the API really answers that | adds or changes a page or a flow on it | every push |
 | Browser | Journey (§6 *Browser E2E Tests*) | A real user completes a use case through the built app and the real API | Every branch or state of a screen | adds or changes a user journey | pre-merge, local stack with a throwaway DB |
@@ -791,9 +799,8 @@ contract-verification file. The hey-api SDK does not validate responses, so a jo
 `res.data` without this check proves nothing about the contract.
 
 `npm run rules:check` (`rules:check:contract-verification`) fails when an exported
-`*ResponseSchema` is checked nowhere in `tests/`. The endpoints that shipped before that check are
-listed in `scripts/contract-verification-gaps.mjs`; that list only shrinks, and a new schema never
-goes on it.
+`*ResponseSchema` is checked nowhere in `tests/` (parsed, handed to `expectMatchesSchema`, or
+read through `okBody`). No list lets a schema go unchecked.
 
 ### Shared DTO Reuse Rule
 
@@ -1270,8 +1277,7 @@ one; a claim the docs make and no test checks is how a second email or a double 
   type and carries `[run-twice]`, e.g. `describe('SETTLE_CONTEST job') > it('[run-twice] a second
   run settles nothing more and queues no second results email')`. `npm run
   rules:check:job-repeat-tests` (`scripts/check-job-repeat-tests.mjs`, in `rules:check`) fails a type
-  with none; `scripts/job-repeat-baseline.json` lists the types without one when the check began,
-  and only shrinks. A new job type lands with its run-twice test.
+  with none, and no list lets one wait (#2825). A new job type lands with its run-twice test.
 - **Late data.** A job that reads what another job or a feed writes (a box score after a Game's
   final, a settlement an hour after the slot finished, a poll after its week's games) has a test
   where that data arrives late: the job runs before it, then again after it, and the outcome is

@@ -198,21 +198,26 @@ function withSideScores(game: SportEventRoundMatchGame, scores: readonly GameSid
 const linksOn = (match: SportEventRoundMatch): boolean => match.advancesToMatchId !== null;
 
 /**
- * Every team's standing in a week of games that forms no bracket: no place, since a week has no
- * winner of its own, and COMPLETE once the team's game is played or cancelled, ACTIVE until then.
+ * Every team's standing in a week of games that forms no bracket, one row per team: no place, since
+ * a week has no winner of its own, and COMPLETE once every game the team plays in the week is played
+ * or cancelled, ACTIVE until then (#3265: a team may play several games of a week).
  */
 export function gameStandings(matches: readonly SportEventRoundMatch[], asOf: Date): BracketStandingWrite[] {
-  return matches.flatMap((match) => match.sides
-    .flatMap((side) => (side.sportEventParticipantId === null ? [] : [side.sportEventParticipantId]))
-    .map((sportEventParticipantId) => ({
-      sportEventParticipantId,
-      position: null,
-      displayPosition: null,
-      status: match.status === MatchStatus.COMPLETED || match.status === MatchStatus.CANCELLED
-        ? ParticipantStandingStatus.COMPLETE
-        : ParticipantStandingStatus.ACTIVE,
-      asOf,
-    })));
+  const complete = new Map<string, boolean>();
+  for (const match of matches) {
+    const decided = match.status === MatchStatus.COMPLETED || match.status === MatchStatus.CANCELLED;
+    for (const side of match.sides) {
+      if (side.sportEventParticipantId === null) continue;
+      complete.set(side.sportEventParticipantId, (complete.get(side.sportEventParticipantId) ?? true) && decided);
+    }
+  }
+  return [...complete].map(([sportEventParticipantId, done]) => ({
+    sportEventParticipantId,
+    position: null,
+    displayPosition: null,
+    status: done ? ParticipantStandingStatus.COMPLETE : ParticipantStandingStatus.ACTIVE,
+    asOf,
+  }));
 }
 
 /**

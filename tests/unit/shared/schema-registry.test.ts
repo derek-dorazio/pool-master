@@ -7,16 +7,19 @@
  * only be observed on the generated artifact.
  */
 import { z } from 'zod';
-import {
-  registerSchema,
-  registeredSchemas,
-  schemaRef,
-  resetRegistryForTests,
-} from '../../../packages/shared/dto/schema-registry';
+import type * as RegistryModule from '../../../packages/shared/dto/schema-registry';
+
+type Registry = typeof RegistryModule;
 
 describe('#192: named OpenAPI component registry', () => {
+  // The registry is process-wide module state, so each case loads its own copy of the module.
+  let registerSchema: Registry['registerSchema'];
+  let registeredSchemas: Registry['registeredSchemas'];
+  let schemaRef: Registry['schemaRef'];
   beforeEach(() => {
-    resetRegistryForTests();
+    jest.isolateModules(() => {
+      ({ registerSchema, registeredSchemas, schemaRef } = jest.requireActual<Registry>('../../../packages/shared/dto/schema-registry'));
+    });
   });
 
   it('rule: returns the schema it was given, so registration composes inline', () => {

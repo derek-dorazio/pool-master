@@ -1,4 +1,4 @@
-import { BackgroundJobType, ContestEntryStatus, ContestStatus, isDeclaredSportEventTransition, ProviderCode, SeasonCompetitionStatus, SeasonSlotStatus, SportEventStatus, StartPrecision, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestEntryStatus, ContestStatus, isDeclaredStatusMove, JobTrigger, ProviderCode, SeasonCompetitionStatus, SeasonSlotStatus, SPORT_EVENT_STATUS_MOVES, SportEventStatus, StartPrecision, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { BACKGROUND_JOB_PAYLOADS, BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import {
   DOMAIN_EVENT_HANDLERS,
@@ -34,6 +34,7 @@ import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '
 import { reg } from '../../support/provider-places';
 import { instanceOf } from '../../support/narrow';
 import { mockFn } from '../../support/mock-fn';
+import { endOfAnswer, jobsOfAnswer } from '../../support/job-answers';
 import type { ContestRepository } from '@poolmaster/shared/db';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { timed } from '../../support/timed-starts';
@@ -211,31 +212,26 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
     const declaredRescheduled = new Set(DOMAIN_EVENT_HANDLERS.SPORT_EVENT_RESCHEDULED.flatMap((handler) => handler.queues));
 
     for (const from of Object.values(SportEventStatus)) {
-      for (const to of Object.values(SportEventStatus).filter((each) => isDeclaredSportEventTransition(from, each))) {
-        // poolmaster-allow-query-in-loop: a unit test over the model's declared transitions, no database
+      for (const to of Object.values(SportEventStatus).filter((each) => isDeclaredStatusMove(SPORT_EVENT_STATUS_MOVES, from, each))) {
         for (const type of typesOf((await events.collect(statusChanged(from, to))).jobs)) expect(declared).toContain(type);
       }
     }
     for (const status of Object.values(SportEventStatus)) {
-      // poolmaster-allow-query-in-loop: a unit test over every status, no database
       for (const type of typesOf((await events.collect(rescheduled(status))).jobs)) expect(declaredRescheduled).toContain(type);
     }
     for (const event of [resultsChanged, gameDecided]) {
       const declaredFor = new Set(DOMAIN_EVENT_HANDLERS[event.type].flatMap((handler) => handler.queues));
-      // poolmaster-allow-query-in-loop: a unit test over the results-side events, no database
       for (const type of typesOf((await events.collect(event)).jobs)) expect(declaredFor).toContain(type);
     }
     const declaredWeek = new Set(DOMAIN_EVENT_HANDLERS.CONTEST_ENTRY_SLOT_STATUS_CHANGED.flatMap((handler) => handler.queues));
     for (const from of Object.values(ContestEntryStatus)) {
       for (const to of Object.values(ContestEntryStatus)) {
-        // poolmaster-allow-query-in-loop: a unit test over every pair of statuses, no database
         for (const type of typesOf((await events.collect(weekStatusChanged(from, to))).jobs)) expect(declaredWeek).toContain(type);
       }
     }
     const declaredContest = new Set(DOMAIN_EVENT_HANDLERS.CONTEST_STATUS_CHANGED.flatMap((handler) => handler.queues));
     for (const from of Object.values(ContestStatus)) {
       for (const to of Object.values(ContestStatus)) {
-        // poolmaster-allow-query-in-loop: a unit test over every pair of contest statuses, no database
         const jobs = (await events.collect(contestChanged([from], to, { startsAt: START }))).jobs;
         for (const type of typesOf(jobs)) expect(declaredContest).toContain(type);
       }
@@ -262,7 +258,7 @@ describe('SPORT_EVENT_FIELD_SYNCED handlers', () => {
     sportEvent: { id: 'sport-event-1', status },
     providerId: 'balldontlie',
     externalId: 'week-2',
-    games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], homeTeamExternalId: 'bears', awayTeamExternalId: 'lions', scheduledAt: timed(KICKOFF) }],
+    games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], teams: { homeExternalId: 'bears', awayExternalId: 'lions' }, scheduledAt: timed(KICKOFF) }],
   });
 
   it('queues one job per event that syncs the provider\'s games, then tiers and prices the field, with the games as their kickoffs\' instants', async () => {
@@ -273,7 +269,7 @@ describe('SPORT_EVENT_FIELD_SYNCED handlers', () => {
         sportEventId: 'sport-event-1',
         providerId: 'balldontlie',
         externalId: 'week-2',
-        games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], homeTeamExternalId: 'bears', awayTeamExternalId: 'lions', scheduledAt: { at: KICKOFF.toISOString(), precision: StartPrecision.DATE_TIME } }],
+        games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], teams: { homeExternalId: 'bears', awayExternalId: 'lions' }, scheduledAt: { at: KICKOFF.toISOString(), precision: StartPrecision.DATE_TIME } }],
       },
       sportEventId: 'sport-event-1',
       runAt: undefined,
@@ -285,7 +281,7 @@ describe('SPORT_EVENT_FIELD_SYNCED handlers', () => {
   it('carries the synced games with the job, a game with no kickoff yet as null', async () => {
     const synced: SportEventFieldSynced = {
       ...fieldSynced(SportEventStatus.DRAFT),
-      games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], homeTeamExternalId: 'bears', awayTeamExternalId: 'lions', scheduledAt: null }],
+      games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], teams: { homeExternalId: 'bears', awayExternalId: 'lions' }, scheduledAt: null }],
     };
 
     const [job] = await follow.jobs(synced, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
@@ -294,14 +290,14 @@ describe('SPORT_EVENT_FIELD_SYNCED handlers', () => {
       sportEventId: 'sport-event-1',
       providerId: 'balldontlie',
       externalId: 'week-2',
-      games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], homeTeamExternalId: 'bears', awayTeamExternalId: 'lions', scheduledAt: null }],
+      games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], teams: { homeExternalId: 'bears', awayExternalId: 'lions' }, scheduledAt: null }],
     });
   });
 
   it('keeps each game\'s slot code through the job\'s payload as the runner reads it, so a coded game is still placed by its code when the job runs', async () => {
     const synced: SportEventFieldSynced = {
       ...fieldSynced(SportEventStatus.DRAFT),
-      games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], slotPlace: reg(2), homeTeamExternalId: 'bears', awayTeamExternalId: 'lions', scheduledAt: timed(KICKOFF) }],
+      games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], slotPlace: reg(2), teams: { homeExternalId: 'bears', awayExternalId: 'lions' }, scheduledAt: timed(KICKOFF) }],
     };
 
     const [job] = await follow.jobs(synced, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
@@ -1102,24 +1098,29 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
   });
 });
 
+/** The box score read a waiting job answers, as `FinalBoxScoreWait` builds it. */
+const BOX_SCORE_READ: BackgroundJobRequest = { type: BackgroundJobType.SYNC_EVENT_BOX_SCORES, payload: {}, start: { trigger: JobTrigger.SYSTEM } };
+
 describe('settleContestJobHandler', () => {
   it.each([
-    ['a contest it completed', { slotsSettled: 1, standingsUpserted: 2, completed: true, recheckAt: null }, 2],
-    ['a contest still waiting for a slot', { slotsSettled: 1, standingsUpserted: 0, completed: false, recheckAt: null }, 1],
+    ['a contest it completed', { slotsSettled: 1, standingsUpserted: 2, completed: true, waiting: null }, 2],
+    ['a contest still waiting for a slot', { slotsSettled: 1, standingsUpserted: 0, completed: false, waiting: null }, 1],
   ])('settles %s at the job\'s settle time and reports each slot it froze, and the contest when it completed', async (_case, settled, changedCount) => {
     const settleContest = jest.fn().mockResolvedValue({ contestId: 'contest-1', ...settled });
 
     await expect(settleContestJobHandler({ settleContest })({ contestId: 'contest-1', settleAt: '2026-05-31T22:00:00.000Z' })).resolves.toEqual({ changedCount });
     expect(settleContest).toHaveBeenCalledWith('contest-1', { settleAt: new Date('2026-05-31T22:00:00.000Z') });
   });
-  it('runs again when a contest picking players waits on its Games\' final box scores, settling nothing until then', async () => {
+  it('runs again when a contest picking players waits on its Games\' final box scores, answering the reads it waits on and settling nothing until then', async () => {
     const recheckAt = new Date('2026-05-31T22:02:00.000Z');
-    const settleContest = jest.fn().mockResolvedValue({ contestId: 'contest-1', slotsSettled: 0, standingsUpserted: 0, completed: false, recheckAt });
+    const settleContest = jest.fn().mockResolvedValue({ contestId: 'contest-1', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: { games: 1, recheckAt, readJobs: [BOX_SCORE_READ] } });
 
     const answer = await settleContestJobHandler({ settleContest })({ contestId: 'contest-1', settleAt: '2026-05-31T22:00:00.000Z' });
 
-    expect(answer).toBeInstanceOf(RunAgainLater);
-    expect(answer).toMatchObject({ at: recheckAt });
+    expect(jobsOfAnswer(answer)).toEqual([BOX_SCORE_READ]);
+    const end = await endOfAnswer(answer);
+    expect(end).toBeInstanceOf(RunAgainLater);
+    expect(end).toMatchObject({ at: recheckAt });
   });
 });
 
@@ -1128,13 +1129,13 @@ describe('buildPlayerTierSetsJobHandler', () => {
   const payload = { of: 'RATINGS' as const, sportLeagueId: 'league-1', ratedAsOfSeasonSlotId: 'slot-1', ratedAt: RATED };
 
   it('[RATINGS] builds as of the payload\'s ratings and reports each set it wrote', async () => {
-    const buildDue = jest.fn().mockResolvedValue({ sportEventSlotIds: ['es-1'], recheckAt: null, ratedBeforeFinalBoxScores: false });
+    const buildDue = jest.fn().mockResolvedValue({ sportEventSlotIds: ['es-1'], waiting: null, ratedBeforeFinalBoxScores: false });
 
     await expect(buildPlayerTierSetsJobHandler({ buildDue })(payload)).resolves.toEqual({ changedCount: 1, result: { sportEventSlotIds: ['es-1'] } });
     expect(buildDue).toHaveBeenCalledWith('league-1', 'slot-1', new Date(RATED));
   });
   it('[FIRST_SLOTS] builds the league\'s first slots, with no rated slot and no rating time', async () => {
-    const buildDue = jest.fn().mockResolvedValue({ sportEventSlotIds: [], recheckAt: null, ratedBeforeFinalBoxScores: false });
+    const buildDue = jest.fn().mockResolvedValue({ sportEventSlotIds: [], waiting: null, ratedBeforeFinalBoxScores: false });
 
     await buildPlayerTierSetsJobHandler({ buildDue })({ of: 'FIRST_SLOTS' as const, sportLeagueId: 'league-1' });
 
@@ -1142,15 +1143,17 @@ describe('buildPlayerTierSetsJobHandler', () => {
   });
   it('runs again when the rated slot\'s Games wait on their final box scores', async () => {
     const recheckAt = new Date('2027-01-10T12:02:00.000Z');
-    const buildDue = jest.fn().mockResolvedValue({ sportEventSlotIds: [], recheckAt, ratedBeforeFinalBoxScores: false });
+    const buildDue = jest.fn().mockResolvedValue({ sportEventSlotIds: [], waiting: { games: 1, recheckAt, readJobs: [BOX_SCORE_READ] }, ratedBeforeFinalBoxScores: false });
 
     const answer = await buildPlayerTierSetsJobHandler({ buildDue })(payload);
 
-    expect(answer).toBeInstanceOf(RunAgainLater);
-    expect(answer).toMatchObject({ at: recheckAt });
+    expect(jobsOfAnswer(answer)).toEqual([BOX_SCORE_READ]);
+    const end = await endOfAnswer(answer);
+    expect(end).toBeInstanceOf(RunAgainLater);
+    expect(end).toMatchObject({ at: recheckAt });
   });
   it('discards a build whose ratings were written before the slot\'s last final box score read', async () => {
-    const buildDue = jest.fn().mockResolvedValue({ sportEventSlotIds: [], recheckAt: null, ratedBeforeFinalBoxScores: true });
+    const buildDue = jest.fn().mockResolvedValue({ sportEventSlotIds: [], waiting: null, ratedBeforeFinalBoxScores: true });
 
     await expect(buildPlayerTierSetsJobHandler({ buildDue })(payload)).resolves.toBe(DISCARD_BACKGROUND_JOB);
   });

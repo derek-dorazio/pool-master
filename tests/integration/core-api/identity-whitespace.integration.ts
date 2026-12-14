@@ -139,9 +139,9 @@ describe('changing your own account', () => {
 
     const response = await getApp().inject({
       method: 'PUT',
-      url: '/api/v1/users/me/username',
+      url: '/api/v1/users/me/profile',
       headers: user.headers,
-      payload: { username: padded(next) },
+      payload: { email: user.user.email, firstName: user.user.firstName, lastName: user.user.lastName, username: padded(next) },
     });
 
     expect(response.statusCode).toBe(200);

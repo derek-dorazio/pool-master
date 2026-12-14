@@ -13,11 +13,12 @@ import {
   signedCalls,
   startGame,
   templateFor,
-  widestSportLeague,
+  NotOneGameError,
+  widestSportLeagues,
   type Call,
   type WorldEvent,
 } from './helpers/contest-type-world';
-import { removeLeague, removePlayers, removeTestSlot, removeUser } from './helpers/journey-teardown';
+import { removeLeague, removeTestSlot, removeUser } from './helpers/journey-teardown';
 import { allowedActions, offeredActions, openHealthyScreen, type Surface, type ViewerReads } from './helpers/screen-actions';
 import { e2eEmail, e2eLeagueCode, e2eName, e2eUsername, newRunId } from './helpers/test-marker';
 import { generatePassword } from './helpers/user-session';
@@ -82,7 +83,7 @@ test.use({ actionTimeout: 20_000 });
 
 let admin: AdminCredentials | undefined;
 let world: World | undefined;
-const created: { runId?: string; sportLeagueId?: string; leagueCodes: string[]; slots: Array<{ id: string; label: string }>; users: Array<{ username: string; email: string }> } = {
+const created: { runId?: string; leagueCodes: string[]; slots: Array<{ id: string; label: string; sportLeagueId: string }>; users: Array<{ username: string; email: string }> } = {
   leagueCodes: [],
   slots: [],
   users: [],
@@ -104,9 +105,9 @@ test.afterAll(async ({ playwright }, testInfo) => {
     // A league goes first: its contest holds the event, and its members' squads hold the users.
     for (const code of created.leagueCodes) await attempt(log, `league ${code}`, () => removeLeague(api, headers, code, log));
     for (const slot of created.slots) {
-      await attempt(log, `test slot "${slot.label}"`, () => removeTestSlot(api, headers, created.sportLeagueId ?? '', slot.id, slot.label, log));
+      await attempt(log, `test slot "${slot.label}"`, () => removeTestSlot(api, headers, slot.sportLeagueId, slot.id, slot.label, log));
     }
-    await attempt(log, 'teams', () => removePlayers(api, headers, e2eName('Screens', created.runId ?? ''), log));
+    // Each test slot's removal takes its test teams with it.
     for (const user of created.users) await attempt(log, `user ${user.username}`, () => removeUser(api, headers, user, log));
   } finally {
     await api.dispose();
@@ -143,38 +144,21 @@ async function buildWorld(api: APIRequestContext, browser: Browser, baseURL: str
   const adminCall = signedCalls(api, adminHeaders);
 
   const templates = await servedTemplates(adminCall);
-  const sportLeagueId = widestSportLeague(templates);
-  created.sportLeagueId = sportLeagueId;
-  const skipped = new Map<string, string>();
-  const chosen = new Map<string, ContestConfigTemplateDto>();
-  for (const contestType of CONTEST_TYPES) {
-    const template = templateFor(templates, sportLeagueId, contestType);
-    if (template) {
-      chosen.set(contestType, template);
-    } else if (templates.some((candidate) => candidate.contestType === contestType)) {
-      throw new Error(`${contestType} is served, but not by the sport league offering the most types: give the spec a second league`);
-    } else {
-      skipped.set(contestType, `the API serves no ${contestType} template on this stack`);
+  // The first of the widest leagues whose rows' slots each release one game (#3140: the API's
+  // league order decides which is tried first, never a name).
+  let built: { sportLeagueId: string; chosen: Map<string, ContestConfigTemplateDto>; skipped: Map<string, string>; eventByDefinition: Map<string, WorldEvent> } | undefined;
+  for (const candidate of widestSportLeagues(templates)) {
+    try {
+      built = await buildLeagueEvents(adminCall, api, adminHeaders, templates, candidate, runId);
+      break;
+    } catch (error) {
+      if (!(error instanceof NotOneGameError)) throw error;
+      created.slots.push({ id: error.seasonSlotId, label: `not one game (${candidate})`, sportLeagueId: candidate });
+      console.log(`[screens ${runId}] sport league ${candidate} skipped: ${error.message}`);
     }
   }
-  console.log(`[screens ${runId}] sport league ${sportLeagueId}; rows ${[...chosen.keys()].join(', ')}; skipped ${[...skipped.keys()].join(', ') || 'none'}`);
-
-  // One event per slot the rows' templates play, shared by every row that plays it.
-  const eventByDefinition = new Map<string, WorldEvent>();
-  for (const template of chosen.values()) {
-    const definitionId = eventDefinitionOf(template);
-    if (eventByDefinition.has(definitionId)) continue;
-    const label = e2eName(`Screens Game ${eventByDefinition.size + 1}`, runId);
-    const event = await buildGameEvent(adminCall, api, adminHeaders, {
-      sportLeagueId,
-      slotDefinitionId: definitionId,
-      label,
-      teamNamePrefix: e2eName(`Screens ${eventByDefinition.size + 1}`, runId),
-      startsAt: KICKOFF,
-    });
-    created.slots.push({ id: event.seasonSlotId, label });
-    eventByDefinition.set(definitionId, event);
-  }
+  if (!built) throw new Error('no sport league offering the most contest types releases one game on each row\'s slot');
+  const { sportLeagueId, chosen, skipped, eventByDefinition } = built;
 
   const commissioner = await registerViewer(api, runId, 'commissioner');
   const member = await registerViewer(api, runId, 'member');
@@ -337,3 +321,50 @@ test('every contest type the API serves, in every status it reaches: each screen
     await api.dispose();
   }
 });
+
+/**
+ * One league's rows and events: the template each served contest type starts from in the league,
+ * and one released game event per slot those templates play, shared by every row that plays it.
+ * Throws `NotOneGameError` when a slot's event releases other than one game.
+ */
+async function buildLeagueEvents(
+  adminCall: Call,
+  api: APIRequestContext,
+  adminHeaders: AuthHeaders,
+  templates: readonly ContestConfigTemplateDto[],
+  sportLeagueId: string,
+  runId: string,
+) {
+  const skipped = new Map<string, string>();
+  const chosen = new Map<string, ContestConfigTemplateDto>();
+  for (const contestType of CONTEST_TYPES) {
+    const template = templateFor(templates, sportLeagueId, contestType);
+    if (template) {
+      chosen.set(contestType, template);
+    } else if (templates.some((candidate) => candidate.contestType === contestType)) {
+      throw new Error(`${contestType} is served, but not by the sport league offering the most types: give the spec a second league`);
+    } else {
+      skipped.set(contestType, `the API serves no ${contestType} template on this stack`);
+    }
+  }
+  console.log(`[screens ${runId}] sport league ${sportLeagueId}; rows ${[...chosen.keys()].join(', ')}; skipped ${[...skipped.keys()].join(', ') || 'none'}`);
+
+  // One event per slot the rows' templates play, shared by every row that plays it.
+  const eventByDefinition = new Map<string, WorldEvent>();
+  for (const template of chosen.values()) {
+    const definitionId = eventDefinitionOf(template);
+    if (eventByDefinition.has(definitionId)) continue;
+    const label = e2eName(`Screens Game ${eventByDefinition.size + 1}`, runId);
+    const event = await buildGameEvent(adminCall, api, adminHeaders, {
+      sportLeagueId,
+      slotDefinitionId: definitionId,
+      label,
+      teamNamePrefix: e2eName(`Screens ${eventByDefinition.size + 1}`, runId),
+      startsAt: KICKOFF,
+    });
+    created.slots.push({ id: event.seasonSlotId, label, sportLeagueId });
+    eventByDefinition.set(definitionId, event);
+  }
+
+  return { sportLeagueId, chosen, skipped, eventByDefinition };
+}

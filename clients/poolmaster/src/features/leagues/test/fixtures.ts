@@ -52,7 +52,6 @@ type LeagueSquadFixture = Pick<
   SquadDto,
   | 'id'
   | 'leagueId'
-  | 'createdBy'
   | 'name'
   | 'iconKey'
   | 'isActive'
@@ -70,6 +69,8 @@ type LeagueSquadMemberFixture = Pick<
   | 'userId'
   | 'user'
   | 'leagueRole'
+  | 'canPromote'
+  | 'canDemote'
   | 'status'
   | 'joinedAt'
   | 'createdAt'
@@ -101,7 +102,6 @@ type GeneratedInviteLinkFixture = Pick<
   | 'inviteCode'
   | 'inviteType'
   | 'status'
-  | 'maxUses'
   | 'currentUses'
   | 'invitedBy'
   | 'emailStatus'
@@ -151,6 +151,8 @@ const baseSquadMember: LeagueSquadMemberFixture = {
   userId: 'user-1',
   user: { id: baseCurrentUser.id, name: baseCurrentUser.name },
   leagueRole: LeagueRole.MEMBER,
+  canPromote: true,
+  canDemote: false,
   status: 'ACTIVE',
   joinedAt: '2026-04-15T00:00:00.000Z',
   createdAt: '2026-04-15T00:00:00.000Z',
@@ -160,7 +162,6 @@ const baseSquadMember: LeagueSquadMemberFixture = {
 const baseLeagueSquad: LeagueSquadFixture = {
   id: 'team-1',
   leagueId: 'league-1',
-  createdBy: 'user-1',
   name: 'Casey Crushers',
   iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
   isActive: true,
@@ -198,7 +199,6 @@ const baseGeneratedInviteLink: GeneratedInviteLinkFixture = {
   inviteCode: 'invite-abc',
   inviteType: 'LINK',
   status: 'PENDING',
-  maxUses: 1,
   currentUses: 0,
   invitedBy: 'user-1',
   emailStatus: null,

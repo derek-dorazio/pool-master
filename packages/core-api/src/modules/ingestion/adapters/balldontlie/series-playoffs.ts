@@ -52,14 +52,40 @@ export interface PlayoffGame {
   awayScore: number | null;
 }
 
-/** A season's postseason games: its series' games, and its play-in's where the league's feed sends one. */
+/**
+ * A postseason game the league lists before either of its teams is known (#3252), such as a final
+ * scheduled ahead of its semifinals: its id, start and state, and no teams.
+ */
+export type TeamlessPlayoffGame = Omit<PlayoffGame, 'home' | 'away'> & { home: null; away: null };
+
+/** A game as a league's normalizer reads it: with both its teams, or listed before either is known. */
+export type ListedPlayoffGame = PlayoffGame | TeamlessPlayoffGame;
+
+/** A normalized game, with both its teams or with none (#3252). */
+export function listedPlayoffGame(game: Omit<PlayoffGame, 'home' | 'away'>, teams: { home: PlayoffTeam; away: PlayoffTeam } | null): ListedPlayoffGame {
+  return teams === null ? { ...game, home: null, away: null } : { ...game, ...teams };
+}
+
+/** Whether a listed game names its two teams. */
+export function hasTeams(game: ListedPlayoffGame): game is PlayoffGame {
+  return game.home !== null;
+}
+
+/**
+ * A season's postseason games: its series' games, and its play-in's where the league's feed sends
+ * one, each with both teams; and those of each listed before their teams are known (#3252), which
+ * make no series and give only their kickoff.
+ */
 export interface PostseasonGames {
   series: readonly PlayoffGame[];
   playIn: readonly PlayoffGame[];
+  teamless: { series: readonly TeamlessPlayoffGame[]; playIn: readonly TeamlessPlayoffGame[] };
 }
 
 /** The place a play-in game is in: its season type alone, as the vendor places it (#2369). */
 const PLAY_IN_PLACE = seasonPlace(ProviderSeasonType.PLAY_IN);
+/** A series game's place: the postseason, with no round, since the vendor names none (#3214). */
+const SERIES_PLACE = seasonPlace(ProviderSeasonType.POSTSEASON);
 
 /** A game's two teams as one key, whichever is at home: two teams meet in one series a postseason. */
 function pairOf(game: PlayoffGame): string {
@@ -100,7 +126,7 @@ function seriesOf(games: readonly PlayoffGame[]): PlayoffSeries[] {
 }
 
 /** A game's start as the slate takes it, with its precision (#3068). */
-function playoffGameStart(game: PlayoffGame): StartWithPrecision {
+function playoffGameStart(game: Pick<PlayoffGame, 'start' | 'startPrecision'>): StartWithPrecision {
   return { at: new Date(game.start), precision: game.startPrecision };
 }
 
@@ -115,8 +141,9 @@ export function toPlayoffSeriesGames(games: readonly PlayoffGame[]): ProviderSch
     return {
       // A later game carries its own start (#2773); Game 1's is the series' `scheduledAt`.
       games: series.games.map(({ game, gameNumber }) => ({ providerGameId: String(game.id), gameNumber, ...(gameNumber > 1 && { startsAt: playoffGameStart(game) }) })),
-      homeTeamExternalId: participantFeedId(first.home.id),
-      awayTeamExternalId: participantFeedId(first.away.id),
+      // The feed's postseason mark, with no round: found by its two teams, never by a week its start falls in (#3214).
+      slotPlace: SERIES_PLACE,
+      teams: { homeExternalId: participantFeedId(first.home.id), awayExternalId: participantFeedId(first.away.id) },
       scheduledAt: playoffGameStart(first),
     };
   });
@@ -126,7 +153,7 @@ export function toPlayoffSeriesGames(games: readonly PlayoffGame[]): ProviderSch
  * One season's playoffs as its Season's slate, named by the Season's provider id, from its games,
  * which must be at least one.
  */
-export function toPlayoffsEvent(sport: Sport, providerSeasonId: string, { series: games, playIn }: PostseasonGames): SportEvent {
+export function toPlayoffsEvent(sport: Sport, providerSeasonId: string, { series: games, playIn }: Pick<PostseasonGames, 'series' | 'playIn'>): SportEvent {
   const times = [...games, ...playIn].map((game) => game.start);
   return {
     externalId: providerSeasonId,
@@ -135,14 +162,15 @@ export function toPlayoffsEvent(sport: Sport, providerSeasonId: string, { series
     sport,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
-    // The vendor names no round, so a series' play has no place, only its two teams: the events sync
-    // places it in the slot of the bracket match they hold (#2182). The play-in's games are placed
-    // by their season type (#2369).
+    // The vendor names no round, so a series' play is the postseason with no round, and its two teams:
+    // the events sync places it in the slot of the bracket match they hold (#2182), and never in a
+    // regular-season week, even one the playoffs start in (#3214). The play-in's games are placed by
+    // their season type (#2369).
     providerSlots: [...playInSlots(playIn), ...seriesOf(games).map((series) => {
       const first = seriesGameOne(series);
       const times = series.games.map(({ game }) => game.start);
       return {
-        place: null,
+        place: SERIES_PLACE,
         startsAt: new Date(Math.min(...times)),
         endsAt: new Date(Math.max(...times)),
         teams: [participantFeedId(first.home.id), participantFeedId(first.away.id)],
@@ -164,10 +192,21 @@ export function toPlayInGames(playIn: readonly PlayoffGame[]): ProviderScheduled
   return playIn.map((game) => ({
     games: [{ providerGameId: String(game.id), gameNumber: 1 }],
     slotPlace: PLAY_IN_PLACE,
-    homeTeamExternalId: participantFeedId(game.home.id),
-    awayTeamExternalId: participantFeedId(game.away.id),
+    teams: { homeExternalId: participantFeedId(game.home.id), awayExternalId: participantFeedId(game.away.id) },
     scheduledAt: playoffGameStart(game),
   }));
+}
+
+/**
+ * Each game listed before its teams are known (#3252) as a game of the slate with no teams, for its
+ * kickoff alone: a play-in game placed by its season type, a series game marked the postseason with
+ * no round, as a paired series game is (#3214). That mark maps no slot and is never placed by week, so
+ * a series game gives a kickoff only where its start falls in a one-match round's date window and it
+ * is that round's only teamless game; otherwise nothing until its teams arrive.
+ */
+export function toTeamlessGames({ series, playIn }: PostseasonGames['teamless']): ProviderScheduledGame[] {
+  const teamless = (game: TeamlessPlayoffGame) => ({ games: [{ providerGameId: String(game.id), gameNumber: 1 }], teams: null, scheduledAt: playoffGameStart(game) });
+  return [...playIn.map((game) => ({ ...teamless(game), slotPlace: PLAY_IN_PLACE })), ...series.map((game) => ({ ...teamless(game), slotPlace: SERIES_PLACE }))];
 }
 
 export function toPlayoffsTeamParticipant(sport: Sport, team: PlayoffTeam): ProviderParticipant {
@@ -196,7 +235,7 @@ export function toPlayoffsFieldParticipants(sport: Sport, games: readonly Playof
  * Each game's teams, state, score and number in its match, for the GAME live-score category: a
  * series' game its number in the series, a play-in game 1 (#2369).
  */
-export function toPlayoffsGameScoreUpdates({ series, playIn }: PostseasonGames): GameScoreUpdate[] {
+export function toPlayoffsGameScoreUpdates({ series, playIn }: Pick<PostseasonGames, 'series' | 'playIn'>): GameScoreUpdate[] {
   const numberOf = new Map([
     ...seriesOf(series).flatMap((each) => each.games.map(({ game, gameNumber }) => [game, gameNumber] as const)),
     ...playIn.map((game) => [game, 1] as const),
@@ -233,8 +272,7 @@ function gameScoreUpdates(game: PlayoffGame, gameNumber: number | undefined): Ga
 export function toSingleGames(games: readonly PlayoffGame[]): ProviderScheduledGame[] {
   return games.map((game) => ({
     games: [{ providerGameId: String(game.id), gameNumber: 1 }],
-    homeTeamExternalId: participantFeedId(game.home.id),
-    awayTeamExternalId: participantFeedId(game.away.id),
+    teams: { homeExternalId: participantFeedId(game.home.id), awayExternalId: participantFeedId(game.away.id) },
     scheduledAt: playoffGameStart(game),
   }));
 }

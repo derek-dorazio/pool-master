@@ -35,7 +35,6 @@ const LINEUP: LineupPreview = {
       sportEventParticipantId: HOME, participantId: HOME, participantName: 'Golfer', isAvailable: true, isSelected: true, seedNumber: null,
     }],
   }],
-  availableSportEventParticipantIds: [HOME],
   pickCount: 1,
   isComplete: true,
   lineupSummary: null,

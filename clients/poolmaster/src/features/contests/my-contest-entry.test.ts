@@ -3,7 +3,7 @@ import { ContestEntryStatus, ContestStatus, ContestType } from '@poolmaster/shar
 import type { ContestDto } from '@/lib/api';
 import { buildContest, buildContestEntry, buildContestSportEvent } from './test/contest-admin-fixtures';
 import { entrySlotIdOf } from './test/covered-slots';
-import { contestCapacityCount, describeContestNextStep, isContestFull } from './my-contest-entry';
+import { describeContestNextStep } from './my-contest-entry';
 
 const open = buildContest({
   id: 'contest-1',
@@ -12,15 +12,8 @@ const open = buildContest({
   canEnter: true,
 });
 
-const SUBMITTED_AT = '2026-04-09T12:00:00.000Z';
-
-/** When a slot in `status` was submitted: a submitted slot has its time, a draft none. */
-function submittedAtFor(status: ContestEntryStatus): string | null {
-  return status === ContestEntryStatus.SUBMITTED ? SUBMITTED_AT : null;
-}
-
 function entry(id: string, status: ContestEntryStatus) {
-  return buildContestEntry({ id, name: id, slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status, submittedAt: submittedAtFor(status) }] });
+  return buildContestEntry({ id, name: id, slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status }] });
 }
 
 function nextStep(overrides: Partial<Parameters<typeof describeContestNextStep>[0]> = {}) {
@@ -63,10 +56,16 @@ describe('describeContestNextStep', () => {
   });
 
   it('says Full on a full contest the team is not in, and offers no Add entry to a team that is', () => {
-    const full: ContestDto = { ...open, entriesPerContest: 2, entryCount: 2, canEnter: false };
+    const full: ContestDto = { ...open, isFull: true, canEnter: false };
 
     expect(nextStep({ contest: full })).toEqual({ kind: 'full' });
     expect(nextStep({ contest: full, myEntries: [entry('entry-1', ContestEntryStatus.SUBMITTED)] })).toMatchObject({ kind: 'entered', canAddEntry: false });
+  });
+
+  it('follows the API\'s isFull alone, saying nothing rather than Full when the counts look full but the API says there is room', () => {
+    const countsLookFull: ContestDto = { ...open, entriesPerContest: 2, allEntryCount: 2, entryCount: 2, isFull: false, canEnter: false };
+
+    expect(nextStep({ contest: countsLookFull })).toEqual({ kind: 'none' });
   });
 
   it('offers no Add entry to a team at its own entry limit in a contest with room, as the API says it cannot enter', () => {
@@ -92,8 +91,8 @@ describe('describeContestNextStep', () => {
       openPickSlotId: entrySlotIdOf('week-2'),
     };
     const onWeek2 = (id: string, status: ContestEntryStatus) => buildContestEntry({ id, name: id, slots: [
-      { contestSeasonSlotId: entrySlotIdOf('week-1'), status: ContestEntryStatus.SUBMITTED, submittedAt: SUBMITTED_AT },
-      { contestSeasonSlotId: entrySlotIdOf('week-2'), status, submittedAt: submittedAtFor(status) },
+      { contestSeasonSlotId: entrySlotIdOf('week-1'), status: ContestEntryStatus.SUBMITTED },
+      { contestSeasonSlotId: entrySlotIdOf('week-2'), status },
     ] });
 
     it('offers Make week 2 picks beside the standing once week 1 has kicked off and week 2 takes picks, for an entry with none on week 2', () => {
@@ -129,22 +128,5 @@ describe('describeContestNextStep', () => {
     expect(nextStep({ entriesState: 'loading', myEntries: undefined })).toEqual({ kind: 'note', note: 'Checking your entry...' });
     expect(nextStep({ entriesState: 'failed', myEntries: undefined })).toEqual({ kind: 'note', note: "We couldn't check your entry." });
     expect(nextStep({ hasTeam: false })).toEqual({ kind: 'note', note: 'Create your team to enter.' });
-  });
-});
-
-describe('isContestFull', () => {
-  it('is full once the count reaches the cap, and never without a cap', () => {
-    expect(isContestFull({ entriesPerContest: 3 }, 3)).toBe(true);
-    expect(isContestFull({ entriesPerContest: 3 }, 2)).toBe(false);
-    expect(isContestFull({ entriesPerContest: null }, 500)).toBe(false);
-  });
-});
-
-describe('contestCapacityCount', () => {
-  it('counts every entry when the read carries it, else the submitted ones, else none', () => {
-    expect(contestCapacityCount({ allEntryCount: 5, entryCount: 3 })).toBe(5);
-    expect(contestCapacityCount({ allEntryCount: 0, entryCount: 3 })).toBe(3);
-    expect(contestCapacityCount({ entryCount: 3 })).toBe(3);
-    expect(contestCapacityCount({})).toBe(0);
   });
 });

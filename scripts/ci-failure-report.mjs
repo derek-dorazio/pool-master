@@ -29,10 +29,14 @@
  *
  * Usage:
  *   node scripts/ci-failure-report.mjs --title "<issue title>" --jobs a,b,c \
- *     [--issue <number>] [--max-lines 80] [--managed-note "<footer>"] [--dry-run]
+ *     [--issue <number>] [--max-lines 80] [--managed-note "<footer>"] [--dry-run] \
+ *     [--run-id <id> --sha <sha>]
  *
  * Environment: GITHUB_TOKEN (issues: write, actions: read), GITHUB_REPOSITORY, GITHUB_RUN_ID,
- * GITHUB_SERVER_URL, GITHUB_SHA.
+ * GITHUB_SERVER_URL, GITHUB_SHA. `--run-id` and `--sha` report on another run than this job's
+ * own: the scheduled-run alarm (`.github/workflows/scheduled-run-alarm.yml`, #3172) is a
+ * `workflow_run` job reporting on the run that woke it, and Actions does not let a workflow
+ * override a `GITHUB_*` variable.
  */
 
 import { pathToFileURL } from 'node:url';
@@ -221,12 +225,19 @@ export function parseArgs(argv) {
     else if (arg === '--max-lines') options.maxLines = Number.parseInt(next(), 10);
     else if (arg === '--managed-note') options.managedNote = next();
     else if (arg === '--dry-run') options.dryRun = true;
+    else if (arg === '--run-id') options.runId = next();
+    else if (arg === '--sha') options.sha = next();
     else throw new Error(`Unknown argument ${arg}.`);
   }
   if (!options.title && !options.issue) {
     throw new Error('One of --title or --issue is required.');
   }
   return options;
+}
+
+/** The run to report on and its commit: the ones named on the command line, else this job's own. */
+export function reportedRun(options, env) {
+  return { runId: options.runId ?? env.GITHUB_RUN_ID, sha: options.sha ?? env.GITHUB_SHA ?? 'unknown' };
 }
 
 async function api(path, { token, method = 'GET', body, accept = 'application/vnd.github+json' } = {}) {
@@ -348,11 +359,10 @@ async function main() {
   const options = parseArgs(process.argv.slice(2));
   const token = process.env.GITHUB_TOKEN;
   const repo = process.env.GITHUB_REPOSITORY;
-  const runId = process.env.GITHUB_RUN_ID;
-  const sha = process.env.GITHUB_SHA ?? 'unknown';
+  const { runId, sha } = reportedRun(options, process.env);
   const serverUrl = process.env.GITHUB_SERVER_URL ?? 'https://github.com';
   if (!token || !repo || !runId) {
-    throw new Error('GITHUB_TOKEN, GITHUB_REPOSITORY and GITHUB_RUN_ID are required.');
+    throw new Error('GITHUB_TOKEN, GITHUB_REPOSITORY and GITHUB_RUN_ID (or --run-id) are required.');
   }
   const runUrl = `${serverUrl}/${repo}/actions/runs/${runId}`;
 

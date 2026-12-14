@@ -32,6 +32,8 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import {
   ContestEntryStatus,
+  contestEntryStatusMoveTo,
+  type ContestEntryStatusMove,
   ContestStatus,
   PickEmMode,
   PredictionVoidReason,
@@ -560,7 +562,7 @@ function gameRow(
 
 /** A ranked pick'em's top N (#2165); null for an unranked pick'em and every other contest type. */
 function rankedTopNOf(rules: GameRules): number | null {
-  return rules.contestType === ContestType.PICK_EM ? rules.rankedTopN ?? null : null;
+  return rules.contestType === ContestType.PICK_EM ? rules.rankedTopN : null;
 }
 
 /** A week's slate as the pick screen reads it (#2165): its top N, and when its poll set it. */
@@ -703,7 +705,7 @@ export class PredictionService {
           );
           throw this.weekIssueError(current, issue);
         }
-        return { saves: [], clearedMatchIds: [], slotStatus: ContestEntryStatus.SUBMITTED, jobs: followUps.jobs };
+        return { saves: [], clearedMatchIds: [], slotStatus: contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED), jobs: followUps.jobs };
       },
     });
     const submitted = this.withLockedWeek(context, week);
@@ -803,7 +805,7 @@ export class PredictionService {
       return false;
     }
     const { written } = await this.writeWeek(context, (current) => ({ after: current.predictions, saves: [], clearedMatchIds: [] }));
-    return written?.slotStatus === ContestEntryStatus.DRAFT;
+    return written?.slotStatus?.to === ContestEntryStatus.DRAFT;
   }
 
   /**
@@ -832,17 +834,17 @@ export class PredictionService {
         const submitted = contestEntrySlotStatus(current.entry, current.entrySlotId) === ContestEntryStatus.SUBMITTED;
         const tiebreakerValue = change.tiebreakerValue === undefined ? contestEntrySlotTiebreaker(current.entry, current.entrySlotId) : change.tiebreakerValue;
         const issue = this.findWeekIssues(current, change.after, tiebreakerValue).at(0);
-        let slotStatus: ContestEntryStatus | null = null;
+        let slotStatus: ContestEntryStatusMove | null = null;
         if (submitted && issue) {
           if (hasSportEventStarted(current.window, current.now)) {
             throw this.weekIssueError(current, issue);
           }
-          slotStatus = ContestEntryStatus.DRAFT;
+          slotStatus = contestEntryStatusMoveTo(ContestEntryStatus.DRAFT);
         }
         return { saves: change.saves, clearedMatchIds: change.clearedMatchIds, slotStatus, tiebreakerValue: change.tiebreakerValue, jobs: slotStatus ? followUps.jobs : [] };
       },
     });
-    if (written?.slotStatus === ContestEntryStatus.DRAFT) {
+    if (written?.slotStatus?.to === ContestEntryStatus.DRAFT) {
       this.deps.logger?.info(
         { action: 'prediction.returnedToDraft', data: { entryId: context.entry.id, sportEventId: context.sportEvent.id, contestSeasonSlotId: context.entrySlotId } },
         'Sent a submitted week back to draft after a change it no longer passes',
@@ -1114,7 +1116,7 @@ export class PredictionService {
 
     const loaded = setup.engine.readsEarlierWeeks
       ? await this.loadSeason(contest, entry, contestSeasonSlotId, { sportEvent, matches }, field, {
-        reuseTeamsOnceAllUsed: rules.contestType !== ContestType.SURVIVOR || (rules.reuseTeamsOnceAllUsed ?? true),
+        reuseTeamsOnceAllUsed: rules.contestType !== ContestType.SURVIVOR || rules.reuseTeamsOnceAllUsed,
         lives: survivorLivesOf(rules),
       }, now)
       : null;
@@ -1258,6 +1260,7 @@ export class PredictionService {
 
     const status = contestEntrySlotStatus(entry, context.entrySlotId);
     // A ranked pick'em shows the whole week, each game marked in or out of its slate (#2165).
+    // In the order the screen lists them (#3140): the engine's, by place or by kickoff.
     const viewGames = weekGames.map((match): GamePickGame => {
       const revealed = areMatchPicksRevealed(engine.pickWindow, contest, window, match, now);
       const shown = ownEntry || revealed;
@@ -1272,7 +1275,7 @@ export class PredictionService {
           ? context.season.outcomeOfSlot.get(context.season.slotOfGame.get(match.id) ?? '') ?? null
           : null,
       };
-    });
+    }).sort(engine.compareGames);
     const everyPickShown = viewGames.every((game) => ownEntry || game.revealed);
     const canSubmit = ownEntry
       && status === ContestEntryStatus.DRAFT
@@ -1384,10 +1387,11 @@ export class PredictionService {
       // A setup has no entry yet, so no voided pick keeps a value.
       confidenceValues: engine.confidenceValues({ configuration: rules, confidenceCount: setup.confidenceGames.length, heldConfidences: [] }),
       tiebreakerMatchId: setup.tiebreakerGame?.id ?? null,
+      // In the order the pick screen lists them (#3140), as an entry's week is.
       games: weekGames.map((match) => ({
         ...gameRow(setup, OPENED_CONTEST, teams, match, resolved.sides.get(match.id), now),
         pick: pickByMatchId.get(match.id) ?? null,
-      })),
+      })).sort(engine.compareGames),
     };
   }
 

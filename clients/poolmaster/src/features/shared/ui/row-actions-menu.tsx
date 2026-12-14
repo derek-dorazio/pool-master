@@ -41,7 +41,7 @@ export function RowActionsMenu({ actions, label, testId }: RowActionsMenuProps) 
   return (
     <DropdownMenu>
       <DropdownMenuTriggerSlot>
-        <Button aria-label={label} className="w-9 px-0" data-testid={testId} size="sm" type="button" variant="ghost">
+        <Button aria-label={label} data-testid={testId} size="iconSm" type="button" variant="ghost">
           <Icon icon={Ellipsis} size={18} />
         </Button>
       </DropdownMenuTriggerSlot>

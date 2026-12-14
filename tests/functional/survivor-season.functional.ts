@@ -24,9 +24,7 @@ import {
 } from '@poolmaster/shared/generated/hey-api';
 import {
   ContestEntryStatus,
-
   ContestStatus,
-  MatchSide,
   ContestType,
   Sport,
   SurvivorWeekOutcome,
@@ -56,6 +54,7 @@ import { bracketMatch, dtoSideTeam, resultBody } from '../support/match-requests
 import { setFieldRows } from './field-rows';
 import { tierSetSlotPath } from './tier-set-slot';
 import { weekPlaceOf } from './survivor-week-place';
+import { MatchSide } from '../support/match-sides';
 
 // A two-week survivor season end to end over HTTP (#719). An admin releases two weeks, each four
 // unlinked basketball games between the same eight teams. A commissioner runs a survivor contest
@@ -119,19 +118,20 @@ async function releasedWeek(a: Client, sportLeagueId: string, teamIds: readonly 
   });
   const eventId = expectDefined(event.data, JSON.stringify(event.error)).event.id;
   created.sportEventIds.add(eventId);
-  expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: [...teamIds] } })).data?.added).toBe(TEAMS.length);
+  expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: [...teamIds] } })).data.added).toBe(TEAMS.length);
   // Release asks every event for its roster setup too: seeds, tiers and prices.
   expect((await setFieldRows({
     client: a,
     path: { eventId },
     body: { rows: TEAMS.map((team, index) => ({ playerName: `${team} ${run}`, seedNumber: index + 1 })) },
   })).response?.status).toBe(200);
-  expect((await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 2 } })).response?.status).toBe(200);
-  expect((await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
+  expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 2 } })).response?.status).toBe(200);
+  expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
   const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
   const rowOf = (team: string) => expectDefined(field.find((row) => row.participant.name === `${team} ${run}`), team).id;
 
   const loaded = await loadEventBracket({
+    throwOnError: false,
     client: a,
     path: { eventId },
     body: {
@@ -148,7 +148,7 @@ async function releasedWeek(a: Client, sportLeagueId: string, teamIds: readonly 
     },
   });
   expect([loaded.error, loaded.response?.status]).toEqual([undefined, 200]);
-  const released = await releaseEvent({ client: a, path: { eventId } });
+  const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
   expect([released.error, released.data?.event.status]).toEqual([undefined, 'SCHEDULED']);
 
   const games = expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches;
@@ -161,6 +161,7 @@ async function releasedWeek(a: Client, sportLeagueId: string, teamIds: readonly 
   /** The admin enters game `matchNumber`'s result: `side` wins it. */
   const result = async (matchNumber: number, side: Side) => {
     const recorded = await recordEventMatchResult({
+      throwOnError: false,
       client: a,
       path: { eventId, roundNumber: 1, matchNumber },
       body: resultBody(side === 'home' ? { winnerSide: MatchSide.HOME, homeScore: 70, awayScore: 60 } : { winnerSide: MatchSide.AWAY, homeScore: 60, awayScore: 70 }),
@@ -169,7 +170,7 @@ async function releasedWeek(a: Client, sportLeagueId: string, teamIds: readonly 
   };
   /** The admin calls off game `matchNumber`, as for a postponed game. */
   const cancel = async (matchNumber: number) => {
-    const cancelled = await cancelEventMatch({ client: a, path: { eventId, roundNumber: 1, matchNumber } });
+    const cancelled = await cancelEventMatch({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber } });
     expect([cancelled.error, cancelled.response?.status]).toEqual([undefined, 200]);
   };
   return { eventId, gameId: (matchNumber: number) => game(matchNumber).id, pick, result, cancel };
@@ -214,6 +215,7 @@ describe('SDK Functional: a survivor season (#719)', () => {
     const bob = await join('Survivor Bob');
     const cara = await join('Survivor Cara');
     const contest = await createContest({
+      throwOnError: false,
       client: alice.client,
       path: { id: league.id },
       body: {
@@ -226,14 +228,14 @@ describe('SDK Functional: a survivor season (#719)', () => {
     });
     expect([contest.error, contest.response?.status]).toEqual([undefined, 201]);
     const contestId = expectDefined(contest.data).contest.id;
-    expect((await openContest({ client: alice.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+    expect((await openContest({ client: alice.client, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
     const entryOf = async (client: Client) => expectDefined((await enterContest({ client, path: { contestId } })).data).entry.id;
     const entries = { alice: await entryOf(alice.client), bob: await entryOf(bob.client), cara: await entryOf(cara.client) };
     const path = (week: { eventId: string }, entryId: string) => ({ contestId, entryId, contestSeasonSlotId: entrySlotIdOf(expectDefined(contest.data).contest, week.eventId) });
     const contestStatus = async () => expectDefined((await getContest({ client: bob.client, path: { contestId } })).data).contest.status;
 
     const leaderboard = async (): Promise<SurvivorLeaderboardResponse> => {
-      const read = await getSurvivorLeaderboard({ client: cara.client, path: { contestId } });
+      const read = await getSurvivorLeaderboard({ throwOnError: false, client: cara.client, path: { contestId } });
       expect([read.error, read.response?.status]).toEqual([undefined, 200]);
       return expectMatchesSchema(SurvivorLeaderboardResponseSchema, read.data);
     };
@@ -248,7 +250,7 @@ describe('SDK Functional: a survivor season (#719)', () => {
 
     // --- Week 1: one pick each ---------------------------------------------------------------------
     expectFunctionalError(
-      await saveGamePicks({ client: alice.client, path: path(week1, entries.alice), body: { picks: [week1.pick(1, 'home'), week1.pick(2, 'home')] } }),
+      await saveGamePicks({ throwOnError: false, client: alice.client, path: path(week1, entries.alice), body: { picks: [week1.pick(1, 'home'), week1.pick(2, 'home')] } }),
       { status: 409, code: 'PREDICTION_ONE_PICK_REQUIRED' },
     );
     // Alice picks Houston, then Duke in its place.
@@ -267,13 +269,13 @@ describe('SDK Functional: a survivor season (#719)', () => {
       [cara.client, entries.cara, week1.pick(2, 'home')],
     ] as const) {
       await saveGamePicks({ client, path: path(week1, entryId), body: { picks: [pick] } });
-      expect((await submitGamePicks({ client, path: path(week1, entryId) })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
+      expect((await submitGamePicks({ client, path: path(week1, entryId) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
     }
     // A survivor pool has its own leaderboard: the pick'em one refuses it.
-    expectFunctionalError(await getPickEmLeaderboard({ client: bob.client, path: { contestId } }), { status: 400, code: 'CONTEST_FORMAT_MISMATCH' });
+    expectFunctionalError(await getPickEmLeaderboard({ throwOnError: false, client: bob.client, path: { contestId } }), { status: 400, code: 'CONTEST_FORMAT_MISMATCH' });
 
     // --- Week 1 plays: Duke and Houston win, so Bob's Vermont is out ------------------------------
-    expect((await setEventSlotsStatus(a, week1.eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, week1.eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
     expect(await contestStatus()).toBe(ContestStatus.ACTIVE);
     await week1.result(1, 'home');
     await week1.result(2, 'home');
@@ -284,7 +286,7 @@ describe('SDK Functional: a survivor season (#719)', () => {
       [entries.cara]: ['T1', true, null, 1, [SurvivorWeekOutcome.SURVIVED, null]],
       [entries.bob]: ['3', false, 1, 0, [SurvivorWeekOutcome.ELIMINATED, null]],
     });
-    expect((await setEventSlotsStatus(a, week1.eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, week1.eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     expect(await contestStatus()).toBe(ContestStatus.ACTIVE);
     const frozenWeek1 = await db.contestEntrySlotStanding.findMany({ where: { contestId, contestSeasonSlotId: await standingSlotOfEventRow(db, contestId, week1.eventId) } });
     expect(Object.fromEntries(frozenWeek1.map((standing) => [standing.contestEntryId, [standing.totalScore, standing.displayPosition]]))).toEqual({
@@ -304,26 +306,26 @@ describe('SDK Functional: a survivor season (#719)', () => {
     expect(aliceWeek2.survivor?.usedTeams).toEqual([{ participantId: teamIds[0], contestSeasonSlotId: aliceWeek1.contestSeasonSlotId }]);
     expect(aliceWeek2.survivor?.slotWeeks.find((week) => week.contestSeasonSlotId === aliceWeek1.contestSeasonSlotId)?.name).toBeDefined();
     expectFunctionalError(
-      await saveGamePicks({ client: alice.client, path: path(week2, entries.alice), body: { picks: [week2.pick(1, 'home')] } }),
+      await saveGamePicks({ throwOnError: false, client: alice.client, path: path(week2, entries.alice), body: { picks: [week2.pick(1, 'home')] } }),
       { status: 409, code: 'PREDICTION_TEAM_ALREADY_USED' },
     );
     await saveGamePicks({ client: alice.client, path: path(week2, entries.alice), body: { picks: [week2.pick(3, 'home')] } });
-    expect((await submitGamePicks({ client: alice.client, path: path(week2, entries.alice) })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
+    expect((await submitGamePicks({ client: alice.client, path: path(week2, entries.alice) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
     expectFunctionalError(
-      await saveGamePicks({ client: bob.client, path: path(week2, entries.bob), body: { picks: [week2.pick(4, 'home')] } }),
+      await saveGamePicks({ throwOnError: false, client: bob.client, path: path(week2, entries.bob), body: { picks: [week2.pick(4, 'home')] } }),
       { status: 409, code: 'PREDICTION_ENTRY_ELIMINATED' },
     );
     // Cara picks Baylor and never submits.
-    expect((await saveGamePicks({ client: cara.client, path: path(week2, entries.cara), body: { picks: [week2.pick(4, 'home')] } })).data?.status)
+    expect((await saveGamePicks({ client: cara.client, path: path(week2, entries.cara), body: { picks: [week2.pick(4, 'home')] } })).data.status)
       .toBe(ContestEntryStatus.DRAFT);
 
     // --- Week 2 plays: Purdue wins; Cara's week left in draft at kickoff puts her out ----------------
-    expect((await setEventSlotsStatus(a, week2.eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, week2.eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
     await week2.result(1, 'home');
     await week2.result(2, 'home');
     await week2.result(3, 'home');
     await week2.result(4, 'home');
-    expect((await setEventSlotsStatus(a, week2.eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, week2.eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     expect(await contestStatus()).toBe(ContestStatus.COMPLETED);
     expect(await board()).toEqual({
       [entries.alice]: ['1', true, null, 2, [SurvivorWeekOutcome.SURVIVED, SurvivorWeekOutcome.SURVIVED]],
@@ -363,6 +365,7 @@ describe('SDK Functional: a survivor season (#719)', () => {
 
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Survivor Cancel Commissioner', leagueName: `Survivor Cancel Pool ${run}` });
     const contest = await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: {
@@ -374,21 +377,21 @@ describe('SDK Functional: a survivor season (#719)', () => {
       },
     });
     const contestId = expectDefined(contest.data, JSON.stringify(contest.error)).contest.id;
-    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
     const entryId = expectDefined((await enterContest({ client: commissioner.client, path: { contestId } })).data).entry.id;
     const path = { contestId, entryId, contestSeasonSlotId: entrySlotIdOf(expectDefined(contest.data).contest, week.eventId) };
 
     // The entry picks Purdue (game 3) and submits; the week kicks off with game 1.
     await saveGamePicks({ client: commissioner.client, path, body: { picks: [week.pick(3, 'home')] } });
-    expect((await submitGamePicks({ client: commissioner.client, path })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
-    expect((await setEventSlotsStatus(a, week.eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
+    expect((await submitGamePicks({ client: commissioner.client, path })).data.status).toBe(ContestEntryStatus.SUBMITTED);
+    expect((await setEventSlotsStatus(a, week.eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
     await week.result(1, 'home');
 
     // Purdue's game is called off mid-week; the entry moves its pick to Baylor (game 4), still to play.
     // Game 3 never kicked off, so an ordinary swap would be allowed too: what this guards is that a
     // cancelled game (which no longer counts as SCHEDULED) does not lock the pick on it.
     await week.cancel(3);
-    const moved = await saveGamePicks({ client: commissioner.client, path, body: { picks: [week.pick(4, 'home')] } });
+    const moved = await saveGamePicks({ throwOnError: false, client: commissioner.client, path, body: { picks: [week.pick(4, 'home')] } });
     expect([moved.error, moved.response?.status]).toEqual([undefined, 200]);
     // The games listed leave out the cancelled one, so this shows the new pick, not that the old one
     // was cleared: the leaderboard below proves that.
@@ -438,6 +441,7 @@ describe('SDK Functional: a survivor season (#719)', () => {
     const bob = await join('Survivor Lives Bob');
     const cara = await join('Survivor Lives Cara');
     const contest = await createContest({
+      throwOnError: false,
       client: alice.client,
       path: { id: league.id },
       body: {
@@ -449,7 +453,7 @@ describe('SDK Functional: a survivor season (#719)', () => {
       },
     });
     const contestId = expectDefined(contest.data, JSON.stringify(contest.error)).contest.id;
-    expect((await openContest({ client: alice.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+    expect((await openContest({ client: alice.client, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
     const entryOf = async (client: Client) => expectDefined((await enterContest({ client, path: { contestId } })).data).entry.id;
     const entries = { alice: await entryOf(alice.client), bob: await entryOf(bob.client), cara: await entryOf(cara.client) };
     const path = (week: { eventId: string }, entryId: string) => ({ contestId, entryId, contestSeasonSlotId: entrySlotIdOf(expectDefined(contest.data).contest, week.eventId) });
@@ -463,13 +467,13 @@ describe('SDK Functional: a survivor season (#719)', () => {
     };
     const pickAndSubmit = async (client: Client, week: Awaited<ReturnType<typeof releasedWeek>>, entryId: string, pick: ReturnType<typeof week1.pick>) => {
       await saveGamePicks({ client, path: path(week, entryId), body: { picks: [pick] } });
-      expect((await submitGamePicks({ client, path: path(week, entryId) })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
+      expect((await submitGamePicks({ client, path: path(week, entryId) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
     };
     const playWeek = async (week: Awaited<ReturnType<typeof releasedWeek>>) => {
-      expect((await setEventSlotsStatus(a, week.eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
+      expect((await setEventSlotsStatus(a, week.eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
       // Every home team wins.
       for (const matchNumber of [1, 2, 3, 4]) await week.result(matchNumber, 'home');
-      expect((await setEventSlotsStatus(a, week.eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
+      expect((await setEventSlotsStatus(a, week.eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     };
 
     // Week 1: Alice picks a winner; Bob and Cara each pick a loser and lose a life.
@@ -477,6 +481,10 @@ describe('SDK Functional: a survivor season (#719)', () => {
     await pickAndSubmit(bob.client, week1, entries.bob, week1.pick(1, 'away'));
     await pickAndSubmit(cara.client, week1, entries.cara, week1.pick(2, 'away'));
     await playWeek(week1);
+    // The board carries the contest's own rules, the team reuse the request left out written in:
+    // a client words the rules from these and assumes neither.
+    expect(expectMatchesSchema(SurvivorLeaderboardResponseSchema, (await getSurvivorLeaderboard({ client: cara.client, path: { contestId } })).data).rules)
+      .toEqual({ contestType: ContestType.SURVIVOR, lives: 2, reuseTeamsOnceAllUsed: true });
     expect(await board()).toEqual({
       [entries.alice]: ['1', true, 2, null, 1, [SurvivorWeekOutcome.SURVIVED, null]],
       [entries.bob]: ['T2', true, 1, null, 0, [SurvivorWeekOutcome.LIFE_LOST, null]],

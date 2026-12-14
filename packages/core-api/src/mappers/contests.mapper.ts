@@ -17,6 +17,7 @@ import type {
   ContestEntryResponse,
   ContestLeaderboardResponse,
   MyContestEntriesResponse,
+  SportEventParticipantDto,
 } from '@poolmaster/shared/dto';
 import type { EventWeekName,
   ParticipantType,
@@ -27,12 +28,14 @@ import type { EventWeekName,
   ContestStatus,
   ParticipantScoringDefinitionId,
   ContestType,
+  LineupValue,
   SportEventStatus } from '@poolmaster/shared/domain';
 import type { ContestEntryTotals } from '@poolmaster/shared/db';
 import {
   BoardLayout,
   ScoringFamily,
   contestFormatForContestType,
+  contestHasEntryRoom,
   entrySlotOfCoveredSlot,
   formatParticipantScore,
   markSharedPlaces,
@@ -86,8 +89,18 @@ export interface ContestEntryParticipantRow {
   sportEventId: string;
   participantId: string;
   participantName: string;
-  participantStatus?: string | null;
   pickedAt: Date;
+  /** Its tier in a tiered contest's set; null in any other contest, or with no tier (#3140). */
+  tierNumber: number | null;
+  /** Its price in a budget contest's set; null in any other contest, or with no price (#3140). */
+  price: number | null;
+}
+
+/** A budget entry's spend in one event (#3140). */
+export interface ContestEntrySpendRow {
+  sportEventId: string;
+  spent: number;
+  salaryCap: number | null;
 }
 
 /** One pick, with whether it counts and the score it joins to. */
@@ -213,7 +226,6 @@ function toContestCoveredSlotDto(contest: Pick<ContestRow, 'contestType' | 'cove
     // A covered slot always has its entry slot: itself, or the contest's first.
     entrySlotId: entrySlotOfCoveredSlot(contest, slot.contestSeasonSlotId) ?? slot.contestSeasonSlotId,
     competitionCode: slot.competitionCode,
-    competitionName: slot.competitionName,
     ...(pickWindow === undefined ? {} : {
       closesAt: pickWindow.closesAt?.toISOString() ?? null,
       isOpen: pickWindow.isOpen,
@@ -228,6 +240,7 @@ export function toContestDto(
   eventsById: ReadonlyMap<string, ContestSportEventRow>,
   opts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; startsAt: Date | null; entryCount?: number; allEntryCount?: number; entriesOpen?: boolean; canEnter?: boolean; canWithdraw?: boolean; canEditPicks?: boolean; canManage?: boolean; progress?: ContestProgressDto | null; detail?: ContestEntrySummaryRow; tierSetSeasonSlots?: ReadonlyMap<string, string> },
 ): ContestDto {
+  const allEntryCount = opts.detail?.totals.allEntryCount ?? opts.allEntryCount;
   return {
     id: contest.id,
     name: contest.name,
@@ -248,7 +261,9 @@ export function toContestDto(
     sportUrlSegment: contest.sportUrlSegment ?? null,
     entryCount: opts.detail?.totals.submittedEntryCount ?? opts.entryCount,
     enteredSquadCount: opts.detail?.totals.enteredSquadCount,
-    allEntryCount: opts.detail?.totals.allEntryCount ?? opts.allEntryCount,
+    allEntryCount,
+    // The cap rule the entry create applies (#3133): screens read this, never the counts.
+    ...(allEntryCount === undefined ? {} : { isFull: !contestHasEntryRoom(allEntryCount, opts.entriesPerContest) }),
     myEntryIds: opts.detail?.myEntryIds,
     ...(opts.entriesOpen === undefined ? {} : { entriesOpen: opts.entriesOpen }),
     ...(opts.canEnter === undefined ? {} : { canEnter: opts.canEnter }),
@@ -334,29 +349,31 @@ export function toContestFinishedYearsResponse(years: readonly number[]): Contes
   return { years: [...years] };
 }
 
-/** An entry, with its picked participants when the viewer may see them (`null` hides them). */
+/** An entry, with its lineup (its picked participants and spends) when the viewer may see it (`null` hides it). */
 export function toContestEntryDto(
   entry: ContestEntryRow,
   squad: { name: string },
-  participants: ContestEntryParticipantRow[] | null = null,
+  lineup: { lineupValue: LineupValue | null; participants: readonly ContestEntryParticipantRow[]; spends: readonly ContestEntrySpendRow[] } | null = null,
 ): ContestEntryDto {
   return {
     id: entry.id,
     contestId: entry.contestId,
     squadId: entry.squadId,
     squadName: squad.name,
-    entryNumber: entry.entryNumber,
     name: entry.name,
     slots: entry.slots.map((slot) => ({
       contestSeasonSlotId: slot.contestSeasonSlotId,
       status: slot.status,
-      submittedAt: slot.submittedAt?.toISOString() ?? null,
     })),
     tiebreakerValue: entry.tiebreakerValue,
     picksCount: entry.picksCount,
     createdAt: entry.createdAt.toISOString(),
     updatedAt: entry.updatedAt.toISOString(),
-    ...(participants !== null && { participants: participants.map(toContestEntryParticipantDetailDto) }),
+    ...(lineup !== null && {
+      lineupValue: lineup.lineupValue,
+      participants: lineup.participants.map(toContestEntryParticipantDetailDto),
+      spends: lineup.spends.map((spend) => ({ sportEventId: spend.sportEventId, spent: spend.spent, salaryCap: spend.salaryCap })),
+    }),
   };
 }
 
@@ -373,28 +390,26 @@ export function toContestEntryParticipantDetailDto(
     sportEventId: participant.sportEventId,
     participantId: participant.participantId,
     participantName: participant.participantName,
-    participantStatus: participant.participantStatus ?? null,
     pickedAt: participant.pickedAt.toISOString(),
+    tierNumber: participant.tierNumber,
+    price: participant.price,
   };
 }
 
 export function toContestEntryDetailResponse(
   contestId: string,
   entry: ContestEntryDto,
-  picksRevealed: boolean,
 ): ContestEntryDetailResponse {
-  return { contestId, picksRevealed, entry };
+  return { contestId, entry };
 }
 
 export function toContestEntryListResponse(input: {
   contestId: string;
   entries: ContestEntryDto[];
-  picksRevealed: boolean;
 }): ContestEntryListResponse {
   return {
     contestId: input.contestId,
     total: input.entries.length,
-    picksRevealed: input.picksRevealed,
     entries: input.entries,
   };
 }
@@ -429,14 +444,28 @@ const LEADERBOARD_PICK_DETAIL_BY_SCORING_FAMILY: Readonly<Record<ScoringFamily, 
     composite: null,
   }),
   [ScoringFamily.HEAD_TO_HEAD]: (pick, definitionId) => {
-    const { wins, upsetBonusPoints, isAlive } = participantScoreDetailFor(
+    const { wins, upsetBonusPoints, isAlive, outInRoundNumber, games, nextGame } = participantScoreDetailFor(
       ScoringFamily.HEAD_TO_HEAD,
       pick.participant.detail,
     );
     return {
       golf: null,
       race: null,
-      knockout: { points: pick.participant.score, pointsText: scoreText(definitionId, pick.participant.score), wins, upsetBonusPoints, isAlive },
+      knockout: {
+        points: pick.participant.score,
+        pointsText: scoreText(definitionId, pick.participant.score),
+        wins,
+        upsetBonusPoints,
+        isAlive,
+        outInRoundNumber,
+        games,
+        nextGame: nextGame === null ? null : {
+          roundNumber: nextGame.roundNumber,
+          opponentId: nextGame.opponentId,
+          startsAt: nextGame.scheduledDate?.toISOString() ?? null,
+          inProgress: nextGame.inProgress,
+        },
+      },
       composite: null,
     };
   },
@@ -473,6 +502,22 @@ export function toContestLeaderboardSnapshotResponse(
   return snapshot.board;
 }
 
+/**
+ * The rounds a board has a column for (#3140), in round order: every round a field row has, and
+ * each round a withdrawn golfer's pick counts as unplayed, which can fall on a round nobody has
+ * played yet. Read off the field rather than assumed: an admin-authored tournament sets its own rounds.
+ */
+function boardRoundNumbers(participants: readonly SportEventParticipantDto[], entries: ContestLeaderboardModel['entries']): number[] {
+  const roundNumbers = new Set(participants.flatMap((row) => row.rounds.map((round) => round.roundNumber)));
+  for (const pick of entries.flatMap((entry) => entry.picks)) {
+    const { detail } = pick.participant;
+    if ('scoringFamily' in detail && detail.scoringFamily === ScoringFamily.STROKE_PLAY) {
+      for (const roundNumber of detail.unplayedRoundNumbers) roundNumbers.add(roundNumber);
+    }
+  }
+  return [...roundNumbers].sort((left, right) => left - right);
+}
+
 export function toContestLeaderboardResponse(
   leaderboard: ContestLeaderboardModel,
 ): ContestLeaderboardResponse {
@@ -482,6 +527,7 @@ export function toContestLeaderboardResponse(
   const pickDetail = scoresPlayers
     ? compositePickDetail
     : LEADERBOARD_PICK_DETAIL_BY_SCORING_FAMILY[leaderboard.scoringFamily];
+  const participants = leaderboard.participants.map(mapSportEventParticipantToDto);
   return {
     contestId: leaderboard.contestId,
     sportEventId: leaderboard.sportEventId,
@@ -497,7 +543,8 @@ export function toContestLeaderboardResponse(
     unplayedRoundToPar: leaderboard.unplayedRoundToPar,
     unplayedRoundToParText: scoreText(ScoringDefinition.STROKES_TO_PAR_TOTAL, leaderboard.unplayedRoundToPar),
     currentRound: leaderboard.currentRound,
-    participants: leaderboard.participants.map(mapSportEventParticipantToDto),
+    roundNumbers: boardRoundNumbers(participants, leaderboard.entries),
+    participants,
     entries: markSharedPlaces(leaderboard.entries).map((entry) => ({
       entryId: entry.entryId,
       entryName: entry.entryName,

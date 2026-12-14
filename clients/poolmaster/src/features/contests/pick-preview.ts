@@ -1,6 +1,5 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { PickEmMode, ContestType, ScoringDefinition, type ContestScoring, type SportNoun } from '@poolmaster/shared/domain';
-import type { ContestConfigurationRequest } from '@poolmaster/shared/dto';
 import type {
   ContestTiebreakerDto,
   GamePickPreviewRequest,
@@ -9,6 +8,7 @@ import type {
   RosterPickPreviewResponse,
   SportEventDto,
 } from '@/lib/api';
+import type { ContestRulesDraft } from './contest-rules-form';
 import type { SelectionGroup } from './contest-entry-selection';
 import { getNextBudgetSelectedParticipantIds, getNextSelectedParticipantIds } from './contest-entry-lineup';
 import { confidencePicks, teamPick, type PickEmGame, type PickEmTeam, type PickEmWeek } from './pick-em-week';
@@ -33,7 +33,7 @@ export type PreviewRules =
  * setup's picks count against the spread or not by its scoring's pick basis (#2018), the API's,
  * from its template or its contest; none is sent for a setup with no pick'em settings.
  */
-export function previewRulesFor(configuration: ContestConfigurationRequest, scoring: ContestScoring | null): PreviewRules | null {
+export function previewRulesFor(configuration: ContestRulesDraft, scoring: ContestScoring | null): PreviewRules | null {
   // The pick basis the API stored on a pick'em's settings; none for any other scoring, which the
   // server previews straight up.
   const pickBasis = scoring?.scoringDefinition === ScoringDefinition.CORRECT_PICK ? scoring.settings?.pickBasis : undefined;
@@ -58,7 +58,7 @@ export function previewRulesFor(configuration: ContestConfigurationRequest, scor
     case ContestType.PICK_EM:
       return {
         kind: 'games',
-        rules: { contestType: ContestType.PICK_EM, mode: configuration.mode },
+        rules: { contestType: ContestType.PICK_EM, mode: configuration.mode, rankedTopN: configuration.rankedTopN },
         pickBasis,
       };
     case ContestType.BRACKET:
@@ -66,10 +66,7 @@ export function previewRulesFor(configuration: ContestConfigurationRequest, scor
     case ContestType.SURVIVOR:
       return {
         kind: 'games',
-        rules: {
-          contestType: ContestType.SURVIVOR,
-          ...(configuration.reuseTeamsOnceAllUsed === undefined ? {} : { reuseTeamsOnceAllUsed: configuration.reuseTeamsOnceAllUsed }),
-        },
+        rules: { contestType: ContestType.SURVIVOR, lives: configuration.lives, reuseTeamsOnceAllUsed: configuration.reuseTeamsOnceAllUsed },
         pickBasis,
       };
     case ContestType.RANDOM_DRAW:

@@ -9,7 +9,7 @@ import {
   showToast,
   type RowAction,
 } from '@/features/shared/ui';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { refreshAfterWrite, useInvalidatingMutation } from '@/lib/mutation-hooks';
 import type { InviteRow } from './invites-page-helpers';
@@ -42,9 +42,6 @@ export function InvitesPageRowActions({
   const resendMutation = useInvalidatingMutation({
     mutationFn: async () => {
       const response = await resendLeagueInvitation({ path: { id: leagueId, invitationId: invitation.id } });
-      if (!response.data?.invitation) {
-        throwApiError(response.error, 'Resend invitation response is missing data.');
-      }
       return response.data.invitation;
     },
     onSuccess: (resent) => {
@@ -71,9 +68,6 @@ export function InvitesPageRowActions({
   const cancelMutation = useInvalidatingMutation({
     mutationFn: async () => {
       const response = await revokeInviteLink({ path: { id: leagueId, code: invitation.inviteCode } });
-      if (!response.data) {
-        throwApiError(response.error, 'Cancel invitation response is missing data.');
-      }
       return response.data;
     },
     onSuccess: () => {

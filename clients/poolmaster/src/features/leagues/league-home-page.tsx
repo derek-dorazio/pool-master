@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import { useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useEffect, useMemo } from 'react';
+import { useParams, useSearchParams } from 'react-router';
 import { PlanFeature } from '@poolmaster/shared/domain';
 import { useMyContestEntries } from '@/features/contests/use-contest-entries';
 import { useLeagueContestsQuery } from '@/features/contests/use-league-contests-query';
@@ -8,12 +8,10 @@ import {
   Notice,
   ErrorState,
   PageHeader,
-  LinkButton,
   LoadingState,
   useMinuteClock,
 } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
-import { parseRouteState } from '@/routes/route-state';
 import { useLeagueContextGuard } from './league-context-guard';
 import { splitHomeContests } from './league-home';
 import { useRecentlyFinalContests } from './use-recently-final-contests';
@@ -21,7 +19,6 @@ import { useChampionshipCalendarQuery } from '@/features/championships/use-champ
 import { CupsCard, MoreContestsCard } from './league-home-cards';
 import { ContestHeroes } from './league-home-heroes';
 import { LeagueIcon } from './league-icon';
-import { buildLeagueTeamPath } from './league-routing';
 import { useLeagueContext } from './use-league-context';
 import { hasPlanFeature } from '@/features/plans/plan-features';
 import { OpensSoonCard } from '@/features/event-pages/opens-soon-card';
@@ -38,23 +35,9 @@ import { useLeagueSetupGuideQuery } from './use-league-setup-guide';
  */
 export function LeagueHomePage() {
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
-  const navigate = useNavigate();
-  const location = useLocation();
   const logger = useMemo(() => getLogger().child({ feature: 'league-home-page' }), []);
   const now = useMinuteClock();
   const [searchParams] = useSearchParams();
-
-  // Read once and remembered for this league only, because the effect below drops it from history
-  // so Back or a reload does not show the notice again.
-  const [teamSetupFailedLeagueCode] = useState(() =>
-    parseRouteState(location.state).teamSetupFailed ? leagueCode : null,
-  );
-  const teamSetupFailed = teamSetupFailedLeagueCode === leagueCode;
-  useEffect(() => {
-    if (parseRouteState(location.state).teamSetupFailed) {
-      void navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
-    }
-  }, [location.pathname, location.search, location.state, navigate]);
 
   const { query: leagueQuery, league, viewer } = useLeagueContext(leagueCode);
   const leagueId = league?.id ?? '';
@@ -74,7 +57,7 @@ export function LeagueHomePage() {
   // manages the league, never reads it.
   const setupGuideShown = useLeagueSetupGuideQuery(leagueId, { enabled: viewer.seesSetupGuide }).data?.isShown === true;
   const myEntries = useMyContestEntries(leagueId, viewer.mySquadId !== null);
-  const finals = useRecentlyFinalContests(leagueId, viewer.mySquadId, now);
+  const finals = useRecentlyFinalContests(leagueId, viewer.mySquadId);
   // The cups card reads the league's current championship year (#2021), never the clock's.
   const currentYear = useChampionshipCalendarQuery(leagueId).data?.currentYear ?? null;
 
@@ -90,14 +73,6 @@ export function LeagueHomePage() {
 
   return (
     <section className="space-y-6" data-testid="league-home">
-      {teamSetupFailed ? (
-        <Notice data-testid="league-team-setup-failed" tone="warning">
-          <p>{displayString('page.leagues.homeYouReIn')}</p>
-          <LinkButton className="mt-3" size="sm" to={buildLeagueTeamPath(leagueCode)} variant="subtle">
-            {displayString('page.leagues.homeSetUpYour')}
-          </LinkButton>
-        </Notice>
-      ) : null}
       {!league.isActive ? (
         <Notice data-testid="league-inactive-banner" title={displayString('page.leagues.homeThisLeagueIs')} tone="warning">
           <p>{displayString('page.leagues.homeYouCanStill')}</p>

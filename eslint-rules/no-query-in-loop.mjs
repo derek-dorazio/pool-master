@@ -28,6 +28,10 @@
  *   // poolmaster-allow-query-in-loop: <reason>
  * on the line before the call or before the statement holding it. A missing reason is an
  * error, and so is a marker that no longer covers a call — a fix removes its own comment.
+ *
+ * Rule: rules/data-access-rules.md §1 *Queries*
+ * Why lint: whether a loop is bounded is a runtime property; a query inside a loop type-checks
+ * the same as one outside it.
  */
 import { allowMarkers } from './allow-markers.mjs';
 
@@ -206,6 +210,8 @@ function repeatingAncestor(sourceCode, node) {
 
 export default {
   meta: {
+    // The comment word that excuses a finding; scripts/check-allow-markers.mjs reads it here.
+    allowMarker: MARKER,
     type: 'problem',
     docs: {
       description: 'No repository or Prisma call per loop iteration in the backend; batch it (review-triggers.md §5).',

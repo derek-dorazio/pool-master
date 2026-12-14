@@ -22,7 +22,7 @@ import {
   recordEventMatchResult,
   listEventSquaresGames,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestFormat, ContestStatus, isAtPlace, MatchSide, matchPlaceOf, PeriodUnit, ContestType, Sport } from '@poolmaster/shared/domain';
+import { ContestFormat, ContestStatus, isAtPlace, matchPlaceOf, PeriodUnit, ContestType, Sport } from '@poolmaster/shared/domain';
 import { SquaresBoardResponseSchema, SquaresGameChoicesResponseSchema } from '@poolmaster/shared/dto';
 import { LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';
 import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
@@ -36,6 +36,7 @@ import { sportRowKeys } from '../support/sport-rows';
 import { periodBody, resultBody, withHomeAwayRead } from '../support/match-requests';
 import { squaresGameIdOf } from './squares-games';
 import { deleteRunParticipants } from './season-seats';
+import { MatchSide } from '../support/match-sides';
 
 // Super Bowl squares end to end over HTTP (#711): the NFL playoffs test seed loads with its Super
 // Bowl still to play. A commissioner runs a squares contest on it from the NFL's squares preset,
@@ -135,6 +136,7 @@ describe('SDK Functional: Super Bowl squares', () => {
     expect(choices.games.every((choice) => choice.match.status === 'SCHEDULED')).toBe(true);
     const superBowlGameId = firstChoice.sportEventRoundMatchGameId;
     const contest = await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: {
@@ -150,6 +152,7 @@ describe('SDK Functional: Super Bowl squares', () => {
     // Rules sent as the configuration, as Create contest sends them, are taken as they are: the
     // request's rules union must not strip the box limit while it tries the other contest types.
     const configured = await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: {
@@ -163,8 +166,8 @@ describe('SDK Functional: Super Bowl squares', () => {
     });
     expect([configured.response?.status, configured.error?.error.message]).toEqual([201, undefined]);
     // A draft is the commissioner's alone.
-    expect((await getSquaresBoard({ client: alice.client, path: { contestId } })).response?.status).toBe(404);
-    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+    expect((await getSquaresBoard({ throwOnError: false, client: alice.client, path: { contestId } })).response?.status).toBe(404);
+    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
 
     // --- Claiming boxes ------------------------------------------------------------------------------
     const aliceEntry = expectDefined((await enterContest({ client: alice.client, path: { contestId } })).data).entry.id;
@@ -172,44 +175,44 @@ describe('SDK Functional: Super Bowl squares', () => {
     const box = (rowIndex: number, columnIndex: number) => ({ contestId, rowIndex, columnIndex });
     // Alice holds the whole top row, Bob the whole left column but its top box.
     for (let column = 0; column < 10; column += 1) {
-      expect((await claimSquaresBox({ client: alice.client, path: box(0, column), body: { contestEntryId: aliceEntry } })).response?.status).toBe(200);
+      expect((await claimSquaresBox({ throwOnError: false, client: alice.client, path: box(0, column), body: { contestEntryId: aliceEntry } })).response?.status).toBe(200);
     }
-    expect((await claimSquaresBox({ client: alice.client, path: box(1, 1), body: { contestEntryId: aliceEntry } })).error?.error.code).toBe('SQUARES_BOX_LIMIT_REACHED');
+    expect((await claimSquaresBox({ throwOnError: false, client: alice.client, path: box(1, 1), body: { contestEntryId: aliceEntry } })).error?.error.code).toBe('SQUARES_BOX_LIMIT_REACHED');
     // Until the draw the commissioner can raise the box limit from the manage page (#2695): Alice
     // then claims an eleventh box, and clears it again.
     const boxLimitPath = { id: league.id, contestId };
     expect(expectDefined((await getContestConfiguration({ client: commissioner.client, path: boxLimitPath })).data).contest.canChangeBoxLimit).toBe(true);
-    const raised = await updateContestConfiguration({ client: commissioner.client, path: boxLimitPath, body: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 11, maxEntriesPerSquad: 1 } });
+    const raised = await updateContestConfiguration({ throwOnError: false, client: commissioner.client, path: boxLimitPath, body: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 11, maxEntriesPerSquad: 1 } });
     expect(raised.response?.status).toBe(200);
-    expect((await claimSquaresBox({ client: alice.client, path: box(1, 1), body: { contestEntryId: aliceEntry } })).response?.status).toBe(200);
-    expect((await clearSquaresBox({ client: alice.client, path: box(1, 1) })).response?.status).toBe(200);
-    expect((await claimSquaresBox({ client: bob.client, path: box(0, 0), body: { contestEntryId: bobEntry } })).error?.error.code).toBe('SQUARES_BOX_TAKEN');
-    expect((await claimSquaresBox({ client: bob.client, path: box(1, 0), body: { contestEntryId: aliceEntry } })).response?.status).toBe(403);
+    expect((await claimSquaresBox({ throwOnError: false, client: alice.client, path: box(1, 1), body: { contestEntryId: aliceEntry } })).response?.status).toBe(200);
+    expect((await clearSquaresBox({ throwOnError: false, client: alice.client, path: box(1, 1) })).response?.status).toBe(200);
+    expect((await claimSquaresBox({ throwOnError: false, client: bob.client, path: box(0, 0), body: { contestEntryId: bobEntry } })).error?.error.code).toBe('SQUARES_BOX_TAKEN');
+    expect((await claimSquaresBox({ throwOnError: false, client: bob.client, path: box(1, 0), body: { contestEntryId: aliceEntry } })).response?.status).toBe(403);
     for (let row = 1; row < 10; row += 1) {
       // The commissioner claims Bob's last box for him.
       const claimant = row === 9 ? commissioner.client : bob.client;
-      expect((await claimSquaresBox({ client: claimant, path: box(row, 0), body: { contestEntryId: bobEntry } })).response?.status).toBe(200);
+      expect((await claimSquaresBox({ throwOnError: false, client: claimant, path: box(row, 0), body: { contestEntryId: bobEntry } })).response?.status).toBe(200);
     }
     // Cleared and claimed again, the box is Bob's as before.
-    expect((await clearSquaresBox({ client: bob.client, path: box(5, 0) })).response?.status).toBe(200);
+    expect((await clearSquaresBox({ throwOnError: false, client: bob.client, path: box(5, 0) })).response?.status).toBe(200);
     const claimed = expectMatchesSchema(SquaresBoardResponseSchema, (await claimSquaresBox({ client: bob.client, path: box(5, 0), body: { contestEntryId: bobEntry } })).data);
     expect(claimed.boxes).toHaveLength(19);
     expect([claimed.claimsOpen, claimed.drawOpen, claimed.digits]).toEqual([true, true, null]);
 
     // --- The draw ------------------------------------------------------------------------------------
-    expect((await drawSquaresNumbers({ client: alice.client, path: { contestId } })).response?.status).toBe(403);
+    expect((await drawSquaresNumbers({ throwOnError: false, client: alice.client, path: { contestId } })).response?.status).toBe(403);
     const drawn = expectMatchesSchema(SquaresBoardResponseSchema, (await drawSquaresNumbers({ client: commissioner.client, path: { contestId } })).data);
     const digits = expectDefined(drawn.digits ?? undefined);
     expect([...digits.rowDigits].sort((left, right) => left - right)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
     expect([drawn.claimsOpen, drawn.drawOpen]).toEqual([false, false]);
-    expect((await drawSquaresNumbers({ client: commissioner.client, path: { contestId } })).error?.error.code).toBe('SQUARES_ALREADY_DRAWN');
+    expect((await drawSquaresNumbers({ throwOnError: false, client: commissioner.client, path: { contestId } })).error?.error.code).toBe('SQUARES_ALREADY_DRAWN');
     // Drawn, the box limit is fixed: the manage page offers no change and the API refuses one.
     expect(expectDefined((await getContestConfiguration({ client: commissioner.client, path: { id: league.id, contestId } })).data).contest.canChangeBoxLimit).toBe(false);
     expectFunctionalError(
-      await updateContestConfiguration({ client: commissioner.client, path: { id: league.id, contestId }, body: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 12, maxEntriesPerSquad: 1 } }),
+      await updateContestConfiguration({ throwOnError: false, client: commissioner.client, path: { id: league.id, contestId }, body: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 12, maxEntriesPerSquad: 1 } }),
       { status: 409, code: 'CONTEST_CONFIGURATION_LOCKED' },
     );
-    expect((await claimSquaresBox({ client: bob.client, path: box(9, 9), body: { contestEntryId: bobEntry } })).error?.error.code).toBe('SQUARES_CLAIMING_CLOSED');
+    expect((await claimSquaresBox({ throwOnError: false, client: bob.client, path: box(9, 9), body: { contestEntryId: bobEntry } })).error?.error.code).toBe('SQUARES_CLAIMING_CLOSED');
 
     // --- The game: three quarters, then the final --------------------------------------------------
     // Scores chosen from the drawn digits: the away team's last digit picks the row, the home team's the column.
@@ -226,11 +229,12 @@ describe('SDK Functional: Super Bowl squares', () => {
     // The Super Bowl kicks off: its lock passes, which closes the board's cutoff (#3078).
     await passMatchKickoff(getFunctionalPrisma(), event.id, superBowl.id);
     for (const { periodNumber, ...score } of quarters) {
-      expect((await recordEventMatchPeriodScore({ client: a, path: { eventId: event.id, ...SUPER_BOWL, periodNumber }, body: periodBody(score) })).response?.status).toBe(200);
+      expect((await recordEventMatchPeriodScore({ throwOnError: false, client: a, path: { eventId: event.id, ...SUPER_BOWL, periodNumber }, body: periodBody(score) })).response?.status).toBe(200);
     }
     // Past each cutoff, a new contest is refused with that cutoff's own code (#1990): squares on the
     // kicked-off game, and any other contest on the event under way.
     expectFunctionalError(await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: { name: `Late Squares ${RUN}`, sportEventIds: [event.id], sportEventRoundMatchGameId: superBowlGameId, contestType: ContestType.SQUARES, templateId: preset.id },
@@ -238,6 +242,7 @@ describe('SDK Functional: Super Bowl squares', () => {
     const otherPreset = expectDefined(expectDefined((await listContestConfigTemplates({ client: commissioner.client, query: { sportLeagueId: nfl.id } })).data).templates
       .find((template) => template.contestFormat !== ContestFormat.SQUARES), 'an NFL preset other than squares');
     expectFunctionalError(await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: { name: `Late ${otherPreset.templateKey} ${RUN}`, sportEventIds: [event.id], contestType: otherPreset.contestType, templateId: otherPreset.id },
@@ -250,6 +255,7 @@ describe('SDK Functional: Super Bowl squares', () => {
       .toEqual([[1, 0, 3, aliceEntry], [2, 4, 0, bobEntry], [3, 5, 5, null]]);
 
     expect((await recordEventMatchResult({
+      throwOnError: false,
       client: a,
       path: { eventId: event.id, ...SUPER_BOWL },
       body: resultBody({ winnerSide: MatchSide.AWAY, ...final }),
@@ -260,8 +266,8 @@ describe('SDK Functional: Super Bowl squares', () => {
     const settled = expectMatchesSchema(SquaresBoardResponseSchema, (await getSquaresBoard({ client: alice.client, path: { contestId } })).data);
     expect(settled.winners.map((winner) => [winner.periodNumber, winner.contestEntryId, winner.entryName !== null]))
       .toEqual([[1, aliceEntry, true], [2, bobEntry, true], [3, null, false], [4, aliceEntry, true]]);
-    expect(settled.entries.map((entry) => [entry.contestEntryId, entry.boxCount, entry.periodsWon, entry.displayPosition]))
-      .toEqual([[aliceEntry, 10, 2, '1'], [bobEntry, 9, 1, '2']]);
+    expect(settled.entries.map((entry) => [entry.contestEntryId, entry.boxCount, entry.displayPosition]))
+      .toEqual([[aliceEntry, 10, '1'], [bobEntry, 9, '2']]);
   });
 });
 
@@ -311,6 +317,7 @@ describe('SDK Functional: squares on each league\'s final, scored at the end of 
       })).data).templates.find((template) => template.contestFormat === ContestFormat.SQUARES && template.sportLeagueId === sportLeague.id), `${row.league}'s squares preset`);
       expect([preset.templateKey, preset.isDefault]).toEqual([row.templateKey, true]);
       const contest = await createContest({
+        throwOnError: false,
         client: commissioner.client,
         path: { id: league.id },
         body: {
@@ -345,14 +352,15 @@ describe('SDK Functional: squares on each league\'s final, scored at the end of 
       await passMatchKickoff(getFunctionalPrisma(), final.sportEventId, final.id);
       for (let periodNumber = 1; periodNumber < count; periodNumber += 1) {
         const score = { homeScore: 10 * periodNumber + homeFor(periodNumber), awayScore: 10 * periodNumber + awayFor(0) };
-        expect((await recordEventMatchPeriodScore({ client: a, path: { eventId: final.sportEventId, ...finalPlace, periodNumber }, body: periodBody(score) })).response?.status).toBe(200);
+        expect((await recordEventMatchPeriodScore({ throwOnError: false, client: a, path: { eventId: final.sportEventId, ...finalPlace, periodNumber }, body: periodBody(score) })).response?.status).toBe(200);
       }
       // The last period's score is the final result, never a period score of its own.
       expectFunctionalError(
-        await recordEventMatchPeriodScore({ client: a, path: { eventId: final.sportEventId, ...finalPlace, periodNumber: count }, body: periodBody({ homeScore: 90, awayScore: 90 }) }),
+        await recordEventMatchPeriodScore({ throwOnError: false, client: a, path: { eventId: final.sportEventId, ...finalPlace, periodNumber: count }, body: periodBody({ homeScore: 90, awayScore: 90 }) }),
         { status: 422, code: 'MATCH_PERIOD_INVALID' },
       );
       expect((await recordEventMatchResult({
+        throwOnError: false,
         client: a,
         path: { eventId: final.sportEventId, ...finalPlace },
         body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 100 + homeFor(0), awayScore: 90 + awayFor(0) }),
@@ -362,7 +370,7 @@ describe('SDK Functional: squares on each league\'s final, scored at the end of 
       const settled = expectMatchesSchema(SquaresBoardResponseSchema, (await getSquaresBoard({ client: member.client, path: { contestId } })).data);
       expect(settled.winners.map((winner) => [winner.periodNumber, winner.rowIndex, winner.contestEntryId]))
         .toEqual(Array.from({ length: count }, (_, index) => [index + 1, 0, topRow]));
-      expect(settled.entries.map((entry) => [entry.contestEntryId, entry.periodsWon, entry.displayPosition])).toEqual([[topRow, count, '1'], [leftColumn, 0, '2']]);
+      expect(settled.entries.map((entry) => [entry.contestEntryId, entry.displayPosition])).toEqual([[topRow, '1'], [leftColumn, '2']]);
     },
     120_000,
   );

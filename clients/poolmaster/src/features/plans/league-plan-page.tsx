@@ -3,23 +3,24 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Navigate, useParams } from 'react-router';
 import { PlanCap, PlanFeatureGroup, type LeaguePlan } from '@poolmaster/shared/domain';
 import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
-import { updateLeaguePlan, type LeagueDto, type LeaguePlanUsageResponse, type PlanEntitlementsDto, type PlanFeatureGroupDto } from '@/lib/api';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { updateLeaguePlan, type LeagueDto, type LeaguePlanUsageResponse, type PlanChangeDto, type PlanEntitlementsDto, type PlanFeatureGroupDto } from '@/lib/api';
+import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
-import { useAuth } from '@/features/auth/auth-context';
 import { syncLeagueCaches } from '@/features/leagues/league-cache';
 import { buildLeagueAdminPath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { Notice, Button, Chip, ErrorState, FactList, formatDateDisplay, formatNumber, HelpTip, LoadingState, PageHeader, SectionBody, SectionCard, SectionNote, SectionRow, SectionRows, useDisplayPreferences } from '@/features/shared/ui';
 import { FeatureList } from './feature-list';
 import { PlanCards } from './plan-cards';
-import { buildCapUsage, buildPlanChangeEffects, NAMED_CONTEST_LIMIT } from './plan-change';
 import { PlanComparisonTable } from './plan-comparison-table';
 import { buildFeatureLines } from './plan-highlights';
 import { useLeaguePlanUsageQuery } from './use-league-plan-usage-query';
 import { useLeaguePlansQuery } from './use-league-plans-query';
+
+/** How many open contests a warning names before "and N more" (#972): layout only. */
+const NAMED_CONTEST_LIMIT = 3;
 
 /**
  * The league's Plan page (#972): what the league is on and uses now, every plan's card with a
@@ -52,16 +53,12 @@ function LeaguePlanView({ league }: { league: LeagueDto }) {
   const plansQuery = useLeaguePlansQuery();
   const usageQuery = useLeaguePlanUsageQuery(league.id);
   const sportLeaguesQuery = useSportLeaguesQuery();
-  const { isRootAdmin } = useAuth();
   const [choice, setChoice] = useState<LeaguePlan | null>(null);
   const current = league.planEntitlements;
 
   const saveMutation = useInvalidatingMutation({
     mutationFn: async (chosen: LeaguePlan) => {
       const response = await updateLeaguePlan({ path: { id: league.id }, body: { plan: chosen } });
-      if (!response.data?.league) {
-        throwApiError(response.error, 'Plan change response is missing data.');
-      }
       return response.data.league;
     },
     onSuccess: (updated) => {
@@ -75,8 +72,9 @@ function LeaguePlanView({ league }: { league: LeagueDto }) {
   const plans = plansQuery.data?.plans;
   const giftPlan = plansQuery.data?.previewPlan;
   const featureGroups = plansQuery.data?.featureGroups ?? [];
-  const currentIndex = plans?.findIndex((plan) => plan.plan === current.plan) ?? -1;
-  const chosen = plans?.find((plan) => plan.plan === choice) ?? null;
+  // What each move would do, and whether this viewer may make it, are the API's answers (#3134).
+  const planChanges = usageQuery.data?.planChanges ?? [];
+  const chosen = planChanges.find((change) => change.plan === choice) ?? null;
   const sportLeagueNames = new Map((sportLeaguesQuery.data ?? []).map((sportLeague) => [sportLeague.id, sportLeague.name]));
 
   const choose = (plan: LeaguePlan) => {
@@ -118,19 +116,11 @@ function LeaguePlanView({ league }: { league: LeagueDto }) {
             <SectionCard headingLevel={3} padded testId="league-plan-confirm" title={displayString('page.plans.leaguePlanMoveToQuestion', { plan: enumLabel('LeaguePlan', chosen.plan) })}>
               <div className="space-y-4">
                 <SectionNote tone="default">{displayString('page.plans.leaguePlanPlanChangesAre')}</SectionNote>
-                {usageQuery.data ? (
-                  <PlanChangeWarnings
-                    current={current}
-                    featureGroups={featureGroups}
-                    sportLeagueNames={sportLeagueNames}
-                    target={chosen}
-                    usage={usageQuery.data}
-                  />
-                ) : usageQuery.isError ? (
-                  <SectionNote testId="league-plan-confirm-unchecked">
-                    {displayString('page.plans.leaguePlanWeCouldnT')}
-                  </SectionNote>
-                ) : null}
+                <PlanChangeWarnings
+                  change={chosen}
+                  featureGroups={featureGroups}
+                  sportLeagueNames={sportLeagueNames}
+                />
                 {saveMutation.isError ? (
                   <Notice data-testid="league-plan-confirm-error" tone="danger">
                     {extractErrorMessage(saveMutation.error, { fallback: displayString('page.plans.leaguePlanWeCouldNot') })}
@@ -164,11 +154,16 @@ function LeaguePlanView({ league }: { league: LeagueDto }) {
               if (plan === current.plan) {
                 return <Chip className="self-start" data-testid={`league-plan-card-${plan}-current`} tone="active">{displayString('page.plans.leaguePlanYourPlan')}</Chip>;
               }
-              // A plan not offered yet (Platinum) only a root admin may set.
-              if (!isRootAdmin && plans.find((each) => each.plan === plan)?.commissionerSelectable === false) {
+              const change = planChanges.find((each) => each.plan === plan);
+              // Until the league's usage loads, no move is offered: what it would do is not known yet.
+              if (!change) {
+                return null;
+              }
+              // A plan not offered yet (Platinum) only a root admin may set; the API says which.
+              if (!change.selectable) {
                 return <Chip className="self-start" data-testid={`league-plan-card-${plan}-coming-soon`}>{displayString('page.plans.leaguePlanComingSoon')}</Chip>;
               }
-              const isHigher = plans.findIndex((each) => each.plan === plan) > currentIndex;
+              const isHigher = change.isUpgrade;
               return (
                 <Button
                   data-testid={`league-plan-card-${plan}-move`}
@@ -184,7 +179,7 @@ function LeaguePlanView({ league }: { league: LeagueDto }) {
 
           <SectionCard bare help={displayString('page.plans.leaguePlanYourPlanIs')} testId="league-plan-compare" title={displayString('page.plans.leaguePlanComparePlans')}>
             <PlanComparisonTable
-              capUsage={usageQuery.data ? buildCapUsage(usageQuery.data) : undefined}
+              capUsage={usageQuery.data?.capUsage}
               featureGroups={featureGroups}
               highlightedPlan={current.plan}
               initiallyFolded={[PlanFeatureGroup.EMAILS]}
@@ -220,10 +215,7 @@ function YourLeagueNow({
   usage: LeaguePlanUsageResponse | undefined;
 }) {
   const { locale } = useDisplayPreferences();
-  const fullest = usage?.openContests.reduce<LeaguePlanUsageResponse['openContests'][number] | null>(
-    (most, contest) => (most === null || contest.entryCount > most.entryCount ? contest : most),
-    null,
-  ) ?? null;
+  const fullest = usage?.fullestOpenContest ?? null;
   return (
     <SectionCard headingLevel={3} padded testId="league-plan-now" title={displayString('page.plans.leaguePlanYourLeagueNow')}>
       <FactList
@@ -272,21 +264,16 @@ function YourLeagueNow({
 
 /** What moving to `target` would stop and hide (#972), following *Moving to a lower plan*. */
 function PlanChangeWarnings({
-  current,
+  change: effects,
   featureGroups,
   sportLeagueNames,
-  target,
-  usage,
 }: {
-  current: PlanEntitlementsDto;
+  change: PlanChangeDto;
   featureGroups: readonly PlanFeatureGroupDto[];
   sportLeagueNames: ReadonlyMap<string, string>;
-  target: PlanEntitlementsDto;
-  usage: LeaguePlanUsageResponse;
 }) {
   const { locale } = useDisplayPreferences();
-  const effects = buildPlanChangeEffects(current, target, usage);
-  const label = enumLabel('LeaguePlan', target.plan);
+  const label = enumLabel('LeaguePlan', effects.plan);
   const named = effects.contestsOverEntries.slice(0, NAMED_CONTEST_LIMIT);
   const more = effects.contestsOverEntries.length - named.length;
   if (!effects.contestsOverEntries.length && !effects.sportLeaguesOver && !effects.hiddenFeatures.length) {

@@ -9,13 +9,12 @@
  * Bob gets all three, Alice two; Cara left it in draft at kickoff, so it scores nothing for her.
  */
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
-import { withHomeAway, homeAwayOf } from '../../support/match-sides';
+import { homeAwayOf, MatchSide, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import {
   ContestEntryStatus,
   PredictionVoidReason,
   ContestStatus,
-  MatchSide,
   MatchStatus,
   GamePickBasis,
   PickEmMode,
@@ -69,7 +68,7 @@ function setup() {
     sportEventIds: [week1.id, week2.id],
   });
   world.addConfiguration(contest.id, {
-    rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP },
+    rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null },
     tiebreaker: GAME_TOTAL_TIEBREAKER,
   });
   const viewer = world.addUser({ email: 'viewer@example.com' });

@@ -40,37 +40,10 @@ export const TABLE_SCAN_ALLOWANCES: readonly TableScanAllowance[] = [
       + 'never growing with Seasons or contests.',
   },
   {
-    table: 'users',
-    sqlIncludes: 'WHERE is_root_admin = true AND status = $?::"UserStatus"',
-    reason: "The last-root-admin rule locks the active root admins' rows in id order (#2474). The users index on (is_root_admin, status) reaches the handful of "
-      + "root admins at scale; on the tests' small users table the planner walks the primary key instead, because that already gives the id order the lock needs.",
-  },
-  {
-    table: 'sport_league_season_competition_slots',
-    sqlIncludes: '"status" IN (CAST($?::text AS "public"."PrismaSeasonSlotStatus")',
-    reason: "A league's current contests leave out a draft whose first covered slot has started (#2013): under way, or past its first game's start. Measured "
-      + 'at scale (#2272: 100,000 contests, 200,000 covered slots, every seeded Season\'s 1,244 slots): Postgres hashes the started slots once, a whole read of '
-      + "this table in 0.3 ms, and joins them to the league's own covered slots, reached through the contests' league index (8 ms in all). The table holds one row "
-      + 'per Season slot of every sport league and keeps every past Season, so it grows by about 1,200 rows a year; half a Season\'s slots have started by '
-      + 'mid-season, so no index on status or start would narrow it. Recheck the plan once the table passes about 25,000 rows (some 20 Seasons) or the read passes 50 ms.',
-  },
-  {
     table: 'leagues',
     sqlIncludes: 'FROM "public"."leagues" WHERE "public"."leagues"."is_active" = $? ORDER BY',
     reason: 'The commissioner notices tell every active league of a due event, so they read every active league, and only when an event email is due; '
       + 'no screen calls it (#1313). The lifecycle sweep test sends it (#1303).',
-  },
-  {
-    table: 'contest_sport_events',
-    sqlIncludes: 'NOT ("public"."contests"."status" = CAST($?::text AS "public"."PrismaContestStatus") AND (EXISTS(SELECT "t0"."contest_id" FROM "public"."contest_sport_events"',
-    reason: "A league's current contests leave out a draft whose event has started. The generic plan on the tests' near-empty tables hashes that EXISTS over every row; "
-      + 'the real plan checks each of the league\'s contests through contest_sport_events_contest_id_sport_event_id_key, and costs far less, so Postgres keeps it (checked on 50k contests, #1302).',
-  },
-  {
-    table: 'contest_entries',
-    sqlIncludes: 'SET "last_standings_email_position" = placed.position',
-    reason: "A standings email records each placed entry's position by id. On the tests' near-empty table the plan hashes the ids against every entry; "
-      + 'the real plan looks up each id through contest_entries_pkey, so Postgres keeps it (checked on 200k entries, #1302).',
   },
   {
     table: 'sport_events',

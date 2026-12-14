@@ -10,6 +10,7 @@ import { InMemoryLeaderboardSnapshots } from '../../support/in-memory-leaderboar
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { seedContest, seedEvent, seedLeague } from './postgres-rows';
+import { standingSlotOfEventRow } from '../../support/contest-rows';
 
 type Board = { label: string };
 
@@ -45,8 +46,8 @@ describeRepositoryContract<SnapshotsWorld>(
       const sportEventId = await seedEvent();
       const contestId = await seedContest(leagueId, [sportEventId]);
       const otherContestId = await seedContest(leagueId, [await seedEvent()]);
-      const slot = await getPrisma().contestSeasonSlot.findFirstOrThrow({ where: { contestId }, select: { id: true } });
-      return { snapshots: new PrismaContestLeaderboardSnapshotRepository<Board>(getAppPrisma()), contestId, slotId: slot.id, sportEventId, otherContestId };
+      const slotId = await standingSlotOfEventRow(getPrisma(), contestId, sportEventId);
+      return { snapshots: new PrismaContestLeaderboardSnapshotRepository<Board>(getAppPrisma()), contestId, slotId, sportEventId, otherContestId };
     },
     inMemory: () => {
       const contestId = randomUUID();
@@ -61,18 +62,25 @@ describeRepositoryContract<SnapshotsWorld>(
     },
   },
   (world) => {
-    describe('ContestLeaderboardSnapshotRepository.delete', () => {
-      it('[leaves-others] deletes the board of the key named, leaving the contest\'s slot board and another contest\'s board', async () => {
+    describe('ContestLeaderboardSnapshotRepository.deleteAll', () => {
+      it('[leaves-others] deletes the boards of the keys named, of two contests at once, leaving the contest\'s slot board', async () => {
         const { snapshots, contestId, slotId, otherContestId } = world();
         await snapshots.save(write(contestId, null, 'default'));
         await snapshots.save(write(contestId, slotId, 'slot'));
         await snapshots.save(write(otherContestId, null, 'other'));
-        await snapshots.delete({ contestId, contestSeasonSlotId: null });
+        await snapshots.deleteAll([{ contestId, contestSeasonSlotId: null }, { contestId: otherContestId, contestSeasonSlotId: null }]);
         expect([
           await snapshots.find({ contestId, contestSeasonSlotId: null }),
+          await snapshots.find({ contestId: otherContestId, contestSeasonSlotId: null }),
           (await snapshots.find({ contestId, contestSeasonSlotId: slotId }))?.board.label,
-          (await snapshots.find({ contestId: otherContestId, contestSeasonSlotId: null }))?.board.label,
-        ]).toEqual([null, 'slot', 'other']);
+        ]).toEqual([null, null, 'slot']);
+      });
+
+      it('deletes nothing for no keys', async () => {
+        const { snapshots, contestId } = world();
+        await snapshots.save(write(contestId, null, 'default'));
+        await snapshots.deleteAll([]);
+        expect((await snapshots.find({ contestId, contestSeasonSlotId: null }))?.board.label).toBe('default');
       });
     });
 

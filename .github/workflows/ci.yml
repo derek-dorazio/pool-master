@@ -74,6 +74,7 @@ jobs:
       code: ${{ steps.classify.outputs.code }}
       service: ${{ steps.classify.outputs.service }}
       client: ${{ steps.classify.outputs.client }}
+      season: ${{ steps.classify.outputs.season }}
       batch: ${{ steps.classify.outputs.batch }}
     steps:
       - uses: actions/checkout@v7
@@ -965,11 +966,31 @@ jobs:
         env:
           SWEEP_MIN_AGE_HOURS: '0'
         run: npm run e2e:sweep-residue --workspace @poolmaster/poolmaster
+      # #3229 — a test that fails and then passes on its retry leaves its failed attempt's trace
+      # (trace: 'retain-on-failure' in playwright.config.ts). The job passes, so the traces and the
+      # server logs are kept whenever one is there, as evidence for that flaky test's ticket.
+      - name: Look for failed attempts' traces
+        id: traces
+        if: always()
+        run: |
+          kept=$(find clients/poolmaster/test-results -name 'trace.zip' 2>/dev/null | sed 's|^clients/poolmaster/test-results/||; s|/[^/]*$||' | sort -u)
+          if [ -n "$kept" ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+            # A passed-after-retry test is seen on the checks page, to be listed in
+            # tests/flaky-tests.json (rules/testing-rules.md §1C). An annotation, not a gate.
+            if [ "${{ job.status }}" = "success" ]; then
+              echo "### A browser test passed only on its retry; its failed attempt's trace is kept" >> "$GITHUB_STEP_SUMMARY"
+            fi
+            while IFS= read -r attempt; do
+              echo "::warning title=Browser test failed an attempt, trace kept::$attempt"
+              echo "- \`$attempt\`" >> "$GITHUB_STEP_SUMMARY"
+            done <<< "$kept"
+          fi
       - name: Collect server logs
-        if: failure()
+        if: failure() || steps.traces.outputs.found == 'true'
         run: cp "$RUNNER_TEMP/core-api.log" "$RUNNER_TEMP/preview.log" clients/poolmaster/ || true
       - name: Upload PoolMaster browser E2E artifacts
-        if: failure()
+        if: failure() || steps.traces.outputs.found == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: poolmaster-browser-e2e-local
@@ -979,6 +1000,7 @@ jobs:
             clients/poolmaster/core-api.log
             clients/poolmaster/preview.log
           if-no-files-found: warn
+          retention-days: 14
       - name: PoolMaster browser E2E (local stack) summary
         if: always()
         run: |
@@ -986,6 +1008,39 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "- Target: production build via \`vite preview\`, \`/api\` proxied to core-api on a throwaway Postgres" >> $GITHUB_STEP_SUMMARY
           echo "- Specs: all (guards, smoke, golden journey acts 1-7, squad management, racing and knockout journeys, password recovery, screens match the API) — #278, #84, #280, #326, #327, #363, #623, #749, #848" >> $GITHUB_STEP_SUMMARY
+
+  # The full-season suite (tests/season, .github/workflows/season.yml), the stability gate on the
+  # API (rules/architecture-principles.md §5, move A): a whole season played through the real API
+  # against a fake vendor, one job a row. It runs when the API, the shared package or the suite
+  # changes (`season`), and on every code push to main. Gated like the suites above (#350, #778):
+  # an unfinished `changes` runs it rather than skipping it.
+  season-rows:
+    name: season
+    needs: [all-contract-gates, changes]
+    if: ${{ !cancelled() && needs.all-contract-gates.result == 'success'
+        && needs.changes.outputs.season != 'false' && needs.changes.outputs.batch != 'true' }}
+    permissions:
+      contents: read
+      # The coverage row reads whether each pending entry's ticket is still open.
+      issues: read
+    uses: ./.github/workflows/season.yml
+
+  # The one required check for the full-season suite: green when every row passed, or when the
+  # change runs no row (a skipped job is no failure). A matrix's jobs are named by row, so branch
+  # protection requires this job rather than each row.
+  season-suite:
+    name: season-suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [season-rows]
+    if: ${{ always() }}
+    steps:
+      - name: Every season row passed, or none had to run
+        env:
+          RESULT: ${{ needs.season-rows.result }}
+        run: |
+          echo "season rows: $RESULT"
+          [ "$RESULT" = "success" ] || [ "$RESULT" = "skipped" ]
 
   # =========================================================================
   # QA deploy: publish images -> migrate -> roll out -> browser e2e.

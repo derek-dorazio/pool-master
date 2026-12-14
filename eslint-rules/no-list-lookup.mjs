@@ -34,6 +34,11 @@
  * Escape hatch, for a list that is on screen anyway (a hover detail, a picker's selected row):
  *   // poolmaster-allow-list-lookup: <reason>
  * on the line before. A missing reason is an error, and so is a marker that covers nothing.
+ *
+ * Rule: rules/react-ui-rules.md §3 *The web never reworks an API answer*
+ * Why lint until #3017: once the API sends each answer a screen needs (step 2), a screen has no
+ * list to search for it. What stays lint after that: `.find` on a list is legal TypeScript, and
+ * whether the row belongs to a keyed read is a fact the compiler cannot see.
  */
 import { allowMarkers } from './allow-markers.mjs';
 
@@ -131,6 +136,8 @@ function isDisplayedCount(lengthNode) {
 
 export default {
   meta: {
+    // The comment word that excuses a finding; scripts/check-allow-markers.mjs reads it here.
+    allowMarker: MARKER,
     type: 'problem',
     docs: {
       description: 'No one-row lookup, count or id/status filter on a list query in the browser (react-ui-rules.md §4).',

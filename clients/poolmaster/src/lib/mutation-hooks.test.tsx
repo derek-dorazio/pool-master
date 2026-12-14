@@ -29,8 +29,7 @@ describe('pool-master-rop.78.10: useInvalidatingMutation invalidation contract',
     const { result } = renderHook(
       () =>
         useInvalidatingMutation({
-          // eslint-disable-next-line @typescript-eslint/require-await -- mutationFn must return a Promise per MutationFunction's type.
-          mutationFn: async (variables: { contestId: string }) => ({
+          mutationFn: (variables: { contestId: string }) => Promise.resolve({
             saved: true,
             contestId: variables.contestId,
           }),
@@ -78,9 +77,9 @@ describe('pool-master-rop.78.10: useInvalidatingMutation invalidation contract',
     const { result: save } = renderHook(
       () =>
         useInvalidatingMutation({
-          // eslint-disable-next-line @typescript-eslint/require-await -- mutationFn must return a Promise per MutationFunction's type.
-          mutationFn: async () => {
+          mutationFn: () => {
             savedTours = [...savedTours, 'Tour B'];
+            return Promise.resolve();
           },
           invalidates: [QueryKeys.rootAdmin.manageSport.leagues],
         }),
@@ -142,8 +141,7 @@ describe('pool-master-rop.78.10: useInvalidatingMutation invalidation contract',
     const { result } = renderHook(
       () =>
         useInvalidatingMutation({
-          // eslint-disable-next-line @typescript-eslint/require-await -- mutationFn must return a Promise per MutationFunction's type.
-          mutationFn: async () => ({ updated: true }),
+          mutationFn: () => Promise.resolve({ updated: true }),
           invalidates: [],
         }),
       { wrapper: createWrapper(queryClient) },

@@ -136,50 +136,72 @@ Rules:
 
 ### Route Authorization
 
-The global auth guard proves only that the caller is signed in. Every route that reaches data
-someone else owns decides who may reach it, and says so where a reader will look:
+Every route declares which roles may call it, and one enforcer decides (#3161). Nothing about
+access is left to a hook a route adds, a list of paths, or a scan that reads the code.
 
-- **A `preHandler` is the default** for anything decidable from the path and the session. The
-  league gates live in `modules/leagues/permissions.ts`:
-  - `requireMemberOfLeague(membershipRepo, leagueOf)` — read-only access within a league. The
-    resolver says where the league comes from: `leagueFromPath` for routes carrying it as `:id`,
-    `existingLeagueFromPath(leagueRepo)` for a route that reads the league itself (a missing
-    league is 404, not a membership 403), `leagueOfContest(contestRepo)` for routes that reach a
-    contest by `:contestId`.
-  - `requireCommissioner` (`:id`) and `requireCommissionerForContest` (`:contestId`) — league
-    administration.
-  - `requireMemberOfSquad` — anything done on a squad's behalf, under
-    `/leagues/:id/squads/:squadId`: an ACTIVE owner of the squad, or the league's commissioner
-    acting for a member (access rule A7). `requireSquadActorInLeague` (a team route whose path
-    names no squad) and `requireManagerOfInvitationSquad` (`:invitationId`, the invitation's
-    squad) decide A7 the same way. These three gates alone decide A7: each hands the handler the
-    resolved actor (root admin, commissioner, or owner of which squad) through
-    `requireSquadActor(request)`, and the squad services take that actor and keep only business
-    rules, never re-checking roles.
+- **`access` is a required route option** (`plugins/route-access.ts`, merged into Fastify's own
+  route types): `access: { roles: [AccessRole.X], scope? }`. A route without it does not compile,
+  and the auth guard refuses at boot to start the app on a route that slips past the type (the
+  handler-only `fastify.get(path, handler)` form). The roles:
+  - `PUBLIC` with a `PublicReason`: `REFERENCE_DATA` (platform reference data or a public page,
+    identical for every viewer), `CREDENTIAL_IN_REQUEST` (a password or a refresh, reset or
+    unsubscribe token is the request's whole authority) or `OPTIONAL_SESSION` (a session is read
+    when sent, never required). A `PUBLIC` route whose path has a parameter may only be a public
+    page's address or a token: the guard refuses `OPTIONAL_SESSION` there at boot.
+  - `INVITE_HOLDER` (an invite code is the whole authority, checked by the service) and
+    `WEBHOOK_SIGNED` (a provider delivery; the route names a `DeliveryVerifier` in `verify`,
+    and the guard runs it after the body is parsed and before its schema, so no handler checks
+    its own signature and an unsigned caller learns nothing about the body's shape; the guard
+    refuses at boot a `WEBHOOK_SIGNED` route with none). Like `PUBLIC`, these need no session.
+  - `SIGNED_IN`: any signed-in user. What they get is their own, or a global object owned by no
+    league (access rule A11).
+  - `LEAGUE_MEMBER` / `COMMISSIONER` with a league scope, `SQUAD_ACTOR` with a team scope,
+    `ACCOUNT_OWNER` with the account scope; `ROOT_ADMIN`. The type refuses a role with the wrong
+    kind of scope, or none.
+- **Scopes say where a role is checked.** League and team scopes live in
+  `modules/leagues/permissions.ts`:
+  - `leagueScope(membershipRepo, leagueOf)`. The resolver says where the league comes from:
+    `leagueFromPath` (`:id`), `existingLeagueFromPath(leagueRepo)` for a route that reads the league
+    itself (a missing league is 404, not a membership 403), `leagueFromCodeInPath(findByCode)`
+    (`:leagueCode`), `leagueOfContest(contestRepo)` or `leagueOfContestRow(contestRepo)`
+    (`:contestId`). `LEAGUE_MEMBER` admits an active member of any role; `COMMISSIONER` an active
+    commissioner, and records COMMISSIONER on any job the request queues (#1861).
+  - `squadInPath` (`/leagues/:id/squads/:squadId`), `callersSquadInLeague` (a team route whose path
+    names no squad) and `invitationSquadInPath` (`:invitationId`, the invitation's squad), for
+    `SQUAD_ACTOR`: an ACTIVE owner of the team, or the league's commissioner acting for a member
+    (access rule A7). They alone decide A7: each hands the handler the resolved actor (root admin,
+    commissioner, or owner of which squad) through `requireSquadActor(request)`, and the squad
+    services take that actor and keep only business rules, never re-checking roles.
+  - `accountInPath` (`modules/users/user-access.ts`) for `ACCOUNT_OWNER` on `/users/:userId`
+    (`me` is the caller). `[ACCOUNT_OWNER, ROOT_ADMIN]` reads and changes an account; a route only
+    the account's own user may call (a password change, leaving and coming back) names
+    `[ACCOUNT_OWNER]` alone. `UserService` states the same rule once for its other callers.
   - Acting for the caller's own squad where the path names none (`/contests/:contestId/entries/me`,
-    and changing or withdrawing one of its entries) is gated by `requireMemberOfLeague` on the
-    contest's league (`requireContestLeagueMember`). An ACTIVE league membership always comes with
-    exactly one ACTIVE squad membership (`domain-model-conventions-rules.md` §12), so the service
-    reads the caller's squad from it; no squad there is a broken row (a 500), not a refusal. No
-    commissioner bypass: the service acts only for the caller's own squad.
+    and changing or withdrawing one of its entries) is `LEAGUE_MEMBER` on the contest's league.
+    An ACTIVE league membership always comes with exactly one ACTIVE squad membership
+    (`domain-model-conventions-rules.md` §12), so the service reads the caller's squad from it; no
+    squad there is a broken row (a 500), not a refusal. No commissioner bypass: the service acts
+    only for the caller's own squad.
 
-  Root admins bypass all of them. Every rejection in a gate awaits `sendError`; a hook that sends
-  without awaiting lets Fastify run the handler behind the refusal. `poolmaster/no-unawaited-send-error`
-  fails lint on a `sendError(...)` whose promise is discarded (`void sendError(...)` or a bare
-  statement) anywhere in `packages/core-api/src`.
-- **Authorizing in the handler or service is the declared exception**, taken only when the check
-  needs what a hook cannot see — the request body, or which sub-resource is being acted on — or
-  when the service already takes the actor and enforces the rule itself.
-- **A declared exception is stated, not implied.** Every route whose full path has a parameter —
-  under a by-id mount (`/api/v1/contests/:contestId`) or a nested one
-  (`/api/v1/leagues/:id/squads`) — either declares a `preHandler`/`onRequest` hook or appears in
-  `scripts/route-authorization-opt-outs.mjs` with a one-line reason. Carrying the league id in the
-  path is not checking it. `npm run rules:check` (`rules:check:route-authorization`) fails a route
-  that does neither.
+  Root admins pass every league and team role (access rule A10), after the scope's own 404. Every
+  refusal in a scope awaits `sendError`; a check that sends without awaiting lets Fastify run the
+  handler behind the refusal. `poolmaster/no-unawaited-send-error` fails lint on a `sendError(...)`
+  whose promise is discarded (`void sendError(...)` or a bare statement) anywhere in
+  `packages/core-api/src`.
+- **One enforcer, the auth guard** (`plugins/auth-guard.ts`). A `ROOT_ADMIN`-only route is decided
+  in `onRequest`, before validation, so a non-admin's malformed request answers 403, not a 400 that
+  tells them the operation's shape; it records ADMIN on any job the request queues. Every other
+  route is decided in the guard's `preHandler`: the session (401), then the scope. A route's own
+  `preHandler` holds only what is not access, such as the inactive-league write check
+  (`requireWritableLeague`) or a plan feature, and runs after the guard.
+- **The API documents the roles.** The guard writes each operation's roles into the spec as
+  `x-roles` (root admin included where a league or team role admits one) and its description, sets
+  `security: []` on a route open without a session, and documents the 401 on every other route.
+  Every route's request limit reads the same roles (`plugins/request-limit.ts`).
 - **An authenticated handler reads its caller with `requireAuthUser(request)`**
   (`plugins/auth-guard.ts`), never `request.authUser!`: it answers 401 if the route is ever made
-  public or optional-auth, instead of a `TypeError` or an `undefined` user id.
-- League and squad membership are resolved by query inside the gate, never read from the token —
+  public, instead of a `TypeError` or an `undefined` user id.
+- League and squad membership are resolved by query inside the scope, never read from the token —
   `docs/DOMAIN-OPERATIONS.md` access rule A12.
 
 ---
@@ -274,6 +296,12 @@ without reading backend service code.
 That means:
 
 - add meaningful route summaries, descriptions, and tags
+- a route kept on purpose although no screen calls it declares `noScreen` beside its `access`
+  (`plugins/route-access.ts`): the ticket where the owner decided it, why in one sentence, and,
+  for a keep that holds only for now, the ticket that ends it. The auth guard renders it into
+  the operation as `x-no-screen` and as a generated sentence of the description, so the
+  sentence is never written by hand and a reader of the OpenAPI document can tell a deliberate
+  keep from a dead route. A route a screen calls declares nothing
 - document DTO/object purpose when the type name alone is insufficient
 - document field meaning when a consumer could plausibly misread semantics
 - document enums/status values when names alone do not explain lifecycle or
@@ -332,6 +360,35 @@ definition of done.
   A bump may only add fields, never remove or rename one: during a rolling deploy a task still
   on the older code serves the newer board, and drops only the fields its schema does not name.
 
+### A root admin action answers its consequence before it is taken
+
+A root admin action that changes state for others says what it will do, from the API, before
+the admin confirms it: a status move on a slot, event or match, settle and Re-settle, release,
+withdraw, a provider switch or re-mapping, entering, keeping or removing an override, loading a
+document. "This will change the status" is not a consequence; "3 contests go live and 41
+members are emailed" is (Derek, 2026-12-14; architecture review go, 2026-12-14).
+
+1. **One typed consequence per action family**: a union discriminated by the action's code,
+   each branch built from shared typed parts (affected contests and leagues, members emailed,
+   what the value becomes, whether a settled slot settles again, whether it can be undone). Never
+   one object of optional fields that every action fills a few of
+   (`domain-model-conventions-rules.md` §9 *Discriminated unions are physical, not
+   nullable-conditional*).
+2. **Where it is sent.** A field on the read that offers the action, when the consequence needs
+   nothing the admin enters. A preview route only when it depends on what the admin enters (the
+   value, the document).
+3. **The preview and the action call the same service function**, and the action answers the
+   same consequence object for what it did. A real-path integration test per action family
+   compares the two. The action checks again when it writes; a preview grants nothing.
+4. **Counts are bounded count queries**, and each read that gains the field moves its pinned
+   query count with it (`testing-rules.md` §9B *Query Scaling Tests*).
+5. **The API sends codes and numbers, never the sentence.** The screen words it from display
+   strings and confirms it (`ux-rules.md` §12 *League Pages and Commissioner Tools* item 17); it
+   works nothing out.
+
+In transition: the existing admin actions that have no consequence yet are listed on #3300 and
+gain one family at a time; a new admin action ships with its consequence.
+
 ### List Envelope Discipline
 
 List endpoints must return a consistent envelope rather than ad hoc arrays.
@@ -382,13 +439,14 @@ Rules:
 ## 5. Prisma and Persistence
 
 - Use Prisma for database access.
-- No raw SQL. Where Prisma's query API cannot express a query (a row lock, a `SKIP LOCKED`
-  queue claim, a Postgres advisory lock, a set-based update from `unnest` arrays or an
-  `array_remove` across rows), the tagged `$queryRaw` / `$executeRaw` carries
-  `// poolmaster-allow-raw-sql: <what Prisma can't express>` on the line before.
-  `$queryRawUnsafe`, `$executeRawUnsafe` and `Prisma.raw` are never used. `poolmaster/no-raw-sql` enforces
-  it, and a new marker is a raise of `eslint-rules/raw-sql-baseline.json` declared in
-  `scripts/baseline-raises.json`, so a reviewer sees each new raw query.
+- No raw SQL, and no raw SQL that writes data. The only raw statements are the concurrency
+  controls Prisma has no API for: a row lock, a `SKIP LOCKED` claim, a Postgres advisory lock
+  and a savepoint. They live in the lock code alone (the lock module, the claim helper, the job
+  lock and the unit of work), which is the only code given a Prisma client that has
+  `$queryRaw` / `$executeRaw`; every repository gets a client type without them (#3154,
+  `architecture-principles.md` §5 *In transition*). `$queryRawUnsafe`, `$executeRawUnsafe` and
+  `Prisma.raw` are never used. Until #3154 lands, `poolmaster/no-raw-sql` and its markers still
+  stand; no new raw statement and no new marker is added outside the lock code.
 - Keep persistence concerns out of handlers.
 - Keep Prisma row shapes from leaking directly into API responses.
 - When Prisma models change, update DTOs, mappers, route schemas, and tests in the same work.
@@ -427,9 +485,8 @@ Rules:
   'query'`). A read opts into one joined statement with `relationLoadStrategy: 'join'` where its
   includes fan out to many small one-to-one tables, as a contest configuration's or template's
   rules and scoring settings do (#2544). Turning on Prisma's `relationJoins` preview makes `join`
-  Prisma's default for every read, so every client that runs the app's reads (the API's in
-  `index.ts`, the route modules' fallback in `prisma-context.ts`, and the integration and
-  functional suites' clients) goes through `separateRelationLoads` (`packages/core-api/src/core/relation-load-strategy.ts`), which keeps
+  Prisma's default for every read, so every client that runs the app's reads (the API's one in
+  `index.ts`, and the integration and functional suites' clients) goes through `separateRelationLoads` (`packages/core-api/src/core/relation-load-strategy.ts`), which keeps
   `query` the default. A client that runs no include of the app's (the job lock's advisory-lock
   connection, the migration and reset scripts, a test's scratch client) needs no wrapper. A read that opts in re-pins its statement counts and gets its joined SQL
   planned by the integration run's index check, like any other statement.

@@ -5,48 +5,17 @@
  */
 
 import { systemClock, type Clock } from '../../core/clock';
-import { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
-import type { PrismaClient } from '@prisma/client';
+import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import { RootAdminKickoffEntry } from './root-admin-kickoff-entry';
 import { RootAdminPeriodEntry } from './root-admin-period-entry';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { GamePlayerStatWriter } from '../ingestion/stats/game-player-stat-writer';
-import { writePlayerFieldRows } from '../ingestion/persistence/player-field-rows';
-import { PrismaGamePlayerStatRepository } from '../../adapters/prisma-game-player-stat-repository';
 import { FinalBoxScoreWait, type FinalBoxScoreWaitDeps } from '../ingestion/stats/final-box-score-wait';
-import { PrismaProviderSyncFindingRepository } from '../../adapters/prisma-provider-sync-finding-repository';
-import { PrismaProviderRemapRepository } from '../../adapters/prisma-provider-remap-repository';
 import { TestBoxScoreService } from './test-box-score-service';
 import { TestSeriesGameService } from './test-series-game-service';
 import { RescheduleNoticeGap } from './reschedule-notice-gap';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { FastifyBaseLogger } from 'fastify';
-import {
-  PrismaContestConfigurationRepository,
-  PrismaPollRankReader,
-  PrismaContestEntryRoundMatchPredictionRepository,
-  PrismaContestConfigTemplateRepository,
-  PrismaContestRepository,
-  PrismaEmailMessageRepository,
-  PrismaParticipantProviderMappingRepository,
-  PrismaParticipantRepository,
-  PrismaPlatformPricingProfileRepository,
-  PrismaPlatformRatingProfileRepository,
-  PrismaPlatformScoringProfileRepository,
-  PrismaPlayerRatingRepository,
-  PrismaSportEventRoundMatchGameRepository,
-  PrismaSportEventRoundMatchRepository,
-  PrismaFieldGameRepository,
-  PrismaSportEventParticipantRepository,
-  PrismaSportEventSlotParticipantValuationRepository,
-  PrismaSportEventRepository,
-  PrismaSportEventRoundRepository,
-  PrismaSportEventSlotTierRepository,
-  PrismaSportLeagueRepository,
-  PrismaSportRepository,
-  PrismaPlatformTierProfileRepository,
-  PrismaPlayerTierSetRepository,
-} from '../../adapters';
 import { StrokePlayResultService } from '../scoring-families/stroke-play/stroke-play-result-service';
 import type { GameScoreWriterDeps } from '../scoring-families/head-to-head/game-score-writer';
 import { RaceResultService } from '../scoring-families/finish-position/race-result-service';
@@ -60,40 +29,88 @@ import type { DomainEvents } from '../domain-events';
 import { SportEventService } from './service';
 import { SportEventBracketService } from './sport-event-bracket-service';
 import { ProviderGameSlateService } from './provider-game-slate';
-import { ReadCache } from '../../core/read-cache';
-import { readEventFieldCacheTtlMs, type EventFieldCache } from './event-field-cache';
-import { SportEventParticipantService } from './sport-event-participant-service';
+import type { EventFieldCache } from './event-field-cache';
+import { SportEventParticipantService, type SportEventParticipantServiceDeps } from './sport-event-participant-service';
 import { EventFieldReader } from './event-field-reader';
 import { SportEventRoundService } from './sport-event-round-service';
 import { SportEventContestService } from './sport-event-contest-service';
-import { PrismaSportEventContestReader } from '../../adapters/prisma-sport-event-contest-reader';
-import { PrismaSportLeagueSeasonRepository } from '../../adapters/prisma-sport-league-season-repository';
-import { PrismaBracketSeatRepository } from '../../adapters/prisma-bracket-seat-repository';
-import { PrismaSlotStatusRepository } from '../../adapters/prisma-slot-status-repository';
 import { SettledSlotCorrections } from '../scoring-families/settled-slot-corrections';
 import { BracketSeatService } from './bracket-seat-service';
-import { SportEventTierService } from './sport-event-tier-service';
+import type { SportEventTierService } from './sport-event-tier-service';
 import { PlayerTierSetService } from './player-tier-set-service';
+import type {
+  BackgroundJobRepository,
+  BracketSeatRepository,
+  ContestConfigTemplateRepository,
+  ContestConfigurationRepository,
+  ContestEntryRoundMatchPredictionRepository,
+  ContestRepository,
+  EmailMessageRepository,
+  FieldGameRepository,
+  GamePlayerStatRepository,
+  ParticipantProviderMappingRepository,
+  ParticipantRepository,
+  PlatformPricingProfileRepository,
+  PlatformRatingProfileRepository,
+  PlatformScoringProfileRepository,
+  PlatformTierProfileRepository,
+  PlayerRatingRepository,
+  PlayerTierSetRepository,
+  PollRankReader,
+  ProviderRemapRepository,
+  ProviderSyncFindingRepository,
+  SlotStatusRepository,
+  SportEventContestReader,
+  SportEventParticipantRepository,
+  SportEventRepository,
+  SportEventRoundMatchGameRepository,
+  SportEventRoundMatchRepository,
+  SportEventRoundRepository,
+  SportEventSlotParticipantValuationRepository,
+  SportEventSlotTierRepository,
+  SportLeagueRepository,
+  SportLeagueSeasonRepository,
+  SportRepository,
+} from '@poolmaster/shared/db';
 
-export function createSportEventTierService(prisma: PrismaClient, logger?: FastifyBaseLogger): SportEventTierService {
-  return new SportEventTierService({
-    sportEvents: new PrismaSportEventRepository(prisma),
-    tiers: new PrismaSportEventSlotTierRepository(prisma),
-    valuations: new PrismaSportEventSlotParticipantValuationRepository(prisma),
-    field: new PrismaSportEventParticipantRepository(prisma),
-    matches: new PrismaSportEventRoundMatchRepository(prisma),
-    participants: new PrismaParticipantRepository(prisma),
-    platformTierProfiles: new PrismaPlatformTierProfileRepository(prisma),
-    platformPricingProfiles: new PrismaPlatformPricingProfileRepository(prisma),
-    ratings: new PrismaPlayerRatingRepository(prisma),
-    now: systemClock,
-    logger,
-  });
+/** The ports this module's factories read, named as the composition root names them (#3004). */
+export interface EventPorts {
+  readonly backgroundJobs: BackgroundJobRepository;
+  readonly bracketSeats: BracketSeatRepository;
+  readonly contestConfigTemplates: ContestConfigTemplateRepository;
+  readonly contestConfigurations: ContestConfigurationRepository;
+  readonly contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository;
+  readonly contests: ContestRepository;
+  readonly emailMessages: EmailMessageRepository;
+  readonly fieldGames: FieldGameRepository;
+  readonly gamePlayerStats: GamePlayerStatRepository;
+  readonly participantProviderMappings: ParticipantProviderMappingRepository;
+  readonly participants: ParticipantRepository;
+  readonly platformPricingProfiles: PlatformPricingProfileRepository;
+  readonly platformRatingProfiles: PlatformRatingProfileRepository;
+  readonly platformScoringProfiles: PlatformScoringProfileRepository;
+  readonly platformTierProfiles: PlatformTierProfileRepository;
+  readonly playerRatings: PlayerRatingRepository;
+  readonly playerTierSets: PlayerTierSetRepository;
+  readonly pollRanks: PollRankReader;
+  readonly providerRemap: ProviderRemapRepository;
+  readonly providerSyncFindings: ProviderSyncFindingRepository;
+  readonly slotStatuses: SlotStatusRepository;
+  readonly sportEventContests: SportEventContestReader;
+  readonly sportEventParticipants: SportEventParticipantRepository;
+  readonly sportEventRoundMatchGames: SportEventRoundMatchGameRepository;
+  readonly sportEventRoundMatches: SportEventRoundMatchRepository;
+  readonly sportEventRounds: SportEventRoundRepository;
+  readonly sportEventSlotParticipantValuations: SportEventSlotParticipantValuationRepository;
+  readonly sportEventSlotTiers: SportEventSlotTierRepository;
+  readonly sportEvents: SportEventRepository;
+  readonly sportLeagueSeasons: SportLeagueSeasonRepository;
+  readonly sportLeagues: SportLeagueRepository;
+  readonly sports: SportRepository;
 }
 
-/** The builder of a league's due player tier sets (#2030), run by the BUILD_PLAYER_TIER_SETS job. */
 export function createPlayerTierSetService(
-  prisma: PrismaClient,
+  ports: Pick<EventPorts, 'gamePlayerStats' | 'participants' | 'platformTierProfiles' | 'playerRatings' | 'playerTierSets' | 'sportEventRoundMatches' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagues'>,
   options: {
     /** The box score reads a build waiting on its rated slot's final box scores asks for (#2688). */
     jobs: FinalBoxScoreWaitDeps['jobs'];
@@ -102,18 +119,18 @@ export function createPlayerTierSetService(
   },
   logger?: FastifyBaseLogger,
 ): PlayerTierSetService {
-  const stats = new PrismaGamePlayerStatRepository(prisma);
+  const stats = ports.gamePlayerStats;
   return new PlayerTierSetService({
     finalBoxScores: new FinalBoxScoreWait({ now: systemClock, stats, jobs: options.jobs, findings: options.findings }),
     stats,
-    sportLeagues: new PrismaSportLeagueRepository(prisma),
-    platformTierProfiles: new PrismaPlatformTierProfileRepository(prisma),
-    sportEvents: new PrismaSportEventRepository(prisma),
-    tiers: new PrismaSportEventSlotTierRepository(prisma),
-    playerSets: new PrismaPlayerTierSetRepository(prisma),
-    matches: new PrismaSportEventRoundMatchRepository(prisma),
-    participants: new PrismaParticipantRepository(prisma),
-    ratings: new PrismaPlayerRatingRepository(prisma),
+    sportLeagues: ports.sportLeagues,
+    platformTierProfiles: ports.platformTierProfiles,
+    sportEvents: ports.sportEvents,
+    tiers: ports.sportEventSlotTiers,
+    playerSets: ports.playerTierSets,
+    matches: ports.sportEventRoundMatches,
+    participants: ports.participants,
+    ratings: ports.playerRatings,
     now: systemClock,
     logger,
   });
@@ -121,16 +138,16 @@ export function createPlayerTierSetService(
 
 /** The step every result writer takes before changing a result in a slot that may have settled (18.B). */
 function createSettledSlotCorrections(
-  prisma: PrismaClient,
+  ports: Pick<EventPorts, 'contests' | 'slotStatuses'>,
   findings: Pick<ProviderSyncFindingService, 'raise'>,
   logger?: FastifyBaseLogger,
 ): SettledSlotCorrections {
-  return new SettledSlotCorrections({ slots: new PrismaSlotStatusRepository(prisma), contests: new PrismaContestRepository(prisma), findings, logger });
+  return new SettledSlotCorrections({ slots: ports.slotStatuses, contests: ports.contests, findings, logger });
 }
 
 /** Stroke-play round results, from the feed and the test-event admin (#2008). */
 export function createStrokePlayResultService(
-  prisma: PrismaClient,
+  ports: Pick<EventPorts, 'contests' | 'fieldGames' | 'participantProviderMappings' | 'participants' | 'slotStatuses' | 'sportEventParticipants' | 'sportEventRounds' | 'sportEvents'>,
   domainEvents: Pick<DomainEvents, 'collect'>,
   /** Where a round changed after its slot completed is raised (18.B). */
   findings: Pick<ProviderSyncFindingService, 'raise'>,
@@ -138,22 +155,22 @@ export function createStrokePlayResultService(
 ): StrokePlayResultService {
   return new StrokePlayResultService({
     now: systemClock,
-    events: new PrismaSportEventRepository(prisma),
-    rounds: new PrismaSportEventRoundRepository(prisma),
-    field: new PrismaSportEventParticipantRepository(prisma),
-    participants: new PrismaParticipantRepository(prisma),
-    mappings: new PrismaParticipantProviderMappingRepository(prisma),
-    fieldGames: new PrismaFieldGameRepository(prisma),
+    events: ports.sportEvents,
+    rounds: ports.sportEventRounds,
+    field: ports.sportEventParticipants,
+    participants: ports.participants,
+    mappings: ports.participantProviderMappings,
+    fieldGames: ports.fieldGames,
     storesGolfRoundScores: eventStoresGolfRoundScores,
     domainEvents,
-    settledSlots: createSettledSlotCorrections(prisma, findings, logger),
+    settledSlots: createSettledSlotCorrections(ports, findings, logger),
     logger,
   });
 }
 
 /** A finish-position event's results: the admin's finishing order (#622) and the feed's race sessions (#2045). */
 export function createRaceResultService(
-  prisma: PrismaClient,
+  ports: Pick<EventPorts, 'contests' | 'fieldGames' | 'participantProviderMappings' | 'participants' | 'slotStatuses' | 'sportEventParticipants' | 'sportEventRounds' | 'sportEvents' | 'sportLeagueSeasons'>,
   domainEvents: Pick<DomainEvents, 'collect'>,
   /** Where a finishing order changed after its slot completed is raised (18.B). */
   findings: Pick<ProviderSyncFindingService, 'raise'>,
@@ -161,35 +178,35 @@ export function createRaceResultService(
 ): RaceResultService {
   return new RaceResultService({
     now: systemClock,
-    events: new PrismaSportEventRepository(prisma),
-    field: new PrismaSportEventParticipantRepository(prisma),
-    participants: new PrismaParticipantRepository(prisma),
-    mappings: new PrismaParticipantProviderMappingRepository(prisma),
-    fieldGames: new PrismaFieldGameRepository(prisma),
-    rounds: new PrismaSportEventRoundRepository(prisma),
-    sessionTypes: new PrismaSportLeagueSeasonRepository(prisma),
+    events: ports.sportEvents,
+    field: ports.sportEventParticipants,
+    participants: ports.participants,
+    mappings: ports.participantProviderMappings,
+    fieldGames: ports.fieldGames,
+    rounds: ports.sportEventRounds,
+    sessionTypes: ports.sportLeagueSeasons,
     storesRaceResults: eventStoresRaceResults,
     domainEvents,
-    settledSlots: createSettledSlotCorrections(prisma, findings, logger),
+    settledSlots: createSettledSlotCorrections(ports, findings, logger),
     logger,
   });
 }
 
 /** An event's bracket of matches (#698), for an event whose sport plays one. */
 export function createSportEventBracketService(
-  prisma: PrismaClient,
+  ports: Pick<EventPorts, 'bracketSeats' | 'contestEntryRoundMatchPredictions' | 'contests' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEvents'>,
   domainEvents: Pick<DomainEvents, 'collect'>,
   logger?: FastifyBaseLogger,
 ): SportEventBracketService {
   return new SportEventBracketService({
     now: systemClock,
-    sportEvents: new PrismaSportEventRepository(prisma),
-    rounds: new PrismaSportEventRoundRepository(prisma),
-    field: new PrismaSportEventParticipantRepository(prisma),
-    matches: new PrismaSportEventRoundMatchRepository(prisma),
-    seats: new PrismaBracketSeatRepository(prisma),
-    predictions: new PrismaContestEntryRoundMatchPredictionRepository(prisma),
-    contests: new PrismaContestRepository(prisma),
+    sportEvents: ports.sportEvents,
+    rounds: ports.sportEventRounds,
+    field: ports.sportEventParticipants,
+    matches: ports.sportEventRoundMatches,
+    seats: ports.bracketSeats,
+    predictions: ports.contestEntryRoundMatchPredictions,
+    contests: ports.contests,
     domainEvents,
     logger,
   });
@@ -222,7 +239,7 @@ export interface SportEventServices {
 }
 
 export function createMatchResultService(
-  prisma: PrismaClient,
+  ports: Pick<EventPorts, 'contests' | 'slotStatuses' | 'sportEventRoundMatches' | 'sportEvents'>,
   /** What follows each result and score (#1946), contests going live included (#2914). */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>,
   /** Where a result corrected after its slot completed is raised (18.B). */
@@ -231,10 +248,10 @@ export function createMatchResultService(
 ): MatchResultService {
   return new MatchResultService({
     now: systemClock,
-    sportEvents: new PrismaSportEventRepository(prisma),
-    matches: new PrismaSportEventRoundMatchRepository(prisma),
+    sportEvents: ports.sportEvents,
+    matches: ports.sportEventRoundMatches,
     domainEvents,
-    settledSlots: createSettledSlotCorrections(prisma, findings, logger),
+    settledSlots: createSettledSlotCorrections(ports, findings, logger),
     logger,
   });
 }
@@ -245,7 +262,7 @@ export function createMatchResultService(
  * their "Contest is live" email and settles the squares contests on its game (#1954).
  */
 export function createGameScoreWriterDeps(
-  prisma: PrismaClient,
+  ports: Pick<EventPorts, 'contests' | 'participantProviderMappings' | 'slotStatuses' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEvents'>,
   providerId: string,
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>,
   findings: Pick<ProviderSyncFindingService, 'raise' | 'waivedValuesOfSource'>,
@@ -254,52 +271,49 @@ export function createGameScoreWriterDeps(
   return {
     now: systemClock,
     providerId,
-    matches: new PrismaSportEventRoundMatchRepository(prisma),
-    games: new PrismaSportEventRoundMatchGameRepository(prisma),
-    eventParticipants: new PrismaSportEventParticipantRepository(prisma),
-    mappings: new PrismaParticipantProviderMappingRepository(prisma),
-    results: createMatchResultService(prisma, domainEvents, findings, logger),
+    matches: ports.sportEventRoundMatches,
+    games: ports.sportEventRoundMatchGames,
+    eventParticipants: ports.sportEventParticipants,
+    mappings: ports.participantProviderMappings,
+    results: createMatchResultService(ports, domainEvents, findings, logger),
     findings,
-    settledSlots: createSettledSlotCorrections(prisma, findings, logger),
+    settledSlots: createSettledSlotCorrections(ports, findings, logger),
     domainEvents,
     logger,
   };
 }
 
-/**
- * The fields this container read lately (#1163), one cache for every field service built here,
- * so every contest on an event shares its field. The events routes and ingestion forget an
- * event's field when they write to it.
- */
-export const eventFieldCache: EventFieldCache = new ReadCache(readEventFieldCacheTtlMs(process.env));
-
 /** The event's field as the contest and email readers read it, on the one field cache (#1163). */
-export function createEventFieldReader(prisma: PrismaClient): EventFieldReader {
+export function createEventFieldReader(ports: Pick<EventPorts, 'sportEventParticipants' | 'sportEvents'>, fieldCache: EventFieldCache): EventFieldReader {
   return new EventFieldReader({
     now: systemClock,
-    sportEvents: new PrismaSportEventRepository(prisma),
-    field: new PrismaSportEventParticipantRepository(prisma),
-    fieldCache: eventFieldCache,
+    sportEvents: ports.sportEvents,
+    field: ports.sportEventParticipants,
+    fieldCache,
   });
 }
 
 /** The event's field as the event admin screens read and write it, on the same field cache. */
 export function createSportEventParticipantService(
-  prisma: PrismaClient,
+  ports: Pick<EventPorts, 'participants' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents'>,
   domainEvents: Pick<DomainEvents, 'collect'>,
+  /** The feed's player field rows write, over the app's client until #3004's B4c moves it behind a port. */
+  playerFieldRows: SportEventParticipantServiceDeps['playerFieldRows'],
+  /** The app's one event field cache, built in index.ts (#1163). */
+  fieldCache: EventFieldCache,
   logger?: FastifyBaseLogger,
 ): SportEventParticipantService {
   return new SportEventParticipantService({
     now: systemClock,
-    sportEvents: new PrismaSportEventRepository(prisma),
-    field: new PrismaSportEventParticipantRepository(prisma),
-    participants: new PrismaParticipantRepository(prisma),
-    matches: new PrismaSportEventRoundMatchRepository(prisma),
-    tiers: new PrismaSportEventSlotTierRepository(prisma),
-    valuations: new PrismaSportEventSlotParticipantValuationRepository(prisma),
-    fieldCache: eventFieldCache,
+    sportEvents: ports.sportEvents,
+    field: ports.sportEventParticipants,
+    participants: ports.participants,
+    matches: ports.sportEventRoundMatches,
+    tiers: ports.sportEventSlotTiers,
+    valuations: ports.sportEventSlotParticipantValuations,
+    fieldCache,
     domainEvents,
-    playerFieldRows: (input) => writePlayerFieldRows(prisma, input, domainEvents),
+    playerFieldRows,
     logger,
   });
 }
@@ -309,8 +323,10 @@ export function createSportEventParticipantService(
  * app's own, so they run on the same instance as every other transition, with its follow-ups.
  */
 export function createSportEventServices(
-  prisma: PrismaClient,
+  ports: Pick<EventPorts, 'bracketSeats' | 'contestConfigTemplates' | 'contestEntryRoundMatchPredictions' | 'contests' | 'emailMessages' | 'fieldGames' | 'gamePlayerStats' | 'participantProviderMappings' | 'participants' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'playerRatings' | 'pollRanks' | 'providerRemap' | 'providerSyncFindings' | 'slotStatuses' | 'sportEventContests' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>,
   logger: FastifyBaseLogger | undefined,
+  /** The app's one tier service (#3004): contests, selections and the event admin read tiers through it. */
+  tiers: SportEventTierService,
   lifecycle: EventLifecycleService,
   /** What follows each results, field or game write (#1946): the app's one map, built in index.ts. */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>,
@@ -329,21 +345,24 @@ export function createSportEventServices(
    * 10h.2c.4): the app's reader over its running providers. Omitted, none runs here, so a load is
    * refused as the sync's read would be.
    */
-  providerSeeds: Pick<ProviderSeasonScheduleReader, 'listPlayoffSeeds'> = new ProviderSeasonScheduleReader(prisma),
+  providerSeeds: Pick<ProviderSeasonScheduleReader, 'listPlayoffSeeds'>,
+  /** The feed's player field rows write (see createSportEventParticipantService). */
+  playerFieldRows: SportEventParticipantServiceDeps['playerFieldRows'],
+  /** The app's one event field cache, built in index.ts (#1163). */
+  fieldCache: EventFieldCache,
 ): SportEventServices {
-  const sports = new PrismaSportRepository(prisma);
-  const sportLeagues = new PrismaSportLeagueRepository(prisma);
-  const events = new PrismaSportEventRepository(prisma);
+  const sports = ports.sports;
+  const sportLeagues = ports.sportLeagues;
+  const events = ports.sportEvents;
 
-  const rounds = new SportEventRoundService({ rounds: new PrismaSportEventRoundRepository(prisma), logger });
-  const tiers = createSportEventTierService(prisma, logger);
-  const bracket = createSportEventBracketService(prisma, domainEvents, logger);
+  const rounds = new SportEventRoundService({ rounds: ports.sportEventRounds, logger });
+  const bracket = createSportEventBracketService(ports, domainEvents, logger);
   const seats = new BracketSeatService({
     now: systemClock,
-    seats: new PrismaBracketSeatRepository(prisma),
-    field: new PrismaSportEventParticipantRepository(prisma),
-    matches: new PrismaSportEventRoundMatchRepository(prisma),
-    fieldWriter: createSportEventParticipantService(prisma, domainEvents, logger),
+    seats: ports.bracketSeats,
+    field: ports.sportEventParticipants,
+    matches: ports.sportEventRoundMatches,
+    fieldWriter: createSportEventParticipantService(ports, domainEvents, playerFieldRows, fieldCache, logger),
     findings,
     providerSeeds,
     domainEvents,
@@ -354,32 +373,32 @@ export function createSportEventServices(
     sportEvents: events,
     sportLeagues,
     sports,
-    templates: new PrismaContestConfigTemplateRepository(prisma),
-    seasons: new PrismaSportLeagueSeasonRepository(prisma),
+    templates: ports.contestConfigTemplates,
+    seasons: ports.sportLeagueSeasons,
     rounds,
     tiers,
     bracket,
     seats,
     lifecycle,
-    contests: new PrismaContestRepository(prisma),
-    rescheduleNotices: new RescheduleNoticeGap({ messages: new PrismaEmailMessageRepository(prisma), readConfig: readEmailConfig, now: systemClock }),
+    contests: ports.contests,
+    rescheduleNotices: new RescheduleNoticeGap({ messages: ports.emailMessages, readConfig: readEmailConfig, now: systemClock }),
     domainEvents,
     logger,
   });
-  const matchResults = createMatchResultService(prisma, domainEvents, findings, logger);
+  const matchResults = createMatchResultService(ports, domainEvents, findings, logger);
   return {
     rounds,
     tiers,
     bracket,
     sportEvents: sportEventService,
-    contests: new SportEventContestService({ sportEvents: sportEventService, reader: new PrismaSportEventContestReader(prisma) }),
-    field: createSportEventParticipantService(prisma, domainEvents, logger),
+    contests: new SportEventContestService({ sportEvents: sportEventService, reader: ports.sportEventContests }),
+    field: createSportEventParticipantService(ports, domainEvents, playerFieldRows, fieldCache, logger),
     providerGames: new ProviderGameSlateService({
       sportEvents: events,
-      matches: new PrismaSportEventRoundMatchRepository(prisma),
-      games: new PrismaSportEventRoundMatchGameRepository(prisma),
-      field: new PrismaSportEventParticipantRepository(prisma),
-      mappings: new PrismaParticipantProviderMappingRepository(prisma),
+      matches: ports.sportEventRoundMatches,
+      games: ports.sportEventRoundMatchGames,
+      field: ports.sportEventParticipants,
+      mappings: ports.participantProviderMappings,
       seats,
       bracket,
       rounds,
@@ -388,63 +407,63 @@ export function createSportEventServices(
       logger,
     }),
     seats,
-    strokePlayResults: createStrokePlayResultService(prisma, domainEvents, findings, logger),
-    raceResults: createRaceResultService(prisma, domainEvents, findings, logger),
+    strokePlayResults: createStrokePlayResultService(ports, domainEvents, findings, logger),
+    raceResults: createRaceResultService(ports, domainEvents, findings, logger),
     matchResults,
     periodEntries: new RootAdminPeriodEntry({
       sportEvents: events,
       results: matchResults,
-      games: new PrismaSportEventRoundMatchGameRepository(prisma),
+      games: ports.sportEventRoundMatchGames,
       findings,
       logger,
     }),
     kickoffEntries: new RootAdminKickoffEntry({
       sportEvents: events,
-      matches: new PrismaSportEventRoundMatchRepository(prisma),
+      matches: ports.sportEventRoundMatches,
       bracket,
-      games: new PrismaSportEventRoundMatchGameRepository(prisma),
+      games: ports.sportEventRoundMatchGames,
       findings,
       domainEvents,
       logger,
     }),
-    sportLeagues: buildSportLeagueService(prisma, logger, providers),
-    testBoxScores: createTestBoxScoreService(prisma, domainEvents, findings),
-    testSeriesGames: new TestSeriesGameService({ now: systemClock, matches: new PrismaSportEventRoundMatchRepository(prisma), games: new PrismaSportEventRoundMatchGameRepository(prisma), domainEvents }),
+    sportLeagues: buildSportLeagueService(ports, logger, providers),
+    testBoxScores: createTestBoxScoreService(ports, domainEvents, findings),
+    testSeriesGames: new TestSeriesGameService({ now: systemClock, matches: ports.sportEventRoundMatches, games: ports.sportEventRoundMatchGames, domainEvents }),
   };
 }
 
 /** A test event's box scores (#2031): the feed's one box score writer, over the same repository. */
 function createTestBoxScoreService(
-  prisma: PrismaClient,
+  ports: Pick<EventPorts, 'gamePlayerStats'>,
   domainEvents: Pick<DomainEvents, 'collect'>,
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfSource' | 'resolveOfEventValuesOfSource'>,
 ): TestBoxScoreService {
-  const stats = new PrismaGamePlayerStatRepository(prisma);
+  const stats = ports.gamePlayerStats;
   return new TestBoxScoreService({ stats, writer: new GamePlayerStatWriter({ stats, domainEvents, findings }) });
 }
 
 /** The sport league admin's service: its settings, its sync switch and its rankings. */
-export function buildSportLeagueService(
-  prisma: PrismaClient,
+function buildSportLeagueService(
+  ports: Pick<EventPorts, 'contestConfigTemplates' | 'participants' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'pollRanks' | 'providerRemap' | 'providerSyncFindings' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>,
   logger: FastifyBaseLogger | undefined,
   /** The provider leagues a sport league's event sync may name (domain-model-concepts §1 *The sync owns events*, #1997). */
   providers: SportDataProviderLookup,
 ): SportLeagueService {
   return new SportLeagueService({ now: systemClock,
-    sports: new PrismaSportRepository(prisma),
-    sportLeagues: new PrismaSportLeagueRepository(prisma),
-    sportEvents: new PrismaSportEventRepository(prisma),
-    participants: new PrismaParticipantRepository(prisma),
-    templates: new PrismaContestConfigTemplateRepository(prisma),
-    seasons: new PrismaSportLeagueSeasonRepository(prisma),
+    sports: ports.sports,
+    sportLeagues: ports.sportLeagues,
+    sportEvents: ports.sportEvents,
+    participants: ports.participants,
+    templates: ports.contestConfigTemplates,
+    seasons: ports.sportLeagueSeasons,
     providers,
-    platformTierProfiles: new PrismaPlatformTierProfileRepository(prisma),
-    platformPricingProfiles: new PrismaPlatformPricingProfileRepository(prisma),
-    platformScoringProfiles: new PrismaPlatformScoringProfileRepository(prisma),
-    platformRatingProfiles: new PrismaPlatformRatingProfileRepository(prisma),
-    findings: new PrismaProviderSyncFindingRepository(prisma),
-    remapRuns: new PrismaProviderRemapRepository(prisma),
-    polls: new PrismaPollRankReader(prisma),
+    platformTierProfiles: ports.platformTierProfiles,
+    platformPricingProfiles: ports.platformPricingProfiles,
+    platformScoringProfiles: ports.platformScoringProfiles,
+    platformRatingProfiles: ports.platformRatingProfiles,
+    findings: ports.providerSyncFindings,
+    remapRuns: ports.providerRemap,
+    polls: ports.pollRanks,
     logger,
   });
 }
@@ -455,7 +474,7 @@ export function buildSportLeagueService(
  * contest modules build them from this one.
  */
 export function createEventLifecycleService(
-  prisma: PrismaClient,
+  ports: Pick<EventPorts, 'backgroundJobs' | 'contestConfigurations' | 'contests' | 'slotStatuses' | 'sportEventRoundMatches' | 'sportEvents'>,
   options: {
     /** What follows a status change or a moved start (#1946): the app's one map, built in index.ts. */
     domainEvents: Pick<DomainEvents, 'collect' | 'collectEach' | 'collectAll'>;
@@ -473,15 +492,15 @@ export function createEventLifecycleService(
 ): EventLifecycleService {
   return new EventLifecycleService(
     {
-      contests: new PrismaContestRepository(prisma),
-      configurations: new PrismaContestConfigurationRepository(prisma),
-      matches: new PrismaSportEventRoundMatchRepository(prisma),
+      contests: ports.contests,
+      configurations: ports.contestConfigurations,
+      matches: ports.sportEventRoundMatches,
       findings: options.findings,
       goLiveJobs: options.goLiveJobs,
     },
-    new PrismaSportEventRepository(prisma),
+    ports.sportEvents,
     options.domainEvents,
-    { contestSettlement: options.contestSettlement, jobs: options.jobs, slots: new PrismaSlotStatusRepository(prisma) },
+    { contestSettlement: options.contestSettlement, jobs: options.jobs, activeJobs: ports.backgroundJobs, slots: ports.slotStatuses },
     options.now,
     options.logger,
   );

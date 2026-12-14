@@ -8,6 +8,8 @@ import type { League, LeaguePlan } from '@poolmaster/shared/domain';
 import { LeagueMembershipStatus as MembershipStatus, LeaguePlanChangeReason, planOnGiftExtended } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
+import { lockContestRows } from './contest-row-lock';
+import { deleteContestConfigurations } from './contest-configuration-delete';
 
 /** A league created at the same moment as another with its code names the code it lost (#2869). */
 const LEAGUE_UNIQUE_KEYS: readonly UniqueIndexKey[] = [{ columns: ['league_code'], key: UniqueKey.LEAGUE_CODE }];
@@ -29,6 +31,22 @@ export class PrismaLeagueRepository implements LeagueRepository {
     if (ids.length === 0) return [];
     const rows = await this.prisma.league.findMany({ where: { id: { in: [...new Set(ids)] } } });
     return rows.map(mapToLeague);
+  }
+
+  async deleteLeagueCascade(id: string): Promise<void> {
+    // The contests' row locks come first, the order a random draw takes them in (#646).
+    const contests = await this.prisma.contest.findMany({ where: { leagueId: id }, select: { id: true } });
+    await lockContestRows(this.prisma, contests.map((contest) => contest.id));
+    await this.prisma.contestEntryPick.deleteMany({ where: { entry: { contest: { leagueId: id } } } });
+    await this.prisma.contestEntry.deleteMany({ where: { contest: { leagueId: id } } });
+    await deleteContestConfigurations(this.prisma, { contest: { leagueId: id } });
+    await this.prisma.contest.deleteMany({ where: { leagueId: id } });
+    await this.prisma.leagueInvitation.deleteMany({ where: { leagueId: id } });
+    await this.prisma.squadOwnerInvitation.deleteMany({ where: { leagueId: id } });
+    await this.prisma.squadMembership.deleteMany({ where: { leagueId: id } });
+    await this.prisma.leagueMembership.deleteMany({ where: { leagueId: id } });
+    await this.prisma.squad.deleteMany({ where: { leagueId: id } });
+    await this.prisma.league.delete({ where: { id }, select: { id: true } });
   }
 
   async findByCode(code: string): Promise<League | null> {
@@ -54,7 +72,8 @@ export class PrismaLeagueRepository implements LeagueRepository {
     // and that row must not keep the league in their list.
     const rows = await this.prisma.league.findMany({
       where: { memberships: { some: { userId, status: MembershipStatus.ACTIVE } } },
-      orderBy: { createdAt: 'desc' },
+      // Newest first, as LeagueListResponse.leagues says; two made at the same moment in id order.
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
     });
     return rows.map(mapToLeague);
   }
@@ -197,7 +216,7 @@ export class PrismaLeagueRepository implements LeagueRepository {
     return this.written(id, { isActive: true });
   }
 
-  private async written(id: string, data: Prisma.LeagueUpdateInput): Promise<League> {
+  private async written(id: string, data: Prisma.LeagueUncheckedUpdateManyInput): Promise<League> {
     return mapToLeague(await forgettingReads(ReadMemoKey.league, () => this.prisma.league.update({ where: { id }, data })));
   }
 

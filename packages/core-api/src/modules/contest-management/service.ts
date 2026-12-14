@@ -82,6 +82,7 @@ import type {
   SportLeagueSeasonSlot,
   SquaresGameChoice,
   ContestTiebreaker,
+  ContestRulesInput,
 } from '@poolmaster/shared/domain';
 import {
   contestRulesLimits,
@@ -547,9 +548,8 @@ export class ContestManagementService {
       seasonSlotIds,
       championshipYear,
       name: input.name,
-      // A new contest is the commissioner's draft (#117): only they see it, nobody can enter,
-      // and its settings stay editable until they open it to the league.
-      status: ContestStatus.DRAFT,
+      // A new contest is the commissioner's draft (#117), the status every contest is created in:
+      // only they see it, nobody can enter, and its settings stay editable until they open it.
       contestType,
       squaresGameId: input.sportEventRoundMatchGameId,
       platformScoringProfileId,
@@ -1111,7 +1111,7 @@ export class ContestManagementService {
   }
 
   /** Refuses rules no event can make valid (#2626), as a template edit refuses them. */
-  private assertNoRulesProblem(rules: ContestRules, maxEntriesPerSquad: number | null): void {
+  private assertNoRulesProblem(rules: ContestRulesInput, maxEntriesPerSquad: number | null): void {
     const problem = contestRulesProblem(rules, maxEntriesPerSquad);
     if (problem === null) return;
     this.logger.warn({ contestType: rules.contestType, problem: problem.kind }, 'contest management refused rules no event can make valid');
@@ -1210,7 +1210,7 @@ export class ContestManagementService {
 
   private async resolveContestRules(
     sportEvents: readonly ContestCreateSportEventState[],
-    rules: ContestRules,
+    rules: ContestRulesInput,
     /**
      * The template the contest is made from: whether its setup offers a spread is its scoring's
      * pick basis (#2016, #2018). Read only for a pool against the spread, so the other contests
@@ -1258,7 +1258,7 @@ export class ContestManagementService {
         );
       }
       return {
-        rules: { contestType: rules.contestType, mode: rules.mode, rankedTopN: rules.rankedTopN ?? null },
+        rules: storedContestRules(rules),
         scoring,
       };
     }
@@ -1690,7 +1690,7 @@ function assertCountedScoresFitRoster(
  * A contest's rules are its own contest type's shape: tiered rules on a budget contest would
  * be read as nonsense by every engine downstream.
  */
-function assertRulesMatchContestType(rules: ContestRules, contestType: ContestType): void {
+function assertRulesMatchContestType(rules: Pick<ContestRules, 'contestType'>, contestType: ContestType): void {
   if (rules.contestType !== contestType) {
     throw new ContestManagementError(
       `This contest is ${contestType}, so its rules must be ${contestType} rules, not ${rules.contestType}.`,

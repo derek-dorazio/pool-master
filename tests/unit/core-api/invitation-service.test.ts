@@ -1,3 +1,5 @@
+import { takenKeyError } from '../../support/unique-key-taken';
+import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { expect } from '@jest/globals';
 import {
   InvitationService,
@@ -20,7 +22,7 @@ import {
   SquadMembershipStatus,
   TeamIconKey,
 } from '@poolmaster/shared/domain';
-import { buildInvitation, buildLeague, buildMembership, buildUser } from '../../factories';
+import { buildInvitation, buildLeague, buildMembership, buildSquad, buildUser } from '../../factories';
 import {
   fakeLeagueInvitationRepo,
   fakeLeagueMembershipRepo,
@@ -86,12 +88,14 @@ function createMockInvitationRepo(
     findById: mockFn<LeagueInvitationRepository['findById']>(async (id) => (findByCode ? findByCode(id) : null)),
     create: mockFn<LeagueInvitationRepository['create']>(async (input) => ({
       ...input,
+      status: InvitationStatus.PENDING,
       id: 'new-invite-id',
       createdAt: new Date(),
       updatedAt: new Date(),
     })),
     createMany: mockFn<LeagueInvitationRepository['createMany']>(async (inputs) => inputs.map((input) => ({
       ...input,
+      status: InvitationStatus.PENDING,
       createdAt: new Date(),
       updatedAt: new Date(),
     }))),
@@ -105,6 +109,7 @@ function createMockMembershipRepo(
   return fakeLeagueMembershipRepo({
     create: mockFn<LeagueMembershipRepository['create']>(async (input) => ({
       ...input,
+      status: LeagueMembershipStatus.ACTIVE,
       id: 'new-membership-id',
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -140,6 +145,7 @@ function createMockSquadMembershipRepo(
     findByLeagueAndUserWithSquadName: JOINERS_TEAM.findByLeagueAndUserWithSquadName,
     create: mockFn<SquadMembershipRepository['create']>(async (input) => ({
       ...input,
+      status: SquadMembershipStatus.ACTIVE,
       id: 'new-squad-membership-id',
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -467,11 +473,41 @@ describe('InvitationService', () => {
 
       const listed = await service.listOutstandingInvitations('league-1');
 
-      expect(listed.map(({ invitation }) => invitation.id)).toEqual([
+      expect(listed.invitations.map(({ invitation }) => invitation.id)).toEqual([
         pendingEmail.id,
         pendingLink.id,
         expiredEmail.id,
       ]);
+    });
+  });
+
+  describe('listOutstandingInvitations: the join link to share (#3140)', () => {
+    const asOf = new Date('2026-02-01T00:00:00.000Z');
+    function listing(invitations: ReturnType<typeof buildInvitation>[]) {
+      return new InvitationService(invitationDeps({ now: () => asOf,
+        invitations: createMockInvitationRepo({ findOutstandingByLeague: jest.fn().mockResolvedValue(invitations) }),
+        memberships: createMockMembershipRepo(),
+        leagues: createMockLeagueRepo(),
+        users: fakeUserRepo(),
+        contests: NO_CONTESTS,
+        memberJoined: NOBODY_TOLD,
+      })).listOutstandingInvitations('league-1');
+    }
+
+    it('names the newest join link still usable, passing over an expired newer one and an email invite, as of the read', async () => {
+      const expiredLink = buildInvitation({ id: 'link-expired', inviteType: InviteType.LINK, email: undefined, expiresAt: new Date('2026-01-20T00:00:00.000Z') });
+      const email = buildInvitation({ id: 'email-1' });
+      const working = buildInvitation({ id: 'link-working', inviteType: InviteType.LINK, email: undefined, expiresAt: undefined });
+      const older = buildInvitation({ id: 'link-older', inviteType: InviteType.LINK, email: undefined, expiresAt: undefined });
+
+      const listed = await listing([expiredLink, email, working, older]);
+
+      expect(listed.joinLinkId).toBe('link-working');
+      expect(listed.asOf).toEqual(asOf);
+    });
+
+    it('names no join link when the league has no usable one', async () => {
+      expect((await listing([buildInvitation({ id: 'email-1' })])).joinLinkId).toBeNull();
     });
   });
 
@@ -726,6 +762,97 @@ describe('InvitationService', () => {
       expect(squadMembershipRepo.create).toHaveBeenCalledTimes(1);
       expect(membershipRepo.create).toHaveBeenNthCalledWith(1, expect.objectContaining({ role: LeagueRole.MEMBER, userId: 'new-user' }));
       expect(invitationRepo.recordUse).toHaveBeenCalled();
+    });
+
+    describe('with the team the joiner chose', () => {
+      function joining(squadRepo: SquadRepository) {
+        const membershipRepo = createMockMembershipRepo();
+        const service = new InvitationService(invitationDeps({ now: () => new Date(),
+          invitations: createMockInvitationRepo({
+            findByCode: jest.fn().mockResolvedValue(buildInvitation({ leagueId: 'league-1', inviteCode: 'valid-code', expiresAt: new Date('2099-01-01') })),
+          }),
+          memberships: membershipRepo,
+          leagues: createMockLeagueRepo(),
+          squads: squadRepo,
+          squadMemberships: createMockSquadMembershipRepo(),
+          users: createProvisioningUsers(),
+          contests: NO_CONTESTS,
+          memberJoined: NOBODY_TOLD,
+        }));
+        return { service, membershipRepo };
+      }
+
+      it('makes the new team with the chosen name and icon, trimming the name, with no edit after', async () => {
+        const squadRepo = createMockSquadRepo();
+        const { service } = joining(squadRepo);
+
+        await service.acceptInvitation('valid-code', 'new-user', { name: '  Beer Bellies ', iconKey: TeamIconKey.TURBO_TURTLE_MIDNIGHT });
+
+        expect(squadRepo.create).toHaveBeenCalledWith(expect.objectContaining({ name: 'Beer Bellies', iconKey: TeamIconKey.TURBO_TURTLE_MIDNIGHT }));
+        expect(squadRepo.editDetails).not.toHaveBeenCalled();
+      });
+
+      function returning(squadRepoOverrides: Partial<SquadRepository> = {}) {
+        const formerTeam = buildSquad({ id: 'former-squad', name: 'Old Name', iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD, isActive: false });
+        const squadRepo = createMockSquadRepo({ findById: jest.fn().mockResolvedValue(formerTeam), ...squadRepoOverrides });
+        const service = new InvitationService(invitationDeps({ now: () => new Date(),
+          invitations: createMockInvitationRepo({
+            findByCode: jest.fn().mockResolvedValue(buildInvitation({ leagueId: 'league-1', inviteCode: 'valid-code', expiresAt: new Date('2099-01-01') })),
+          }),
+          memberships: createMockMembershipRepo(),
+          leagues: createMockLeagueRepo(),
+          squads: squadRepo,
+          squadMemberships: createMockSquadMembershipRepo({
+            findByLeagueAndUser: jest.fn().mockResolvedValue({ id: 'former-seat', squadId: 'former-squad', status: SquadMembershipStatus.INACTIVE }),
+          }),
+          users: createProvisioningUsers(),
+          contests: NO_CONTESTS,
+          memberJoined: NOBODY_TOLD,
+        }));
+        return { service, squadRepo };
+      }
+
+      it('renames and re-icons the team a returning member had, which is reactivated rather than made', async () => {
+        const { service, squadRepo } = returning();
+
+        await service.acceptInvitation('valid-code', 'new-user', { name: 'Beer Bellies', iconKey: TeamIconKey.TURBO_TURTLE_MIDNIGHT });
+
+        expect(squadRepo.create).not.toHaveBeenCalled();
+        expect(squadRepo.editDetails).toHaveBeenCalledWith('former-squad', { name: 'Beer Bellies', iconKey: TeamIconKey.TURBO_TURTLE_MIDNIGHT });
+      });
+
+      it('refuses a returning member\'s join with SQUAD_NAME_TAKEN when the league\'s name key refuses the name they chose for their old team', async () => {
+        const { service, squadRepo } = returning({ editDetails: jest.fn().mockRejectedValue(await takenKeyError(UniqueKey.SQUAD_NAME)) });
+
+        await expect(service.acceptInvitation('valid-code', 'new-user', { name: 'Taken' })).rejects.toMatchObject({ code: 'SQUAD_NAME_TAKEN' });
+        expect(squadRepo.editDetails).toHaveBeenCalledWith('former-squad', { name: 'Taken' });
+      });
+
+      it('writes nothing more to the team when neither a name nor a different icon is sent', async () => {
+        const squadRepo = createMockSquadRepo();
+        const { service } = joining(squadRepo);
+
+        await service.acceptInvitation('valid-code', 'new-user', { iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD });
+
+        expect(squadRepo.editDetails).not.toHaveBeenCalled();
+      });
+
+      it('refuses the join with SQUAD_NAME_TAKEN, inside its transaction, when the league\'s name key refuses the chosen name', async () => {
+        const squadRepo = createMockSquadRepo({ create: jest.fn().mockRejectedValue(await takenKeyError(UniqueKey.SQUAD_NAME)) });
+        const { service } = joining(squadRepo);
+
+        await expect(service.acceptInvitation('valid-code', 'new-user', { name: 'Taken' })).rejects.toMatchObject({ code: 'SQUAD_NAME_TAKEN' });
+        expect(squadRepo.editDetails).not.toHaveBeenCalled();
+      });
+
+      it('refuses a name of only spaces with SQUAD_NAME_REQUIRED before writing anything', async () => {
+        const squadRepo = createMockSquadRepo();
+        const { service, membershipRepo } = joining(squadRepo);
+
+        await expect(service.acceptInvitation('valid-code', 'new-user', { name: '   ' })).rejects.toMatchObject({ code: 'SQUAD_NAME_REQUIRED' });
+        expect(membershipRepo.create).not.toHaveBeenCalled();
+        expect(squadRepo.create).not.toHaveBeenCalled();
+      });
     });
 
     it.each([

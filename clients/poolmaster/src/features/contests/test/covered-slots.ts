@@ -52,7 +52,6 @@ export function coverageOfEvents(
     // Each event's one slot is its own entry slot: a fixture's entries pick each event on it.
     entrySlotId: entrySlotIdOf(sportEvent.sportEventId),
     competitionCode: 'REGULAR',
-    competitionName: null,
     // The API reveals a slot's picks from its close (#2633); a fixture's slot closes when its event starts.
     isRevealed: sportEvent.status !== SportEventStatus.SCHEDULED || new Date(sportEvent.startDate) <= now,
   }));

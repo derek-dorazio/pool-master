@@ -1,12 +1,14 @@
 /**
  * ContestEntryPickService — the single insert path for roster picks: the selection room goes
- * through `changeEntryPick`, and a draw through `recordDraw`, instead of touching
- * `prisma.contestEntryPick.create` directly. Each takes the locks its write needs. The pick
- * table's unique index keeps a participant to one pick per entry (#2042).
+ * through `changeEntryPick`, and a draw through `recordDraw`. Each takes the locks its write needs,
+ * through `ContestEntryPickWriter`, the port only this service is handed (#3004). Its calls run in
+ * the request's or job's unit of work, so they commit or roll back together. The pick table's
+ * unique index keeps a participant to one pick per entry (#2042).
  */
 
-import { Prisma, type PrismaClient } from '@prisma/client';
-import { ContestEntryStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
+import type { ContestEntryPickWriter, EntryEventUnderLock } from '@poolmaster/shared/db';
+import type { BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   ContestDrawRecordInput,
@@ -14,11 +16,8 @@ import type {
   EntryEventSettleInput,
   EntryPickChangeInput,
   LockedEntryEvent,
-  LockedEntryPick,
 } from './types';
-import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder, insertBackgroundJobs, lockContestEntryRow, lockContestRow } from '../../adapters';
 import { forgettingReads, ReadMemoKey } from '../../core/request-read-memo';
-import { mayFailOnConstraint } from '../../core/unit-of-work';
 
 export class ContestEntryPickEntryMissingError extends Error {
   constructor(entryId: string) {
@@ -53,68 +52,57 @@ export class ContestDrawEntriesChangedError extends Error {
 /** The one insert path for roster picks and draws; never create a pick row directly. */
 export class ContestEntryPickService {
   constructor(
-    private readonly prisma: PrismaClient,
+    private readonly writer: ContestEntryPickWriter,
     private readonly logger?: FastifyBaseLogger,
   ) {}
 
   /**
    * Changes one entry's roster picks in one event (#1259): removes a pick, adds one, or both for
-   * a swap, then settles the entry's status there, in one transaction. The entry's row lock is
-   * taken first and its picks and status read under it, so `decide` and `settle` see every
+   * a swap, then settles the entry's status there, in the caller's unit of work. The entry's row
+   * lock is taken first and its picks and status read under it, so `decide` and `settle` see every
    * change that committed before this one, a submit included (#1300), and none can slip in
    * between the decision and the write. The added pick is ordered by when it was made; the pick
    * table's unique index keeps a participant to one pick per entry.
    */
   async changeEntryPick(input: EntryPickChangeInput): Promise<EntryChangeResult> {
     const { entryId, sportEventId, contestSeasonSlotId, at, decide, settle, jobs = [] } = input;
-    const result = await this.prisma.$transaction(async (tx) => {
-      const locked = await readLockedEntry(tx, entryId, { sportEventId, contestSeasonSlotId });
-      const write = decide(locked.picks);
-      // The lineup the write leaves, built from the locked read rather than read again.
-      let picks = locked.picks;
-      if (write?.removePickId) {
-        await tx.contestEntryPick.delete({ where: { id: write.removePickId } });
-        picks = picks.filter((pick) => pick.id !== write.removePickId);
-      }
-      if (write?.add) {
-        // A member's pick has no sequence (#2630): only a draw's deal has an order to keep, and a
-        // member's picks are ordered by when they were made.
-        const created = await tx.contestEntryPick.create({
-          data: {
-            entryId,
-            sportEventParticipantId: write.add.sportEventParticipantId,
-            lineupSlot: write.add.lineupSlot,
-            isAutoPicked: false,
-          },
-          select: { id: true },
-        });
-        picks = [...picks, {
-          id: created.id,
-          sportEventParticipantId: write.add.sportEventParticipantId,
-          participantId: write.add.participantId,
-          lineupSlot: write.add.lineupSlot,
-        }];
-      }
-      const picksChanged = write !== null;
-      const settled = await settleStatus(tx, locked, settle({ picks, status: locked.status, picksChanged }), at, jobs);
-      return { ...settled, picksChanged, contestId: locked.contestId, write };
-    });
+    const locked = await this.readLockedEntry(entryId, { sportEventId, contestSeasonSlotId });
+    const write = decide(locked.picks);
+    // The lineup the write leaves, built from the locked read rather than read again.
+    let picks = locked.picks;
+    if (write?.removePickId) {
+      await this.writer.removePick(write.removePickId);
+      picks = picks.filter((pick) => pick.id !== write.removePickId);
+    }
+    if (write?.add) {
+      // A member's pick has no sequence (#2630): only a draw's deal has an order to keep, and a
+      // member's picks are ordered by when they were made.
+      const id = await this.writer.addMemberPick({ entryId, sportEventParticipantId: write.add.sportEventParticipantId, lineupSlot: write.add.lineupSlot });
+      picks = [...picks, {
+        id,
+        sportEventParticipantId: write.add.sportEventParticipantId,
+        participantId: write.add.participantId,
+        lineupSlot: write.add.lineupSlot,
+      }];
+    }
+    const picksChanged = write !== null;
+    const settled = await this.settleStatus(locked, settle({ picks, status: locked.status, picksChanged }), at, jobs);
 
-    if (result.picksChanged) {
+    if (picksChanged) {
       this.logger?.info(
         {
           action: 'contestEntryPick.change.success',
           data: {
             entryId,
-            contestId: result.contestId,
-            removedPickId: result.write?.removePickId ?? null,
-            addedSportEventParticipantId: result.write?.add?.sportEventParticipantId ?? null,
+            contestId: locked.contestId,
+            removedPickId: write.removePickId ?? null,
+            addedSportEventParticipantId: write.add?.sportEventParticipantId ?? null,
           },
         },
         'Changed a contest entry pick',
       );
     }
-    return { picksChanged: result.picksChanged, status: result.status, submittedAt: result.submittedAt, statusChanged: result.statusChanged };
+    return { picksChanged, ...settled };
   }
 
   /**
@@ -124,23 +112,21 @@ export class ContestEntryPickService {
    */
   async settleEntryEvent(input: EntryEventSettleInput): Promise<EntryChangeResult> {
     const { entryId, sportEventId, contestSeasonSlotId, at, settle, jobs = [] } = input;
-    return this.prisma.$transaction(async (tx) => {
-      const locked = await readLockedEntry(tx, entryId, { sportEventId, contestSeasonSlotId });
-      const settled = await settleStatus(tx, locked, settle({ picks: locked.picks, status: locked.status }), at, jobs);
-      return { ...settled, picksChanged: false };
-    });
+    const locked = await this.readLockedEntry(entryId, { sportEventId, contestSeasonSlotId });
+    const settled = await this.settleStatus(locked, settle({ picks: locked.picks, status: locked.status }), at, jobs);
+    return { ...settled, picksChanged: false };
   }
 
   /**
-   * Records a random draw (#601) in one transaction: the draw row, every dealt pick, and every
-   * entry submitted. All or nothing, so a contest is never half dealt. The draw row is marked as
-   * owing its entries their receipts, which the next receipts sweep sends (#1171).
+   * Records a random draw (#601) in the caller's unit of work: the draw row, every dealt pick, and
+   * every entry submitted. All or nothing, so a contest is never half dealt. The draw row is marked
+   * as owing its entries their receipts, which the next receipts sweep sends (#1171).
    *
    * The draw row's unique contest key is the guard against two draws racing: the second
-   * insert fails, and nothing of it is written. The entries are re-read inside the
-   * transaction, so an entry added or removed after the deal was worked out stops the write
-   * instead of leaving an entry with no picks. Each pick's `lineupSlot` is its
-   * round of the deal, and its `pickSequence` its place in the deal across the contest.
+   * insert loses, and nothing of it is written. The entries are re-read under the contest's lock,
+   * so an entry added or removed after the deal was worked out stops the write instead of leaving
+   * an entry with no picks. Each pick's `lineupSlot` is its round of the deal, and its
+   * `pickSequence` its place in the deal across the contest.
    *
    * Answers with the draw's time, the contest's `drawnAt` and every entry's submit time, so the
    * caller can show the dealt room without reading the contest and its entries again (#1196).
@@ -151,66 +137,40 @@ export class ContestEntryPickService {
   async recordDraw(input: ContestDrawRecordInput): Promise<{ drawnAt: Date }> {
     const { contestId } = input;
     // The contest's read carries its draw time, so the request's remembered contests are forgotten.
-    const drawnAt = await forgettingReads(ReadMemoKey.contest, () => this.prisma.$transaction(async (tx) => {
+    const drawnAt = await forgettingReads(ReadMemoKey.contest, async () => {
       // Entry writes take the same lock, so the entry set read below cannot change before commit (#644).
-      await lockContestRow(tx, contestId);
-      const contest = await tx.contest.findUnique({ where: { id: contestId }, select: { id: true } });
-      if (!contest) throw new ContestEntryPickContestMissingError(contestId);
-
-      const currentEntries = await tx.contestEntry.findMany({ where: { contestId }, select: { id: true } });
+      await this.writer.lockContest(contestId);
+      const currentEntryIds = await this.writer.findDrawEntryIds(contestId);
+      if (currentEntryIds === null) throw new ContestEntryPickContestMissingError(contestId);
       const dealtEntryIds = new Set(input.entries.map((entry) => entry.entryId));
-      if (currentEntries.length !== dealtEntryIds.size || currentEntries.some((entry) => !dealtEntryIds.has(entry.id))) {
+      if (currentEntryIds.length !== dealtEntryIds.size || currentEntryIds.some((id) => !dealtEntryIds.has(id))) {
         throw new ContestDrawEntriesChangedError(contestId);
       }
 
-      // The dealt event's first covered slot, in play order, is the one the receipts are owed on (#2014).
-      const dealtSlot = inPlayOrder(await tx.contestSeasonSlot.findMany({
-        where: { contestId, seasonSlot: { eventSlot: { sportEventId: input.sportEventId } } },
-        orderBy: COVERED_SLOT_ORDER,
-        select: { id: true, seasonSlot: { select: COVERED_SLOT_PLAY_ORDER_SELECT } },
-      })).at(0);
-      let draw: { drawnAt: Date };
-      try {
-        draw = await mayFailOnConstraint(() => tx.contestDraw.create({
-          data: {
-            contestId,
-            seed: input.seed,
-            fieldOrder: [...input.fieldOrder],
-            entryOrder: [...input.entryOrder],
-            drawnByUserId: input.drawnByUserId,
-            // The dealt entries' receipts go out on the next receipts sweep (#1171).
-            receiptsPendingContestSeasonSlotId: dealtSlot?.id ?? null,
-          },
-          select: { drawnAt: true },
-        }));
-      } catch (error) {
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-          throw new ContestDrawAlreadyRunError(contestId);
-        }
-        throw error;
-      }
-
       const entryCount = input.entries.length;
-      await tx.contestEntryPick.createMany({
-        data: input.entries.flatMap((entry, entryIndex) =>
+      const draw = await this.writer.recordDraw({
+        contestId,
+        seed: input.seed,
+        fieldOrder: input.fieldOrder,
+        entryOrder: input.entryOrder,
+        drawnByUserId: input.drawnByUserId,
+        // The dealt event's first covered slot, in play order, is the one the receipts are owed on (#2014).
+        receiptsPendingContestSeasonSlotId: await this.writer.findDealtSlot(contestId, input.sportEventId),
+        picks: input.entries.flatMap((entry, entryIndex) =>
           entry.sportEventParticipantIds.map((sportEventParticipantId, round) => ({
             entryId: entry.entryId,
             sportEventParticipantId,
             lineupSlot: round + 1,
             pickSequence: round * entryCount + entryIndex + 1,
-            isAutoPicked: true,
           }))),
       });
+      if (draw === 'alreadyDrawn') throw new ContestDrawAlreadyRunError(contestId);
 
-      // A random draw keeps one row per entry (#2016), so that row is the one submitted.
-      await tx.contestEntrySlot.updateMany({
-        where: { contestEntryId: { in: [...dealtEntryIds] } },
-        data: { status: ContestEntryStatus.SUBMITTED, submittedAt: draw.drawnAt },
-      });
-      // Every entry is submitted, so the follow-ups of those moves commit with the draw (#1969).
-      await insertBackgroundJobs(tx, input.jobs ?? []);
+      // A random draw keeps one row per entry (#2016), so that row is the one submitted. Every
+      // entry is submitted, so the follow-ups of those moves are written with the draw (#1969).
+      await this.writer.moveDealtEntries([...dealtEntryIds], contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED), draw.drawnAt, input.jobs ?? []);
       return draw.drawnAt;
-    }));
+    });
 
     this.logger?.info(
       {
@@ -221,81 +181,59 @@ export class ContestEntryPickService {
     );
     return { drawnAt };
   }
+
+  /** Locks the entry's row, then reads its contest, its status on its row for the slot and its picks in the event. */
+  private async readLockedEntry(
+    entryId: string,
+    at: { sportEventId: string; contestSeasonSlotId: string },
+  ): Promise<LockedEntry> {
+    await this.writer.lockEntry(entryId);
+    const entry = await this.writer.findEntryEvent(entryId, at);
+    if (!entry) throw new ContestEntryPickEntryMissingError(entryId);
+    return lockedEntryOf(entryId, at.contestSeasonSlotId, entry);
+  }
+
+  /**
+   * Writes the status `settle` chose, when it differs, with the move's follow-up `jobs` (#1969); a
+   * SUBMITTED event is stamped `at`. The write is the status's one writer's (#3160), a declared
+   * move guarded by the status it starts from.
+   */
+  private async settleStatus(
+    locked: LockedEntry,
+    next: ContestEntryStatus | null,
+    at: Date,
+    jobs: readonly BackgroundJobRequest[],
+  ): Promise<Pick<EntryChangeResult, 'status' | 'submittedAt' | 'statusChanged'>> {
+    if (next === null || next === locked.status) {
+      return { status: locked.status, submittedAt: locked.submittedAt, statusChanged: false };
+    }
+    const moved = await this.writer.moveEntryStatus(
+      { contestEntryId: locked.entryId, contestId: locked.contestId, contestSeasonSlotId: locked.contestSeasonSlotId },
+      contestEntryStatusMoveTo(next),
+      at,
+      jobs,
+    );
+    // The entry is locked and `next` differs from the status read behind that lock, so the move wins.
+    if (moved === null) throw new Error(`Entry ${locked.entryId} is not in a status its move to ${next} starts from.`);
+    return { status: moved.status, submittedAt: moved.submittedAt, statusChanged: true };
+  }
 }
 
 interface LockedEntry extends LockedEntryEvent {
   entryId: string;
-  sportEventId: string;
   contestSeasonSlotId: string;
   contestId: string;
   submittedAt: Date | null;
 }
 
-/** Locks the entry's row, then reads its contest, its status on its row for the slot and its picks in the event. */
-async function readLockedEntry(
-  tx: Prisma.TransactionClient,
-  entryId: string,
-  { sportEventId, contestSeasonSlotId }: { sportEventId: string; contestSeasonSlotId: string },
-): Promise<LockedEntry> {
-  await lockContestEntryRow(tx, entryId);
-  const entry = await tx.contestEntry.findUnique({
-    where: { id: entryId },
-    select: {
-      contestId: true,
-      slots: { where: { contestSeasonSlotId }, select: { status: true, submittedAt: true } },
-    },
-  });
-  if (!entry) throw new ContestEntryPickEntryMissingError(entryId);
-  // At most one row: (entry, slot) is unique.
-  const slot = entry.slots.at(0);
+/** An entry with no row for the slot stands in the initial status, a draft. */
+function lockedEntryOf(entryId: string, contestSeasonSlotId: string, entry: EntryEventUnderLock): LockedEntry {
   return {
     entryId,
-    sportEventId,
     contestSeasonSlotId,
     contestId: entry.contestId,
-    status: slot?.status ?? ContestEntryStatus.DRAFT,
-    submittedAt: slot?.submittedAt ?? null,
-    picks: await readEventPicks(tx, entryId, sportEventId),
+    status: entry.slot?.status ?? ContestEntryStatus.DRAFT,
+    submittedAt: entry.slot?.submittedAt ?? null,
+    picks: entry.picks,
   };
-}
-
-async function readEventPicks(tx: Prisma.TransactionClient, entryId: string, sportEventId: string): Promise<LockedEntryPick[]> {
-  const rows = await tx.contestEntryPick.findMany({
-    where: { entryId, sportEventParticipant: { sportEventId } },
-    select: { id: true, sportEventParticipantId: true, lineupSlot: true, sportEventParticipant: { select: { participantId: true } } },
-    orderBy: [{ pickedAt: 'asc' }, { id: 'asc' }],
-  });
-  return rows.map((row) => ({
-    id: row.id,
-    sportEventParticipantId: row.sportEventParticipantId,
-    participantId: row.sportEventParticipant.participantId,
-    lineupSlot: row.lineupSlot,
-  }));
-}
-
-/**
- * Writes the status `settle` chose, when it differs, with the move's follow-up `jobs` (#1969); a
- * SUBMITTED event is stamped `at`.
- *
- * Unguarded: the entry is locked (`locked`), and the status written is the one `settle` chose from
- * the status read behind that lock.
- */
-async function settleStatus(
-  tx: Prisma.TransactionClient,
-  locked: LockedEntry,
-  next: ContestEntryStatus | null,
-  at: Date,
-  jobs: readonly BackgroundJobRequest[],
-): Promise<Pick<EntryChangeResult, 'status' | 'submittedAt' | 'statusChanged'>> {
-  if (next === null || next === locked.status) {
-    return { status: locked.status, submittedAt: locked.submittedAt, statusChanged: false };
-  }
-  const submittedAt = next === ContestEntryStatus.SUBMITTED ? at : null;
-  await tx.contestEntrySlot.upsert({
-    where: { contestEntryId_contestSeasonSlotId: { contestEntryId: locked.entryId, contestSeasonSlotId: locked.contestSeasonSlotId } },
-    create: { contestEntryId: locked.entryId, contestId: locked.contestId, contestSeasonSlotId: locked.contestSeasonSlotId, status: next, submittedAt },
-    update: { status: next, submittedAt },
-  });
-  await insertBackgroundJobs(tx, jobs);
-  return { status: next, submittedAt, statusChanged: true };
 }

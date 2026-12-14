@@ -1,4 +1,8 @@
 export { PrismaUserRepository } from './prisma-user-repository';
+export { PrismaUserCredentialsRepository } from './prisma-user-credentials-repository';
+export { PrismaRefreshTokenRepository } from './prisma-refresh-token-repository';
+export { PrismaPasswordResetTokenRepository } from './prisma-password-reset-token-repository';
+export { PrismaEmailChangeUndoTokenRepository } from './prisma-email-change-undo-token-repository';
 export { PrismaLeagueRepository } from './prisma-league-repository';
 export { PrismaLeagueSetupGuideRepository } from './prisma-league-setup-guide-repository';
 export { PrismaLeagueFavoriteSportLeagueRepository } from './prisma-league-favorite-sport-league-repository';
@@ -46,6 +50,8 @@ export {
 export { PrismaSportEventRoundMatchGameRepository, PrismaSportEventRoundMatchRepository } from './prisma-match-repositories';
 export { PrismaFieldGameRepository } from './prisma-field-game-repositories';
 export { lockContestEntryRow, lockContestRow, lockContestRows } from './contest-row-lock';
+export { PrismaContestEntryPickWriter } from './prisma-contest-entry-pick-writer';
+export { moveEntrySlotStatus, moveEntrySlotStatusOf } from './contest-entry-slot-status';
 export { deleteContestConfigurations } from './contest-configuration-delete';
 export { lockMemberRow } from './member-row-lock';
 export { lockActiveRootAdmins } from './root-admin-lock';

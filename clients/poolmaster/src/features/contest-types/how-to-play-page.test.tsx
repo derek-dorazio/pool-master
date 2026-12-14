@@ -75,19 +75,21 @@ function copiesFor(sportLeagueIds: string[], templateKey: string, overrides: Rec
   return sportLeagueIds.map((sportLeagueId) => template(templateKey, { id: `id-${templateKey}-${sportLeagueId}`, sportLeagueId, ...overrides }));
 }
 
+/** As the API lists them (#3140): by sport league in the platform's order, each league's defaults first. */
 const GOLF_AND_FOOTBALL = [
-  ...copiesFor(['pga', 'lpga'], 'golf-tiered-pick-6', {}),
-  ...copiesFor(['pga', 'lpga'], 'golf-tiered-pick-12', { isDefault: false, sortOrder: 2 }),
   template('nfl-tiered', { sport: 'FOOTBALL', sportLeagueId: 'nfl' }),
   template('nfl-squares', { sport: 'FOOTBALL', sportLeagueId: 'nfl', contestType: 'SQUARES', contestFormat: 'SQUARES', configuration: { contestType: 'SQUARES', maxSquaresPerEntry: 10, maxEntriesPerSquad: 1 } }),
   template('cfp-tiered', { sport: 'FOOTBALL', sportLeagueId: 'cfp' }),
+  ...copiesFor(['pga', 'lpga'], 'golf-tiered-pick-6', {}),
+  ...copiesFor(['pga', 'lpga'], 'golf-tiered-pick-12', { isDefault: false, sortOrder: 2 }),
 ];
 
+/** As the API lists them (#3140): by sport, then each league's place among its sport's. */
 const SPORT_LEAGUES = [
-  sportLeagueFixture({ id: 'lpga', sport: 'GOLF', name: 'LPGA Tour', displayOrder: 20 }),
-  sportLeagueFixture({ id: 'pga', sport: 'GOLF', name: 'PGA TOUR', displayOrder: 10 }),
-  sportLeagueFixture({ id: 'cfp', sport: 'FOOTBALL', name: 'NCAA Men\'s Football', displayOrder: 20, urlSegment: 'ncaamf' }),
   sportLeagueFixture({ id: 'nfl', sport: 'FOOTBALL', name: 'NFL', displayOrder: 10 }),
+  sportLeagueFixture({ id: 'cfp', sport: 'FOOTBALL', name: 'NCAA Men\'s Football', displayOrder: 20, urlSegment: 'ncaamf' }),
+  sportLeagueFixture({ id: 'pga', sport: 'GOLF', name: 'PGA TOUR', displayOrder: 10 }),
+  sportLeagueFixture({ id: 'lpga', sport: 'GOLF', name: 'LPGA Tour', displayOrder: 20 }),
 ];
 
 beforeEach(() => {
@@ -138,7 +140,7 @@ describe('How to Play', () => {
     renderPage('/how-to-play?sport=football');
 
     expect(await screen.findByTestId('how-to-play-coming-up-championship-weekend')).toHaveAttribute('href', '/play/football/nfl/championship-weekend');
-    expect(listEventPagesMock).toHaveBeenCalledWith(expect.objectContaining({ query: { sport: 'FOOTBALL', upcoming: 'true' } }));
+    expect(listEventPagesMock).toHaveBeenCalledWith(expect.objectContaining({ query: { sport: 'FOOTBALL' } }));
   });
 
   it('shows a signed-out visitor the ways to play first, counted in their heading, beside every sport, with the three steps as one slim strip and a way to create an account', async () => {
@@ -475,10 +477,12 @@ describe('How to Play', () => {
     it('keeps the icons to one line and counts the rest as "+N", naming every sport for screen readers', async () => {
       // Room for two icons at 24px each, after the 28px kept for "+N".
       layOutRowsAt(80);
+      // In the API's order: by the sports' display order, football, basketball, hockey, then golf.
       listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: [
-        ...SPORT_LEAGUES,
+        ...SPORT_LEAGUES.filter((sportLeague) => sportLeague.sport === 'FOOTBALL'),
         sportLeagueFixture({ id: 'nba', sport: 'BASKETBALL', name: 'NBA' }),
         sportLeagueFixture({ id: 'nhl', sport: 'HOCKEY', name: 'NHL' }),
+        ...SPORT_LEAGUES.filter((sportLeague) => sportLeague.sport === 'GOLF'),
       ], sports: everySportContestTypes() } });
       listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: [
         template('golf-tiered', {}),

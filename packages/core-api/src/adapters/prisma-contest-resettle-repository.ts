@@ -8,6 +8,7 @@ import type { PrismaClient } from '@prisma/client';
 import type { ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter } from '@poolmaster/shared/db';
 import { ContestStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
+import { updateContest } from './prisma-contest-repository';
 
 export class PrismaContestResettleRepository implements ContestResettleRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -51,7 +52,7 @@ export class PrismaContestResettleRepository implements ContestResettleRepositor
 
   async markResettled(contestId: string, resettledAt: Date, jobs: readonly BackgroundJobRequest[]): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
-      await tx.contest.update({ where: { id: contestId }, data: { resettledAt }, select: { id: true } });
+      await updateContest(tx, contestId, { resettledAt });
       await insertBackgroundJobs(tx, jobs);
     });
   }

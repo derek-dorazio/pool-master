@@ -1,7 +1,7 @@
 import type { EmailMessageState } from '@poolmaster/shared/db';
 import type { LeagueInvitation, LeagueMembership, User } from '@poolmaster/shared/domain';
 import { invitationStateOf } from '@poolmaster/shared/domain';
-import type { LeagueInvitationDto, LeagueMembershipDto } from '@poolmaster/shared/dto';
+import type { LeagueInvitationDto, LeagueMembershipDto, ListLeagueInvitationsResponse } from '@poolmaster/shared/dto';
 import { toMemberUserDto } from './users.mapper';
 
 /**
@@ -49,15 +49,27 @@ export function mapLeagueInvitationToDto(
     inviteType: invitation.inviteType,
     // Where it stands as it is read, expiry included (#2411): the web app shows this, never the clock.
     status: invitationStateOf(invitation, now),
-    maxUses: invitation.maxUses,
     currentUses: invitation.currentUses,
     invitedBy: invitation.invitedBy,
     expiresAt: invitation.expiresAt?.toISOString() ?? null,
-    acceptedAt: invitation.acceptedAt?.toISOString() ?? null,
-    acceptedBy: invitation.acceptedBy ?? null,
     emailStatus: emailState?.status ?? null,
     emailSkipReason: emailState?.skipReason ?? null,
     createdAt: invitation.createdAt.toISOString(),
     updatedAt: invitation.updatedAt.toISOString(),
+  };
+}
+
+/**
+ * A league's outstanding invitations → the list response: newest first as read, each with its
+ * state as of the read, and the join link the service named to share (#3140).
+ */
+export function mapLeagueInvitationListToDto(outstanding: {
+  invitations: readonly { invitation: LeagueInvitation; emailState: EmailMessageState | null }[];
+  joinLinkId: string | null;
+  asOf: Date;
+}): ListLeagueInvitationsResponse {
+  return {
+    invitations: outstanding.invitations.map(({ invitation, emailState }) => mapLeagueInvitationToDto(invitation, emailState, outstanding.asOf)),
+    joinLinkId: outstanding.joinLinkId,
   };
 }

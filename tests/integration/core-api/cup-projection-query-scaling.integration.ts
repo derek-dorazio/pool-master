@@ -11,14 +11,14 @@
  * `rules/testing-rules.md` §9B *Query Scaling Tests* says when a route needs one.
  */
 // First, before the app is built: no leaderboard is kept, so each board below is computed afresh.
-import { ContestEntryStatus, ContestStatus, PickEmMode, ContestType, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, PickEmMode, ContestType, SportEventStatus, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
 import { CupProjectionResponseSchema } from '@poolmaster/shared/dto';
 import type { Response } from 'light-my-request';
 import { PrismaContestEntryRoundMatchPredictionRepository } from '../../../packages/core-api/src/adapters';
 import { createContestService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { expectDefined } from '../../support/expect-defined';
 import { writePicks } from '../../support/prediction-writes';
-import { cleanupTestData, ensureSeasonCupDefinition, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, ensureSeasonCupDefinition, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationTiers, integrationEventFieldCache } from '../helpers';
 import { DAY, HOUR, get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { expectConstantQueries } from '../query-scaling';
@@ -145,8 +145,8 @@ function liveRosterContest(contestType: RosterType, { tied = false }: { tied?: b
 }
 
 const PREDICTION_RULES = {
-  [ContestType.PICK_EM]: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP },
-  [ContestType.SURVIVOR]: { contestType: ContestType.SURVIVOR },
+  [ContestType.PICK_EM]: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null },
+  [ContestType.SURVIVOR]: { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true },
 } as const;
 
 /**
@@ -246,7 +246,7 @@ async function savePicks(contestEntryId: string, event: { id: string; startDate:
       confidence: null,
     })),
     clearedMatchIds: [],
-    slotStatus: ContestEntryStatus.SUBMITTED,
+    slotStatus: contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED),
     at: new Date(event.startDate.getTime() - HOUR),
   });
 }
@@ -260,7 +260,7 @@ function projectionCase(seedContest: LiveContestSeed) {
     rowsShown: (response: Response) => {
       const { projection } = okBody(response, CupProjectionResponseSchema);
       // The first team leads every live contest, so each one reached its leaderboard read.
-      expect(expectDefined(projection.standings[0]).gained).toBeGreaterThan(expectDefined(projection.standings[1]).gained);
+      expect(expectDefined(projection.standings[0]).points).toBeGreaterThan(expectDefined(projection.standings[1]).points);
       return projection.contests.length;
     },
   };
@@ -296,7 +296,7 @@ describe('live positions read together (#1315)', () => {
     const contestIds: string[] = [];
     for (const [index, seed] of seeds.entries()) contestIds.push((await seed(seeded, index)).contestId);
     const [leader, trailer] = seeded.squads.map((squad) => squad.id);
-    const contests = createContestService(getPrisma(), getApp().log, { planEntitlements: integrationPlanEntitlements() });
+    const contests = createContestService(integrationAdapters(getPrisma()), getApp().log, { fieldCache: integrationEventFieldCache, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
 
     const batched = await contests.livePositionsOfMany(contestIds);
     const each = [];

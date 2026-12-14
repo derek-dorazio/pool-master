@@ -11,66 +11,12 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import testingLibrary from 'eslint-plugin-testing-library';
 import vitest from '@vitest/eslint-plugin';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import poolmaster from './eslint-rules/index.mjs';
-import { QUERY_STATES_BASELINE } from './eslint-rules/query-states-baseline.mjs';
 
 // eslint-plugin-react's `version: 'detect'` calls `context.getFilename()`, which
 // ESLint 10 removed (#1384). Read the installed React version here instead.
 const REACT_VERSION = createRequire(import.meta.url)('react/package.json').version;
-
-// #1615: the Button className overrides each grandfathered file may still have, by repo path.
-const BUTTON_STYLE_BASELINE = Object.fromEntries(
-  Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/button-style-baseline.json', import.meta.url), 'utf8')))
-    .filter(([key]) => !key.startsWith('$')),
-);
-const CLOCK_YEAR_BASELINE = Object.fromEntries(
-  Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/clock-year-baseline.json', import.meta.url), 'utf8')))
-    .filter(([key]) => !key.startsWith('$')),
-);
-
-// #2107: the enum string literals each grandfathered web file may still have, by repo path.
-const ENUM_STRING_LITERAL_BASELINE = Object.fromEntries(
-  Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/enum-string-literal-baseline.json', import.meta.url), 'utf8')))
-    .filter(([key]) => !key.startsWith('$')),
-);
-
-// #2107: the DTO-shaped local types each grandfathered web file may still have, by repo path.
-const DTO_SHAPE_BASELINE = Object.fromEntries(
-  Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/dto-shape-baseline.json', import.meta.url), 'utf8')))
-    .filter(([key]) => !key.startsWith('$')),
-);
-
-// #2114: the domain lookups by name each grandfathered file may still have, by repo path.
-const NAME_MATCH_BASELINE = Object.fromEntries(
-  Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/name-match-baseline.json', import.meta.url), 'utf8')))
-    .filter(([key]) => !key.startsWith('$')),
-);
-
-// #2113: the raw SQL markers each production file may have, by repo path.
-const RAW_SQL_BASELINE = Object.fromEntries(
-  Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/raw-sql-baseline.json', import.meta.url), 'utf8')))
-    .filter(([key]) => !key.startsWith('$')),
-);
-
-// #2115: the positional picks of a domain item each grandfathered file may still have, by repo path.
-const POSITIONAL_PICK_BASELINE = Object.fromEntries(
-  Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/positional-pick-baseline.json', import.meta.url), 'utf8')))
-    .filter(([key]) => !key.startsWith('$')),
-);
-
-// #1962: the English strings each grandfathered page file may still type, by repo path.
-const PAGE_TEXT_BASELINE = Object.fromEntries(
-  Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/page-text-baseline.json', import.meta.url), 'utf8')))
-    .filter(([key]) => !key.startsWith('$')),
-);
-
-// #2107: the local enums each grandfathered web file may still have, by repo path.
-const LOCAL_ENUM_BASELINE = Object.fromEntries(
-  Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/local-enum-baseline.json', import.meta.url), 'utf8')))
-    .filter(([key]) => !key.startsWith('$')),
-);
 
 /**
  * Selector sets are hoisted to module scope on purpose.
@@ -160,9 +106,17 @@ export default tseslint.config(
       // fixable by hand and would block CI on generated output, so it is excluded
       // — matching the scanners, which never walked the generated tree.
       '**/generated/**',
-      // Generated declaration output; never belonged in lint scope.
+      // Declaration files: generated output, and module augmentations, whose type parameters
+      // must repeat the library's own to merge whether or not they are used.
       '**/*.d.ts',
     ],
+  },
+  {
+    // #2825 — a suppression the code no longer needs fails lint, so none outlives its reason.
+    // `@ts-ignore` and `@ts-nocheck` are refused, and `@ts-expect-error` needs a description, by
+    // `@typescript-eslint/ban-ts-comment` in `strictTypeChecked`; only a type test, which proves
+    // that something does not compile, has a use for it.
+    linterOptions: { reportUnusedDisableDirectives: 'error' },
   },
   {
     languageOptions: {
@@ -172,8 +126,6 @@ export default tseslint.config(
       },
     },
     rules: {
-      '@typescript-eslint/no-empty-object-type': 'off',
-      '@typescript-eslint/no-require-imports': 'off',
 
       // #525 — `strictTypeChecked` (spread above) measured 1,254 findings over this lint
       // scope at its own options. These overrides are what made it adoptable; each says
@@ -188,15 +140,21 @@ export default tseslint.config(
       // (`${count} entries`). Everything else strict rejects (nullish, boolean, any,
       // objects) stays rejected.
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
-      // Off, not deferred: all 57 findings are `return reply.send(...)` (or `sendError`,
-      // which returns the reply) inside a Fastify handler's `try`. FastifyReply is
-      // thenable, so the rule asks for `return await reply`, which would route a send
-      // failure into the handler's own `catch` and send a second response.
+      // Off until #3196: its 48 findings are `return reply.send(x)` inside a Fastify handler's
+      // `try`; each becomes `return x`, once move B has passed through the handler files.
       '@typescript-eslint/return-await': 'off',
-      // Off: all 6 findings delete a key from a real dictionary where deleting is the
+      // Off: all 7 findings delete a key from a real dictionary where deleting is the
       // operation — `process.env`, an OpenAPI schema node rewritten in place, and
       // `Record`-typed React state. The rule's alternative, a `Map`, fits none of them.
       '@typescript-eslint/no-dynamic-delete': 'off',
+      // A promise may pass on a failure whose type is unknown (a caught error, a library's
+      // rejection); only one made here, of a known non-Error type, is refused.
+      '@typescript-eslint/prefer-promise-reject-errors': ['error', { allowThrowingUnknown: true }],
+      // node:test registers each top-level `test(...)` and awaits it itself, so the promise it
+      // returns is not one a caller drops: the rule's own option for such a call.
+      '@typescript-eslint/no-floating-promises': ['error', {
+        allowForKnownSafeCalls: [{ from: 'package', name: 'test', package: 'node:test' }],
+      }],
       // #550: a check the types say can never matter is either dead code or a sign the
       // type is wrong. Where a value really can be missing but its type says otherwise (an
       // index lookup, a record keyed by input, a browser API absent on some origins), widen
@@ -388,26 +346,11 @@ export default tseslint.config(
     rules: {
       'poolmaster/no-ad-hoc-more-info': 'error',
       'poolmaster/no-bare-ui-controls': 'error',
-      'poolmaster/no-button-row-override': 'error',
     },
   },
   {
-    // #1615: a Button's className only places it; its look comes from variant, size and layout.
-    // Files still restyling one sit on a shrink-only baseline.
-    files: ['clients/poolmaster/src/**/*.tsx'],
-    ignores: [
-      'clients/poolmaster/src/features/shared/ui/**',
-      '**/*.test.tsx',
-      '**/*.spec.tsx',
-      '**/*.stories.tsx',
-    ],
-    plugins: { poolmaster },
-    rules: { 'poolmaster/no-button-style-override': ['error', { baseline: BUTTON_STYLE_BASELINE }] },
-  },
-  {
     // #1962: a page shows its sentences through displayString (page.<feature>.* keys). Root admin
-    // pages are not localized (Derek, 2026-12-04). Files still typing English sit on a
-    // shrink-only baseline.
+    // pages are not localized (Derek, 2026-12-04).
     files: ['clients/poolmaster/src/**/*.tsx'],
     ignores: [
       'clients/poolmaster/src/features/root-admin/**',
@@ -417,49 +360,24 @@ export default tseslint.config(
       '**/*.stories.tsx',
     ],
     plugins: { poolmaster },
-    rules: { 'poolmaster/no-inline-page-text': ['error', { baseline: PAGE_TEXT_BASELINE }] },
+    rules: { 'poolmaster/no-inline-page-text': 'error' },
   },
   {
-    // #1697: Tile's panel corner only on the panels rules/ux-rules.md §12 item 13 names. The
-    // ignores below are that list; a new panel adds its file here and there in the same PR.
-    files: ['clients/poolmaster/src/**/*.tsx'],
-    ignores: [
-      '**/*.test.tsx',
-      '**/*.spec.tsx',
-      '**/*.stories.tsx',
-      'clients/poolmaster/src/features/event-pages/components/photo-hero.tsx',
-      'clients/poolmaster/src/features/event-pages/start-page.tsx',
-      'clients/poolmaster/src/features/event-pages/event-page.tsx',
-      'clients/poolmaster/src/features/event-pages/components/next-up-card.tsx',
-      'clients/poolmaster/src/features/auth/auth-home-page.tsx',
-      'clients/poolmaster/src/features/shared/ui/hero-tile.tsx',
-      'clients/poolmaster/src/features/contests/lifecycle-panel.tsx',
-      'clients/poolmaster/src/features/shared/ui/page-templates.tsx',
-    ],
+    // #3130: a form bound is read from the API request schema (rules/react-ui-rules.md §5
+    // *Form State Discipline*). Tests build their own schemas and are left out.
+    files: ['clients/poolmaster/src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}', '**/*.spec.{ts,tsx}', '**/*.stories.tsx', 'clients/poolmaster/src/test/**'],
     plugins: { poolmaster },
-    rules: { 'poolmaster/no-panel-corner': 'error' },
-  },
-  {
-    // #1599: feature dialogs are one of the four shared types (rules/ux-rules.md §3 *Dialogs and
-    // save feedback*). Only the shared layer draws the raw Modal.
-    files: ['clients/poolmaster/src/features/**/*.tsx'],
-    ignores: [
-      'clients/poolmaster/src/features/shared/ui/**',
-      '**/*.test.tsx',
-      '**/*.spec.tsx',
-    ],
-    plugins: { poolmaster },
-    rules: { 'poolmaster/no-raw-modal': 'error' },
+    rules: { 'poolmaster/no-literal-form-bounds': 'error' },
   },
   {
     // #1588: one loading, error and empty look. Shared primitives are where the states are
-    // drawn; root admin files still on the old look sit on a shrink-only baseline.
+    // drawn.
     files: ['clients/poolmaster/src/features/**/*.tsx', 'clients/poolmaster/src/routes/**/*.tsx'],
     ignores: [
       'clients/poolmaster/src/features/shared/ui/**',
       '**/*.test.tsx',
       '**/*.spec.tsx',
-      ...QUERY_STATES_BASELINE,
     ],
     plugins: { poolmaster },
     rules: { 'poolmaster/no-hand-written-query-states': 'error' },
@@ -543,7 +461,25 @@ export default tseslint.config(
   {
     files: ['packages/core-api/src/**/*.ts'],
     plugins: { poolmaster },
-    rules: { 'poolmaster/guarded-status-writes': 'error' },
+    rules: {
+      'poolmaster/guarded-status-writes': ['error', {
+        // One entry per transition table in packages/shared/domain: its Prisma model, its status
+        // column, and the one adapter file that writes it. The rule refuses to run without one.
+        owners: {
+          CONTEST_STATUS_MOVES: { model: 'contest', column: 'status', file: 'packages/core-api/src/adapters/prisma-contest-repository.ts' },
+          CONTEST_ENTRY_STATUS_MOVES: { model: 'contestEntrySlot', column: 'status', file: 'packages/core-api/src/adapters/contest-entry-slot-status.ts' },
+          SPORT_EVENT_STATUS_MOVES: { model: 'sportEvent', column: 'status', file: 'packages/core-api/src/adapters/prisma-sport-catalog-repositories.ts' },
+          SEASON_SLOT_STATUS_MOVES: { model: 'sportLeagueSeasonCompetitionSlot', column: 'status', file: 'packages/core-api/src/adapters/season-slot-status.ts' },
+          SEASON_COMPETITION_STATUS_MOVES: { model: ['sportLeagueSeasonCompetition', 'sportLeagueSeasonPhase'], column: 'status', file: 'packages/core-api/src/adapters/season-competition-status.ts' },
+          MATCH_STATUS_MOVES: { model: ['sportEventRoundMatch', 'sportEventRoundMatchGame'], column: 'status', file: 'packages/core-api/src/adapters/match-status.ts' },
+          USER_STATUS_MOVES: { model: 'user', column: 'status', file: 'packages/core-api/src/adapters/prisma-user-repository.ts' },
+          LEAGUE_MEMBERSHIP_STATUS_MOVES: { model: 'leagueMembership', column: 'status', file: 'packages/core-api/src/adapters/prisma-league-membership-repository.ts' },
+          SQUAD_MEMBERSHIP_STATUS_MOVES: { model: 'squadMembership', column: 'status', file: 'packages/core-api/src/adapters/prisma-squad-membership-repository.ts' },
+          LEAGUE_INVITATION_STATUS_MOVES: { model: 'leagueInvitation', column: 'status', file: 'packages/core-api/src/adapters/prisma-league-invitation-repository.ts' },
+          SQUAD_OWNER_INVITATION_STATUS_MOVES: { model: 'squadOwnerInvitation', column: 'status', file: 'packages/core-api/src/adapters/prisma-squad-owner-invitation-repository.ts' },
+        },
+      }],
+    },
   },
   {
     // Backend source reads "now" one way: from the Clock its dependencies hand it; only the
@@ -588,14 +524,6 @@ export default tseslint.config(
     ],
     plugins: { poolmaster },
     rules: { 'poolmaster/follow-ups-via-domain-events': 'error' },
-  },
-  {
-    // Backend source: every background job request names a dedupe key, or says on the line
-    // before why a duplicate is harmless (#3015).
-    files: ['packages/core-api/src/**/*.ts'],
-    ignores: ['**/*.test.ts', '**/__tests__/**'],
-    plugins: { poolmaster },
-    rules: { 'poolmaster/job-request-dedupe-key': 'error' },
   },
   {
     // Backend source: a job payload holds ids, the moment of the change and who asked, with a
@@ -689,9 +617,9 @@ export default tseslint.config(
   },
   {
     // #1927: no year worked out from a date and no table of facts keyed by league, sport or
-    // Season (rules/domain-model-conventions-rules.md §17). Files that still have one sit on a
-    // shrink-only baseline. The frozen sport registry, the scoring families and the display
-    // strings are exempt; tests build dates and per-sport fixtures freely.
+    // Season (rules/domain-model-conventions-rules.md §17). The frozen sport registry, the
+    // scoring families and the display strings are exempt; tests build dates and per-sport
+    // fixtures freely.
     files: ['packages/core-api/src/**/*.ts', 'packages/shared/**/*.ts', 'clients/poolmaster/src/**/*.{ts,tsx}'],
     ignores: [
       'packages/shared/domain/sports/**',
@@ -705,12 +633,11 @@ export default tseslint.config(
       '**/*.stories.tsx',
     ],
     plugins: { poolmaster },
-    rules: { 'poolmaster/no-clock-year-or-league-tables': ['error', { baseline: CLOCK_YEAR_BASELINE }] },
+    rules: { 'poolmaster/no-clock-year-or-league-tables': 'error' },
   },
   {
     // #2115: no domain item picked by array position when the model gives it a meaning
-    // (rules/domain-model-conventions-rules.md §17). Files that still have one sit on a
-    // shrink-only baseline; tests and stories index freely.
+    // (rules/domain-model-conventions-rules.md §17). Tests and stories index freely.
     files: ['packages/core-api/src/**/*.ts', 'packages/shared/**/*.ts', 'clients/poolmaster/src/**/*.{ts,tsx}'],
     ignores: [
       'packages/shared/generated/**',
@@ -721,12 +648,11 @@ export default tseslint.config(
       '**/*.stories.tsx',
     ],
     plugins: { poolmaster },
-    rules: { 'poolmaster/no-positional-pick': ['error', { baseline: POSITIONAL_PICK_BASELINE }] },
+    rules: { 'poolmaster/no-positional-pick': 'error' },
   },
   {
     // #2113: no raw SQL unless a reviewed marker says what Prisma cannot express
-    // (rules/service-rules.md §5). Markers are counted per file, shrink-only; the Unsafe forms
-    // are never allowed. Tests and scripts may query freely.
+    // (rules/service-rules.md §5). The Unsafe forms are never allowed. Tests and scripts may query freely.
     files: ['packages/core-api/src/**/*.ts', 'packages/shared/**/*.ts', 'clients/poolmaster/src/**/*.{ts,tsx}'],
     ignores: [
       'packages/shared/generated/**',
@@ -738,11 +664,11 @@ export default tseslint.config(
       '**/*.stories.tsx',
     ],
     plugins: { poolmaster },
-    rules: { 'poolmaster/no-raw-sql': ['error', { baseline: RAW_SQL_BASELINE }] },
+    rules: { 'poolmaster/no-raw-sql': 'error' },
   },
   {
     // #2114: no domain row looked up by its name (rules/domain-model-conventions-rules.md §17).
-    // Files that still have one sit on a shrink-only baseline; tests build rows by name freely.
+    // Tests build rows by name freely.
     files: ['packages/core-api/src/**/*.ts', 'packages/shared/**/*.ts', 'clients/poolmaster/src/**/*.{ts,tsx}'],
     ignores: [
       'packages/shared/generated/**',
@@ -754,22 +680,21 @@ export default tseslint.config(
       '**/*.stories.tsx',
     ],
     plugins: { poolmaster },
-    rules: { 'poolmaster/no-name-match': ['error', { baseline: NAME_MATCH_BASELINE }] },
+    rules: { 'poolmaster/no-name-match': 'error' },
   },
   {
     // #2107: the web app names a shared enum member, never its value as a string, in a
     // comparison, a case label or a literal type (rules/domain-model-conventions-rules.md §17).
-    // Files that still have one sit on a shrink-only baseline; tests and stories write values
-    // freely.
+    // Tests and stories write values freely.
     files: ['clients/poolmaster/src/**/*.{ts,tsx}'],
     ignores: ['clients/poolmaster/src/**/test/**', '**/*.test.{ts,tsx}', '**/*.spec.{ts,tsx}', '**/*.stories.tsx'],
     plugins: { poolmaster },
     rules: {
-      'poolmaster/no-enum-string-literals': ['error', { baseline: ENUM_STRING_LITERAL_BASELINE }],
+      'poolmaster/no-enum-string-literals': 'error',
       // #2107: no local copy of a generated hey-api type under another name.
-      'poolmaster/no-dto-shaped-local-types': ['error', { baseline: DTO_SHAPE_BASELINE }],
+      'poolmaster/no-dto-shaped-local-types': 'error',
       // #2107: no enum of the web app's own.
-      'poolmaster/no-local-enums': ['error', { baseline: LOCAL_ENUM_BASELINE }],
+      'poolmaster/no-local-enums': 'error',
     },
   },
   {
@@ -930,24 +855,14 @@ export default tseslint.config(
       // value import from the same module. `fixStyle: 'inline-type-imports'` is
       // what makes both satisfiable at once (`import { a, type B } from 'm'`); the
       // default separate-import style would have the two rules undo each other.
-      'import-x/no-duplicates': 'error',
+      // A `?raw` or `?url` import is a different module from the plain one (Vite serves the file's
+      // text), so imports differing only in their query are not duplicates.
+      'import-x/no-duplicates': ['error', { considerQueryString: true }],
 
-      // OFF -- the two CommonJS-interop rules. `tsconfig.base.json` sets
-      // `esModuleInterop: true`, which makes `import X from 'cjs-module'` correct
-      // and idiomatic; these rules predate that being the norm and report it as
-      // suspicious. Disabled explicitly, with the count each one would contribute,
-      // rather than left on and suppressed per site.
-
-      // 8 findings: `import bcrypt from 'bcryptjs'`, `import jwt from
-      // 'jsonwebtoken'`, `import ReactDOM from 'react-dom/client'` and similar.
-      // A CJS module has no ESM default export to find; `esModuleInterop`
-      // synthesises one, which is the whole point of the flag.
-      'import-x/default': 'off',
-
-      // 12 findings, every one of the form "`bcrypt` also has a named export
-      // `hash`". That is true and intended: the namespace-as-default import is
-      // how these libraries are meant to be consumed under `esModuleInterop`.
-      'import-x/no-named-as-default-member': 'off',
+      // ADOPTED (#2825): a CommonJS module's members are imported by name
+      // (`import { sign } from 'jsonwebtoken'`), not through a default `esModuleInterop` makes up.
+      'import-x/default': 'error',
+      'import-x/no-named-as-default-member': 'error',
 
       // ADOPTED at zero since #421. Its one finding was a resolver false positive
       // on `import { v4 } from 'uuid'` in modules/auth/auth-service.ts; that
@@ -1103,23 +1018,10 @@ export default tseslint.config(
     // -------------------------------------------------------------------------
     files: ['tests/**/*.{ts,tsx}'],
     rules: {
-      // PERMANENT. 185 findings, and not one of them is the bug the rule is for.
-      //
-      // `unbound-method` exists because `const f = obj.method; f()` loses `this`
-      // in production code. In a test the same expression is an assertion
-      // idiom -- `expect(obj.method).toHaveBeenCalledWith(...)` passes the
-      // reference to Jest, which reads the mock's call record off it and never
-      // invokes it. There is no `this` to lose because there is no call.
-      //
-      // The alternatives were weighed and are worse: `ignoreStatic` does not
-      // apply (these are instance methods on mocks), and
-      // `expect(jest.mocked(obj).method)` would add 185 wrappers that change
-      // nothing about what is asserted. typescript-eslint's own docs name the
-      // Jest assertion as the canonical false positive for this rule.
-      //
-      // This and `require-await` below are the two exemptions #345's end state
-      // keeps.
+      // #3197 — the Jest-aware form: `expect(obj.method)` hands Jest a mock to read, never a call
+      // that loses `this`, which the core rule cannot tell from `const f = obj.method; f()`.
       '@typescript-eslint/unbound-method': 'off',
+      'jest/unbound-method': 'error',
 
       // PERMANENT, settled in #345 Phase 2 PR 2. 178 findings, and the fix the rule
       // accepts is wrong for every one of them.

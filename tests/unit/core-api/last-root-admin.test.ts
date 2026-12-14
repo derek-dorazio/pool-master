@@ -5,7 +5,7 @@
  * on someone first reactivating an account. "Another root admin exists" therefore means
  * another active one, or two admins could switch each other off in turn.
  *
- * The fake below answers the active root admins exactly as the Prisma lock query does, and the
+ * The fake repository below answers the active root admins as the root admins' lock does, and the
  * service's own writes land in it, so each case reads as a sequence of real operations.
  */
 import { expect } from '@jest/globals';
@@ -13,8 +13,7 @@ import type { UserRepository } from '@poolmaster/shared/db';
 import type { User } from '@poolmaster/shared/domain';
 import { UserService } from '../../../packages/core-api/src/modules/users/user-service';
 import { UserOperationError } from '../../../packages/core-api/src/modules/users/user-errors';
-import { asPrismaClient } from '../../support/prisma-double';
-import { fakeUserRepo } from '../../support/repo-fakes';
+import { fakePasswordResetTokenRepo, fakeRefreshTokenRepo, fakeUserCredentialsRepo, fakeUserRepo } from '../../support/repo-fakes';
 import { expectDefined } from '../../support/expect-defined';
 import { stubInstance } from '../../support/stub-instance';
 import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
@@ -58,47 +57,25 @@ function createUserWorld(seed: User[]) {
       rows.set(id, next);
       return { ...next };
     },
+    // A status move matches only while the row still has the status it moves from (#3020).
+    moveStatus: async (id, move) => {
+      const row = expectDefined(rows.get(id));
+      if (!move.from.some((from) => from === row.status)) return null;
+      const next = { ...row, status: move.to };
+      rows.set(id, next);
+      return { ...next };
+    },
+    deleteUserCascade: async (id) => {
+      rows.delete(id);
+    },
+    /** The root admins' row lock answers the active ones' ids; its ordering is proven against Postgres. */
+    lockActiveRootAdmins: async () => [...rows.values()]
+      .filter((user) => user.isRootAdmin === true && user.status === 'ACTIVE')
+      .map((user) => user.id),
   });
 
-  const tx = {
-    user: {
-      update: async ({ where, data }: { where: { id: string }; data: Partial<User> }) => {
-        rows.set(where.id, { ...expectDefined(rows.get(where.id)), ...data });
-      },
-      // A status move matches only while the row still has the status it moves from (#3020).
-      updateMany: async ({ where, data }: { where: { id: string; status: User['status'] }; data: Partial<User> }) => {
-        const row = expectDefined(rows.get(where.id));
-        if (row.status !== where.status) return { count: 0 };
-        rows.set(where.id, { ...row, ...data });
-        return { count: 1 };
-      },
-      delete: async ({ where }: { where: { id: string } }) => {
-        rows.delete(where.id);
-      },
-    },
-    refreshToken: {
-      updateMany: async () => ({ count: 0 }),
-      deleteMany: async () => ({ count: 0 }),
-    },
-    passwordResetToken: { deleteMany: async () => ({ count: 0 }) },
-    leagueInvitation: { deleteMany: async () => ({ count: 0 }) },
-    /**
-     * The row locks: the active root admins' (answered with their ids, as the Prisma lock query
-     * answers) and the member's. Their ordering is proven against Postgres.
-     */
-    $queryRaw: async () => [...rows.values()]
-      .filter((user) => user.isRootAdmin === true && user.status === 'ACTIVE')
-      .map((user) => ({ id: user.id })),
-  };
-  const prisma = {
-    leagueMembership: { count: async () => 0 },
-    squadMembership: { count: async () => 0 },
-    squad: { count: async () => 0 },
-    $transaction: async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx),
-  };
-
   return {
-    service: new UserService(users, asPrismaClient(prisma), quietNotifier(), quietEmailChanged(), { sendResetLink: jest.fn() }, () => new Date()),
+    service: new UserService(users, fakeUserCredentialsRepo(), fakeRefreshTokenRepo(), fakePasswordResetTokenRepo(), quietNotifier(), quietEmailChanged(), { sendResetLink: jest.fn() }, () => new Date()),
     row: (id: string) => rows.get(id),
   };
 }

@@ -15,8 +15,13 @@ import type {
   StandingsEmailPosition,
   StandingsEmailPositionRepository,
 } from '@poolmaster/shared/db';
-import { ContestEntryStatus, squadHasEntryRoom, type ContestEntry, type ContestEntrySlotStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, contestHasEntryRoom, squadHasEntryRoom, type ContestEntry, type ContestEntrySlotStatus } from '@poolmaster/shared/domain';
 import { lockContestRow } from './contest-row-lock';
+import { createEntrySlotsAndReturn, writeEntryTiebreaker } from './contest-entry-slot-status';
+import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
+
+/** An entry's name is unique among its team's entries in a contest, case ignored (citext, #3151). */
+const ENTRY_NAME_KEYS: readonly UniqueIndexKey[] = [{ columns: ['contest_id', 'squad_id', 'name'], key: UniqueKey.CONTEST_ENTRY_NAME }];
 
 /** Every entry read carries its row for each covered slot it has one for (#2016). */
 const ENTRY_SLOTS = { slots: { select: { contestSeasonSlotId: true, status: true, submittedAt: true, tiebreakerValue: true } } } as const;
@@ -143,7 +148,8 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
 
   /** Refused once the contest is drawn or full; waits for a draw being recorded (#644). */
   async create(entry: ContestEntryCreate, limits: ContestEntryCreateLimits): Promise<ContestEntryCreateResult> {
-    return this.prisma.$transaction(async (tx) => {
+    // A new entry's name can be one the team already gave another entry by renaming it.
+    return refusingTakenKeys(ENTRY_NAME_KEYS, () => this.prisma.$transaction(async (tx) => {
       await lockContestRow(tx, entry.contestId);
       if (await isContestDrawn(tx, entry.contestId)) return { status: 'contestDrawn' };
       // The cap from the contest's expansion, both read under the lock (#980); an expansion
@@ -155,7 +161,7 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
       const entriesPerContest = limits.entriesPerContest(expansion._max.entriesPerContest);
       // Counted under the lock: every entry, drafts included (#947).
       if (entriesPerContest !== null
-        && await tx.contestEntry.count({ where: { contestId: entry.contestId } }) >= entriesPerContest) {
+        && !contestHasEntryRoom(await tx.contestEntry.count({ where: { contestId: entry.contestId } }), entriesPerContest)) {
         return { status: 'contestFull', entriesPerContest };
       }
       // The team's own entries, read under the lock: its limit, and its next number past the
@@ -171,35 +177,31 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
       }
       const entryNumber = (own._max.entryNumber ?? 0) + 1;
       const row = await tx.contestEntry.create({
-        data: {
-          contestId: entry.contestId,
-          squadId: entry.squadId,
-          entryNumber,
-          name: entry.nameOf(entryNumber),
-          // A roster contest's tiebreaker goes on its one row (#2016).
-          slots: {
-            create: entry.contestSeasonSlotIds.map((contestSeasonSlotId) => ({
-              contestSeasonSlotId,
-              tiebreakerValue: entry.tiebreakerValue ?? null,
-            })),
-          },
-        },
-        include: ENTRY_SLOTS,
+        data: { contestId: entry.contestId, squadId: entry.squadId, entryNumber, name: entry.nameOf(entryNumber) },
       });
-      return { status: 'created', entry: mapToEntry(row) };
-    });
+      // Its rows are the entry slot owner's to write (#3223). A roster contest's tiebreaker goes on its one row (#2016).
+      const slots = await createEntrySlotsAndReturn(tx, entry.contestSeasonSlotIds.map((contestSeasonSlotId) => ({
+        contestEntryId: row.id,
+        contestId: entry.contestId,
+        contestSeasonSlotId,
+        tiebreakerValue: entry.tiebreakerValue ?? null,
+      })), ENTRY_SLOTS.slots.select);
+      return { status: 'created', entry: mapToEntry({ ...row, slots }) };
+    }));
   }
 
   async update(id: string, updates: ContestEntryUpdate): Promise<ContestEntry> {
-    const row = await this.prisma.contestEntry.update({
+    // A roster contest's tiebreaker is kept on the entry's one slot row (#2016), which the entry
+    // slot owner writes (#3223), in the same transaction as the name.
+    const update = this.prisma.contestEntry.update({
       where: { id },
-      data: {
-        ...(updates.name !== undefined && { name: updates.name }),
-        // A roster contest's tiebreaker is kept on the entry's one slot row (#2016).
-        ...(updates.tiebreakerValue !== undefined && { slots: { updateMany: { where: {}, data: { tiebreakerValue: updates.tiebreakerValue } } } }),
-      },
+      data: { ...(updates.name !== undefined && { name: updates.name }) },
       include: ENTRY_SLOTS,
     });
+    const { tiebreakerValue } = updates;
+    const row = await refusingTakenKeys(ENTRY_NAME_KEYS, async () => (tiebreakerValue === undefined
+      ? update
+      : (await this.prisma.$transaction([writeEntryTiebreaker(this.prisma, id, tiebreakerValue), update]))[1]));
     return mapToEntry(row);
   }
 
@@ -227,32 +229,37 @@ async function isContestDrawn(tx: Prisma.TransactionClient, contestId: string): 
   return deals + digits > 0;
 }
 
-/** Prisma adapter for StandingsEmailPositionRepository: the place is a column on the entry (#877). */
+/**
+ * Prisma adapter for StandingsEmailPositionRepository: the place is its own row beside the entry
+ * (#877, #3122), so recording it leaves the entry, and the update time its receipts read, as it was.
+ */
 export class PrismaStandingsEmailPositionRepository implements StandingsEmailPositionRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async findByContest(contestId: string): Promise<Map<string, number>> {
-    const rows = await this.prisma.contestEntry.findMany({
-      where: { contestId, lastStandingsEmailPosition: { not: null } },
-      select: { id: true, lastStandingsEmailPosition: true },
+    const rows = await this.prisma.contestEntryStandingsEmailPosition.findMany({
+      where: { contestEntry: { contestId } },
+      select: { contestEntryId: true, position: true },
     });
-    return new Map(rows.flatMap((row) => row.lastStandingsEmailPosition === null ? [] : [[row.id, row.lastStandingsEmailPosition]]));
+    return new Map(rows.map((row) => [row.contestEntryId, row.position]));
   }
 
   /**
-   * One statement for the whole board, and raw so the entry's `updated_at` stays as it was: a
-   * standings email changes nothing about the entry, and its receipts read that time.
+   * Replaces the place of every entry named, in two statements whatever the board's size: the
+   * named entries' places go, and the placed ones are written again; an entry placed null keeps none.
    */
   async record(positions: readonly StandingsEmailPosition[]): Promise<void> {
     if (positions.length === 0) return;
-    const ids = positions.map((row) => row.contestEntryId);
-    const places = positions.map((row) => row.position);
-    // poolmaster-allow-raw-sql: a set-based update from unnest arrays: Prisma can't update many rows to different values in one statement
-    await this.prisma.$executeRaw`
-      UPDATE "contest_entries" AS entry
-      SET "last_standings_email_position" = placed.position
-      FROM unnest(${ids}::uuid[], ${places}::int[]) AS placed(id, position)
-      WHERE entry.id = placed.id`;
+    // A board names each entry once; were one named twice, the later place stands.
+    const latest = new Map(positions.map((row) => [row.contestEntryId, row.position]));
+    const placed = [...latest].flatMap(([contestEntryId, position]) => (position === null ? [] : [{ contestEntryId, position }]));
+    await this.prisma.$transaction(async (tx) => {
+      await tx.contestEntryStandingsEmailPosition.deleteMany({ where: { contestEntryId: { in: [...latest.keys()] } } });
+      // Two records of one contest at once: the second's delete waits on the first's rows and then
+      // finds none, so its inserts would meet the first's; skipping them keeps the first's places
+      // rather than failing after the emails are queued.
+      if (placed.length > 0) await tx.contestEntryStandingsEmailPosition.createMany({ data: placed, skipDuplicates: true });
+    });
   }
 }
 

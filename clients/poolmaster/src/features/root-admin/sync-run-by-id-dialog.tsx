@@ -1,9 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
-import { getProviderSyncRun } from '@/lib/api';
 import { ErrorState, LoadingState, ReadOnlyDetailModal } from '@/features/shared/ui';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
-import { QueryKeys } from '@/lib/query-keys';
-import type { ProviderSyncRunDetail } from './root-admin-sync-utils';
+import { extractErrorMessage } from '@/lib/errors';
+import { useProviderSyncRunQuery } from './use-provider-sync-run-query';
 import { SyncRunDialog } from './sync-run-dialog';
 
 /**
@@ -11,17 +8,7 @@ import { SyncRunDialog } from './sync-run-dialog';
  * Sync issues): the run's own dialog once it has loaded, and a short dialog saying so until then.
  */
 export function SyncRunByIdDialog({ onClose, syncRunId }: { onClose: () => void; syncRunId: string }) {
-  const runQuery = useQuery({
-    queryKey: QueryKeys.rootAdmin.providerSyncRun(syncRunId),
-    queryFn: async (): Promise<ProviderSyncRunDetail> => {
-      const response = await getProviderSyncRun({ path: { syncRunId } });
-      if (!response.data) {
-        throwApiError(response.error, 'Provider sync run response is missing data.');
-      }
-      return response.data;
-    },
-    retry: false,
-  });
+  const runQuery = useProviderSyncRunQuery(syncRunId);
 
   if (runQuery.data) {
     return <SyncRunDialog onClose={onClose} run={runQuery.data} />;

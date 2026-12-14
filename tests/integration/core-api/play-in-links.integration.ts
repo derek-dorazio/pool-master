@@ -1,7 +1,8 @@
 import { expect } from '@jest/globals';
 import { MatchStatus, PlayInOutcome, ProviderSyncFindingKind, ProviderSyncFindingStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import { PrismaSportEventParticipantRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import type { ErrorEnvelope } from '@poolmaster/shared/dto';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { SYNCED_PROVIDER_ID } from '../../support/league-sync';
 import { KICKOFF, playInPlayoff, toSeat, toSide } from '../play-in-playoff';
 import { createSportEventRow } from '../../support/sport-event-rows';
@@ -242,5 +243,31 @@ describe('play-in links (10h.2f.2)', () => {
     await expect(getPrisma().sportLeagueSeasonCompetitionPlayInLink.create({ data: { ...row, outcome: WINNER, toSeasonSeatId: fixture.seedSeat[4], toMatchNumber: 2, toSideNumber: 1 } })).rejects.toThrow();
     await expect(getPrisma().sportLeagueSeasonCompetitionPlayInLink.create({ data: { ...row, outcome: WINNER } })).rejects.toThrow();
     await expect(getPrisma().sportLeagueSeasonCompetitionPlayInLink.create({ data: { ...row, outcome: LOSER, toSeasonSeatId: fixture.seedSeat[4] } })).rejects.toThrow();
+  });
+});
+
+describe('one bracket seats save (#3132)', () => {
+  it('keeps none of a save\'s seed group names when its seats are refused, so the names and seats land together or not at all', async () => {
+    const fixture = await playInPlayoff();
+    const group = await getPrisma().sportLeagueCompetitionSeedGroup.update({
+      where: { sportLeagueCompetitionId_code: { sportLeagueCompetitionId: fixture.semifinal.definition.sportLeagueCompetitionId, code: 'LEAGUE' } },
+      data: { namedPerSeason: true },
+    });
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
+
+    const response = await getApp().inject({
+      method: 'PUT',
+      url: `/api/v1/events/season-slots/${fixture.semifinal.id}/bracket-seats`,
+      headers: rootAdmin.headers,
+      payload: {
+        seedGroupNames: [{ seedGroupId: group.id, name: 'South' }],
+        seats: [{ seatId: fixture.seedSeat[4], participantId: null }],
+        teamsSetAt: new Date(Date.now() + 24 * 60 * 60_000).toISOString(),
+      },
+    });
+
+    expect(response.statusCode).toBe(422);
+    expect(response.json<ErrorEnvelope>().error.code).toBe('BRACKET_SEATS_SET_IN_FUTURE');
+    await expect(getPrisma().sportLeagueSeasonCompetitionSeedGroup.count({ where: { seedGroupId: group.id } })).resolves.toBe(0);
   });
 });

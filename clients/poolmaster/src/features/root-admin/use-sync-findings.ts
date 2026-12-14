@@ -14,7 +14,6 @@ import {
   type ProviderSyncFindingSlotChoiceDto,
   type SlotResettleResponse,
 } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 
@@ -27,7 +26,6 @@ export function useSyncFindingsQuery() {
     queryKey: QueryKeys.rootAdmin.syncFindings,
     queryFn: async (): Promise<ProviderSyncFindingDto[]> => {
       const response = await listProviderSyncFindings();
-      if (!response.data?.findings) throwApiError(response.error, 'Sync finding list response is missing data.');
       return response.data.findings;
     },
     retry: false,
@@ -40,7 +38,6 @@ export function useSyncFindingQuery(findingId: string) {
     queryKey: QueryKeys.rootAdmin.syncFinding(findingId),
     queryFn: async (): Promise<ProviderSyncFindingDto> => {
       const response = await getProviderSyncFinding({ path: { findingId } });
-      if (!response.data?.finding) throwApiError(response.error, 'Sync finding response is missing data.');
       return response.data.finding;
     },
     enabled: findingId !== '',
@@ -53,7 +50,6 @@ export function useChangeSyncFindingStatus(findingId: string, options: { onSucce
   return useInvalidatingMutation({
     mutationFn: async (body: ChangeProviderSyncFindingStatusRequest): Promise<ProviderSyncFindingDto> => {
       const response = await changeProviderSyncFindingStatus({ path: { findingId }, body });
-      if (!response.data?.finding) throwApiError(response.error, 'Sync finding status response is missing data.');
       return response.data.finding;
     },
     invalidates: FINDING_CHANGE_INVALIDATES,
@@ -66,7 +62,6 @@ export function useMapSyncFindingParticipant(findingId: string, options: { onSuc
   return useInvalidatingMutation({
     mutationFn: async (participantId: string): Promise<ProviderSyncFindingDto> => {
       const response = await mapProviderSyncFindingParticipant({ path: { findingId }, body: { participantId } });
-      if (!response.data?.finding) throwApiError(response.error, 'Participant mapping response is missing data.');
       return response.data.finding;
     },
     invalidates: [...FINDING_CHANGE_INVALIDATES, QueryKeys.rootAdmin.manageSport.participants],
@@ -80,7 +75,6 @@ export function useSyncFindingSlotChoicesQuery(findingId: string, enabled: boole
     queryKey: QueryKeys.rootAdmin.syncFindingSlotChoices(findingId),
     queryFn: async (): Promise<ProviderSyncFindingSlotChoiceDto[]> => {
       const response = await listProviderSyncFindingSlotChoices({ path: { findingId } });
-      if (!response.data?.slots) throwApiError(response.error, 'Slot choices response is missing data.');
       return response.data.slots;
     },
     enabled: enabled && findingId !== '',
@@ -93,10 +87,9 @@ export function useLinkSyncFindingSlot(findingId: string, options: { onSuccess?:
   return useInvalidatingMutation({
     mutationFn: async (slotDefinitionId: string): Promise<ProviderSyncFindingDto> => {
       const response = await linkProviderSyncFindingSlot({ path: { findingId }, body: { slotDefinitionId } });
-      if (!response.data?.finding) throwApiError(response.error, 'Slot link response is missing data.');
       return response.data.finding;
     },
-    invalidates: [...FINDING_CHANGE_INVALIDATES, QueryKeys.rootAdmin.syncFindingSlotChoices(findingId), QueryKeys.rootAdmin.manageSport.leagues],
+    invalidates: [...FINDING_CHANGE_INVALIDATES, QueryKeys.rootAdmin.syncFindingSlotChoices(findingId), QueryKeys.rootAdmin.manageSport.leagues, QueryKeys.sportLeagues.all],
     onSuccess: options.onSuccess,
   });
 }
@@ -109,7 +102,6 @@ export function useRerunSyncFindingRatings(findingId: string, options: { onSucce
   return useInvalidatingMutation({
     mutationFn: async (): Promise<ProviderSyncFindingDto> => {
       const response = await rerunProviderSyncFindingRatings({ path: { findingId } });
-      if (!response.data?.finding) throwApiError(response.error, 'Re-run ratings response is missing data.');
       return response.data.finding;
     },
     invalidates: FINDING_CHANGE_INVALIDATES,
@@ -129,7 +121,6 @@ export function useSlotResettlePlanQuery(subject: ResettleSubject, enabled: bool
     queryKey: QueryKeys.rootAdmin.slotResettlePlan(subject.seasonSlotId),
     queryFn: async (): Promise<SlotResettleResponse> => {
       const response = await previewEventSlotResettle({ path: subject });
-      if (!response.data) throwApiError(response.error, 'Re-settle preview response is missing data.');
       return response.data;
     },
     enabled,
@@ -145,7 +136,6 @@ export function useResettleSyncFindingSlot(subject: ResettleSubject, options: { 
   return useInvalidatingMutation({
     mutationFn: async (): Promise<SlotResettleResponse> => {
       const response = await resettleEventSlot({ path: subject });
-      if (!response.data) throwApiError(response.error, 'Re-settle response is missing data.');
       return response.data;
     },
     invalidates: [...FINDING_CHANGE_INVALIDATES, QueryKeys.rootAdmin.activity, QueryKeys.rootAdmin.slotResettlePlan(subject.seasonSlotId)],

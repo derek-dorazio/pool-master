@@ -110,6 +110,7 @@ describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', (
     };
     const players = { alice: commissioner, bob: await join('Playoff Survivor Bob'), cara: await join('Playoff Survivor Cara'), dan: await join('Playoff Survivor Dan') };
     const contest = await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: {
@@ -122,7 +123,7 @@ describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', (
     });
     expect([contest.error, contest.response?.status]).toEqual([undefined, 201]);
     const contestId = expectDefined(contest.data).contest.id;
-    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
     const entries = {} as Record<keyof typeof players, string>;
     for (const [name, player] of Object.entries(players) as Array<[keyof typeof players, { client: Client }]>) {
       entries[name] = expectDefined((await enterContest({ client: player.client, path: { contestId } })).data).entry.id;
@@ -131,15 +132,14 @@ describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', (
     const coveredSlotIds = coveredSlots.map((slot) => slot.contestSeasonSlotId);
     /** Each round is a week of its own (18.A0), picked and submitted on its covered slot's entry slot; covered slots come in play order. */
     const path = (name: keyof typeof players, roundNumber: number) => ({
-      // poolmaster-allow-position: covered slots come in play order, round n the nth
       contestId, entryId: entries[name], contestSeasonSlotId: expectDefined(coveredSlots[roundNumber - 1], `round ${String(roundNumber)}'s covered slot`).entrySlotId,
     });
     const save = async (name: keyof typeof players, roundNumber: number, key: string) =>
-      saveGamePicks({ client: players[name].client, path: path(name, roundNumber), body: { picks: [await pickOf(roundNumber, key)] } });
+      saveGamePicks({ throwOnError: false, client: players[name].client, path: path(name, roundNumber), body: { picks: [await pickOf(roundNumber, key)] } });
     /** A round's pick saved and submitted. */
     const pickRound = async (name: keyof typeof players, roundNumber: number, key: string) => {
       expect((await save(name, roundNumber, key)).error).toBeUndefined();
-      expect((await submitGamePicks({ client: players[name].client, path: path(name, roundNumber) })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
+      expect((await submitGamePicks({ client: players[name].client, path: path(name, roundNumber) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
     };
     const board = async () => {
       const read = await getSurvivorLeaderboard({ client: players.bob.client, path: { contestId } });
@@ -157,16 +157,16 @@ describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', (
     const placeRound = async (roundNumber: number) => placeSeedRound(a, eventId, played, roundNumber);
 
     // --- Wild Card weekend: one pick each, each round submitted on its own -------------------------
-    expectFunctionalError(await submitGamePicks({ client: players.alice.client, path: path('alice', 1) }), { status: 409, code: 'PREDICTION_ONE_PICK_REQUIRED' });
+    expectFunctionalError(await submitGamePicks({ throwOnError: false, client: players.alice.client, path: path('alice', 1) }), { status: 409, code: 'PREDICTION_ONE_PICK_REQUIRED' });
     // A 1 seed is on a bye: it has no Wild Card game to pick.
     expectFunctionalError(
-      await saveGamePicks({ client: players.alice.client, path: path('alice', 1), body: { picks: [{ ...(await pickOf(1, 'nfl-buffalo-bills')), sportEventParticipantId: rowOf('nfl-denver-broncos') }] } }),
+      await saveGamePicks({ throwOnError: false, client: players.alice.client, path: path('alice', 1), body: { picks: [{ ...(await pickOf(1, 'nfl-buffalo-bills')), sportEventParticipantId: rowOf('nfl-denver-broncos') }] } }),
       { status: 400, code: 'PREDICTION_TEAM_NOT_IN_GAME' },
     );
     for (const [name, key] of [['alice', 'nfl-buffalo-bills'], ['bob', 'nfl-los-angeles-chargers'], ['cara', 'nfl-los-angeles-rams'], ['dan', 'nfl-san-francisco-49ers']] as const) {
       await pickRound(name, 1, key);
     }
-    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
     await playRound(1);
 
     const afterWildCard = await board();
@@ -185,7 +185,7 @@ describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', (
       .toEqual([rowOf('nfl-denver-broncos')]);
     const aliceRound1 = expectDefined((await getGamePicks({ client: players.alice.client, path: path('alice', 1) })).data);
     expect(aliceRound1.games.filter((game) => game.pick !== null).map((game) => game.pick?.sportEventParticipantId)).toEqual([rowOf('nfl-buffalo-bills')]);
-    expect((await submitGamePicks({ client: players.alice.client, path: path('alice', 2) })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
+    expect((await submitGamePicks({ client: players.alice.client, path: path('alice', 2) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
     await pickRound('dan', 2, 'nfl-new-england-patriots');
     await playRound(2);
 
@@ -207,7 +207,7 @@ describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', (
         dedupeKey: `SETTLE_CONTEST:${contestId}`, runAt: new Date(Date.now() + 3_000), trigger: 'SCHEDULE',
       },
     });
-    expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     expect(expectDefined((await getContest({ client: players.bob.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
 
     const { SURVIVED: S, ELIMINATED: E } = SurvivorWeekOutcome;

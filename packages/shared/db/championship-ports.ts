@@ -17,7 +17,8 @@ export interface FinalContest {
 /** Which final contests to read (#2021): one championship year's, or those named. */
 /**
  * Which final contests to read: a championship year's, optionally only those that went final at
- * or after `finishedSince` (League Home's recent finals), or the listed contests.
+ * or after `finishedSince`; those of every year that went final at or after `finishedSince`
+ * (League Home's recent finals, #3135); or the listed contests.
  */
 export type FinalContestFilter = { championshipYear: number; finishedSince?: Date } | { contestIds: readonly string[] };
 
@@ -98,6 +99,11 @@ export interface ChampionshipRepository {
    * Due: a since-window: League Home's recent finals, the contests ended or settled in the last few days.
    */
   findFinalContests(leagueId: string, filter: FinalContestFilter): Promise<FinalContest[]>;
+  /**
+   * The league's completed contests of every championship year that went final at or after the
+   * moment (#3135): League Home's recent finals, which can count in two years around a year's close.
+   */
+  findFinalContestsSince(leagueId: string, since: Date): Promise<FinalContest[]>;
   /** How many entries each contest named has (#2022), keyed by contest id; a contest with none is left out. */
   countContestEntries(contestIds: readonly string[]): Promise<ReadonlyMap<string, number>>;
   /** The contests named that the squad has an entry in, placed or not (#2022: a team's Past contests), each once. */
@@ -162,11 +168,6 @@ export interface LeagueChampionshipYearRepository {
    * written, when it was already closed, which a close never undoes.
    */
   close(key: LeagueChampionshipYearKey, closedAt: Date, standings: readonly LeagueChampionshipYearStandingRow[], jobs: readonly BackgroundJobRequest[]): Promise<boolean>;
-  /**
-   * Stores a closed year's standings when it has none: a year closed before the close stored them
-   * (#2666). The close and its frozen profiles are kept. False when it has them already.
-   */
-  storeMissingStandings(key: LeagueChampionshipYearKey, standings: readonly LeagueChampionshipYearStandingRow[]): Promise<boolean>;
 }
 
 /** One squad's final place in a closed year, as the close writes it (#2666). */
@@ -218,11 +219,6 @@ export interface ChampionshipYearRepository {
   findLeaguesToClose(year: number): Promise<string[]>;
   /** Marks the year SETTLED; false when it was settled already. */
   settle(year: number, settledAt: Date): Promise<boolean>;
-  /**
-   * The league years closed with no standings stored, in a league with a squad: closed before the
-   * close stored them (#2666). The year-end job stores each one's.
-   */
-  findClosedYearsWithoutStandings(): Promise<LeagueChampionshipYearKey[]>;
 }
 
 /**

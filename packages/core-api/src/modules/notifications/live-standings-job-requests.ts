@@ -8,7 +8,7 @@
 
 import { z } from 'zod';
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 
@@ -26,7 +26,7 @@ export type ContestLiveStandingsJobPayload = z.infer<typeof ContestLiveStandings
  * The job for one event whose results were written. Its dedupe key holds one waiting per event, so
  * a burst of score writes queues one: it reads the event's contests when it runs.
  */
-function sportEventLiveStandingsJob(jobs: Pick<BackgroundJobQueue, 'request'>, sportEventId: string): BackgroundJobRequest {
+function sportEventLiveStandingsJob(jobs: JobRequests, sportEventId: string): BackgroundJobRequest {
   return jobs.request(BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, { sportEventId }, {
     dedupeKey: `${BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS}:${sportEventId}`,
   });
@@ -41,7 +41,7 @@ function sportEventLiveStandingsJob(jobs: Pick<BackgroundJobQueue, 'request'>, s
  * The minute is rounded up, never down: a moment made mid-minute is due a buffer after it, and a
  * job run before that finds nothing due and, with no sweep to look again, would never send (#2849).
  */
-export function contestLiveStandingsJob(jobs: Pick<BackgroundJobQueue, 'request'>, contestId: string, runAt: Date): BackgroundJobRequest {
+export function contestLiveStandingsJob(jobs: JobRequests, contestId: string, runAt: Date): BackgroundJobRequest {
   const minute = new Date(Math.ceil(runAt.getTime() / 60_000) * 60_000);
   return jobs.request(BackgroundJobType.CONTEST_LIVE_STANDINGS, { contestId }, {
     runAt: minute,

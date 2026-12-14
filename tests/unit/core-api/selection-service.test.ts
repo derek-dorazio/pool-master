@@ -410,9 +410,6 @@ describe('#324 SelectionService.getSelectionState', () => {
     expect(view.status).toBe('LIVE');
     expect(view.selectionGroups.map((group) => group.groupId)).toEqual(['tier-1', 'tier-2']);
     expect(view.selectionGroups.map((group) => group.picksFromGroup)).toEqual([2, 2]);
-    // Order index is within a tier, so sorting the field by it interleaves the tiers: both
-    // tiers' first placed golfers come before tier 1's second.
-    expect(view.availableSportEventParticipantIds).toEqual(['sep-a', 'sep-d', 'sep-b', 'sep-c']);
   });
 
   it('shows an anonymous reader the room with no entry of their own', async () => {
@@ -455,6 +452,8 @@ describe('#324 SelectionService.getSelectionState', () => {
       actorUserId: OWNER_USER_ID,
     });
     expect(unknown.selectedEntryId).toBe(ENTRY_ID);
+    // No entry of the contest is one the viewer may see, so the API says so (#3133).
+    expect(unknown.askedEntryHidden).toBe(true);
   });
 
   it('marks the room complete once every entry holds a full roster', async () => {
@@ -487,18 +486,17 @@ describe('#324 SelectionService.getSelectionState', () => {
 
     const view = await setup({ picks: taken }).service.getSelectionState({ contestId: CONTEST_ID });
 
-    expect(view.availableSportEventParticipantIds).toContain('sep-a');
+    expect(view.selectionGroups.flatMap((group) => group.participants).find((row) => row.sportEventParticipantId === 'sep-a')?.isAvailable).toBe(true);
   });
 
-  it('leaves an inactive field row out of the available ids while keeping it in its group', async () => {
+  it('marks an inactive field row unavailable while keeping it in its group', async () => {
     const { service } = setup({
       field: [fieldRow('sep-a', 'p-a', false), fieldRow('sep-b', 'p-b'), fieldRow('sep-c', 'p-c'), fieldRow('sep-d', 'p-d')],
     });
 
     const view = await service.getSelectionState({ contestId: CONTEST_ID });
 
-    expect(view.availableSportEventParticipantIds).not.toContain('sep-a');
-    expect(view.selectionGroups[0].participants.map((p) => p.sportEventParticipantId)).toContain('sep-a');
+    expect(view.selectionGroups[0].participants.find((row) => row.sportEventParticipantId === 'sep-a')?.isAvailable).toBe(false);
   });
 
   it('places each pick in the room\'s history in its tier\'s round', async () => {
@@ -1306,10 +1304,10 @@ describe.each([
       picks: takenByOtherEntry,
     });
 
-  it('keeps a golfer another entry holds in the available ids', async () => {
+  it('keeps a golfer another entry holds available', async () => {
     const view = await room().service.getSelectionState({ contestId: CONTEST_ID });
 
-    expect(view.availableSportEventParticipantIds).toContain('sep-a');
+    expect(view.selectionGroups.flatMap((group) => group.participants).find((row) => row.sportEventParticipantId === 'sep-a')?.isAvailable).toBe(true);
   });
 });
 
@@ -1664,7 +1662,6 @@ describe('SelectionService Clutch Card rooms (#2030): one player per tier of the
 
     expect(deps.field.findBySportEvent).not.toHaveBeenCalled();
     expect(deps.tiers.getEffectiveTiersAndValuations).toHaveBeenCalledWith(EVENT_ID, FIELD, { coveredSlotDefinitionIds: ['def-tournament'], setKind: TierSetKind.PLAYER });
-    expect(view.availableSportEventParticipantIds).toEqual(['sep-a', 'sep-d', 'sep-b', 'sep-c']);
     expect(view.rosterSize).toBe(2);
     expect(view.selectionGroups.map((group) => group.picksFromGroup)).toEqual([1, 1]);
   });
@@ -1751,7 +1748,7 @@ describe('SelectionService.previewLineup: a roster setup\'s pick screen before i
     const preview = await service.previewLineup({ sportEventId: EVENT_ID, rules: TIERED_ONE_EACH, sportEventParticipantIds: [] });
 
     expect(preview.selectionGroups.flatMap((group) => group.participants).every((row) => !row.isSelected)).toBe(true);
-    expect([...preview.availableSportEventParticipantIds].sort()).toEqual(['sep-a', 'sep-b', 'sep-c', 'sep-d']);
+    expect(preview.selectionGroups.flatMap((group) => group.participants).filter((row) => row.isAvailable).map((row) => row.sportEventParticipantId).sort()).toEqual(['sep-a', 'sep-b', 'sep-c', 'sep-d']);
     expect(preview.isComplete).toBe(false);
   });
 

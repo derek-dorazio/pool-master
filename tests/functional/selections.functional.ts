@@ -19,6 +19,7 @@ import {
   getFunctionalPrisma,
 } from './setup';
 import { randomUUID } from 'node:crypto';
+import { expectDefined } from '../support/expect-defined';
 import { SelectionPickResponseSchema } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { freshEventEdition } from '../support/event-edition';
@@ -146,20 +147,12 @@ async function seedRoomGuardFixture() {
     },
   });
 
-  if (!inviteResponse.data) {
-    throw new Error('Builder: generateInviteLink failed for draft functional fixture');
-  }
-
-  const acceptResponse = await acceptInvitation({
+  await acceptInvitation({
     client: challenger.client,
     body: {
       inviteCode: inviteResponse.data.invitation.inviteCode,
     },
   });
-
-  if (!acceptResponse.data) {
-    throw new Error('Builder: acceptInvitation failed for draft functional fixture');
-  }
 
   const { contestId } = await seedContestFixture(league.id, {
     name: 'Draft Functional Contest',
@@ -172,9 +165,6 @@ async function seedRoomGuardFixture() {
       contestId,
     },
   });
-  if (!commissionerEntry.data) {
-    throw new Error('Builder: enterContest failed for commissioner draft fixture');
-  }
 
   const challengerEntry = await enterContest({
     client: challenger.client,
@@ -182,9 +172,6 @@ async function seedRoomGuardFixture() {
       contestId,
     },
   });
-  if (!challengerEntry.data) {
-    throw new Error('Builder: enterContest failed for challenger draft fixture');
-  }
   // A selection room is always one event's (#713).
   const event = await seedMultiTierGolfEvent({ tierCount: 1, golfersPerTier: 1 });
   await attachContestEvent(contestId, event.sportEventId);
@@ -221,20 +208,12 @@ async function seedBudgetPickFixture(options: { rosterSize?: number; salaryCap?:
     },
   });
 
-  if (!inviteResponse.data) {
-    throw new Error('Builder: generateInviteLink failed for budget fixture');
-  }
-
-  const acceptResponse = await acceptInvitation({
+  await acceptInvitation({
     client: challenger.client,
     body: {
       inviteCode: inviteResponse.data.invitation.inviteCode,
     },
   });
-
-  if (!acceptResponse.data) {
-    throw new Error('Builder: acceptInvitation failed for budget fixture');
-  }
 
   const { contestId } = await seedContestFixture(league.id, {
     name: 'Budget Functional Contest',
@@ -254,9 +233,6 @@ async function seedBudgetPickFixture(options: { rosterSize?: number; salaryCap?:
       contestId,
     },
   });
-  if (!commissionerEntry.data) {
-    throw new Error('Builder: enterContest failed for commissioner budget fixture');
-  }
 
   const challengerEntry = await enterContest({
     client: challenger.client,
@@ -264,9 +240,6 @@ async function seedBudgetPickFixture(options: { rosterSize?: number; salaryCap?:
       contestId,
     },
   });
-  if (!challengerEntry.data) {
-    throw new Error('Builder: enterContest failed for challenger budget fixture');
-  }
 
   const prisma = getFunctionalPrisma();
   const sport = await prisma.sport.upsert({
@@ -357,10 +330,6 @@ async function seedTieredDraftFixture(options: {
       contestId,
     },
   });
-
-  if (!entryResponse.data) {
-    throw new Error('Builder: enterContest failed for tiered draft fixture');
-  }
 
   const prisma = getFunctionalPrisma();
   const sport = await prisma.sport.upsert({
@@ -467,6 +436,7 @@ describe('SDK Functional: Roster Selection', () => {
     const fixture = await seedRoomGuardFixture();
 
     const wrongEntryResponse = await selectContestPick({
+      throwOnError: false,
       client: fixture.challenger.client,
       path: {
         contestId: fixture.contestId,
@@ -481,6 +451,7 @@ describe('SDK Functional: Roster Selection', () => {
     });
 
     const wrongEntryUnselect = await unselectContestPick({
+      throwOnError: false,
       client: fixture.challenger.client,
       path: {
         contestId: fixture.contestId,
@@ -495,6 +466,7 @@ describe('SDK Functional: Roster Selection', () => {
     });
 
     const missingStateResponse = await getSelectionState({
+      throwOnError: false,
       client: fixture.commissioner.client,
       path: {
         contestId: randomUUID(),
@@ -518,12 +490,12 @@ describe('SDK Functional: Roster Selection', () => {
     });
 
     expect(stateResponse.data).toBeDefined();
-    expect(stateResponse.data?.contestId).toBe(fixture.contestId);
-    expect(stateResponse.data?.contestType).toBe(ContestType.BUDGET_PICK);
-    expect(stateResponse.data?.myEntryId).toBe(fixture.commissionerEntryId);
-    expect(stateResponse.data?.rosterSize).toBe(1);
-    expect(stateResponse.data?.pickHistories).toHaveLength(0);
-    expect(stateResponse.data?.availableParticipantIds).toEqual(
+    expect(stateResponse.data.contestId).toBe(fixture.contestId);
+    expect(stateResponse.data.contestType).toBe(ContestType.BUDGET_PICK);
+    expect(stateResponse.data.myEntryId).toBe(fixture.commissionerEntryId);
+    expect(stateResponse.data.rosterSize).toBe(1);
+    expect(stateResponse.data.pickHistories).toHaveLength(0);
+    expect(stateResponse.data.selectionGroups?.flatMap((group) => group.participants.map((row) => row.sportEventParticipantId))).toEqual(
       expect.arrayContaining([fixture.firstEventParticipantId, fixture.secondEventParticipantId]),
     );
 
@@ -538,15 +510,15 @@ describe('SDK Functional: Roster Selection', () => {
 
     expect(firstPickResponse.data).toBeDefined();
     expectMatchesSchema(SelectionPickResponseSchema, firstPickResponse.data);
-    expect(firstPickResponse.data?.picks).toHaveLength(1);
-    expect(firstPickResponse.data?.picks[0]).toEqual(
+    expect(firstPickResponse.data.picks).toHaveLength(1);
+    expect(firstPickResponse.data.picks[0]).toEqual(
       expect.objectContaining({
         entryId: fixture.commissionerEntryId,
         participantId: fixture.firstEventParticipantId,
         price: 3200,
       }),
     );
-    expect(firstPickResponse.data?.lineupSummary).toMatchObject({ spent: 3200, openSlots: 0 });
+    expect(firstPickResponse.data.lineupSummary).toMatchObject({ spent: 3200, openSlots: 0 });
 
     const afterPickStateResponse = await getSelectionState({
       client: fixture.commissioner.client,
@@ -555,15 +527,15 @@ describe('SDK Functional: Roster Selection', () => {
       },
     });
 
-    expect(afterPickStateResponse.data?.pickHistories).toHaveLength(1);
-    expect(afterPickStateResponse.data?.pickHistories[0]).toEqual(
+    expect(afterPickStateResponse.data.pickHistories).toHaveLength(1);
+    expect(afterPickStateResponse.data.pickHistories[0]).toEqual(
       expect.objectContaining({
         entryId: fixture.commissionerEntryId,
         participantId: fixture.firstEventParticipantId,
         price: 3200,
       }),
     );
-    expect(afterPickStateResponse.data?.availableParticipantIds).toEqual(
+    expect(afterPickStateResponse.data.selectionGroups?.flatMap((group) => group.participants.map((row) => row.sportEventParticipantId))).toEqual(
       expect.arrayContaining([fixture.firstEventParticipantId, fixture.secondEventParticipantId]),
     );
   });
@@ -579,10 +551,10 @@ describe('SDK Functional: Roster Selection', () => {
       path: { contestId: fixture.contestId, entryId: fixture.commissionerEntryId, sportEventParticipantId },
     });
 
-    expect((await pickFor(fixture.secondEventParticipantId)).response?.status).toBe(200);
+    expect((await pickFor(fixture.secondEventParticipantId)).response.status).toBe(200);
     const fullRoom = await pickFor(fixture.firstEventParticipantId);
-    expect(fullRoom.response?.status).toBe(200);
-    expect(fullRoom.data?.lineupSummary).toEqual({
+    expect(fullRoom.response.status).toBe(200);
+    expect(fullRoom.data.lineupSummary).toEqual({
       contestType: ContestType.BUDGET_PICK,
       salaryCap,
       spent: 8300,
@@ -593,6 +565,7 @@ describe('SDK Functional: Roster Selection', () => {
     });
 
     const submitted = await submitContestEntry({
+      throwOnError: false,
       client: fixture.commissioner.client,
       path: await entrySlotPath(fixture.commissioner.client, fixture.contestId, fixture.commissionerEntryId, fixture.sportEventId),
     });
@@ -623,6 +596,7 @@ describe('SDK Functional: Roster Selection', () => {
       path: { contestId: fixture.contestId, entryId: fixture.commissionerEntryId, sportEventParticipantId },
     });
     const submit = async () => submitContestEntry({
+      throwOnError: false,
       client: fixture.commissioner.client,
       path: await entrySlotPath(fixture.commissioner.client, fixture.contestId, fixture.commissionerEntryId, fixture.sportEventId),
     });
@@ -631,17 +605,17 @@ describe('SDK Functional: Roster Selection', () => {
       where: { contestEntryId: fixture.commissionerEntryId },
     })).status;
 
-    expect((await pickFor(fixture.firstEventParticipantId)).response?.status).toBe(200);
+    expect((await pickFor(fixture.firstEventParticipantId)).response.status).toBe(200);
     expect((await submit()).response?.status).toBe(200);
     expect(await entryStatus()).toBe('SUBMITTED');
 
     const unpicked = await unpickFor(fixture.firstEventParticipantId);
-    expect(unpicked.response?.status).toBe(200);
-    expect(unpicked.data?.entryStatus).toBe('DRAFT');
+    expect(unpicked.response.status).toBe(200);
+    expect(unpicked.data.entryStatus).toBe('DRAFT');
     const overCap = await pickFor(fixture.secondEventParticipantId);
-    expect(overCap.response?.status).toBe(200);
-    expect(overCap.data?.lineupSummary).toMatchObject({ spent: 5100, isOverBudget: true, openSlots: 0 });
-    expect(overCap.data?.entryStatus).toBe('DRAFT');
+    expect(overCap.response.status).toBe(200);
+    expect(overCap.data.lineupSummary).toMatchObject({ spent: 5100, isOverBudget: true, openSlots: 0 });
+    expect(overCap.data.entryStatus).toBe('DRAFT');
     expect(await entryStatus()).toBe('DRAFT');
 
     expectFunctionalError(await submit(), { status: 409, code: 'ENTRY_OVER_BUDGET' });
@@ -653,6 +627,7 @@ describe('SDK Functional: Roster Selection', () => {
   it('lets only one of two simultaneous selections onto a one-golfer roster, refusing the other as complete', async () => {
     const fixture = await seedBudgetPickFixture({ rosterSize: 1 });
     const pickFor = (sportEventParticipantId: string) => selectContestPick({
+      throwOnError: false,
       client: fixture.commissioner.client,
       path: { contestId: fixture.contestId, entryId: fixture.commissionerEntryId, sportEventParticipantId },
     });
@@ -660,7 +635,7 @@ describe('SDK Functional: Roster Selection', () => {
     const answers = await Promise.all([pickFor(fixture.firstEventParticipantId), pickFor(fixture.secondEventParticipantId)]);
 
     expect(answers.map((answer) => answer.response?.status).sort((a, b) => (a ?? 0) - (b ?? 0))).toEqual([200, 400]);
-    expectFunctionalError(answers.find((answer) => answer.response?.status === 400) ?? {}, { status: 400, code: 'ENTRY_COMPLETE' });
+    expectFunctionalError(expectDefined(answers.find((answer) => answer.response?.status === 400), 'the refused selection'), { status: 400, code: 'ENTRY_COMPLETE' });
     const rows = await getFunctionalPrisma().contestEntryPick.findMany({ where: { entryId: fixture.commissionerEntryId } });
     expect(rows).toHaveLength(1);
   });
@@ -674,10 +649,10 @@ describe('SDK Functional: Roster Selection', () => {
 
     const answers = await Promise.all([pickFirst(), pickFirst()]);
 
-    expect(answers.map((answer) => answer.response?.status)).toEqual([200, 200]);
+    expect(answers.map((answer) => answer.response.status)).toEqual([200, 200]);
     // Both answers show the entry holding the one golfer.
-    expect(answers.map((answer) => answer.data?.picks.length)).toEqual([1, 1]);
-    expect(answers[0].data?.picks[0]?.participantId).toEqual(answers[1].data?.picks[0]?.participantId);
+    expect(answers.map((answer) => answer.data.picks.length)).toEqual([1, 1]);
+    expect(answers[0].data.picks[0]?.participantId).toEqual(answers[1].data.picks[0]?.participantId);
     const rows = await getFunctionalPrisma().contestEntryPick.findMany({ where: { entryId: fixture.commissionerEntryId } });
     expect(rows).toHaveLength(1);
   });
@@ -696,12 +671,12 @@ describe('SDK Functional: Roster Selection', () => {
     });
 
     expect(stateResponse.data).toBeDefined();
-    expect(stateResponse.data?.contestId).toBe(fixture.contestId);
-    expect(stateResponse.data?.contestType).toBe(ContestType.TIERED);
-    expect(stateResponse.data?.myEntryId).toBe(fixture.entryId);
-    expect(stateResponse.data?.selectedEntryId).toBe(fixture.entryId);
-    expect(stateResponse.data?.selectionGroups).toHaveLength(1);
-    expect(stateResponse.data?.selectionGroups?.[0]).toEqual(
+    expect(stateResponse.data.contestId).toBe(fixture.contestId);
+    expect(stateResponse.data.contestType).toBe(ContestType.TIERED);
+    expect(stateResponse.data.myEntryId).toBe(fixture.entryId);
+    expect(stateResponse.data.selectedEntryId).toBe(fixture.entryId);
+    expect(stateResponse.data.selectionGroups).toHaveLength(1);
+    expect(stateResponse.data.selectionGroups?.[0]).toEqual(
       expect.objectContaining({
         groupId: 'tier-1',
         groupName: 'Tier 1',
@@ -709,14 +684,13 @@ describe('SDK Functional: Roster Selection', () => {
         picksFromGroup: 1,
       }),
     );
-    expect(stateResponse.data?.selectionGroups?.[0]?.participants[0]).toEqual(
+    expect(stateResponse.data.selectionGroups?.[0]?.participants[0]).toEqual(
       expect.objectContaining({
         sportEventParticipantId: fixture.sportEventParticipantId,
         isSelected: false,
       }),
     );
-    expect(stateResponse.data?.availableParticipantIds).toContain(fixture.sportEventParticipantId);
-    expect(stateResponse.data?.pickHistories).toHaveLength(0);
+    expect(stateResponse.data.pickHistories).toHaveLength(0);
 
     const submitResponse = await selectContestPick({
       client: fixture.commissioner.client,
@@ -730,12 +704,12 @@ describe('SDK Functional: Roster Selection', () => {
     // #1259: the answer is the entry's own change, not the room.
     expect(submitResponse.data).toBeDefined();
     expectMatchesSchema(SelectionPickResponseSchema, submitResponse.data);
-    expect(submitResponse.data?.contestId).toBe(fixture.contestId);
-    expect(submitResponse.data?.entryId).toBe(fixture.entryId);
-    expect(submitResponse.data?.entryStatus).toBe('DRAFT');
-    expect(submitResponse.data?.lineupSummary).toBeNull();
-    expect(submitResponse.data?.picks).toHaveLength(1);
-    expect(submitResponse.data?.picks[0]).toEqual(
+    expect(submitResponse.data.contestId).toBe(fixture.contestId);
+    expect(submitResponse.data.entryId).toBe(fixture.entryId);
+    expect(submitResponse.data.entryStatus).toBe('DRAFT');
+    expect(submitResponse.data.lineupSummary).toBeNull();
+    expect(submitResponse.data.picks).toHaveLength(1);
+    expect(submitResponse.data.picks[0]).toEqual(
       expect.objectContaining({
         entryId: fixture.entryId,
         participantId: fixture.sportEventParticipantId,
@@ -754,7 +728,7 @@ describe('SDK Functional: Roster Selection', () => {
         sportEventParticipantId: fixture.sportEventParticipantId,
       },
     });
-    expect(repeatResponse.data?.picks.map((pick) => pick.participantId)).toEqual([fixture.sportEventParticipantId]);
+    expect(repeatResponse.data.picks.map((pick) => pick.participantId)).toEqual([fixture.sportEventParticipantId]);
 
     const afterPickStateResponse = await getSelectionState({
       client: fixture.commissioner.client,
@@ -766,20 +740,19 @@ describe('SDK Functional: Roster Selection', () => {
       },
     });
 
-    expect(afterPickStateResponse.data?.pickHistories).toHaveLength(1);
-    expect(afterPickStateResponse.data?.pickHistories[0]).toEqual(
+    expect(afterPickStateResponse.data.pickHistories).toHaveLength(1);
+    expect(afterPickStateResponse.data.pickHistories[0]).toEqual(
       expect.objectContaining({
         participantId: fixture.sportEventParticipantId,
         tierId: 'tier-1',
         tierName: 'Tier 1',
       }),
     );
-    expect(afterPickStateResponse.data?.isComplete).toBe(true);
-    expect(afterPickStateResponse.data?.availableParticipantIds).toContain(fixture.sportEventParticipantId);
-    expect(afterPickStateResponse.data?.selectionGroups?.[0]?.selectedParticipantIds).toEqual([
+    expect(afterPickStateResponse.data.isComplete).toBe(true);
+    expect(afterPickStateResponse.data.selectionGroups?.[0]?.selectedParticipantIds).toEqual([
       fixture.sportEventParticipantId,
     ]);
-    expect(afterPickStateResponse.data?.selectionGroups?.[0]?.participants[0]?.isSelected).toBe(true);
+    expect(afterPickStateResponse.data.selectionGroups?.[0]?.participants[0]?.isSelected).toBe(true);
   });
 
   it('pool-master-mab replaces and unselects participants in a completed tiered entry group', async () => {
@@ -790,7 +763,7 @@ describe('SDK Functional: Roster Selection', () => {
       client: fixture.commissioner.client,
       path: { contestId: fixture.contestId, entryId: fixture.entryId, sportEventParticipantId },
     });
-    const heldIds = (response: Awaited<ReturnType<typeof pick>>) => response.data?.picks.map((row) => row.participantId);
+    const heldIds = (response: Awaited<ReturnType<typeof pick>>) => response.data.picks.map((row) => row.participantId);
 
     await pick(firstParticipantId);
     const secondPickResponse = await pick(secondParticipantId);
@@ -816,7 +789,7 @@ describe('SDK Functional: Roster Selection', () => {
     expect(heldIds(repeatUnselect)).toEqual([replacementParticipantId]);
 
     const room = await getSelectionState({ client: fixture.commissioner.client, path: { contestId: fixture.contestId }, query: { entryId: fixture.entryId } });
-    expect(room.data?.selectionGroups?.[0]?.selectedParticipantIds).toEqual([replacementParticipantId]);
+    expect(room.data.selectionGroups?.[0]?.selectedParticipantIds).toEqual([replacementParticipantId]);
   });
 
   // #479 — the defect: the selection room took each tier's pick count from the event and ignored
@@ -830,6 +803,7 @@ describe('SDK Functional: Roster Selection', () => {
     const [firstId, secondId, thirdId] = event.tierFieldRowIds[0];
 
     const created = await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: {
@@ -843,15 +817,15 @@ describe('SDK Functional: Roster Selection', () => {
     expect(created.response?.status).toBe(201);
     const contestId = created.data?.contest.id as string;
 
-    const opened = await openContest({ client: commissioner.client, path: { id: league.id, contestId } });
+    const opened = await openContest({ throwOnError: false, client: commissioner.client, path: { id: league.id, contestId } });
     expect(opened.response?.status).toBe(200);
     const entered = await enterContest({ client: commissioner.client, path: { contestId } });
-    const entryId = entered.data?.entry.id as string;
+    const entryId = entered.data.entry.id;
     expect(entryId).toBeTruthy();
 
     const room = await getSelectionState({ client: commissioner.client, path: { contestId }, query: { entryId } });
-    expect(room.data?.rosterSize).toBe(6);
-    expect(room.data?.selectionGroups?.map((group) => group.picksFromGroup)).toEqual([2, 2, 2]);
+    expect(room.data.rosterSize).toBe(6);
+    expect(room.data.selectionGroups?.map((group) => group.picksFromGroup)).toEqual([2, 2, 2]);
 
     const pick = (sportEventParticipantId: string) => selectContestPick({
       client: commissioner.client,
@@ -859,10 +833,10 @@ describe('SDK Functional: Roster Selection', () => {
     });
     await pick(firstId);
     const secondPick = await pick(secondId);
-    expect(secondPick.data?.picks.map((row) => row.participantId)).toEqual([firstId, secondId]);
+    expect(secondPick.data.picks.map((row) => row.participantId)).toEqual([firstId, secondId]);
 
     const thirdPick = await pick(thirdId);
-    expect(thirdPick.data?.picks.map((row) => row.participantId)).toEqual([firstId, thirdId]);
+    expect(thirdPick.data.picks.map((row) => row.participantId)).toEqual([firstId, thirdId]);
   });
 
   it('#198 lets two entries in a budget-pick room hold the same participant', async () => {
@@ -873,7 +847,7 @@ describe('SDK Functional: Roster Selection', () => {
       path: { contestId: fixture.contestId, entryId: fixture.commissionerEntryId, sportEventParticipantId: fixture.firstEventParticipantId },
     });
 
-    expect(firstPickResponse.data?.picks).toHaveLength(1);
+    expect(firstPickResponse.data.picks).toHaveLength(1);
 
     const samePickResponse = await selectContestPick({
       client: fixture.challenger.client,
@@ -882,12 +856,12 @@ describe('SDK Functional: Roster Selection', () => {
 
     // Both entries now hold it; each answer carries only its own entry's picks, so the challenger
     // sees one row, their own, and the commissioner's pick never reaches them.
-    expect(samePickResponse.data?.picks).toEqual([
+    expect(samePickResponse.data.picks).toEqual([
       expect.objectContaining({
         entryId: fixture.challengerEntryId,
         participantId: fixture.firstEventParticipantId,
       }),
     ]);
-    expect(samePickResponse.data?.lineupSummary).toMatchObject({ openSlots: 0 });
+    expect(samePickResponse.data.lineupSummary).toMatchObject({ openSlots: 0 });
   });
 });

@@ -13,6 +13,9 @@
  * Any member access named `NODE_ENV` is reported, not only `process.env.NODE_ENV`: backend
  * code takes an injected `env: NodeJS.ProcessEnv`, and `env.NODE_ENV` is the same read.
  * Destructuring (`const { NODE_ENV } = process.env`) is the same read too.
+ *
+ * Rule: rules/service-rules.md §1 *Which Environment This Is*
+ * Why lint: `process.env.NODE_ENV` is a global any code can read; the compiler cannot scope it.
  */
 const NAME = 'NODE_ENV';
 

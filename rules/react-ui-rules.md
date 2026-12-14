@@ -69,7 +69,14 @@ Examples:
   - base URL configuration
   - very small app-local convenience helpers if truly needed
 - If the generated contract is wrong, fix the backend DTO/route schema and regenerate. Do not invent local replacement contracts.
-- It is acceptable to derive UI-specific view data from generated/domain types when needed for presentation, sorting, grouping, or component ergonomics.
+- Render the API's answer as it arrives. See *The web never reworks an API answer*, below.
+- Read `response.data` straight. The SDK throws on every refusal (`throwOnError` is set once in
+  the generator config, so `data` is typed present), and `lib/api.ts` holds the one error
+  interceptor: a refusal arrives as `ApiError` with the envelope's code, a 2xx with no body as
+  `ApiUnexpectedAnswerError`. Screens read both through `extractErrorMessage` / `hasErrorCode`.
+- An auth-lifecycle call (login, logout, register, the session refresh) passes
+  `meta: AUTH_LIFECYCLE`, so its 401 is its answer and never starts a refresh. Nothing matches
+  request URLs.
 - Do not create alternative API object shapes that drift from the exported contract just to make components easier to write.
 
 ### Banned Patterns
@@ -82,10 +89,54 @@ Examples:
   questions
 - `as any`, `as unknown as`, or manual shape rewriting to bypass generated types
 - Continuing to use legacy manual-client helpers when generated SDK operations now exist
+- A call-site check for missing data or a returned `error` (`if (!response.data) …`,
+  `response.data ?? …`, re-throwing `response.error`): the client already threw
 - Any domain value written in web code or imported from a shared constant: option lists,
   ranges, limits, defaults, thresholds, penalties or scoring numbers. The API returns them;
   the web app owns only display strings and pure layout constants
   (`rules/domain-model-conventions-rules.md` §17 *The web app holds no domain values*)
+
+### The web never reworks an API answer
+
+The screen shows what the API sends, in the order and shape it sends it (Derek, 2026-12-13;
+`rules/architecture-principles.md` §2 principle 4, *The web invents nothing*, states it; this
+section is how a screen keeps it).
+After a call returns, web code does not sort, group, filter, count, merge or derive from the
+answer to suit a screen. When a screen needs a different order, shape or fact, the API sends
+it: a field on the DTO, a list in display order, or a named read for the question. This is
+`rules/domain-model-conventions-rules.md` §17 *One computation per fact* across the
+backend/web boundary: a fact the web works out is a second computation of it, which drifts.
+
+- **The one exception: the user sorting and filtering a `DataGrid`.** A screen may load the
+  rows the API sent into the shared `DataGrid` (`features/shared/ui/data-grid.tsx`), whose
+  column sort, filters and search let the *user* reorder and narrow them. Rows enter the grid
+  in the API's order, with no sort or filter applied by the screen; a grid's default sort is
+  the API's order. A user choosing a view of the rows is not the screen deciding for them.
+- **Still allowed:** user-driven view state (which tab is open, which row is expanded, the
+  search text typed into a `DataGrid`); formatting a value for display (dates, numbers, money, display strings
+  through the shared formatters and the display-strings module) and pure layout (which
+  columns show at a width, splitting a list the API sent into rows of a fixed size). Ordering
+  an enum marked `alphabeticalOrder` by its display strings in the reader's language
+  (`rules/ux-rules.md` §16 item 9, *Sorting follows the words*) is allowed too: it orders an
+  enum the web imports from the contract, not an API answer, by words only the web holds.
+- **Not allowed, for example:** re-sorting a list by date, position or name; finding a
+  team's next game or the round it went out in by scanning a bracket; working out a plan
+  change's effects, whether a contest is full, or which years have a championship from
+  several lists; counting rows; filtering a list by status before
+  showing it; sending the API a list of statuses so the browser chooses the question.
+- **Commissioner lists that can grow use `DataGrid`.** Members, teams, invitations and
+  contests can reach thousands of rows in a large league, so a commissioner screen listing
+  them uses `DataGrid` (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools* item 7, *Lists scale*), unless the screen is
+  purpose-built UI such as a leaderboard, a board or a pick room. A small fixed list (a
+  league's commissioners, a team's owners) stays a plain list. A purpose-built screen that
+  offers a search or a filter (a leaderboard's search and **My entries** switch) sends it to
+  the API as a query parameter and shows the rows that come back; only `DataGrid` narrows
+  rows in the browser.
+- **Read models per resource, not per screen.** The API answers in display order with the
+  facts a screen shows, shaped per resource (a contest's leaderboard, a league's members),
+  so two screens showing the same resource read the same answer rather than each getting an
+  endpoint of its own.
+- **Review:** `rules/review-triggers.md` §9 item 13 reads every web diff for this.
 
 ### Low-Level Transport Exceptions
 
@@ -107,9 +158,12 @@ Examples:
 ## 4. TanStack Query Rules
 
 - Use TanStack Query for server state.
-- Query functions should call real generated SDK functions.
-- Query keys should come from the shared query-key factory, not inline array
-  literals in pages/hooks.
+- A read is the generated query options of its API operation (`listCupsOptions(...)`
+  through `@/lib/api`): the query function and the key are generated together from the API
+  contract, so no read writes either by hand. See *Generated Query Options* below.
+- In a feature folder not yet moved to generated options, query functions call the
+  generated SDK functions and keys come from the shared query-key factory, never inline
+  array literals in pages or hooks.
 - Handle invalidation intentionally after mutations.
 - Components must handle:
   - loading
@@ -119,7 +173,46 @@ Examples:
 
 Do not hide broken requests with local fallbacks.
 
+### Generated Query Options
+
+Every read has one generated options function and one generated key function, named for
+its API operation (`getSquadYearOptions`, `getSquadYearQueryKey`). The SDK generator's
+TanStack Query plugin writes them beside the SDK into
+`packages/shared/generated/hey-api/@tanstack/`, `npm run api:refresh` rewrites them and
+`npm run api:check` fails when they are out of date. The web's typecheck is what compiles
+that folder: the shared package's build leaves it out, and the API never imports it.
+
+- **A hook adds policy only.** It spreads the generated options and adds `enabled`,
+  `staleTime`, retry and refetch settings, and a `select` that only picks the answer's data
+  out of its envelope (`select: (answer) => answer.cups`). A `select` never sorts, filters,
+  joins or renames (§3 *API Integration*).
+- **One read, one cache entry**, the generated one, holding the API's whole answer. A write
+  that puts an answer in the cache (`setQueryData`) writes that whole answer under the
+  generated key.
+- **A read that cannot be asked yet** (an id or a year still loading) is
+  `readWhenKnown(getSquadYearOptions, year === null ? null : { ... })` from
+  `@/lib/api-reads`: no request and no data until the values are known. It compiles only for
+  an operation that needs a value; a read that can be asked with nothing never waits.
+- **A write names the reads it makes stale by operation**, with
+  `readsOf(listCupsQueryKey, { path: { id: leagueId } })` from `@/lib/api-reads`: every
+  cached read of that operation asked with those path or query values. With no values it is
+  every read of the operation. A hook file may export a named list of its feature's reads
+  for writes to spread (`cupReads(leagueId)`). No hand-written key array and no operation
+  name as a string anywhere.
+- **`lib/api-reads.ts` holds exactly these two helpers.** A third is a new cross-cutting
+  pattern and gets an architecture review first (`workflow-rules.md` §2).
+- **Mutations stay hand-written in hook files**, on `useInvalidatingMutation`, because they
+  carry the invalidation. The generator writes no mutation options.
+- **A feature folder is one style at any commit.** Moving a folder moves every read in it,
+  deletes its entries from `lib/query-keys.ts`, and moves every write elsewhere that named
+  one of those entries to `readsOf` in the same pull request: a read cached under an old
+  key and a generated key at once is two keys for one fact. `lib/query-keys.ts` and the
+  `poolmaster/no-inline-query-keys` rule are deleted when the last folder has moved.
+
 ### Query-Key Factory Discipline
+
+These apply to a feature folder not yet moved to generated options. Add no new entry to the
+factory for a folder that has moved.
 
 - Define feature query keys in `clients/poolmaster/src/lib/query-keys.ts` or a
   feature-owned factory exported through that module.
@@ -248,16 +341,13 @@ Rules:
   allowed, because the untouched pages keep the old look and new work copies them. When the
   conversion is too big for one PR, the follow-up tickets are opened under the same epic when
   the pattern lands, and the old component stays marked as retiring in the gallery and the
-  catalog until the last one merges. Each new pattern also lands with a check that keeps it in
-  place (an ESLint rule or a scanner with a baseline that only shrinks, like
-  `rules:check:text-styles`) and with its gallery story (*Component Gallery*, below). A
-  baseline is only ever lowered: `rules:check:baseline-ratchet` compares every baseline with
-  the base commit and fails on an entry raised or added by hand (#1619), so a new baseline file
-  is added to that script's `BASELINES` list in the PR that creates it. A PR that makes a
-  scanner stricter fixes the copies it now finds; where that is too big for the PR, it lists
-  each raised entry, with the count it may reach and why, in `scripts/baseline-raises.json`,
-  the one sanctioned way up, which the reviewer sees in the diff. The entry is deleted once the
-  baseline is back down.
+  catalog until the last one merges. Each new pattern also lands with its gallery story (*Component Gallery*,
+  below), and is held in place by the component's own API where that can hold it: the old
+  component stops being exported, a prop stops accepting the free-form value
+  (`architecture-principles.md` §3 *How a rule is enforced*). **No new baseline or allow list is
+  created**, and none is raised (principle 8, *No grandfathering*): a PR that makes a check
+  stricter fixes every copy it finds. The baselines that still exist only shrink
+  (`rules:check:baseline-ratchet`) until #2825 deletes each with its code path.
 
 ### Server Data Form-State Hazard
 
@@ -384,6 +474,22 @@ accumulate.
   local DTO.
 - Keep local form-only schemas near the form when they model browser-only input
   state, but convert to generated request types at the submit boundary.
+- **A form's bounds are its request schema's.** Every length, range and list
+  limit a form checks is read from the shared request schema it submits to:
+  reuse the field, `pick`/`extend` the request schema (adding UI-only fields
+  such as "confirm password"), or read the bound with `requestMaxLength`,
+  `requestMinLength`, `requestNumberRange`, `requestMaxItems` or
+  `requestWholeNumbers` (`features/shared/ui/request-bounds.ts`) when the form
+  needs its own message or edits the value in another unit (dollars for
+  cents). A bound typed as a number drifts: sign-up once refused first names
+  between 51 and 100 characters that the API takes. A message quotes the bound
+  it read, never a number of its own. `poolmaster/no-literal-form-bounds` fails
+  a numeric literal, arithmetic on literals, or a same-file `const` set to one,
+  in `.min`, `.max`, `.length`, `.gt`, `.gte`, `.lt` or `.lte` on a zod chain in
+  the web app. `.min(1)` on `z.string()` or `z.array()`, which says the field
+  must be filled in, is allowed; on a number it is a floor the API owns. The
+  lint does not see a bound imported from another file or a comparison outside
+  a zod chain (`parsed >= 1`), so a reviewer reads for those.
 - Submit handlers should call React Query mutations, not raw SDK calls buried in
   component event handlers without cache behavior.
 - Successful submits must either invalidate affected query keys, update the
@@ -401,11 +507,8 @@ accumulate.
   extend it. Where the extracted piece lives is the location rule in
   `clients/poolmaster/src/features/shared/ui/README.md`: generic pieces in
   `features/shared/ui`, a product piece in the feature folder that owns it.
-- `npm run rules:check:duplicates` fails CI on a new near-identical block in
-  the web app. `scripts/duplicate-baseline.json` lists today's copies, each with
-  the ticket that removes it, or, when the two blocks only look alike, a one-line
-  `reason` it stays; a PR that removes one shrinks its entry and
-  `BASELINE_CEILING`, and a new copy never goes on the list.
+- `npm run rules:check:duplicates` fails CI on any near-identical block in
+  the web app. There is no list of copies allowed to stay.
 - Prefer shared primitives from `clients/poolmaster/src/features/shared/ui/`
   for buttons, inputs, textareas, modals, page templates, tiles, badges, and
   alerts.
@@ -473,15 +576,11 @@ accumulate.
   `score-total` (condensed), and a leaderboard's `DataGrid` takes `headerTone="scoreboard"`
   (navy header, gold column names). A `Button` or `LinkButton` used as a row or card, not as a button, takes
   `layout="row"` (sentence case, full width, left aligned, wraps; colour still comes from
-  `variant`), and a dropdown menu entry is a `MenuItem`. The `poolmaster/no-button-row-override`
-  ESLint rule flags a hand-typed `normal-case` or `tracking-normal` in their `className`. Beyond
-  that, a `Button`, `LinkButton` or `MenuItem`'s `className` only places it (margin, width, flex
-  or grid placement, visibility): `poolmaster/no-button-style-override` fails a class that sets
-  its height, padding, corner, colour, border, ring, outline, opacity, letter spacing or type
-  (#1615); `h-full` and `min-h-0` are placement and pass. A look the props don't offer is a new
-  variant in `shared/ui/button.tsx`. `eslint-rules/button-style-baseline.json` counts the
-  overrides each file still restyling one may have, per file, so a listed file cannot add one;
-  it only shrinks.
+  `variant`), and a dropdown menu entry is a `MenuItem`. A `Button`, `LinkButton` or `MenuItem`
+  takes no `className` at all (#1615, #3163): its look is `variant`, `size` and `layout`, and
+  where it sits is the typed `placement` prop (width, space above or after, row end, no shrink,
+  sitting in a line of text). A look the props don't offer is a new variant in
+  `shared/ui/button.tsx`; a placement they don't offer is a new `placement` field there.
 - **Text styles live in the shared parts; pages pick a part.** A title is a `Heading`, the small
   uppercase line over one is an `Eyebrow`, and every other piece of text is a `Text`: `body`
   (running text), `meta` (the muted line under a name: counts, dates, a team line), `caption`

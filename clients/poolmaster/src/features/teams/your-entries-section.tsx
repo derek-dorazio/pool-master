@@ -4,7 +4,7 @@ import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import type { ContestDto, ContestEntryDto, ContestEntryPlaceDto } from '@/lib/api';
 import { entryCurrentSlotStatus } from '@/features/contests/contest-events';
 import { describeOpenSlotPicks } from '@/features/contests/my-contest-entry';
-import { orderCurrentContests } from '@/features/contests/current-contests';
+import { shownCurrentContests } from '@/features/contests/current-contests';
 import { useMyContestEntries } from '@/features/contests/use-contest-entries';
 import { listedContestStartsAt } from '@/features/contests/use-contest-schedule';
 import { useLeagueContestsQuery } from '@/features/contests/use-league-contests-query';
@@ -33,7 +33,7 @@ import {
 export function YourEntriesSection({ leagueCode, leagueId }: { leagueCode: string; leagueId: string }) {
   const contestsQuery = useLeagueContestsQuery(leagueId);
   const myEntries = useMyContestEntries(leagueId, true);
-  const contests = orderCurrentContests(contestsQuery.data ?? [], { showDrafts: false });
+  const contests = shownCurrentContests(contestsQuery.data ?? [], { showDrafts: false });
 
   return (
     <SectionCard testId="my-team-your-entries" title={displayString('page.teams.yourEntriesYourEntries')}>

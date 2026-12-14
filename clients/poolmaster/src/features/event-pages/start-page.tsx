@@ -1,10 +1,9 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { PlanCap } from '@poolmaster/shared/domain';
 import type { EventPageDto, EventPageOfferDto, LeagueDto } from '@/lib/api';
-import { hasErrorCode } from '@/lib/errors';
+import { isAddressLeadingNowhere } from './event-page-address';
 import { getLogger } from '@/lib/logger';
 import { useAuth } from '@/features/auth/auth-context';
 import { useContestOfferingAtSlotQuery } from '@/features/contests/use-contest-offering-at-slot-query';
@@ -12,7 +11,7 @@ import { CreateLeagueModal } from '@/features/leagues/create-league-modal';
 import { LeagueIcon } from '@/features/leagues/league-icon';
 import { buildLeagueAdminContestPath, buildLeagueAdminPlanPath } from '@/features/leagues/league-routing';
 import { useLeaguesQuery } from '@/features/leagues/use-leagues-query';
-import { sportLeaguesUsedQuery } from '@/features/plans/use-sport-leagues-used';
+import { useSportLeaguesUsedQuery } from '@/features/plans/use-sport-leagues-used';
 import {
   Button,
   CopyButton,
@@ -22,8 +21,8 @@ import {
   Heading,
   LinkButton,
   LoadingState,
+  PanelCard,
   refetchFailed,
-  Tile,
 } from '@/features/shared/ui';
 import { EVENT_PAGE_ACTIONS, eventPageCopy, eventPageOfferCopy } from './event-page-copy';
 import { buildStartDestination, parseStartRequest, type StartRequest } from './start-path';
@@ -40,7 +39,7 @@ function PickerRow({ league, offer, page, request }: { league: LeagueDto; offer:
   const atSlotQuery = useContestOfferingAtSlotQuery(offer ? { leagueId: league.id, templateId: offer.template.id, seasonSlotId: offer.nextSlot.seasonSlotId } : null);
   const cap = league.planEntitlements.caps[PlanCap.SPORTS_LEAGUES_PER_YEAR];
   const isCapCounted = offer !== null && cap !== null;
-  const usedQuery = useQuery({ ...sportLeaguesUsedQuery(league.id, offer?.nextSlot.championshipYear ?? null, offer ? [offer.template.sportLeagueId] : []), enabled: isCapCounted });
+  const usedQuery = useSportLeaguesUsedQuery(league.id, offer?.nextSlot.championshipYear ?? null, offer ? [offer.template.sportLeagueId] : [], isCapCounted);
   const isChecking = (offer !== null && atSlotQuery.isPending) || (isCapCounted && usedQuery.isPending);
   const checkError = offer !== null ? atSlotQuery.error ?? (isCapCounted ? usedQuery.error : null) : null;
   const testId = `start-league-${league.leagueCode}`;
@@ -112,7 +111,7 @@ function StartForUser({ request }: { request: StartRequest }) {
     }
   }, [leaguesQuery.error, leaguesQuery.isError, logger, pageQuery.error, pageQuery.isError]);
 
-  if (hasErrorCode(pageQuery.error, 'EVENT_PAGE_NOT_FOUND')) {
+  if (isAddressLeadingNowhere(pageQuery.error)) {
     return <IncompleteLink />;
   }
   if (pageQuery.isError || leaguesQuery.isError) {
@@ -122,7 +121,7 @@ function StartForUser({ request }: { request: StartRequest }) {
     return <LoadingState body={displayString('page.eventPages.startGettingYourLeague')} testId="start-loading" />;
   }
 
-  const page = pageQuery.data;
+  const page = pageQuery.data.eventPage;
   const copy = eventPageCopy(page);
   const offer = request.templateId
     ? page.offers.find((candidate) => candidate.template.id === request.templateId) ?? null
@@ -150,7 +149,7 @@ function StartForUser({ request }: { request: StartRequest }) {
 
   return (
     <section className="mx-auto max-w-2xl space-y-6" data-testid="start-page">
-      <Tile className="space-y-4" padding="lg" radius="panel">
+      <PanelCard className="space-y-4" padding="lg">
         <Eyebrow>{displayString('page.eventPages.startYoureStarting', { name: copy.name })}</Eyebrow>
         <Heading level={1} variant="display">
           {runs.length ? displayString('page.eventPages.startWhichLeagueIs') : displayString('page.eventPages.startStartYourOwn')}
@@ -178,7 +177,7 @@ function StartForUser({ request }: { request: StartRequest }) {
         {runs.length ? (
           <p className="text-xs text-muted-foreground">{displayString('page.eventPages.startOnlyLeaguesWhere')}</p>
         ) : null}
-      </Tile>
+      </PanelCard>
       <CreateLeagueModal
         isOpen={showCreate}
         nextStep={offer ? displayString('page.eventPages.startNextStepOffer', { contestType: eventPageOfferCopy(copy, offer).contestTypeName, name: copy.name }) : displayString('page.eventPages.startNextStepContests', { name: copy.name })}

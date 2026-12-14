@@ -97,28 +97,28 @@ describe('previewRulesFor', () => {
 
   it('sends a budget setup as a roster preview and pick\'em, bracket and survivor as game previews, with a pick\'em\'s stored pick basis', () => {
     expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'BUDGET_PICK', rosterSize: 6, countedScores: 4 }, null)?.kind).toBe('roster');
-    expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'CONFIDENCE' }, ATS_PICK_EM)).toEqual({
+    expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'CONFIDENCE', rankedTopN: null }, ATS_PICK_EM)).toEqual({
       kind: 'games',
-      rules: { contestType: 'PICK_EM', mode: 'CONFIDENCE' },
+      rules: { contestType: 'PICK_EM', mode: 'CONFIDENCE', rankedTopN: null },
       pickBasis: 'AGAINST_THE_SPREAD',
     });
-    expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'STRAIGHT_UP' }, STRAIGHT_UP_PICK_EM)).toMatchObject({ pickBasis: 'STRAIGHT_UP' });
+    expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null }, STRAIGHT_UP_PICK_EM)).toMatchObject({ pickBasis: 'STRAIGHT_UP' });
     expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'BRACKET' }, { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } })).toEqual({
       kind: 'games',
       rules: { contestType: 'BRACKET' },
       pickBasis: undefined,
     });
-    expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'SURVIVOR', reuseTeamsOnceAllUsed: false }, { scoringDefinition: 'CORRECT_PICK', settings: null })).toEqual({
+    expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'SURVIVOR', lives: 2, reuseTeamsOnceAllUsed: false }, { scoringDefinition: 'CORRECT_PICK', settings: null })).toEqual({
       kind: 'games',
-      rules: { contestType: 'SURVIVOR', reuseTeamsOnceAllUsed: false },
+      rules: { contestType: 'SURVIVOR', lives: 2, reuseTeamsOnceAllUsed: false },
       pickBasis: undefined,
     });
   });
 
   it('sends no pick basis while the setup has no scoring yet, leaving it to the server', () => {
-    expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'STRAIGHT_UP' }, null)).toEqual({
+    expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null }, null)).toEqual({
       kind: 'games',
-      rules: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP' },
+      rules: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null },
       pickBasis: undefined,
     });
   });

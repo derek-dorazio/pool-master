@@ -34,8 +34,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
   integrationSyncFindings,
-  integrationSettlementWiring,
-} from '../helpers';
+  integrationSettlementWiring, integrationAdapters } from '../helpers';
 import { startMockContestFeedProvider } from '../mock-contest-feed-provider-helper';
 import { feedScopeOf, linkedProviderEvent, providerEventWhere } from '../../support/event-edition';
 
@@ -182,7 +181,6 @@ async function syncLinkedEventsLeagues(prisma: ReturnType<typeof getPrisma>): Pr
     select: { sportLeagueProviderMapping: { select: { id: true, sportLeagueId: true } } },
   });
   for (const { sportLeagueProviderMapping: mapping } of mappings) {
-    // poolmaster-allow-query-in-loop: test setup, once per league the linked events are in.
     await prisma.sportLeague.update({ where: { id: mapping.sportLeagueId }, data: { selectedProviderMappingId: mapping.id, isActive: true } });
   }
 }
@@ -194,7 +192,6 @@ async function startSlotsAtEventStarts(prisma: ReturnType<typeof getPrisma>): Pr
     select: { sportLeagueSeasonCompetitionSlotId: true, sportEvent: { select: { startDate: true } } },
   });
   for (const slot of slots) {
-    // poolmaster-allow-query-in-loop: test setup, once per linked event.
     await dateSyncedSlot(prisma, slot.sportLeagueSeasonCompetitionSlotId, { startsAt: slot.sportEvent.startDate, endsAt: null });
   }
 }
@@ -847,12 +844,12 @@ describe('mock contest feed provider event-first verification', () => {
     const provider = new MockContestFeedAdapter(mockProvider.baseUrl);
     const registry = new ProviderRegistry();
     registry.register(provider);
-    const settlement = createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() });
+    const settlement = createContestSettlementService(integrationAdapters(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() });
     // One queue and one runner over the job table, as the app has: two runners here would each
     // claim the other's jobs and fail them as unexpected.
     const backgroundJobs = integrationBackgroundJobs();
     const domainEvents = testDomainEvents({ queue: backgroundJobs.queue });
-    const eventLifecycleService = createEventLifecycleService(getAppPrisma(), { now: () => new Date(),
+    const eventLifecycleService = createEventLifecycleService(integrationAdapters(), { now: () => new Date(),
       domainEvents,
       contestSettlement: settlement,
       jobs: backgroundJobs.queue,
@@ -864,7 +861,7 @@ describe('mock contest feed provider event-first verification', () => {
     const eventSyncJobs = integrationEventSyncJobs(registry, {
       onEventDetail: (detail, scope) => persistence.persistEventDetailWithDiagnostics(detail, scope),
       onLiveScores: async (result, scope) =>
-        publishLiveScoreUpdate(result, { sportEventId: scope.sportEventId }, { now: () => new Date(), prisma, providerId: scope.providerId, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings() }),
+        publishLiveScoreUpdate(result, { sportEventId: scope.sportEventId }, { now: () => new Date(), prisma, ports: integrationAdapters(prisma), providerId: scope.providerId, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings() }),
     });
     const rootAdmin = await createTestUser({
       displayName: 'Golf Live E2E Root Admin',

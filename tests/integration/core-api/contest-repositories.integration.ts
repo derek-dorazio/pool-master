@@ -21,11 +21,14 @@ import { integrationSettlementWiring,
   cleanupTestData,
   createTestUser,
   getAppPrisma,
+  integrationEventPages,
   getPrisma,
   integrationBackgroundJobs,
   setupIntegrationTests,
   teardownIntegrationTests,
   integrationSyncFindings,
+  endJobAnswer, integrationAdapters, integrationContestService, integrationOfferings, integrationTiers,
+  integrationEventFieldCache,
 } from '../helpers';
 import { fixtureSeasonId, freshEventEdition, keyedSlotDefinitionId } from '../../support/event-edition';
 import { mockFn } from '../../support/mock-fn';
@@ -209,7 +212,7 @@ async function byEvent(entry: ContestEntry) {
  */
 function entryReminderSweeps(options: Pick<Parameters<typeof createEntryReminders>[1], 'email' | 'readConfig'>) {
   const jobs = integrationBackgroundJobs();
-  const reminders = createEntryReminders(getAppPrisma(), { ...options, jobs: jobs.queue, appBaseUrl: 'https://app.example.test' });
+  const reminders = createEntryReminders(integrationAdapters(), { tiers: integrationTiers(), ...options, jobs: jobs.queue, appBaseUrl: 'https://app.example.test' });
   // One runner for every sweep, each job run at the time of the sweep that queued it.
   let sweptAt = new Date(0);
   const runner = jobs.runWith({ CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(reminders, () => sweptAt) });
@@ -259,7 +262,7 @@ describe('ContestRepository', () => {
       const { league, event } = await createLeagueAndEvent();
       const draft = await createContest(league.id, event.id, 'Draft', ContestStatus.DRAFT);
       const openedAt = new Date('2026-06-01T12:00:00.000Z');
-      await repos().contests.transitionStatus(draft.id, { from: [ContestStatus.DRAFT], to: ContestStatus.OPEN, openedAt, nextReminderAt: openedAt });
+      await repos().contests.moveStatus([draft.id], { from: [ContestStatus.DRAFT], to: ContestStatus.OPEN, openedAt, nextReminderAt: openedAt });
       const finished = await createContest(league.id, event.id, 'Finished', ContestStatus.COMPLETED);
       const later = await createContest(league.id, event.id, 'Later', ContestStatus.OPEN);
       await getPrisma().contest.update({ where: { id: finished.id }, data: { nextReminderAt: new Date('2026-05-31T12:00:00.000Z') } });
@@ -619,17 +622,28 @@ describe('ContestRepository', () => {
     const contest = await createContest(league.id, event.id, 'To Start', ContestStatus.OPEN);
     const start = { from: [ContestStatus.OPEN], to: ContestStatus.ACTIVE };
 
-    await expect(repos().contests.transitionStatus(contest.id, start)).resolves.toBe(true);
-    await expect(repos().contests.transitionStatus(contest.id, start)).resolves.toBe(false);
+    await expect(repos().contests.moveStatus([contest.id], start)).resolves.toEqual([contest.id]);
+    await expect(repos().contests.moveStatus([contest.id], start)).resolves.toEqual([]);
     const started = await repos().contests.findById(contest.id);
     expect(started).toEqual(expect.objectContaining({ status: ContestStatus.ACTIVE, endsAt: undefined }));
 
     const endsAt = new Date('2026-06-07T22:00:00.000Z');
-    await expect(repos().contests.transitionStatus(contest.id, {
+    await expect(repos().contests.moveStatus([contest.id], {
       from: [ContestStatus.ACTIVE], to: ContestStatus.COMPLETED, endsAt,
-    })).resolves.toBe(true);
+    })).resolves.toEqual([contest.id]);
     const completed = await repos().contests.findById(contest.id);
     expect(completed).toEqual(expect.objectContaining({ status: ContestStatus.COMPLETED, endsAt }));
+  });
+
+  it('[leaves-others] moves only the contests named, leaving another contest in the same status as it was', async () => {
+    const { league, event } = await createLeagueAndEvent();
+    const named = await createContest(league.id, event.id, 'Named', ContestStatus.OPEN);
+    const other = await createContest(league.id, event.id, 'Not named', ContestStatus.OPEN);
+
+    await expect(repos().contests.moveStatus([named.id], { from: [ContestStatus.OPEN], to: ContestStatus.ACTIVE })).resolves.toEqual([named.id]);
+
+    await expect(repos().contests.findById(named.id)).resolves.toEqual(expect.objectContaining({ status: ContestStatus.ACTIVE }));
+    await expect(repos().contests.findById(other.id)).resolves.toEqual(expect.objectContaining({ status: ContestStatus.OPEN, updatedAt: other.updatedAt }));
   });
 
   it('transitions several contests in one write, only those still in the given statuses, and answers the ids it moved', async () => {
@@ -639,11 +653,11 @@ describe('ContestRepository', () => {
     const live = await createContest(league.id, event.id, 'Already live', ContestStatus.ACTIVE);
     const start = { from: [ContestStatus.OPEN], to: ContestStatus.ACTIVE };
 
-    const moved = await repos().contests.transitionStatuses([first.id, second.id, live.id], start);
+    const moved = await repos().contests.moveStatus([first.id, second.id, live.id], start);
 
     expect([...moved].sort()).toEqual([first.id, second.id].sort());
-    await expect(repos().contests.transitionStatuses([first.id, second.id], start)).resolves.toEqual([]);
-    await expect(repos().contests.transitionStatuses([], start)).resolves.toEqual([]);
+    await expect(repos().contests.moveStatus([first.id, second.id], start)).resolves.toEqual([]);
+    await expect(repos().contests.moveStatus([], start)).resolves.toEqual([]);
     for (const id of [first.id, second.id]) {
       await expect(repos().contests.findById(id)).resolves.toEqual(expect.objectContaining({ status: ContestStatus.ACTIVE }));
     }
@@ -664,8 +678,8 @@ describe('ContestRepository', () => {
       },
     };
 
-    await expect(repos().contests.transitionStatuses([open.id, live.id], start)).resolves.toEqual([open.id]);
-    await expect(repos().contests.transitionStatus(open.id, start)).resolves.toBe(false);
+    await expect(repos().contests.moveStatus([open.id, live.id], start)).resolves.toEqual([open.id]);
+    await expect(repos().contests.moveStatus([open.id], start)).resolves.toEqual([]);
 
     expect(asked).toEqual([[open.id]]);
     await expect(getPrisma().backgroundJob.findMany({ select: { type: true, payload: true, dedupeKey: true, status: true } })).resolves.toEqual([{
@@ -680,7 +694,7 @@ describe('ContestRepository', () => {
     const { league, event } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, 'Rolled back', ContestStatus.ACTIVE);
 
-    await expect(repos().contests.transitionStatus(contest.id, {
+    await expect(repos().contests.moveStatus([contest.id], {
       from: [ContestStatus.ACTIVE],
       to: ContestStatus.COMPLETED,
       endsAt: new Date('2026-06-07T22:00:00.000Z'),
@@ -849,7 +863,7 @@ async function draftOn(leagueId: string, sportEventId: string, name: string): Pr
   const { sportLeagueId } = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { sportLeagueId: true } });
   return {
     leagueId, ...coverage, name,
-    status: ContestStatus.DRAFT, contestType: ContestType.TIERED,
+    contestType: ContestType.TIERED,
     // Written with the contest, all or none (#2626).
     configuration: {
       templateId: await fixtureTemplateId(getPrisma(), { sportLeagueId, contestType: ContestType.TIERED }),
@@ -967,7 +981,7 @@ describe('ContestConfigurationRepository', () => {
     const notAsked = await createContest(league.id, event.id, 'Not asked', ContestStatus.OPEN);
     for (const [contest, rules] of [
       [tiered, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }],
-      [pickEm, { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP' }],
+      [pickEm, { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP', rankedTopN: null }],
       [notAsked, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }],
     ] as const) {
       await getPrisma().contestConfiguration.create({
@@ -1101,18 +1115,21 @@ describe('ContestConfigTemplateRepository', () => {
    * Every template belongs to one sport league (#1825); one with no league named goes in a scratch
    * league. It covers the slot definitions given (#2010), which must be its league's.
    */
-  async function createTemplate(key: string, slotDefinitionIds: readonly string[], sortOrder: number, sportLeagueId?: string) {
+  async function createTemplate(key: string, slotDefinitionIds: readonly string[], sortOrder: number, sportLeagueId?: string, { isDefault = false, pickEm = false } = {}) {
     const template = await getPrisma().contestConfigTemplate.create({
       data: {
         scoringConfigurationId: await newScoringConfigurationId(getPrisma()),
         sportLeagueId: sportLeagueId ?? (await createGolfLeagues()).pga.id,
         coverageMode: TemplateCoverageMode.ONE_SLOT,
-        contestType: 'TIERED',
+        contestType: pickEm ? ContestType.PICK_EM : ContestType.TIERED,
         templateKey: `${prefix}${key}`,
         name: `Template ${key}`,
         description: 'Integration template',
         sortOrder,
-        rulesConfigurationId: await newRulesConfigurationId(getPrisma(), { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 }),
+        isDefault,
+        rulesConfigurationId: await newRulesConfigurationId(getPrisma(), pickEm
+          ? { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP', rankedTopN: null }
+          : { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 }),
       },
     });
     await getPrisma().contestConfigTemplateSlot.createMany({
@@ -1165,6 +1182,30 @@ describe('ContestConfigTemplateRepository', () => {
       [`${prefix}lpga`, lpga.id, true],
       [`${prefix}lpga-retired`, lpga.id, false],
     ]);
+  });
+
+  it('findOfLeague lists a league\'s templates in the catalog order, its defaults first, then by sort order, so a client keeps the order (#3140)', async () => {
+    const { pga } = await createGolfLeagues();
+    await createTemplate('variation', [], 1, pga.id);
+    await createTemplate('pick-em-default', [], 7, pga.id, { isDefault: true, pickEm: true });
+    await createTemplate('tiered-default', [], 5, pga.id, { isDefault: true });
+
+    const listed = await new PrismaContestConfigTemplateRepository(getAppPrisma()).findOfLeague(pga.id);
+
+    expect(ours(listed).map((template) => template.templateKey)).toEqual([`${prefix}tiered-default`, `${prefix}pick-em-default`, `${prefix}variation`]);
+  });
+
+  it('findOfferedContestTypes lists each league\'s formats where their defaults sit, not where a lower-sorted variation sits, and only active ones (#3140)', async () => {
+    const { pga, lpga } = await createGolfLeagues();
+    await createTemplate('tiered-variation', [], 1, pga.id);
+    await createTemplate('pick-em-default', [], 3, pga.id, { isDefault: true, pickEm: true });
+    await createTemplate('tiered-default', [], 5, pga.id, { isDefault: true });
+    await switchOff((await createTemplate('lpga-retired', [], 1, lpga.id)).id);
+
+    const offered = await new PrismaContestConfigTemplateRepository(getAppPrisma()).findOfferedContestTypes([pga.id, lpga.id]);
+
+    expect(offered.get(pga.id)).toEqual([ContestType.PICK_EM, ContestType.TIERED]);
+    expect(offered.has(lpga.id)).toBe(false);
   });
 
   it('findActive returns every sport league\'s active templates, leaving out a switched-off one', async () => {
@@ -1602,31 +1643,96 @@ describe('ContestEntryRepository', () => {
   });
 });
 
-describe('StandingsEmailPositionRepository (#877)', () => {
-  it('records each entry\'s place in a standings email and reads back only the contest\'s placed entries, the next record replacing the last, without touching the entry\'s update time', async () => {
+/** Resolves once some backend in the test database is waiting on a lock another one holds. */
+async function waitForBlockedBackend(): Promise<void> {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const [{ waiting }] = await getPrisma().$queryRaw<Array<{ waiting: number }>>`
+      SELECT count(*)::int AS waiting FROM pg_locks WHERE NOT granted`;
+    if (waiting > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error('No backend blocked on a lock within 5 seconds');
+}
+
+describe('StandingsEmailPositionRepository (#877, #3122)', () => {
+  async function board() {
     const { league, squads, event } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, 'Standings');
     const other = await createContest(league.id, event.id, 'Other Standings');
     const leader = await createEntry(contest.id, squads[0].id, 1, 'Leader');
     const unscored = await createEntry(contest.id, squads[1].id, 1, 'Unscored');
     const elsewhere = await createEntry(other.id, squads[0].id, 1, 'Elsewhere');
-    const positions = new PrismaStandingsEmailPositionRepository(getAppPrisma());
+    return { contest, other, leader, unscored, elsewhere, positions: new PrismaStandingsEmailPositionRepository(getAppPrisma()) };
+  }
+
+  it('records each entry\'s place and reads back only the contest\'s placed entries, an entry placed null having none, even when none is placed', async () => {
+    const { contest, leader, unscored, positions } = await board();
 
     await expect(positions.findByContest(contest.id)).resolves.toEqual(new Map());
-    await positions.record([
-      { contestEntryId: leader.id, position: 1 },
-      { contestEntryId: unscored.id, position: null },
-      { contestEntryId: elsewhere.id, position: 4 },
-    ]);
-    await expect(positions.findByContest(contest.id)).resolves.toEqual(new Map([[leader.id, 1]]));
+    await positions.record([{ contestEntryId: leader.id, position: 1 }, { contestEntryId: unscored.id, position: null }]);
 
-    await positions.record([{ contestEntryId: leader.id, position: 2 }, { contestEntryId: unscored.id, position: 1 }]);
-    await expect(positions.findByContest(contest.id)).resolves.toEqual(new Map([[leader.id, 2], [unscored.id, 1]]));
-    await expect(positions.findByContest(other.id)).resolves.toEqual(new Map([[elsewhere.id, 4]]));
-    await positions.record([]);
+    await expect(positions.findByContest(contest.id)).resolves.toEqual(new Map([[leader.id, 1]]));
+    await positions.record([{ contestEntryId: leader.id, position: null }]);
+    await expect(positions.findByContest(contest.id)).resolves.toEqual(new Map());
+  });
+
+  it('PrismaStandingsEmailPositionRepository.record replaces the places of a second standings email in two statements whatever the board\'s size, an entry no longer placed losing its place', async () => {
+    const { contest, leader, unscored, positions } = await board();
+    await positions.record([{ contestEntryId: leader.id, position: 1 }, { contestEntryId: unscored.id, position: 2 }]);
+
+    const { statements } = await recordStatements(() => positions.record([{ contestEntryId: leader.id, position: null }, { contestEntryId: unscored.id, position: 1 }]));
+
+    expect(statementCounts(statements)).toEqual([
+      ['DELETE contest_entry_standings_email_positions', 1],
+      ['INSERT contest_entry_standings_email_positions', 1],
+    ]);
+    await expect(positions.findByContest(contest.id)).resolves.toEqual(new Map([[unscored.id, 1]]));
+  });
+
+  it('PrismaStandingsEmailPositionRepository.record leaves the entry\'s update time as it was, since a standings email changes nothing about the entry', async () => {
+    const { leader, positions } = await board();
+
+    await positions.record([{ contestEntryId: leader.id, position: 1 }]);
+    await positions.record([{ contestEntryId: leader.id, position: 2 }]);
+
     // Entry receipts read the entry's update time; a standings email is not an update to it.
     const stored = await getPrisma().contestEntry.findUniqueOrThrow({ where: { id: leader.id } });
     expect(stored.updatedAt).toEqual(leader.updatedAt);
+  });
+
+  it('PrismaStandingsEmailPositionRepository.record finishes beside another record of the same entry running at once, the first one\'s place kept', async () => {
+    const { contest, leader, positions } = await board();
+    // The first record has placed the entry and not yet committed when the second one runs: the
+    // second's delete finds no committed row, so its insert waits on the first's and then meets it.
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => { release = resolve; });
+    let placed: () => void = () => undefined;
+    const holding = new Promise<void>((resolve) => { placed = resolve; });
+    const first = getPrisma().$transaction(async (tx) => {
+      // poolmaster-allow-computed-write: a record held open before its commit, which record() itself cannot be paused to show
+      await tx.contestEntryStandingsEmailPosition.create({ data: { contestEntryId: leader.id, position: 1 } });
+      placed();
+      await released;
+    }, { timeout: 30_000 });
+    await holding;
+    const second = positions.record([{ contestEntryId: leader.id, position: 2 }]);
+    await waitForBlockedBackend();
+    release();
+
+    await expect(Promise.all([first, second])).resolves.toEqual([undefined, undefined]);
+    await expect(positions.findByContest(contest.id)).resolves.toEqual(new Map([[leader.id, 1]]));
+  });
+
+  it('[leaves-others] PrismaStandingsEmailPositionRepository.record leaves another contest\'s places as they were, and an empty record writes nothing', async () => {
+    const { contest, other, leader, elsewhere, positions } = await board();
+    await positions.record([{ contestEntryId: elsewhere.id, position: 4 }]);
+
+    await positions.record([{ contestEntryId: leader.id, position: 1 }]);
+    const { statements } = await recordStatements(() => positions.record([]));
+
+    expect(statements).toEqual([]);
+    await expect(positions.findByContest(contest.id)).resolves.toEqual(new Map([[leader.id, 1]]));
+    await expect(positions.findByContest(other.id)).resolves.toEqual(new Map([[elsewhere.id, 4]]));
   });
 });
 
@@ -2177,9 +2283,9 @@ describe('EventLifecycleService — starting an event\'s contests on the ports (
     await submitEntryEvent(alphaEntry.id, event.id, new Date());
     const send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }));
     const jobs = integrationBackgroundJobs();
-    const lifecycle = createEventLifecycleService(getAppPrisma(), { now: () => new Date(), domainEvents: testDomainEvents({ queue: jobs.queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(), goLiveJobs: jobs.queue });
-    const emailJobs = createContestEmailJobs(getAppPrisma(), {
-      notices: createContestNotices(getAppPrisma(), {
+    const lifecycle = createEventLifecycleService(integrationAdapters(), { now: () => new Date(), domainEvents: testDomainEvents({ queue: jobs.queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(), goLiveJobs: jobs.queue });
+    const emailJobs = createContestEmailJobs(integrationAdapters(), {
+      notices: createContestNotices(integrationAdapters(), { tiers: integrationTiers(),
         email: emailServiceOver({ providerName: 'smtp', send }),
         appBaseUrl: 'https://app.example.test',
         logger: fakeLogger(),
@@ -2269,16 +2375,16 @@ describe('EventLifecycleService — an event cancelled under a contest (#845 C7)
     await submitEntryEvent(entry.id, event.id, new Date());
     const send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }));
     const jobs = integrationBackgroundJobs();
-    const notices = createContestNotices(getAppPrisma(), {
+    const notices = createContestNotices(integrationAdapters(), { tiers: integrationTiers(),
       email: emailServiceOver({ providerName: 'smtp', send }),
       jobs: jobs.queue,
       appBaseUrl: 'https://app.example.test',
       logger: fakeLogger(),
     });
-    const emailJobs = createContestEmailJobs(getAppPrisma(), { notices, logger: fakeLogger() });
-    const lifecycle = createEventLifecycleService(getAppPrisma(), { now: () => new Date(),
+    const emailJobs = createContestEmailJobs(integrationAdapters(), { notices, logger: fakeLogger() });
+    const lifecycle = createEventLifecycleService(integrationAdapters(), { now: () => new Date(),
       domainEvents: testDomainEvents({ queue: jobs.queue, sportEventChanged: notices }),
-      contestSettlement: createContestSettlementService(getAppPrisma(), fakeLogger(), { domainEvents: testDomainEvents({ queue: jobs.queue, sportEventChanged: notices }), ...integrationSettlementWiring() }),
+      contestSettlement: createContestSettlementService(integrationAdapters(), fakeLogger(), { domainEvents: testDomainEvents({ queue: jobs.queue, sportEventChanged: notices }), ...integrationSettlementWiring() }),
       jobs: jobs.queue,
       findings: integrationSyncFindings(),
       goLiveJobs: jobs.queue,
@@ -2311,7 +2417,7 @@ describe('EventLifecycleService — an event cancelled under a contest (#845 C7)
 describe('Live standings, a job per live contest (#2849)', () => {
   function liveStandings() {
     const jobs = integrationBackgroundJobs();
-    return createLiveStandings(getAppPrisma(), {
+    return createLiveStandings(integrationAdapters(), { fieldCache: integrationEventFieldCache, leaderboards: integrationContestService(),
       email: emailServiceOver({ providerName: 'smtp', send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' })) }),
       jobs: jobs.queue,
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
@@ -2335,9 +2441,9 @@ describe('Live standings, a job per live contest (#2849)', () => {
     const standings = liveStandings();
     const now = new Date('2026-06-01T12:00:00.000Z');
 
-    const { statements: oneLive } = await recordStatements(() => standings.queueEventContests(one.event.id, now));
-    const { statements: threeLive } = await recordStatements(() => standings.queueEventContests(three.event.id, now));
-    await standings.queueEventContests(three.event.id, now);
+    const { statements: oneLive } = await recordStatements(() => endJobAnswer(standings.queueEventContests(one.event.id, now)));
+    const { statements: threeLive } = await recordStatements(() => endJobAnswer(standings.queueEventContests(three.event.id, now)));
+    await endJobAnswer(standings.queueEventContests(three.event.id, now));
 
     // One read of the event's contests and one insert of their checks, whether one is live or three.
     expect(statementCounts(threeLive)).toEqual(statementCounts(oneLive));
@@ -2352,8 +2458,8 @@ describe('Live standings, a job per live contest (#2849)', () => {
     const standings = liveStandings();
     const now = new Date('2026-06-01T12:00:00.000Z');
 
-    await standings.queueEventContests(event.id, now);
-    await expectSecondRunWritesNothing(() => standings.queueEventContests(event.id, now));
+    await endJobAnswer(standings.queueEventContests(event.id, now));
+    await expectSecondRunWritesNothing(() => endJobAnswer(standings.queueEventContests(event.id, now)));
   });
 
   it('CONTEST_LIVE_STANDINGS [run-twice]: a live contest\'s check with nothing due writes nothing, run once or twice', async () => {
@@ -2423,7 +2529,7 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
     const { league, event } = await createLeagueAndEvent();
     const contests = await Promise.all(['One', 'Two', 'Three'].map((name) => createContest(league.id, event.id, `${name} Sweep Pool`, ContestStatus.OPEN)));
     const jobs = integrationBackgroundJobs();
-    const reminders = createEntryReminders(getAppPrisma(), {
+    const reminders = createEntryReminders(integrationAdapters(), { tiers: integrationTiers(),
       email: emailServiceOver({ providerName: 'smtp', send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' })) }),
       jobs: jobs.queue,
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
@@ -2450,7 +2556,7 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
   it('CONTEST_ENTRY_REMINDERS [run-twice]: a contest\'s check run again at the same time sends no second reminder and leaves its next check as the first run set it', async () => {
     const { open, before } = await remindedContest('Twice Checked Pool');
     const send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }));
-    const reminders = createEntryReminders(getAppPrisma(), {
+    const reminders = createEntryReminders(integrationAdapters(), { tiers: integrationTiers(),
       email: emailServiceOver({ providerName: 'smtp', send }),
       jobs: integrationBackgroundJobs().queue,
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
@@ -2567,12 +2673,13 @@ describe('Commissioner notices, a job per league (#2850)', () => {
   const NOW = new Date('2026-06-03T00:00:00.000Z');
 
   function commissionerNotices(send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }))) {
-    return createCommissionerNotices(getAppPrisma(), {
+    return createCommissionerNotices(integrationAdapters(), { offerings: integrationOfferings(),
       email: emailServiceOver({ providerName: 'smtp', send }),
       jobs: integrationBackgroundJobs().queue,
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
       appBaseUrl: 'https://app.example.test',
       logger: fakeLogger(),
+      eventPages: integrationEventPages(),
     });
   }
 

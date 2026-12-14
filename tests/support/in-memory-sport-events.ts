@@ -29,6 +29,7 @@ import type {
   SportEventRoundMatchGameRepository,
   SportEventRoundMatchRepository,
   SportEventRoundMatchWrite,
+  FeedBracketWrite,
   SportEventRepository,
   SportLeagueSeasonRepository,
   SportEventRoundRepository,
@@ -46,7 +47,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { type CompetitionFormat, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { type CompetitionFormat, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -517,7 +518,6 @@ export class InMemorySportEvents {
   eventSlotOf(sportEventId: string, overrides: Partial<SportLeagueSeasonSlot> = {}): SportLeagueSeasonSlot {
     const slots = this.slotsByEvent.get(sportEventId) ?? [];
     if (slots.length > 1) throw new Error(`Sport event ${sportEventId} has ${String(slots.length)} slots; name the round's.`);
-    // poolmaster-allow-position: the event's one slot
     if (slots.length === 1) return slots[0];
     const event = this.events.find((row) => row.id === sportEventId);
     if (!event) throw new Error(`unknown sport event ${sportEventId}`);
@@ -647,7 +647,10 @@ export class InMemorySportEvents {
       findById: unexercised('ParticipantRepository.findById'),
       findByIds: async (ids) => this.participants.filter((row) => ids.includes(row.id)).sort((left, right) => compareText(left.name, right.name)),
       search: async () => [...this.participants],
-      findBySportLeague: unexercised('ParticipantRepository.findBySportLeague'),
+      // Best rank first, unranked last by name, as the adapter orders them.
+      findBySportLeague: async (sportLeagueId, testData = false) => this.participants
+        .filter((row) => row.sportLeagueId === sportLeagueId && row.isTestData === testData)
+        .sort((left, right) => (left.ranking ?? Number.POSITIVE_INFINITY) - (right.ranking ?? Number.POSITIVE_INFINITY) || compareText(left.name, right.name)),
       updateRankings: async () => undefined,
       countBySportLeagues: unexercised('ParticipantRepository.countBySportLeagues'),
       create: async () => { throw new Error('not used'); },
@@ -715,8 +718,8 @@ export class InMemorySportEvents {
       },
       // A member reads released events only; a sport's, only of leagues switched on (an event's league
       // the store never made, addEvent's default, counts as on).
-      findBySportInStatuses: async (sport, statuses) => this.events.filter((row) => row.sport === sport && statuses.includes(row.status)).sort(byStartThenName),
-      findReleasedBySportInStatuses: async (sport, statuses) => this.events.filter((row) => row.sport === sport && statuses.includes(row.status)
+      findOfferableBySport: async (sport) => this.events.filter((row) => row.sport === sport && OFFERABLE_SPORT_EVENT_STATUSES.includes(row.status)).sort(byStartThenName),
+      findReleasedOfferableBySport: async (sport) => this.events.filter((row) => row.sport === sport && OFFERABLE_SPORT_EVENT_STATUSES.includes(row.status)
         && row.status !== SportEventStatus.DRAFT && !this.sportLeagues.some((league) => league.id === row.sportLeagueId && !league.isActive))
         .sort(byStartThenName),
       findBySeason: async (sportLeagueSeasonId) => this.events.filter((row) => row.sportLeagueSeasonId === sportLeagueSeasonId).sort(byStartThenName),
@@ -741,7 +744,7 @@ export class InMemorySportEvents {
         }
         this.backgroundJobs.push(...written.jobs);
         return inputs.map(({ seasonSlotIds, ...input }, index) => {
-          const event = this.addEvent({ ...input, id: written.ids[index] });
+          const event = this.addEvent({ ...input, status: SPORT_EVENT_INITIAL_STATUS, id: written.ids[index] });
           const slots = this.seasonSlots.filter((slot) => seasonSlotIds?.includes(slot.id));
           if (slots.length > 0) this.slotsByEvent.set(event.id, slots);
           // A week event stores no name (#2314): read back by its league and week, as the adapter's read does.
@@ -760,17 +763,19 @@ export class InMemorySportEvents {
         this.backgroundJobs.push(...(options?.jobs ?? []));
         return row;
       },
-      transitionStatus: async (id, transition) => {
-        const row = this.events.find((candidate) => candidate.id === id);
-        if (!row || row.status !== transition.from) return null;
-        row.status = transition.to;
-        if (transition.endDate) row.endDate = transition.endDate;
-        if (transition.release) {
-          if (transition.release.autoReleaseCheck === null) this.autoReleaseChecks.delete(id);
-          else this.autoReleaseChecks.set(id, transition.release.autoReleaseCheck);
+      // Guarded by the move's `from`, as the adapter is.
+      moveStatus: async (ids, move) => {
+        const moved = this.events.filter((row) => ids.includes(row.id) && (move.from as readonly string[]).includes(row.status));
+        for (const row of moved) {
+          row.status = move.to;
+          if (move.endDate) row.endDate = move.endDate;
+          if (move.release) {
+            if (move.release.autoReleaseCheck === null) this.autoReleaseChecks.delete(row.id);
+            else this.autoReleaseChecks.set(row.id, move.release.autoReleaseCheck);
+          }
         }
-        this.backgroundJobs.push(...(transition.jobs ?? []));
-        return row;
+        if (moved.length > 0) this.backgroundJobs.push(...(move.jobs ?? []));
+        return moved.map((row) => row.id);
       },
       deleteTestSlot: async () => { throw new Error('not used'); },
       delete: async (id) => {
@@ -1245,6 +1250,11 @@ export class InMemorySportEvents {
         return { ...side, sportEventParticipantId: team.sportEventParticipantId, teamSetAt };
       });
     };
+    // A feed's write gives each Game 1 its provider id with the match (#3265), as the Prisma adapter does.
+    const mapGameOnes = (write: readonly SportEventRoundMatchWrite[] | FeedBracketWrite) => {
+      if (!('providerCode' in write)) return;
+      this.gameMappings.push(...write.matches.flatMap((match) => (match.gameOneExternalId === null ? [] : [{ sportEventRoundMatchGameId: `${match.id}-g1`, providerCode: write.providerCode, externalId: match.gameOneExternalId }])));
+    };
     const matchRowsOf = (sportEventId: string, matches: readonly SportEventRoundMatchWrite[]) => {
         const roundsByNumber = new Map(this.roundRows.filter((round) => round.sportEventId === sportEventId).map((round) => [round.roundNumber, round]));
         const roundOf = (roundNumber: number) => {
@@ -1280,17 +1290,19 @@ export class InMemorySportEvents {
       findBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
       findBySportEvents,
       findEventSeedGroups: async (sportEventId) => (this.eventSeedGroups.get(sportEventId) ?? []).map(({ id, code }) => ({ id, code })),
-      replaceBracket: async (sportEventId, matches, jobs) => {
+      replaceBracket: async (sportEventId, write, jobs) => {
         this.backgroundJobs.push(...(jobs ?? []));
-        const added = matchRowsOf(sportEventId, matches);
+        const added = matchRowsOf(sportEventId, 'providerCode' in write ? write.matches : write);
         // As the Prisma adapter does: the event's Games go with its matches.
         const goneGames = new Set(this.gameRows.filter((game) => game.sportEventId === sportEventId).map((game) => game.id));
         this.gameMappings = this.gameMappings.filter((mapping) => !goneGames.has(mapping.sportEventRoundMatchGameId));
         this.matchRows = [...this.matchRows.filter((row) => row.sportEventId !== sportEventId), ...added];
+        mapGameOnes(write);
       },
-      addMatches: async (sportEventId, matches, jobs) => {
+      addMatches: async (sportEventId, write, jobs) => {
         this.backgroundJobs.push(...(jobs ?? []));
-        this.matchRows = [...this.matchRows, ...matchRowsOf(sportEventId, matches)];
+        this.matchRows = [...this.matchRows, ...matchRowsOf(sportEventId, 'providerCode' in write ? write.matches : write)];
+        mapGameOnes(write);
       },
       applyStatuses: unexercised('SportEventRoundMatchRepository.applyStatuses'),
       placeSides: async (matches, _at, jobs) => {

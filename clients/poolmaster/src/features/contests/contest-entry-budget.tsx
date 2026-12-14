@@ -5,7 +5,6 @@ import type { SelectionStateResponse } from '@/lib/api';
 import {
   Notice,
   Button,
-  Checkbox,
   cn,
   FormField,
   Heading,
@@ -22,7 +21,7 @@ import {
   Tile,
 } from '@/features/shared/ui';
 import { selectionParticipantLabel, unavailableParticipantLabel } from './contest-sport';
-import type { SelectionGroup, SelectionParticipant } from './contest-entry-selection';
+import { ParticipantChoiceRow, type SelectionGroup, type SelectionParticipant } from './contest-entry-selection';
 
 type BudgetLineupSummary = NonNullable<SelectionStateResponse['lineupSummary']>;
 
@@ -117,18 +116,13 @@ function BudgetParticipantRow({
   }
 
   return (
-    <Button
-      className={cn(
-        'gap-3 px-4 py-3',
-        isSelected ? 'border-primary bg-primary/5 hover:bg-primary/5' : 'hover:border-foreground/30',
-      )}
-      data-testid={`contest-entry-participant-${participant.sportEventParticipantId}`}
-      disabled={isDisabled}
-      layout="row"
-      onClick={() => onSelect(participant)}
-      variant="secondary"
+    <ParticipantChoiceRow
+      actionLabel={actionLabel}
+      isDisabled={isDisabled}
+      isSelected={isSelected}
+      onSelect={onSelect}
+      participant={participant}
     >
-      <Checkbox aria-label={actionLabel} checked={isSelected} readOnly tabIndex={-1} />
       <span className="min-w-0 flex-1">
         <span className="block font-medium text-foreground">{selectionParticipantLabel(participant)}</span>
         <span className="block text-xs text-muted-foreground">{actionLabel}</span>
@@ -136,7 +130,7 @@ function BudgetParticipantRow({
       <span className="font-semibold tabular-nums text-foreground">
         {hasPrice ? formatDollars(participant.price ?? 0) : '—'}
       </span>
-    </Button>
+    </ParticipantChoiceRow>
   );
 }
 

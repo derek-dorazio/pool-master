@@ -26,7 +26,6 @@ export async function finishEventSlots(
   });
   for (const slot of slots) {
     if (isSlotStatusSettled(slot.seasonSlot.status)) continue;
-    // poolmaster-allow-query-in-loop: a test event's few slots, each set as a root admin sets one
     await service.setSlotStatus({
       sportEventId: input.sportEventId,
       seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId,

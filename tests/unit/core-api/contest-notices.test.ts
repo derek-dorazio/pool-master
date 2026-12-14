@@ -290,7 +290,7 @@ describe('ContestNotices', () => {
       const week = world.addSportEvent({ name: 'NFL Week 1', sport: Sport.FOOTBALL, startDate: STARTS_AT });
       const contest = world.addContest(league.id, { name: 'Week 1 Pick\'em', contestType: ContestType.PICK_EM, sportEventIds: [week.id] });
       world.addConfiguration(contest.id, {
-        rules: { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP' },
+        rules: { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP', rankedTopN: null },
       });
       matches = [1, 2].map((matchNumber) => legacyMatch({ id: `game-${String(matchNumber)}`, sportEventId: week.id, matchNumber }));
       const entrant = member(league.id, 'Sam');
@@ -835,7 +835,7 @@ describe('ContestNotices', () => {
       const commissioner = member(league.id, 'Casey', { role: LeagueRole.COMMISSIONER });
 
       await writeChangedJobs(masters, { kind: ContestEventChangeKind.CANCELLED });
-      await world.contestRepo().transitionStatus(season.id, { from: [ContestStatus.ACTIVE], to: ContestStatus.COMPLETED });
+      await world.contestRepo().moveStatus([season.id], { from: [ContestStatus.ACTIVE], to: ContestStatus.COMPLETED });
       await runEventChangedJobs();
 
       expect(recipientIds()).toEqual([commissioner.user.id]);

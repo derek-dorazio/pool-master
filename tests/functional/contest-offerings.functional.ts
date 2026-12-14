@@ -10,7 +10,7 @@ import {
   listSportLeagues,
   releaseEvent,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestOpening, ContestOpeningReason, ContestType, Sport } from '@poolmaster/shared/domain';
+import { ContestOpening, ContestType, Sport } from '@poolmaster/shared/domain';
 import { ContestOfferingAtSlotResponseSchema, ContestOfferingListResponseSchema } from '@poolmaster/shared/dto';
 import type { Client } from '@poolmaster/shared/generated/hey-api/client';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent } from './builders';
@@ -65,16 +65,16 @@ async function race(client: Client, sportLeagueId: string, driverIds: readonly s
   const eventId = expectDefined(made.data).event.id;
   created.sportEventIds.add(eventId);
   if (!release) return eventId;
-  expect((await addEventParticipants({ client, path: { eventId }, body: { participantIds: [...driverIds] } })).data?.added).toBe(DRIVERS.length);
+  expect((await addEventParticipants({ client, path: { eventId }, body: { participantIds: [...driverIds] } })).data.added).toBe(DRIVERS.length);
   const upload = await setFieldRows({
     client,
     path: { eventId },
     body: { rows: DRIVERS.map((driver, index) => ({ playerName: `${driver} ${RUN}`, ranking: index + 1 })) },
   });
   expect(upload.response?.status).toBe(200);
-  expect((await autoAssignEventSlotTiers({ client, path: await tierSetSlotPath(client, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
-  expect((await autoAssignEventSlotPrices({ client, path: await tierSetSlotPath(client, eventId), body: await standardPricingFor(client) })).response?.status).toBe(200);
-  expect((await releaseEvent({ client, path: { eventId } })).data?.event.status).toBe('SCHEDULED');
+  expect((await autoAssignEventSlotTiers({ throwOnError: false, client, path: await tierSetSlotPath(client, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
+  expect((await autoAssignEventSlotPrices({ throwOnError: false, client, path: await tierSetSlotPath(client, eventId), body: await standardPricingFor(client) })).response?.status).toBe(200);
+  expect((await releaseEvent({ client, path: { eventId } })).data.event.status).toBe('SCHEDULED');
   return eventId;
 }
 
@@ -97,7 +97,7 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
 
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Offer Chief', leagueName: `Offer Row ${RUN}` });
     const c = commissioner.client;
-    const listed = await listContestOfferings({ client: c, path: { id: league.id } });
+    const listed = await listContestOfferings({ throwOnError: false, client: c, path: { id: league.id } });
     expect(listed.response?.status).toBe(200);
     const { offerings, events } = expectMatchesSchema(ContestOfferingListResponseSchema, listed.data);
 
@@ -105,9 +105,9 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
     const onReleased = offerings.filter((offering) => offering.sportEventId === released);
     const onDraft = offerings.filter((offering) => offering.sportEventId === draft);
     expect(new Set(onReleased.map((offering) => offering.contestType))).toEqual(new Set([ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW]));
-    expect(onReleased.every((offering) => offering.opening === ContestOpening.OPEN && offering.openingReason === null)).toBe(true);
+    expect(onReleased.every((offering) => offering.opening === ContestOpening.OPEN)).toBe(true);
     expect(onDraft.length).toBe(onReleased.length);
-    expect(onDraft.every((offering) => offering.opening === ContestOpening.NOT_YET && offering.openingReason === ContestOpeningReason.EVENT_NOT_RELEASED)).toBe(true);
+    expect(onDraft.every((offering) => offering.opening === ContestOpening.NOT_YET)).toBe(true);
     // Soonest first: the released race's offerings come before the later draft's.
     expect(offerings.findIndex((offering) => offering.sportEventId === draft)).toBeGreaterThan(offerings.findIndex((offering) => offering.sportEventId === released));
 
@@ -124,10 +124,11 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
     // Start asks for the offering on its slot: none of the league's contests is on it yet.
     const atSlot = (seasonSlotId: string) => getContestOfferingAtSlot({ client: c, path: { id: league.id }, query: { templateId: tiered.templateId, seasonSlotId } });
     const before = await atSlot(tiered.startingSlotId);
-    expect(before.response?.status).toBe(200);
+    expect(before.response.status).toBe(200);
     const beforeBody = expectMatchesSchema(ContestOfferingAtSlotResponseSchema, before.data);
     expect(beforeBody).toEqual({ existingContestId: null });
     const made = await createContest({
+      throwOnError: false,
       client: c,
       path: { id: league.id },
       body: {

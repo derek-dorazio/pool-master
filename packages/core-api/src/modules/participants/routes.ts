@@ -2,7 +2,6 @@
  * Participants module — registers participant search and CRUD routes.
  */
 
-import { systemClock } from '../../core/clock';
 import type { FastifyInstance } from 'fastify';
 // Registers ErrorEnvelope, which this module's error responses $ref (#192).
 import '@poolmaster/shared/dto/errors.dto';
@@ -10,44 +9,33 @@ import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 // Registers the named components this module's routes $ref (#192).
 import '@poolmaster/shared/dto/participants.dto';
-import {
-  PrismaParticipantRepository,
-  PrismaParticipantProviderMappingRepository,
-} from '../../adapters';
-import { ParticipantService } from './service';
-import type { DomainEventsModuleOptions } from '../domain-events';
+import type { ParticipantService } from './service';
 import { createParticipantHandlers } from './handler';
-import { requireRootAdmin } from '../../core/root-admin-guard';
-import { getAppPrisma } from '../../core/prisma-context';
-import { eventFieldCache } from '../events/wiring';
+import type { EventFieldCache } from '../events/event-field-cache';
+import { AccessRole } from '../../plugins/route-access';
 
-export function participantsModule(fastify: FastifyInstance, opts: DomainEventsModuleOptions): void {
+export interface ParticipantsModuleOptions {
+  participantService: ParticipantService;
+  /** The app's one event field cache (#1163): a write here forgets what it changed. */
+  eventFieldCache: EventFieldCache;
+}
+
+export function participantsModule(fastify: FastifyInstance, opts: ParticipantsModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const prisma = getAppPrisma(fastify);
-  const participantRepo = new PrismaParticipantRepository(prisma);
-  const providerMappingRepo = new PrismaParticipantProviderMappingRepository(prisma);
-
-  const participantService = new ParticipantService(
-    participantRepo,
-    providerMappingRepo,
-    opts.domainEvents,
-    systemClock, fastify.log.child({ module: 'participants.service' }),
-  );
-
-  const handler = createParticipantHandlers(participantService);
+  const handler = createParticipantHandlers(opts.participantService);
 
   // A write here changes what every event's field shows of a participant (#1163): its name
   // or status. Rare enough to forget every event field this container read.
   fastify.addHook('onSend', async (request, _reply, payload) => {
-    if (request.method !== 'GET' && request.method !== 'HEAD') eventFieldCache.clear();
+    if (request.method !== 'GET' && request.method !== 'HEAD') opts.eventFieldCache.clear();
     return payload;
   });
 
   // --- Search / List ---
 
   fastify.get('/', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Participants'],
       summary: 'List participants',
@@ -67,7 +55,7 @@ export function participantsModule(fastify: FastifyInstance, opts: DomainEventsM
   });
 
   fastify.get('/provider-mappings', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Participants'],
       summary: 'List a provider\'s identities for a sport league\'s participants',
@@ -85,6 +73,7 @@ export function participantsModule(fastify: FastifyInstance, opts: DomainEventsM
   // --- CRUD ---
 
   fastify.get('/:id', {
+    access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: ['Participants'],
       summary: 'Get a participant by ID',
@@ -100,7 +89,7 @@ export function participantsModule(fastify: FastifyInstance, opts: DomainEventsM
   });
 
   fastify.post('/', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Participants'],
       summary: 'Create a participant',
@@ -121,7 +110,7 @@ export function participantsModule(fastify: FastifyInstance, opts: DomainEventsM
   });
 
   fastify.patch('/:id', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Participants'],
       summary: 'Update a participant',
@@ -139,7 +128,7 @@ export function participantsModule(fastify: FastifyInstance, opts: DomainEventsM
   });
 
   fastify.delete('/:id', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Participants'],
       summary: 'Delete a participant',
@@ -160,7 +149,7 @@ export function participantsModule(fastify: FastifyInstance, opts: DomainEventsM
   });
 
   fastify.get('/:id/provider-mappings', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Participants'],
       summary: 'List a participant\'s provider identities',
@@ -177,7 +166,7 @@ export function participantsModule(fastify: FastifyInstance, opts: DomainEventsM
   });
 
   fastify.post('/:id/provider-mappings', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Participants'],
       summary: 'Bind a provider identity to a participant',

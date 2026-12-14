@@ -378,7 +378,6 @@ async function seedContestsOnSlot(contests: number) {
   const prisma = getPrisma();
   const league = await prisma.contest.findUniqueOrThrow({ where: { id: season.contest.id }, select: { leagueId: true } });
   for (let index = 1; index < contests; index += 1) {
-    // poolmaster-allow-query-in-loop: a fixture's contests
     await prisma.contest.create({
       data: { leagueId: league.leagueId, ...(await contestOnEvents(prisma, [season.event.id])), name: `Another pool ${String(index)}`, status: ContestStatus.OPEN, contestType: season.contest.contestType },
     });

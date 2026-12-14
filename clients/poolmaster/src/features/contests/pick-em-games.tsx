@@ -208,9 +208,8 @@ export function PickEmGames({
   onConfidence: (game: PickEmGame, value: number | null) => void;
   onPick: (game: PickEmGame, team: PickEmTeam) => void;
 }) {
-  const games = [...gamePicks.games].sort(
-    (left, right) => Date.parse(left.kickoff) - Date.parse(right.kickoff) || left.roundNumber - right.roundNumber || left.matchNumber - right.matchNumber,
-  );
+  // The API sends the week's games in the order the screen lists them (#3140).
+  const games = gamePicks.games;
   if (games.length === 0) {
     return <Text as="p" data-testid="pick-em-no-games" variant="meta">{displayString('page.contests.gamesNoGames')}</Text>;
   }

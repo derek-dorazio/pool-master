@@ -155,7 +155,6 @@ export const SportEventDtoSchema = z.object({
   pricing: SlotPricingSchema.nullable().describe('The values the event\'s first slot\'s set was last priced with for budget contests (#2044), or null until it is priced. Locked at release; its salaryCap is the cap of every budget contest on the event.'),
   tierLayout: SlotTierLayoutSchema.nullable().describe('The tier layout the event\'s first slot\'s set was last auto-tiered with (#2044): its tier profile\'s, with any tier size an admin sent instead. Null until the set is first auto-tiered. Hand placements do not change it.'),
   readinessStatus: EventReadinessStatusDtoSchema.describe('Contest-setup readiness right now.'),
-  readinessReasons: z.array(EventReadinessReasonDtoSchema).describe('Why the event is or is not contest-eligible right now: not released yet (DRAFT), no field loaded, or already started.'),
   contestEligible: z.boolean().describe('Whether a contest can be created on the event right now: it is released, its field is loaded, and it has not started.'),
   contestOpenings: z.array(SportEventContestOpeningDtoSchema).describe('One row per contest type the event\'s sport league offers, in the order it offers them: whether that contest type can start a contest on the event now. Contest setup lists an event under a contest type only when its row is OPEN.'),
   tiersLocked: z.boolean().describe('Whether the tiers and prices of the event\'s first slot are locked: true once the event is released (#431, #2044). A tier or price write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED.'),
@@ -181,14 +180,19 @@ export const SportEventDtoSchema = z.object({
 }).describe('A real-world event a contest can be run on — a golf tournament, a race, a match.');
 export type SportEventDto = z.infer<typeof SportEventDtoSchema>;
 
-/** Which events to list, never paged (§16): exactly one list, a Season, a sport league, or a sport with statuses (#1180, #2983). */
+/** Which events to list, never paged (§16): exactly one list, a Season, a sport league, or a sport (#1180, #2983, #3142). */
 export const SportEventListQuerySchema = z.object({
-  sport: z.enum(Sport).optional().describe('A sport\'s events in the `status` statuses (both required together): what contest setup chooses from.'),
-  status: z.array(EventStatusDtoSchema).optional().describe('With `sport` only: events in one of these lifecycle statuses; repeat the parameter for several. Contest setup asks for the statuses an event can still take a contest in.'),
+  sport: z.enum(Sport).optional().describe('A sport\'s events a contest can be made on now, soonest first: what contest setup chooses from. The API decides which events qualify (not finished or called off; for anyone but a root admin, also released and only of sport leagues switched on).'),
   sportLeagueId: z.uuid().optional().describe('One sport league\'s events, every Season (root admin only).'),
   sportLeagueSeasonId: z.uuid().optional().describe('One Season\'s events (SportLeagueSeasonDto).'),
-}).describe('Which events to list: exactly one of a Season, a sport league, or a sport with statuses; 400 SPORT_EVENT_FILTER_REQUIRED otherwise.');
+}).describe('Which events to list: exactly one of a Season, a sport league, or a sport; 400 SPORT_EVENT_FILTER_REQUIRED otherwise.');
 export type SportEventListQuery = z.infer<typeof SportEventListQuerySchema>;
+
+const SyncableEventListQuerySchema = z.object({
+  sportLeagueSeasonId: z.uuid().describe('The Season whose events are listed (SportLeagueSeasonDto).'),
+  kind: EventSyncKindSchema.describe('The sync the events can run now.'),
+}).describe('Which Season\'s events to list, and the sync they can run now (the Run event sync page).');
+export type SyncableEventListQuery = z.infer<typeof SyncableEventListQuerySchema>;
 
 export const SportEventListResponseSchema = z.object({
   events: z.array(SportEventDtoSchema).describe('Matching events, earliest start first.'),
@@ -461,6 +465,7 @@ registerSchema('SportEventProviderMappingDto', SportEventProviderMappingDtoSchem
 registerSchema('SportEventTierSetDto', SportEventTierSetDtoSchema);
 registerSchema('SportEventDto', SportEventDtoSchema);
 registerSchema('SportEventListQuery', SportEventListQuerySchema);
+registerSchema('SyncableEventListQuery', SyncableEventListQuerySchema);
 registerSchema('SportEventListResponse', SportEventListResponseSchema);
 registerSchema('SportEventResponse', SportEventResponseSchema);
 registerSchema('CreateSportEventRequest', CreateSportEventRequestSchema);

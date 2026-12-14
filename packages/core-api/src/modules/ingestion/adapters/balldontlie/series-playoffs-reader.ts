@@ -24,7 +24,11 @@ import {
   toPlayInGames,
   toSingleGames,
   toSingleGameScoreUpdates,
+  toTeamlessGames,
+  hasTeams,
+  type ListedPlayoffGame,
   type PlayoffGame,
+  type TeamlessPlayoffGame,
   type PostseasonGames,
   type PlayoffTeam,
 } from './series-playoffs';
@@ -55,7 +59,7 @@ export interface PlayoffsSource {
    * playoffs; a play-in's games (#2369), read by their own season type, it keeps whatever the
    * vendor's postseason mark on them says.
    */
-  games(season: number, filter: BalldontlieQuery): Promise<PlayoffGame[]>;
+  games(season: number, filter: BalldontlieQuery): Promise<ListedPlayoffGame[]>;
   /** Every team of the league. */
   teams(): Promise<PlayoffTeam[]>;
   /**
@@ -109,7 +113,7 @@ export class PlayoffsReader {
     return {
       ...toPlayoffsEvent(this.sport, providerSeasonId, games),
       participants: toPlayoffsFieldParticipants(this.sport, [...games.playIn, ...games.series]),
-      games: [...toPlayInGames(games.playIn), ...toPlayoffSeriesGames(games.series)],
+      games: [...toPlayInGames(games.playIn), ...toPlayoffSeriesGames(games.series), ...toTeamlessGames(games.teamless)],
     };
   }
 
@@ -165,7 +169,8 @@ export class PlayoffsReader {
     const days = dateSpanQuery(this.source.dateRequest, span);
     const reads = seasonTypeReads(this.source.seasonTypeRequest, [ProviderSeasonType.REGULAR_SEASON]);
     const games = (await Promise.all(reads.map((read) => this.source.games(season, { ...read.query, ...days })))).flat();
-    return games.filter((game) => !game.postseason && game.season === season && startsInSpan(game.start, span));
+    // A game listed before its teams are known (#3252) is nobody's regular-season game yet.
+    return games.filter(hasTeams).filter((game) => !game.postseason && game.season === season && startsInSpan(game.start, span));
   }
 
   /** Every team of the league. */
@@ -190,10 +195,14 @@ export class PlayoffsReader {
   private async postseasonGames(season: number, seasonTypes: readonly ProviderSeasonType[]): Promise<PostseasonGames> {
     const reads = await Promise.all(seasonTypeReads(this.source.seasonTypeRequest, seasonTypes)
       .map(async (read) => ({ seasonType: read.seasonType, games: await this.source.games(season, read.query) })));
-    const ofSeason = (game: PlayoffGame) => game.season === season;
+    const ofSeason = (game: ListedPlayoffGame) => game.season === season;
+    const series = reads.filter((read) => read.seasonType !== ProviderSeasonType.PLAY_IN).flatMap((read) => read.games).filter((game) => game.postseason && ofSeason(game));
+    const playIn = reads.filter((read) => read.seasonType === ProviderSeasonType.PLAY_IN).flatMap((read) => read.games).filter(ofSeason);
+    const teamless = (games: ListedPlayoffGame[]) => games.filter((game): game is TeamlessPlayoffGame => !hasTeams(game));
     return {
-      series: reads.filter((read) => read.seasonType !== ProviderSeasonType.PLAY_IN).flatMap((read) => read.games).filter((game) => game.postseason && ofSeason(game)),
-      playIn: reads.filter((read) => read.seasonType === ProviderSeasonType.PLAY_IN).flatMap((read) => read.games).filter(ofSeason),
+      series: series.filter(hasTeams),
+      playIn: playIn.filter(hasTeams),
+      teamless: { series: teamless(series), playIn: teamless(playIn) },
     };
   }
 }

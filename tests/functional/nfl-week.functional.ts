@@ -17,8 +17,6 @@ import {
   releaseEvent,
 } from '@poolmaster/shared/generated/hey-api';
 import {
-
-  MatchSide,
   MatchStatus,
   ContestType,
   Sport,
@@ -45,6 +43,7 @@ import { bracketMatch, resultBody, withHomeAwayRead } from '../support/match-req
 import { setFieldRows } from './field-rows';
 import { tierSetSlotPath } from './tier-set-slot';
 import { deleteRunParticipants } from './season-seats';
+import { MatchSide } from '../support/match-sides';
 
 // An NFL regular-season week end to end over HTTP (#715). The week is its own event of one round,
 // its field the eight teams playing, and its four games link nowhere: they form no bracket, even
@@ -131,21 +130,22 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
     });
     const eventId = expectDefined(event.data, JSON.stringify(event.error)).event.id;
     created.sportEventIds.add(eventId);
-    expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: teamIds } })).data?.added).toBe(TEAMS.length);
+    expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: teamIds } })).data.added).toBe(TEAMS.length);
     // Release asks every event for its roster setup too: seeds, tiers and prices.
     expect((await setFieldRows({
       client: a,
       path: { eventId },
       body: { rows: TEAMS.map((team, index) => ({ playerName: `${team} ${RUN}`, seedNumber: index + 1 })) },
     })).response?.status).toBe(200);
-    expect((await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId), body: {} })).response?.status).toBe(200);
-    expect((await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: {} })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
     const rowOf = (team: string) => expectDefined(field.find((row) => row.participant.name === `${team} ${RUN}`), team).id;
 
     // Bills-Jets, Chiefs-Raiders, Packers-Bears, Eagles-Giants: the home team first, every game linking nowhere.
     const kickoffs = ['2099-09-10T17:00:00.000Z', '2099-09-10T17:00:00.000Z', '2099-09-10T20:25:00.000Z', '2099-09-11T00:20:00.000Z'];
     const loaded = await loadEventBracket({
+      throwOnError: false,
       client: a,
       path: { eventId },
       body: {
@@ -164,13 +164,14 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
     expect(expectMatchesSchema(SportEventBracketResponseSchema, loaded.data).matches.map(withHomeAwayRead).map((game) => [game.matchNumber, game.advancesToMatchId])).toEqual([[1, null], [2, null], [3, null], [4, null]]);
 
     // --- Released, a game is cancelled one by one; a draft's games are edited freely -----------
-    expectFunctionalError(await cancelEventMatch({ client: a, path: { eventId, roundNumber: 1, matchNumber: 4 } }), { status: 409, code: 'SPORT_EVENT_NOT_RELEASED' });
-    const released = await releaseEvent({ client: a, path: { eventId } });
+    expectFunctionalError(await cancelEventMatch({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber: 4 } }), { status: 409, code: 'SPORT_EVENT_NOT_RELEASED' });
+    const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
     expect([released.error, released.data?.event.status]).toEqual([undefined, 'SCHEDULED']);
 
     // Knockout round points need a team to go further; a week has nowhere to go.
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Week Commissioner', leagueName: `Week Pool ${RUN}` });
     expectFunctionalError(await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: {
@@ -190,7 +191,7 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
 
     // Eagles-Giants is called off for this week: cancelled here, it would be added to the week it
     // moves to. Only the feed postpones a game (#2074).
-    const cancelled = await cancelEventMatch({ client: a, path: { eventId, roundNumber: 1, matchNumber: 4 } });
+    const cancelled = await cancelEventMatch({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber: 4 } });
     expect([cancelled.error, cancelled.response?.status]).toEqual([undefined, 200]);
     const statusOf = (matches: readonly { matchNumber: number; status: string }[]) => matches.map((game) => [game.matchNumber, game.status]);
     expect(statusOf(expectMatchesSchema(SportEventBracketResponseSchema, cancelled.data).matches.map(withHomeAwayRead)))
@@ -199,26 +200,26 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
       .toEqual([[1, MatchStatus.SCHEDULED], [2, MatchStatus.SCHEDULED], [3, MatchStatus.SCHEDULED], [4, MatchStatus.CANCELLED]]);
 
     // --- The other three games are played, and the week completes -------------------------------
-    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
-    const billsWin = await recordEventMatchResult({ client: a, path: { eventId, roundNumber: 1, matchNumber: 1 }, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 27, awayScore: 20 }) });
+    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
+    const billsWin = await recordEventMatchResult({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber: 1 }, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 27, awayScore: 20 }) });
     expect([billsWin.error, billsWin.response?.status]).toEqual([undefined, 200]);
     // A game of a week can end in a tie (#792): no winner, and both scores, level. Corrected here
     // to the Raiders' win.
     expectFunctionalError(
-      await recordEventMatchResult({ client: a, path: { eventId, roundNumber: 1, matchNumber: 2 }, body: resultBody({ winnerSide: null, homeScore: 17, awayScore: 24 }) }),
+      await recordEventMatchResult({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber: 2 }, body: resultBody({ winnerSide: null, homeScore: 17, awayScore: 24 }) }),
       { status: 422, code: 'MATCH_RESULT_INVALID' },
     );
     const tie = await recordEventMatchResult({ client: a, path: { eventId, roundNumber: 1, matchNumber: 2 }, body: resultBody({ winnerSide: null, homeScore: 20, awayScore: 20 }) });
     expect(expectMatchesSchema(SportEventBracketResponseSchema, tie.data).matches.map(withHomeAwayRead).filter((game) => game.matchNumber === 2)
       .map((game) => [game.status, game.winnerSide, game.homeScore, game.awayScore])).toEqual([[MatchStatus.COMPLETED, null, 20, 20]]);
-    expect((await recordEventMatchResult({ client: a, path: { eventId, roundNumber: 1, matchNumber: 2 }, body: resultBody({ winnerSide: MatchSide.AWAY, homeScore: 17, awayScore: 24 }) })).response?.status).toBe(200);
+    expect((await recordEventMatchResult({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber: 2 }, body: resultBody({ winnerSide: MatchSide.AWAY, homeScore: 17, awayScore: 24 }) })).response?.status).toBe(200);
     const packersWin = await recordEventMatchResult({ client: a, path: { eventId, roundNumber: 1, matchNumber: 3 }, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 31, awayScore: 10 }) });
     expect(expectMatchesSchema(SportEventBracketResponseSchema, packersWin.data).matches.map(withHomeAwayRead).map((game) => [game.matchNumber, game.status, game.winnerSide]))
       .toEqual([[1, MatchStatus.COMPLETED, MatchSide.HOME], [2, MatchStatus.COMPLETED, MatchSide.AWAY], [3, MatchStatus.COMPLETED, MatchSide.HOME], [4, MatchStatus.CANCELLED, null]]);
     // A played game is not cancelled.
-    expectFunctionalError(await cancelEventMatch({ client: a, path: { eventId, roundNumber: 1, matchNumber: 1 } }), { status: 409, code: 'MATCH_ALREADY_PLAYED' });
+    expectFunctionalError(await cancelEventMatch({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber: 1 } }), { status: 409, code: 'MATCH_ALREADY_PLAYED' });
 
-    expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
   });
 
   it('loads week 1 of the 2025 season\'s test seed into the NFL, released with its sixteen games played, and completes it', async () => {
@@ -253,8 +254,8 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
     expect(games.slice(0, 1).map((game) => [nameOf(game.homeSportEventParticipantId), nameOf(game.awaySportEventParticipantId), game.homeScore, game.awayScore, game.winnerSide]))
       .toEqual([['Philadelphia Eagles', 'Dallas Cowboys', 24, 20, MatchSide.HOME]]);
 
-    expect((await setEventSlotsStatus(a, event.id, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
-    expect((await setEventSlotsStatus(a, event.id, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, event.id, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, event.id, 'COMPLETED')).data.event.status).toBe('COMPLETED');
   });
 });
 
@@ -283,7 +284,7 @@ describe('SDK Functional: a soccer week with postponed games', () => {
       .toEqual([['Wolverhampton Wanderers', 'Arsenal', null], ['Manchester City', 'Crystal Palace', null]]);
     expect(games.filter((game) => game.status === MatchStatus.COMPLETED)).toHaveLength(8);
 
-    expect((await setEventSlotsStatus(a, event.id, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
-    expect((await setEventSlotsStatus(a, event.id, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, event.id, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, event.id, 'COMPLETED')).data.event.status).toBe('COMPLETED');
   });
 });

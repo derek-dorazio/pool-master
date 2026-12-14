@@ -57,12 +57,14 @@ describe('SDK Functional: Participants', () => {
     const user = await buildRegisteredUser({ displayName: 'Participant Write Denial User' });
 
     const created = await createParticipant({
+      throwOnError: false,
       client: user.client,
       body: { sportLeagueId, name: 'Should Not Exist', participantType: 'INDIVIDUAL' },
     });
     expectFunctionalError(created, { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
 
     const updated = await updateParticipant({
+      throwOnError: false,
       client: user.client,
       path: { id: existing.id },
       body: { name: 'Renamed By Anyone' },
@@ -81,6 +83,7 @@ describe('SDK Functional: Participants', () => {
     const name = `FAPI Created ${randomUUID()}`;
 
     const created = await createParticipant({
+      throwOnError: false,
       client: admin.client,
       body: { sportLeagueId, name, participantType: 'INDIVIDUAL' },
     });
@@ -90,6 +93,7 @@ describe('SDK Functional: Participants', () => {
     expect(created.data?.participant).toMatchObject({ name, sportLeagueId, ranking: null });
 
     const updated = await updateParticipant({
+      throwOnError: false,
       client: admin.client,
       path: { id: participantId },
       body: { name: `${name} (renamed)` },
@@ -105,6 +109,7 @@ describe('SDK Functional: Participants', () => {
     const admin = await buildRegisteredUser({ displayName: 'Synced Participant Root Admin' });
     await promoteToRootAdmin(admin);
     const create = (body: { name: string; feedId?: string; isTestData?: boolean }) => createParticipant({
+      throwOnError: false,
       client: admin.client, body: { sportLeagueId, participantType: 'INDIVIDUAL', ...body },
     });
 
@@ -112,7 +117,7 @@ describe('SDK Functional: Participants', () => {
     const test = await create({ name: `FAPI Test ${randomUUID()}`, isTestData: true });
     const unmapped = await create({ name: `FAPI Unmapped ${randomUUID()}` });
     const slotId = await testSlotId(getFunctionalPrisma(), sportLeagueId, new Date('2087-04-10T12:00:00.000Z'));
-    const removed = await deleteTestSlot({ client: admin.client, path: { sportLeagueId, seasonSlotId: slotId } });
+    const removed = await deleteTestSlot({ throwOnError: false, client: admin.client, path: { sportLeagueId, seasonSlotId: slotId } });
 
     expect(mapped.response?.status).toBe(201);
     expect(test.response?.status).toBe(201);
@@ -132,12 +137,12 @@ describe('SDK Functional: Participants', () => {
       client: admin.client,
       body: { sportLeagueId, name: `FAPI Injury ${randomUUID()}`, participantType: 'INDIVIDUAL' },
     });
-    const participantId = created.data?.participant.id as string;
+    const participantId = created.data.participant.id;
     createdParticipantIds.push(participantId);
 
     // A client built before #2121 still sends the retired field, which the SDK's types no longer have,
     // so the request goes through the client the SDK wraps.
-    const updated = await admin.client.patch<UpdateParticipantResponses>({
+    const updated = await admin.client.patch<UpdateParticipantResponses>({ throwOnError: false,
       security: [{ scheme: 'bearer', type: 'http' }],
       url: '/api/v1/participants/{id}',
       path: { id: participantId },

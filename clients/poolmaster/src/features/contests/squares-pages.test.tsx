@@ -159,8 +159,8 @@ describe('Squares board', () => {
       board: squaresBoardFixture({
         boxes: [{ rowIndex: 1, columnIndex: 1, contestEntryId: 'entry-2', entryName: 'Big Hitters' }],
         entries: [
-          { contestEntryId: 'entry-1', entryName: 'Bay Hawks', squadId: 'squad-1', boxCount: 0, periodsWon: 0, displayPosition: null },
-          { contestEntryId: 'entry-2', entryName: 'Big Hitters', squadId: 'squad-2', boxCount: 1, periodsWon: 0, displayPosition: null },
+          { contestEntryId: 'entry-1', entryName: 'Bay Hawks', squadId: 'squad-1', boxCount: 0, displayPosition: null },
+          { contestEntryId: 'entry-2', entryName: 'Big Hitters', squadId: 'squad-2', boxCount: 1, displayPosition: null },
         ],
       }),
     });
@@ -174,6 +174,8 @@ describe('Squares board', () => {
     primeMocks();
     const claimed = squaresBoardFixture({
       boxes: [...squaresBoardFixture().boxes, { rowIndex: 4, columnIndex: 7, contestEntryId: 'entry-1', entryName: 'Morgan’s Madness' }],
+      // The API's count of each entry's boxes (#3133): the line reads it, never a recount.
+      entries: squaresBoardFixture().entries.map((entry) => (entry.contestEntryId === 'entry-1' ? { ...entry, boxCount: 2 } : entry)),
     });
     claimSquaresBoxMock.mockResolvedValue({ data: claimed });
     renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');

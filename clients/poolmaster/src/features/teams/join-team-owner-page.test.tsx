@@ -174,7 +174,7 @@ describe('JoinTeamOwnerPage', () => {
           isActive: true,
           isRootAdmin: false,
         },
-        tokens: { accessToken: 'access', refreshToken: 'refresh', expiresIn: 900 },
+        tokens: { accessToken: 'access', refreshToken: 'refresh' },
       },
     });
 
@@ -263,8 +263,6 @@ describe('JoinTeamOwnerPage', () => {
           inviteCode: 'TEAM123',
           status: 'ACCEPTED',
           invitedBy: 'user-2',
-          acceptedBy: 'user-1',
-          acceptedAt: '2026-04-16T00:00:00.000Z',
           createdAt: '2026-04-16T00:00:00.000Z',
           updatedAt: '2026-04-16T00:00:00.000Z',
           team: {

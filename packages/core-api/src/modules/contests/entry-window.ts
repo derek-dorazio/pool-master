@@ -19,7 +19,7 @@
  * A random draw closes entries early (#601): once it has dealt, nobody may enter, leave or
  * change an entry, or the deal would no longer be the one every entry was given.
  */
-import type { Contest, ContestCoveredSlot, ContestRules, ContestSquaresGame, SportEventRoundMatch, SportEventRoundMatchGame, SportEventSlotDefinition } from '@poolmaster/shared/domain';
+import type { Contest, ContestCoveredSlot, ContestRules, ContestRulesInput, ContestSquaresGame, SportEventRoundMatch, SportEventRoundMatchGame, SportEventSlotDefinition } from '@poolmaster/shared/domain';
 import { ContestStatus, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, isSportEventStatusFinished, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { isLeagueReadOnly } from '../leagues/league-read-only';
 
@@ -59,7 +59,7 @@ export type ContestCutoff =
  * covers. A contest not made yet covers no slot so far, so its window is its events' own.
  */
 export function contestCutoff(
-  rules: ContestRules | undefined,
+  rules: ContestRulesInput | undefined,
   contest: { squaresGame?: Pick<ContestSquaresGame, 'sportEventRoundMatchGameId'>; coveredSlots?: readonly CoveredSlotTiming[] } = {},
 ): ContestCutoff {
   if (rules?.contestType === ContestType.SQUARES && contest.squaresGame !== undefined) {

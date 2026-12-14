@@ -19,20 +19,23 @@ import {
   setSeasonSlotBracketSeats,
   setSeasonSlotWindow,
 } from '@poolmaster/shared/generated/hey-api';
-import { must, sleep } from './harness';
-import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, openFindings, pickBySeed, pickRoster, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, type SeasonSlot } from './journey';
+import { must } from './harness';
+import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, lateTomorrowUtc, openFindings, pickBySeed, pickRoster, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, type SeasonSlot } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { NcaafWorld, type NcaafGameRow, type NcaafTeam } from './world/ncaaf-world';
 
 /** The playoff's rounds, in order, by their slots' keys. */
 const ROUNDS = ['ROUND_OF_16', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL'] as const;
-/** Time from the run's start to the first round's window: enough to sync, seat, release, set up and pick. */
-const FIRST_WINDOW_LEAD_MS = 6 * 60 * 1000;
-/** Each round's window: long enough to play the round before, read it and pick the next. */
+/** Each round's window as first set, one after another. */
 const WINDOW_MS = 5 * 60 * 1000;
-/** A round's games kick off this long into its window. */
+/** A round's games are scheduled this long into its window. */
 const KICKOFF_INTO_WINDOW_MS = 20_000;
+/**
+ * Once a round is picked, the root admin moves its window to now, and the vendor its games into it:
+ * the window it is moved to, from now, short enough to end before the next round's is moved.
+ */
+const MOVED_WINDOW_MS = 60_000;
 /** The vendor's week number the playoff's games carry: one no slot maps, so only their windows place them. */
 const PLAYOFF_WEEK = 17;
 /** Every game's final score: the better seed, at home, wins 28 (7 a quarter) to 12 (3 a quarter). */
@@ -76,7 +79,8 @@ test('a synced fixed playoff with first-round byes, placed by date windows, is s
   const league = await addSyncedSeason(active, 'ncaamf', 'ncaaf', year);
 
   // The root admin sets each round's window from the published schedule, one after another.
-  const firstWindow = Date.now() + FIRST_WINDOW_LEAD_MS;
+  // Late tomorrow, so each slot locked by its window takes entries until its games lock it (`lateTomorrowUtc`).
+  const firstWindow = lateTomorrowUtc().getTime();
   const windowOf = (round: number) => ({ startsAt: new Date(firstWindow + round * WINDOW_MS), endsAt: new Date(firstWindow + (round + 1) * WINDOW_MS) });
   const roundSlots = await playoffSlots(active, league);
   for (const [round, slot] of roundSlots.entries()) {
@@ -93,8 +97,7 @@ test('a synced fixed playoff with first-round byes, placed by date windows, is s
   // events sync makes the playoff's event on its window, the field sync seats its field, and the
   // next events sync places the games by their window and teams; then it is released.
   const kickoffOf = (round: number) => new Date(windowOf(round).startsAt.getTime() + KICKOFF_INTO_WINDOW_MS);
-  let kickoff = kickoffOf(0);
-  let games = scheduleRound(world, year, [[8, 9], [5, 12], [6, 11], [7, 10]].map(([better, worse]) => ({ better: world.teams[better - 1], worse: world.teams[worse - 1] })), kickoff);
+  let games = scheduleRound(world, year, [[8, 9], [5, 12], [6, 11], [7, 10]].map(([better, worse]) => ({ better: world.teams[better - 1], worse: world.teams[worse - 1] })), kickoffOf(0));
   await syncAndRelease(active, league, async () => undefined);
   const events = await syncAndRelease(active, league, runAutoReleaseSweep);
   const eventId = (await playoffSlots(active, league))[0].sportEventId;
@@ -156,16 +159,21 @@ test('a synced fixed playoff with first-round byes, placed by date windows, is s
   };
   await pickSurvivorRound(0);
 
-  // Each round: its games kick off, the better seed wins, the scores sync reads it, and the vendor
-  // schedules the next round's games from the bracket as it now stands (a bye seed's first game).
+  // Each round: the root admin moves its window to now and the vendor brings its games into it, the
+  // better seed wins, the scores sync reads it, and the vendor schedules the next round's games from
+  // the bracket as it now stands (a bye seed's first game).
+  // Two rounds' windows never overlap, so a round's moved window starts once the last one's ends.
+  let lastWindowEnd = 0;
   for (let round = 0; round < ROUNDS.length; round += 1) {
-    if (Date.now() >= kickoff.getTime()) throw new Error(`Round ${String(round + 1)}'s setup and picks ran ${String(Date.now() - kickoff.getTime())} ms past its kickoff`);
-    await sleep(kickoff.getTime() + 5_000 - Date.now());
+    const moved = Math.max(Date.now(), lastWindowEnd);
+    lastWindowEnd = moved + MOVED_WINDOW_MS;
+    await must(setSeasonSlotWindow({ client: active.admin, path: { seasonSlotId: roundSlots[round].id }, body: { startsAt: new Date(moved).toISOString(), endsAt: new Date(moved + MOVED_WINDOW_MS).toISOString(), status: 'CONFIRMED' } }), `Move ${roundSlots[round].key}'s window to now`);
+    const thisRound = games;
+    await kickOffNow(active, league, [eventId], (to) => world.bringForward(thisRound, to), new Date(moved + KICKOFF_INTO_WINDOW_MS));
     for (const game of games) world.finish(game, ...FINAL_SCORE);
     await syncScores(active, [eventId]);
     if (round === ROUNDS.length - 1) break;
-    kickoff = kickoffOf(round + 1);
-    games = scheduleRound(world, year, await nextRound(active, world, eventId, seedOf), kickoff);
+    games = scheduleRound(world, year, await nextRound(active, world, eventId, seedOf), kickoffOf(round + 1));
     // The events sync places the new games by their window and teams, and the field sync seats them.
     await syncEvents(active, league);
     await syncField(active, eventId);
@@ -206,7 +214,6 @@ test('a synced fixed playoff with first-round byes, placed by date windows, is s
       const holder = board.boxes.find((box) => box.rowIndex === row && box.columnIndex === column);
       expect(moment.contestEntryId).toBe(holder?.contestEntryId ?? null);
     }
-    expect(board.entries.reduce((sum, entry) => sum + entry.periodsWon, 0)).toBe(board.winners.filter((moment) => moment.contestEntryId !== null).length);
   }
 });
 

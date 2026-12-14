@@ -60,7 +60,7 @@ layers are still shaped like the old model, the slice remains `In Progress`.
 ### 1. Persistence and Domain
 
 - [ ] Update Prisma schema if the database model changed.
-- [ ] A new column is typed: no `Json` column outside an integration boundary (`rules/domain-model-conventions-rules.md` *Guiding Principle: Strongly Typed End-to-End*), and no feed key (`externalId`, `provider…Id`, `providerCode`) outside a `…ProviderMapping` table (`rules/domain-model-conventions-rules.md` §17 *Provider keys live only in ProviderMapping tables*). `rules:check:schema-shapes` fails on either one not listed in `scripts/schema-shapes.json`; a genuine boundary is listed there with its reason, through `scripts/baseline-raises.json`.
+- [ ] A new column is typed: no `Json` column outside an integration boundary (`rules/domain-model-conventions-rules.md` *Guiding Principle: Strongly Typed End-to-End*), and no feed key (`externalId`, `provider…Id`, `providerCode`) outside a `…ProviderMapping` table (`rules/domain-model-conventions-rules.md` §17 *Provider keys live only in ProviderMapping tables*). `rules:check:schema-shapes` fails on either one not listed in `scripts/schema-shapes.json`. That list takes no new entry (`rules/architecture-principles.md` principle 8): a new column is typed, and a column that truly holds a provider's own payload is an architecture review first (`rules/workflow-rules.md` §2 *Architecture review before a cross-cutting change*).
 - [ ] Each new or changed model and field carries its `///` comment: what it is, `Definitive for:` on a model, `Source: … Write: ….` on a field (`rules/domain-model-conventions-rules.md` §9 *Every model and field says where its facts come from*). `rules:check:schema-docs` fails one without it, and a field whose definition changed while its comment did not.
 - [ ] Generate a new Prisma migration if required.
 - [ ] Update shared domain types/enums/constants.
@@ -270,7 +270,11 @@ it names, and every read by that column, scans the referencing table (#1177).
 - The database-indexes integration suite checks the first and third against the migrated
   catalog, so a missing or duplicate index fails before review.
 - **The integration run checks the second.** When a test file ends, every distinct statement
-  the app sent is planned by Postgres with sequential scans off and no bound values. A plan that
+  the app sent is planned by Postgres with sequential scans off and no bound values, on the
+  check's own plan database (`tests/integration/index-plan-database.ts`): the schema with a fixed,
+  realistic number of rows in every growing table, analyzed once, so a statement gets the same
+  plan on every run whatever the test database holds. A table's row count there is set in that
+  file, in proportion to its neighbours. A plan that
   still reads a table whole means no index serves the filter: a sequential scan, an index walked
   by a column it does not lead on, or an index walked for its order with every row filtered. A
   walk passes only when another index on the table could serve the read: it leads on a column
@@ -278,7 +282,7 @@ it names, and every read by that column, scans the referencing table (#1177).
   `lower(col)` none can), or on the join column, when another table of the query is filtered by
   a bound value an index on it could look up. The file fails naming the table, the SQL and the
   test. Add the index. Every table is checked except the reference tables listed in
-  `REFERENCE_TABLES` (`tests/integration/index-check.ts`); a new table that stays a handful of
+  `REFERENCE_TABLES` (`tests/integration/index-plan-database.ts`); a new table that stays a handful of
   rows goes on that list. A whole read that is right on purpose goes in
   `tests/integration/table-scan-allowances.ts` with its reason, or the ticket that adds the
   index. The tests' own seeds, checks and cleanup run on `getPrisma()` and are not planned. A

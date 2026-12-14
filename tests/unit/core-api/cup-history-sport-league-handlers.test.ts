@@ -115,13 +115,15 @@ describe('history handlers', () => {
   const service = {
     getPerpetualTrophies: jest.fn((..._args: unknown[]) => Promise.resolve([])),
     getRecords: jest.fn((..._args: unknown[]) => Promise.resolve([])),
-    getSquadHistory: jest.fn((..._args: unknown[]) => Promise.resolve({ squad: eagles, medals: { firsts: 0, seconds: 0, thirds: 0, topTens: 0 }, trophies: [], years: [squadYear(thisYear), squadYear(2001)] })),
+    getSquadHistory: jest.fn((..._args: unknown[]) => Promise.resolve({ squad: eagles, medals: { firsts: 0, seconds: 0, thirds: 0, topTens: 0 }, trophies: [], years: [squadYear(thisYear), squadYear(2001)], plates: [] })),
     getSquadYear: jest.fn((..._args: unknown[]) => Promise.resolve({ ...squadYear(thisYear), cups: [{ view: cupView, contestsCounted: 1, standing: {
       squad: eagles, position: 1, tied: false, displayPosition: '1', points: 12, wins: 0, podiums: 0, contestsCounted: 1, movement: null, pointsAfter: [12], trophy: null,
     } }] })),
     getSquadRecurringContests: jest.fn((..._args: unknown[]) => Promise.resolve([recurringSportLeague])),
     getSummary: jest.fn((..._args: unknown[]) => Promise.resolve({ tiles: [], years: [] })),
     listYearContests: jest.fn((..._args: unknown[]) => Promise.resolve([])),
+    listSquadLatestContests: jest.fn((..._args: unknown[]) => Promise.resolve({ contests: [], hasMore: true })),
+    listRecentlyFinal: jest.fn((..._args: unknown[]) => Promise.resolve([])),
   } satisfies Partial<HistoryService>;
   const plan = (features: PlanFeature[]) => ({ forLeague: () => Promise.resolve(entitlementsWith(features)) });
   const handlers = createHistoryHandlers(stubInstance(HistoryService, service), plan([]));
@@ -172,6 +174,8 @@ describe('history handlers', () => {
     ['getSquadRecurringContests', 'getSquadRecurringContests'],
     ['getSquadYear', 'getSquadYear'],
     ['listContestResults', 'listYearContests'],
+    ['getSquadLatestContests', 'listSquadLatestContests'],
+    ['listRecentlyFinalContests', 'listRecentlyFinal'],
   ] as const)('%s answers a squad that is not in the league with 404 SQUAD_NOT_FOUND and passes anything else on', async (handler, method) => {
     const notFound = createHistoryHandlers(stubInstance(HistoryService, { [method]: () => Promise.reject(new HistorySquadNotFoundError('No squad')) }), plan([]));
     const broken = createHistoryHandlers(stubInstance(HistoryService, { [method]: () => Promise.reject(boom) }), plan([]));
@@ -188,20 +192,24 @@ describe('history handlers', () => {
     const refused = await callHandler(failing.listContestResults, stubRequest({ params: { id: 'league-1' }, query: { year: 2026, place: 1 } }));
 
     expect(ok.body).toEqual({ contests: [] });
-    expect(service.listYearContests).toHaveBeenCalledWith('league-1', 2026, { squadId: 's1', place: 1, finishOf: undefined, finishedSince: undefined });
+    expect(service.listYearContests).toHaveBeenCalledWith('league-1', 2026, { squadId: 's1', place: 1, finishOf: undefined, enteredOnly: undefined });
     expect(refused).toMatchObject({ statusCode: 400, body: { error: { code: 'SQUAD_ID_REQUIRED' } } });
   });
 
-  it('passes the squad whose finish every listed contest carries, and the moment finals are listed since as a date, on to the service', async () => {
-    await callHandler(handlers.listContestResults, stubRequest({ params: { id: 'league-1' }, query: { year: 2026, finishOf: 's1' } }));
+  it('passes the squad whose finish every listed contest carries, and whether to list only its entered contests, on to the service', async () => {
+    await callHandler(handlers.listContestResults, stubRequest({ params: { id: 'league-1' }, query: { year: 2026, finishOf: 's1', enteredOnly: true } }));
 
-    expect(service.listYearContests).toHaveBeenLastCalledWith('league-1', 2026, { squadId: undefined, place: undefined, finishOf: 's1', finishedSince: undefined });
+    expect(service.listYearContests).toHaveBeenLastCalledWith('league-1', 2026, { squadId: undefined, place: undefined, finishOf: 's1', enteredOnly: true });
+  });
 
-    await callHandler(handlers.listContestResults, stubRequest({ params: { id: 'league-1' }, query: { year: 2026, finishOf: 's1', finishedSince: '2026-11-14T12:00:00.000Z' } }));
+  it('answers a team\'s latest past contests and whether All shows more, and the recently final contests with finishOf\'s finish', async () => {
+    const latest = await callHandler(handlers.getSquadLatestContests, stubRequest({ params: { id: 'league-1', squadId: 's1' } }));
+    const recent = await callHandler(handlers.listRecentlyFinalContests, stubRequest({ params: { id: 'league-1' }, query: { finishOf: 's1' } }));
 
-    expect(service.listYearContests).toHaveBeenLastCalledWith('league-1', 2026, {
-      squadId: undefined, place: undefined, finishOf: 's1', finishedSince: new Date('2026-11-14T12:00:00.000Z'),
-    });
+    expect(service.listSquadLatestContests).toHaveBeenCalledWith('league-1', 's1');
+    expect(latest.body).toEqual({ contests: [], hasMore: true });
+    expect(service.listRecentlyFinal).toHaveBeenCalledWith('league-1', 's1');
+    expect(recent.body).toEqual({ contests: [] });
   });
 });
 
@@ -223,6 +231,7 @@ describe('sport league handlers', () => {
     updateSportLeague: jest.fn((..._args: unknown[]) => Promise.resolve(sportLeague)),
     deleteSportLeague: jest.fn((..._args: unknown[]) => Promise.resolve()),
     listParticipants: jest.fn((..._args: unknown[]) => Promise.resolve([participant])),
+    listTestParticipants: jest.fn((..._args: unknown[]) => Promise.resolve([{ ...participant, id: 'p-test' }])),
     updateRankings: jest.fn((..._args: unknown[]) => Promise.resolve([participant])),
     createTestSlot: jest.fn((..._args: unknown[]) => Promise.resolve(testSlot)),
     deleteTestSlot: jest.fn((..._args: unknown[]) => Promise.resolve()),
@@ -341,14 +350,15 @@ describe('sport league handlers', () => {
     expect(deleted.statusCode).toBe(204);
   });
 
-  it('lists and re-ranks a sport league\'s own participants', async () => {
-    const listed = await callHandler(handlers.listParticipants, stubRequest({ params, query: {} }));
-    await callHandler(handlers.listParticipants, stubRequest({ params, query: { testData: true } }));
+  it('lists a sport league\'s roster and, apart from it, its test participants, and re-ranks its participants', async () => {
+    const listed = await callHandler(handlers.listParticipants, stubRequest({ params }));
+    const testOnes = await callHandler(handlers.listTestParticipants, stubRequest({ params }));
     const ranked = await callHandler(handlers.updateParticipantRankings, stubRequest({ params, body: { rankings: [{ participantId: 'p1', ranking: 1 }] } }));
 
     expect(listed.body).toMatchObject({ participants: [{ id: 'p1', sportLeagueId: 'sl1' }] });
-    expect(service.listParticipants).toHaveBeenNthCalledWith(1, 'sl1', false);
-    expect(service.listParticipants).toHaveBeenNthCalledWith(2, 'sl1', true);
+    expect(testOnes.body).toMatchObject({ participants: [{ id: 'p-test' }] });
+    expect(service.listParticipants).toHaveBeenCalledWith('sl1');
+    expect(service.listTestParticipants).toHaveBeenCalledWith('sl1');
     expect(service.updateRankings).toHaveBeenCalledWith('sl1', [{ participantId: 'p1', ranking: 1 }]);
     expect(ranked.body).toMatchObject({ participants: [{ ranking: 1 }] });
   });

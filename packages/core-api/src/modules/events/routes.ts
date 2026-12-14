@@ -10,13 +10,7 @@
  * annotated, not stripped (plans/145 rule 4).
  */
 import { systemClock } from '../../core/clock';
-import { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
-import { PrismaSportLeagueSeasonRepository } from '../../adapters/prisma-sport-league-season-repository';
-import { PrismaProviderSyncFindingRepository } from '../../adapters/prisma-provider-sync-finding-repository';
-import { SeasonSlotGamesService } from './season-slot-games-service';
-import { SeasonSlotWindowService } from './season-slot-window-service';
 import type { FastifyInstance } from 'fastify';
-import type { EmailConfig } from '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 // Registers ErrorEnvelope, which this module's error responses $ref (#192).
 import '@poolmaster/shared/dto/errors.dto';
@@ -28,50 +22,31 @@ import '@poolmaster/shared/dto/golf-scores.dto';
 import '@poolmaster/shared/dto/race-results.dto';
 import '@poolmaster/shared/dto/bracket.dto';
 import '@poolmaster/shared/dto/sport-catalog.dto';
+import '@poolmaster/shared/dto/participants.dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { getAppPrisma } from '../../core/prisma-context';
-import { requireRootAdmin } from '../../core/root-admin-guard';
-import type { ProviderRegistry } from '../ingestion/core/provider-registry';
 import type { IngestionService } from '../ingestion/ingestion-service';
-import type { EventLifecycleService } from './event-lifecycle-service';
-import { createEventHandlers } from './handler';
-import { PrismaSportLeaguePageReader } from '../../adapters/prisma-sport-league-page-reader';
-import { SportLeaguePageService } from '../sport-catalog/sport-league-page';
-import type { DomainEvents } from '../domain-events';
-import { createSportEventServices, eventFieldCache, type SportEventServices } from './wiring';
+import { createEventHandlers, type EventHandlerDeps } from './handler';
+import type { EventFieldCache } from './event-field-cache';
 import type { CdnInvalidator } from '../../core/cdn-invalidator';
 import { PublicReadPath } from '../../core/public-cache';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { SlotResettleService } from './slot-resettle-service';
 import type { SlotStatusService } from './slot-status-service';
-import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
+import { AccessRole, type RouteAccess } from '../../plugins/route-access';
 
 export interface EventsModuleOptions {
-  /** The app's one status-change path, with its follow-ups (#1946). */
-  eventLifecycleService: EventLifecycleService;
   ingestionService: IngestionService;
-  providerRegistry?: ProviderRegistry;
   cdn: CdnInvalidator;
-  /** What follows each admin results, field or game write (#1946): the app's one map. */
-  domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;
-  /**
-   * The app's one set of event services, shared with the synced event creation sweep so both
-   * write through the same instances; omitted, the module builds its own.
-   */
-  services?: SportEventServices;
-  /** The Event page's sync rows (#1889): which providers' webhooks drive their live scores. */
-  /** The providers whose webhooks are on now. */
-  webhookProviderIds: () => readonly string[];
-  /** Each slot's tiebreaker game (#2048), built once with the app's findings and domain events. */
+  /** The app's one event field cache (#1163): a write here forgets what it changed. */
+  eventFieldCache: EventFieldCache;
+  /** The app's one set of event services (#3004). */
+  sportEventServices: EventHandlerDeps['services'];
+  sportLeaguePageService: EventHandlerDeps['eventOverviews'];
+  seasonSlotGamesService: EventHandlerDeps['slotGames'];
+  seasonSlotWindowService: EventHandlerDeps['slotWindows'];
   slotTiebreakers: Pick<SlotTiebreakerService, 'listSlotTiebreakers' | 'chooseTiebreakerGame'>;
-  /** A root admin's slot status (#2013), on the app's one slot status service. */
   slotStatuses: Pick<SlotStatusService, 'setSlotStatus'>;
-  /** A root admin's Re-settle of a slot (18.B), on the app's one settlement and findings. */
   slotResettles: Pick<SlotResettleService, 'preview' | 'resettle'>;
-  /** The app's findings, for the event services the module builds when none are passed. */
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider' | 'holdGamePeriodsForRootAdmin' | 'holdGameKickoffForRootAdmin' | 'enteredKickoffsOf' | 'enteredKickoffValuesOfSource' | 'releaseEnteredKickoffsOfSource' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfSource' | 'resolveOfEventValuesOfSource'>;
-  /** EMAIL_CONFIG as it stands, for the event services the module builds when none are passed (#1735). */
-  readEmailConfig: () => Pick<EmailConfig, 'rescheduleNoticeGapHours'>;
 }
 
 const TAGS = ['Events'];
@@ -97,36 +72,19 @@ const NO_CONTENT = { 204: { type: 'null' } };
 export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const prisma = getAppPrisma(fastify);
-  const eventLifecycle = opts.eventLifecycleService;
   const handler = createEventHandlers({
     now: systemClock,
-    services: opts.services ?? createSportEventServices(
-      prisma, fastify.log.child({ module: 'events.service' }), eventLifecycle, opts.domainEvents, opts.findings, opts.readEmailConfig, undefined,
-      // A root admin's seed load reads the league's provider through the app's registry (#2182).
-      new ProviderSeasonScheduleReader(prisma, opts.providerRegistry),
-    ),
+    fieldCache: opts.eventFieldCache,
+    services: opts.sportEventServices,
     ingestion: opts.ingestionService,
-    eventOverviews: new SportLeaguePageService({ now: systemClock,
-      reader: new PrismaSportLeaguePageReader(prisma),
-        webhookProviderIds: opts.webhookProviderIds,
-    }),
+    eventOverviews: opts.sportLeaguePageService,
     slotTiebreakers: opts.slotTiebreakers,
     slotStatuses: opts.slotStatuses,
     slotResettles: opts.slotResettles,
-    slotGames: new SeasonSlotGamesService({
-      seasons: new PrismaSportLeagueSeasonRepository(prisma),
-      seasonSchedule: new ProviderSeasonScheduleReader(prisma, opts.providerRegistry),
-      findings: new PrismaProviderSyncFindingRepository(prisma),
-      logger: fastify.log.child({ module: 'events.slot-games' }),
-    }),
-    slotWindows: new SeasonSlotWindowService({
-      seasons: new PrismaSportLeagueSeasonRepository(prisma),
-      domainEvents: opts.domainEvents,
-      logger: fastify.log.child({ module: 'events.slot-window' }),
-    }),
+    slotGames: opts.seasonSlotGamesService,
+    slotWindows: opts.seasonSlotWindowService,
   });
-  const write = { onRequest: requireRootAdmin };
+  const write: { readonly access: RouteAccess } = { access: { roles: [AccessRole.ROOT_ADMIN] } };
 
   // A write to an event forgets the field this container last read of it (#1163) before the
   // write answers, so the admin's next read, and every contest's on the event, is current.
@@ -136,7 +94,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   fastify.addHook('onSend', async (request, reply, payload) => {
     if (request.method === 'GET' || request.method === 'HEAD') return payload;
     const { eventId } = request.params as { eventId?: string };
-    if (eventId !== undefined) eventFieldCache.forget(eventId);
+    if (eventId !== undefined) opts.eventFieldCache.forget(eventId);
     if (reply.statusCode < 400) {
       opts.cdn.invalidate([PublicReadPath.EVENT_PAGES]);
     }
@@ -146,11 +104,12 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   // --- SportEvent --------------------------------------------------------------------
 
   fastify.get('/', {
+    access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: TAGS,
       summary: 'List sport events',
       description:
-        'One list of sport events, never paged: one Season\'s (`sportLeagueSeasonId`), one sport league\'s across its Seasons (`sportLeagueId`), or a sport\'s events in some statuses (`sport` with `status`). Exactly one is named, so the list never reads every event: 400 SPORT_EVENT_FILTER_REQUIRED otherwise. A root admin may read any of the three. Any other signed-in user, for contest setup, may list only one Season\'s events or a sport\'s in the statuses that can still take a contest (SCHEDULED, IN_PROGRESS), only of sport leagues switched on: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise (#1348). '
+        'One list of sport events, never paged: one Season\'s (`sportLeagueSeasonId`), one sport league\'s across its Seasons (`sportLeagueId`), or a sport\'s events a contest can be made on now (`sport`), soonest first. Exactly one is named, so the list never reads every event: 400 SPORT_EVENT_FILTER_REQUIRED otherwise. A root admin may read any of the three. Any other signed-in user, for contest setup, may list one Season\'s events or a sport\'s events a contest can be made on, only of sport leagues switched on; naming a sport league\'s whole list answers 403 ROOT_ADMIN_ACCESS_REQUIRED (#1348). '
         + 'Each event carries its loaded field '
         + 'size, contest-setup readiness and tier count; a root admin\'s list also carries each event\'s adminCounts. '
         + 'DRAFT events (not yet released for contests) are listed for a root admin only.',
@@ -161,7 +120,23 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     handler: handler.listEvents,
   });
 
+  fastify.get('/syncable', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
+    schema: {
+      tags: TAGS,
+      summary: 'List the events of a Season that can run a sync now',
+      description:
+        'One Season\'s events, earliest start first, that can run `kind` now: the rule a sync request is checked against (422 EVENT_SYNC_KIND_UNAVAILABLE otherwise), '
+        + 'so the Run event sync page offers exactly these. A test event runs no sync. Each event carries its root admin adminCounts. Root admin only.',
+      operationId: 'listSyncableEvents',
+      querystring: schemaRef('SyncableEventListQuery'),
+      response: { 200: schemaRef('SportEventListResponse'), ...errors(400, 401, 403) },
+    },
+    handler: handler.listSyncableEvents,
+  });
+
   fastify.get('/:eventId', {
+    access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: TAGS,
       summary: 'Get a sport event',
@@ -240,6 +215,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   // --- Rounds --------------------------------------------------------------------------
 
   fastify.get('/:eventId/rounds', {
+    access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: TAGS,
       summary: 'List a sport event\'s rounds',
@@ -268,7 +244,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   // --- The contests on the event (#1889) ---------------------------------------------
 
   fastify.get('/:eventId/contests', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: TAGS,
       summary: 'List the contests on a sport event',
@@ -281,7 +257,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   });
 
   fastify.get('/:eventId/overview', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: TAGS,
       summary: 'Get an event\'s syncs, health, issues, release and tier order',
@@ -299,7 +275,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   // --- The field (SportEventParticipant) -----------------------------------------------
 
   fastify.get('/:eventId/player-field', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: TAGS,
       summary: 'List a sport event\'s player rows',
@@ -316,6 +292,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   });
 
   fastify.get('/:eventId/participants', {
+    access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: TAGS,
       summary: 'List a sport event\'s field',
@@ -325,6 +302,19 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       response: { 200: schemaRef('SportEventParticipantListResponse'), ...errors(401, 404) },
     },
     handler: handler.listEventParticipants,
+  });
+
+  fastify.get('/:eventId/field-candidates', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
+    schema: {
+      tags: TAGS,
+      summary: 'List who can be added to a sport event\'s field',
+      description: 'Its sport league\'s active participants not on the field yet, best rank first: for a test event only the league\'s test participants, the only ones its field takes, else the roster. 404 EVENT_NOT_FOUND. Root admin only.',
+      operationId: 'listEventFieldCandidates',
+      params: EVENT_PARAMS,
+      response: { 200: schemaRef('ParticipantListResponse'), ...errors(401, 403, 404) },
+    },
+    handler: handler.listEventFieldCandidates,
   });
 
   fastify.post('/:eventId/participants', {
@@ -398,6 +388,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   const SLOT_LOCK = '409 SPORT_EVENT_TIERS_LOCKED once the set is locked: the event\'s tier-set slot (its first slot holding a set) at release, any other slot once it starts. 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set.';
 
   fastify.get('/:eventId/slots/:seasonSlotId/participants', {
+    access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: TAGS,
       summary: 'List a sport event\'s field with a slot\'s valuations',
@@ -410,6 +401,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   });
 
   fastify.get('/:eventId/slots/:seasonSlotId/tiers', {
+    access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: TAGS,
       summary: 'List a sport event slot\'s tiers',
@@ -451,10 +443,11 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   fastify.put('/:eventId/slots/:seasonSlotId/tiers/assignments', {
     ...write,
+    noScreen: { decision: '#3081', why: 'It is the only writer of a hand-placed tier.', until: '#3109' },
     schema: {
       tags: TAGS,
       summary: 'Replace a sport event slot\'s tier assignments',
-      description: `The drag-and-drop save of the slot's set, all or none. Returns the field with the slot's valuations. ${SLOT_LOCK} Root admin only.`,
+      description: `Saves the slot's whole set of tier assignments, all or none. Returns the field with the slot's valuations. ${SLOT_LOCK} Root admin only.`,
       operationId: 'replaceEventSlotTierAssignments',
       params: SLOT_PARAMS,
       body: schemaRef('ReplaceSportEventTierAssignmentsRequest'),
@@ -595,6 +588,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   const BRACKET_NOT_A_BRACKET = 'SPORT_EVENT_NOT_BRACKET when the event\'s sport is not played as a bracket.';
 
   fastify.get('/:eventId/bracket', {
+    access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: TAGS,
       summary: 'Get a sport event\'s bracket',
@@ -608,6 +602,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   });
 
   fastify.get('/:eventId/squares-games', {
+    access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: TAGS,
       summary: 'List the games a squares contest can be played on',
@@ -700,11 +695,12 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       tags: TAGS,
       summary: 'Set a Season slot\'s bracket seats',
       description: 'A root admin sets seats on one Season slot from the published bracket (#2053), all or none, before or after an event plays it: each to one of the Season\'s `teams`, or empty. '
+        + 'The same save may name seed groups of the slot\'s competition this Season (10h.2f, `seedGroupNames`, #3132), written first in the one transaction: a March Madness region\'s name from the committee\'s bracket ("East"), or a women\'s regional\'s host city. Only a group that takes a name each Season (`namedPerSeason`) takes one; a seated event\'s SEATS_FILLED ready check waits for every such name. A name can be corrected at any time, release included (send names without `seats`): every match read shows the new name at once, since nothing copies it. A null name clears it; groups left out keep theirs. '
         + 'Seats left out keep their team. The events sync places a series in the slot of the match its teams hold, so setting the first round\'s seats lets the postseason\'s event be made. '
         + 'Where an event plays the slot, its field rows are read with the seats\' seeds (a seat is a seed\'s one home) and its BRACKET_SEATS_EMPTY finding follows. The change and who made it are logged. '
         + '404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot, BRACKET_SEAT_TEAM_NOT_IN_SEASON for a team that is not one of the Season\'s, '
         + 'BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat\'s conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition\'s seats, BRACKET_SEAT_FED_BY_PLAY_IN for a team on a seat a play-in link fills, '
-        + 'BRACKET_SEATS_SET_IN_FUTURE for a `teamsSetAt` after now. Root admin only.',
+        + 'BRACKET_SEATS_SET_IN_FUTURE for a `teamsSetAt` after now, SEED_GROUP_LISTED_TWICE, SEED_GROUP_NOT_IN_COMPETITION, SEED_GROUP_NOT_NAMED_PER_SEASON for a group whose name holds every Season. A refused part leaves nothing written. Root admin only.',
       operationId: 'setSeasonSlotBracketSeats',
       params: {
         type: 'object',
@@ -755,27 +751,6 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       response: { 200: schemaRef('SeasonSeedGroupListResponse'), ...errors(401, 403, 404) },
     },
     handler: handler.getSeasonSeedGroups,
-  });
-
-  fastify.put('/season-slots/:seasonSlotId/seed-group-names', {
-    ...write,
-    schema: {
-      tags: TAGS,
-      summary: 'Name a Season slot\'s seed groups this Season',
-      description: 'A root admin names seed groups of the slot\'s competition for its Season (10h.2f), all or none: a March Madness region\'s name from the committee\'s bracket ("East"), or a women\'s regional\'s host city. '
-        + 'Only a group that takes a name each Season (`namedPerSeason`) takes one; a seated event\'s SEATS_FILLED ready check waits for every such name. A name can be corrected at any time, release included: every match read shows the new name at once, since nothing copies it. '
-        + 'A null name clears it; groups left out keep theirs. Answers every group of the competition. The change and who made it are logged. One statement per group named. '
-        + '404 SEASON_SLOT_NOT_FOUND. 422 SEED_GROUP_LISTED_TWICE, SEED_GROUP_NOT_IN_COMPETITION, SEED_GROUP_NOT_NAMED_PER_SEASON for a group whose name holds every Season. Root admin only.',
-      operationId: 'setSeasonSeedGroupNames',
-      params: {
-        type: 'object',
-        required: ['seasonSlotId'],
-        properties: { seasonSlotId: uuid },
-      },
-      body: schemaRef('SetSeasonSeedGroupNamesRequest'),
-      response: { 200: schemaRef('SeasonSeedGroupListResponse'), ...errors(400, 401, 403, 404, 422) },
-    },
-    handler: handler.setSeasonSeedGroupNames,
   });
 
   fastify.put('/seasons/:sportLeagueSeasonId/teams', {

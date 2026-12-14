@@ -8,17 +8,17 @@
  * Each access rule from docs/DOMAIN-OPERATIONS.md that motivated a method is asserted
  * here, because "the port exists" was exactly the state that produced the problem.
  */
-import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import { randomUUID } from 'node:crypto';
 import {
+  asWriteRoute,
+  createTestUser,
   getAppPrisma,
+  getPrisma,
+  leagueMembershipCache,
   setupIntegrationTests,
   teardownIntegrationTests,
-  getPrisma,
-  createTestUser,
 } from '../helpers';
 import {
-  lockActiveRootAdmins,
   PrismaLeagueInvitationRepository,
   PrismaLeagueMembershipRepository,
   PrismaLeagueCupSettingsTransaction,
@@ -257,7 +257,7 @@ describe('identity cluster repositories (#202)', () => {
   });
 
   // #2474 — the last-root-admin rule's lock answers the active root admins it locked.
-  describe('lockActiveRootAdmins', () => {
+  describe('UserRepository.lockActiveRootAdmins', () => {
     it('answers every active root admin, in id order, and no plain user or inactive root admin', async () => {
       const prisma = getPrisma();
       const plain = await createTestUser({ lastName: 'NotAnAdmin' });
@@ -265,7 +265,7 @@ describe('identity cluster repositories (#202)', () => {
       const inactive = await createTestUser({ lastName: 'InactiveAdmin', isRootAdmin: true });
       await prisma.user.update({ where: { id: inactive.user.id }, data: { status: 'INACTIVE' } });
 
-      const locked = await getAppPrisma().$transaction((tx) => lockActiveRootAdmins(tx));
+      const locked = await asWriteRoute(() => new PrismaUserRepository(getAppPrisma()).lockActiveRootAdmins());
 
       expect(locked).toContain(active.user.id);
       expect(locked).not.toContain(plain.user.id);
@@ -332,7 +332,7 @@ describe('identity cluster repositories (#202)', () => {
   });
 
   describe('LeagueRepository.findByUser — the scoped league read (A2)', () => {
-    it('[every-league] returns only leagues the user is a member of', async () => {
+    it('[every-league] returns only leagues the user is a member of, newest first, two made at once in id order', async () => {
       const prisma = getPrisma();
       const repo = new PrismaLeagueRepository(getAppPrisma());
       const member = await createTestUser({ lastName: 'LeagueMember' });
@@ -352,12 +352,19 @@ describe('identity cluster repositories (#202)', () => {
         });
       }
 
-      const leagues = await repo.findByUser(member.user.id);
-      const ids = leagues.map((league) => league.id);
+      const newest = await createLeague(prisma, `${LEAGUE_CODE_PREFIX}B9`, 'Newest');
+      await prisma.leagueMembership.create({
+        data: { leagueId: newest.id, userId: member.user.id, role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE },
+      });
+      // Mine and Also Mine made at the same moment, Newest a day later: the list is newest first, a tie in id order.
+      const made = new Date('2026-06-01T12:00:00.000Z');
+      await prisma.league.updateMany({ where: { id: { in: [mine.id, alsoMine.id] } }, data: { createdAt: made } });
+      await prisma.league.update({ where: { id: newest.id }, data: { createdAt: new Date(made.getTime() + 86_400_000) } });
 
-      expect(ids).toContain(mine.id);
-      expect(ids).toContain(alsoMine.id);
-      expect(ids).not.toContain(notMine.id);
+      const leagues = await repo.findByUser(member.user.id);
+
+      expect(leagues.map((league) => league.id)).toEqual([newest.id, ...[mine.id, alsoMine.id].sort()]);
+      expect(leagues.map((league) => league.id)).not.toContain(notMine.id);
     });
 
     it('returns an empty list for a user with no memberships', async () => {

@@ -80,7 +80,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
     sportEventIds: [sportEvent.id],
   });
   world.addConfiguration(contest.id, contestType === ContestType.PICK_EM
-    ? { rules: { contestType: ContestType.PICK_EM, mode, ...(options.rankedTopN !== undefined && { rankedTopN: options.rankedTopN }) }, tiebreaker: options.tiebreaker === undefined ? GAME_TOTAL_TIEBREAKER : options.tiebreaker }
+    ? { rules: { contestType: ContestType.PICK_EM, mode, rankedTopN: options.rankedTopN ?? null }, tiebreaker: options.tiebreaker === undefined ? GAME_TOTAL_TIEBREAKER : options.tiebreaker }
     : {});
   // The week's entry slot (#2016): the covered slot its status and tiebreaker are kept on.
   const entrySlotId = expectDefined(entrySlotOfEventInFixture(contest, sportEvent.id) ?? undefined);
@@ -379,7 +379,8 @@ describe('PredictionService.submitGamePicks — submitting the week', () => {
     const context = setup();
     const view = await submitFullWeek(context);
     expect(view.gameCount).toBe(3);
-    expect(view.games.map((game) => game.match.id)).toEqual(['game-1', 'game-2', 'game-3']);
+    // By kickoff (#3140): game 3 has no time, so it kicks off at the event's start, with game 1.
+    expect(view.games.map((game) => game.match.id)).toEqual(['game-1', 'game-3', 'game-2']);
   });
 
   it('refuses a week with a game still to pick with 409 PREDICTION_WEEK_INCOMPLETE, leaving it in draft', async () => {
@@ -907,7 +908,7 @@ describe('PredictionService.getGamePicks — what each viewer sees', () => {
     const other = await context.service.getGamePicks({ ...context.input, actorUserId: context.bob.id });
 
     expect(own.ownEntry).toBe(true);
-    expect(own.games.map((game) => game.pick?.confidence)).toEqual([3, 2, 1]);
+    expect(own.games.map((game) => game.pick?.confidence)).toEqual([3, 1, 2]);
     expect(other.ownEntry).toBe(false);
     expect(other.canSubmit).toBe(false);
     expect(other.games.map((game) => game.pick)).toEqual([null, null, null]);
@@ -939,8 +940,8 @@ describe('PredictionService.getGamePicks — what each viewer sees', () => {
     expect(view).toMatchObject({ points: 3, maxPossiblePoints: 5 });
     expect(view.games.map((game) => [game.match.id, game.pickScore])).toEqual([
       [thursday.id, { outcome: 'CORRECT', points: 3 }],
-      [sunday.id, { outcome: 'PENDING', points: null }],
       [monday.id, { outcome: 'BUSTED', points: 0 }],
+      [sunday.id, { outcome: 'PENDING', points: null }],
     ]);
   });
 
@@ -964,9 +965,9 @@ describe('PredictionService.getGamePicks — what each viewer sees', () => {
     const other = await context.service.getGamePicks({ ...context.input, actorUserId: context.bob.id });
     expect(other.games.map((game) => [game.match.id, game.revealed, game.locked, game.pick?.confidence ?? null])).toEqual([
       ['game-1', true, true, 3],
-      ['game-2', false, false, null],
       // A game with no scheduled time kicks off at the event's start, which has passed.
       ['game-3', true, true, 1],
+      ['game-2', false, false, null],
     ]);
   });
 
@@ -992,7 +993,7 @@ describe('PredictionService.getGamePicks — what each viewer sees', () => {
 });
 
 describe('PredictionService.previewGames on a pick\'em setup, before it is saved', () => {
-  const CONFIDENCE = { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE } as const;
+  const CONFIDENCE = { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, rankedTopN: null } as const;
 
   it('lists the week\'s games without the cancelled one, with the trial picks and the setup\'s mode', async () => {
     const context = setup();
@@ -1006,7 +1007,7 @@ describe('PredictionService.previewGames on a pick\'em setup, before it is saved
     expect(preview.mode).toBe(PickEmMode.CONFIDENCE);
     expect(preview.gameCount).toBe(3);
     expect(preview.confidenceValues).toEqual([3, 2, 1]);
-    expect(preview.games.map((row) => row.match.matchNumber)).toEqual([1, 2, 3]);
+    expect(preview.games.map((row) => row.match.matchNumber)).toEqual([1, 3, 2]);
     expect(preview.pickedCount).toBe(2);
     expect(preview.games[0].pick).toMatchObject({ sportEventParticipantId: homeAwayOf(context.games.thursday).homeSportEventParticipantId, fedSeasonSeatId: null, confidence: 3 });
     expect(context.storedPicks()).toEqual([]);
@@ -1017,7 +1018,7 @@ describe('PredictionService.previewGames on a pick\'em setup, before it is saved
 
     const preview = await context.service.previewGames({
       sportEventId: context.sportEvent.id,
-      rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP },
+      rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null },
       picks: [context.pick(context.games.thursday, 3)],
     });
 
@@ -1031,7 +1032,7 @@ describe('PredictionService.previewGames on a pick\'em setup, before it is saved
 
     const preview = await context.service.previewGames({ sportEventId: context.sportEvent.id, rules: CONFIDENCE, picks: [] });
 
-    expect(preview.games.map((row) => row.locked)).toEqual([true, false, true]);
+    expect(preview.games.map((row) => row.locked)).toEqual([true, true, false]);
   });
 
 
@@ -1064,7 +1065,7 @@ describe('PredictionService — a ranked pick\'em\'s slate (#2165)', () => {
 
     expect(view.slate).toEqual({ rankedTopN: 25, setAt: at(-48) });
     expect(view.gameCount).toBe(2);
-    expect(view.games.map((game) => [game.match.id, game.inSlate])).toEqual([[thursday.id, true], [sunday.id, false], [monday.id, true]]);
+    expect(view.games.map((game) => [game.match.id, game.inSlate])).toEqual([[thursday.id, true], [monday.id, true], [sunday.id, false]]);
     const thursdayView = expectDefined(view.games.find((game) => game.match.id === thursday.id));
     expect(Object.fromEntries(thursdayView.sides.map((side) => [side.homeAway, side.pollRank]))).toEqual({ [HomeAway.HOME]: 3, [HomeAway.AWAY]: null });
   });

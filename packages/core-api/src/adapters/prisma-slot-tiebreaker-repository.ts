@@ -84,7 +84,7 @@ export class PrismaSlotTiebreakerRepository implements SlotTiebreakerRepository 
   async saveTiebreakerGames(writes: readonly SlotTiebreakerWrite[], jobs: readonly BackgroundJobRequest[]): Promise<void> {
     if (writes.length === 0) return;
     await this.prisma.$transaction([
-      // poolmaster-allow-query-in-loop: one event's slots (per-row values, one transaction)
+      // poolmaster-allow-query-in-loop: one event's slots, each row its own value (waits on #2836)
       ...writes.map(({ sportEventSlotId, tiebreakerGameId, chosen }) => this.prisma.sportEventSlot.update({
         where: { id: sportEventSlotId },
         data: { tiebreakerGameId, tiebreakerGameChosenAt: chosen?.at ?? null, tiebreakerGameChosenByUserId: chosen?.byUserId ?? null },

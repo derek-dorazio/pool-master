@@ -8,6 +8,8 @@ export {
   NO_JOBS_FOR_WRITE,
   combineJobsForWrite,
   type BackgroundJobOptions,
+  type JobRequests,
+  type JobStarter,
   type JobsForWrite,
 } from './background-job-queue';
 export {
@@ -19,10 +21,12 @@ export {
   BackgroundJobRunner,
   DISCARD_BACKGROUND_JOB,
   PermanentBackgroundJobError,
+  QueuesJobs,
   RunAgainLater,
   readBackgroundJobMaxTasks,
   readBackgroundJobPollMs,
   type BackgroundJobAnswer,
+  type BackgroundJobEnd,
   type BackgroundJobContext,
   type BackgroundJobHandlers,
 } from './background-job-runner';

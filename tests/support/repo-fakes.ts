@@ -81,10 +81,14 @@ import type {
   SquadMembershipRepository,
   SquadOwnerInvitationRepository,
   SquadRepository,
+  EmailChangeUndoTokenRepository,
+  PasswordResetTokenRepository,
+  RefreshTokenRepository,
+  UserCredentialsRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
 import type { Contest, ContestEntry, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
-import { InvitationStatus, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus, SquadOwnerInvitationStatus, type UserStatus } from '@poolmaster/shared/domain';
+import { InvitationStatus, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus, SquadOwnerInvitationStatus, type UserStatusMove } from '@poolmaster/shared/domain';
 
 /** Echoes a create input back with the fields a repository would have assigned. */
 function echoCreate(idPrefix: string) {
@@ -142,8 +146,60 @@ export function fakeUserRepo(overrides: Partial<UserRepository> = {}): UserRepos
     findHolderOtherThan: one(),
     create: echoCreate('user'),
     update: echoUpdate(),
-    moveStatus: echoChange((_from: UserStatus, to: UserStatus) => ({ status: to })),
+    moveStatus: echoChange((move: UserStatusMove) => ({ status: move.to })),
     recordSignIn: jest.fn().mockResolvedValue(undefined),
+    restoreEmail: jest.fn().mockResolvedValue(true),
+    lockForSessionChange: nothing(),
+    lockActiveRootAdmins: many(),
+    countDeleteDependencies: jest.fn().mockResolvedValue({ leagueCount: 0, squadMembershipCount: 0, createdSquadCount: 0 }),
+    deleteUserCascade: nothing(),
+    ...overrides,
+  };
+}
+
+/** A refresh-token store that holds no token and revokes none, until a test scripts otherwise. */
+export function fakeRefreshTokenRepo(overrides: Partial<RefreshTokenRepository> = {}): RefreshTokenRepository {
+  return {
+    findByTokenHash: one(),
+    issue: nothing(),
+    rotate: jest.fn().mockResolvedValue(true),
+    revokeByTokenHash: jest.fn().mockResolvedValue(0),
+    revokeSession: jest.fn().mockResolvedValue(0),
+    revokeAllOfUser: jest.fn().mockResolvedValue(0),
+    deleteBatchExpiredBefore: jest.fn().mockResolvedValue(0),
+    ...overrides,
+  };
+}
+
+/** A password-reset link store with no links, whose issue answers a fixed id. */
+export function fakePasswordResetTokenRepo(overrides: Partial<PasswordResetTokenRepository> = {}): PasswordResetTokenRepository {
+  return {
+    countIssuedSince: jest.fn().mockResolvedValue(0),
+    deleteIssuedBefore: nothing(),
+    cancelOpen: jest.fn().mockResolvedValue(0),
+    issue: jest.fn().mockResolvedValue({ id: 'reset-token-1' }),
+    isLive: jest.fn().mockResolvedValue(false),
+    claim: one(),
+    ...overrides,
+  };
+}
+
+/** An undo-link store with no live link. */
+export function fakeEmailChangeUndoTokenRepo(overrides: Partial<EmailChangeUndoTokenRepository> = {}): EmailChangeUndoTokenRepository {
+  return {
+    findLive: one(),
+    claim: one(),
+    cancelIssuedFrom: nothing(),
+    ...overrides,
+  };
+}
+
+/** A credentials store that knows no user. */
+export function fakeUserCredentialsRepo(overrides: Partial<UserCredentialsRepository> = {}): UserCredentialsRepository {
+  return {
+    findByUserId: one(),
+    setPasswordHash: nothing(),
+    replacePasswordHash: nothing(),
     ...overrides,
   };
 }
@@ -161,6 +217,7 @@ export function fakeLeagueRepo(overrides: Partial<LeagueRepository> = {}): Leagu
     findActive: many(),
     findByUser: many(),
     create: echoCreate('league'),
+    deleteLeagueCascade: nothing(),
     replaceDetails: echoUpdate(),
     inactivate: echoChange(() => ({ isActive: false })),
     activate: echoChange(() => ({ isActive: true })),
@@ -199,11 +256,12 @@ export function fakeSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRe
     findDetailsById: one(),
     findDetailsByLeague: many(),
     countActiveByLeague: jest.fn().mockResolvedValue(0),
-    findByLeagueAndName: one(),
     create: echoCreate('squad'),
     editDetails: echoUpdate(),
     inactivate: echoChange(() => ({ isActive: false })),
     activate: echoChange(() => ({ isActive: true })),
+    lockEnteredContests: nothing(),
+    deleteSquadCascade: nothing(),
     ...overrides,
   };
 }
@@ -389,8 +447,8 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     findFieldFeedIds: async () => new Map(),
     findFeedScope: async () => null,
     findPlacedGames: async () => [],
-    findBySportInStatuses: many(),
-    findReleasedBySportInStatuses: many(),
+    findOfferableBySport: many(),
+    findReleasedOfferableBySport: many(),
     findBySeason: many(),
     findReleasedBySeason: many(),
     findBySportLeague: many(),
@@ -398,7 +456,7 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     findPreviousEditionIds: many(),
     createMany: echoCreateMany('sport-event'),
     update: echoUpdate(),
-    transitionStatus: one(),
+    moveStatus: many(),
     delete: nothing(),
     deleteTestSlot: jest.fn().mockResolvedValue(0),
     countParticipants: noCounts(),
@@ -493,6 +551,7 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     findOpenByLeague: many(),
     findSportLeagueIdsByYear: many(),
     findSportLeagueIdsOfEveryYear: jest.fn().mockResolvedValue(new Map()),
+    countActiveByLeagues: jest.fn().mockResolvedValue(new Map()),
     findBySportEvent: many(),
     findSquaresOnGames: many(),
     findIdsCoveringSeasonSlot: many(),
@@ -511,8 +570,7 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     recordDrawReceiptsFailed: nothing(),
     create: createdContest(echoCreate('contest')),
     replaceCoveredSlots: jest.fn().mockResolvedValue(true),
-    transitionStatus: jest.fn().mockResolvedValue(true),
-    transitionStatuses: jest.fn().mockImplementation(async (ids: readonly string[]) => [...ids]),
+    moveStatus: jest.fn().mockImplementation(async (ids: readonly string[]) => [...ids]),
     delete: nothing(),
     deleteAbandonedDraftsBatch: many(),
     ...overrides,
@@ -578,6 +636,7 @@ export function fakeContestEntryStandingRepo(
   return {
     findByContest: many(),
     findWinnersByContests: many(),
+    countFinishedPlacesOfSquad: jest.fn().mockResolvedValue(0),
     upsertMany: nothing(),
     ...overrides,
   };

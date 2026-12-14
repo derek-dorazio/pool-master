@@ -365,10 +365,20 @@ export interface ProviderScheduledGame {
    * confirmed the game on, else the stored one its two teams hold, never a round worked out.
    */
   slotPlace?: ProviderPlace;
-  homeTeamExternalId: string;
-  awayTeamExternalId: string;
+  /**
+   * The two teams by the provider's external id, or null while the feed lists the game with its
+   * teams still to come (#3252): a final scheduled before its semifinals are played. Never one
+   * without the other. A teamless game gives its kickoff to its round's one match, and nothing else.
+   */
+  teams: ProviderGameTeams | null;
   /** Game 1's kickoff and how precise the feed sent it (#3068): a day only, or a time of day. Null when it sent none. */
   scheduledAt: StartWithPrecision | null;
+}
+
+/** A scheduled game's two teams by the provider's external id. */
+export interface ProviderGameTeams {
+  homeExternalId: string;
+  awayExternalId: string;
 }
 
 /** A provider's id for one game of a match, with the game's number in it. */

@@ -133,10 +133,26 @@ Provider, adapter, and integration factories are production architecture.
 
 Rules:
 
-- **A provider is a real feed.** Production source holds no mock or simulated provider in
-  any environment: no mock adapter wired into the registry, no branch that reads a mock
-  provider's state, and no admin tool that simulates a live feed (Derek, 2026-11-23). QA and
-  local development sync from the same real providers production does.
+- **A provider supplies real data, and nothing simulates one.** Production source holds no
+  mock or simulated provider in any environment: no adapter that makes data up, no branch that
+  reads a provider's kind or state, and no admin tool that simulates a live feed (Derek,
+  2026-11-23).
+- **A provider is a licensed feed or the push provider** (Derek, 2026-12-14). The push provider
+  is an ordinary adapter behind `SportDataProvider` whose reads return documents a root admin
+  loaded through one route of the API, in the normalized shape every adapter already returns.
+  The same sync jobs read it, so a loaded league gets the same writers, findings, runs, events
+  and audit as a fed one, and no code may tell the two apart. It is chosen only by a
+  model row, with no default and no fallback. It is never all or nothing: a later provider may
+  take some leagues or some kinds of data, so a league is to select one provider per sync kind
+  (events, field, scores, roster, box scores), with no priority order and no merging of two
+  providers' values. Selection per sync kind is decided and not yet built; today a league
+  selects one provider. Its provider rows are named
+  for who stands behind the data (data we curate from published sources; test data), never for
+  a sport or a kind of data. **Production holds no test data of any kind** (Derek,
+  2026-12-14): test data lives only on QA and test environments. The test data provider's row
+  is not seeded in production, and the API is to refuse there both a load for it and the
+  creation of a test slot (decided, not yet built). This is what the mock provider was not: it
+  takes real data from a person, generates nothing, and the core knows nothing about it.
 - **Replays of a feed live in test code.** Recorded provider payloads, fake provider servers
   and fixture catalogs are test infrastructure under `tests/` (`rules/testing-rules.md` §1B
   *Forbidden Application-Code Patterns*), injected by the test, never selected through
@@ -190,12 +206,15 @@ All backend services are TypeScript services with explicit module boundaries.
 
 ### Architectural Rules
 
+- The principles, the order a rule is enforced in and the target shape are
+  `architecture-principles.md`. It wins where this file disagrees.
 - Keep domain modules isolated behind services and mappers.
 - Route handlers do not return raw Prisma models.
-- Database access stays behind service/repository boundaries.
-- Cross-module communication is a typed service call, wired in the calling module's
-  `wiring.ts`. Work that follows a change goes through the domain event handler map — see
-  *Follow-up work is a domain event handler* below.
+- Database access is an adapter's alone: a service calls a port, a route calls a service
+  (`architecture-principles.md` §4 *The target shape*).
+- Cross-module communication is a typed service call. The composition root hands the calling
+  module the other module's service. Work that follows a change goes through the domain event
+  handler map — see *Follow-up work is a domain event handler* below.
 - League isolation must remain explicit in request context and persistence boundaries.
 - **Dependency direction is one-way: `packages/shared` must never import from
   `packages/core-api`.** Shared is the contract layer that both the service and the clients
@@ -226,7 +245,7 @@ All backend services are TypeScript services with explicit module boundaries.
   different implementation. `ContestLifecycle` is the same for
   `Contest.status`: the event lifecycle, settlement and contest management
   each move a contest through it, never through the repository's
-  `transitionStatus` directly.
+  `moveStatus` directly.
 
 ### Follow-up work is a domain event handler
 
@@ -244,14 +263,18 @@ lives beside its job's builder in the module that owns the job; the map only imp
 `DomainEvents` is built once in `index.ts` and passed as a required dependency.
 
 A module that needs another module's result now (a read, a validation, a write in the same unit
-of work) still calls that module's service directly, wired in its `wiring.ts`. A handler is for
-work that can happen after the write.
+of work) still calls that module's service directly. A handler is for work that can happen after
+the write.
 
-`poolmaster/follow-ups-via-domain-events` (ESLint, #1951) refuses a job request, an enqueue or a
-board rebuild outside the job builders and their handlers (`*-job-requests.ts`, `*-job.ts`) and
-the queue itself; a job's runner lives in a file of its own, so it is linted. An entry point that starts work rather than reacting to a change (a provider's
-webhook, an admin's sync or rebuild route, a sweep on a timer, a read asking for a stale board)
-says so at the call with `// poolmaster-allow-direct-job: <what starts the work>`.
+**A service is never handed the job queue** (`architecture-principles.md` §4 *The target shape*).
+A job starts three ways only: a domain event's handler; a sweep on a timer, or an admin or
+webhook route, that the composition root handed a job starter; or a running job's own return
+value, its next run and its fan-out, which the runner queues. A job that splits into one job per
+contest or league raises a domain event or returns the fan-out; it does not call the queue.
+
+Until #3152 lands, `poolmaster/follow-ups-via-domain-events` (ESLint, #1951) still polices this
+and the existing `// poolmaster-allow-direct-job:` markers still stand. **No new marker is
+added**: new code uses one of the three ways above, and #3152 deletes the rule and its markers.
 
 The map is static and typed. There is no runtime subscription, no string topic and no handler
 that a reader of the map cannot see. A domain event type names a model entity and its change,
@@ -328,7 +351,7 @@ provider loops, the email sender), and prod runs more than one task. So that a j
   staggered within the interval so they don't all reach the database on one tick.
 - **A status change that triggers side effects is a guarded write** — `updateMany` where the
   row is still in the status it was read in — and only the caller whose write landed runs the
-  side effects. `SportEventRepository.transitionStatus` and `ContestRepository.transitionStatus`
+  side effects. `SportEventRepository.moveStatus` and `ContestRepository.moveStatus`
   are the models. The lock makes a race rare; the guarded write makes it harmless.
 - **A queue claims its rows** (`FOR UPDATE SKIP LOCKED`, as the email outbox does) and needs no
   job lock: each task takes different rows.
@@ -357,9 +380,16 @@ provider loops, the email sender), and prod runs more than one task. So that a j
 - **Every job request names a dedupe key** (#3015), built from the ids of what the job is
   about (`<TYPE>:<id>`), so a double-submitted request, a retried write or a second sweep before
   the first job runs queues nothing more: the waiting job absorbs it. Where a second job does no
-  harm (each carries ids the other does not, and running twice changes nothing), the line before
-  the request says why: `// No dedupe: <reason>`. `poolmaster/job-request-dedupe-key` (ESLint)
-  refuses a request with neither.
+  harm (each carries ids the other does not, and running twice changes nothing), the request
+  passes `dedupeKey: null` and the line before says why. The type holds it:
+  `BackgroundJobOptions.dedupeKey` is required, so a request that names neither does not compile.
+- **A job never calls the queue** (#3152). A handler whose run queues jobs (its own next run, or
+  one job per contest, cup or league of its subject) builds the requests with `JobRequests` and
+  answers them in `QueuesJobs`; the runner writes them with the job's outcome in one unit of
+  work, so a try that throws or loses its claim queues none. Its next run is a request for its
+  own type, with its own payload, time and dedupe key. A handler holds `JobRequests`, which
+  builds and writes nothing; `JobStarter` (`enqueueAll`, `enqueueRequestReturning`) is for what
+  starts work with no write behind it: a sweep, an admin or webhook route, and the runner.
 - **A job payload holds only ids, the moment of the change and who asked** (#3014): the ids of
   its subject, the time the change happened (`settleAt`, `ratedAt`) and the person or run that
   asked. It holds no feed data and no fact a row already holds: the job reads those as it runs.
@@ -370,7 +400,7 @@ provider loops, the email sender), and prod runs more than one task. So that a j
   ids and an open value in any `<Name>JobPayloadSchema` and the same-file sub-schemas it names. A payload changed in shape has a migration that rewrites the rows
   already written.
 - **Every job records what started it** (`JobTrigger`, #1861), from the entry point under way:
-  a root admin route (`requireRootAdmin`) is ADMIN and a commissioner gate COMMISSIONER, each
+  a root admin route (`ROOT_ADMIN` access) is ADMIN and a `COMMISSIONER` route COMMISSIONER, each
   with the person; a `LockedSweep` or the ingestion scheduler SCHEDULE; a job's handler SYSTEM
   for what it queues; the webhook receiver passes WEBHOOK itself. The queue reads it from
   `core/job-start.ts` and throws when nothing set it, rather than guess; work started somewhere
@@ -391,9 +421,8 @@ authoring and admin result entry are the fallback for leagues no provider covers
 correcting a feed. What the model means by this is
 [`domain-model-concepts.md`](domain-model-concepts.md) §1 *The sync owns a synced league's
 events* and §1 *Seasons, phases and slots*.
-That fallback describes today's code only: a league with no feed is off, and a feed's mistake
-is corrected by the feed and applied with Re-settle, never by admin result entry
-(`domain-model-concepts.md` §4 *Not in the model*): events sit in a Season and cover slots,
+A league with no provider is off, and a single wrong or missing value is filled or corrected
+by a root admin as an override that the sync holds (`domain-model-conventions-rules.md` §17 *A fed value and an admin's override*): events sit in a Season and cover slots,
 and their status bubbles up from the feed's Games. This section describes today's code, and is
 rewritten by the slices of #1917 as they land.
 
@@ -436,11 +465,13 @@ Building toward the sync owning a synced league's events:
   result, released or held. The manual "Release for contests" stays, refused by the same checks
   less those each check marks as holding only the automatic release (`holds`: rounds, provider
   links, contest setups) and the warnings that hold nothing (missing seeds before the window).
-- **On a synced event the provider wins.** A field the provider feeds for the event itself
-  (name, dates, venue, participants, games) is overwritten by the next sync, an admin's edit
-  included. There is no admin-correction marker for event details (Derek, 2026-11-13, choosing
-  provider-wins over a kept admin correction). Results are not covered: an admin's game result
-  still stands over a provider final (#1531).
+- **On a synced event the provider writes, and an admin's override holds one value.** A field
+  the provider feeds for the event itself (name, dates, venue, participants, games) is written
+  by every sync. A root admin who needs a different value makes an override, and the sync holds
+  it and flags a disagreement instead of overwriting it or being blocked
+  (`domain-model-conventions-rules.md` §17 *A fed value and an admin's override*;
+  Derek, 2026-12-14, replacing provider-wins-always of 2026-11-13). Until a fact's slice of
+  that rule lands, the sync still overwrites an admin's edit of it.
 - Build it on the one adapter path (each read names its league by its feed scope, a schedule is
   read by Season), `match_keyword` and the shared writers. The
   retired `EVENTSCHEDULE`, `EVENTRESULTS` and rankings feeds and the provider-owned `FULL` scope
@@ -598,10 +629,11 @@ can see. The suites themselves are governed by `testing-rules.md` §2 *Test Laye
 | `shared/domain` | The fields an entity has; the values its enums may take | Storage (`passwordHash` is deliberately absent from `User`), transport, authorization. **No imports** | Unit tests over the vocabulary itself — that the enum a DTO validates against and the enum an adapter maps to are the same enum. Prisma surfaces enum *member names* (`TWELVE_HOUR`) while the domain holds *values* (`12H`), so this is a real check, not a tautology |
 | `shared/db/ports.ts` | One interface per aggregate, written entirely in domain terms; queries named for the question they answer | Paging (`domain-model-conventions-rules.md` §16 *No Paging In The API*), Prisma types, secrets | Nothing of their own. They are interfaces; their tests are their adapters' |
 | `core-api/src/adapters` | `where`, `select`, `orderBy`, row→domain mapping, the null/undefined boundary. The only place that knows a Prisma row, and the only place enum mapping happens | Business rules, authorization, anything spanning aggregates | Integration tests against **real Postgres, no mocks**. This is the one layer where a mock proves nothing |
-| `core-api/src/modules/<object>` | The operations: guards and their order, idempotence, what shares a transaction, which side effects follow a write, which typed error each failure raises | HTTP — a service never sees a `request`, never sets a cookie, never picks a status code. A single-aggregate read that bypasses its port: the only exceptions are `$transaction`, the cross-table cascade, the refresh-token revoke and the `passwordHash` read the port deliberately never serves, each commented at the call site | Unit tests per service, with port fakes |
+| `core-api/src/modules/<object>` | The operations: guards and their order, idempotence, what shares a transaction, which side effects follow a write, which typed error each failure raises | HTTP — a service never sees a `request`, never sets a cookie, never picks a status code. A Prisma client, a Prisma call or a job queue. There are no exceptions: a multi-table operation is one repository method, and credentials have their own small port. The calls that remain are #3004's to move, and no new one is added | Unit tests per service, with port fakes |
 | `core-api/src/mappers` | One projection per object: field selection and `Date → ISO string` | Anything conditional on the caller | The contract-verification suites, which parse real responses against the DTO schema — a stronger check than asserting a mapper's return against a literal |
 | `shared/dto` | Zod schemas, their inferred types, and the `registerSchema` call that publishes each as a named OpenAPI component | Viewer context (below); per-caller variants | Unit tests over the generated artifacts: that every registered component is published, and that the generator emits `| null` where the schema says nullable |
-| `<object>/routes.ts` | Path, method, schema refs — and, with the module's `wiring.ts` where one exists, its composition root: the only place that knows both an interface and its implementation | Logic. A route wires and declares; it does not decide | Contract-verification integration (does the response still match its schema) and functional suites driven through the **generated SDK** (does the published contract and the client still agree) |
+| `<object>/routes.ts` | Path, method, schema refs and the route's declared `access`. It receives its services | Logic, and construction: a route file builds no adapter and calls no `getAppPrisma()` (the route files that still do are #3004's to move). A route declares; it does not decide or wire | Contract-verification integration (does the response still match its schema) and functional suites driven through the **generated SDK** (does the published contract and the client still agree) |
+| The composition root (`core-api/src/index.ts`, with `composition/adapters.ts`) | Building every adapter once, in `buildAdapters`, whose result `Adapters` names each one by its port, and handing ports, the clock, the domain events and, to sweeps and the admin and webhook routes only, a job starter. The only place that knows both an interface and its implementation. The root calls a service's constructor itself. A module keeps a `wiring.ts` only where it assembles something of the module's own from ports (several services that share dependencies, or a closure over a reader); it takes the service's own `Deps` type, builds no adapter, and imports nothing from `adapters/`, `composition/` or `@prisma/client`. A module that needs another module's service receives it as an argument | Logic. `composition/adapters.ts` holds constructions only, one per adapter class, each declared as its port | The app starting: every suite that boots the real app (functional, browser, full season) fails if a service is handed the wrong thing, and the compiler refuses a missing or mistyped port |
 | `plugins/` and `core/` | Cross-cutting Fastify plugins; process-level helpers with no domain content | Domain content. Root-admin operations live in the module of what they administer — `admin` is a permission, not a place | The suites of whatever they cut across |
 
 ### Traps in the service layers
@@ -626,7 +658,7 @@ Each of these was a real defect, and each reads as plausible code.
   does the query return the right rows — belongs to the adapter's integration test. What it
   may assert: the returned value, the typed error (`code`, `statusCode`), the **absence** of
   a write (the only way idempotence and a short-circuiting guard are visible), that two
-  writes shared one `$transaction`, the content of a side effect handed to a port, and that
+  writes shared one unit of work, the content of a side effect handed to a port, and that
   **both callers reach the same operation**. The one exception: a service that holds no state
   and issues no query, where the update it hands the port *is* its output — and the test file
   that relies on it says so.
@@ -707,14 +739,41 @@ model's unique keys (read from the Prisma DMMF) with a plain value.
   typed edit lists the columns it may change (`Partial<Pick<Squad, 'name' | 'iconKey'>>`), and
   only columns the schema's `///` marks writable after create. `poolmaster/no-catch-all-updates`
   holds this in `packages/shared/db/*ports.ts`.
-- **A status column moves only through a guarded write.** A write that sets a status (a column
+- **A lifecycle status has one transition table, one move method and one writer.** The table
+  lives in `packages/shared/domain` (`X_STATUS_MOVES`, `as const satisfies StatusMoves<Status>`,
+  with the status a row is created in beside it), and the move type is derived from it
+  (`status-moves.ts`: `StatusMove`, `FromsInto`), so a move the table does not declare does not
+  compile. The repository port has one `moveStatus` method taking that move: a guarded write
+  (`where status in from`) that answers what it moved. No other port input carries the column,
+  and create names no status (the adapter writes the initial one). A list of "statuses X may
+  happen from" is read from the table (`fromsInto`, `isDeclaredStatusMove`), never written beside
+  it. Inside the adapters, every write of the model is in its owner's file (#3223): its creates,
+  its status moves and its other columns, nested writes under another model's relation included.
+  A second adapter that must move the status calls the owner's function inside its own
+  transaction (`moveEntrySlotStatus` in `adapters/contest-entry-slot-status.ts` is the example),
+  and one that must write the model's other columns calls the owner's column writer, whose data
+  is typed `WithoutStatus<…>` (`adapters/without-status.ts`), so a value carrying a status does
+  not compile wherever it was built (`updateGame` in `adapters/match-status.ts`).
+  `poolmaster/guarded-status-writes` holds the owner file without reading the data, with no
+  marker and no exception, and refuses to run when a table has no owner named. Because it does
+  not read the data, a `create`, `update` or `upsert` whose data could hold a relation write
+  leading to a tabled model is written as an object literal at the call, or typed so that it
+  holds no such relation (a row of columns, a `*Many` input); a tabled model's delegate is never
+  kept in a variable, passed on or reached by a computed key outside its owner. Contest, contest
+  entry slot, sport event, Season slot, Season competition and phase, Match and Game, account,
+  league and squad membership, and league and team-owner invitation status are held this way; a
+  status the feed or a root admin sets
+  gets an any-to-any table and the same one writer. The other statuses follow (#3160), and
+  until each has its table the next bullet holds it.
+- **A status column with no table yet moves only through a guarded write.** A write that sets a status (a column
   named `status` or `…Status`) names the status it moves from in its `where` (`updateMany`, or
   `updateManyAndReturn` to answer the row), so a request that read the row before another
   committed matches nothing instead of overwriting it, and the method answers whether its move
   won (null or false); the caller refuses the loser with its typed error. Where a status is not a
   state the row moves through by request (the feed's value replacing the last one, an attribute
   an admin sets to anything, rows already locked in the same transaction), the method's JSDoc
-  says so on a line starting `Unguarded:` with the reason, and review holds the reason.
+  says so on a line starting `Unguarded:` with the reason, and review holds the reason. New code
+  adds no `Unguarded:` line: it gives the status a table.
   `poolmaster/guarded-status-writes` holds this in `packages/core-api/src`. The defect it
   prevents: an invitation revoke read PENDING, an accept committed, and the revoke's write by id
   left the invitation REVOKED with the invitee seated (#2981).
@@ -756,9 +815,13 @@ when it answers and roll back together when it throws, so no failure leaves half
   `JOB_COMMITS_EACH_WRITE`.
 - **Batches commit per batch.** A retention delete or a long import commits each batch on its
   own, so no transaction runs long.
-- **A failure that keeps a record.** A failed try's count, which the throw after it would roll back
-  with the rest, is written with `afterRollback`, in a unit of work of its own. A record that
-  fails is logged; the error the work threw is still the one thrown. An `afterCommit` hook that
+- **A failure that keeps a record.** A write a refusal or a failure must not take with it (a
+  failed try's count, ending a session whose refresh token was replayed) is written with
+  `keepWhateverTheOutcome`: once the open unit of work ends, committed or rolled back, in a unit of
+  work of its own. So it lands when the throw after it rolls the rest back, and also when a caller
+  catches that throw and the unit commits. It must not depend on a row the open unit wrote, which
+  a rollback removes. A record that fails is logged and changes nothing about the outcome: the
+  work's answer or error is still the one that goes out. An `afterCommit` hook that
   fails is logged too: the writes have committed, so the rest still run and the answer still goes
   out.
 - **A write whose constraint failure the caller answers** (a unique key taken, a row still named)
@@ -784,11 +847,12 @@ core-api reads "now" one way (#3082): from the `Clock` (`() => Date`, `core/cloc
 dependencies hand it.
 
 - **Services, caches and runners take `now` as a dependency**, never as an optional one with a
-  fallback (`deps.now ?? …`). The composition root (`index.ts`, and the `wiring.ts` and
-  `routes.ts` files that build a module's services) hands them `systemClock`; it passes the clock
-  in and never calls it. A route handler factory takes the clock the same way (`now: Clock`),
-  and a process-wide cache a root builds (the league membership cache in `core/wiring.ts`) is
-  passed into the adapters and services that use it, never imported by them.
+  fallback (`deps.now ?? …`). The composition root (§5 *The service, layer by layer*) hands them `systemClock`; it passes
+  the clock in and never calls it. A route handler factory takes the clock the same way
+  (`now: Clock`), and a process-wide cache the root builds (the league membership cache) is
+  passed into the adapters and services that use it, never imported by them. Until #3004 lands,
+  `index.ts` and the `wiring.ts` and `routes.ts` files that still build a module's services do
+  this handing; they move into the one root.
 - **A job reads `now` once at its start and passes that moment down**, so every decision in one
   run uses the same moment. A helper or repository method that needs the time takes the moment
   as an argument: no parameter defaults to the wall clock (`now: Date = new Date()`), which is a
@@ -830,10 +894,12 @@ those differences were decisions — they are what happens when "who is asking" 
 - **`lib/api.ts` is the only place that configures the generated client** — base URL, cookie
   credentials, the CSRF header on state-changing methods, the client trace id, and the
   401-triggered refresh-and-retry. Everything else imports operations *through* it.
-- **`lib/query-keys.ts` is a single factory.** Every key is built there, so invalidation
-  after a mutation names the same key the read used. The failure it prevents is a page that
+- **A read's query options and key are generated from the API contract**, one per operation,
+  so invalidation after a mutation names the same key the read used
+  (`react-ui-rules.md` §4 *Generated Query Options*). The failure it prevents is a page that
   mutates successfully and then shows stale data because two call sites spelled a key
-  differently.
+  differently. `lib/query-keys.ts`, the hand-written factory, holds the keys of the feature
+  folders not yet moved and is deleted when the last one has.
 - **TanStack Query is the state store, deliberately, and there is no second copy of server
   state.** The server response *is* the state; a mirror of it is a shadow. See
   `react-ui-rules.md` §4 *TanStack Query Rules* and §5 *State, Effect, Form*.
@@ -955,8 +1021,10 @@ code defaults that may depend on the environment) and added to `SETTINGS_GROUPS`
   admin, so every rule the Manage screens apply applies to it too and nothing writes the
   database behind the service.
 - **Every file is test data** (#1850). Real events, fields and results come only from a
-  provider's sync; a league no sync covers stays off. No file loads real data, so there is no
-  real-data path in the loader to keep correct.
+  provider's sync; a league no provider covers stays off. No file loads real data, so there is
+  no real-data path in the loader to keep correct. Real data for a league with no licensed feed
+  is a document loaded through the push provider (§2 *Provider and Adapter Registry
+  Discipline*), never a file this loader writes.
 - **Every sport league goes through the same pipeline**: the *Fetch sport sources* workflow
   gathers last season's source pages, a test data file is written from them, and the one *Load
   test data* workflow applies it. A league never gets its own loader or its own workflow.

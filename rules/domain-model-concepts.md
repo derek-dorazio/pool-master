@@ -199,7 +199,10 @@ Two readings of this chain have both been held at once, so it is worth stating p
   unused teams means out. Its score is the weeks (rounds) it survived; it has no tiebreaker.
 - **A week of games is not a knockout** (#768). A slot whose matches form no bracket (an NFL
   regular-season week) ranks no team and crowns no champion: each team's standing is neutral,
-  complete once its game is played or cancelled.
+  complete once every game it plays in the slot is played or cancelled. A team may play several
+  games in it and a pair may meet more than once (#3265): each game is its own match, known by the
+  provider game id its Game holds, never by its pair. Only a knockout round refuses a team named
+  twice.
 - **A squares contest is a 10x10 grid on one Game** (`SQUARES`, #711), the Game the commissioner
   chose (#2050), read by its id, never by its place in its match (#2019), and only on a
   single-game slot that is not a regular-season week (a database check on `squaresEligible`).
@@ -262,13 +265,18 @@ templates cover, matched through slot provider mappings (never by names, invente
 or keyword matching), each born `DRAFT` and linked to the provider by a
 `SportEventProviderMapping` that only the sync writes. It loads and refreshes each event's
 field, rounds, matches and Games and keeps them current: the provider's name, venue and dates
-replace an admin's edit, and a rescheduled game moves with the feed. The root admin reviews,
+are written on every sync unless a root admin's override holds one (`domain-model-conventions-rules.md` §17 *A fed value and an admin's override*), and a rescheduled game moves with the feed. The root admin reviews,
 releases and browses what the sync made; a synced draft is also released on its own once its
 ready checks pass, within its league's window before the start.
 
-- **Every active league is provider-synced; a league with no feed stays off.** There is no
-  admin-authored path for a live league. An event an admin makes has no provider mapping and is
-  a test event, on a labelled test slot.
+- **Every active league gets its data through a provider; a league with none stays off.** A
+  provider is a licensed feed, or the push provider, whose documents a root admin loads from a
+  league's published sources and which the same sync jobs read (`architecture-rules.md` §2
+  *Provider and Adapter Registry Discipline*). There is no admin-authored path for a live
+  league. A switched-off league returns only through its own return ticket (`workflow-rules.md`
+  §1 *One global solution, never one sport's*). An event an admin makes has no provider mapping
+  and is a test event, on a labelled test slot, on QA and test environments only: production
+  holds no test data (`architecture-rules.md` §2 *Provider and Adapter Registry Discipline*).
 - **Every provider key lives in a `…ProviderMapping` table**, by inclusion only, and the
   provider itself is a table, so its settings are rows rather than environment config.
 - **The retired sync paths stay retired.** Scheduled event lists, scheduled results, the
@@ -606,7 +614,7 @@ operations and their codes are in `docs/DOMAIN-OPERATIONS.md`.
 | **create a league** | Writes the `League`, a `COMMISSIONER` `LeagueMembership` for the creator, and the creator's first `Squad`, in one request. The commissioner membership is the only record of who runs the league |
 | **join a league** | Accept a `LeagueInvitation` (email or link). Creates the `LeagueMembership` and the user's `Squad` with them as owner, or restores the squad they had before |
 | **invite a co-owner** | A `SquadOwnerInvitation` to one active squad, sent to one email address. An existing account is added as an owner (and league member) straight away; a new address joins on sign-up. Refused to someone already in the league |
-| **sync** | Every active league is provider-synced; a league with no feed stays off (`workflow-rules.md` §1 *One global solution, never one sport's*). The sync reads a league's Season through its provider mapping, creates its events for the slots its templates cover with their fields, rounds, matches and Games, and keeps them current. An event links to its provider by a `SportEventProviderMapping`, which only the sync writes (#2004); an event an admin makes has none and is a test event. What the sync cannot place it raises as a `ProviderSyncFinding` (`docs/LIVE-SPORTS-DATA-SYNC.md`) |
+| **sync** | Every active league gets its data through a provider, a licensed feed or the push provider; a league with none stays off (`workflow-rules.md` §1 *One global solution, never one sport's*). The sync reads a league's Season through its provider mapping, creates its events for the slots its templates cover with their fields, rounds, matches and Games, and keeps them current. An event links to its provider by a `SportEventProviderMapping`, which only the sync writes (#2004); an event an admin makes has none and is a test event. What the sync cannot place it raises as a `ProviderSyncFinding` (`docs/LIVE-SPORTS-DATA-SYNC.md`) |
 | **status bubbles up** | A Game's status comes from the feed; a Match's from its Games; a Season slot's from its Matches (one rule per scoring family); an event's from its slots; a Season competition's and phase's from their slots (`architecture-rules.md` §4 *Status bubbles up through the handler map*). A COMPLETED slot is final |
 | **release an event** | A root admin, or for a synced league the automatic release within its `autoReleaseDaysBeforeStart` window before its next slot to start (#1823, #2049), moves a `SportEvent` from `DRAFT` to `SCHEDULED`. Until then commissioners cannot see it. It is judged on the event's next slot that has not started: a late release serves only the slots still to start. Needs a loaded field with every active field row tiered and priced (#93), no empty tier, a complete bracket (match sports) and, inside the window, seeds on every seat when a slot pairs by seed; the automatic release also needs its rounds scheduled, every active field row linked to the provider and an active contest setup on the league; locks the slot's tiers and prices for good |
 | **create a contest** | A commissioner creates a `Contest` from a template (a contest setup) on its sport league's slots that have not started: one slot of the commissioner's choice, every listed slot of one event, or a starting slot and every later listed slot, by the template's coverage mode. It is born `DRAFT`, seen only by commissioners, and its covered slots are resolved then; its settings, event and starting slot stay editable until it opens |
@@ -619,7 +627,7 @@ operations and their codes are in `docs/DOMAIN-OPERATIONS.md`.
 | **start**, **go live** | The contest's first covered slot reaches its lock (`locksAt`, #3078; whatever the feed's status says) and the `OPEN` contest becomes `ACTIVE`. **Picks are revealed** slot by slot: a slot's picks are visible to the league once it locks; before it each entry's owners see only their own |
 | **scores come in**, **score a round** | The feed's scores, positions, period scores and box scores are written to Game side results and stat rows by the sync, and standings and player scores are worked out from them. Scoring stops at the event's scheduled round count; playoff holes are not a round |
 | **unplayed round** | In contest scoring only, a round a golfer did not play (cut, withdrawn, disqualified, or the event ended) adds the contest's `unplayedRoundToPar` to their to-par (+8, an 80 on a par 72, as every golf template presets it), never read off the course's par. The event's own standing keeps the golfer's real score |
-| **correct a score**, **enter a result** | Results and box scores come from the feed (*Not in the model*, below). A root admin writes them only on a test event (`SPORT_EVENT_NOT_TEST_DATA` otherwise), with the two real-event exceptions in `domain-model-conventions-rules.md` §17 *Real-world facts are fed or entered, never inferred*. Facts no feed states, such as playoff seeds and the games of a slot the feed names no place for, are entered by a root admin on real events (the `set-bracket-seeds` skill) |
+| **correct a score**, **enter a result** | Results and box scores come from the feed. A root admin who replaces one on a real event makes a correction, an `AdminOverride` with a required note, which the next sync holds and flags if the feed disagrees (`domain-model-conventions-rules.md` §17 *A fed value and an admin's override*). Corrections are exceptions. Until the result slice of that rule lands, the result routes still refuse a real event (`SPORT_EVENT_NOT_TEST_DATA`). Facts no feed states, such as playoff seeds and the games of a slot the feed names no place for, are entered by a root admin on real events (the `set-bracket-seeds` skill) |
 | **load test data** | The "Load test data" workflow applies a test data file to QA or a local site: a few re-dated test events of last season on labelled test slots, as played, with made-up odds, and their test players, matched to the sync's participants by feed id. Real events and fields come only from the sync (`docs/SPORT-DATA-LOADING.md`) |
 | **cancel a game**, **cancel a slot** | The feed cancels a Game (a postponed NFL game called off); a cancelled game is dropped from its week. A Season slot is `CANCELLED` from the feed or by a root admin; a cancelled slot counts for nothing (*Not in the model* below) |
 | **postpone or move a game** | The sync marks a Game `POSTPONED` before it begins, or moves it to another slot's Game (`movedToGameId`, the provider's id going with it). A game pick on a postponed or moved game is voided: it stays on the entry, shown as voided, and counts for nothing. A postponement or move never reopens a locked contest or game: a lock that has passed stays, and one still ahead follows the new start, or keeps its old time when the game has no new date (#3078, #2701 reversed) |
@@ -650,16 +658,18 @@ operations and their codes are in `docs/DOMAIN-OPERATIONS.md`.
   handler adds a newly created slot to an existing contest. A later change to a league's
   structure or a template reaches only future contests. A template phase coverage row is the
   fallback if a trophy's identity ever needs to survive a structure change.
-- **Results come only from the feed; no manual result entry.** The feed is the one writer of a
-  real event's results, box scores and status; there are no manual result panels or uploads,
-  and a league with no feed is not offered. A feed failure raises a `ProviderSyncFinding`, and a
-  feed's mistake is fixed by the feed. Test events get their results from test data. On a real
-  event a root admin writes a result only in the two exceptions of
-  `domain-model-conventions-rules.md` §17 *Real-world facts are fed or entered, never inferred*: a
-  one-off remediation of an unforeseen feed failure (never a designed path) and period scores
-  for a real big game, both behind a waived finding. Facts no feed states (playoff seeds, a
-  slot's games the feed names no place for, a Game's kickoff the feed sends none of or only its
-  day, #3066) are entered, and are not results.
+- **Results come from the feed, and a root admin can correct one.** The feed writes a real
+  event's results, box scores and status; there are no result panels or uploads as a way of
+  running a league, and a league with no provider is not offered. A feed failure raises a
+  `ProviderSyncFinding`. Where the feed is wrong, late or silent, a root admin fills or corrects
+  the value as an admin override, with a note, and the feed and the override co-exist by one
+  rule for every fact (`domain-model-conventions-rules.md` §17 *A fed value and an admin's override*;
+  Derek, 2026-12-14, replacing "no manual result entry" (formerly ADR 0013), the two
+  waived-finding exceptions, and the 2026-12-10 decision of #3059 that limited the participant
+  edit to admin-owned columns).
+  Overrides are exceptions, not a second way of entering results. Test events get their results
+  from test data. Facts no feed states (playoff seeds, a slot's games the feed names no place
+  for) are entered, and are not results.
 - **A correction after settlement re-settles the slot by itself, and the root admins are told
   (#3060).** The feed's new value is always stored and settled results stay frozen until the
   Re-settle: a changed result or player's stats in a settled slot (`RESULT_CHANGED_AFTER_SETTLEMENT`,

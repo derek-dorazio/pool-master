@@ -31,6 +31,7 @@ import type {
   ScoredContestEntryPickRow,
 } from '../../mappers/contests.mapper';
 import type { SportEventParticipantView } from '../events/sport-event-participant-service';
+import type { KnockoutTeamRecord } from '../scoring-families/head-to-head/score-team';
 
 export interface ContestCountingRule {
   type: 'BEST_N';
@@ -95,10 +96,7 @@ export type ParticipantScoreDetail =
   | {
     /** Head to head (#699): how the team's knockout points came about. */
     scoringFamily: typeof ScoringFamily.HEAD_TO_HEAD;
-    wins: number;
-    upsetBonusPoints: number;
-    isAlive: boolean;
-  }
+  } & KnockoutTeamRecord
   | {
     /**
      * A composite total (#2030): a player's stored Game scores summed, whatever their sport's family,

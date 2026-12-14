@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
   getGamePicks,
@@ -8,7 +8,7 @@ import {
   type GamePicksResponse,
   type SaveGamePicksRequest,
 } from '@/lib/api';
-import { ApiError, throwApiError } from '@/lib/errors';
+import { ApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -33,9 +33,6 @@ export function gamePicksQueryOptions(contest: Pick<ContestDto, 'id' | 'status'>
     queryKey: QueryKeys.gamePicks.detail(contestId, entryId, contestSeasonSlotId),
     queryFn: async (): Promise<GamePicksResponse> => {
       const response = await getGamePicks({ path: { contestId, entryId, contestSeasonSlotId } });
-      if (!response.data) {
-        throwApiError(response.error, 'Game picks response is missing data.');
-      }
       return response.data;
     },
     enabled: Boolean(entryId && contestSeasonSlotId),
@@ -95,9 +92,6 @@ export function useGamePicks({
   const saveMutation = useInvalidatingMutation({
     mutationFn: async (body: SaveGamePicksRequest) => {
       const response = await saveGamePicks({ path: { contestId, entryId, contestSeasonSlotId }, body });
-      if (!response.data) {
-        throwApiError(response.error, `${picksName} save response is missing data.`);
-      }
       return response.data;
     },
     onSuccess: (saved) => {
@@ -114,9 +108,6 @@ export function useGamePicks({
   const submitMutation = useInvalidatingMutation({
     mutationFn: async () => {
       const response = await submitGamePicks({ path: { contestId, entryId, contestSeasonSlotId } });
-      if (!response.data) {
-        throwApiError(response.error, `${picksName} submit response is missing data.`);
-      }
       return response.data;
     },
     onSuccess: (submitted) => {
@@ -128,4 +119,14 @@ export function useGamePicks({
   });
 
   return { gamePicksQuery, saveMutation, setTiebreakerDraft, submitMutation, tiebreakerDraft };
+}
+
+/** One entry's picks on one of the contest's game slots: the shared read. */
+export function useGamePicksQuery(contest: Pick<ContestDto, 'id' | 'status'>, entryId: string, contestSeasonSlotId: string) {
+  return useQuery(gamePicksQueryOptions(contest, entryId, contestSeasonSlotId));
+}
+
+/** Several entries' picks on one game slot, in `entryIds` order: the shared read for each. */
+export function useGamePicksQueries(contest: Pick<ContestDto, 'id' | 'status'>, entryIds: readonly string[], contestSeasonSlotId: string) {
+  return useQueries({ queries: entryIds.map((entryId) => gamePicksQueryOptions(contest, entryId, contestSeasonSlotId)) });
 }

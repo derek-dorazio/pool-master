@@ -40,7 +40,6 @@ export interface RegisteredUserContext {
       accessToken: string;
       refreshToken: string;
       csrfToken: string;
-      expiresIn: number;
     };
     user: {
       id: string;
@@ -56,7 +55,6 @@ export interface RegisteredUserContext {
       accessToken: string;
       refreshToken: string;
       csrfToken: string;
-      expiresIn: number;
     };
     user: {
       id: string;
@@ -98,10 +96,6 @@ export async function buildRegisteredUser(overrides?: {
     },
   });
 
-  if (!registration.data) {
-    throw new Error(`Builder: registerUser failed for ${email} (${describeSdkFailure(registration)})`);
-  }
-
   const login = await loginUser({
     client: getSdkClient(),
     body: {
@@ -109,10 +103,6 @@ export async function buildRegisteredUser(overrides?: {
       password,
     },
   });
-
-  if (!login.data) {
-    throw new Error(`Builder: loginUser failed for ${email} (${describeSdkFailure(login)})`);
-  }
 
   const token = login.data.tokens.accessToken;
   const client = createAuthenticatedClient(token);
@@ -160,7 +150,7 @@ export async function promoteToRootAdmin(user: RegisteredUserContext): Promise<v
     body: { identifier: user.username, password: user.password },
   });
 
-  const token = login.data?.tokens.accessToken;
+  const token = login.data.tokens.accessToken;
   if (!token) {
     throw new Error(
       `Builder: could not re-issue a session after promoting ${user.userId} (${describeSdkFailure(login)})`,
@@ -212,13 +202,6 @@ export async function buildLeagueWithCommissioner(overrides?: {
     },
   });
 
-  if (!leagueResponse.data) {
-    throw new Error(
-      `Builder: createLeague failed for commissioner ${commissioner.userId} `
-      + `(${describeSdkFailure(leagueResponse)})`,
-    );
-  }
-
   return {
     league: leagueResponse.data.league,
     commissioner,
@@ -248,7 +231,6 @@ export async function contestTemplateFor(
   setup: { pickBasis?: GamePickBasis } = {},
 ): Promise<string> {
   const prisma = getFunctionalPrisma();
-  // poolmaster-allow-position: the template is the first event's league's; the rest share it
   const firstId = sportEventIds.at(0);
   if (firstId === undefined) throw new Error('fixture: a contest template needs an event');
   const first = await prisma.sportEvent.findUniqueOrThrow({ where: { id: firstId }, select: { sportLeagueId: true, sportLeague: { select: { sportId: true } } } });
@@ -301,7 +283,6 @@ export async function placeEventsForTemplate(sportEventIds: readonly string[], t
     });
   }
   for (const sportEventId of sportEventIds) {
-    // poolmaster-allow-query-in-loop: a fixture's few events
     await placeEventForTemplate(prisma, sportEventId, templateId);
   }
 }
@@ -441,16 +422,17 @@ export async function createTestEvent({ client, body }: { client: Client; body: 
   const sportLeagueSeasonId = await withCurrentSeason(getFunctionalPrisma(), sportLeagueId, championshipYear);
   if (roundSlots !== undefined) {
     const seasonSlotIds = await testRoundSlotIds(client, { sportLeagueId, startDate }, roundSlots);
-    return createEvent({ client, body: { ...event, seasonSlotIds } });
+    return createEvent({ throwOnError: false, client, body: { ...event, seasonSlotIds } });
   }
   const slotDefinitionId = await testSlotDefinitionId(getFunctionalPrisma(), sportLeagueId, sportLeagueSeasonId);
   const slot = await createTestSlot({
+    throwOnError: false,
     client,
     path: { sportLeagueId },
     body: { slotDefinitionId, label: uniqueTestSlotLabel(), startsAt: startDate, ...(endDate !== undefined && { endsAt: endDate }) },
   });
   if (!slot.data) throw new Error(`Could not add a test slot: ${JSON.stringify(slot.error)}`);
-  return createEvent({ client, body: { ...event, seasonSlotIds: [slot.data.slot.id], ...(rounds !== undefined && { rounds }) } });
+  return createEvent({ throwOnError: false, client, body: { ...event, seasonSlotIds: [slot.data.slot.id], ...(rounds !== undefined && { rounds }) } });
 }
 
 /**
@@ -484,7 +466,7 @@ async function testRoundSlotIds(client: Client, where: { sportLeagueId: string; 
   const ids: string[] = [];
   for (const [index, slotDefinitionId] of (await roundSlotDefinitionIds(where.sportLeagueId, roundSlots)).entries()) {
     const startsAt = new Date(new Date(where.startDate).getTime() + index * 24 * 60 * 60 * 1000).toISOString();
-    const slot = await createTestSlot({ client, path: { sportLeagueId: where.sportLeagueId }, body: { slotDefinitionId, label: uniqueTestSlotLabel(), startsAt } });
+    const slot = await createTestSlot({ throwOnError: false, client, path: { sportLeagueId: where.sportLeagueId }, body: { slotDefinitionId, label: uniqueTestSlotLabel(), startsAt } });
     if (!slot.data) throw new Error(`Could not add round ${index + 1}'s test slot: ${JSON.stringify(slot.error)}`);
     ids.push(slot.data.slot.id);
   }
@@ -494,7 +476,7 @@ async function testRoundSlotIds(client: Client, where: { sportLeagueId: string; 
 /** The events of the league's Season named for `championshipYear`, as an admin lists one Season (#2003). */
 export async function seasonEvents(client: Client, sportLeagueId: string, championshipYear: number) {
   const sportLeagueSeasonId = await fixtureSeasonId(getFunctionalPrisma(), sportLeagueId, championshipYear);
-  const listed = await listEvents({ client, query: { sportLeagueSeasonId } });
+  const listed = await listEvents({ throwOnError: false, client, query: { sportLeagueSeasonId } });
   if (!listed.data) throw new Error(`Could not list the Season's events: ${JSON.stringify(listed.error)}`);
   return listed.data.events;
 }
@@ -506,15 +488,15 @@ export async function seasonEvents(client: Client, sportLeagueId: string, champi
  * it. Answers the event's last response.
  */
 export async function setEventSlotsStatus(client: Client, eventId: string, toStatus: typeof SportEventStatus.IN_PROGRESS | typeof SportEventStatus.COMPLETED) {
-  const read = await getEvent({ client, path: { eventId } });
+  const read = await getEvent({ throwOnError: false, client, path: { eventId } });
   if (!read.data) throw new Error(`Could not read event ${eventId}: ${JSON.stringify(read.error)}`);
   let response: Awaited<ReturnType<typeof getEvent>> = read;
   for (const slot of testSlotsToSet(read.data.event.slots, toStatus)) {
-    const set = await setEventSlotStatus({ client, path: { eventId, seasonSlotId: slot.id }, body: { toStatus } });
+    const set = await setEventSlotStatus({ throwOnError: false, client, path: { eventId, seasonSlotId: slot.id }, body: { toStatus } });
     if (!set.data) throw new Error(`Could not set slot ${slot.id} to ${toStatus}: ${JSON.stringify(set.error)}`);
     response = set;
   }
-  for (let attempt = 0; attempt < 50 && response.data?.event.status !== toStatus; attempt += 1) {
+  for (let attempt = 0; attempt < 50 && response.data.event.status !== toStatus; attempt += 1) {
     await new Promise((resolve) => setTimeout(resolve, 100));
     response = await getEvent({ client, path: { eventId } });
   }

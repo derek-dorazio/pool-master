@@ -16,7 +16,7 @@ import {
   updateLeaguePlan,
   updateSettingsGroup,
 } from '@poolmaster/shared/generated/hey-api';
-import { LeaguePlan, ContestType, Sport } from '@poolmaster/shared/domain';
+import { LeaguePlan, ContestType, PlanFeature, Sport } from '@poolmaster/shared/domain';
 import { LeagueMembershipResponseSchema, LeaguePlanUsageResponseSchema, SportLeaguesUsedResponseSchema } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, seedContestFixture, createTestEvent } from './builders';
@@ -69,6 +69,7 @@ describe('SDK Functional: plan caps (#947)', () => {
     if (plans.key !== 'PLAN_CONFIG') throw new Error('Expected the PLAN_CONFIG settings group');
 
     const refused = await updateSettingsGroup({
+      throwOnError: false,
       client: admin.client,
       path: { key: 'PLAN_CONFIG' },
       body: {
@@ -113,16 +114,17 @@ describe('SDK Functional: plan caps (#947)', () => {
       });
       await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } });
       await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) });
-      expect((await releaseEvent({ client: a, path: { eventId } })).data?.event.status).toBe('SCHEDULED');
+      expect((await releaseEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
       return eventId;
     };
 
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Cap Keeper', leagueName: `Cap Harriers ${RUN}` });
-    expect((await updateLeaguePlan({ client: commissioner.client, path: { id: league.id }, body: { plan: LeaguePlan.FREE } })).response?.status).toBe(200);
+    expect((await updateLeaguePlan({ throwOnError: false, client: commissioner.client, path: { id: league.id }, body: { plan: LeaguePlan.FREE } })).response?.status).toBe(200);
     // Free allows 5 sports leagues a year; two running leagues show the cap with Free saved at one.
     const plans = expectDefined((await getSettingsGroup({ client: a, path: { key: 'PLAN_CONFIG' } })).data);
     if (plans.key !== 'PLAN_CONFIG') throw new Error('Expected the PLAN_CONFIG settings group');
     const saved = await updateSettingsGroup({
+      throwOnError: false,
       client: a,
       path: { key: 'PLAN_CONFIG' },
       body: {
@@ -140,6 +142,7 @@ describe('SDK Functional: plan caps (#947)', () => {
       const menTemplate = await templateFor(majorsMen.id, 'wmm-men-tiered-top-10');
       const womenTemplate = await templateFor(majorsWomen.id, 'wmm-women-tiered-top-10');
       const create = (name: string, eventId: string, templateId: string) => createContest({
+        throwOnError: false,
         client: commissioner.client,
         path: { id: league.id },
         body: { name: `${name} ${RUN}`, sportEventIds: [eventId], contestType: ContestType.TIERED, templateId },
@@ -171,7 +174,7 @@ describe('SDK Functional: plan caps (#947)', () => {
 
       // A member may not read the usage; it is the commissioner's Create contest counter.
       const member = await buildRegisteredUser({ displayName: 'Cap Bystander' });
-      expect((await listSportLeaguesUsed({ client: member.client, path: { id: league.id }, query: { championshipYear: SEASON } })).response?.status).toBe(403);
+      expect((await listSportLeaguesUsed({ throwOnError: false, client: member.client, path: { id: league.id }, query: { championshipYear: SEASON } })).response?.status).toBe(403);
 
       // Once the league's 2099 championship year is closed, as the year close job leaves it (#2021),
       // a contest is still made in it: a contest is never refused for its year (#2657).
@@ -198,7 +201,7 @@ describe('SDK Functional: plan caps (#947)', () => {
       contestType: ContestType.TIERED,
       configuration: { maxEntriesPerSquad: 25 },
     });
-    const enter = () => enterContest({ client: commissioner.client, path: { contestId } });
+    const enter = () => enterContest({ throwOnError: false, client: commissioner.client, path: { contestId } });
 
     for (let entry = 1; entry <= 20; entry += 1) {
       expect((await enter()).response?.status).toBe(201);
@@ -220,7 +223,7 @@ describe('SDK Functional: plan caps (#947)', () => {
     });
     await seedContestFixture(league.id, { name: `Usage Draft ${RUN}`, contestType: ContestType.TIERED, status: 'DRAFT' });
     for (let entry = 1; entry <= 2; entry += 1) {
-      expect((await enterContest({ client: commissioner.client, path: { contestId } })).response?.status).toBe(201);
+      expect((await enterContest({ throwOnError: false, client: commissioner.client, path: { contestId } })).response?.status).toBe(201);
     }
 
     const usage = LeaguePlanUsageResponseSchema.parse(expectDefined((await getLeaguePlanUsage({
@@ -233,16 +236,24 @@ describe('SDK Functional: plan caps (#947)', () => {
       where: { id: contestId },
       select: { championshipYear: true, sportLeagueSeason: { select: { sportLeagueId: true } } },
     });
-    expect(usage).toEqual({
+    const usedContest = { contestId, name: `Usage Picks ${RUN}`, entryCount: 2 };
+    expect(usage).toMatchObject({
       years: [{ championshipYear, sportLeagueIds: [sportLeagueSeason.sportLeagueId] }],
-      openContests: [{ contestId, name: `Usage Picks ${RUN}`, entryCount: 2 }],
+      openContests: [usedContest],
+      fullestOpenContest: usedContest,
+      capUsage: { ENTRIES_PER_CONTEST: 2, SPORTS_LEAGUES_PER_YEAR: 1 },
     });
+    // What each move would do comes with it (#3134): Free is lower and hides the championship,
+    // and Platinum, not offered yet, is one a commissioner may not pick.
+    expect(usage.planChanges.find((change) => change.plan === LeaguePlan.FREE)).toMatchObject({ isUpgrade: false, selectable: true, contestsOverEntries: [] });
+    expect(usage.planChanges.find((change) => change.plan === LeaguePlan.FREE)?.hiddenFeatures).toContain(PlanFeature.CHAMPIONSHIP);
+    expect(usage.planChanges.find((change) => change.plan === LeaguePlan.PLATINUM)).toMatchObject({ isUpgrade: true, selectable: false, hiddenFeatures: [] });
 
     // A member of the league, not a commissioner, never sees the plan or what it uses.
     const member = await buildRegisteredUser({ displayName: 'Usage Member' });
     const invite = expectDefined((await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: { maxUses: 1 } })).data);
     const joined = await acceptInvitation({ client: member.client, body: { inviteCode: invite.invitation.inviteCode } });
     expect(expectMatchesSchema(LeagueMembershipResponseSchema, joined.data).membership.userId).toBe(member.userId);
-    expect((await getLeaguePlanUsage({ client: member.client, path: { id: league.id } })).response?.status).toBe(403);
+    expect((await getLeaguePlanUsage({ throwOnError: false, client: member.client, path: { id: league.id } })).response?.status).toBe(403);
   });
 });

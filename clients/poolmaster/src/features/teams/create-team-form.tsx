@@ -5,7 +5,6 @@ import { useForm } from 'react-hook-form';
 import { createLeagueSquad } from '@/lib/api';
 import { buildLeaguePath } from '@/features/leagues/league-routing';
 import { FormPage } from '@/features/shared/ui';
-import { throwApiError } from '@/lib/errors';
 import { formPageSave } from '@/lib/form-page-save';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -41,9 +40,6 @@ export function CreateTeamForm({
         path: { id: leagueId },
         body: { ...(values.name === '' ? {} : { name: values.name }), iconKey: values.iconKey },
       });
-      if (!response.data?.squad) {
-        throwApiError(response.error, 'Team creation response is missing data.');
-      }
       return response.data.squad;
     },
     invalidates: [QueryKeys.leagueTeams.byLeague(leagueId), QueryKeys.leagues.detail(leagueCode)],

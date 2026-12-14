@@ -8,6 +8,11 @@
  * the AST, so a comment never matches. Every `text-[…]` is reported except a colour
  * (`text-[color:…]`, `text-[var(--x)]`), so `text-[length:12px]`, `text-[clamp(…)]` and
  * `text-[2vw]` are caught too.
+ *
+ * Rule: rules/react-ui-rules.md §5 *Theme And Styling Discipline*
+ * Why lint until #3163: text components that take a type-scale token, not a class string
+ * (step 3), hold this; until then Tailwind arbitrary values live inside class strings the
+ * compiler does not parse.
  */
 const ARBITRARY_TYPE_SIZE = /(?<![\w-])(?:[\w-]+:)*(?:tracking-\[[^\]\s]+\]|text-\[(?!color:|var\()[^\]\s]+\])/g;
 

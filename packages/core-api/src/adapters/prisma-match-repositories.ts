@@ -23,8 +23,10 @@ import type {
   SportEventRoundMatchPatch,
   SportEventRoundMatchRepository,
   SportEventRoundMatchWrite,
+  FeedBracketWrite,
 } from '@poolmaster/shared/db';
-import { MatchStatus, PeriodKind, UNPLAYED_MATCH_STATUSES, seedGroupNameOf } from '@poolmaster/shared/domain';
+import { MATCH_INITIAL_STATUS, MatchStatus, PeriodKind, UNPLAYED_MATCH_STATUSES, matchStatusMoveFrom, matchStatusMoveTo, seedGroupNameOf } from '@poolmaster/shared/domain';
+import { createGames, createMatches, moveGameStatus, moveMatchStatus, updateGame, updateGamesWhere, updateMatch } from './match-status';
 import type { BackgroundJobRequest, HomeAway, ProviderCode, SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundMatchGameSideResult, SportEventRoundSlot } from '@poolmaster/shared/domain';
 import { FIELD_MATCH_WHERE, ROUND_EVENT_SLOT_SELECT, toRoundSlot } from './season-slot-select';
 import { rewriteStandings } from './prisma-standing-rewrite';
@@ -53,6 +55,9 @@ export const MATCH_INCLUDE = {
 } satisfies Prisma.SportEventRoundMatchInclude;
 
 type Db = Prisma.TransactionClient | PrismaClient;
+
+/** The statuses a match takes a live status from: unplayed or under way, never one with a result in. */
+const LIVE_FROM: readonly MatchStatus[] = [...UNPLAYED_MATCH_STATUSES, MatchStatus.IN_PROGRESS];
 
 export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatchRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -101,7 +106,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     return slots;
   }
 
-  async replaceBracket(sportEventId: string, matches: readonly SportEventRoundMatchWrite[], jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
+  async replaceBracket(sportEventId: string, matches: readonly SportEventRoundMatchWrite[] | FeedBracketWrite, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
     const inserts = await this.matchInserts(sportEventId, matches);
     await this.prisma.$transaction([
       // The event's head-to-head matches; a FIELD match keeps its side results.
@@ -111,17 +116,27 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     ]);
   }
 
-  async addMatches(sportEventId: string, matches: readonly SportEventRoundMatchWrite[], jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
+  async addMatches(sportEventId: string, matches: readonly SportEventRoundMatchWrite[] | FeedBracketWrite, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
     const inserts = await this.matchInserts(sportEventId, matches);
     await this.prisma.$transaction([...inserts, ...(jobs.length > 0 ? [backgroundJobsInsert(this.prisma, jobs)] : [])]);
   }
 
-  /** The inserts of `matches` with their sides, Game 1s and side results, one per table; ids chosen here. */
-  private async matchInserts(sportEventId: string, matches: readonly SportEventRoundMatchWrite[]) {
-    const rounds = await this.prisma.sportEventRound.findMany({
-      where: { sportEventId },
-      select: { id: true, roundNumber: true, sportEventSlotId: true },
-    });
+  /**
+   * The inserts of `matches` with their sides, Game 1s and side results, one per table, and for a
+   * feed's write each Game 1's provider id at the league's mapping (#3265); ids chosen here.
+   */
+  private async matchInserts(sportEventId: string, write: readonly SportEventRoundMatchWrite[] | FeedBracketWrite) {
+    const feed = 'providerCode' in write ? write : null;
+    // A feed match's Game 1 id is written beside it, never as a column of the match.
+    const matches: readonly SportEventRoundMatchWrite[] = 'providerCode' in write ? write.matches.map(({ gameOneExternalId: _gameOneExternalId, ...match }) => match) : write;
+    const [rounds, mapping] = await Promise.all([
+      this.prisma.sportEventRound.findMany({
+        where: { sportEventId },
+        select: { id: true, roundNumber: true, sportEventSlotId: true },
+      }),
+      feed !== null && feed.matches.some((match) => match.gameOneExternalId !== null) ? eventLeagueMappingOf(this.prisma, sportEventId, feed.providerCode) : Promise.resolve(null),
+    ]);
+    const idOfMatch = new Map((feed?.matches ?? []).flatMap((match) => (match.gameOneExternalId === null ? [] : [[match.id, match.gameOneExternalId] as const])));
     const roundByNumber = new Map(rounds.map((round) => [round.roundNumber, round]));
     // Ids chosen here, so the sides, Games and side results go in one insert each.
     const data = matches.map(({ roundNumber, sides, isNeutralSite, ...match }) => {
@@ -130,7 +145,8 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
         throw new Error(`Sport event ${sportEventId} has no round ${roundNumber}`);
       }
       return {
-        match: { ...match, sportEventId, sportEventRoundId: round.id },
+        // A loaded bracket's Matches and Game 1s have not been played.
+        match: { ...match, sportEventId, sportEventRoundId: round.id, status: MATCH_INITIAL_STATUS },
         sportEventSlotId: round.sportEventSlotId,
         gameId: randomUUID(),
         isNeutralSite,
@@ -138,19 +154,24 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       };
     });
     return [
-      this.prisma.sportEventRoundMatch.createMany({ data: data.map((each) => each.match) }),
+      createMatches(this.prisma, data.map((each) => each.match)),
       this.prisma.sportEventRoundMatchSide.createMany({
         data: data.flatMap(({ match, sides }) => sides.map(({ homeAway: _homeAway, ...side }) => ({ ...side, sportEventId, sportEventRoundMatchId: match.id }))),
       }),
       // Every match has its Game 1 from the start, played in its round's slot, with both sides' results.
-      this.prisma.sportEventRoundMatchGame.createMany({
-        data: data.map(({ match, gameId, sportEventSlotId, isNeutralSite }) => ({ id: gameId, sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId, gameNumber: 1, scheduledDate: match.scheduledDate, scheduledDatePrecision: match.scheduledDatePrecision, isNeutralSite })),
-      }),
+      createGames(this.prisma, data.map(({ match, gameId, sportEventSlotId, isNeutralSite }) => ({ id: gameId, sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId, gameNumber: 1, status: match.status, scheduledDate: match.scheduledDate, scheduledDatePrecision: match.scheduledDatePrecision, isNeutralSite }))),
       this.prisma.sportEventRoundMatchGameSideResult.createMany({
         data: data.flatMap(({ match, gameId, sides }) => sides.map((side) => ({
           sportEventRoundMatchId: match.id, sportEventRoundMatchGameId: gameId, sportEventRoundMatchSideId: side.id, homeAway: side.homeAway,
         }))),
       }),
+      // A feed's Game 1 holds its game's provider id from the moment it is written (#3265).
+      ...(mapping === null ? [] : [this.prisma.sportEventRoundMatchGameProviderMapping.createMany({
+        data: data.flatMap(({ match, gameId }) => {
+          const externalId = idOfMatch.get(match.id);
+          return externalId === undefined ? [] : [{ sportEventRoundMatchGameId: gameId, externalId, ...mapping }];
+        }),
+      })]),
     ];
   }
 
@@ -158,9 +179,9 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     // A kickoff and its precision change together (#3068).
     const kickoff = scheduled === undefined ? {} : (scheduled ?? { scheduledDate: null, scheduledDatePrecision: null });
     await this.prisma.$transaction([
-      this.prisma.sportEventRoundMatch.update({ where: { id }, data: kickoff }),
+      updateMatch(this.prisma, id, kickoff),
       ...sideTeamUpdates(this.prisma, id, sides, at),
-      ...(isNeutralSite === undefined ? [] : [this.prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: id }, data: { isNeutralSite } })]),
+      ...(isNeutralSite === undefined ? [] : [updateGamesWhere(this.prisma, { sportEventRoundMatchId: id }, { isNeutralSite })]),
       // poolmaster-allow-query-in-loop: a match's two sides at most
       ...gameOneHomeAway.map(({ sideNumber, homeAway }) => this.prisma.sportEventRoundMatchGameSideResult.updateMany({
         where: { sportEventRoundMatchId: id, game: { gameNumber: 1 }, side: { sideNumber } },
@@ -187,15 +208,14 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       ids.push(id);
       idsByStatus.set(status, ids);
     }
-    await this.prisma.$transaction([
-      // poolmaster-allow-query-in-loop: one statement per distinct match status, a handful of statuses at most
-      ...[...idsByStatus].map(([status, ids]) => this.prisma.sportEventRoundMatch.updateMany({
-        // A result entered since the sync read the match stands.
-        where: { id: { in: ids }, status: { in: [...UNPLAYED_MATCH_STATUSES, MatchStatus.IN_PROGRESS] } },
-        data: { status },
-      })),
-      ...(jobs.length > 0 ? [backgroundJobsInsert(this.prisma, jobs)] : []),
-    ]);
+    await this.prisma.$transaction(async (tx) => {
+      for (const [status, ids] of idsByStatus) {
+        // A result entered since the sync read the match stands: only an unplayed or live one moves.
+        // One statement per distinct match status, a handful of statuses at most.
+        await moveMatchStatus(tx, ids, matchStatusMoveFrom(status, LIVE_FROM));
+      }
+      if (jobs.length > 0) await insertBackgroundJobs(tx, jobs);
+    });
   }
 
   async placeSides(matches: readonly { id: string; sides: readonly MatchSideTeam[] }[], at: Date, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
@@ -215,19 +235,16 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     });
   }
 
-  /**
-   * Unguarded: a game's status is the feed's value (or a test event's entered one) and replaces the
-   * last one written whatever it was: a result is reported, not a move a request makes.
-   */
+  /** A result's status is the feed's value (or a test event's entered one), moved by `match-status.ts`. */
   async applyResult({ result, sideFills, standings, jobs = [] }: MatchResultApply): Promise<void> {
-    const { id, outcomes, gameOne, completedAt, ...values } = result;
+    const { id, status, ending, outcomes, gameOne, completedAt } = result;
     await this.prisma.$transaction(async (tx) => {
-      await tx.sportEventRoundMatch.update({ where: { id }, data: values });
+      await moveMatchStatus(tx, [id], matchStatusMoveTo(status), ending);
       // poolmaster-allow-query-in-loop: a match's two sides
       for (const { sideNumber, outcome } of outcomes) await tx.sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: id, sideNumber }, data: { outcome } });
       if (gameOne !== null) {
         // A single game's Game 1 is the match: it takes the result's status and completion time.
-        await tx.sportEventRoundMatchGame.update({ where: { id: gameOne.gameId }, data: { status: values.status, completedAt } });
+        await moveGameStatus(tx, [gameOne.gameId], matchStatusMoveTo(status), completedAt);
         await writeSideScores(tx, [{ sportEventRoundMatchId: id, gameId: gameOne.gameId, scores: gameOne.scores }]);
       }
       for (const sideFill of sideFills) {
@@ -339,7 +356,7 @@ async function writeSideScores(db: Prisma.TransactionClient, games: readonly Gam
   if (games.length === 0) return;
   const results = await sideResultsOf(db, games.map(({ sportEventRoundMatchId, gameId, scores }) => ({ sportEventRoundMatchId, gameId, sideNumbers: scores.map((each) => each.sideNumber) })));
   const rows = games.flatMap(({ gameId, scores }) => scores.map((score) => ({ ...score, resultId: requireResult(results, gameId, score.sideNumber) })));
-  // poolmaster-allow-query-in-loop: each scored side result (per-row values, one transaction)
+  // poolmaster-allow-query-in-loop: each scored side result, each row its own value (waits on #2834)
   await Promise.all(rows.map(({ resultId, score, homeAway }) => db.sportEventRoundMatchGameSideResult.update({
     where: { id: resultId },
     data: { score, ...(homeAway !== undefined && { homeAway }) },
@@ -474,15 +491,13 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
     return ids.filter((id, index) => ids.findIndex((each) => each.providerId === id.providerId && each.externalId === id.externalId) === index);
   }
 
-  /**
-   * Unguarded: a game's status is the feed's value (or a test event's entered one) and replaces the
-   * last one written whatever it was: a result is reported, not a move a request makes.
-   */
+  /** A scored Game's status is the feed's value, moved by `match-status.ts`. */
   async applySync({ sportEventId, providerCode, created, mapped, moved, rescheduled, scores, periods }: SportEventRoundMatchGameSync, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
     if (created.length === 0 && mapped.length === 0 && moved.length === 0 && rescheduled.length === 0 && scores.length === 0 && periods.length === 0) return;
     if (mapped.length > 0 && providerCode === null) throw new Error('A Game sync that maps provider ids names its provider.');
     await this.prisma.$transaction(async (tx) => {
-      if (created.length > 0) await tx.sportEventRoundMatchGame.createMany({ data: [...created] });
+      // A Game a sync adds has not been played; its score, if any, moves it below.
+      if (created.length > 0) await createGames(tx, created.map((game) => ({ ...game, status: MATCH_INITIAL_STATUS })));
       if (mapped.length > 0 && providerCode !== null) {
         const mapping = await eventLeagueMappingOf(tx, sportEventId, providerCode);
         // A mapped id leaves the Game it was on (a moved game), and the Game's old id leaves it (a re-issued one), within the league's mapping (#2678).
@@ -497,12 +512,12 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
         });
         await tx.sportEventRoundMatchGameProviderMapping.createMany({ data: mapped.map((each) => ({ ...each, ...mapping })) });
       }
-      // poolmaster-allow-query-in-loop: the Games one sync found moved (per-row values, one transaction)
-      for (const { id, movedToGameId } of moved) await tx.sportEventRoundMatchGame.update({ where: { id }, data: { movedToGameId } });
-      // poolmaster-allow-query-in-loop: the later Games one sync gave a new kickoff (per-row values, one transaction)
-      for (const { id, scheduledDate, scheduledDatePrecision } of rescheduled) await tx.sportEventRoundMatchGame.update({ where: { id }, data: { scheduledDate, scheduledDatePrecision } });
-      // poolmaster-allow-query-in-loop: the Games one sync scored (per-row values, one transaction)
-      for (const { id, status, completedAt } of scores) await tx.sportEventRoundMatchGame.update({ where: { id }, data: { status, completedAt } });
+      // The Games one sync found moved, each row its own value (waits on #2834)
+      for (const { id, movedToGameId } of moved) await updateGame(tx, id, { movedToGameId });
+      // The later Games one sync gave a new kickoff, each row its own value (waits on #2834)
+      for (const { id, scheduledDate, scheduledDatePrecision } of rescheduled) await updateGame(tx, id, { scheduledDate, scheduledDatePrecision });
+      // The Games one sync scored, each row its own value (waits on #2834).
+      for (const { id, status, completedAt } of scores) await moveGameStatus(tx, [id], matchStatusMoveTo(status), completedAt);
       await writeSideScores(tx, scores.map(({ id, sportEventRoundMatchId, sides }) => ({ sportEventRoundMatchId, gameId: id, scores: sides })));
       // Each Game's periods, with its score (#2476).
       await writePeriodScores(tx, periods);
@@ -512,15 +527,12 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
 
   async recordProviderNotification(gameIds: readonly string[], receivedAt: Date): Promise<void> {
     if (gameIds.length === 0) return;
-    await this.prisma.sportEventRoundMatchGame.updateMany({ where: { id: { in: [...gameIds] } }, data: { lastProviderNotificationAt: receivedAt } });
+    await updateGamesWhere(this.prisma, { id: { in: [...gameIds] } }, { lastProviderNotificationAt: receivedAt });
   }
 
   async recordEventNotification(sportEventIds: readonly string[], receivedAt: Date): Promise<void> {
     if (sportEventIds.length === 0) return;
     // On the (event, status) index: each event's Games in play, as the sync tick reads them.
-    await this.prisma.sportEventRoundMatchGame.updateMany({
-      where: { sportEventId: { in: [...sportEventIds] }, ...gameInPlayWhere(receivedAt) },
-      data: { lastProviderNotificationAt: receivedAt },
-    });
+    await updateGamesWhere(this.prisma, { sportEventId: { in: [...sportEventIds] }, ...gameInPlayWhere(receivedAt) }, { lastProviderNotificationAt: receivedAt });
   }
 }

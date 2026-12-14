@@ -1,4 +1,4 @@
-import { ContestRulesRequestSchema, fixedEntryLimitOf, ContestRulesWithEntryLimitSchema, ContestType, contestRulesProblem, PickEmMode, canFillBudgetRoster, contestRulesLimits, rankedTopNUnavailable, storedContestRules, survivorLivesOf } from '@poolmaster/shared/domain';
+import { contestHasEntryRoom, ContestRulesRequestSchema, fixedEntryLimitOf, ContestRulesWithEntryLimitSchema, ContestType, contestRulesProblem, PickEmMode, canFillBudgetRoster, contestRulesLimits, rankedTopNUnavailable, storedContestRules, survivorLivesOf } from '@poolmaster/shared/domain';
 
 describe('canFillBudgetRoster', () => {
   it('fits when the cheapest golfers for every place cost exactly the cap', () => {
@@ -35,9 +35,9 @@ describe('storedContestRules', () => {
 });
 
 describe('survivorLivesOf', () => {
-  it('reads a survivor contest\'s lives, 1 when its rules name none, and 1 for any other format', () => {
-    expect(survivorLivesOf({ contestType: ContestType.SURVIVOR, lives: 2 })).toBe(2);
-    expect(survivorLivesOf({ contestType: ContestType.SURVIVOR })).toBe(1);
+  it('reads a survivor contest\'s lives from its rules, and 1 for any other format or a contest with no rules', () => {
+    expect(survivorLivesOf({ contestType: ContestType.SURVIVOR, lives: 2, reuseTeamsOnceAllUsed: true })).toBe(2);
+    expect(survivorLivesOf({ contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true })).toBe(1);
     expect(survivorLivesOf({ contestType: ContestType.BRACKET })).toBe(1);
     expect(survivorLivesOf(null)).toBe(1);
   });
@@ -115,4 +115,13 @@ describe('fixedEntryLimitOf (#2629)', () => {
     }
   });
 
+});
+
+describe('contestHasEntryRoom', () => {
+  it('takes another entry until every entry the contest holds reaches its cap, and always without a cap (#3133)', () => {
+    expect(contestHasEntryRoom(9, 10)).toBe(true);
+    expect(contestHasEntryRoom(10, 10)).toBe(false);
+    expect(contestHasEntryRoom(11, 10)).toBe(false);
+    expect(contestHasEntryRoom(500, null)).toBe(true);
+  });
 });

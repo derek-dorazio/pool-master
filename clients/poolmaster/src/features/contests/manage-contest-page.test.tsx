@@ -183,7 +183,7 @@ describe('Commissioner tools › Contests › one contest', () => {
   it('previews a contest not yet open as an entry in a dialog from its saved rules, staying on the page, and Close returns to it', async () => {
     primeMocks();
     previewRosterPicksMock.mockResolvedValue(apiSuccess({
-      sportEventId: 'event-1', contestType: 'TIERED', rosterSize: 6, selectionGroups: [], availableParticipantIds: [], pickCount: 0, isComplete: false, lineupSummary: null,
+      sportEventId: 'event-1', contestType: 'TIERED', rosterSize: 6, selectionGroups: [], pickCount: 0, isComplete: false, lineupSummary: null,
     }));
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
@@ -235,9 +235,9 @@ describe('Commissioner tools › Contests › one contest', () => {
     expect(previewRosterPicksMock).not.toHaveBeenCalled();
   });
 
-  it('lists the event\'s tiers as Tier 1, Tier 2… with Tier 1 on top, each with its golfer count', async () => {
+  it('lists the event\'s tiers in the order the API sends them, Tier 1 on top, each with its golfer count', async () => {
     primeMocks({
-      managedContest: buildManagedContest({ sportEvents: [{ sportEventId: 'event-1', effectiveTiers: [buildTier(3, 14), buildTier(1, 8), buildTier(2, 1)], tieredRosterChoices: tieredChoices([8, 1, 14]) }] }),
+      managedContest: buildManagedContest({ sportEvents: [{ sportEventId: 'event-1', effectiveTiers: [buildTier(1, 8), buildTier(2, 1), buildTier(3, 14)], tieredRosterChoices: tieredChoices([8, 1, 14]) }] }),
     });
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
@@ -800,7 +800,7 @@ describe('Commissioner tools › Contests › one contest › what it covers', (
         templateOffering({ startingSlotId: 'slot-week-9', label: 'Week 9', startsAt: null }),
         // Another contest type's offering, one not open yet, and one of another Season are never offered.
         templateOffering({ templateId: 'template-2', startingSlotId: 'slot-other-template', label: 'Other type' }),
-        templateOffering({ startingSlotId: 'slot-not-yet', label: 'Not yet', opening: 'NOT_YET', openingReason: 'EVENT_NOT_RELEASED' }),
+        templateOffering({ startingSlotId: 'slot-not-yet', label: 'Not yet', opening: 'NOT_YET' }),
         templateOffering({ sportLeagueSeasonId: 'season-2100', startingSlotId: 'slot-next-season', label: 'Next season' }),
       ],
       events: [],
@@ -988,7 +988,7 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
       }),
     });
     previewRosterPicksMock.mockResolvedValue(apiSuccess({
-      sportEventId: 'event-1', contestType: 'TIERED', rosterSize: 6, selectionGroups: [], availableParticipantIds: [], pickCount: 0, isComplete: false, lineupSummary: null,
+      sportEventId: 'event-1', contestType: 'TIERED', rosterSize: 6, selectionGroups: [], pickCount: 0, isComplete: false, lineupSummary: null,
     }));
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1/edit');
@@ -1127,7 +1127,7 @@ describe('Commissioner tools › Contests › one bracket contest › Edit', () 
 describe('Commissioner tools › Contests › one pick\'em contest › Edit', () => {
   function primePickEmMocks() {
     const managedContest = buildManagedContest({
-      configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1, contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP' },
+      configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1, contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP', rankedTopN: null },
       scoring: { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'AGAINST_THE_SPREAD' } },
     });
     primeMocks({

@@ -16,13 +16,12 @@
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
 import { NO_POLLS } from '../../support/poll-ranks';
-import { homeAwayOf, withHomeAway } from '../../support/match-sides';
+import { homeAwayOf, MatchSide, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import {
   ContestEntryStatus,
   ContestStatus,
   SeasonSlotStatus,
-  MatchSide,
   MatchStatus,
   ContestType,
   SportEventStatus,
@@ -30,6 +29,7 @@ import {
   entrySlotIdsOf,
   type ContestEntry,
   type SportEventRoundMatch,
+  storedContestRules,
 } from '@poolmaster/shared/domain';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { ContestService } from '../../../packages/core-api/src/modules/contests/service';
@@ -102,7 +102,7 @@ function setup(options: { untimedLaterRounds?: boolean; leaveOutRound1?: boolean
       : {}),
   });
   world.addConfiguration(contest.id, {
-    rules: { contestType: ContestType.SURVIVOR },
+    rules: storedContestRules({ contestType: ContestType.SURVIVOR }),
   });
 
   // Each round is its own entry slot (18.A0): its covered slot, by the Season slot it plays.

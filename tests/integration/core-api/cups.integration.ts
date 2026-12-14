@@ -19,7 +19,7 @@ import {
 import { fixtureSeasonId, freshEventEdition } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
-import { contestOnEvents, writeFixtureConfiguration } from '../../support/contest-rows';
+import { contestOnEvents, firstCoveredSeasonSlotIdRow, writeFixtureConfiguration } from '../../support/contest-rows';
 import { PrismaChampionshipRepository } from '../../../packages/core-api/src/adapters/prisma-championship-repository';
 import { createSlottedEvent } from '../../support/slotted-events';
 
@@ -66,11 +66,9 @@ async function seedLeague() {
     }
     // A cup is a Season's (#2014): each year these tests name a cup for has one.
     for (const year of [2024, 2025, 2026, 2027]) {
-      // poolmaster-allow-query-in-loop: a fixture's four Seasons, made on first use
       await fixtureSeasonId(prisma, edition.sportLeagueId, year);
     }
-    const covered = await prisma.contestSeasonSlot.findFirstOrThrow({ where: { contestId: row.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
-    return { contest: row, event, seasonSlotId: covered.sportLeagueSeasonCompetitionSlotId, sportLeagueId: options.sportLeagueId ?? edition.sportLeagueId };
+    return { contest: row, event, seasonSlotId: await firstCoveredSeasonSlotIdRow(prisma, row.id), sportLeagueId: options.sportLeagueId ?? edition.sportLeagueId };
   };
   /** The league's Season Cup key of the sports league's `championshipYear`. */
   const cupKey = async (sportLeagueId: string, championshipYear = 2026, leagueId = league.id) => ({
@@ -217,7 +215,6 @@ describe('PrismaCupRepository (#841)', () => {
     await contest('Next season draft', { championshipYear: 2027, status: 'DRAFT' });
     // A cup is made with a contest it counts: each of these Seasons has the league's cup.
     for (const year of [2026, 2025, 2027]) {
-      // poolmaster-allow-query-in-loop: a fixture's three cups
       await repo.ensure(await cupKey(sportLeagueId, year));
     }
 

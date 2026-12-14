@@ -42,7 +42,7 @@ import { createMatchRow } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { oneEventSlotId } from '../../support/test-slots';
 import { expectSameStatementCount } from '../query-scaling';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, createTestUser } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, createTestUser, endJobAnswer } from '../helpers';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 
@@ -102,33 +102,23 @@ async function ratedLeague(input: { teams: number; playersPerTeam: number; weeks
   const rootAdminId = (await createTestUser({ isRootAdmin: true })).user.id;
   for (let week = 1; week <= input.weeks; week += 1) {
     const startDate = new Date(FIRST_KICKOFF.getTime() + (week - 1) * 7 * DAY_MS);
-    // poolmaster-allow-query-in-loop: fixture weeks
     const event = await createSlottedEvent(prisma, { ...edition, name: `Week ${String(week)} ${randomUUID().slice(0, 8)}`, status: 'COMPLETED', slots: [{ startsAt: startDate }], rounds: 1 });
-    // poolmaster-allow-query-in-loop: fixture weeks
     const eventSlotId = await oneEventSlotId(prisma, event.id);
-    // poolmaster-allow-query-in-loop: fixture weeks
     const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });
-    // poolmaster-allow-query-in-loop: fixture weeks
     const field = await prisma.sportEventParticipant.createManyAndReturn({ data: teams.map((team) => ({ sportEventId: event.id, participantId: team.id })) });
     const games = [];
     for (let pair = 0; pair < teams.length / 2; pair += 1) {
       const fieldRow = (team: { id: string } | undefined) => field.find((row) => row.participantId === team?.id)?.id ?? null;
       const pairTeams = [fieldRow(teams[pair * 2]), fieldRow(teams[pair * 2 + 1])] as const;
-      // poolmaster-allow-query-in-loop: fixture matches
       const match = await createMatchRow(prisma, {
         sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: eventSlotId, matchNumber: pair + 1, teams: pairTeams, isNeutralSite: false, scheduledDate: startDate,
       });
-      // poolmaster-allow-query-in-loop: fixture matches
       const game = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id }, select: { id: true } });
-      // poolmaster-allow-query-in-loop: fixture matches
       const sides = await prisma.sportEventRoundMatchSide.findMany({ where: { sportEventRoundMatchId: match.id }, select: { id: true, sportEventParticipant: { select: { participantId: true } } } });
       games.push({ id: game.id, matchId: match.id, sportEventId: event.id, sideOfTeam: new Map(sides.map((side) => [side.sportEventParticipant?.participantId ?? '', side.id])) });
     }
-    // poolmaster-allow-query-in-loop: fixture weeks
     await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventId: event.id }, data: { status: MatchStatus.COMPLETED } });
-    // poolmaster-allow-query-in-loop: fixture weeks
     const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await prisma.sportEventSlot.findUniqueOrThrow({ where: { id: eventSlotId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
-    // poolmaster-allow-query-in-loop: fixture weeks
     await setSlotStatusByHand(prisma, [seasonSlotId], SeasonSlotStatus.COMPLETED, rootAdminId);
     weeks.push({ seasonSlotId, games });
   }
@@ -186,7 +176,6 @@ describe('rating a league\'s players', () => {
     const { league, weeks, boxScore } = await ratedLeague({ teams: 2, playersPerTeam: 2, weeks: 5 });
     // Player 0-0 scores the week number; Player 0-1 sits out week 5; team 1 scores 2 every week.
     for (let week = 1; week <= 5; week += 1) {
-      // poolmaster-allow-query-in-loop: fixture box scores
       await boxScore(week, (player) => (player.name === 'Player 0-0' ? week : player.name === 'Player 0-1' ? (week === 5 ? null : 6) : 2));
     }
 
@@ -210,9 +199,7 @@ describe('rating a league\'s players', () => {
     const mine = await ratedLeague({ teams: 2, playersPerTeam: 1, weeks: 2 });
     const other = await ratedLeague({ teams: 2, playersPerTeam: 1, weeks: 2 });
     for (const week of [1, 2]) {
-      // poolmaster-allow-query-in-loop: fixture box scores
       await mine.boxScore(week, () => 7);
-      // poolmaster-allow-query-in-loop: fixture box scores
       await other.boxScore(week, () => 3);
     }
     await service().rateLeague(other.league.id);
@@ -280,9 +267,7 @@ describe('rating a league\'s players', () => {
     const { league, teams, boxScore } = await ratedLeague({ teams: 4, playersPerTeam: 1, weeks: 4 });
     const [rosterTeamId, oldTeamId] = [teams[0]?.id ?? '', teams[2]?.id ?? ''];
     for (let week = 1; week <= 4; week += 1) {
-      // poolmaster-allow-query-in-loop: fixture box scores
       await boxScore(week, () => week * 3, true, (player) => (player.name !== 'Player 0-0' ? '' : week <= 2 ? oldTeamId : rosterTeamId));
-      // poolmaster-allow-query-in-loop: fixture box scores
       await boxScore(week, (player) => (player.name === 'Player 0-0' ? null : 1));
     }
 
@@ -298,7 +283,6 @@ describe('rating a league\'s players', () => {
       seed: async (weeks) => {
         const fixture = await ratedLeague({ teams: 2, playersPerTeam: 2, weeks });
         for (let week = 1; week <= weeks; week += 1) {
-          // poolmaster-allow-query-in-loop: fixture box scores
           await fixture.boxScore(week, () => 5, true, (player) => fixture.teams[(week + (player.name.startsWith('Player 0') ? 0 : 1)) % 2]?.id ?? '');
         }
         return fixture;
@@ -318,7 +302,6 @@ describe('rating a league\'s players', () => {
         const fixture = await ratedLeague({ teams, playersPerTeam: 2, weeks: 2 });
         // Every player scores the same, so the write is one statement whatever the roster's size.
         for (const week of [1, 2]) {
-          // poolmaster-allow-query-in-loop: fixture box scores
           await fixture.boxScore(week, () => 5);
         }
         return fixture;
@@ -412,7 +395,9 @@ async function backfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>>) {
     },
     jobs,
   };
-  const backfill = new RatingBoxScoreBackfill(deps);
+  const answering = new RatingBoxScoreBackfill(deps);
+  /** The backfill job as the runner ends it: its own next run is written to the job table. */
+  const backfill = { run: (...args: Parameters<RatingBoxScoreBackfill['run']>) => endJobAnswer(answering.run(...args)) };
   /** Takes the league's waiting backfill job off the table, as the runner's claim does, and answers its payload. */
   const claimBackfill = async () => {
     const job = await prisma.backgroundJob.findFirst({ where: { type: BackgroundJobType.BACKFILL_RATING_BOX_SCORES, status: BackgroundJobStatus.QUEUED, sportLeagueId: fixture.league.id } });
@@ -432,7 +417,6 @@ describe('the box score backfill of rating windows', () => {
 
     await service().rateLeague(fixture.league.id);
     for (let payload = await run.claimBackfill(); payload !== null; payload = await run.claimBackfill()) {
-      // poolmaster-allow-query-in-loop: one backfill run per missing event, as the job table hands them out
       await run.backfill.run(payload, run.context);
     }
 
@@ -480,7 +464,6 @@ async function chainedBackfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>
   });
   const games = fixture.weeks.flatMap((week) => week.games);
   for (const [index, game] of games.entries()) {
-    // poolmaster-allow-query-in-loop: a fixture's few Games, each given its feed id
     await mapGameAtProvider(prisma, game, `G${String(index)}`);
   }
   const playersPerTeam = fixture.players.length / fixture.teams.length;
@@ -502,7 +485,8 @@ async function chainedBackfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>
     findings: integrationSyncFindings(),
     domainEvents: testDomainEvents(),
   });
-  const backfill = new RatingBoxScoreBackfill({ ...run.deps, boxScores });
+  const answering = new RatingBoxScoreBackfill({ ...run.deps, boxScores });
+  const backfill = { run: (...args: Parameters<RatingBoxScoreBackfill['run']>) => endJobAnswer(answering.run(...args)) };
   const scores = new GamePlayerScoreService({ now: () => new Date(), scores: new PrismaGamePlayerScoreRepository(getAppPrisma()), stats: new PrismaGamePlayerStatRepository(getAppPrisma()), domainEvents: testDomainEvents() });
   const runner = integrationBackgroundJobs().runWith({
     SCORE_GAME_PLAYERS: async (payload) => ({ changedCount: (await scores.scoreGames(payload)).rowsWritten }),
@@ -560,7 +544,6 @@ describe('RATE_LEAGUE_PLAYERS job', () => {
   it('[run-twice] a second rating of the league from the same box scores writes no rating or rating time, and queues only the tier set build its rating time names', async () => {
     const { league, boxScore } = await ratedLeague({ teams: 2, playersPerTeam: 2, weeks: 2 });
     for (const week of [1, 2]) {
-      // poolmaster-allow-query-in-loop: fixture box scores
       await boxScore(week, (player) => (player.name === 'Player 0-0' ? 4 + week : 3));
     }
     const rating = new PlayerRatingService({ now: () => new Date(), ratings: new PrismaPlayerRatingRepository(getAppPrisma()), domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }), findings: integrationSyncFindings() });

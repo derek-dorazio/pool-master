@@ -156,7 +156,7 @@ describe('IngestionPersistence', () => {
     const withFollowUps = () => new IngestionPersistence(getAppPrisma(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date());
     const followUpJobs = (sportEventId: string) => getPrisma().backgroundJob.findMany({ where: { type: 'SYNC_EVENT_GAMES_AND_TIERS', sportEventId } });
     const KICKOFF = new Date('2026-04-15T17:00:00.000Z');
-    const games = [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], homeTeamExternalId: 'home', awayTeamExternalId: 'away', scheduledAt: timed(KICKOFF) }];
+    const games = [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], teams: { homeExternalId: 'home', awayExternalId: 'away' }, scheduledAt: timed(KICKOFF) }];
 
     it('writes one job with the field a sync writes, carrying the provider\'s games, and one on its own when the field is unchanged', async () => {
       const detail = { ...await linkedField('integration-follow-up-sync', 'ingestion-follow-up-1'), games };
@@ -376,7 +376,7 @@ describe('IngestionPersistence', () => {
     await prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.create({
       data: { sportLeagueId: event.sportLeagueId, sportLeagueSeasonCompetitionSlotId: seasonSlotId, sportLeagueProviderMappingId, externalId: 'bowl-game' },
     });
-    const game = (id: string, home: string, away: string) => ({ games: [{ providerGameId: id, gameNumber: 1 }], homeTeamExternalId: home, awayTeamExternalId: away, scheduledAt: timed(new Date('2026-12-20T17:00:00.000Z')) });
+    const game = (id: string, home: string, away: string) => ({ games: [{ providerGameId: id, gameNumber: 1 }], teams: { homeExternalId: home, awayExternalId: away }, scheduledAt: timed(new Date('2026-12-20T17:00:00.000Z')) });
 
     await persistLinked(persistence, {
       ...rankedFieldDetail(externalId, ['ingestion-bowl-home', 'ingestion-bowl-away', 'ingestion-cfp-seed-1', 'ingestion-cfp-seed-4'].map((team) => rankedGolfer(team))),
@@ -390,8 +390,69 @@ describe('IngestionPersistence', () => {
     await prisma.backgroundJob.deleteMany({ where: { sportEventId: event.id } });
   });
 
+  it('keeps a confirmed game the feed lists before its teams are known in the follow-up for its kickoff, adding no team to the field or the Season, and the sync completes (#3252)', async () => {
+    const prisma = getPrisma();
+    const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date());
+    const externalId = 'integration-rest-of-phase-teamless';
+    const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId, name: 'Title Game', startDate: new Date('2026-12-20T12:00:00.000Z') });
+    const { sportLeagueProviderMappingId } = await prisma.sportEventProviderMapping.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueProviderMappingId: true } });
+    const definitionId = await keyedSlotDefinitionId(prisma, event.sportLeagueId, 'REST_OF_POSTSEASON', { phase: 'POSTSEASON', slotKind: 'TOURNAMENT' });
+    await prisma.sportLeagueCompetitionSlotProviderMapping.createMany({
+      data: [{ sportLeagueId: event.sportLeagueId, sportLeagueCompetitionSlotId: definitionId, sportLeagueProviderMappingId, matchType: 'REST_OF_PHASE', providerValue: null }],
+      skipDuplicates: true,
+    });
+    const seasonSlotId = await putEventInSlot(prisma, event.id, definitionId);
+    await prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.createMany({
+      data: ['teamless-bowl', 'teamless-title-game'].map((id) => ({ sportLeagueId: event.sportLeagueId, sportLeagueSeasonCompetitionSlotId: seasonSlotId, sportLeagueProviderMappingId, externalId: id })),
+    });
+    const at = timed(new Date('2026-12-20T17:00:00.000Z'));
+
+    await persistLinked(persistence, {
+      ...rankedFieldDetail(externalId, ['ingestion-teamless-bowl-home', 'ingestion-teamless-bowl-away'].map((team) => rankedGolfer(team))),
+      games: [
+        { games: [{ providerGameId: 'teamless-bowl', gameNumber: 1 }], teams: { homeExternalId: 'ingestion-teamless-bowl-home', awayExternalId: 'ingestion-teamless-bowl-away' }, scheduledAt: at },
+        { games: [{ providerGameId: 'teamless-title-game', gameNumber: 1 }], teams: null, scheduledAt: at },
+      ],
+    });
+
+    const rows = await prisma.sportEventParticipant.findMany({ where: { sportEventId: event.id }, include: { participant: { include: { providerMappings: true } } } });
+    expect(rows.map((row) => feedIdOf(row.participant) ?? '').sort((a, b) => a.localeCompare(b))).toEqual(['ingestion-teamless-bowl-away', 'ingestion-teamless-bowl-home']);
+    const [job] = await prisma.backgroundJob.findMany({ where: { type: 'SYNC_EVENT_GAMES_AND_TIERS', sportEventId: event.id } });
+    expect((job.payload as { games: Array<{ games: Array<{ providerGameId: string }>; teams: unknown }> }).games.map((each) => [each.games[0].providerGameId, each.teams === null])).toEqual([['teamless-bowl', false], ['teamless-title-game', true]]);
+    await prisma.backgroundJob.deleteMany({ where: { sportEventId: event.id } });
+  });
+
+  // #3175: a seats-fed competition's field is its seats' (10h.2d), but its matches' kickoffs are the
+  // feed's. The field sync hands the follow-up the feed's games, so the slate can date the matches
+  // its seated teams play; it was handed none, and a seats-fed playoff's Games never had a kickoff.
+  it('hands a seats-fed event\'s follow-up the feed\'s games, so the slate can date the matches its seated teams play', async () => {
+    const prisma = getPrisma();
+    const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date());
+    const externalId = 'integration-seats-fed-games';
+    const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId, name: 'Seated Playoff', startDate: new Date('2026-12-20T12:00:00.000Z') });
+    const definitionId = await keyedSlotDefinitionId(prisma, event.sportLeagueId, 'SEATED_FIRST_ROUND', { phase: 'POSTSEASON', slotKind: 'QUARTERFINAL' });
+    const { sportLeagueCompetitionId } = await prisma.sportLeagueCompetitionSlot.findUniqueOrThrow({ where: { id: definitionId }, select: { sportLeagueCompetitionId: true } });
+    // The league's postseason competition is shared with the other tests: it is seats-fed for this one alone.
+    await prisma.sportLeagueCompetition.update({ where: { id: sportLeagueCompetitionId }, data: { fieldSource: 'SEATS' } });
+    await putEventInSlot(prisma, event.id, definitionId);
+    const game = (id: string, home: string, away: string) => ({ games: [{ providerGameId: id, gameNumber: 1 }], teams: { homeExternalId: home, awayExternalId: away }, scheduledAt: timed(new Date('2026-12-20T17:00:00.000Z')) });
+
+    try {
+      await persistLinked(persistence, {
+        ...rankedFieldDetail(externalId, ['ingestion-seated-1', 'ingestion-seated-8', 'ingestion-unseated'].map((team) => rankedGolfer(team))),
+        games: [game('seated-game', 'ingestion-seated-1', 'ingestion-seated-8'), game('other-game', 'ingestion-seated-1', 'ingestion-unseated')],
+      });
+    } finally {
+      await prisma.sportLeagueCompetition.update({ where: { id: sportLeagueCompetitionId }, data: { fieldSource: 'FEED' } });
+    }
+
+    const [job] = await prisma.backgroundJob.findMany({ where: { type: 'SYNC_EVENT_GAMES_AND_TIERS', sportEventId: event.id } });
+    expect((job.payload as { games: Array<{ games: Array<{ providerGameId: string }> }> }).games.map((each) => each.games[0].providerGameId)).toEqual(['seated-game', 'other-game']);
+    await prisma.backgroundJob.deleteMany({ where: { sportEventId: event.id } });
+  });
+
   describe('a rest-of-phase draft\'s field follows its placed games (#2221)', () => {
-    const game = (id: string, home: string, away: string) => ({ games: [{ providerGameId: id, gameNumber: 1 }], homeTeamExternalId: home, awayTeamExternalId: away, scheduledAt: timed(new Date('2026-12-20T17:00:00.000Z')) });
+    const game = (id: string, home: string, away: string) => ({ games: [{ providerGameId: id, gameNumber: 1 }], teams: { homeExternalId: home, awayExternalId: away }, scheduledAt: timed(new Date('2026-12-20T17:00:00.000Z')) });
     const TEAMS = ['ingestion-stale-bowl-home', 'ingestion-stale-bowl-away', 'ingestion-stale-cfp-1', 'ingestion-stale-cfp-4'];
 
     /**
@@ -555,7 +616,7 @@ describe('IngestionPersistence', () => {
 
     await persistLinked(persistence, {
       ...rankedFieldDetail(externalId, [rankedGolfer('ingestion-window-only-team')]),
-      games: [{ games: [{ providerGameId: 'some-game', gameNumber: 1 }], homeTeamExternalId: 'a', awayTeamExternalId: 'b', scheduledAt: timed(new Date('2026-12-30T17:00:00.000Z')) }],
+      games: [{ games: [{ providerGameId: 'some-game', gameNumber: 1 }], teams: { homeExternalId: 'a', awayExternalId: 'b' }, scheduledAt: timed(new Date('2026-12-30T17:00:00.000Z')) }],
     });
 
     const [job] = await prisma.backgroundJob.findMany({ where: { type: 'SYNC_EVENT_GAMES_AND_TIERS', sportEventId: event.id } });

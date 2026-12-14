@@ -2,7 +2,7 @@
  * Reading a match's sides and its Games' side results (#2046): the one place each fact about a
  * side is worked out, which every reader (pick'em, brackets, squares, the API's mappers) calls.
  */
-import { HomeAway, MatchSide, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder } from './enums';
+import { HomeAway, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder } from './enums';
 import type { SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundMatchGameSideResult, SportEventRoundMatchSide } from './sport-catalog-types';
 
 /** What reading a match's sides needs of it. */
@@ -175,15 +175,6 @@ export function runningPeriodScores(game: Pick<SportEventRoundMatchGame, 'sideRe
     }
     return { kind, periodNumber, totals: new Map(running) };
   });
-}
-
-/**
- * The side number a HOME or AWAY names (#2046): the sync puts the home team on side 2 and the
- * away team on side 1. Match DTOs (#2184), predictions and the bracket reseed (#2016) name
- * sides by number; a provider's slate and squares still bridge until they do too.
- */
-export function sideNumberOfMatchSide(side: MatchSide): number {
-  return side === MatchSide.HOME ? 2 : 1;
 }
 
 /**

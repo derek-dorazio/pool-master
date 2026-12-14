@@ -12,16 +12,13 @@ import tseslintParser from '@typescript-eslint/parser';
 
 import noAdHocMoreInfo from '../no-ad-hoc-more-info.mjs';
 import noBareUiControls from '../no-bare-ui-controls.mjs';
-import noButtonRowOverride from '../no-button-row-override.mjs';
-import noPanelCorner from '../no-panel-corner.mjs';
-import noButtonStyleOverride from '../no-button-style-override.mjs';
 import noInlinePageText from '../no-inline-page-text.mjs';
-import noRawModal from '../no-raw-modal.mjs';
 import noDisabledTests from '../no-disabled-tests.mjs';
 import noDuplicateExtractErrorMessage from '../no-duplicate-extract-error-message.mjs';
 import noEnvFallbacks from '../no-env-fallbacks.mjs';
 import noHandWrittenQueryStates from '../no-hand-written-query-states.mjs';
 import noInlineDisplayFormat from '../no-inline-display-format.mjs';
+import noLiteralFormBounds from '../no-literal-form-bounds.mjs';
 import noInlineQueryKeys from '../no-inline-query-keys.mjs';
 import noParallelApiTypes from '../no-parallel-api-types.mjs';
 import noWidenedEnumFields from '../no-widened-enum-fields.mjs';
@@ -47,7 +44,6 @@ import noUnawaitedSendError from '../no-unawaited-send-error.mjs';
 import noQueryInLoop from '../no-query-in-loop.mjs';
 import noListLookup from '../no-list-lookup.mjs';
 import followUpsViaDomainEvents from '../follow-ups-via-domain-events.mjs';
-import jobRequestDedupeKey from '../job-request-dedupe-key.mjs';
 import jobPayloadShape from '../job-payload-shape.mjs';
 import guardedStatusWrites from '../guarded-status-writes.mjs';
 import noCatchAllUpdates from '../no-catch-all-updates.mjs';
@@ -238,49 +234,6 @@ ruleTester.run('no-raw-theme-colors', noRawThemeColors, {
   ],
 });
 
-ruleTester.run('no-panel-corner', noPanelCorner, {
-  valid: [
-    // The default content corner, said or left out.
-    "import { Tile } from '@/features/shared/ui';\nconst a = <Tile padding=\"md\">x</Tile>;",
-    "import { Tile } from '@/features/shared/ui';\nconst b = <Tile radius=\"sm\">x</Tile>;",
-    // A radius passed on from a prop is checked where its caller writes it.
-    'function Card({ radius }) { return <Tile radius={radius}>x</Tile>; }',
-    // Another prop that happens to say panel is not the corner.
-    'const c = <Tabs variant="panel" />;',
-    // A choice between content corners only.
-    "const c2 = <Tile radius={dense ? 'sm' : undefined}>x</Tile>;",
-  ],
-  invalid: [
-    {
-      code: "import { Tile } from '@/features/shared/ui';\nconst d = <Tile radius=\"panel\">x</Tile>;",
-      errors: [{ messageId: 'panelCorner' }],
-    },
-    {
-      // The same value written as an expression.
-      code: "const e = <Tile radius={'panel'}>x</Tile>;",
-      errors: [{ messageId: 'panelCorner' }],
-    },
-    {
-      code: 'const f = <Tile radius={`panel`}>x</Tile>;',
-      errors: [{ messageId: 'panelCorner' }],
-    },
-    {
-      // A shared part that passes the radius on to its Tile is held to the same list.
-      code: 'const g = <TabbedCard radius="panel" tabs={[]} />;',
-      errors: [{ messageId: 'panelCorner' }],
-    },
-    {
-      // A branch that can be the panel corner counts, whichever branch it is.
-      code: "const h = <Tile radius={isHero ? 'panel' : 'sm'}>x</Tile>;",
-      errors: [{ messageId: 'panelCorner' }],
-    },
-    {
-      code: "const i = <Tile radius={isHero && 'panel'}>x</Tile>;",
-      errors: [{ messageId: 'panelCorner' }],
-    },
-  ],
-});
-
 ruleTester.run('no-inline-page-text', noInlinePageText, {
   valid: [
     // Words through the display-string modules.
@@ -292,8 +245,6 @@ ruleTester.run('no-inline-page-text', noInlinePageText, {
     'const d = <Link className="text-sm font-medium" to="/leagues/new" data-testid="new-league" variant="secondary" id="league-name">{name}</Link>;',
     // A condition and a call argument are not shown.
     "const e = <div>{status === 'Open' && <Badge />}{format(date, 'short date')}</div>;",
-    // A grandfathered file at its count passes.
-    { code: 'const f = <p>No entries yet</p>;', filename: 'clients/poolmaster/src/features/contests/a.tsx', options: [{ baseline: { 'clients/poolmaster/src/features/contests/a.tsx': 1 } }] },
   ],
   invalid: [
     { code: 'const a = <p>No entries yet</p>;', errors: [{ messageId: 'typedText', data: { text: 'No entries yet' } }] },
@@ -301,143 +252,6 @@ ruleTester.run('no-inline-page-text', noInlinePageText, {
     { code: 'const c = <span>{`${n} picks`}</span>;', errors: [{ messageId: 'typedText', data: { text: 'picks' } }] },
     { code: 'const d = <input placeholder="Search leagues" aria-label="Search" />;', errors: [{ messageId: 'typedText' }, { messageId: 'typedText' }] },
     { code: "const e = <ConfirmDialog confirmLabel=\"Delete\" emptyMessage={none ?? 'Nothing here'} />;", errors: [{ messageId: 'typedText' }, { messageId: 'typedText' }] },
-    {
-      // Over its count, a grandfathered file reports every string it has.
-      code: 'const f = <p>No entries <b>yet</b></p>;',
-      filename: 'clients/poolmaster/src/features/contests/a.tsx',
-      options: [{ baseline: { 'clients/poolmaster/src/features/contests/a.tsx': 1 } }],
-      errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
-    },
-  ],
-});
-
-ruleTester.run('no-button-style-override', noButtonStyleOverride, {
-  valid: [
-    // Placement only: margin, width, flex and grid placement, visibility.
-    'const a = <Button className="mt-2 w-full sm:w-auto self-start shrink-0 max-sm:hidden" variant="secondary">Save</Button>;',
-    "const b = <LinkButton className={cn('ml-auto', wide && 'flex-1')} to=\"/\">Go</LinkButton>;",
-    // The look through props.
-    'const c = <Button layout="row" size="sm" variant="ghost">Row</Button>;',
-    // The same classes on something that is not a button.
-    'const d = <span className="px-4 text-primary font-semibold rounded-md">x</span>;',
-    // Row casing is no-button-row-override's.
-    'const e = <Button className="normal-case tracking-normal">x</Button>;',
-    // Filling or shrinking with the container is placement.
-    'const e2 = <Button className="h-full min-h-0 md:h-full">x</Button>;',
-    // A condition's or comparison's strings are not classes.
-    "const e3 = <Button className={cn(tone === 'border' && 'mt-2', size !== 'text-lg' ? 'ml-2' : 'mr-2')}>x</Button>;",
-    // A grandfathered file at its count passes.
-    {
-      code: 'const e4 = <Button className="px-4">x</Button>;',
-      filename: 'clients/poolmaster/src/features/old.tsx',
-      options: [{ baseline: { 'clients/poolmaster/src/features/old.tsx': 1 } }],
-    },
-  ],
-  invalid: [
-    {
-      code: 'const f = <Button className="px-4 py-3">Pick</Button>;',
-      errors: [{ messageId: 'styleOverride', data: { component: 'Button', matches: 'px-4 py-3' } }],
-    },
-    {
-      // Colour and type, behind a state prefix too, through cn().
-      code: "const g = <Button className={cn('font-semibold', active && 'text-primary hover:underline')}>x</Button>;",
-      errors: [{ messageId: 'styleOverride' }, { messageId: 'styleOverride' }],
-    },
-    {
-      // A responsive size or corner on a LinkButton.
-      code: 'const h = <LinkButton className="max-sm:h-10 rounded-full" to="/">x</LinkButton>;',
-      errors: [{ messageId: 'styleOverride', data: { component: 'LinkButton', matches: 'max-sm:h-10 rounded-full' } }],
-    },
-    {
-      code: 'const i = <MenuItem className="bg-muted border-b">x</MenuItem>;',
-      errors: [{ messageId: 'styleOverride' }],
-    },
-    {
-      // Ring, outline, opacity, letter spacing and casing are look too.
-      code: 'const j = <Button className="ring-2 outline-none opacity-50 tracking-wide lowercase capitalize">x</Button>;',
-      errors: [{ messageId: 'styleOverride', data: { component: 'Button', matches: 'ring-2 outline-none opacity-50 tracking-wide lowercase capitalize' } }],
-    },
-    {
-      // A class key of cn's object form.
-      code: "const k = <Button className={cn({ 'rounded-full': isRound, 'ml-2': true })}>x</Button>;",
-      errors: [{ messageId: 'styleOverride', data: { component: 'Button', matches: 'rounded-full' } }],
-    },
-    {
-      // A grandfathered file over its count reports every override it has, not just the new one.
-      code: 'const l = <><Button className="px-4">a</Button><Button className="text-sm">b</Button></>;',
-      filename: 'clients/poolmaster/src/features/old.tsx',
-      options: [{ baseline: { 'clients/poolmaster/src/features/old.tsx': 1 } }],
-      errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
-    },
-  ],
-});
-
-ruleTester.run('no-raw-modal', noRawModal, {
-  valid: [
-    // The four shared dialog types are what the rule pushes toward.
-    "import { ConfirmDialog } from '@/features/shared/ui';\nconst a = <ConfirmDialog confirmLabel=\"Remove\" title=\"Remove owner\" />;",
-    "import { FormModal } from '@/features/shared/ui';\nconst b = <FormModal saveLabel=\"Save\" title=\"Edit profile\">x</FormModal>;",
-    // A component whose name merely contains Modal is a different component.
-    "import { CreateLeagueModal } from './create-league-modal';\nconst c = <CreateLeagueModal />;",
-    // A local component that happens to be called Modal is not the shared one.
-    'function Modal() { return null; }\nconst d = <Modal />;',
-    // Radix parts other than Root (inside a shared template) are not a dialog on their own.
-    "import * as Dialog from '@radix-ui/react-dialog';\nconst e = <Dialog.Title>Title</Dialog.Title>;",
-  ],
-  invalid: [
-    {
-      code: "import { Modal } from '@/features/shared/ui';\n<Modal open title=\"Leave league\">body</Modal>;",
-      errors: [{ messageId: 'rawModal' }],
-    },
-    {
-      // An alias is still the shared Modal.
-      code: "import { Modal as Dialog } from '@/features/shared/ui';\n<Dialog open title=\"Leave league\" />;",
-      errors: [{ messageId: 'rawModal' }],
-    },
-    {
-      code: "import { Modal } from '../shared/ui/modal';\n<Modal open title=\"Leave league\" />;",
-      errors: [{ messageId: 'rawModal' }],
-    },
-    {
-      // Radix's dialog used directly skips the shared parts altogether.
-      code: "import * as Dialog from '@radix-ui/react-dialog';\n<Dialog.Root open>x</Dialog.Root>;",
-      errors: [{ messageId: 'rawModal' }],
-    },
-    {
-      code: "import { Root as DialogRoot } from '@radix-ui/react-dialog';\n<DialogRoot open>x</DialogRoot>;",
-      errors: [{ messageId: 'rawModal' }],
-    },
-    {
-      // Radix also exports its Root as `Dialog`.
-      code: "import { Dialog } from '@radix-ui/react-dialog';\n<Dialog open>x</Dialog>;",
-      errors: [{ messageId: 'rawModal' }],
-    },
-  ],
-});
-
-ruleTester.run('no-button-row-override', noButtonRowOverride, {
-  valid: [
-    // The row layout is what the rule pushes toward.
-    'const a = <Button className="justify-between" layout="row">Alpha</Button>;',
-    // The same classes on something that is not a Button are not this rule's.
-    'const b = <span className="normal-case tracking-normal">Needs review</span>;',
-    // A longer class that merely starts with the name is a different class.
-    'const c = <Button className="tracking-normal-ish">Go</Button>;',
-  ],
-  invalid: [
-    {
-      code: '<Button className="normal-case tracking-normal w-full text-left">Alpha</Button>;',
-      errors: [{ messageId: 'rowOverride' }],
-    },
-    {
-      // Passed through cn() and a conditional, it is still the hand-typed override.
-      code: "<LinkButton className={cn(open ? 'normal-case' : null, base)} to='/x'>Open</LinkButton>;",
-      errors: [{ messageId: 'rowOverride' }],
-    },
-    {
-      code: '<MenuItem className={`sm:tracking-normal ${x}`}>Remove owner</MenuItem>;',
-      errors: [{ messageId: 'rowOverride' }],
-    },
   ],
 });
 
@@ -1421,6 +1235,62 @@ ruleTester.run('no-hand-written-query-states', noHandWrittenQueryStates, {
   ],
 });
 
+ruleTester.run('no-literal-form-bounds', noLiteralFormBounds, {
+  valid: [
+    // A bound read from the request schema is the intended route.
+    "z.string().max(requestMaxLength(RegisterRequestSchema.shape.firstName));",
+    "const MAX = requestMaxLength(Schema.shape.name); z.string().max(MAX);",
+    // .min(1) on text or a list says it must be filled in.
+    "z.string().trim().min(1, 'Name is required');",
+    "z.array(tier).min(1, 'Keep at least one tier');",
+    // A chain that does not start at zod is somebody else's min/max.
+    "Math.max(10, value);",
+    "range.min(3);",
+    // A bound the schema field already carries is reused whole.
+    "z.object({ password: RegisterRequestSchema.shape.password });",
+  ],
+  invalid: [
+    {
+      code: "z.string().trim().min(1).max(50, 'Too long');",
+      errors: [{ messageId: 'literalBound', data: { method: 'max', value: '50' } }],
+    },
+    {
+      code: "z.string().min(8);",
+      errors: [{ messageId: 'literalBound', data: { method: 'min', value: '8' } }],
+    },
+    {
+      // A same-file const holding a number is still a typed bound.
+      code: "const MAX_BANDS = 10; z.array(band).max(MAX_BANDS);",
+      errors: [{ messageId: 'literalBound', data: { method: 'max', value: '10' } }],
+    },
+    {
+      code: "z.number().int().min(0).max(10_000);",
+      errors: [
+        { messageId: 'literalBound', data: { method: 'min', value: '0' } },
+        { messageId: 'literalBound', data: { method: 'max', value: '10000' } },
+      ],
+    },
+    {
+      // On a number, .min(1) is a floor the API owns.
+      code: "z.number().int().min(1).nullable();",
+      errors: [{ messageId: 'literalBound', data: { method: 'min', value: '1' } }],
+    },
+    {
+      // Arithmetic on literals is still a typed bound.
+      code: "z.number().max(10 * 1000);",
+      errors: [{ messageId: 'literalBound', data: { method: 'max', value: '10000' } }],
+    },
+    {
+      code: "z.string().length(2);",
+      errors: [{ messageId: 'literalBound', data: { method: 'length', value: '2' } }],
+    },
+    {
+      code: "z.number().gte(-5);",
+      errors: [{ messageId: 'literalBound', data: { method: 'gte', value: '-5' } }],
+    },
+  ],
+});
+
 ruleTester.run('no-inline-display-format', noInlineDisplayFormat, {
   valid: [
     // The shared formatters are the intended route.
@@ -1573,6 +1443,8 @@ ruleTester.run('no-clock-year-or-league-tables', noClockYearOrLeagueTables, {
     'const month = date.getUTCMonth();',
     // Date arithmetic that is not a season, with its reason.
     '// poolmaster-allow-clock-year: the last day of a month for billing\nconst last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0));',
+    // A whole Record<Sport, …> names every sport, so the compiler holds it complete.
+    'const scenes: Record<Sport, Scene> = { GOLF: golf };',
     // A table keyed by a status or a plan is not a fact about a league.
     'const tones: Record<SportEventStatus, string> = {};',
     'const caps: Record<LeaguePlan, number> = {};',
@@ -1581,26 +1453,22 @@ ruleTester.run('no-clock-year-or-league-tables', noClockYearOrLeagueTables, {
     // A lookup by id.
     'const byId = new Map<string, League>();',
     'const bySport = new Map<Sport, SportLeagueDto>();',
-    // A file at or under its baseline passes.
-    { code: 'const y = now.getUTCFullYear();', filename: 'legacy.ts', options: [{ baseline: { 'legacy.ts': 1 } }] },
   ],
   invalid: [
     { code: 'const year = new Date().getUTCFullYear();', errors: [{ messageId: 'clockYear' }] },
     { code: 'const year = today.getFullYear() - 1;', errors: [{ messageId: 'clockYear' }] },
-    { code: 'const months: Record<Sport, number> = {};', errors: [{ messageId: 'leagueTable' }] },
     { code: 'const windows: Readonly<Record<ProviderLeagueCode, string>> = {};', errors: [{ messageId: 'leagueTable' }] },
     { code: 'const editions = new Map<SportLeagueCode, number>([[SportLeagueCode.NFL, 1]]);', errors: [{ messageId: 'leagueTable' }] },
     { code: 'type T = Record<NcaaTournamentLeague, { window: string }>;', errors: [{ messageId: 'leagueTable' }] },
     // A marker needs a reason, and one that excuses nothing is reported.
     { code: '// poolmaster-allow-clock-year\nconst y = d.getUTCFullYear();', errors: [{ messageId: 'missingReason' }] },
     { code: '// poolmaster-allow-clock-year: nothing here\nconst m = d.getUTCMonth();', errors: [{ messageId: 'unusedAllow' }] },
-    // A file over its baseline reports every hit, so it cannot add one.
+    // A marker never excuses a table, and a partial sport table or a league-keyed one still fails.
     {
-      code: 'const a = d.getUTCFullYear();\nconst b = e.getUTCFullYear();',
-      filename: 'legacy.ts',
-      options: [{ baseline: { 'legacy.ts': 1 } }],
-      errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
+      code: '// poolmaster-allow-clock-year: a drawing per league\nconst scenes: Record<SportLeagueCode, Scene> = {};',
+      errors: [{ messageId: 'unusedAllow' }, { messageId: 'leagueTable' }],
     },
+    { code: 'const some: Partial<Record<Sport, number>> = {};', errors: [{ messageId: 'leagueTable' }] },
   ],
 });
 
@@ -1617,8 +1485,6 @@ ruleTester.run('no-enum-string-literals', noEnumStringLiterals, {
     "send({ status: 'OPEN' });",
     // A string that only happens to match takes a marker with its reason.
     "// poolmaster-allow-enum-literal: a CSS keyword, not the contest status\nif (value === 'OPEN') {}",
-    // A file on its baseline may keep the hits it has.
-    { code: "if (a === 'OPEN') {}", filename: 'legacy.ts', options: [{ baseline: { 'legacy.ts': 1 } }] },
   ],
   invalid: [
     { code: "if (contest.status === 'OPEN') {}", errors: [{ messageId: 'enumLiteral' }] },
@@ -1632,13 +1498,6 @@ ruleTester.run('no-enum-string-literals', noEnumStringLiterals, {
     { code: "type Role = 'MEMBER' | 'COMMISSIONER';", errors: [{ messageId: 'enumLiteral' }, { messageId: 'enumLiteral' }] },
     { code: "// poolmaster-allow-enum-literal\nif (a === 'OPEN') {}", errors: [{ messageId: 'missingReason' }] },
     { code: "// poolmaster-allow-enum-literal: nothing here\nconst x = 1;", errors: [{ messageId: 'unusedAllow' }] },
-    // A file over its baseline reports every hit, so it cannot add one.
-    {
-      code: "if (a === 'OPEN') {}\nif (b === 'DRAFT') {}",
-      filename: 'legacy.ts',
-      options: [{ baseline: { 'legacy.ts': 1 } }],
-      errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
-    },
   ],
 });
 
@@ -1654,20 +1513,14 @@ ruleTester.run('no-dto-shaped-local-types', noDtoShapedLocalTypes, {
     // Fewer than 3 fields, or under 75% shared.
     'interface Row { id: string; name: string }',
     'interface Row { id: string; name: string; leagueCode: string; tone: string; width: number }',
-    // A shape that only shares names takes a marker with its reason.
-    '// poolmaster-allow-dto-shape: form values, not the league\ninterface FormValues { id: string; name: string; leagueCode: string }',
+    // Other values under the DTO's names map its keys, so a renamed field fails to compile.
+    "type FormValues = { [Field in keyof Pick<LeagueDto, 'id' | 'name' | 'leagueCode'>]: string };",
   ],
   invalid: [
     { code: 'interface LeagueRow { id: string; name: string; leagueCode: string; memberCount: number }', errors: [{ messageId: 'dtoCopy' }] },
     { code: 'export type LeagueRow = { id: string; name: string; isActive: boolean };', errors: [{ messageId: 'dtoCopy' }] },
-    { code: '// poolmaster-allow-dto-shape\ninterface Row { id: string; name: string; leagueCode: string }', errors: [{ messageId: 'missingReason' }] },
-    { code: '// poolmaster-allow-dto-shape: nothing here\nconst x = 1;', errors: [{ messageId: 'unusedAllow' }] },
-    {
-      code: 'interface A { id: string; name: string; leagueCode: string }\ninterface B { id: string; name: string; isActive: boolean }',
-      filename: 'legacy.ts',
-      options: [{ baseline: { 'legacy.ts': 1 } }],
-      errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
-    },
+    // No marker excuses a copy: the comment is not read.
+    { code: '// poolmaster-allow-dto-shape: form values, not the league\ninterface FormValues { id: string; name: string; leagueCode: string }', errors: [{ messageId: 'dtoCopy' }] },
   ],
 });
 
@@ -1683,23 +1536,14 @@ ruleTester.run('no-local-enums', noLocalEnums, {
     "let mutable = { A: 'A', B: 'B' };",
     // A map keyed by a shared enum's members is a lookup, not new codes.
     "const labels = { [SportEventStatus.DRAFT]: 'DRAFT_LABEL', [SportEventStatus.OPEN]: 'OPEN_LABEL' };",
-    // Codes that are not domain take a marker with their reason.
-    "// poolmaster-allow-local-enum: the chart library's mode names\nconst ChartMode = { LINE: 'LINE', BAR: 'BAR' };",
-    { code: 'enum Legacy { A = "A" }', filename: 'legacy.ts', options: [{ baseline: { 'legacy.ts': 1 } }] },
   ],
   invalid: [
     { code: "export enum FeatureMark { INCLUDED = 'INCLUDED', LOCKED = 'LOCKED' }", errors: [{ messageId: 'localEnum' }] },
     { code: 'const enum Mode { A, B }', errors: [{ messageId: 'localEnum' }] },
     { code: "export const Mark = { INCLUDED: 'INCLUDED', LOCKED: 'LOCKED' } as const;", errors: [{ messageId: 'localEnum' }] },
     { code: "const Mode = { PICK_EM: 'PICK_EM', SURVIVOR: 'SURVIVOR' } satisfies Record<string, string>;", errors: [{ messageId: 'localEnum' }] },
-    { code: "// poolmaster-allow-local-enum\nenum A { X = 'X' }", errors: [{ messageId: 'missingReason' }] },
-    { code: "// poolmaster-allow-local-enum: nothing here\nconst x = 1;", errors: [{ messageId: 'unusedAllow' }] },
-    {
-      code: "enum A { X = 'X' }\nenum B { Y = 'Y' }",
-      filename: 'legacy.ts',
-      options: [{ baseline: { 'legacy.ts': 1 } }],
-      errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
-    },
+    // No marker excuses a set of codes: the comment is not read.
+    { code: "// poolmaster-allow-local-enum: the chart library's mode names\nconst ChartMode = { LINE: 'LINE', BAR: 'BAR' };", errors: [{ messageId: 'localEnum' }] },
   ],
 });
 
@@ -1719,7 +1563,6 @@ ruleTester.run('no-positional-pick', noPositionalPick, {
     // Sorted by a declared field, then first, says the order it relies on.
     'events.sort(byStartsAt);\n// poolmaster-allow-position: sorted by startsAt, the earliest event\nconst first = events.at(0);',
     '// poolmaster-allow-position: the one Season this nested create writes\nconst id = created.seasons[0]?.id;',
-    { code: 'const g = series.games[0];', filename: 'legacy.ts', options: [{ baseline: { 'legacy.ts': 1 } }] },
   ],
   invalid: [
     { code: 'const final = rounds.at(-1);', errors: [{ messageId: 'positionalPick' }] },
@@ -1732,12 +1575,6 @@ ruleTester.run('no-positional-pick', noPositionalPick, {
     { code: '// poolmaster-allow-position: nothing here\nconst x = 1;', errors: [{ messageId: 'unusedAllow' }] },
     // A marker excuses one pick: a second list in the same statement still needs its own reason.
     { code: '// poolmaster-allow-position: sorted ascending, the last round is the final\nconst pair = [rounds.at(-1), games[0]];', errors: [{ messageId: 'positionalPick' }] },
-    {
-      code: 'const a = rounds[0];\nconst b = games.at(-1);',
-      filename: 'legacy.ts',
-      options: [{ baseline: { 'legacy.ts': 1 } }],
-      errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
-    },
   ],
 });
 
@@ -1809,12 +1646,10 @@ ruleTester.run('no-raw-sql', noRawSql, {
     {
       code: '// poolmaster-allow-raw-sql: a row lock (SELECT … FOR UPDATE): Prisma has no row locks\nawait tx.$queryRaw`SELECT id FROM "contests" WHERE id = ${id}::uuid FOR UPDATE`;',
       filename: 'locks.ts',
-      options: [{ baseline: { 'locks.ts': 1 } }],
     },
     {
       code: '// poolmaster-allow-raw-sql: a set-based update from unnest arrays\nawait prisma.$executeRaw<number>`UPDATE x SET y = 1`;',
       filename: 'locks.ts',
-      options: [{ baseline: { 'locks.ts': 1 } }],
     },
   ],
   invalid: [
@@ -1824,7 +1659,6 @@ ruleTester.run('no-raw-sql', noRawSql, {
     {
       code: '// poolmaster-allow-raw-sql: dynamic table name\nawait prisma.$queryRawUnsafe(sql);',
       filename: 'locks.ts',
-      options: [{ baseline: { 'locks.ts': 1 } }],
       errors: [{ messageId: 'unusedAllow' }, { messageId: 'unsafe' }],
     },
     { code: 'await tx.$executeRawUnsafe(`DELETE FROM ${table}`);', errors: [{ messageId: 'unsafe' }] },
@@ -1832,17 +1666,14 @@ ruleTester.run('no-raw-sql', noRawSql, {
     {
       code: '// poolmaster-allow-raw-sql: a row lock\nawait tx.$queryRaw`SELECT id FROM ${Prisma.raw(table)} FOR UPDATE`;',
       filename: 'locks.ts',
-      options: [{ baseline: { 'locks.ts': 1 } }],
       errors: [{ messageId: 'unsafe' }],
     },
-    { code: '// poolmaster-allow-raw-sql\nawait tx.$queryRaw`SELECT 1`;', filename: 'locks.ts', options: [{ baseline: { 'locks.ts': 1 } }], errors: [{ messageId: 'missingReason' }] },
+    { code: '// poolmaster-allow-raw-sql\nawait tx.$queryRaw`SELECT 1`;', filename: 'locks.ts', errors: [{ messageId: 'missingReason' }] },
     { code: '// poolmaster-allow-raw-sql: nothing here\nconst x = 1;', errors: [{ messageId: 'unusedAllow' }] },
-    // A new marker beyond the file's count is a raise a reviewer must see.
+    // Each marker excuses only its own call: a second raw query needs its own reason.
     {
-      code: '// poolmaster-allow-raw-sql: a row lock\nawait tx.$queryRaw`SELECT 1 FOR UPDATE`;\n// poolmaster-allow-raw-sql: another row lock\nawait tx.$queryRaw`SELECT 2 FOR UPDATE`;',
-      filename: 'locks.ts',
-      options: [{ baseline: { 'locks.ts': 1 } }],
-      errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
+      code: '// poolmaster-allow-raw-sql: a row lock\nawait tx.$queryRaw`SELECT 1 FOR UPDATE`;\nawait tx.$queryRaw`SELECT 2 FOR UPDATE`;',
+      errors: [{ messageId: 'rawSql' }],
     },
   ],
 });
@@ -1864,7 +1695,6 @@ ruleTester.run('no-name-match', noNameMatch, {
     'const missing = rows.filter((row) => row.name === undefined);',
     // A comparison that is not a lookup takes a marker with its reason.
     "// poolmaster-allow-name-match: the sync compares the feed's name with the stored one to update it\nconst changed = providerEvent.name !== event.name;",
-    { code: 'const p = profiles.find((row) => row.name === name);', filename: 'legacy.ts', options: [{ baseline: { 'legacy.ts': 1 } }] },
   ],
   invalid: [
     { code: "await prisma.participant.findFirst({ where: { name: { equals: name, mode: 'insensitive' } } });", errors: [{ messageId: 'nameMatch' }] },
@@ -1879,12 +1709,6 @@ ruleTester.run('no-name-match', noNameMatch, {
     { code: 'const same = left.name === right.name;', errors: [{ messageId: 'nameMatch' }] },
     { code: '// poolmaster-allow-name-match\nconst same = left.name === right.name;', errors: [{ messageId: 'missingReason' }] },
     { code: '// poolmaster-allow-name-match: nothing here\nconst x = 1;', errors: [{ messageId: 'unusedAllow' }] },
-    {
-      code: 'const a = rows.find((row) => row.name === x);\nconst b = rows.find((row) => row.name === y);',
-      filename: 'legacy.ts',
-      options: [{ baseline: { 'legacy.ts': 1 } }],
-      errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
-    },
   ],
 });
 
@@ -1927,75 +1751,6 @@ ruleTester.run('no-name-match', noNameMatch, {
   });
 }
 
-ruleTester.run('job-request-dedupe-key', jobRequestDedupeKey, {
-  valid: [
-    // Keyed by what the job is about.
-    "jobs.request(BackgroundJobType.RESETTLE_SLOT_CONTESTS, payload, { dedupeKey: `RESETTLE_SLOT_CONTESTS:${id}` });",
-    "this.jobs.request(BackgroundJobType.X, payload, { runAt, 'dedupeKey': key });",
-    // A builder shared by several types, keyed by its type variable.
-    'queue.request(jobType, payload, { dedupeKey: `${jobType}:${id}` });',
-    // A spread may carry the key; options passed through are the caller's to key.
-    'jobs.request(BackgroundJobType.X, payload, { ...keyed, runAt });',
-    // The queue's own methods pass their options parameter through: their caller keys it.
-    'function request(type, payload, options) { return jobs.request(type, payload, options); }',
-    'async function enqueue(type, payload, options = {}) { return this.jobs.enqueue(type, payload, options); }',
-    // A request that is not a background job.
-    "client.request('https://example.test', body);",
-    'http.request(url, payload);',
-    // The escape hatch with a reason, before the call or before the statement holding it.
-    `// No dedupe: resolving a finding twice changes nothing
-    jobs.request(BackgroundJobType.X, payload);`,
-    `function f() {
-      // No dedupe: each job carries its own ids
-      return [jobs.request(BackgroundJobType.X, payload)];
-    }`,
-  ],
-  invalid: [
-    {
-      code: 'jobs.request(BackgroundJobType.RESETTLE_SLOT_CONTESTS, payload);',
-      errors: [{ messageId: 'missingDedupeKey', data: { type: 'RESETTLE_SLOT_CONTESTS' } }],
-    },
-    {
-      // Options that name other things but no key.
-      code: 'this.jobs.request(BackgroundJobType.X, payload, { runAt });',
-      errors: [{ messageId: 'missingDedupeKey' }],
-    },
-    {
-      code: 'queue.request(jobType, payload, {});',
-      errors: [{ messageId: 'missingDedupeKey', data: { type: 'jobType' } }],
-    },
-    {
-      // A marker without a reason.
-      code: `// No dedupe
-      jobs.request(BackgroundJobType.X, payload);`,
-      errors: [{ messageId: 'missingReason' }],
-    },
-    {
-      // A marker that covers no request.
-      code: `// No dedupe: nothing here
-      const a = 1;`,
-      errors: [{ messageId: 'unusedAllow' }],
-    },
-    {
-      // Options in a local variable are not passed through from a caller.
-      code: 'const o = { runAt }; jobs.request(BackgroundJobType.X, p, o);',
-      errors: [{ messageId: 'missingDedupeKey' }],
-    },
-    {
-      code: 'jobs.request(BackgroundJobType.X, p, undefined);',
-      errors: [{ messageId: 'missingDedupeKey' }],
-    },
-    {
-      // The queue's enqueue and enqueueReturning take a type and payload like request.
-      code: 'queue.enqueue(BackgroundJobType.X, payload);',
-      errors: [{ messageId: 'missingDedupeKey' }],
-    },
-    {
-      code: 'queue.enqueueReturning(BackgroundJobType.X, payload, { runAt });',
-      errors: [{ messageId: 'missingDedupeKey' }],
-    },
-  ],
-});
 
 
 ruleTester.run('no-catch-all-updates', noCatchAllUpdates, {
@@ -2019,9 +1774,13 @@ ruleTester.run('no-catch-all-updates', noCatchAllUpdates, {
   ],
 });
 
+// One tabled status for the cases below: the rule reads the real tables from shared domain unless told.
+const STATUS_OWNERS = [{ tables: ['POOL_STATUS_MOVES'], owners: { POOL_STATUS_MOVES: { model: 'pool', column: 'status', file: 'src/adapters/prisma-pool-repository.ts' } } }];
+const withStatusOwners = (cases) => cases.map((each) => ({ ...(typeof each === 'string' ? { code: each } : each), options: STATUS_OWNERS }));
+
 // #2982: a write that sets a status column says which status it moves from, or its JSDoc says why not.
 ruleTester.run('guarded-status-writes', guardedStatusWrites, {
-  valid: [
+  valid: withStatusOwners([
     // Guarded: only while still PENDING.
     'class R { async revokePending(id) { return this.prisma.invitation.updateManyAndReturn({ where: { id, status: "PENDING" }, data: { status: "REVOKED" } }); } }',
     // A status read from a list of states it may move from.
@@ -2038,8 +1797,8 @@ ruleTester.run('guarded-status-writes', guardedStatusWrites, {
     'class R { async move(id, s, from) { await this.prisma.job.updateMany({ where: { id, ...(from && { status: from }) }, data: { ...(s && { status: s }) } }); } }',
     // A guarded upsert: its update sets no status.
     'class R { async touch(key) { await this.prisma.slot.upsert({ where: { key }, create: { key, status: "DRAFT" }, update: { seenAt: new Date() } }); } }',
-  ],
-  invalid: [
+  ]),
+  invalid: withStatusOwners([
     {
       code: 'class R { async revoke(id) { await this.prisma.invitation.update({ where: { id }, data: { status: "REVOKED" } }); } }',
       errors: [{ messageId: 'unguarded' }],
@@ -2074,8 +1833,255 @@ ruleTester.run('guarded-status-writes', guardedStatusWrites, {
       code: 'class R {\n  /**\n   * Unguarded:\n   */\n  async run(id) { await this.prisma.job.update({ where: { id }, data: { status: "RUNNING" } }); }\n}',
       errors: [{ messageId: 'emptyReason' }],
     },
+  ]),
+});
+
+// #3160, #3223: every write of a model with a transition table is in its owner's adapter file.
+ruleTester.run('guarded-status-writes (a status with a transition table)', guardedStatusWrites, {
+  valid: withStatusOwners([
+    // The owner's file moves it, creates it and writes its other columns.
+    { filename: '/repo/packages/core-api/src/adapters/prisma-pool-repository.ts', code: 'class R { async moveStatus(ids, move) { return this.prisma.pool.updateManyAndReturn({ where: { id: { in: ids }, status: { in: move.from } }, data: { status: move.to } }); } }' },
+    { filename: '/repo/packages/core-api/src/adapters/prisma-pool-repository.ts', code: 'class R { async create(pool) { return this.prisma.pool.create({ data: { name: pool.name, status: INITIAL } }); } }' },
+    { filename: '/repo/packages/core-api/src/adapters/prisma-pool-repository.ts', code: 'export function updatePool(db, id, data) { return db.pool.updateMany({ where: { id }, data }); }' },
+    // Another file calls the function the owner exports.
+    { filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts', code: 'class R { async rename(tx, id, name) { await updatePool(tx, id, { name }); } }' },
+    // Another file reads by the status, and deletes rows.
+    { filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts', code: 'class R { async open() { return this.prisma.pool.findMany({ where: { status: "OPEN" } }); } }' },
+    { filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts', code: 'class R { async drop(tx, id) { await tx.pool.deleteMany({ where: { id } }); } }' },
+    // A model with no table is not this half's.
+    { filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts', code: 'class R { async add(name) { return this.prisma.squad.create({ data: { name, status: "ACTIVE" } }); } }' },
+    // Destructuring an untabled delegate, or a computed key on something that is not a client.
+    { filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts', code: 'class R { async add(tx, name) { const { squad } = tx; return squad.findMany({ where: { name } }); } }' },
+    { filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts', code: 'function pick(rows, key) { return rows[key]; }' },
+    // The owner file may destructure its own model.
+    { filename: '/repo/packages/core-api/src/adapters/prisma-pool-repository.ts', code: 'export async function f(tx, id) { const { pool } = tx; return pool.findUnique({ where: { id } }); }' },
+  ]),
+  invalid: withStatusOwners([
+    // Another file writes the model's other columns: the rule does not read the data.
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
+      code: 'class R { async rename(id, name) { await this.prisma.pool.update({ where: { id }, data: { name } }); } }',
+      errors: [{ messageId: 'notOwner' }],
+    },
+    // Rows built elsewhere, with no status the rule could see.
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
+      code: 'class R { async add(tx, rows) { await tx.pool.createMany({ data: rows.map(toRow) }); } }',
+      errors: [{ messageId: 'notOwner' }],
+    },
+    // A guarded move in another file is still a second writer.
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
+      code: 'class R { async open(id) { await this.prisma.pool.updateMany({ where: { id, status: "DRAFT" }, data: { status: "OPEN" } }); } }',
+      errors: [{ messageId: 'notOwner' }],
+    },
+    // No JSDoc line excuses it.
+    {
+      filename: '/repo/packages/core-api/src/modules/pools/service.ts',
+      code: 'class S {\n  /** Unguarded: the pool is locked. */\n  async open(tx, id) { await tx.pool.update({ where: { id }, data: { status: "OPEN" } }); }\n}',
+      errors: [{ messageId: 'notOwner' }],
+    },
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
+      code: 'class R { async touch(tx, key) { await tx.pool.upsert({ where: { key }, create: { key }, update: { seenAt: NOW } }); } }',
+      errors: [{ messageId: 'notOwner' }],
+    },
+    // The owner's own create, update or upsert with data the rule cannot read: it could hold a
+    // nested write of another tabled model. A `*Many` write, which takes columns only, is the way.
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-pool-repository.ts',
+      code: 'export function updatePool(db, id, data) { return db.pool.update({ where: { id }, data }); }',
+      errors: [{ messageId: 'unreadData' }],
+    },
+    // The delegate kept in a variable, passed on, or reached by a computed key.
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
+      code: 'class R { async open(tx, id) { const pools = tx.pool; await pools.update({ where: { id }, data: { status: "OPEN" } }); } }',
+      errors: [{ messageId: 'aliasedDelegate' }],
+    },
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
+      code: 'class R { async open(id) { await this.prisma["pool"].update({ where: { id }, data: { status: "OPEN" } }); } }',
+      errors: [{ messageId: 'aliasedDelegate' }],
+    },
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
+      code: 'class R { async open(tx, id) { await writeVia(tx.pool, id); } }',
+      errors: [{ messageId: 'aliasedDelegate' }],
+    },
+    // Taken out of the client by destructuring, renamed or not, declared or assigned.
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
+      code: 'class R { async open(tx, id) { const { pool } = tx; await pool.update({ where: { id }, data: { status: "OPEN" } }); } }',
+      errors: [{ messageId: 'aliasedDelegate' }],
+    },
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
+      code: 'class R { async open(id) { let p; ({ pool: p } = this.prisma); await p.update({ where: { id }, data: { status: "OPEN" } }); } }',
+      errors: [{ messageId: 'aliasedDelegate' }],
+    },
+    // A key the rule cannot read may name a tabled model: a bracketed variable, a computed
+    // destructured key, or the rest of the client.
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
+      code: 'class R { async open(tx, key, id) { await tx[key].update({ where: { id }, data: { status: "OPEN" } }); } }',
+      errors: [{ messageId: 'computedDelegate' }],
+    },
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
+      code: 'class R { async open(tx, key, id) { const { [key]: d } = tx; await d.update({ where: { id }, data: { status: "OPEN" } }); } }',
+      errors: [{ messageId: 'computedDelegate' }],
+    },
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
+      code: 'class R { async open(tx, id) { const { squad, ...rest } = tx; await openVia(rest, id); } }',
+      errors: [{ messageId: 'computedDelegate' }],
+    },
+  ]),
+});
+
+// The aliasing check knows a client by its name without types: a row's relation of the same name is not a delegate.
+ruleTester.run('guarded-status-writes (a row named like a delegate)', guardedStatusWrites, {
+  valid: withStatusOwners([
+    { filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts', code: 'function f(row) { return toPool(row.pool); }' },
+    { filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts', code: 'class R { async read(tx, id) { return tx.pool.findUnique({ where: { id } }); } }' },
+  ]),
+  invalid: [],
+});
+
+// #3223: a tabled model written under a relation of another model's write is the owner's too. The
+// relations are read from the real schema, so these cases use its models.
+const CONTEST_OWNERS = [{ tables: ['CONTEST_STATUS_MOVES'], owners: { CONTEST_STATUS_MOVES: { model: 'contest', column: 'status', file: 'src/adapters/prisma-contest-repository.ts' } } }];
+ruleTester.run('guarded-status-writes (nested writes)', guardedStatusWrites, {
+  valid: [
+    // The parent's own columns, and a relation that only connects.
+    { filename: '/repo/packages/core-api/src/adapters/prisma-configuration-repository.ts', code: 'class R { async edit(tx, id, n) { await tx.contestConfiguration.update({ where: { id }, data: { maxEntriesPerSquad: n } }); } }' },
+    { filename: '/repo/packages/core-api/src/adapters/prisma-configuration-repository.ts', code: 'class R { async link(tx, id, contestId) { await tx.contestConfiguration.update({ where: { id }, data: { contest: { connect: { id: contestId } } } }); } }' },
+    // The owner's file may write it nested.
+    { filename: '/repo/packages/core-api/src/adapters/prisma-contest-repository.ts', code: 'class R { async rename(tx, id, name) { await tx.contestConfiguration.update({ where: { id }, data: { contest: { update: { name } } } }); } }' },
+  ].map((each) => ({ ...each, options: CONTEST_OWNERS })),
+  invalid: [
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-configuration-repository.ts',
+      code: 'class R { async rename(tx, id, name) { await tx.contestConfiguration.update({ where: { id }, data: { contest: { update: { name } } } }); } }',
+      errors: [{ messageId: 'nestedNotOwner' }],
+    },
+    // A relation value the rule cannot read.
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-configuration-repository.ts',
+      code: 'class R { async edit(tx, id, contestWrite) { await tx.contestConfiguration.update({ where: { id }, data: { contest: contestWrite } }); } }',
+      errors: [{ messageId: 'unreadNested' }],
+    },
+  ].map((each) => ({ ...each, options: CONTEST_OWNERS })),
+});
+
+// A list relation at the end of its schema line (`competitions SportLeagueSeasonCompetition[]`),
+// and data the rule cannot read on a model whose relations reach a tabled one (#3223 review).
+const COMPETITION_OWNERS = [{ tables: ['SEASON_COMPETITION_STATUS_MOVES'], owners: { SEASON_COMPETITION_STATUS_MOVES: { model: ['sportLeagueSeasonCompetition', 'sportLeagueSeasonPhase'], column: 'status', file: 'src/adapters/season-competition-status.ts' } } }];
+ruleTester.run('guarded-status-writes (list relations and unread data)', guardedStatusWrites, {
+  valid: [
+    // A literal with literal spreads only.
+    { filename: '/repo/packages/core-api/src/adapters/prisma-season-repository.ts', code: 'class R { async name(tx, id, n) { await tx.sportLeagueSeason.update({ where: { id }, data: { ...(n && { label: n }) } }); } }' },
+    // A `*Many` write takes columns only, so its data need not be read.
+    { filename: '/repo/packages/core-api/src/adapters/prisma-season-repository.ts', code: 'class R { async touch(tx, where, data) { await tx.sportLeagueSeason.updateMany({ where, data }); } }' },
+  ].map((each) => ({ ...each, options: COMPETITION_OWNERS })),
+  invalid: [
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-season-repository.ts',
+      code: 'class R { async add(tx, id) { await tx.sportLeagueSeason.update({ where: { id }, data: { competitions: { create: [] } } }); } }',
+      errors: [{ messageId: 'nestedNotOwner' }],
+    },
+    // Data built elsewhere, a spread of a variable, an argument that is not a literal, and an upsert's create.
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-season-repository.ts',
+      code: 'class R { async add(tx, built) { await tx.sportLeagueSeason.create({ data: built }); } }',
+      errors: [{ messageId: 'unreadData' }],
+    },
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-season-repository.ts',
+      code: 'class R { async add(tx, built) { await tx.sportLeagueSeason.create({ data: { ...built } }); } }',
+      errors: [{ messageId: 'unreadData' }],
+    },
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-season-repository.ts',
+      code: 'class R { async change(tx, args) { await tx.sportLeagueSeason.update(args); } }',
+      errors: [{ messageId: 'unreadData' }],
+    },
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-season-repository.ts',
+      code: 'class R { async put(tx, key, row) { await tx.sportLeagueSeason.upsert({ where: { key }, create: row, update: {} }); } }',
+      errors: [{ messageId: 'unreadData' }],
+    },
+    // A nested write whose own data cannot be read, under a relation that leads on to a tabled model.
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-season-repository.ts',
+      code: 'class R { async add(tx, id, rows) { await tx.sportLeague.update({ where: { id }, data: { seasons: { create: rows } } }); } }',
+      errors: [{ messageId: 'unreadNested' }],
+    },
+  ].map((each) => ({ ...each, options: COMPETITION_OWNERS })),
+});
+
+// One table may cover two models (a match and its games): both are written only in the owner's file.
+const TWO_MODEL_OWNERS = [{ tables: ['MATCH_STATUS_MOVES'], owners: { MATCH_STATUS_MOVES: { model: ['match', 'matchGame'], column: 'status', file: 'src/adapters/match-status.ts' } } }];
+ruleTester.run('guarded-status-writes (one table, two models)', guardedStatusWrites, {
+  valid: [
+    { filename: '/repo/packages/core-api/src/adapters/match-status.ts', code: 'export async function moveGame(tx, ids, move) { await tx.matchGame.updateMany({ where: { id: { in: ids }, status: { in: move.from } }, data: { status: move.to } }); }' },
+    { filename: '/repo/packages/core-api/src/adapters/match-status.ts', code: 'export function updateGame(db, id, data) { return db.matchGame.updateMany({ where: { id }, data }); }' },
+  ].map((each) => ({ ...each, options: TWO_MODEL_OWNERS })),
+  invalid: [
+    { filename: '/repo/packages/core-api/src/adapters/prisma-match-repositories.ts', code: 'class R { async end(tx, id) { await tx.match.update({ where: { id }, data: { status: "COMPLETED" } }); } }', errors: [{ messageId: 'notOwner' }] },
+    { filename: '/repo/packages/core-api/src/adapters/prisma-match-repositories.ts', code: 'class R { async end(tx, id) { await tx.matchGame.update({ where: { id }, data: { status: "COMPLETED" } }); } }', errors: [{ messageId: 'notOwner' }] },
+    { filename: '/repo/packages/core-api/src/adapters/prisma-match-repositories.ts', code: 'class R { async score(tx, id, ending) { await tx.matchGame.update({ where: { id }, data: { ending } }); } }', errors: [{ messageId: 'notOwner' }] },
+  ].map((each) => ({ ...each, options: TWO_MODEL_OWNERS })),
+});
+
+// With type information, data the rule cannot read is accepted when its type holds none of the
+// model's relations that reach a tabled model, and refused when it holds one.
+const statusTypedDeclarations = `
+  declare const tx: { sportLeagueSeason: { update(args: unknown): Promise<void> } };
+  declare const columns: { label: string; startsAt: Date };
+  declare const withRelation: { label: string; competitions: unknown };
+  declare const anything: any;
+  declare const loose: Record<string, any>;
+  declare const indexed: { label: string; [key: string]: unknown };
+  declare const opaque: object;
+  declare const built: { label: string } | undefined;
+  declare const withRelationOrNone: { label: string; competitions: unknown } | undefined;
+`;
+typedRuleTester.run('guarded-status-writes (typed data)', guardedStatusWrites, {
+  valid: [
+    { code: `${statusTypedDeclarations} async function f() { await tx.sportLeagueSeason.update({ where: { id: 'a' }, data: columns }); }`, filename: typedFixture, options: COMPETITION_OWNERS },
+    { code: `${statusTypedDeclarations} async function f() { await tx.sportLeagueSeason.update({ where: { id: 'a' }, data: { ...columns, label: 'b' } }); }`, filename: typedFixture, options: COMPETITION_OWNERS },
+    { code: `${statusTypedDeclarations} async function f() { await tx.sportLeagueSeason.update({ where: { id: 'a' }, data: { ...(built ?? {}) } }); }`, filename: typedFixture, options: COMPETITION_OWNERS },
+  ],
+  invalid: [
+    { code: `${statusTypedDeclarations} async function f() { await tx.sportLeagueSeason.update({ where: { id: 'a' }, data: withRelation }); }`, filename: typedFixture, options: COMPETITION_OWNERS, errors: [{ messageId: 'unreadData' }] },
+    { code: `${statusTypedDeclarations} async function f() { await tx.sportLeagueSeason.update({ where: { id: 'a' }, data: anything }); }`, filename: typedFixture, options: COMPETITION_OWNERS, errors: [{ messageId: 'unreadData' }] },
+    // An index signature or a type naming no columns can hold any key, a relation among them.
+    { code: `${statusTypedDeclarations} async function f() { await tx.sportLeagueSeason.update({ where: { id: 'a' }, data: loose }); }`, filename: typedFixture, options: COMPETITION_OWNERS, errors: [{ messageId: 'unreadData' }] },
+    { code: `${statusTypedDeclarations} async function f() { await tx.sportLeagueSeason.update({ where: { id: 'a' }, data: indexed }); }`, filename: typedFixture, options: COMPETITION_OWNERS, errors: [{ messageId: 'unreadData' }] },
+    { code: `${statusTypedDeclarations} async function f() { await tx.sportLeagueSeason.update({ where: { id: 'a' }, data: opaque }); }`, filename: typedFixture, options: COMPETITION_OWNERS, errors: [{ messageId: 'unreadData' }] },
+    // `a ?? b` and `a || b` spread either side: the left is read too.
+    { code: `${statusTypedDeclarations} async function f() { await tx.sportLeagueSeason.update({ where: { id: 'a' }, data: { ...(withRelationOrNone ?? {}) } }); }`, filename: typedFixture, options: COMPETITION_OWNERS, errors: [{ messageId: 'unreadData' }] },
+    { code: `${statusTypedDeclarations} async function f() { await tx.sportLeagueSeason.update({ where: { id: 'a' }, data: { ...(anything || {}) } }); }`, filename: typedFixture, options: COMPETITION_OWNERS, errors: [{ messageId: 'unreadData' }] },
   ],
 });
+
+// A transition table with no owner stops the lint run: the rule cannot hold a column nobody owns.
+{
+  let refused = null;
+  try {
+    new RuleTester().run('guarded-status-writes (a table with no owner)', guardedStatusWrites, {
+      valid: [{ code: 'const a = 1;', options: [{ tables: ['POOL_STATUS_MOVES', 'ENTRY_STATUS_MOVES'], owners: STATUS_OWNERS[0].owners }] }],
+      invalid: [],
+    });
+  } catch (error) {
+    refused = error;
+  }
+  if (!String(refused?.message).includes('ENTRY_STATUS_MOVES in packages/shared/domain has no owner')) {
+    throw new Error(`guarded-status-writes should refuse a table with no owner; got: ${String(refused?.message)}`);
+  }
+}
 
 ruleTester.run('job-payload-shape', jobPayloadShape, {
   valid: [

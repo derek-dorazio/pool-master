@@ -12,7 +12,6 @@
  * None of these responses carries viewer context — who is asking is not a property of the user
  * being read (access rule A8).
  */
-import { systemClock } from '../../core/clock';
 import type { FastifyInstance } from 'fastify';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
@@ -22,21 +21,19 @@ import '@poolmaster/shared/dto/email-preferences.dto';
 import '@poolmaster/shared/dto/billing.dto';
 // Registers ErrorEnvelope and SuccessResponse, which this module's routes $ref (#192).
 import '@poolmaster/shared/dto';
-import { getAppPrisma } from '../../core/prisma-context';
-import { PrismaEmailChangeTransaction, PrismaLeaguePaymentRepository, PrismaUserRepository } from '../../adapters';
 import { createUserHandlers } from './handler';
-import { UserService } from './user-service';
-import { PaymentHistoryService } from '../billing/payment-history-service';
-import { AuthService } from '../auth/auth-service';
-import { PasswordChangedNotifier } from '../auth/password-changed-notifier';
-import { EmailChangeUndoService } from '../auth/email-change-undo-service';
-import { PasswordResetService } from '../auth/password-reset-service';
-import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
+import type { UserService } from './user-service';
+import type { PaymentHistoryService } from '../billing/payment-history-service';
+import type { AuthService } from '../auth/auth-service';
 import type { EmailPreferencesService } from '../email/email-preferences-service';
-import { requireRootAdmin } from '../../core/root-admin-guard';
 import { ME_OR_USER_ID_PATTERN } from '../../plugins/id-path-parameters';
+import { accountInPath } from './user-access';
+import { AccessRole } from '../../plugins/route-access';
 
-export interface UsersModuleOptions extends MailModuleOptions {
+export interface UsersModuleOptions {
+  userService: UserService;
+  authService: AuthService;
+  paymentHistoryService: PaymentHistoryService;
   emailPreferences: EmailPreferencesService;
 }
 
@@ -76,22 +73,10 @@ function withUserErrorResponses(
 export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const prisma = getAppPrisma(fastify);
-  const users = new PrismaUserRepository(prisma);
-  const appBaseUrl = readApplicationBaseUrl(process.env);
-  const service = new UserService(
-    users,
-    prisma,
-    new PasswordChangedNotifier(users, opts.email, appBaseUrl, fastify.log),
-    new EmailChangeUndoService({ now: systemClock, users, prisma, emailChanges: new PrismaEmailChangeTransaction(prisma), email: opts.email, appBaseUrl, logger: fastify.log }),
-    new PasswordResetService({ now: systemClock, users, prisma, email: opts.email, appBaseUrl, logger: fastify.log }),
-    systemClock, fastify.log,
-  );
-  const authService = new AuthService(users, prisma, systemClock, fastify.log);
-  const payments = new PaymentHistoryService({ payments: new PrismaLeaguePaymentRepository(prisma), logger: fastify.log });
-  const handlers = createUserHandlers(service, authService, opts.emailPreferences, payments);
+  const handlers = createUserHandlers(opts.userService, opts.authService, opts.emailPreferences, opts.paymentHistoryService);
 
   fastify.get('/:userId', {
+    access: { roles: [AccessRole.ACCOUNT_OWNER, AccessRole.ROOT_ADMIN], scope: accountInPath },
     schema: {
       tags: ['Users'],
       summary: 'Read one user',
@@ -105,11 +90,12 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
   });
 
   fastify.put('/:userId/profile', {
+    access: { roles: [AccessRole.ACCOUNT_OWNER, AccessRole.ROOT_ADMIN], scope: accountInPath },
     schema: {
       tags: ['Users'],
       summary: 'Update a user profile',
       description:
-        'Updates email, first name and last name. One operation for either caller — the subject themselves or a root admin (A6). The email must be unique across account emails and usernames.',
+        'Updates every field of one profile save together (#3132): email, first name and last name, and optionally the login username and the root-admin role, written in one transaction so a refused part leaves nothing written. One operation for either caller — the subject themselves or a root admin (A6). The email and username must each be unique across account emails and usernames, because login accepts either (409 ACCOUNT_EMAIL_TAKEN, ACCOUNT_USERNAME_TAKEN). `isRootAdmin` is root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED); self-demotion is permitted, the platform keeps an administrator (409 ACCOUNT_LAST_ROOT_ADMIN), and a demotion revokes the user\'s sessions so the removed authority cannot be used until re-login.',
       operationId: 'updateUserProfile',
       params: USER_ID_PARAMS,
       body: schemaRef('UserProfileUpdateRequest'),
@@ -118,21 +104,8 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
     handler: handlers.updateProfile,
   });
 
-  fastify.put('/:userId/username', {
-    schema: {
-      tags: ['Users'],
-      summary: 'Update a user login username',
-      description:
-        'Updates the login username after confirming it is unique across usernames AND emails, because login accepts either.',
-      operationId: 'updateUserUsername',
-      params: USER_ID_PARAMS,
-      body: schemaRef('UserUsernameUpdateRequest'),
-      response: withUserErrorResponses({ 200: schemaRef('UserResponse') }, [400, 409]),
-    },
-    handler: handlers.updateUsername,
-  });
-
   fastify.put('/:userId/preferences', {
+    access: { roles: [AccessRole.ACCOUNT_OWNER, AccessRole.ROOT_ADMIN], scope: accountInPath },
     schema: {
       tags: ['Users'],
       summary: 'Update user preferences',
@@ -147,6 +120,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
   });
 
   fastify.get('/:userId/email-preferences', {
+    access: { roles: [AccessRole.ACCOUNT_OWNER, AccessRole.ROOT_ADMIN], scope: accountInPath },
     schema: {
       tags: ['Users'],
       summary: 'Read which categories of email a user gets',
@@ -160,6 +134,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
   });
 
   fastify.put('/:userId/email-preferences', {
+    access: { roles: [AccessRole.ACCOUNT_OWNER, AccessRole.ROOT_ADMIN], scope: accountInPath },
     schema: {
       tags: ['Users'],
       summary: 'Turn one category of email on or off',
@@ -174,6 +149,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
   });
 
   fastify.get('/:userId/payments', {
+    access: { roles: [AccessRole.ACCOUNT_OWNER, AccessRole.ROOT_ADMIN], scope: accountInPath },
     schema: {
       tags: ['Users'],
       summary: 'List the payments a user made',
@@ -187,6 +163,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
   });
 
   fastify.post('/:userId/password', {
+    access: { roles: [AccessRole.ACCOUNT_OWNER], scope: accountInPath },
     schema: {
       tags: ['Users'],
       summary: 'Change your own password',
@@ -201,7 +178,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
   });
 
   fastify.post('/:userId/reset-password', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Users'],
       summary: "Reset another user's password",
@@ -215,6 +192,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
   });
 
   fastify.post('/:userId/disable', {
+    access: { roles: [AccessRole.ACCOUNT_OWNER], scope: accountInPath },
     schema: {
       tags: ['Users'],
       summary: 'Leave the site',
@@ -228,6 +206,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
   });
 
   fastify.post('/:userId/enable', {
+    access: { roles: [AccessRole.ACCOUNT_OWNER], scope: accountInPath },
     schema: {
       tags: ['Users'],
       summary: 'Come back to the site',
@@ -241,7 +220,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
   });
 
   fastify.put('/:userId/status', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Users'],
       summary: "Set a user's status",
@@ -256,6 +235,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
   });
 
   fastify.delete('/:userId', {
+    access: { roles: [AccessRole.ACCOUNT_OWNER, AccessRole.ROOT_ADMIN], scope: accountInPath },
     schema: {
       tags: ['Users'],
       summary: 'Permanently delete an inactive user',
@@ -267,20 +247,5 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
       response: withUserErrorResponses({ 200: schemaRef('SuccessResponse') }, [400, 409]),
     },
     handler: handlers.deleteUser,
-  });
-
-  fastify.post('/:userId/root-admin', {
-    onRequest: requireRootAdmin,
-    schema: {
-      tags: ['Users'],
-      summary: 'Grant or revoke the root-admin role',
-      description:
-        'Root admin only (A6). Self-demotion is permitted: the only rule is that the platform keeps an administrator, which the last-root-admin guard enforces for every caller. A demotion also revokes the subject\'s sessions so the removed authority cannot be used until re-login.',
-      operationId: 'setUserRootAdmin',
-      params: USER_ID_PARAMS,
-      body: schemaRef('SetUserRootAdminRequest'),
-      response: withUserErrorResponses({ 200: schemaRef('SuccessResponse') }, [409]),
-    },
-    handler: handlers.setRootAdmin,
   });
 }

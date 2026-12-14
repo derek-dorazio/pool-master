@@ -51,6 +51,7 @@ import type {
   SquadOwnerInvitation,
   User,
 } from '@poolmaster/shared/domain';
+import { LEAGUE_INVITATION_INITIAL_STATUS, LEAGUE_MEMBERSHIP_INITIAL_STATUS, SQUAD_MEMBERSHIP_INITIAL_STATUS, USER_INITIAL_STATUS } from '@poolmaster/shared/domain';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from './points-profiles';
 import {
   EventEmailDelivery,
@@ -67,6 +68,8 @@ import {
   TeamIconKey,
 } from '@poolmaster/shared/domain';
 import { expectDefined } from './expect-defined';
+import { takenKeyError } from './unique-key-taken';
+import { UniqueKey } from '../../packages/core-api/src/core/unique-key-taken';
 
 type NewRow<T extends DomainEntity> = Omit<T, 'id' | 'createdAt' | 'updatedAt'>;
 
@@ -208,7 +211,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     },
     findByIdentifier: unexercised('UserRepository.findByIdentifier'),
     findHolderOtherThan: unexercised('UserRepository.findHolderOtherThan'),
-    create: async (row) => users.insert(row),
+    create: async (row) => users.insert({ ...row, status: USER_INITIAL_STATUS }),
     // Account edits are outside the league world; no league use case writes a user.
     update: async () => {
       throw new Error('in-memory league world does not model user updates');
@@ -219,11 +222,17 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     recordSignIn: async () => {
       throw new Error('in-memory league world does not model sign-ins');
     },
+    restoreEmail: unexercised('UserRepository.restoreEmail'),
+    lockForSessionChange: unexercised('UserRepository.lockForSessionChange'),
+    lockActiveRootAdmins: unexercised('UserRepository.lockActiveRootAdmins'),
+    countDeleteDependencies: unexercised('UserRepository.countDeleteDependencies'),
+    deleteUserCascade: unexercised('UserRepository.deleteUserCascade'),
   };
 
   const leagueRepo: LeagueRepository = {
     findById: async (id) => leagues.get(id),
     findByIds: unexercised('LeagueRepository.findByIds'),
+    deleteLeagueCascade: unexercised('LeagueRepository.deleteLeagueCascade'),
     findByCode: async (code) => one(leagues.where((row) => row.leagueCode === code)),
     findActive: unexercised('LeagueRepository.findActive'),
     findByUser: async (userId) => {
@@ -321,7 +330,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       if (memberships.where((item) => item.leagueId === row.leagueId && item.userId === row.userId).length) {
         throw new Error(`Unique constraint: membership for ${row.userId} in ${row.leagueId} exists`);
       }
-      return memberships.insert(row);
+      return memberships.insert({ ...row, status: LEAGUE_MEMBERSHIP_INITIAL_STATUS });
     },
     changeRole: async (id, role) => memberships.patch(id, { role }),
     rejoinAsMember: async (id, joinedAt) => memberships.get(id)?.status === LeagueMembershipStatus.INACTIVE
@@ -338,12 +347,15 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       .sort((left, right) => left.joinedAt.getTime() - right.joinedAt.getTime())
       .flatMap((membership) => {
         const user = users.get(membership.userId);
-        const leagueRole = memberships
-          .where((row) => row.leagueId === squad.leagueId && row.userId === membership.userId)[0]?.role ?? null;
-        return user ? [{ membership, user, leagueRole }] : [];
+        const seat = memberships
+          .where((row) => row.leagueId === squad.leagueId && row.userId === membership.userId).at(0);
+        return user ? [{ membership, user, leagueRole: seat?.role ?? null, leagueMembershipStatus: seat?.status ?? null }] : [];
       }),
   });
 
+  // The adapter's citext name column: a name in another case is the same name (#3183).
+  const squadNameTaken = (leagueId: string, name: string, exceptId: string | null) =>
+    squads.where((row) => row.leagueId === leagueId && row.name.toLowerCase() === name.toLowerCase() && row.id !== exceptId).length > 0;
   const squadRepo: SquadRepository = {
     findById: async (id) => squads.get(id),
     findByLeague: async (leagueId, includeInactive = false) =>
@@ -354,12 +366,21 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     },
     findDetailsByLeague: async (leagueId) => squads.where((row) => row.leagueId === leagueId).map(squadDetails),
     countActiveByLeague: unexercised('SquadRepository.countActiveByLeague'),
-    findByLeagueAndName: async (leagueId, name) =>
-      one(squads.where((row) => row.leagueId === leagueId && row.name === name)),
-    create: async (row) => squads.insert(row),
-    editDetails: async (id, details) => squads.patch(id, details),
+    // The adapter's @@unique([leagueId, name]), inactive teams included: a taken name is a taken key.
+    create: async (row) => {
+      if (squadNameTaken(row.leagueId, row.name, null)) throw await takenKeyError(UniqueKey.SQUAD_NAME);
+      return squads.insert(row);
+    },
+    editDetails: async (id, details) => {
+      const leagueId = squads.get(id)?.leagueId;
+      if (details.name !== undefined && leagueId !== undefined && squadNameTaken(leagueId, details.name, id)) throw await takenKeyError(UniqueKey.SQUAD_NAME);
+      return squads.patch(id, details);
+    },
     inactivate: async (id) => squads.patch(id, { isActive: false }),
     activate: async (id) => squads.patch(id, { isActive: true }),
+    // The world holds no contests, so there is no contest row to lock.
+    lockEnteredContests: async () => undefined,
+    deleteSquadCascade: unexercised('SquadRepository.deleteSquadCascade'),
   };
 
   const squadMembershipRepo: SquadMembershipRepository = {
@@ -386,7 +407,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       if (squadMemberships.where((item) => item.leagueId === row.leagueId && item.userId === row.userId).length) {
         throw new Error(`Unique constraint: squad membership for ${row.userId} in ${row.leagueId} exists`);
       }
-      return squadMemberships.insert(row);
+      return squadMemberships.insert({ ...row, status: SQUAD_MEMBERSHIP_INITIAL_STATUS });
     },
     reactivate: async (id, joinedAt) => squadMemberships.get(id)?.status === SquadMembershipStatus.INACTIVE
       ? squadMemberships.patch(id, { status: SquadMembershipStatus.ACTIVE, joinedAt })
@@ -405,8 +426,8 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     findByCode: async (code) => one(leagueInvitations.where((row) => row.inviteCode === code)),
     findPendingByEmails: async (leagueId, emails) => leagueInvitations.where((row) =>
       row.leagueId === leagueId && row.email !== undefined && emails.includes(row.email) && row.status === InvitationStatus.PENDING),
-    create: async (row) => leagueInvitations.insert(row),
-    createMany: async (rows) => rows.map(({ id, ...row }) => leagueInvitations.insert(row, id)),
+    create: async (row) => leagueInvitations.insert({ ...row, status: LEAGUE_INVITATION_INITIAL_STATUS }),
+    createMany: async (rows) => rows.map(({ id, ...row }) => leagueInvitations.insert({ ...row, status: LEAGUE_INVITATION_INITIAL_STATUS }, id)),
     revokePending: async (id) => leagueInvitations.get(id)?.status === InvitationStatus.PENDING
       ? leagueInvitations.patch(id, { status: InvitationStatus.REVOKED })
       : null,
@@ -460,22 +481,22 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     };
   }
 
-  membershipRepo.create = outsideTransactionGuard('memberships.create', membershipRepo.create);
-  membershipRepo.changeRole = outsideTransactionGuard('memberships.changeRole', membershipRepo.changeRole);
-  membershipRepo.rejoinAsMember = outsideTransactionGuard('memberships.rejoinAsMember', membershipRepo.rejoinAsMember);
-  membershipRepo.inactivate = outsideTransactionGuard('memberships.inactivate', membershipRepo.inactivate);
-  squadRepo.create = outsideTransactionGuard('squads.create', squadRepo.create);
-  squadRepo.editDetails = outsideTransactionGuard('squads.editDetails', squadRepo.editDetails);
-  squadRepo.inactivate = outsideTransactionGuard('squads.inactivate', squadRepo.inactivate);
-  squadRepo.activate = outsideTransactionGuard('squads.activate', squadRepo.activate);
-  squadMembershipRepo.create = outsideTransactionGuard('squadMemberships.create', squadMembershipRepo.create);
-  squadMembershipRepo.reactivate = outsideTransactionGuard('squadMemberships.reactivate', squadMembershipRepo.reactivate);
-  squadMembershipRepo.reseat = outsideTransactionGuard('squadMemberships.reseat', squadMembershipRepo.reseat);
-  squadMembershipRepo.inactivate = outsideTransactionGuard('squadMemberships.inactivate', squadMembershipRepo.inactivate);
-  ownerInvitationRepo.create = outsideTransactionGuard('ownerInvitations.create', ownerInvitationRepo.create);
-  ownerInvitationRepo.revokePending = outsideTransactionGuard('ownerInvitations.revokePending', ownerInvitationRepo.revokePending);
-  ownerInvitationRepo.acceptPending = outsideTransactionGuard('ownerInvitations.acceptPending', ownerInvitationRepo.acceptPending);
-  ownerInvitationRepo.revokePendingBySquad = outsideTransactionGuard('ownerInvitations.revokePendingBySquad', ownerInvitationRepo.revokePendingBySquad);
+  membershipRepo.create = outsideTransactionGuard('memberships.create', membershipRepo.create.bind(membershipRepo));
+  membershipRepo.changeRole = outsideTransactionGuard('memberships.changeRole', membershipRepo.changeRole.bind(membershipRepo));
+  membershipRepo.rejoinAsMember = outsideTransactionGuard('memberships.rejoinAsMember', membershipRepo.rejoinAsMember.bind(membershipRepo));
+  membershipRepo.inactivate = outsideTransactionGuard('memberships.inactivate', membershipRepo.inactivate.bind(membershipRepo));
+  squadRepo.create = outsideTransactionGuard('squads.create', squadRepo.create.bind(squadRepo));
+  squadRepo.editDetails = outsideTransactionGuard('squads.editDetails', squadRepo.editDetails.bind(squadRepo));
+  squadRepo.inactivate = outsideTransactionGuard('squads.inactivate', squadRepo.inactivate.bind(squadRepo));
+  squadRepo.activate = outsideTransactionGuard('squads.activate', squadRepo.activate.bind(squadRepo));
+  squadMembershipRepo.create = outsideTransactionGuard('squadMemberships.create', squadMembershipRepo.create.bind(squadMembershipRepo));
+  squadMembershipRepo.reactivate = outsideTransactionGuard('squadMemberships.reactivate', squadMembershipRepo.reactivate.bind(squadMembershipRepo));
+  squadMembershipRepo.reseat = outsideTransactionGuard('squadMemberships.reseat', squadMembershipRepo.reseat.bind(squadMembershipRepo));
+  squadMembershipRepo.inactivate = outsideTransactionGuard('squadMemberships.inactivate', squadMembershipRepo.inactivate.bind(squadMembershipRepo));
+  ownerInvitationRepo.create = outsideTransactionGuard('ownerInvitations.create', ownerInvitationRepo.create.bind(ownerInvitationRepo));
+  ownerInvitationRepo.revokePending = outsideTransactionGuard('ownerInvitations.revokePending', ownerInvitationRepo.revokePending.bind(ownerInvitationRepo));
+  ownerInvitationRepo.acceptPending = outsideTransactionGuard('ownerInvitations.acceptPending', ownerInvitationRepo.acceptPending.bind(ownerInvitationRepo));
+  ownerInvitationRepo.revokePendingBySquad = outsideTransactionGuard('ownerInvitations.revokePendingBySquad', ownerInvitationRepo.revokePendingBySquad.bind(ownerInvitationRepo));
 
   /**
    * The repository a transaction's work sees. Each call is looked up on the world's repository

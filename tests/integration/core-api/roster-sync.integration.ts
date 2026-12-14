@@ -40,9 +40,7 @@ async function rosteredLeague() {
   const [seasonId] = await syncSeasonsTo(prisma, league.id, mappingId, [2026]);
   const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
   for (const [code, isFieldEligible, displayOrder] of [['QB', true, 1], ['K', false, 2]] as const) {
-    // poolmaster-allow-query-in-loop: two fixture positions
     const position = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code, displayOrder, isFieldEligible } });
-    // poolmaster-allow-query-in-loop: two fixture positions
     await prisma.sportLeaguePositionProviderMapping.create({ data: { sportLeagueId: league.id, sportLeaguePositionId: position.id, sportLeagueProviderMappingId: mappingId, providerCode: code } });
   }
   const chiefs = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Kansas City Chiefs', participantType: ParticipantType.TEAM } });

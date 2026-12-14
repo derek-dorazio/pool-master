@@ -496,8 +496,9 @@ nine soccer bracket leagues the migrations create:
   three group matchdays, then the 16-team knockout stage. Spain beat England 1-0.
 
 The World Cups' group matchdays are rounds of the tournament's one event, as #2241 made them: a
-group round's slot plays no knockout round, so each team plays once in each of them as well as once
-in the knockout, and its games may end level. Whether a round is one is its slot definition's kind,
+group round's slot plays no knockout round, so its games may end level and a team may play in it
+more than once (#3265), though in the World Cups each team plays once in each matchday and once
+in each knockout round. Whether a round is one is its slot definition's kind,
 which the file names only by `roundSlotKeys`, so the load reads each league's definitions and
 checks the bracket's shape and its level games against them before it writes anything
 (`roundKindProblems`). A key the site lacks is read as a knockout round. The 16 teams out in the

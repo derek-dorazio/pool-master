@@ -24,6 +24,7 @@ import {
   integrationBackgroundJobs,
   setupIntegrationTests,
   teardownIntegrationTests,
+  endJobAnswer,
 } from '../helpers';
 
 const YEAR = 2026;
@@ -53,9 +54,7 @@ async function finishedSlotWithCups(leagues: number) {
   const cupIds: string[] = [];
   for (let index = 0; index < leagues; index += 1) {
     const suffix = randomUUID().slice(0, 6).toUpperCase();
-    // poolmaster-allow-query-in-loop: a fixture's few office leagues, each with its cup
     const league = await prisma.league.create({ data: { cupName: 'Crown Cup', leagueCode: `CR${suffix}`, name: `Crown League ${suffix}` } });
-    // poolmaster-allow-query-in-loop: a fixture's few office leagues, each with its cup
     cupIds.push((await cups.ensure({ leagueId: league.id, championshipYear: YEAR, sportLeagueId: sportLeague.id, cupDefinitionId })).id);
   }
   return { sportLeagueId: sportLeague.id, seasonSlotId, cupIds };
@@ -102,7 +101,7 @@ async function cupJobsOf(sportLeagueId: string) {
 /** Queues the slot's CROWN_DUE_CUPS job, as its finish does, and runs the app's jobs. */
 async function finishSlotJob(sportLeagueId: string, seasonSlotId: string): Promise<void> {
   const { queue } = integrationBackgroundJobs();
-  await queue.enqueueAll([queue.request(BackgroundJobType.CROWN_DUE_CUPS, { of: CrownDueCupsOf.SEASON_SLOT, sportLeagueId, seasonSlotId })]);
+  await queue.enqueueAll([queue.request(BackgroundJobType.CROWN_DUE_CUPS, { of: CrownDueCupsOf.SEASON_SLOT, sportLeagueId, seasonSlotId }, { dedupeKey: null })]);
   await drainBackgroundJobs();
 }
 
@@ -135,7 +134,7 @@ describe('CROWN_DUE_CUPS for a finished slot (#2915)', () => {
     });
     const statementsFor = async (leagues: number) => {
       const { sportLeagueId, seasonSlotId } = await finishedSlotWithCups(leagues);
-      const { result, statements } = await recordStatements(() => service.crownDueCups({ of: CrownDueCupsOf.SEASON_SLOT, sportLeagueId, seasonSlotId }));
+      const { result, statements } = await recordStatements(() => endJobAnswer(service.crownDueCups({ of: CrownDueCupsOf.SEASON_SLOT, sportLeagueId, seasonSlotId })));
       expect(result).toEqual({ changedCount: leagues });
       return statements.length;
     };

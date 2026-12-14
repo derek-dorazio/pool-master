@@ -2,7 +2,7 @@ import type { SquadMembershipRepository, SquadRepository } from '@poolmaster/sha
 import type { Squad, SquadMembership, User } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import { SquadMembershipStatus, TeamIconKey } from '@poolmaster/shared/domain';
-import { resolveAvailableDefaultSquadName } from './squad-name';
+import { createUnderDefaultSquadName, namingSquad } from './squad-name';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 
 interface EnsureDefaultSquadForLeagueMemberInput {
@@ -18,6 +18,12 @@ interface EnsureDefaultSquadForLeagueMemberInput {
    * the account is gone.
    */
   owner: Pick<User, 'firstName' | 'lastName'> | null;
+  /**
+   * The name and icon the member chose on joining (#3131), trimmed and non-blank, given to a team
+   * made here; a chosen name another team holds is refused with SQUAD_NAME_TAKEN. A team reused
+   * or reactivated keeps its own, and the caller edits it.
+   */
+  chosen?: { name?: string; iconKey?: TeamIconKey };
   logger?: FastifyBaseLogger;
 }
 
@@ -90,20 +96,21 @@ export async function ensureDefaultSquadForLeagueMember(
     return reloadedSquad;
   }
 
-  const createdSquad = await input.squadRepo.create({
+  const chosenName = input.chosen?.name;
+  const createNamed = (name: string) => input.squadRepo.create({
     leagueId: input.leagueId,
     createdBy: input.userId,
-    // #202 — disambiguated against the league. This runs on league creation and on
-    // member join, so a collision here would block joining outright.
-    name: await resolveAvailableDefaultSquadName(
-      input.squadRepo,
-      input.leagueId,
-      user.firstName,
-      user.lastName,
-    ),
-    iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
+    name,
+    iconKey: input.chosen?.iconKey ?? TeamIconKey.CAPTAIN_SMILE_FIELD,
     isActive: true,
   });
+  const createdSquad = chosenName !== undefined
+    // The member's own choice: a name another team holds is theirs to resolve, so the league's
+    // team name key refuses it and namingSquad answers SQUAD_NAME_TAKEN (#3131, #3151).
+    ? await namingSquad(chosenName, () => createNamed(chosenName))
+    // #202: named after the owner, made unique in the league. This runs on league creation and on
+    // member join, so a taken name moves to the next one instead of blocking the join (#3158).
+    : await createUnderDefaultSquadName(user, createNamed);
 
   if (existingMembership) {
     await reseated(input.squadMembershipRepo.reseat(existingMembership.id, createdSquad.id, input.now), existingMembership.id);
@@ -118,7 +125,6 @@ export async function ensureDefaultSquadForLeagueMember(
     squadId: createdSquad.id,
     leagueId: input.leagueId,
     userId: input.userId,
-    status: SquadMembershipStatus.ACTIVE,
     joinedAt: input.now,
   });
 

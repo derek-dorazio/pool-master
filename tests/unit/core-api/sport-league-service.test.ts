@@ -136,7 +136,7 @@ function buildService(overrides: {
 describe('SportLeagueService — sport leagues', () => {
   it('lists the sport\'s sport leagues with their sport and their participant and event counts, zero where there are none', async () => {
     const { service } = buildService({
-      sportLeagues: { findAll: jest.fn().mockResolvedValue([sportLeague(), sportLeague({ id: 'sl-champions', name: 'Champions Tour', urlSegment: 'champions-tour' })]) },
+      sportLeagues: { findAll: jest.fn().mockResolvedValue([sportLeague({ displayOrder: 1 }), sportLeague({ id: 'sl-champions', name: 'Champions Tour', urlSegment: 'champions-tour', displayOrder: 2 })]) },
       participants: { countBySportLeagues: jest.fn().mockResolvedValue(new Map([['sl-pga', 144]])) },
       sportEvents: { countBySportLeagues: jest.fn().mockResolvedValue(new Map([['sl-pga', 3]])) },
     });
@@ -147,6 +147,25 @@ describe('SportLeagueService — sport leagues', () => {
       ['PGA Tour', Sport.GOLF, 144, 3],
       ['Champions Tour', Sport.GOLF, 0, 0],
     ]);
+  });
+
+  it('lists sport leagues in the platform\'s order, by sport, then each league\'s place, then unplaced ones by name, so no client re-sorts them', async () => {
+    const { service } = buildService({
+      sports: { findAll: jest.fn().mockResolvedValue([{ ...GOLF, displayOrder: 2 }, { ...BASKETBALL, displayOrder: 1 }]) },
+      sportLeagues: {
+        findAll: jest.fn().mockResolvedValue([
+          sportLeague({ id: 'sl-zeta', name: 'Zeta Tour', displayOrder: null }),
+          sportLeague({ id: 'sl-wnba', name: 'WNBA', sportId: BASKETBALL.id, displayOrder: 2 }),
+          sportLeague({ id: 'sl-alpha', name: 'Alpha Tour', displayOrder: null }),
+          sportLeague({ id: 'sl-pga', name: 'PGA Tour', displayOrder: 1 }),
+          sportLeague({ id: 'sl-nba', name: 'NBA', sportId: BASKETBALL.id, displayOrder: 1 }),
+        ]),
+      },
+    });
+
+    const result = await service.listSportLeagues();
+
+    expect(result.map((row) => row.id)).toEqual(['sl-nba', 'sl-wnba', 'sl-pga', 'sl-alpha', 'sl-zeta']);
   });
 
   it('fails as a fault (a 500) when the sport has no Sport row', async () => {
@@ -518,12 +537,22 @@ describe('SportLeagueService — the sport league\'s participants', () => {
     const { service } = buildService({ participants: { findBySportLeague } });
 
     await expect(service.listParticipants('sl-pga')).resolves.toEqual(roster);
-    expect(findBySportLeague).toHaveBeenCalledWith('sl-pga', false);
-    await service.listParticipants('sl-pga', true);
-    expect(findBySportLeague).toHaveBeenLastCalledWith('sl-pga', true);
+    expect(findBySportLeague).toHaveBeenCalledWith('sl-pga');
 
     const { service: missing } = buildService({ sportLeagues: { findById: jest.fn().mockResolvedValue(null) } });
     await expect(missing.listParticipants('missing')).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
+  });
+
+  it('lists only the sport league\'s test participants for a test event\'s field, and 404s an unknown sport league', async () => {
+    const testOnes = [participant('p-test', 'Test Golfer')];
+    const findBySportLeague = jest.fn().mockResolvedValue(testOnes);
+    const { service } = buildService({ participants: { findBySportLeague } });
+
+    await expect(service.listTestParticipants('sl-pga')).resolves.toEqual(testOnes);
+    expect(findBySportLeague).toHaveBeenCalledWith('sl-pga', true);
+
+    const { service: missing } = buildService({ sportLeagues: { findById: jest.fn().mockResolvedValue(null) } });
+    await expect(missing.listTestParticipants('missing')).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
   });
 
   it('sets rankings on the sport league\'s participants and answers with the re-read roster', async () => {

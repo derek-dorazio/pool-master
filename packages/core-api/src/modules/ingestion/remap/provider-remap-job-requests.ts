@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import type { BackgroundJobOptions, BackgroundJobQueue } from '../../background-jobs/background-job-queue';
+import type { BackgroundJobOptions, JobRequests } from '../../background-jobs/background-job-queue';
 
 /** One sport league's re-map onto a provider league it is mapped to (#2032). */
 export const RemapProviderJobPayloadSchema = z.object({
@@ -15,7 +15,7 @@ export type RemapProviderJobPayload = z.infer<typeof RemapProviderJobPayloadSche
  * per league and target, so two presses close together run it once.
  */
 export function remapProviderJob(
-  jobs: Pick<BackgroundJobQueue, 'request'>,
+  jobs: JobRequests,
   payload: RemapProviderJobPayload,
   options: Omit<BackgroundJobOptions, 'dedupeKey'>,
 ): BackgroundJobRequest {

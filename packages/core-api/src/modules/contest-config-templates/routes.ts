@@ -14,28 +14,22 @@ import type { ContestConfigTemplateDto } from '@poolmaster/shared/dto';
 import '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { requireRootAdmin } from '../../core/root-admin-guard';
 import type { CdnInvalidator } from '../../core/cdn-invalidator';
 import { PublicReadPath, readPublicReadCacheTtlMs } from '../../core/public-cache';
 import { ReadCache } from '../../core/read-cache';
-import { getAppPrisma } from '../../core/prisma-context';
-import { PrismaClutchCardOfferingReader, PrismaContestConfigTemplateRepository, PrismaPollRankReader } from '../../adapters';
 import { createContestConfigTemplateHandlers } from './handler';
-import { ContestConfigTemplateService } from './service';
+import type { ContestConfigTemplateService } from './service';
+import { AccessRole, PublicReason } from '../../plugins/route-access';
 
 export interface ContestConfigTemplatesModuleOptions {
   cdn: CdnInvalidator;
+  contestConfigTemplateService: ContestConfigTemplateService;
 }
 
 export function contestConfigTemplatesModule(fastify: FastifyInstance, opts: ContestConfigTemplatesModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const handlers = createContestConfigTemplateHandlers(new ContestConfigTemplateService(
-    new PrismaContestConfigTemplateRepository(getAppPrisma(fastify)),
-    new PrismaClutchCardOfferingReader(getAppPrisma(fastify)),
-    new PrismaPollRankReader(getAppPrisma(fastify)),
-    fastify.log,
-  ), new ReadCache<ContestConfigTemplateDto[]>(readPublicReadCacheTtlMs(process.env)), systemClock);
+  const handlers = createContestConfigTemplateHandlers(opts.contestConfigTemplateService, new ReadCache<ContestConfigTemplateDto[]>(readPublicReadCacheTtlMs(process.env)), systemClock);
 
   // A template update that lands changes How to Play and the event pages that offer it (#1181).
   fastify.addHook('onSend', async (request, reply, payload) => {
@@ -46,6 +40,8 @@ export function contestConfigTemplatesModule(fastify: FastifyInstance, opts: Con
   });
 
   fastify.get('/', {
+    // #803 — platform-seeded product copy read by the public How to Play page, identical for every viewer.
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA },
     schema: {
       tags: ['Contest Config Templates'],
       summary: 'List contest configuration templates',
@@ -78,7 +74,7 @@ export function contestConfigTemplatesModule(fastify: FastifyInstance, opts: Con
         422: schemaRef('ErrorEnvelope'),
       },
     },
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     handler: handlers.updateTemplate,
   });
 }

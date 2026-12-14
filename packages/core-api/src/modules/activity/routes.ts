@@ -11,24 +11,24 @@ import '@poolmaster/shared/dto/errors.dto';
 import '@poolmaster/shared/dto/activity.dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { restrictToRootAdmin } from '../../core/root-admin-guard';
 import { toActivityJobDto } from '../../mappers';
 import type { ActivityService } from './activity-service';
+import { AccessRole } from '../../plugins/route-access';
 
 export interface ActivityModuleOptions {
   activity: ActivityService;
 }
 
-/** Retries one address may ask for a minute, below the root admin routes' own limit. */
+/** Retries one root admin may ask for a minute, below the root admin routes' own limit (#3227). */
 export const ACTIVITY_RETRIES_PER_MINUTE = 20;
 
 export function activityModule(fastify: FastifyInstance, opts: ActivityModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
-  restrictToRootAdmin(fastify);
 
   const envelope = schemaRef('ErrorEnvelope');
 
   fastify.get('/', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Activity'],
       summary: 'List background jobs for the Activity grid',
@@ -52,6 +52,8 @@ export function activityModule(fastify: FastifyInstance, opts: ActivityModuleOpt
   });
 
   fastify.post('/jobs/:jobId/retry', {
+    // A root admin retries a job or two by hand, not hundreds; each queues a job.
+    access: { roles: [AccessRole.ROOT_ADMIN], limit: { perMinute: ACTIVITY_RETRIES_PER_MINUTE } },
     schema: {
       tags: ['Activity'],
       summary: 'Run a failed background job again',
@@ -62,8 +64,6 @@ export function activityModule(fastify: FastifyInstance, opts: ActivityModuleOpt
       params: schemaRef('ActivityJobParams'),
       response: { 200: schemaRef('ActivityJobResponse'), 401: envelope, 403: envelope, 404: envelope, 409: envelope, 429: envelope },
     },
-    // A root admin retries a job or two by hand, not hundreds; each queues a job.
-    config: { rateLimit: { max: ACTIVITY_RETRIES_PER_MINUTE, timeWindow: 60_000 } },
     handler: async (request: FastifyRequest<{ Params: ActivityJobParams }>): Promise<ActivityJobResponse> => {
       const retried = await opts.activity.retry(request.params.jobId);
       request.log.info(

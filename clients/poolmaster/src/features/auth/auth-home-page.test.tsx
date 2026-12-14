@@ -208,9 +208,8 @@ describe('AuthHomePage', () => {
 
     expect(queryClient.getQueryData<AuthSessionUser>(AUTH_ME_QUERY_KEY)?.id).toBe('user-1');
     expect(mockLogger.info).toHaveBeenCalledWith(
-      expect.objectContaining({
+      expect.objectContaining<Record<string, unknown>>({
         action: 'auth.login.succeeded',
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- expect.objectContaining(...) is Vitest's asymmetric-matcher sentinel, typed any by design.
         data: expect.objectContaining({
           destination: '/welcome',
           userId: 'user-1',
@@ -286,9 +285,8 @@ describe('AuthHomePage', () => {
     await screen.findByTestId('manage-destination');
 
     expect(mockLogger.info).toHaveBeenCalledWith(
-      expect.objectContaining({
+      expect.objectContaining<Record<string, unknown>>({
         action: 'auth.login.succeeded',
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- expect.objectContaining(...) is Vitest's asymmetric-matcher sentinel, typed any by design.
         data: expect.objectContaining({
           destination: '/manage',
           isRootAdmin: true,
@@ -394,9 +392,8 @@ describe('AuthHomePage', () => {
     await screen.findByTestId('invite-destination');
 
     expect(mockLogger.info).toHaveBeenCalledWith(
-      expect.objectContaining({
+      expect.objectContaining<Record<string, unknown>>({
         action: 'auth.login.succeeded',
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- expect.objectContaining(...) is Vitest's asymmetric-matcher sentinel, typed any by design.
         data: expect.objectContaining({
           destination: '/invite/LEAGUE123',
           isRootAdmin: true,
@@ -550,32 +547,6 @@ describe('AuthHomePage', () => {
     );
   });
 
-  it('treats a malformed login response as an unexpected error path', async () => {
-    loginUserMock.mockResolvedValue({
-      data: null,
-    });
-
-    renderAuthHomePage();
-
-    fireEvent.change(screen.getByTestId('auth-login-identifier'), {
-      target: { value: 'derek@example.com' },
-    });
-    fireEvent.change(screen.getByTestId('auth-login-password'), {
-      target: { value: 'password123' },
-    });
-    fireEvent.click(screen.getByTestId('auth-login-submit'));
-
-    await screen.findByRole('alert');
-
-    expect(screen.getByText('Login response is missing data.')).toBeVisible();
-    expect(mockLogger.error).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: 'auth.login.failed',
-      }),
-      expect.any(String),
-    );
-  });
-
   it('warns and keeps the invitation warning visible when invite preview lookup fails', async () => {
     fetchInvitationPreviewMock.mockRejectedValue(new Error('Preview unavailable'));
 
@@ -589,9 +560,8 @@ describe('AuthHomePage', () => {
     await screen.findByText(/We couldn't load the invitation preview/i);
 
     expect(mockLogger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({
+      expect.objectContaining<Record<string, unknown>>({
         action: 'auth.leagueInvitePreview.failed',
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- expect.objectContaining(...) is Vitest's asymmetric-matcher sentinel, typed any by design.
         data: expect.objectContaining({
           destination: '/invite/LEAGUE123',
           inviteCode: 'LEAGUE123',
@@ -631,9 +601,8 @@ describe('AuthHomePage', () => {
     expect(await screen.findByTestId('auth-invite-preview-error')).toBeVisible();
     expect(within(screen.getByTestId('auth-invite-preview-error')).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
     expect(mockLogger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({
+      expect.objectContaining<Record<string, unknown>>({
         action: 'auth.teamInvitePreview.failed',
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- expect.objectContaining(...) is Vitest's asymmetric-matcher sentinel, typed any by design.
         data: expect.objectContaining({ inviteCode: 'TEAMCODE1' }),
       }),
       expect.any(String),

@@ -1,4 +1,3 @@
-import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import { randomUUID } from 'node:crypto';
 import {
 
@@ -23,8 +22,7 @@ import {
   getAppPrisma,
   getPrisma,
   setupIntegrationTests,
-  teardownIntegrationTests,
-} from '../helpers';
+  teardownIntegrationTests, leagueMembershipCache } from '../helpers';
 import { contestTemplateId, createContestRow, writeFixtureConfiguration } from '../../support/contest-rows';
 import { freshEventEdition } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
@@ -129,7 +127,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
       const before = expectDefined(await sportEvents.findById(event.id));
       await contests.findById(contest.id);
       await sportLeagues.findById(before.sportLeagueId);
-      await contests.transitionStatus(contest.id, { from: [ContestStatus.DRAFT], to: ContestStatus.OPEN, openedAt: new Date() });
+      await contests.moveStatus([contest.id], { from: [ContestStatus.DRAFT], to: ContestStatus.OPEN, openedAt: new Date() });
       await sportEvents.update(event.id, { name: renamed });
       await sportLeagues.update(before.sportLeagueId, { isActive: false });
       return {
@@ -151,7 +149,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
     const after = await runWithReadMemo(async () => {
       const before = await squadMemberships.findByLeagueAndUser(league.id, user.id);
       await squadMemberships.create({
-        squadId: squad.id, leagueId: league.id, userId: user.id, status: SquadMembershipStatus.ACTIVE, joinedAt: new Date(),
+        squadId: squad.id, leagueId: league.id, userId: user.id, joinedAt: new Date(),
       });
       return { before, team: await squadMemberships.findByLeagueAndUser(league.id, user.id) };
     });
@@ -179,7 +177,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
     const { user, league, squad } = await seed();
     const { squadMemberships } = repos();
     const membership = await squadMemberships.create({
-      squadId: squad.id, leagueId: league.id, userId: user.id, status: SquadMembershipStatus.ACTIVE, joinedAt: new Date(),
+      squadId: squad.id, leagueId: league.id, userId: user.id, joinedAt: new Date(),
     });
 
     const after = await runWithReadMemo(async () => {

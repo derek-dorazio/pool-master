@@ -11,7 +11,8 @@ import type {
   ContestSquaresDrawWrite,
   ContestSquaresRepository,
 } from '@poolmaster/shared/db';
-import { ContestEntryStatus, ContestType, PeriodKind, SQUARES_GRID_SIZE, type ContestEntrySquare, type ContestSquaresDraw, type ContestSquaresWinner, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, contestEntryStatusMoveTo, ContestType, PeriodKind, SQUARES_GRID_SIZE, type ContestEntrySquare, type ContestSquaresDraw, type ContestSquaresWinner, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
+import { moveEntrySlotStatus } from './contest-entry-slot-status';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import { lockContestRow } from './contest-row-lock';
 import { lockedWhere } from './prisma-lock';
@@ -93,10 +94,7 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
         // Read under the lock, so no box is claimed or cleared between this and the draw.
         const boxes = await squaresOf(tx, draw.contestId);
         // Squares keeps one row per entry (#2016): the draw submits it.
-        await tx.contestEntrySlot.updateMany({
-          where: { contestEntryId: { in: [...new Set(boxes.map((box) => box.contestEntryId))] } },
-          data: { status: ContestEntryStatus.SUBMITTED, submittedAt: draw.drawnAt },
-        });
+        await moveEntrySlotStatus(tx, { contestEntryIds: [...new Set(boxes.map((box) => box.contestEntryId))] }, contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED), draw.drawnAt);
         return boxes;
       })));
     } catch (error) {

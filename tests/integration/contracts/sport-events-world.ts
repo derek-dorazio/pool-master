@@ -5,7 +5,7 @@
  * answers only the case's rows. A suite file runs `afterSportEventsWorlds` after its cases.
  */
 import { randomUUID } from 'node:crypto';
-import { newEventIds } from '../../support/sport-event-rows';
+import { createSportEventRow } from '../../support/sport-event-rows';
 import type {
   FieldGameRepository,
   ParticipantProviderMappingRepository,
@@ -116,7 +116,8 @@ export interface SportEventsWorld {
   /** A Season slot no event plays yet, in the league's current Season; a test slot when `testSlot`. */
   slot(league: SeededLeague, startsAt: Date, options?: { testSlot?: boolean }): Promise<string>;
   roundsOn(sportEventId: string, rounds: number): Promise<void>;
-  participant(sportLeagueId: string, name: string): Promise<string>;
+  /** A participant of the league: active, unranked and on its roster unless `options` say otherwise. */
+  participant(sportLeagueId: string, name: string, options?: { ranking?: number; isTestData?: boolean }): Promise<string>;
   enter(sportEventId: string, participantId: string, seed?: FieldSeed): Promise<string>;
   mapEvent(sportEventId: string, externalId: string): Promise<void>;
   /** A pick of the field row by an entry of a contest on its event. */
@@ -190,9 +191,9 @@ export async function postgresSportEvents(): Promise<SportEventsWorld> {
     },
     slot: (league, startsAt, { testSlot = false } = {}) => testSlotIdIn(prisma, league.id, league.seasonId, startsAt, null, testSlot),
     roundsOn: async (sportEventId, rounds) => { await createEventRounds(prisma, sportEventId, rounds); },
-    participant: async (sportLeagueId, name) => {
+    participant: async (sportLeagueId, name, options = {}) => {
       const { participantType } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId }, select: { participantType: true } });
-      return (await prisma.participant.create({ data: { sportLeagueId, name, participantType, status: 'ACTIVE' }, select: { id: true } })).id;
+      return (await prisma.participant.create({ data: { sportLeagueId, name, participantType, status: 'ACTIVE', ...options }, select: { id: true } })).id;
     },
     enter: async (sportEventId, participantId, seed = {}) => {
       await field.createMany(sportEventId, [{ participantId, ...seed }]);
@@ -256,10 +257,10 @@ export function inMemorySportEvents(store: InMemorySportEvents): SportEventsWorl
         ...(slotStatus !== undefined && { status: slotStatus }),
       });
       const laterIds = laterSlotsAt.map((later) => store.addTestSlot({ id: league.id, currentSeasonId: seasonId }, later, { isTestData: false, label: null }));
-      const [event] = await events.createMany([{
+      const event = await createSportEventRow(events, {
         name: name ?? `Open ${randomUUID().slice(0, 6)}`, startDate: startsAt, status, sportLeagueId: league.id, sportLeagueSeasonId: seasonId,
         autoLifecycleEnabled: true, seasonSlotIds: [slotId, ...laterIds],
-      }], newEventIds(1));
+      });
       return event.id;
     },
     slot: async (league, startsAt, { testSlot = false } = {}) => store.addTestSlot({ id: league.id, currentSeasonId: league.seasonId }, startsAt, testSlot ? {} : { isTestData: false, label: null }),
@@ -267,9 +268,9 @@ export function inMemorySportEvents(store: InMemorySportEvents): SportEventsWorl
       const event = store.events.find((row) => row.id === sportEventId) as { startDate: Date };
       await store.addRounds(sportEventId, Array.from({ length: rounds }, (_, index) => ({ roundNumber: index + 1, scheduledDate: new Date(event.startDate.getTime() + index * DAY) })));
     },
-    participant: async (sportLeagueId, name) => {
+    participant: async (sportLeagueId, name, options = {}) => {
       const league = store.sportLeagues.find((row) => row.id === sportLeagueId);
-      return store.addParticipant(league?.sportId ?? 'sport-unknown', name, { sportLeagueId, participantType: league?.participantType ?? ParticipantType.INDIVIDUAL }).id;
+      return store.addParticipant(league?.sportId ?? 'sport-unknown', name, { sportLeagueId, participantType: league?.participantType ?? ParticipantType.INDIVIDUAL, ...options }).id;
     },
     enter: async (sportEventId, participantId, seed = {}) => {
       await field.createMany(sportEventId, [{ participantId, ...seed }]);

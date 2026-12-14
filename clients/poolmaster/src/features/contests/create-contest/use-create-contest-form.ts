@@ -12,7 +12,6 @@ import {
   sportVocabulary,
 } from '@poolmaster/shared/domain';
 import { listContestConfigTemplates, type ContestConfigTemplateDto, type LeagueDto, type SportEventDto } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { useAuth } from '@/features/auth/auth-context';
 import { useSportContestTypesQuery, useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
@@ -74,6 +73,9 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   // default is applied when their presets arrive and again on switching back to them; while they
   // stay, Custom stays Custom.
   const defaultPresetAppliedFor = useRef<string | null>(null);
+  // The sport, sport league and slot definitions the commissioner chose a format for: a league's
+  // starting format arriving after that choice never replaces it (#3228).
+  const formatChosenFor = useRef<string | null>(null);
 
   const setFormValues = useCallback((next: Partial<CreateContestFormValues>) => {
     for (const [field, value] of Object.entries(next) as Array<[keyof CreateContestFormValues, CreateContestFormValues[keyof CreateContestFormValues]]>) {
@@ -214,18 +216,13 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   const presetsKey = JSON.stringify([sport, sportLeagueId ?? null, slotDefinitionIds ?? null]);
 
   const templatesQuery = useQuery({
-    // An empty list, never undefined, while no event is chosen: undefined filters would share the
-    // League page's key (`useSportLeagueContestTemplatesQuery`) and offer inactive templates as presets.
-    // Create contest's choices are always active ones (#2984).
-    queryKey: QueryKeys.contestConfigTemplates.list({ sportLeagueId, slotDefinitionIds: slotDefinitionIds ?? [] }),
+    // Create contest's choices are always active ones (#2984): a key apart from the League page's grid.
+    queryKey: QueryKeys.contestConfigTemplates.forSlots(sportLeagueId, slotDefinitionIds ?? []),
     queryFn: async (): Promise<ContestConfigTemplateDto[]> => {
       if (!slotDefinitionIds?.length) return [];
       const response = await listContestConfigTemplates({
         query: { sportLeagueId, slotDefinitionIds },
       });
-      if (!response.data?.templates) {
-        throwApiError(response.error, 'Contest template response is missing data.');
-      }
       return response.data.templates;
     },
     enabled: Boolean(league?.id) && selectedEvent !== null,
@@ -264,8 +261,14 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   const rulesError = parsedRules.error;
   // The chosen setup's scoring settings (#2018): its definition is the contest's, and a pick'em's
   // pick basis is its template's (#2378).
-  const scoringSettingsUi = scoringSettingsUiFor(selectedTemplate?.scoring ?? null);
-  const parsedScoring = scoringSettingsUi.parse(values);
+  // A setup is the contest's only while it is of the contest type the form holds: changing the
+  // type (a requested template starting the page) keeps the old setup's id for a render, and its
+  // scoring is another type's.
+  const setup = selectedTemplate?.contestType === contestType ? selectedTemplate : null;
+  const scoringSettingsUi = scoringSettingsUiFor(setup?.scoring ?? null);
+  // Before a setup is chosen there is no scoring to parse: the form shows no settings and no preview.
+  const parsedScoring = setup === null ? null : scoringSettingsUi.parse(values, setup.scoring);
+  const scoringError = parsedScoring?.error ?? null;
 
   // The range of each scoring setting, as the API checks it (#2018).
   const scoringBounds = selectedTemplate?.scoringBounds ?? null;
@@ -306,6 +309,12 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
       ...(preset ? presetValues(preset) : {}),
     });
   }, [presetValues, presetsFor, setFormValues]);
+
+  // The commissioner's own choice of format, which stands over the league's starting format.
+  const chooseFormat = useCallback((format: CreatableContestType) => {
+    formatChosenFor.current = presetsKey;
+    selectFormat(format);
+  }, [presetsKey, selectFormat]);
 
   // A new sport starts over: its own events, then the format and preset its event starts on.
   const selectSport = useCallback((next: Sport) => {
@@ -384,7 +393,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
       templatesQuery.data,
       (format) => !(format === ContestType.BUDGET_PICK && isBudgetUnavailable) && offeredContestTypes.includes(format),
     );
-    if (startingFormat && startingFormat !== form.getValues('contestType')) {
+    if (startingFormat && startingFormat !== form.getValues('contestType') && formatChosenFor.current !== presetsKey) {
       defaultPresetAppliedFor.current = presetsKey;
       selectFormat(startingFormat);
       return;
@@ -465,8 +474,8 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   }, [form, isNameEdited, suggestedName]);
 
   // The sentence members read about the contest: its rules, how picks score, and its entries.
-  const memberRules = parsedRules.configuration
-    ? membersWillSeeRules(parsedRules.configuration, parsedScoring.scoring, { participant, salaryCap, setupScoring: selectedTemplate?.scoring ?? null, tierCount })
+  const memberRules = parsedRules.configuration && parsedScoring?.draft
+    ? membersWillSeeRules(parsedRules.configuration, parsedScoring, { participant, salaryCap, tierCount })
     : null;
 
   return {
@@ -484,7 +493,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     offeringsQuery,
     offeredSports,
     sport,
-    parsedScoring,
+    scoringError,
     presets,
     scoringBounds,
     rulesBounds,
@@ -494,7 +503,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     salaryCap,
     scoringSettingsUi,
     scoresPicks,
-    selectFormat,
+    selectFormat: chooseFormat,
     selectPreset,
     selectSport,
     selectStartingSlot,

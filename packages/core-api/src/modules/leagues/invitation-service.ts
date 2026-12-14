@@ -18,13 +18,14 @@ import type {
   League,
   LeagueInvitation,
   LeagueMembership,
-  InvitationState
+  TeamIconKey,
 } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   EmailSubjectKind,
   assertNever,
   formatPersonName,
+  InvitationState,
   InvitationStatus,
   invitationStateOf,
   InviteType,
@@ -34,6 +35,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { answeringAsRepeat } from '../../core/pending-invitation-race';
 import { ensureDefaultSquadForLeagueMember } from '../squads/default-squad';
+import { chosenSquadName, editSquadDetails } from '../squads/squad-name';
 import { LeagueNotFoundError } from './service';
 import {
   emailRecipientOf,
@@ -73,6 +75,13 @@ export interface GenerateInviteLinkInput {
 }
 
 /** An invitation and where its latest invite email stands; null for a join link. */
+/** A league's outstanding invitations, newest first, the join link to share, and when both were read. */
+export interface OutstandingInvitations {
+  invitations: InvitationWithEmailState[];
+  joinLinkId: string | null;
+  asOf: Date;
+}
+
 export interface InvitationWithEmailState {
   invitation: LeagueInvitation;
   emailState: EmailMessageState | null;
@@ -82,6 +91,12 @@ export interface SendInvitationsResult {
   sent: InvitationWithEmailState[];
   skippedMembers: string[];
   skippedDuplicates: string[];
+}
+
+/** The team a joiner chose on the join page (#3131); each part left out keeps the team's own. */
+export interface JoiningTeamChoice {
+  name?: string;
+  iconKey?: TeamIconKey;
 }
 
 export interface InvitationPreview {
@@ -200,13 +215,12 @@ export class InvitationService {
     }
     const now = this.deps.now();
     const addresses = [...toInvite];
-    const invitations = addresses.map((email): Omit<LeagueInvitation, 'createdAt' | 'updatedAt'> => ({
+    const invitations = addresses.map((email): Omit<LeagueInvitation, 'createdAt' | 'updatedAt' | 'status'> => ({
       id: randomUUID(),
       leagueId: input.leagueId,
       email,
       ...freshInviteTerms(now),
       inviteType: InviteType.EMAIL,
-      status: InvitationStatus.PENDING,
       maxUses: 1,
       currentUses: 0,
       invitedBy: input.invitedBy,
@@ -241,7 +255,7 @@ export class InvitationService {
    * status, in order.
    */
   private async createInvitationsWithEmails(
-    invitations: readonly Omit<LeagueInvitation, 'createdAt' | 'updatedAt'>[],
+    invitations: readonly Omit<LeagueInvitation, 'createdAt' | 'updatedAt' | 'status'>[],
     invites: readonly LeagueInvitationEmail[],
   ): Promise<{ created: LeagueInvitation[]; emailStates: (EmailMessageState | null)[] }> {
     const writes = this.deps.invitationEmails;
@@ -336,7 +350,6 @@ export class InvitationService {
       leagueId: input.leagueId,
       inviteCode: newInviteCode(),
       inviteType: InviteType.LINK,
-      status: InvitationStatus.PENDING,
       maxUses: input.maxUses ?? 0, // 0 = unlimited
       currentUses: 0,
       invitedBy: input.invitedBy,
@@ -356,9 +369,11 @@ export class InvitationService {
   /**
    * The league's outstanding invitations, newest first (#221): every PENDING one, past its expiry
    * or not. An invite is outstanding until it is accepted or cancelled; an expired email invite is
-   * listed so the commissioner can resend it, and the DTO answers its state (#2411).
+   * listed so the commissioner can resend it, and the DTO answers its state (#2411) as of `asOf`.
+   * It names the join link to share (#3140): the newest join link still usable at `asOf`. Older ones
+   * keep working until they are cancelled, and are listed with the rest.
    */
-  async listOutstandingInvitations(leagueId: string): Promise<InvitationWithEmailState[]> {
+  async listOutstandingInvitations(leagueId: string): Promise<OutstandingInvitations> {
     this.logger?.debug({
       action: 'leagueInvitation.listOutstanding.enter',
       data: { leagueId },
@@ -372,10 +387,17 @@ export class InvitationService {
       action: 'leagueInvitation.listOutstanding.success',
       data: { leagueId, invitationCount: invitations.length },
     }, 'Listed outstanding league invitations');
-    return invitations.map((invitation) => ({
-      invitation,
-      emailState: emailStates.get(invitation.id) ?? null,
-    }));
+    const asOf = this.deps.now();
+    const joinLink = invitations.find((invitation) => invitation.inviteType === InviteType.LINK
+      && invitationStateOf(invitation, asOf) === InvitationState.PENDING);
+    return {
+      invitations: invitations.map((invitation) => ({
+        invitation,
+        emailState: emailStates.get(invitation.id) ?? null,
+      })),
+      joinLinkId: joinLink?.id ?? null,
+      asOf,
+    };
   }
 
   /**
@@ -485,12 +507,26 @@ export class InvitationService {
     }, 'Revoked league invite link');
   }
 
-  /** Accepts an invitation by code, creating or reactivating a MEMBER membership. */
-  async acceptInvitation(inviteCode: string, userId: string): Promise<LeagueMembership> {
+  /**
+   * Accepts an invitation by code, creating or reactivating a MEMBER membership. The joiner's
+   * chosen team name and icon, when sent, are written in the same transaction as the join (#3131):
+   * a name another team holds refuses the whole join, so it never half-succeeds.
+   */
+  async acceptInvitation(
+    inviteCode: string,
+    userId: string,
+    team: JoiningTeamChoice = {},
+  ): Promise<LeagueMembership> {
     const now = this.deps.now();
+    const chosenName = chosenSquadName(team.name);
     this.logger?.debug({
       action: 'leagueInvitation.accept.enter',
-      data: { userId, inviteCodeLength: inviteCode.length },
+      data: {
+        userId,
+        inviteCodeLength: inviteCode.length,
+        hasTeamName: chosenName !== undefined,
+        hasTeamIconKey: team.iconKey !== undefined,
+      },
     }, 'Accepting league invitation');
     const invitation = await this.deps.invitations.findByCode(inviteCode);
     if (!invitation) {
@@ -573,18 +609,28 @@ export class InvitationService {
             leagueId: invitation.leagueId,
             userId,
             role: LeagueRole.MEMBER,
-            status: LeagueMembershipStatus.ACTIVE,
             joinedAt: now,
           });
-      await ensureDefaultSquadForLeagueMember({
+      const squad = await ensureDefaultSquadForLeagueMember({
         now: now,
         leagueId: invitation.leagueId,
         userId,
         squadRepo: repos.squads,
         squadMembershipRepo: repos.squadMemberships,
         owner: joiner,
+        chosen: { name: chosenName, iconKey: team.iconKey },
         logger: this.logger,
       });
+      // A team made just now already carries the choice; one reused or reactivated is edited here.
+      const renames = chosenName !== undefined && chosenName !== squad.name;
+      const changesIcon = team.iconKey !== undefined && team.iconKey !== squad.iconKey;
+      if (renames || changesIcon) {
+        // Refused inside the transaction, so a taken name rolls back the join itself (#3131).
+        await editSquadDetails(repos.squads, squad.id, {
+          ...(renames ? { name: chosenName } : {}),
+          ...(changesIcon ? { iconKey: team.iconKey } : {}),
+        });
+      }
       return { membership, used };
     });
     await this.deliverLeagueJoinSuccessEmail({

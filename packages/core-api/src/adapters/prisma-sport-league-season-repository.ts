@@ -36,6 +36,10 @@ import { gameKickoffOf, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type 
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
+import { createSeasonSlot, createSeasonSlots, updateSeasonSlot, updateSeasonSlotsWhere } from './season-slot-status';
+import { createSeasonCompetitions, createSeasonPhases, updateSeasonCompetitionsWhere } from './season-competition-status';
+import { updateGamesWhere } from './match-status';
+import type { WithoutStatus } from './without-status';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import { CONFIRMED_GAMES_MATCH_TYPES, placedByWindowUnder, placesByConfirmedGames, placesByWindow, WINDOW_PLACED_MATCH_TYPES, windowsPlacedUnder } from './slot-placement';
 import { mayFailOnConstraint } from '../core/unit-of-work';
@@ -130,7 +134,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
 
   async recordFirstGame(sportLeagueSeasonCompetitionId: string, firstGameAt: Date): Promise<boolean> {
     // Written once (Write: ONCE): a first game already read stands.
-    const { count } = await this.prisma.sportLeagueSeasonCompetition.updateMany({ where: { id: sportLeagueSeasonCompetitionId, firstGameAt: null }, data: { firstGameAt } });
+    const { count } = await updateSeasonCompetitionsWhere(this.prisma, { id: sportLeagueSeasonCompetitionId, firstGameAt: null }, { firstGameAt });
     return count > 0;
   }
 
@@ -165,7 +169,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
 
   async setCurrentSeasons(changes: ReadonlyArray<{ sportLeagueId: string; currentSeasonId: string | null }>): Promise<void> {
     if (changes.length === 0) return;
-    // poolmaster-allow-query-in-loop: one update per league whose current Season moved, each to its own value; a handful a day, at a Season's turn
+    // poolmaster-allow-query-in-loop: one update per league whose current Season moved, each to its own value; a handful a day, at a Season's turn (waits on #2836)
     await this.prisma.$transaction(changes.map((change) => this.prisma.sportLeague.update({
       where: { id: change.sportLeagueId },
       data: { currentSeasonId: change.currentSeasonId },
@@ -226,19 +230,21 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
             select: SLOT_DEFINITION_COPY_SELECT,
           }),
         ]);
-        await tx.sportLeagueSeasonPhase.createMany({ data: phases.map((phase) => ({ sportLeagueId, sportLeagueSeasonId, sportLeaguePhaseId: phase.id })) });
-        const seasonCompetitions = await tx.sportLeagueSeasonCompetition.createManyAndReturn({
-          data: competitions.map((competition) => ({ sportLeagueId, sportLeagueSeasonId, sportLeaguePhaseId: competition.sportLeaguePhaseId, sportLeagueCompetitionId: competition.id })),
-          select: { id: true, sportLeagueCompetitionId: true },
-        });
+        await createSeasonPhases(tx, phases.map((phase) => ({ sportLeagueId, sportLeagueSeasonId, sportLeaguePhaseId: phase.id })));
+        const seasonCompetitions = await createSeasonCompetitions(
+          tx,
+          competitions.map((competition) => ({ sportLeagueId, sportLeagueSeasonId, sportLeaguePhaseId: competition.sportLeaguePhaseId, sportLeagueCompetitionId: competition.id })),
+          { id: true, sportLeagueCompetitionId: true },
+        );
         const seasonCompetitionIdByCompetition = new Map(seasonCompetitions.map((competition) => [competition.sportLeagueCompetitionId, competition.id]));
-        const slots = await tx.sportLeagueSeasonCompetitionSlot.createManyAndReturn({
-          data: definitions.flatMap((definition) => {
+        const slots = await createSeasonSlots(
+          tx,
+          definitions.flatMap((definition) => {
             const sportLeagueSeasonCompetitionId = seasonCompetitionIdByCompetition.get(definition.sportLeagueCompetitionId);
             return sportLeagueSeasonCompetitionId === undefined ? [] : [seasonSlotFromDefinition(definition, { sportLeagueId, sportLeagueSeasonId, sportLeagueSeasonCompetitionId })];
           }),
-          select: { id: true, sportLeagueCompetitionSlotId: true, sportLeagueSeasonCompetitionId: true, isTestData: true },
-        });
+          { id: true, sportLeagueCompetitionSlotId: true, sportLeagueSeasonCompetitionId: true, isTestData: true },
+        );
         await copyBracketSeats(tx, sportLeagueId, sportLeagueSeasonId, slots);
         if (input.currentSeasonId !== undefined) {
           await tx.sportLeague.update({ where: { id: sportLeagueId }, data: { currentSeasonId: input.currentSeasonId }, select: { id: true } });
@@ -374,16 +380,13 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     let row: SeasonSlotRow;
     try {
       row = await mayFailOnConstraint(() => this.prisma.$transaction(async (tx) => {
-        const created = await tx.sportLeagueSeasonCompetitionSlot.create({
-          data: {
-            ...seasonSlotFromDefinition(definition, { sportLeagueId: input.sportLeagueId, sportLeagueSeasonId: input.sportLeagueSeasonId, sportLeagueSeasonCompetitionId: competition.id }),
-            startsAt: input.startsAt,
-            endsAt: input.endsAt,
-            isTestData: true,
-            label: input.label,
-          },
-          select: SEASON_SLOT_SELECT,
-        });
+        const created = await createSeasonSlot(tx, {
+          ...seasonSlotFromDefinition(definition, { sportLeagueId: input.sportLeagueId, sportLeagueSeasonId: input.sportLeagueSeasonId, sportLeagueSeasonCompetitionId: competition.id }),
+          startsAt: input.startsAt,
+          endsAt: input.endsAt,
+          isTestData: true,
+          label: input.label,
+        }, SEASON_SLOT_SELECT);
         await copyBracketSeats(tx, input.sportLeagueId, input.sportLeagueSeasonId, [{ id: created.id, sportLeagueCompetitionSlotId: input.slotDefinitionId, sportLeagueSeasonCompetitionId: competition.id, isTestData: true }]);
         return created;
       }));
@@ -537,10 +540,11 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         const seasonCompetitionId = definition === undefined ? undefined : seasonCompetitionIdByCompetition.get(definition.sportLeagueCompetitionId);
         return definition === undefined || seasonCompetitionId === undefined ? [] : [{ create, definition, seasonCompetitionId }];
       });
-      const created = creatable.length === 0 ? [] : await tx.sportLeagueSeasonCompetitionSlot.createManyAndReturn({
-        data: creatable.map(({ definition, seasonCompetitionId }) => seasonSlotFromDefinition(definition, { sportLeagueId, sportLeagueSeasonId, sportLeagueSeasonCompetitionId: seasonCompetitionId })),
-        select: { id: true, sportLeagueCompetitionSlotId: true, sportLeagueSeasonCompetitionId: true, isTestData: true },
-      });
+      const created = creatable.length === 0 ? [] : await createSeasonSlots(
+        tx,
+        creatable.map(({ definition, seasonCompetitionId }) => seasonSlotFromDefinition(definition, { sportLeagueId, sportLeagueSeasonId, sportLeagueSeasonCompetitionId: seasonCompetitionId })),
+        { id: true, sportLeagueCompetitionSlotId: true, sportLeagueSeasonCompetitionId: true, isTestData: true },
+      );
       await copyBracketSeats(tx, sportLeagueId, sportLeagueSeasonId, created);
       const codeByDefinition = new Map(input.creates.map((create) => [create.slotDefinitionId, create.code]));
       const links = [
@@ -663,11 +667,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
    */
   async setSlotWindow(seasonSlotId: string, window: SlotWindow, jobs: readonly BackgroundJobRequest[]): Promise<void> {
     await this.prisma.$transaction([
-      this.prisma.sportLeagueSeasonCompetitionSlot.update({
-        where: { id: seasonSlotId },
-        data: { windowStartsAt: window.startsAt, windowEndsAt: window.endsAt, windowStatus: window.status },
-        select: { id: true },
-      }),
+      updateSeasonSlot(this.prisma, seasonSlotId, { windowStartsAt: window.startsAt, windowEndsAt: window.endsAt, windowStatus: window.status }),
       ...(jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, jobs)]),
     ]);
   }
@@ -740,16 +740,10 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     // Rows moving to the same lock are written together: the Games kicking off at one time, and a
     // test slot's first games started by hand (#3078), cost one update, not one each.
     await this.prisma.$transaction([
-      // poolmaster-allow-query-in-loop: one update per distinct lock the event's slots move to
-      ...sameLockGroups(input.slots, (slot) => slot.seasonSlotId).map(({ ids, lock }) => this.prisma.sportLeagueSeasonCompetitionSlot.updateMany({
-        where: { id: { in: ids }, ...notPassed },
-        data: lock,
-      })),
-      // poolmaster-allow-query-in-loop: one update per distinct lock the event's Games move to
-      ...sameLockGroups(input.games, (game) => game.gameId).map(({ ids, lock }) => this.prisma.sportEventRoundMatchGame.updateMany({
-        where: { id: { in: ids }, ...notPassed },
-        data: lock,
-      })),
+      // One update per distinct lock the event's slots move to
+      ...sameLockGroups(input.slots, (slot) => slot.seasonSlotId).map(({ ids, lock }) => updateSeasonSlotsWhere(this.prisma, { id: { in: ids }, ...notPassed }, lock)),
+      // One update per distinct lock the event's Games move to
+      ...sameLockGroups(input.games, (game) => game.gameId).map(({ ids, lock }) => updateGamesWhere(this.prisma, { id: { in: ids }, ...notPassed }, lock)),
       ...(input.jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, input.jobs)]),
     ]);
   }
@@ -768,16 +762,9 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         })),
         skipDuplicates: true,
       })]),
-      // poolmaster-allow-query-in-loop: one update per slot whose games moved, each to its own dates; after a Season's first sync, only the slots whose games the provider rescheduled
-      ...input.slotDates.map((change) => this.prisma.sportLeagueSeasonCompetitionSlot.update({
-        where: { id: change.seasonSlotId },
-        data: { startsAt: change.startsAt, endsAt: change.endsAt },
-        select: { id: true },
-      })),
-      ...(input.confirmedWindows.length === 0 ? [] : [this.prisma.sportLeagueSeasonCompetitionSlot.updateMany({
-        where: { id: { in: [...input.confirmedWindows] }, windowStatus: PrismaSlotWindowStatus.TENTATIVE },
-        data: { windowStatus: PrismaSlotWindowStatus.CONFIRMED },
-      })]),
+      // One update per slot whose games moved, each to its own dates; after a Season's first sync, only the slots whose games the provider rescheduled (waits on #2836)
+      ...input.slotDates.map((change) => updateSeasonSlot(this.prisma, change.seasonSlotId, { startsAt: change.startsAt, endsAt: change.endsAt })),
+      ...(input.confirmedWindows.length === 0 ? [] : [updateSeasonSlotsWhere(this.prisma, { id: { in: [...input.confirmedWindows] }, windowStatus: PrismaSlotWindowStatus.TENTATIVE }, { windowStatus: PrismaSlotWindowStatus.CONFIRMED })]),
       ...(jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, jobs)]),
     ]));
   }
@@ -800,7 +787,7 @@ type SlotDefinitionCopy = Prisma.SportLeagueCompetitionSlotGetPayload<{ select: 
 function seasonSlotFromDefinition(
   definition: SlotDefinitionCopy,
   at: { sportLeagueId: string; sportLeagueSeasonId: string; sportLeagueSeasonCompetitionId: string },
-): Prisma.SportLeagueSeasonCompetitionSlotUncheckedCreateInput & Prisma.SportLeagueSeasonCompetitionSlotCreateManyInput {
+): WithoutStatus<Prisma.SportLeagueSeasonCompetitionSlotUncheckedCreateInput & Prisma.SportLeagueSeasonCompetitionSlotCreateManyInput> {
   return {
     sportLeagueId: at.sportLeagueId,
     sportLeagueSeasonId: at.sportLeagueSeasonId,

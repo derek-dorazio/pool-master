@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bindApiMocks } from '@/test/msw-api';
+import { type ApiMockAnswer, bindApiMocks } from '@/test/msw-api';
 import { Sport } from '@poolmaster/shared/domain';
 import { sportPlay } from '@/test/sport-play';
 import { ContestEntryPage } from './contest-entry-page';
@@ -54,7 +54,7 @@ const {
 
   return {
     getContestMock: vi.fn(),
-    getSelectionStateMock: vi.fn(),
+    getSelectionStateMock: vi.fn<ApiMockAnswer>(),
     getEventMock: vi.fn(),
     getLeagueMock: vi.fn(),
     getContestEntryMock: vi.fn(),
@@ -186,7 +186,7 @@ function contestFixture(overrides: Record<string, unknown> = {}) {
 /** A listed entry's status in each contest event: a draft in the one event unless told otherwise. */
 /** The entry's row on the event's entry slot (#2016). */
 function entryEvents(status: 'DRAFT' | 'SUBMITTED' = 'DRAFT', sportEventId = 'event-1') {
-  return [{ contestSeasonSlotId: entrySlotIdOf(sportEventId), status, submittedAt: status === 'SUBMITTED' ? '2026-04-16T00:00:00.000Z' : null }];
+  return [{ contestSeasonSlotId: entrySlotIdOf(sportEventId), status }];
 }
 
 function primeCommonMocks(overrides?: {
@@ -225,13 +225,11 @@ function primeCommonMocks(overrides?: {
   getContestEntryMock.mockResolvedValue({
     data: {
       contestId: 'contest-1',
-      picksRevealed: false,
       entry: {
         id: 'entry-1',
         contestId: 'contest-1',
         squadId: 'squad-1',
         squadName: 'Birdie Hunters',
-        entryNumber: 1,
         name: 'Birdie Hunters Entry 1',
         slots: entryEvents('DRAFT'),
         tiebreakerValue: 271,
@@ -254,6 +252,7 @@ function buildSelectionState(selectionGroups: SelectionGroup[]) {
     contestName: 'Bohler Masters Tiered',
     sportEventId: 'event-1',
     acceptsPicks: true,
+    askedEntryHidden: false,
     contestType: 'TIERED',
     rosterSize: totalPicks,
     status: 'LIVE',
@@ -267,9 +266,6 @@ function buildSelectionState(selectionGroups: SelectionGroup[]) {
     tiebreaker: { kind: 'WINNING_SCORE_TO_PAR', min: -30, max: 10 },
     selectionGroups,
     pickHistories: [],
-    availableParticipantIds: selectionGroups.flatMap((group) =>
-      group.participants.map((participant) => participant.sportEventParticipantId),
-    ),
     isComplete: selectedPicks >= totalPicks,
   };
 }
@@ -425,7 +421,6 @@ describe('ContestEntryPage', () => {
           },
         ],
         pickHistories: [],
-        availableParticipantIds: ['sep-1', 'sep-2'],
         isComplete: Array.from(selectedParticipantIdsByTier.values()).every((ids) => ids.length > 0),
       },
     }));
@@ -437,7 +432,6 @@ describe('ContestEntryPage', () => {
           contestId: 'contest-1',
           squadId: 'squad-1',
           squadName: 'Birdie Hunters',
-          entryNumber: 1,
           name: 'Sunday Charge',
           slots: entryEvents('DRAFT'),
           tiebreakerValue: -12,
@@ -455,8 +449,7 @@ describe('ContestEntryPage', () => {
       }
       return Promise.resolve(pickAnswer(Array.from(selectedParticipantIdsByTier.values()).flat()));
     });
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-return -- as above: forwards the untyped selection-state mock's resolution.
-    submitContestEntryMock.mockImplementation(() => getSelectionStateMock());
+    submitContestEntryMock.mockImplementation(() => getSelectionStateMock({}));
 
     renderContestEntryPage();
 
@@ -543,8 +536,7 @@ describe('ContestEntryPage', () => {
         tiebreaker: null,
       },
     });
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-return -- forwards the untyped selection-state mock's resolution.
-    submitContestEntryMock.mockImplementation(() => getSelectionStateMock());
+    submitContestEntryMock.mockImplementation(() => getSelectionStateMock({}));
 
     renderContestEntryPage();
 
@@ -583,8 +575,7 @@ describe('ContestEntryPage', () => {
       },
     });
     getContestMock.mockResolvedValue({ data: { contest: contestFixture({ sport: 'HORSE_RACING', name: 'Derby Pick 3' }) } });
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-return -- forwards the untyped selection-state mock's resolution.
-    submitContestEntryMock.mockImplementation(() => getSelectionStateMock());
+    submitContestEntryMock.mockImplementation(() => getSelectionStateMock({}));
 
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -705,7 +696,6 @@ describe('ContestEntryPage', () => {
           },
         ],
         pickHistories: [],
-        availableParticipantIds: [],
         isComplete: true,
       },
     });
@@ -735,13 +725,13 @@ describe('ContestEntryPage', () => {
     expect(screen.queryByText('Scoring live')).not.toBeInTheDocument();
   });
 
-  // The server refuses picks once the event's scheduled start passes, even while the contest
-  // still reads OPEN because the In Progress update is late.
-  it('shows a read-only saved lineup once the event\'s scheduled start has passed, though the contest still reads OPEN', async () => {
+  // The API stops taking picks once the covered slot's lock passes, even while the contest
+  // still reads OPEN because the In Progress update is late; the room follows `acceptsPicks`.
+  it('shows a read-only saved lineup once the API stops taking picks, though the contest still reads OPEN', async () => {
     const startedAt = new Date(Date.now() - 60 * 60_000).toISOString();
     primeCommonMocks({ eventStartDate: startedAt });
     getSelectionStateMock.mockResolvedValue({
-      data: buildSelectionState([
+      data: { ...buildSelectionState([
         {
           groupId: 'tier-1',
           groupName: 'Tier 1',
@@ -750,7 +740,7 @@ describe('ContestEntryPage', () => {
           selectedParticipantIds: ['sep-1'],
           participants: [buildGolfParticipant('sep-1', 'Scottie Scheffler', 1, true)],
         },
-      ]),
+      ]), acceptsPicks: false },
     });
 
     renderContestEntryPage();
@@ -1189,6 +1179,8 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
           { id: 'entry-mine', userId: 'user-1', name: 'My Own Entry', status: 'DRAFT' },
         ],
         selectedEntryId: 'entry-mine',
+        // The API's answer (#3133): the entry asked for is another team's, hidden until the event starts.
+        askedEntryHidden: true,
         selectedEntryName: 'My Own Entry',
         myEntryId: 'entry-mine',
       },
@@ -1196,13 +1188,11 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     getContestEntryMock.mockResolvedValue({
       data: {
         contestId: 'contest-1',
-        picksRevealed: false,
         entry: {
           id: 'entry-1',
           contestId: 'contest-1',
           squadId: 'squad-other',
           squadName: 'Other Team',
-          entryNumber: 1,
           name: 'Other Team Entry 1',
           slots: entryEvents('DRAFT'),
           tiebreakerValue: null,
@@ -1241,9 +1231,9 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     expect(screen.queryByTestId('contest-entry-finish')).not.toBeInTheDocument();
   });
 
-  it('closes editing once the event has started, even while the contest still says open', async () => {
+  it('closes editing when the API says the event no longer takes picks, even while the contest still says open', async () => {
     primeCommonMocks({ eventStartDate: '2020-04-10T12:00:00.000Z' });
-    getSelectionStateMock.mockResolvedValue({ data: buildSelectionState([twoPickTier(['sep-1'])]) });
+    getSelectionStateMock.mockResolvedValue({ data: { ...buildSelectionState([twoPickTier(['sep-1'])]), acceptsPicks: false } });
 
     renderContestEntryPage();
 
@@ -1263,6 +1253,18 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     renderContestEntryPage();
 
     expect(await screen.findByTestId('contest-entry-builder-heading')).toHaveTextContent('Build your lineup');
+  });
+
+  // #3129: a contest covering a later slot of an event locks at that slot's start, not the
+  // event's first. The API's `acceptsPicks` already answers it, so the room trusts it alone.
+  it('keeps editing open while the API takes picks, though the event\'s first slot has already started', async () => {
+    primeCommonMocks({ eventStartDate: new Date(Date.now() - 60 * 60_000).toISOString() });
+    getSelectionStateMock.mockResolvedValue({ data: buildSelectionState([twoPickTier(['sep-1'])]) });
+
+    renderContestEntryPage();
+
+    expect(await screen.findByTestId('contest-entry-builder-heading')).toHaveTextContent('Build your lineup');
+    expect(screen.getByTestId('contest-entry-participant-sep-2')).toBeInTheDocument();
   });
 
   it('shows a live contest\'s lineup read-only, with the saved tiebreaker', async () => {
@@ -1396,7 +1398,6 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
             contestId: 'contest-1',
             squadId: 'squad-1',
             squadName: 'Birdie Hunters',
-            entryNumber: 1,
             name: 'Birdie Hunters Entry 1',
             slots: entryEvents('DRAFT'),
             tiebreakerValue: -12,
@@ -1502,7 +1503,7 @@ describe('ContestEntryPage — a budget entry (#93)', () => {
     expect(screen.queryByText('This contest can\'t be entered here.')).not.toBeInTheDocument();
   });
 
-  it('adds a golfer that takes the entry over the cap, then turns the spend red and keeps Submit disabled with the reason', async () => {
+  it('adds a golfer that takes the entry over the cap, keeps the server\'s spend until it answers, then turns the spend red and keeps Submit disabled with the reason', async () => {
     primeBudgetMocks(['sep-2']);
     const deferred = createDeferred<unknown>();
     selectContestPickMock.mockReturnValue(deferred.promise);
@@ -1511,15 +1512,16 @@ describe('ContestEntryPage — a budget entry (#93)', () => {
 
     fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-1'));
 
-    // Before the server answers, the spend already counts Scheffler.
-    expect(await screen.findByTestId('contest-entry-over-budget')).toBeInTheDocument();
-    expect(screen.getByTestId('contest-entry-budget-remaining')).toHaveTextContent('$1,000 over the cap');
-    expect(selectContestPickMock).toHaveBeenCalledWith(pickPath('sep-1'));
+    // Before the server answers, the spend is still the server's last summary: the web does not re-count it.
+    await waitFor(() => expect(selectContestPickMock).toHaveBeenCalledWith(pickPath('sep-1')));
+    expect(screen.queryByTestId('contest-entry-over-budget')).not.toBeInTheDocument();
 
     await act(async () => {
       deferred.resolve(pickAnswer(['sep-2', 'sep-1'], { lineupSummary: budgetState(['sep-2', 'sep-1']).lineupSummary }));
       await deferred.promise;
     });
+    expect(await screen.findByTestId('contest-entry-over-budget')).toBeInTheDocument();
+    expect(screen.getByTestId('contest-entry-budget-remaining')).toHaveTextContent('$1,000 over the cap');
     fireEvent.change(screen.getByTestId('contest-entry-tiebreaker-select'), { target: { value: '-12' } });
 
     expect(screen.getByTestId('contest-entry-finish-status')).toHaveTextContent(
@@ -1784,13 +1786,11 @@ describe('ContestEntryPage — a contest of two events', () => {
     getContestEntryMock.mockResolvedValue({
       data: {
         contestId: 'contest-1',
-        picksRevealed: false,
         entry: {
         id: 'entry-1',
         contestId: 'contest-1',
         squadId: 'squad-1',
         squadName: 'Birdie Hunters',
-        entryNumber: 1,
         name: 'Birdie Hunters Entry 1',
         slots: [...entryEvents('SUBMITTED', 'event-1'), ...entryEvents('DRAFT', 'event-2')],
         tiebreakerValue: null,

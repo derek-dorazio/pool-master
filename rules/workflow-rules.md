@@ -26,7 +26,7 @@ The repository uses layered artifacts. Each artifact has a clear lifetime and a 
 1. **One canonical home per concept.** If you're writing the same thing in two files, pick one and link from the other. Business rules live in `requirements/.../business-rules.md`. Task status and task lists live in GitHub Issues. Architecture decisions live in `rules/` or `docs/adr/`. What a table or column means lives in its `///` comment; concepts that span several tables and product choices that hold for now live in `rules/domain-model-concepts.md` (its *Not in the model* and *Deferred Concepts* sections for the choices), edited when they change. The generated SDK + domain types are the API contract. The code + tests are the behavioral spec.
 2. **Short-lived artifacts reference long-lived ones, never the reverse.** Plans reference rules, not vice versa. A permanent document never cites a plan as current truth; what it needs from one moves into a rule, the concepts doc, the schema's `///` comments, a code comment or (for architecture) an ADR. The `plans/` folder is retired; when a permanent document must cite an old plan file as history, the citation carries its own retrieval command — `` `git show <sha>^:plans/NN-name.md` ``, where `<sha>` is the commit that deleted it — so it survives the deletion; a citation of a plan's *content* as current truth is a sign that content belongs in a rule, an ADR, or a code comment instead. `rules:check:plan-references` (warn-only: CI prints its findings but does not fail on them) flags a `plans/NN` reference under `docs/`, `rules/`, `requirements/`, `tech-specs/`, `AGENTS.md`, `CLAUDE.md`, or any `README.md` under `packages/` or `clients/` whose plan is absent and which has no such command within three lines. Accepted ADRs are exempt: they are immutable, and git retrieval is the accepted path for their history. Find the deleting commit with full history (`git log --all --diff-filter=D -- 'plans/NN-*'`); a shallow clone reports nothing and makes a plan that existed look like one that never did.
 3. **Delete on ship, don't archive.** A plan lives on its epic issue and closes with it. When a tech spec's implementation lands on main, the spec is deleted, and any durable decision made in it moves to its permanent home first, or it is lost with the spec. Git preserves history; `git show <sha>:path/to/file` retrieves any prior version. Archival directories are anti-patterns — files in the tree get read.
-4. **ADRs are for architecture only.** An Architecture Decision Record in `docs/adr/` captures a choice about how the system is built (a cross-tier pattern, a tool or platform, where a kind of rule lives) together with the alternatives it rejected. A product choice is not an ADR, however deliberated: what the product does or deliberately does not do, such as "no multi-event field pools" or "results come only from the feed", is a choice for now and goes in `rules/domain-model-concepts.md`, where it is edited when it changes. A process choice goes in this file; a hard boundary future work must respect is a rule. Once accepted, an ADR is immutable; supersede it with a new one rather than editing.
+4. **ADRs are for architecture only.** An Architecture Decision Record in `docs/adr/` captures a choice about how the system is built (a cross-tier pattern, a tool or platform, where a kind of rule lives) together with the alternatives it rejected. A product choice is not an ADR, however deliberated: what the product does or deliberately does not do, such as "no multi-event field pools" or "a tiered contest covers one event", is a choice for now and goes in `rules/domain-model-concepts.md`, where it is edited when it changes. A process choice goes in this file; a hard boundary future work must respect is a rule. Once accepted, an ADR is immutable; supersede it with a new one rather than editing.
 5. **Rules absorb what plans learn.** If a plan introduces a durable pattern (a new convention, a hard boundary, a reusable approach), update `rules/`, the concepts doc or the schema's `///` comments (or, for an architecture choice, write an ADR) in the same effort. Don't leave the pattern only in the plan — nobody reads a closed epic.
 6. **Delete-on-ship applies to production source too.** When a replacement UI,
    route, service, helper, or workflow ships, remove the superseded production
@@ -203,8 +203,8 @@ project files, never in the repo, and each belongs to one issue:
 A plan that moves facts into the model is two lists: each fact and its model home, and every
 place in the code that reads the fact today. The second list is what the league model plan
 lacked. Three review rounds read the plan against itself, so they never saw a reader the plan
-had not named, and a later pass over the code found about seventy. So, for every plan that
-retires or moves a fact:
+had not named, and a later pass over the code found about seventy. So, for every plan or
+ticket that adds, changes, moves or retires a fact:
 
 - **Generate the readers; never recall them.** For each name the plan retires (a column, a
   field, a constant, a helper, a registry entry, an enum value), `git grep -nw` it across
@@ -212,14 +212,25 @@ retires or moves a fact:
   the hits, grouped by owning slice, into the ticket's *Readers* section. A fact held under
   no single name (the current year worked out from the clock, a round found by position)
   gets the search that finds it, from `review-triggers.md` §9, and its hits.
+- **Search both sides, by meaning as well as by name.** A new answer retires no name, and the
+  web's copy of a fact goes by another one: the API gained `canEnter` while the web kept
+  `isContestFull`, and no search by name found it. So for a fact a screen shows or decides,
+  run `review-triggers.md` §9 items 5 and 13 (a second computation; the web reworking an
+  answer: a clock comparison, re-sort, recount or role check) over the screens that show it,
+  and list every web reader and every web or server copy of the computation.
 - **This comes before the plan reviews.** Reviewers get the plan, the tickets and the reader
   lists, and check each list against the code, not the plan against itself. A plan review
   that cites no code has not done this.
 - **Register each retired name in `scripts/retired-names.json`** with its epic and owner ticket
   under `$owners` (`"epic #E: #T: <its model home>"`) and today's count, and declare the new entry in `scripts/baseline-raises.json`
-  (reason "retired by #N"), which is the only way `rules:check:baseline-ratchet` lets a new
-  baseline key through. From then on `rules:check:retired-names` stops new readers appearing
-  while the slices are built, and the entry goes when the epic closes (*When an epic closes*).
+  (reason "retired by #N"), which `rules:check:baseline-ratchet` asks of any new key. From then
+  on `rules:check:retired-names` stops new readers appearing while the slices are built, and the
+  entry goes when the epic closes (*When an epic closes*). This file is a countdown of work an
+  open ticket owns, not an exception list: every entry names its ticket, only counts down and
+  is deleted at the epic's close, so it stands under `architecture-principles.md` principle 8.
+  A new change may declare two things in `baseline-raises.json` and nothing else: a retired
+  name, and a new sport's one definition export in `scripts/sport-registry-frozen.json` (the
+  `add-sport` skill). Neither excuses a finding.
 - **Re-map owners after every split.** When a ticket is split or merged, one pass checks that
   each plan line and each reader hit has exactly one owning ticket. A line that was carried
   "by slices 7 and 8" is carried by neither.
@@ -238,7 +249,15 @@ sections, each a list of lines the PR can tick:
   code is (`architecture-rules.md` §5 *One function per question*).
 - **Retires** — each name the slice deletes, and **Readers**, the generated hits for each
   (above). The slice is done when none is left, or each one left is a line with a linked
-  deferral ticket.
+  deferral ticket. Both cover **both sides**: every web reader of a fact the slice adds or
+  changes, and every web or server copy of its computation. A change to a fact (a response
+  field, a route, or a server rule a screen shows) is one full-stack change, made in one PR
+  (`architecture-principles.md` §2 principle 3, *One computation per fact*).
+- **Facts**, on a ticket that changes only one side — one line saying why nothing on the
+  other side changes. A web-only ticket also names each fact its screens show or decide and
+  the DTO field or route it reads it from. Web-only is for layout, copy, display strings and
+  behaviour that decides no fact (interaction, accessibility, the user's own `DataGrid` sort
+  and filter); a fact with no API source makes the ticket full stack, and it goes to `main`.
 - **Tests** — for each Scope line, the layer or layers that prove it (unit, data
   integration, contract verification, functional API, web unit or MSW integration, browser
   journey: `testing-rules.md` §2 *Test Layers*), plus a pinned query-count case for each list
@@ -274,12 +293,17 @@ not tell what was being asked, and each answer moved further from the settled de
   raised, not bridged*); a logic issue in the code. None of them is
   fixed by changing the model unless the question shows, as its own Model issue, that the
   model is wrong.
-- **Search the decision record before asking.** A question goes to the owner only after a
-  search shows the owner has not already answered it. In one planning round, questions about
+- **Search the decision record before asking.** A question goes to the owner, and a ticket is
+  filed from a findings document, only after a search shows the owner has not already answered
+  it. In one planning round, questions about
   squares on NBA play-in games and on soccer went to the owner when the record already said
   squares run on football and the March Madness final only, never on series, soccer or
   hockey (see `docs/CONTEST-TEMPLATE-GUIDELINES.md` for the rule itself; this list is only an
   illustration). Search, at the least:
+  - the decisions log, the open issue labelled `decisions-log`
+    (`gh api -X GET search/issues -f q='repo:<repo> label:decisions-log <terms> in:comments'`),
+    which holds one line per owner decision (*Decisions are written once, where the thing
+    lives, and logged*);
   - `docs/CONTEST-TEMPLATE-GUIDELINES.md` (which contest types each league offers, and why);
   - the `///` comments in `schema.prisma` for every table the question touches;
   - `rules/domain-model-concepts.md`, for concepts that span tables and product choices for now
@@ -365,16 +389,69 @@ To make the trace possible, a plan lists the settled decisions it builds on, eac
 (*Plan file structure*), and a decision the owner settles mid-epic is added to that list in
 the same turn.
 
+### Decisions are written once, where the thing lives, and logged
+
+A decision that lives only in a closed ticket's comments gets asked again. In one week the
+owner was asked whether to keep the settings history route four days after deciding to keep
+it: a scan row written before the decision still read "no screen calls it", the route itself
+said nothing, and the session that turned the row into a ticket never opened the closed
+ticket where the answer was. The same happened with a route kept as the only writer of a
+hand-placed tier. Four things stop it, and all four are required.
+
+- **Write the decision at its home, in the same turn it is made.** The home is where the next
+  reader of the thing will look, not where the conversation happened:
+
+  | The decision is about | Its home |
+  |---|---|
+  | A route (kept with no screen, kept for root admins, answers a certain way on purpose) | The route's API `description`, so it is in the OpenAPI document and the generated SDK. A route kept with no screen declares `noScreen` (the deciding ticket, why, and the ticket that ends a keep for now), which the auth guard renders into the description and `x-no-screen` (`service-rules.md` §4) |
+  | A table, column, key or enum | Its `///` comment in `schema.prisma` |
+  | A concept across tables, or a product choice that holds for now | `rules/domain-model-concepts.md` |
+  | How we work | This file |
+  | A convention for code not yet written | The matching `rules/*.md` |
+  | How the system is built, with an alternative rejected | An ADR |
+
+  The API and the model are the documentation of record: a reader of the OpenAPI document or
+  the schema alone must be able to tell a deliberate choice from an oversight. A decision made
+  before its code exists is written at its home by the PR that builds it, and the ticket says
+  so in its checklist. The session that hears the decision opens that PR, or adds that line,
+  before its turn ends.
+- **Add one line to the decisions log.** The log is the open issue labelled `decisions-log`.
+  Each decision of the owner's is one comment there, added in the same turn: the time, the
+  kind (*Name the kind of every question*, or Process), the subject in the words someone
+  would search for (the route path, the model, the screen, the ticket), the decision, its
+  home and its source. The log is an index, not a second copy: the home holds the rule, and
+  the line says where. A decision that changes an earlier one is a new line naming the line
+  it replaces.
+- **Mark a decided finding in the document that raised it.** When the owner decides a scan or
+  review finding, its row in the findings document gains `Decided: <keep | fix | drop>
+  (#ticket, date)` in the same turn. A later reader of the row sees the answer beside the
+  finding, and a later scan reports the finding as decided, not as new.
+- **A question, or a ticket filed from an older finding, goes through one gate.** The session
+  that runs the project's intake (the coordinator, where threads are used) passes a question
+  to the owner, or lets a ticket be filed from a findings document, whatever its age, only
+  with the search shown: the words searched, in the log and in closed tickets, and what came back.
+  No search, no question. A hit is written into the plan or ticket as the answer, with its
+  source, and nothing is asked.
+
+A reviewer who finds a decision cited in a PR, a plan or a ticket checks that its home says
+it and that the log has its line, and asks for whichever is missing.
+
 ### Wide scans report; they file nothing
 
 A review sees one diff, so it cannot see a fact worked out in five places or a helper
-written three times; each copy looks fine on its own. Wide scans read the whole tree on a
-schedule (monthly, when an epic closes, or when the owner asks) to find what reviews let
-through. The `wide-scan` skill sequences them.
+written three times; each copy looks fine on its own. Wide scans read the whole tree, when
+the owner asks, to find what reviews let through. The `wide-scan` skill sequences them.
 
+- **A scan runs when the owner asks, with its question stated first.** None runs while the
+  moves in `architecture-principles.md` §5 are in flight: a finding from running the app
+  outranks a finding from reading it (§1 there).
 - **The output is a findings document, and nothing else.** A scan changes no code and files
   no ticket. The owner reads the findings and decides which become work; a finding the owner
-  defers stays in the next scan's report.
+  defers stays in the next scan's report, and one the owner has decided is marked so in the
+  document and is not raised again (*Decisions are written once, where the thing lives, and
+  logged*).
+- **A scan checks the decisions log before it reports.** A finding whose subject has a line in
+  the log is reported with that line as its verdict.
 - **Every finding is one issue of one kind** (*Name the kind of every question*), with the
   real case that goes wrong, a fix in the same kind and a verdict (real defect, acceptable,
   or already ticketed).
@@ -478,10 +555,15 @@ sport and every sport league. Never plan, ticket or build something for a single
 league: no "NBA-only" path, no "golf for now, the rest later", no flag or table that only one
 league fills in.
 
-- **Every active league is provider-synced; a league with no feed stays off.** There is no
-  admin-authored path for a live league: its Seasons, events, fields and results come from
-  its provider (`domain-model-concepts.md` §1 *The sync owns events*). Admin edits
-  correct a feed's mistake; they do not stand in for a missing feed. Seeded test data on QA
+- **Every active league gets its data through a provider; a league with none stays off.** A
+  provider is a licensed feed or the push provider of loaded documents, and both run through
+  the same sync. There is no admin-authored path for a live league: its Seasons, events, fields
+  and results come from its provider (`domain-model-concepts.md` §1 *The sync owns events*).
+  Admin overrides fill or correct single values
+  (`domain-model-conventions-rules.md` §17 *A fed value and an admin's override*); they do not stand in
+  for a missing provider (Derek, 2026-12-14, replacing "a league with no feed stays off" of
+  2026-11-18, #1812). A switched-off league does not come back because the push provider
+  exists: each returns only through its own return ticket, and the rest stay held. Seeded test data on QA
   is not a second path.
 - **More than one global path is fine** where a property any league can have chooses it (a
   provider, a scoring family, a participant type, a match format), never a league's or
@@ -502,6 +584,8 @@ league fills in.
 
 Plans and reviews reject sport- or league-specific special cases
 (`review-triggers.md` §7 *Reviewing for architectural fit*).
+
+## 2. Slice Execution and Rule Maintenance
 
 ### Slice Execution Rules
 
@@ -674,9 +758,12 @@ Keep this short — the point is a habit, not a ceremony.
 
 When a slice surfaces friction, avoidable rework, or a defect class:
 
-- **If it violated a rule that already exists**, the rule is not being enforced. Add
-  automation — a scanner, a lint rule, a tighter checklist — rather than only fixing the
-  one occurrence. A rule nothing checks is a suggestion.
+- **If it violated a rule that already exists**, the rule is not being held. Ask why the code
+  could express the mistake at all, and close that with the first step that can hold it: the
+  model, the API contract, structure, a type, a startup refusal, a real-path test
+  (`architecture-principles.md` §3 *How a rule is enforced*). A new scanner, lint rule or
+  checklist line is the last resort, never the reflex, and it goes through *Architecture
+  review before a cross-cutting change* (below) before it is built.
 - **If it exposed a rule gap**, update the matching `rules/*.md` file in the same effort, or
   open an issue for the rule change. Durable workflow changes belong in `rules/`, not in a
   slice's closing comment.
@@ -687,12 +774,41 @@ Per-slice validation catches what a slice broke. This catches what the slices ar
 collectively drifting toward, and it is worth a deliberate look after a large refactor, a
 batch of features, or any stretch where repeated defects suggest the rules are not holding.
 
+### Architecture review before a cross-cutting change
+
+A feature or defect fix that follows the existing patterns needs none of this. Everything else
+that changes how code is written across modules does: a new or changed pattern or convention,
+lint rule, check script, guard, marker, list, generator, CI gate, review lens, test layer or
+gate, shared helper used by more than one module, package or module boundary, and any change to
+how auth, transactions, jobs, events, caching, the clock, errors or logging work.
+
+- **Before any build**, the proposer writes five lines on the ticket: the problem with one real
+  example from the code; the principle it serves (`architecture-principles.md` §2); which
+  enforcement step holds it and why no earlier step can (§3); what it deletes; what it costs
+  every later change.
+- **The architecture reviewer answers go, change or stop** on the ticket, checked against the
+  code. A lane does not start a cross-cutting ticket without that verdict, and a design that
+  changes after the verdict goes back for another.
+- **One cross-cutting change per area at a time.** Two changes that each touch every service, or
+  every screen, run one after the other.
+- **A proposal that needs exceptions on its first day is not ready.** The code is fixed first, or
+  the proposal is narrowed (principle 8, *No grandfathering*).
+- **Prefer the standard tool.** If the framework, the compiler or a well-known library already
+  does it, the proposal says why that is not used.
+- **Every custom lint rule keeps its reason.** The header of each rule in `eslint-rules/` names
+  the rule it enforces, `Rule: rules/<file>.md §<n> *<heading>*`, and why no earlier step of
+  `architecture-principles.md` §3 can hold it, `Why lint: <what the compiler cannot see>`; a rule
+  a planned change will replace says `Why lint until #<ticket>:` instead.
+
 ### Know The CI Baseline Before You Start
 
 Check the relevant CI status before starting implementation, so an inherited red build is
 not mistaken for a regression the new slice introduced.
 
-- Do not stack new slices on a red `main` unless fixing that red is the work.
+- Do not stack new slices on a red `main` unless fixing that red is the work. The nightly
+  full-season suite (`season.yml`) counts: it is the one run that plays the real path, so a red
+  night is a defect ticketed that day and fixed before other API work merges
+  (`architecture-principles.md` §5 *In transition*, move A).
 - If failures already exist, say so before coding starts, and keep pre-existing failures
   distinct from ones the slice caused.
 
@@ -1034,6 +1150,30 @@ Rules:
   repair attempts and inspect the real database/task state before pushing a
   third code tweak. Do not use CI as a blind migration experiment loop.
 
+### Allow markers
+
+**New code adds no marker of any word, and no new marker word is created**
+(`architecture-principles.md` principle 8 and §3). The markers that exist are decided by their
+tickets (#3150, #2833, the web fixes of epic #3017, and the moves in
+`architecture-principles.md` §5 *In transition*): each is fixed, or kept by a decision recorded
+on its ticket. Until then the rest of this section describes how the existing ones are checked.
+
+A rule or check that takes an escape hatch takes it inline, on the line before the finding:
+`// poolmaster-allow-<rule>: <reason>` (in JSX, the same text as a block comment). The reason says
+why this one case is right, not that the rule is inconvenient. Two things hold for every marker,
+and `rules:check:allow-markers` checks both (`docs/CI-AND-QUALITY-GATES.md` *Allow markers*):
+
+- **A marker sits only where its rule runs.** A marker in a file the rule does not cover excuses
+  nothing and reads as if it did, and nothing can tell the next one from it. Rules that guard
+  production cost (`no-query-in-loop`, `no-positional-pick`, `no-list-lookup`) are off in test
+  code, so a test takes none of their markers. A rule declares its word as `meta.allowMarker`, and
+  a check script exports `ALLOW_MARKER` and `readsMarkersIn`; the check reads them there, never
+  from a copied list.
+- **A marker that waits on other work names it:** `<reason> (waits on #<n>)`, one open ticket,
+  last. A lasting reason (a fixed bound, a deliberate fan-out) names none. A daily run fails once
+  the ticket closes, so the fix that closes it also deletes the marker, the same exception
+  `rules/testing-rules.md` §1C keeps for a known flaky test.
+
 ---
 
 ## 4. Do Not Preserve Bad Patterns
@@ -1217,7 +1357,11 @@ service work included, stays on the normal flow to `main`.
   them (`scripts/ci-changed-areas.mjs`): a change to
   `packages/shared`, the service, `tests/`, a script, a migration or a dependency (a
   `package.json` anywhere included) needs the full suites and goes to `main` as its own PR.
-  Split the ticket if it must. Browser e2e specs under `clients/` may change in a batch;
+  A ticket enters a batch only with its *Facts* line (§1 *A slice ticket is a checklist*),
+  and the coordinator checks it before routing. A ticket that turns out to need an API change
+  leaves the batch and lands full stack on `main` in one PR: a fact is never split across
+  tickets, and only unrelated web work may be split off. Browser e2e specs under `clients/`
+  may change in a batch;
   they first run when the batch lands. So a ticket that changes a test id or a dialog's
   structure first greps `clients/poolmaster/e2e` for the old ids and runs every journey that
   uses them on the local stack (the `run-local-stack` skill) before it merges into the

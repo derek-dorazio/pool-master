@@ -10,7 +10,7 @@ import type { EventPageResponse } from '@poolmaster/shared/dto';
 import { ContestOpening, ContestType, Sport, type EventPage, type EventPageOffer, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import type { ContestOpeningWindow } from '../../../packages/core-api/src/modules/contest-management/contest-opening';
 import { createEventPageHandlers } from '../../../packages/core-api/src/modules/event-pages/handler';
-import { EventPageService, type EventPageView } from '../../../packages/core-api/src/modules/event-pages/service';
+import { EventPageService, type EventPageReadView, type EventPageView } from '../../../packages/core-api/src/modules/event-pages/service';
 import { PUBLIC_CACHE_CONTROL } from '../../../packages/core-api/src/core/public-cache';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import { etagPlugin } from '../../../packages/core-api/src/plugins/etag-support';
@@ -67,7 +67,7 @@ async function appClosingAt(cutoffs: Array<() => Date>): Promise<{ app: FastifyI
   });
   const handlers = createEventPageHandlers(service, {
     lists: new ReadCache<EventPageView[]>(60_000),
-    pages: new ReadCache<EventPageView>(60_000),
+    pages: new ReadCache<EventPageReadView>(60_000),
   }, () => new Date());
   const app = buildTestFastify();
   await app.register(etagPlugin, { now: () => new Date() });
@@ -81,6 +81,36 @@ async function appClosingAt(cutoffs: Array<() => Date>): Promise<{ app: FastifyI
 }
 
 const inSeconds = (seconds: number) => () => new Date(Date.now() + seconds * 1000 + 500);
+
+/** An app with the page and, a week after it, the Super Bowl's page as its next up; each offer closing when given. */
+async function appWithNextUp(closes: { page: () => Date; superBowl: () => Date }): Promise<FastifyInstance> {
+  const superBowl: EventPage = { ...PAGE, id: 'page-sb', urlSegment: 'super-bowl', sportLeagueCompetitionSlotId: 'super-bowl' };
+  const slot = (definitionId: string) => definitionId === 'super-bowl'
+    ? { seasonSlotId: 'sb-slot-2027', sportEventId: 'sb-2027', name: 'Super Bowl', weekName: null, championshipYear: 2027, startDate: new Date(STAMP.getTime() + 7 * 86_400_000), endDate: null, hasStarted: false }
+    : { seasonSlotId: 'cw-slot-2027', sportEventId: 'cw-2027', name: 'Conference Championships', weekName: null, championshipYear: 2027, startDate: STAMP, endDate: null, hasStarted: false };
+  const service = new EventPageService({ now: () => new Date(),
+    pages: {
+      findByUrlSegments: () => Promise.resolve(PAGE),
+      findActive: () => Promise.resolve([PAGE, superBowl]),
+      findOffers: () => Promise.resolve([OFFER, { ...OFFER, id: 'sb-tiered', eventPageId: superBowl.id }]),
+      findSlotsNotOver: (definitionIds) => Promise.resolve(definitionIds.map((definitionId) => [slot(definitionId)])),
+    },
+    clutchCardOffering: { findOfferingLeagueIds: () => Promise.resolve(new Set<string>()) },
+    polls: { findPollRankCounts: () => Promise.resolve(new Map<string, number>()) },
+    scoringProfiles: { findBySportLeague: () => Promise.resolve(new Map()) },
+    openings: () => (sportEventId): Promise<ContestOpeningWindow> => Promise.resolve({
+      opening: ContestOpening.OPEN, reason: null, closesAt: (sportEventId === 'sb-2027' ? closes.superBowl : closes.page)(),
+    }),
+  });
+  const handlers = createEventPageHandlers(service, { lists: new ReadCache<EventPageView[]>(60_000), pages: new ReadCache<EventPageReadView>(60_000) }, () => new Date());
+  const app = buildTestFastify();
+  await app.register(etagPlugin, { now: () => new Date() });
+  await app.register((scope) => {
+    scope.get('/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment', handlers.getEventPage);
+  }, { prefix: '/api/v1/event-pages' });
+  await app.ready();
+  return app;
+}
 
 describe('event page routes (#1181)', () => {
   it('lets a page whose offer closes in 10 minutes be kept 5 minutes in the browser and 10 at CloudFront, no longer', async () => {
@@ -124,12 +154,22 @@ describe('event page routes (#1181)', () => {
     await app.close();
   });
 
-  it('keeps the Coming up list apart from the full list, so neither is answered with the other', async () => {
+  it('answers a page with its next up, and keeps it no longer than the next up\'s offers show as they do (#3140)', async () => {
+    const app = await appWithNextUp({ page: inSeconds(7200), superBowl: inSeconds(600) });
+
+    const page = await app.inject({ method: 'GET', url: '/api/v1/event-pages/football/nfl/championship-weekend' });
+
+    expect(page.json<EventPageResponse>().nextUp?.path).toBe('/play/football/nfl/super-bowl');
+    expect(page.headers['cache-control']).toBe('public, max-age=300, s-maxage=600');
+    await app.close();
+  });
+
+  it('keeps one sport\'s Coming up list apart from every sport\'s, so neither is answered with the other', async () => {
     const { app, computed } = await appClosingAt([inSeconds(7200)]);
 
     await app.inject({ method: 'GET', url: '/api/v1/event-pages' });
-    await app.inject({ method: 'GET', url: '/api/v1/event-pages?upcoming=true' });
-    await app.inject({ method: 'GET', url: '/api/v1/event-pages?upcoming=true' });
+    await app.inject({ method: 'GET', url: '/api/v1/event-pages?sport=FOOTBALL' });
+    await app.inject({ method: 'GET', url: '/api/v1/event-pages?sport=FOOTBALL' });
 
     expect(computed()).toBe(2);
     await app.close();

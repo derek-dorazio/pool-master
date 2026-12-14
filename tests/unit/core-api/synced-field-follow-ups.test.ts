@@ -17,7 +17,7 @@ const PAYLOAD: SyncEventGamesAndTiersJobPayload = {
   sportEventId: 'sport-event-1',
   providerId: 'balldontlie',
   externalId: 'week-2',
-  games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], homeTeamExternalId: 'bears', awayTeamExternalId: 'lions', scheduledAt: { at: KICKOFF, precision: StartPrecision.DATE_TIME } }],
+  games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], teams: { homeExternalId: 'bears', awayExternalId: 'lions' }, scheduledAt: { at: KICKOFF, precision: StartPrecision.DATE_TIME } }],
 };
 
 const UNCHANGED_VALUATION = {
@@ -50,7 +50,7 @@ describe('SyncedFieldFollowUps, a field sync\'s follow-up job', () => {
       sportEventId: 'sport-event-1',
       providerId: 'balldontlie',
       externalId: 'week-2',
-      games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], homeTeamExternalId: 'bears', awayTeamExternalId: 'lions', scheduledAt: timed(new Date(KICKOFF)) }],
+      games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], teams: { homeExternalId: 'bears', awayExternalId: 'lions' }, scheduledAt: timed(new Date(KICKOFF)) }],
     });
     expect(valuation.afterFieldLoad).toHaveBeenCalledWith({ sportEventId: 'sport-event-1', providerId: 'balldontlie', externalId: 'week-2' });
   });
@@ -58,9 +58,9 @@ describe('SyncedFieldFollowUps, a field sync\'s follow-up job', () => {
   it('carries a series\' later games\' own starts through the job\'s payload and back as instants, Game 1 with none, and a game with no kickoff yet as none', async () => {
     const series: ProviderScheduledGame = {
       games: [{ providerGameId: 's1', gameNumber: 1 }, { providerGameId: 's2', gameNumber: 2, startsAt: timed(new Date('2026-09-15T23:30:00.000Z')) }],
-      homeTeamExternalId: 'aces', awayTeamExternalId: 'liberty', scheduledAt: timed(new Date(KICKOFF)),
+      teams: { homeExternalId: 'aces', awayExternalId: 'liberty' }, scheduledAt: timed(new Date(KICKOFF)),
     };
-    const undated: ProviderScheduledGame = { games: [{ providerGameId: 't1', gameNumber: 1 }], homeTeamExternalId: 'lynx', awayTeamExternalId: 'storm', scheduledAt: null };
+    const undated: ProviderScheduledGame = { games: [{ providerGameId: 't1', gameNumber: 1 }], teams: { homeExternalId: 'lynx', awayExternalId: 'storm' }, scheduledAt: null };
     const job = syncEventGamesAndTiersJob(testJobQueue(), { sportEvent: { id: 'sport-event-1', status: SportEventStatus.DRAFT }, providerId: 'balldontlie', externalId: '2026', games: [series, undated] });
     const { providerGames, service } = followUps();
 

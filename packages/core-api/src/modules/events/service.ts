@@ -41,6 +41,7 @@ import {
   isWithinAutoReleaseWindow,
   nextSlotToStart,
   pairingNeedsSeeds,
+  isRoundlessPostseason,
   matchProviderSlots,
   placePlaysByBracket,
   placeSlotsByName,
@@ -79,6 +80,8 @@ import {
   TierSetKind,
   isWeekEventSlot,
   hasSportEventStarted,
+  eventSyncKindsOf,
+  type EventSyncKind,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks, manualReleaseBlockers } from './release-checks';
@@ -88,7 +91,7 @@ import type { SportEventBracketService } from './sport-event-bracket-service';
 import { dailyRoundSchedule, roundsInSlots, type SportEventRoundService } from './sport-event-round-service';
 import type { SportEventTierService } from './sport-event-tier-service';
 import type { RescheduleNoticeGap } from './reschedule-notice-gap';
-import { NO_JOBS_FOR_WRITE, combineJobsForWrite } from '../background-jobs';
+import { DISCARD_BACKGROUND_JOB, NO_JOBS_FOR_WRITE, QueuesJobs, combineJobsForWrite, type BackgroundJobAnswer } from '../background-jobs';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 
 /**
@@ -146,10 +149,9 @@ export interface SportEventSummary {
 /** An event summary with the root admin's counts filled in. */
 export type SportEventAdminSummary = SportEventSummary & { adminCounts: SportEventAdminCounts };
 
-/** What an event list names (#2983): one Season, one sport league, or a sport with statuses. */
+/** What an event list names (#2983): one Season, one sport league, or a sport's events a contest can be made on now (#3142). */
 export interface SportEventListRequest {
   sport?: Sport;
-  statuses?: readonly SportEventStatus[];
   sportLeagueId?: string;
   sportLeagueSeasonId?: string;
 }
@@ -300,6 +302,17 @@ export interface ProviderEventDetailsChange {
   membersToldRecently: boolean;
 }
 
+/** What a sync's keeping of its events current wrote, and which events' held-back starts may have settled (#1735, #3150). */
+export interface ProviderEventsKeptCurrent {
+  changes: ProviderEventDetailsChange[];
+  settledStartEventIds: string[];
+}
+
+/** Whether members were last told of a move to a start other than the event's (#1735): never told is not. */
+function isToldOtherStart(toldStart: Date | undefined, event: Pick<SportEvent, 'startDate'>): boolean {
+  return toldStart !== undefined && toldStart.getTime() !== event.startDate.getTime();
+}
+
 /**
  * Which of a synced event's details its provider may still change, by status (#1727): every one
  * before play, only the name, venue and end while it is under way (a rain delay moves the end, never
@@ -371,8 +384,9 @@ export class SportEventService {
 
   /**
    * One event list (#2983), never paged (§16): one Season's, one sport league's (every Season), or a
-   * sport's events in some statuses. Exactly one of the three is named, and statuses only with a
-   * sport, so the list never reads every event ever with its counts (#1180): 400
+   * sport's events a contest can be made on now, soonest first (#3142: the API decides which, not
+   * the caller). Exactly one of the three is named, so the list never reads every event ever with
+   * its counts (#1180): 400
    * SPORT_EVENT_FILTER_REQUIRED otherwise. This is a member's list: released events only (#431),
    * a sport's only those of sport leagues switched on (#1812). A member lists no sport league
    * (the route refuses it), so a league list is refused here too.
@@ -382,7 +396,7 @@ export class SportEventService {
     if (list.of === 'league') this.refuseList(query);
     const events = list.of === 'season'
       ? await this.deps.sportEvents.findReleasedBySeason(list.sportLeagueSeasonId)
-      : await this.deps.sportEvents.findReleasedBySportInStatuses(list.sport, list.statuses);
+      : await this.deps.sportEvents.findReleasedOfferableBySport(list.sport);
     return this.listed(query, events, await this.summarize(events));
   }
 
@@ -393,8 +407,19 @@ export class SportEventService {
       ? await this.deps.sportEvents.findBySeason(list.sportLeagueSeasonId)
       : list.of === 'league'
         ? await this.deps.sportEvents.findBySportLeague(list.sportLeagueId)
-        : await this.deps.sportEvents.findBySportInStatuses(list.sport, list.statuses);
+        : await this.deps.sportEvents.findOfferableBySport(list.sport);
     return this.listed(query, events, await this.summarizeForAdmin(events));
+  }
+
+  /**
+   * The events of one Season that can run `kind` now (#3136): what a root admin's Run event sync
+   * offers, by the same rule a sync request is checked against (`eventSyncKindsOf`), so the page
+   * filters nothing itself. A test event runs no sync.
+   */
+  async listSyncableEvents(sportLeagueSeasonId: string, kind: EventSyncKind): Promise<SportEventSummary[]> {
+    const now = this.deps.now();
+    const events = (await this.deps.sportEvents.findBySeason(sportLeagueSeasonId)).filter((event) => eventSyncKindsOf(event, now).includes(kind));
+    return this.summarizeForAdmin(events);
   }
 
   private listed(query: SportEventListRequest, events: readonly SportEvent[], summaries: SportEventSummary[]): SportEventSummary[] {
@@ -402,28 +427,28 @@ export class SportEventService {
     return summaries;
   }
 
-  /** The one list a query names: a Season, a sport league, or a sport with statuses; 400 otherwise. */
+  /** The one list a query names: a Season, a sport league, or a sport's offerable events; 400 otherwise. */
   private whichList(query: SportEventListRequest):
     | { of: 'season'; sportLeagueSeasonId: string }
     | { of: 'league'; sportLeagueId: string }
-    | { of: 'sport'; sport: Sport; statuses: readonly SportEventStatus[] } {
+    | { of: 'sport'; sport: Sport } {
     this.deps.logger?.debug({ action: 'events.list.start', data: { ...query } }, 'Listing sport events');
-    const { sport, statuses, sportLeagueId, sportLeagueSeasonId } = query;
-    if (sportLeagueSeasonId !== undefined && sport === undefined && statuses === undefined && sportLeagueId === undefined) {
+    const { sport, sportLeagueId, sportLeagueSeasonId } = query;
+    if (sportLeagueSeasonId !== undefined && sport === undefined && sportLeagueId === undefined) {
       return { of: 'season', sportLeagueSeasonId };
     }
-    if (sportLeagueId !== undefined && sport === undefined && statuses === undefined && sportLeagueSeasonId === undefined) {
+    if (sportLeagueId !== undefined && sport === undefined && sportLeagueSeasonId === undefined) {
       return { of: 'league', sportLeagueId };
     }
-    if (sport !== undefined && statuses !== undefined && statuses.length > 0 && sportLeagueId === undefined && sportLeagueSeasonId === undefined) {
-      return { of: 'sport', sport, statuses };
+    if (sport !== undefined && sportLeagueId === undefined && sportLeagueSeasonId === undefined) {
+      return { of: 'sport', sport };
     }
     return this.refuseList(query);
   }
 
   private refuseList(query: SportEventListRequest): never {
     this.deps.logger?.warn({ action: 'events.list.filterRequired', data: { ...query } }, 'Rejected a sport event list naming no one list');
-    throw new SportEventError('Choose one Season, one sport league, or a sport with the statuses to list.', 'SPORT_EVENT_FILTER_REQUIRED', 400);
+    throw new SportEventError('Choose one Season, one sport league, or a sport.', 'SPORT_EVENT_FILTER_REQUIRED', 400);
   }
 
   /**
@@ -476,7 +501,6 @@ export class SportEventService {
         location: input.location,
         startDate: dates.startDate,
         endDate: dates.endDate ?? undefined,
-        status: SportEventStatus.DRAFT,
         sportLeagueId: sportLeague.id,
         sportLeagueSeasonId: found.sportLeagueSeasonId,
         autoLifecycleEnabled: input.autoLifecycleEnabled ?? true,
@@ -576,6 +600,8 @@ export class SportEventService {
     const editions: NewEdition[] = [];
     /** Each edition's name from the model (`syncedEventName`), in step with `editions`; undefined where the provider's name stands. */
     const editionNames: Array<ModelEventName | undefined> = [];
+    /** Each edition's slots, in step with `editions`: a new event whose slot this import dates is rescheduled with those dates. */
+    const editionSlotIds: string[][] = [];
     const skipped: ProviderSeasonImport['skipped'] = [];
     const unmatched: Array<ProviderSeasonImport['unmatched'][number]> = [];
     const eventSlots: SyncedSlotsRecord['eventSlots'][number][] = [];
@@ -691,6 +717,7 @@ export class SportEventService {
           continue;
         }
         editionNames.push(modelName);
+        editionSlotIds.push(plays.map(({ slot }) => slot.seasonSlotId));
         editions.push(providerEdition({
           ...providerEvent,
           name: editionName,
@@ -704,6 +731,14 @@ export class SportEventService {
       }
     }
     const written = await this.createEditions(sportLeague, editions);
+    // A new event's lock job is written with the event, before its slots' first dates: a worker can
+    // run it in between and find no start. Its dated slots raise the reschedule with their dates, so
+    // the job runs again once they are written, as for any other event's (#3078). Writing the event
+    // and its slots' dates in one write (#3111) is the root fix, and makes this reschedule unneeded.
+    const datedSlotIds = new Set(slotDates.map((dated) => dated.seasonSlotId));
+    written.forEach(({ event }, index) => {
+      if ((editionSlotIds[index] ?? []).some((seasonSlotId) => datedSlotIds.has(seasonSlotId))) rescheduledEvents.add(event.id);
+    });
     const rescheduled = rescheduledEvents.size === 0 ? NO_JOBS_FOR_WRITE
       : await this.deps.domainEvents.collect({
         type: DomainEventType.SEASON_SLOTS_RESCHEDULED,
@@ -778,10 +813,10 @@ export class SportEventService {
     { sportLeagueSeasonId, sportLeagueProviderMappingId, providerEvents }: { sportLeagueSeasonId: string; sportLeagueProviderMappingId: string; providerEvents: readonly Event[] },
     slots: readonly SyncSeasonSlot[],
   ): Promise<Event[]> {
-    // Only a game with no place at all is coded here. A WHOLE_SEASON week (#2165) is never bracket-coded:
+    // Only a game with no place at all, or the postseason with no round (a series', #3214), is coded here. A WHOLE_SEASON week (#2165) is never bracket-coded:
     // the feed sending it (college football) seats its playoff by date window, not by coded rounds, so a
     // week no mapping names is placed by the matcher's placeless path instead.
-    const uncoded = providerEvents.some((providerEvent) => providerEvent.providerSlots.some((play) => play.place === null && play.teams?.length === 2));
+    const uncoded = providerEvents.some((providerEvent) => providerEvent.providerSlots.some((play) => (play.place === null || isRoundlessPostseason(play.place)) && play.teams?.length === 2));
     const coded = slots.filter((slot) => slot.providerPlace !== null);
     if (!uncoded || coded.length === 0) return [...providerEvents];
     const holders = await this.deps.seats.matchHolders(sportLeagueSeasonId, coded.map((slot) => slot.seasonSlotId), sportLeagueProviderMappingId);
@@ -857,6 +892,8 @@ export class SportEventService {
    * change email (#1735): such events come back with `membersToldRecently`, for the sync to raise
    * EVENT_START_FLAPPING. One read for the events, one for whom members were told of recently,
    * then one update per event that changed; an update that fails is logged and the rest still go.
+   * It answers too which events' held-back starts may have settled (`settledStartEventIds`), for
+   * the sync to tell each in a job of its own (#3150).
    */
   async keepProviderEventsCurrent(input: {
     sportLeagueId: string;
@@ -866,7 +903,7 @@ export class SportEventService {
     eventNames?: ReadonlyMap<string, ModelEventName>;
     /** The events a slate reached by their slots, with the slate's id (#2338): the import's. */
     slateEvents?: ReadonlyMap<string, string>;
-  }): Promise<ProviderEventDetailsChange[]> {
+  }): Promise<ProviderEventsKeptCurrent> {
     const slateEvents = input.slateEvents ?? new Map<string, string>();
     const [byId, bySlots] = await Promise.all([
       this.deps.sportEvents.findByProviderRefs(input.providerId, input.sportLeagueId, eventIdsOf(input.providerEvents)),
@@ -909,10 +946,10 @@ export class SportEventService {
       );
     }
     // A start the feed left where it was this run, whose start it governs, has settled (#1735).
-    await this.tellSettledStarts(listed
+    const settledStartEventIds = await this.settledStartEventIds(listed
       .filter(({ event, changed }) => !changed.includes('startDate') && PROVIDER_DETAILS_BY_STATUS[event.status].includes('startDate'))
       .map(({ event }) => event));
-    return changes;
+    return { changes, settledStartEventIds };
   }
 
   /**
@@ -950,26 +987,38 @@ export class SportEventService {
   /**
    * A feed that moved an event's start again inside the email settings' gap told nobody of that
    * move (#1735); once the feed leaves the start where it is, members are told the start it
-   * settled on, once: each event whose start differs from the one its latest reschedule email
-   * told queues that change, from the told start, on the moved start's one path (a contest the
-   * held move already reopened is open, so none reopens again). An event never told of a move, or
-   * told its current start, queues nothing;
-   * the same change told twice is one job and one email, by their keys. One read for the told
-   * starts, then one write per event to tell.
+   * settled on, once. Of the events whose start the feed left where it was, those whose start
+   * differs from the one their latest reschedule email told. An event never told of a move, or
+   * told its current start, is none of them. One read, however many events: each is told in a job
+   * of its own (`tellSettledStart`, #3150).
    */
-  private async tellSettledStarts(events: readonly SportEvent[]): Promise<void> {
-    if (events.length === 0) return;
+  private async settledStartEventIds(events: readonly SportEvent[]): Promise<string[]> {
+    if (events.length === 0) return [];
     const toldStarts = await this.deps.rescheduleNotices.lastToldStarts(events.map((event) => event.id));
-    for (const event of events) {
-      const toldStart = toldStarts.get(event.id);
-      if (toldStart === undefined || toldStart.getTime() === event.startDate.getTime()) continue;
-      const told = await this.deps.lifecycle.sportEventRescheduledJobs(event, toldStart, { membersToldRecently: false });
-      if (told.jobs.length === 0) continue;
-      // poolmaster-allow-query-in-loop: only an event whose move the gap held back reaches here, rarely more than one a run, and each event's jobs are its own write, as a moved start's are
-      await this.deps.sportEvents.update(event.id, {}, { jobs: told.jobs });
+    return events.filter((event) => isToldOtherStart(toldStarts.get(event.id), event)).map((event) => event.id);
+  }
+
+  /**
+   * The TELL_SETTLED_EVENT_START job (#1735, #3150): tells one event's members the start the feed
+   * settled on, from the start they were last told, on the moved start's one path (a contest the
+   * held move already reopened is open, so none reopens again). The event and its told start are
+   * read as they stand now: an event gone, never told of a move, or told its current start since
+   * the job was queued tells nothing, and the job leaves no row. The same change told twice is one
+   * job and one email, by their keys.
+   */
+  async tellSettledStart(sportEventId: string): Promise<BackgroundJobAnswer> {
+    const event = await this.deps.sportEvents.findById(sportEventId);
+    if (event === null) return DISCARD_BACKGROUND_JOB;
+    const toldStart = (await this.deps.rescheduleNotices.lastToldStarts([sportEventId])).get(sportEventId);
+    if (toldStart === undefined || !isToldOtherStart(toldStart, event)) return DISCARD_BACKGROUND_JOB;
+    const told = await this.deps.lifecycle.sportEventRescheduledJobs(event, toldStart, { membersToldRecently: false });
+    if (told.jobs.length === 0) return DISCARD_BACKGROUND_JOB;
+    // The job answers its follow-ups (#3152): the runner writes them with its outcome.
+    return new QueuesJobs(told.jobs, () => {
       told.queued();
       this.deps.logger?.info({ sportEventId: event.id, toldStart: toldStart.toISOString(), startDate: event.startDate.toISOString() }, 'Told members the start a synced event settled on');
-    }
+      return { changedCount: told.jobs.length };
+    });
   }
 
   /**
@@ -1476,7 +1525,6 @@ function providerEdition(
       ...(input.format !== undefined && { format: input.format }),
       startDate: dates.startDate,
       endDate: dates.endDate ?? undefined,
-      status: SportEventStatus.DRAFT,
       sportLeagueId: input.sportLeagueId,
       sportLeagueSeasonId: input.sportLeagueSeasonId,
       autoLifecycleEnabled: true,

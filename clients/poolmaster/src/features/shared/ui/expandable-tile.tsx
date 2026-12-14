@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Button } from "./button";
+import { buttonVariants } from "./button-variants";
 import { cn } from "./class-names";
 import { Tile } from "./tile";
 
@@ -37,17 +37,15 @@ export function ExpandableTile({
       id={id}
       padding="none"
     >
-      <Button
+      <button
         aria-expanded={isOpen}
-        className="flex-col items-stretch gap-2 rounded-2xl p-2 font-normal"
+        className={cn(buttonVariants({ layout: "row", size: "auto", variant: "ghost" }), "flex-col items-stretch gap-2 rounded-2xl p-2 font-normal")}
         data-testid={`${testId}-toggle`}
-        layout="row"
         onClick={onToggle}
-        size="auto"
-        variant="ghost"
+        type="button"
       >
         {face}
-      </Button>
+      </button>
       {actions && !isOpen ? (
         <div className="-mt-2 flex justify-end px-2 pb-2" data-testid={`${testId}-actions`}>{actions}</div>
       ) : null}

@@ -1,10 +1,10 @@
 import { sportEventSlots } from '../../support/sport-play';
 import { expectDefined } from '../../support/expect-defined';
-import { withHomeAway, homeAwayOf } from '../../support/match-sides';
+import { homeAwayOf, MatchSide, sideNumberOfMatchSide, withHomeAway } from '../../support/match-sides';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
 import type { ContestRepository } from '@poolmaster/shared/db';
-import { compareMatchPlaces, EventGrouping, isAtPlace, matchIsNeutralSite, MatchSide, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, type SportEventStatus as Status, HomeAway, sideNumberOfMatchSide, SeriesFormat, type ProviderPlace } from '@poolmaster/shared/domain';
+import { compareMatchPlaces, EventGrouping, isAtPlace, matchIsNeutralSite, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, type SportEventStatus as Status, HomeAway, SeriesFormat, type ProviderPlace } from '@poolmaster/shared/domain';
 import { ProviderGameSlateService, type ProviderGameSlateDeps } from '../../../packages/core-api/src/modules/events/provider-game-slate';
 import { SportEventBracketService, type BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { SportEventRoundService } from '../../../packages/core-api/src/modules/events/sport-event-round-service';
@@ -24,7 +24,7 @@ import { dateOnly, timed } from '../../support/timed-starts';
 
 const PROVIDER = 'balldontlie';
 /** An event none of whose slots has a bracket seat: only a one-round event loads the provider's games. */
-const NO_SEATS = { seatedBracket: () => Promise.resolve({ kind: 'NONE' as const }), followLoadedBracket: () => Promise.resolve() };
+const NO_SEATS = { seatedBracket: () => Promise.resolve({ kind: 'NONE' as const }), followLoadedBracket: () => Promise.resolve(), isSeatsFed: () => Promise.resolve(false) };
 /** The seats a slate reads, as a test stands them in. */
 type ProviderGameSlateDepsSeats = ProviderGameSlateDeps['seats'];
 /** The provider's ids for the regular-season week and the postseason the tests sync. */
@@ -114,7 +114,7 @@ function kickoffHolds(entered: readonly string[] = []) {
 }
 
 function game(id: string, home: string, away: string, hoursAfterKickoff: number): ProviderScheduledGame {
-  return { games: [{ providerGameId: id, gameNumber: 1 }], slotPlace: reg(11), homeTeamExternalId: `team-${home}`, awayTeamExternalId: `team-${away}`, scheduledAt: timed(new Date(KICKOFF.getTime() + hoursAfterKickoff * HOUR)) };
+  return { games: [{ providerGameId: id, gameNumber: 1 }], slotPlace: reg(11), teams: { homeExternalId: `team-${home}`, awayExternalId: `team-${away}` }, scheduledAt: timed(new Date(KICKOFF.getTime() + hoursAfterKickoff * HOUR)) };
 }
 
 const WEEK = [game('g2', 'Packers', 'Vikings', 3), game('g1', 'Bears', 'Lions', 0)];
@@ -146,6 +146,19 @@ describe('ProviderGameSlateService', () => {
     const unplaced = (id: string, home: string, away: string, hoursAfterKickoff: number): ProviderScheduledGame => ({ ...game(id, home, away, hoursAfterKickoff), slotPlace: undefined });
 
     await expect(service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: [unplaced('g1', 'Bears', 'Lions', 0), unplaced('g2', 'Packers', 'Vikings', 7 * 24)] }))
+      .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 1 });
+
+    expect(await matchesNow()).toEqual([[1, field.Bears, field.Lions, KICKOFF.toISOString()]]);
+  });
+
+  it('loads no game the feed marks as the postseason with no round into a week event, even one starting inside its week, and still loads the week\'s own games (#3214)', async () => {
+    const { service, event, field, store, matchesNow } = setup();
+    const week = { weekNumber: 26, startsAt: new Date(KICKOFF.getTime() - 24 * HOUR), endsAt: new Date(KICKOFF.getTime() + 6 * 24 * HOUR) };
+    store.feedScopes.set(event.id, { providerLeagueCode: 'nba', providerSeasonId: '2026', eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, seasonTypes: [], slotPlaces: [], windows: [], weeks: [{ seasonSlotId: store.eventSlotOf(event.id).id, week }] });
+    const regularGame = { ...game('g1', 'Bears', 'Lions', 0), slotPlace: undefined };
+    const playoffSeries = { ...game('g2', 'Packers', 'Vikings', 48), slotPlace: post() };
+
+    await expect(service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: [regularGame, playoffSeries] }))
       .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 1 });
 
     expect(await matchesNow()).toEqual([[1, field.Bears, field.Lions, KICKOFF.toISOString()]]);
@@ -208,7 +221,7 @@ describe('ProviderGameSlateService', () => {
     function series(gameTwoAt: Date, gameThreeAt: Date): ProviderScheduledGame {
       return {
         games: [{ providerGameId: 's1', gameNumber: 1 }, { providerGameId: 's2', gameNumber: 2, startsAt: timed(gameTwoAt) }, { providerGameId: 's3', gameNumber: 3, startsAt: timed(gameThreeAt) }],
-        slotPlace: reg(11), homeTeamExternalId: 'team-Bears', awayTeamExternalId: 'team-Lions', scheduledAt: timed(KICKOFF),
+        slotPlace: reg(11), teams: { homeExternalId: 'team-Bears', awayExternalId: 'team-Lions' }, scheduledAt: timed(KICKOFF),
       };
     }
     const kickoffs = async (store: InMemorySportEvents, sportEventId: string) => {
@@ -544,7 +557,7 @@ describe('ProviderGameSlateService', () => {
       };
       const seats = {
         seatedBracket: () => Promise.resolve({ kind: 'SEATED' as const, bracket: seatedShape.map((match) => bracketInputOf(match, rowOf)), fieldSeats: null }),
-        followLoadedBracket: () => Promise.resolve(),
+        followLoadedBracket: () => Promise.resolve(), isSeatsFed: () => Promise.resolve(false),
       };
       let sequence = 0;
       const bracket = new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
@@ -624,11 +637,73 @@ describe('ProviderGameSlateService', () => {
     const playoffGame = (id: string, roundNumber: number, home: number, away: number, hoursAfterKickoff = 0): ProviderScheduledGame => ({
       games: [{ providerGameId: id, gameNumber: 1 }],
       slotPlace: post(roundNumber),
-      homeTeamExternalId: team(home),
-      awayTeamExternalId: team(away),
+      teams: { homeExternalId: team(home), awayExternalId: team(away) },
       scheduledAt: timed(new Date(KICKOFF.getTime() + hoursAfterKickoff * HOUR)),
     });
     const WILD_CARD = [playoffGame('w1', 1, 2, 7), playoffGame('w2', 1, 3, 6), playoffGame('w3', 1, 4, 5)];
+
+    describe('a game the feed lists before its teams are known (#3252)', () => {
+      const FINAL_KICKOFF = new Date('2027-02-14T23:30:00.000Z');
+      const listed = (id: string, roundNumber: number): ProviderScheduledGame => ({ games: [{ providerGameId: id, gameNumber: 1 }], slotPlace: post(roundNumber), teams: null, scheduledAt: timed(FINAL_KICKOFF) });
+      const kickoffsOf = (store: InMemorySportEvents, roundNumber: number) => store.matchRows
+        .filter((match) => match.roundNumber === roundNumber)
+        .sort(compareMatchPlaces)
+        .map((match) => match.scheduledDate?.toISOString() ?? null);
+
+      it('gives a round\'s only match, both its sides still to be set, the kickoff of the one game the feed places in that round, at its neutral site with no side set', async () => {
+        const { sync, store } = playoffSetup();
+        await sync(WILD_CARD);
+
+        await sync([...WILD_CARD, listed('final', 3)]);
+
+        expect(kickoffsOf(store, 3)).toEqual([FINAL_KICKOFF.toISOString()]);
+        const final = expectDefined(store.matchRows.find((match) => match.roundNumber === 3));
+        expect([matchIsNeutralSite(final), homeAwayOf(final).homeSportEventParticipantId, homeAwayOf(final).awaySportEventParticipantId]).toEqual([true, null, null]);
+      });
+
+      it('leaves a round\'s only match its timed kickoff when the feed lists the game with a day only, and takes the feed\'s timed listing (#3063)', async () => {
+        const { sync, store } = playoffSetup();
+        await sync(WILD_CARD);
+        const dayOnly: ProviderScheduledGame = { ...listed('final', 3), scheduledAt: dateOnly(new Date('2027-02-14T00:00:00.000Z')) };
+
+        await sync([...WILD_CARD, listed('final', 3)]);
+        await sync([...WILD_CARD, dayOnly]);
+        expect(kickoffsOf(store, 3)).toEqual([FINAL_KICKOFF.toISOString()]);
+
+        const later = new Date(FINAL_KICKOFF.getTime() + HOUR);
+        await sync([...WILD_CARD, { ...listed('final', 3), scheduledAt: timed(later) }]);
+        expect(kickoffsOf(store, 3)).toEqual([later.toISOString()]);
+      });
+
+      it('gives nothing to a round of several matches: the feed does not say which match the time belongs to', async () => {
+        const { sync, store } = playoffSetup();
+        await sync(WILD_CARD);
+
+        await sync([...WILD_CARD, listed('divisional-1', 2), listed('divisional-2', 2)]);
+
+        expect(kickoffsOf(store, 2)).toEqual([null, null]);
+      });
+
+      it('gives nothing when two teamless games claim a round of one match, or for a game no round of the event takes', async () => {
+        const { sync, store } = playoffSetup();
+        await sync(WILD_CARD);
+
+        await sync([...WILD_CARD, listed('final', 3), listed('final-again', 3), listed('elsewhere', 9)]);
+
+        expect(kickoffsOf(store, 3)).toEqual([null]);
+      });
+
+      it('gives nothing to a round\'s only match once one of its sides is set: the feed then lists the game with its teams', async () => {
+        const { sync, store, event, rowOf } = playoffSetup();
+        await sync(WILD_CARD);
+        await moveEventStatus(store.sportEventRepo(), event.id, SportEventStatus.SCHEDULED);
+        store.matchRows = store.matchRows.map((match) => (match.roundNumber === 3 ? withHomeAway(match, { homeSportEventParticipantId: rowOf(1) }) : match));
+
+        await sync([...WILD_CARD, listed('final', 3)]);
+
+        expect(kickoffsOf(store, 3)).toEqual([null]);
+      });
+    });
 
     it('loads a seated draft playoff\'s whole bracket from its seats, first round to final, with its links and no seed group, only the final at a neutral site as its slot says', async () => {
       const { sync, sides, rowOf, store, event } = playoffSetup();
@@ -659,9 +734,19 @@ describe('ProviderGameSlateService', () => {
 
     it('gives a seated draft playoff\'s first-round matches their kickoffs on its first load from games the feed names no round for, found by the pair each seat holds', async () => {
       const { sync, store } = playoffSetup();
-      const unplaced = (game: ProviderScheduledGame): ProviderScheduledGame => ({ games: game.games, homeTeamExternalId: game.homeTeamExternalId, awayTeamExternalId: game.awayTeamExternalId, scheduledAt: game.scheduledAt });
+      const unplaced = (game: ProviderScheduledGame): ProviderScheduledGame => ({ games: game.games, teams: game.teams, scheduledAt: game.scheduledAt });
 
       await sync([playoffGame('w1', 1, 2, 7, 3), playoffGame('w2', 1, 3, 6, 1), playoffGame('w3', 1, 4, 5, 5)].map(unplaced));
+
+      const firstRound = store.matchRows.filter((match) => match.roundNumber === 1).sort((left, right) => left.matchNumber - right.matchNumber);
+      expect(firstRound.map((match) => match.scheduledDate?.toISOString() ?? null)).toEqual([3, 1, 5].map((hours) => new Date(KICKOFF.getTime() + hours * HOUR).toISOString()));
+    });
+
+    it('gives a seated draft playoff\'s first-round matches their kickoffs from games the feed marks as the postseason with no round, found by the pair each seat holds (#3214)', async () => {
+      const { sync, store } = playoffSetup();
+      const markedPostseason = (game: ProviderScheduledGame): ProviderScheduledGame => ({ ...game, slotPlace: post() });
+
+      await sync([playoffGame('w1', 1, 2, 7, 3), playoffGame('w2', 1, 3, 6, 1), playoffGame('w3', 1, 4, 5, 5)].map(markedPostseason));
 
       const firstRound = store.matchRows.filter((match) => match.roundNumber === 1).sort((left, right) => left.matchNumber - right.matchNumber);
       expect(firstRound.map((match) => match.scheduledDate?.toISOString() ?? null)).toEqual([3, 1, 5].map((hours) => new Date(KICKOFF.getTime() + hours * HOUR).toISOString()));
@@ -854,7 +939,7 @@ describe('ProviderGameSlateService', () => {
 
     /** A group match: no place in the feed, kicking off this many hours after the first matchday opens. */
     const groupMatch = (id: string, home: string, away: string, hoursIn: number): ProviderScheduledGame => ({
-      games: [{ providerGameId: id, gameNumber: 1 }], homeTeamExternalId: `team-${home}`, awayTeamExternalId: `team-${away}`, scheduledAt: timed(new Date(KICKOFF.getTime() + hoursIn * HOUR)),
+      games: [{ providerGameId: id, gameNumber: 1 }], teams: { homeExternalId: `team-${home}`, awayExternalId: `team-${away}` }, scheduledAt: timed(new Date(KICKOFF.getTime() + hoursIn * HOUR)),
     });
     const GROUP_STAGE = [
       groupMatch('m1', 'Argentina', 'Brazil', 2), groupMatch('m2', 'France', 'Japan', 5),
@@ -895,7 +980,7 @@ describe('ProviderGameSlateService', () => {
     });
 
     it('writes no round from the feed for an event with bracket seats, even while they cannot be read: its bracket is its seats\' alone', async () => {
-      const { sync, rows } = tournamentSetup({ seats: () => ({ seatedBracket: () => Promise.resolve({ kind: 'UNREADABLE' as const }), followLoadedBracket: () => Promise.resolve() }) });
+      const { sync, rows } = tournamentSetup({ seats: () => ({ seatedBracket: () => Promise.resolve({ kind: 'UNREADABLE' as const }), followLoadedBracket: () => Promise.resolve(), isSeatsFed: () => Promise.resolve(false) }) });
 
       await expect(sync([...GROUP_STAGE, ...ROUND_OF_32])).resolves.toMatchObject({ outcome: 'UNCHANGED' });
 
@@ -920,7 +1005,7 @@ describe('ProviderGameSlateService', () => {
             },
           ],
         }),
-        followLoadedBracket: () => Promise.resolve(),
+        followLoadedBracket: () => Promise.resolve(), isSeatsFed: () => Promise.resolve(false),
       });
       const EMPTY_SEATS = [{ home: null, away: null }, { home: null, away: null }];
 
@@ -928,7 +1013,7 @@ describe('ProviderGameSlateService', () => {
         let filled: { home: string | null; away: string | null }[] = EMPTY_SEATS;
         const { sync, rows, field } = tournamentSetup({ knockout: [SlotKind.SEMIFINAL, SlotKind.FINAL], seats: (rowOf) => ({
           seatedBracket: (...args) => seatedKnockout(filled === EMPTY_SEATS ? EMPTY_SEATS : [{ home: rowOf.Argentina, away: rowOf.Japan }, { home: rowOf.France, away: rowOf.Brazil }])().seatedBracket(...args),
-          followLoadedBracket: () => Promise.resolve(),
+          followLoadedBracket: () => Promise.resolve(), isSeatsFed: () => Promise.resolve(false),
         }) });
 
         await expect(sync(GROUP_STAGE)).resolves.toMatchObject({ outcome: 'LOADED', matchCount: 9 });
@@ -952,19 +1037,21 @@ describe('ProviderGameSlateService', () => {
       });
     });
 
-    it('adds a game the feed places later in a matchday already written, numbered after its stored games, and leaves a game whose team already plays that matchday alone', async () => {
+    it('adds the games the feed places later in a matchday already written, numbered after its stored games, a team already playing that matchday included, and adds no second match for a game a stored match is (#3265)', async () => {
       const { sync, rows, store, event, field } = tournamentSetup();
       // Matchday 3's second game is not in the feed yet.
       await sync(GROUP_STAGE.slice(0, 5));
       await moveEventStatus(store.sportEventRepo(), event.id, SportEventStatus.SCHEDULED);
       // It arrives kicking off before the stored one, so the slate alone would number it first.
       const late = groupMatch('m6', 'Brazil', 'France', 97);
-      const repaired = groupMatch('m7', 'Argentina', 'Brazil', 99);
+      // A second game for Argentina, who already play matchday 3: a round of games limits nothing about how often a team plays.
+      const second = groupMatch('m7', 'Argentina', 'Brazil', 99);
 
-      await expect(sync([...GROUP_STAGE.slice(0, 5), late, repaired]))
-        .resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 3, matchNumber: 2 }] });
+      await expect(sync([...GROUP_STAGE.slice(0, 5), late, second]))
+        .resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 3, matchNumber: 2 }, { roundNumber: 3, matchNumber: 3 }] });
 
-      expect(rows().filter(([roundNumber]) => roundNumber === 3)).toEqual([[3, 1, field.Argentina, field.Japan], [3, 2, field.Brazil, field.France]]);
+      expect(rows().filter(([roundNumber]) => roundNumber === 3)).toEqual([[3, 1, field.Argentina, field.Japan], [3, 2, field.Brazil, field.France], [3, 3, field.Argentina, field.Brazil]]);
+      await expect(sync([...GROUP_STAGE.slice(0, 5), late, second])).resolves.toEqual({ outcome: 'UNCHANGED', sportEventId: event.id });
     });
 
     it('moves the kickoff of the match in a game\'s own round when its two teams meet twice, a group game and a knockout rematch', async () => {
@@ -980,6 +1067,88 @@ describe('ProviderGameSlateService', () => {
 
       const kickoffOf = (roundNumber: number) => expectDefined(store.matchRows.find((match) => isAtPlace(match, { roundNumber, matchNumber: 1 }))).scheduledDate;
       expect([kickoffOf(3), kickoffOf(4)]).toEqual([new Date(KICKOFF.getTime() + 99 * HOUR), new Date(KICKOFF.getTime() + 150 * HOUR)]);
+    });
+  });
+
+  describe('a round of games in which a team plays more than once (#3265)', () => {
+    /** A week's game with no place, as a calendar week's rating games come. */
+    const weekGame = (id: string, home: string, away: string, hoursAfterKickoff: number): ProviderScheduledGame => ({ ...game(id, home, away, hoursAfterKickoff), slotPlace: reg(11) });
+    // The Bears play all three; the Bears and the Lions meet twice, two days apart.
+    const BUSY_WEEK = [weekGame('w1', 'Bears', 'Lions', 0), weekGame('w2', 'Bears', 'Packers', 24), weekGame('w3', 'Lions', 'Bears', 48)];
+    const weekSetup = (options: { status?: Status } = {}) => setup({ slotKind: SlotKind.WEEK, ...options });
+    const syncOf = (context: ReturnType<typeof setup>) => (games: readonly ProviderScheduledGame[]) =>
+      context.service.syncGames({ sportEventId: context.event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games });
+    /** Each match's number and the provider id its Game 1 holds. */
+    const gameOneIds = async (context: ReturnType<typeof setup>) => {
+      const held = await context.games.findBySportEvent(context.event.id, 'BALLDONTLIE');
+      return context.store.matchRows.filter((match) => match.sportEventId === context.event.id).sort((left, right) => left.matchNumber - right.matchNumber)
+        .map((match) => [match.matchNumber, held.find((each) => each.game.sportEventRoundMatchId === match.id && each.game.gameNumber === 1)?.externalId ?? null]);
+    };
+
+    it('loads a week with a repeated pair as one match per feed game, each Game 1 holding its own provider game id', async () => {
+      const context = weekSetup();
+      const { field } = context;
+
+      await expect(syncOf(context)(BUSY_WEEK)).resolves.toEqual({ outcome: 'LOADED', sportEventId: context.event.id, matchCount: 3 });
+
+      expect(await context.matchesNow()).toEqual([
+        [1, field.Bears, field.Lions, KICKOFF.toISOString()],
+        [2, field.Bears, field.Packers, new Date(KICKOFF.getTime() + 24 * HOUR).toISOString()],
+        [3, field.Lions, field.Bears, new Date(KICKOFF.getTime() + 48 * HOUR).toISOString()],
+      ]);
+      expect(await gameOneIds(context)).toEqual([[1, 'w1'], [2, 'w2'], [3, 'w3']]);
+    });
+
+    it('writes nothing when a draft week with a repeated pair already holds the provider\'s games', async () => {
+      const context = weekSetup();
+      await syncOf(context)(BUSY_WEEK);
+      const ids = context.store.matchRows.map((match) => match.id).sort();
+
+      await expect(syncOf(context)(BUSY_WEEK)).resolves.toEqual({ outcome: 'UNCHANGED', sportEventId: context.event.id });
+
+      expect(context.store.matchRows.map((match) => match.id).sort()).toEqual(ids);
+    });
+
+    it('moves the kickoff of the right one of two meetings of a pair, found by the provider game id its Game holds', async () => {
+      const context = weekSetup();
+      await syncOf(context)(BUSY_WEEK);
+      await moveEventStatus(context.store.sportEventRepo(), context.event.id, SportEventStatus.SCHEDULED);
+
+      await expect(syncOf(context)([BUSY_WEEK[0], BUSY_WEEK[1], weekGame('w3', 'Lions', 'Bears', 50)]))
+        .resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: context.event.id, matches: [{ roundNumber: 1, matchNumber: 3 }] });
+
+      expect((await context.matchesNow()).map(([matchNumber, , , kickoff]) => [matchNumber, kickoff])).toEqual([
+        [1, KICKOFF.toISOString()],
+        [2, new Date(KICKOFF.getTime() + 24 * HOUR).toISOString()],
+        [3, new Date(KICKOFF.getTime() + 50 * HOUR).toISOString()],
+      ]);
+    });
+
+    it('reloads a draft week none of whose games is played when the feed adds a second meeting of a pair', async () => {
+      const context = weekSetup();
+      await syncOf(context)([BUSY_WEEK[0]]);
+
+      await expect(syncOf(context)([BUSY_WEEK[0], BUSY_WEEK[2]])).resolves.toEqual({ outcome: 'LOADED', sportEventId: context.event.id, matchCount: 2 });
+
+      expect(await gameOneIds(context)).toEqual([[1, 'w1'], [2, 'w3']]);
+    });
+
+    it('leaves out and logs a game whose two teams hold two unmapped matches of its round, never choosing one by order', async () => {
+      const context = weekSetup();
+      const { field } = context;
+      // An admin's week: the Bears and the Lions twice, neither Game holding a provider id.
+      const meeting = (matchNumber: number): BracketMatchInput => ({
+        roundNumber: 1, matchNumber, isNeutralSite: false, scheduledDate: KICKOFF, advancesTo: null,
+        sides: [{ sideNumber: 1, sportEventParticipantId: field.Lions, homeAway: HomeAway.AWAY }, { sideNumber: 2, sportEventParticipantId: field.Bears, homeAway: HomeAway.HOME }],
+      });
+      await context.bracket.loadBracket(context.event.id, [meeting(1), meeting(2)]);
+      await moveEventStatus(context.store.sportEventRepo(), context.event.id, SportEventStatus.SCHEDULED);
+
+      await expect(syncOf(context)([weekGame('w1', 'Bears', 'Lions', 5)])).resolves.toEqual({ outcome: 'UNCHANGED', sportEventId: context.event.id });
+
+      expect((await context.matchesNow()).map(([, , , kickoff]) => kickoff)).toEqual([KICKOFF.toISOString(), KICKOFF.toISOString()]);
+      expect(await gameOneIds(context)).toEqual([[1, null], [2, null]]);
+      expect(context.logger.warn).toHaveBeenCalledWith(expect.objectContaining({ ambiguousGames: ['w1'] }), expect.any(String));
     });
   });
 });

@@ -10,7 +10,6 @@ import {
   useDisplayPreferences,
   type Fact,
 } from '@/features/shared/ui';
-import { throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -55,12 +54,10 @@ export function EventRoundDialog({
 
   const saveMutation = useInvalidatingMutation({
     mutationFn: async (values: RoundScheduleValues) => {
-      const response = await updateEventRounds({
+      await updateEventRounds({
         path: { eventId: event.id },
         body: roundScheduleRequestBody(row, values, timeZone),
       });
-      if (!response.data?.rounds)
-        throwApiError(response.error, 'The round schedule response is missing data.');
     },
     invalidates: [
       QueryKeys.rootAdmin.manageSport.rounds(event.id),

@@ -5,8 +5,9 @@ import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read
 import { mapToSquadMembership } from './prisma-squad-membership-repository';
 import { mapToUser } from './prisma-user-repository';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
+import { lockContestRows } from './contest-row-lock';
 
-/** A team created at the same moment as another of its name names the name it lost (#2869). */
+/** A team created or renamed at the same moment as another of its name names the name it lost (#2869, #3131). */
 const SQUAD_UNIQUE_KEYS: readonly UniqueIndexKey[] = [{ columns: ['league_id', 'name'], key: UniqueKey.SQUAD_NAME }];
 
 /**
@@ -26,7 +27,7 @@ function squadDetailsInclude(leagueMembership: Prisma.LeagueMembershipWhereInput
       include: {
         user: {
           omit: { passwordHash: true },
-          include: { memberships: { where: leagueMembership, select: { role: true } } },
+          include: { memberships: { where: leagueMembership, select: { role: true, status: true } } },
         },
       },
     },
@@ -78,16 +79,6 @@ export class PrismaSquadRepository implements SquadRepository {
     return this.prisma.squad.count({ where: { leagueId, isActive: true } });
   }
 
-  async findByLeagueAndName(leagueId: string, name: string): Promise<Squad | null> {
-    // Resolves against the @@unique([leagueId, name]) index, so at most one row, and
-    // deliberately unfiltered by isActive — the constraint covers inactive squads too.
-    const row = await this.prisma.squad.findUnique({
-      // poolmaster-allow-name-match: the duplicate-name check; a team name the member chooses is unique per league
-      where: { leagueId_name: { leagueId, name } },
-    });
-    return row ? mapToSquad(row) : null;
-  }
-
   async create(squad: Omit<Squad, 'id' | 'createdAt' | 'updatedAt'>): Promise<Squad> {
     const row = await refusingTakenKeys(SQUAD_UNIQUE_KEYS, () => this.prisma.squad.create({
       data: {
@@ -102,10 +93,25 @@ export class PrismaSquadRepository implements SquadRepository {
   }
 
   async editDetails(id: string, details: SquadDetailsEdit): Promise<Squad> {
-    return this.written(id, {
+    // A rename the league's name key refuses (another team holds the name, or took it at the same
+    // moment) names the key it lost to (#3131, #3151).
+    return refusingTakenKeys(SQUAD_UNIQUE_KEYS, () => this.written(id, {
       ...(details.name !== undefined && { name: details.name }),
       ...(details.iconKey !== undefined && { iconKey: details.iconKey }),
-    });
+    }));
+  }
+
+  async lockEnteredContests(squadId: string): Promise<void> {
+    const entries = await this.prisma.contestEntry.findMany({ where: { squadId }, select: { contestId: true } });
+    await lockContestRows(this.prisma, entries.map((entry) => entry.contestId));
+  }
+
+  async deleteSquadCascade(squadId: string): Promise<void> {
+    await this.prisma.contestEntryPick.deleteMany({ where: { entry: { squadId } } });
+    await this.prisma.contestEntry.deleteMany({ where: { squadId } });
+    await this.prisma.squadOwnerInvitation.deleteMany({ where: { squadId } });
+    await this.prisma.squadMembership.deleteMany({ where: { squadId } });
+    await this.prisma.squad.delete({ where: { id: squadId }, select: { id: true } });
   }
 
   async inactivate(id: string): Promise<Squad> {
@@ -116,7 +122,7 @@ export class PrismaSquadRepository implements SquadRepository {
     return this.written(id, { isActive: true });
   }
 
-  private async written(id: string, data: Prisma.SquadUpdateInput): Promise<Squad> {
+  private async written(id: string, data: Prisma.SquadUncheckedUpdateManyInput): Promise<Squad> {
     return mapToSquad(await forgettingReads(ReadMemoKey.squad, () => this.prisma.squad.update({ where: { id }, data })));
   }
 
@@ -142,6 +148,7 @@ function mapToSquadDetails(row: SquadDetailsRow): SquadDetails {
       membership: mapToSquadMembership(membership),
       user: mapToUser(membership.user),
       leagueRole: membership.user.memberships[0]?.role ?? null,
+      leagueMembershipStatus: membership.user.memberships[0]?.status ?? null,
     })),
   };
 }

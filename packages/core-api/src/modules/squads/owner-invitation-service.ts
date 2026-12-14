@@ -603,7 +603,6 @@ export class SquadOwnerInvitationService {
         leagueId,
         userId,
         role: LeagueRole.MEMBER,
-        status: LeagueMembershipStatus.ACTIVE,
         joinedAt: now,
       });
 
@@ -623,7 +622,6 @@ export class SquadOwnerInvitationService {
         squadId,
         leagueId,
         userId,
-        status: SquadMembershipStatus.ACTIVE,
         joinedAt: now,
       });
     }
@@ -673,8 +671,6 @@ function toInvitationDto(
     // Where it stands as it is read, expiry included (#2411).
     status: invitationStateOf(invitation, now),
     invitedBy: invitation.invitedBy,
-    acceptedBy: invitation.acceptedBy ?? null,
-    acceptedAt: invitation.acceptedAt?.toISOString() ?? null,
     expiresAt: invitation.expiresAt?.toISOString() ?? null,
     replacementForUserId: invitation.replacementForUserId ?? null,
     createdAt: invitation.createdAt.toISOString(),

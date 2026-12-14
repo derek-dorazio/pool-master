@@ -1,6 +1,7 @@
 import { expect } from '@jest/globals';
 import {
   ContestConfigTemplateDtoSchema,
+  ContestConfigurationDtoSchema,
   ContestConfigurationRequestSchema,
   ContestManagementResponseSchema,
   CONTEST_CONFIGURATION_REQUIRED,
@@ -156,7 +157,7 @@ describe('contest-management dto schemas', () => {
       sortOrder: 1,
       isDefault: true,
       active: true,
-      rulesLimits: { rosterSizeMax: 10, picksPerEntryMax: 5, maxSquaresPerEntryMax: 10, livesMax: 2, livesDefault: 1, rankedTopNMax: null },
+      rulesLimits: { rosterSizeMax: 10, picksPerEntryMax: 5, maxSquaresPerEntryMax: 10, livesMax: 2, rankedTopNMax: null },
       fixedEntryLimit: null,
       scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
       scoringBounds: contestScoringBounds(),
@@ -193,6 +194,26 @@ describe('contest-management dto schemas', () => {
     expect(ContestConfigTemplateDtoSchema.safeParse({ ...template, sportLeagueId: null }).success).toBe(false);
   });
 
+  it('answers a survivor\'s rules with its lives and team reuse always there, while a request may leave either out', () => {
+    const survivor = { contestType: 'SURVIVOR', maxEntriesPerSquad: 1 };
+    const stored = { id: 'configuration-1', contestId: 'contest-1', ...survivor };
+
+    expect(ContestConfigurationDtoSchema.safeParse({ ...stored, lives: 2, reuseTeamsOnceAllUsed: false }).success).toBe(true);
+    expect(ContestConfigurationDtoSchema.safeParse({ ...stored, lives: 2 }).success).toBe(false);
+    expect(ContestConfigurationDtoSchema.safeParse({ ...stored, reuseTeamsOnceAllUsed: false }).success).toBe(false);
+    expect(ContestConfigurationRequestSchema.safeParse(survivor).success).toBe(true);
+  });
+
+  it('answers a pick\'em\'s rules with its ranked top N always there (null for every game), while a request may leave it out', () => {
+    const pickEm = { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', maxEntriesPerSquad: 1 };
+    const stored = { id: 'configuration-1', contestId: 'contest-1', ...pickEm };
+
+    expect(ContestConfigurationDtoSchema.safeParse({ ...stored, rankedTopN: null }).success).toBe(true);
+    expect(ContestConfigurationDtoSchema.safeParse({ ...stored, rankedTopN: 25 }).success).toBe(true);
+    expect(ContestConfigurationDtoSchema.safeParse(stored).success).toBe(false);
+    expect(ContestConfigurationRequestSchema.safeParse(pickEm).success).toBe(true);
+  });
+
   // pool-master-41t — the commissioner management detail echoes the linked
   // event's effective tiers read-only (plans/124 §4.6/§5.3).
   it('accepts a management detail response carrying each event\'s read-only effectiveTiers echo', () => {
@@ -208,7 +229,7 @@ describe('contest-management dto schemas', () => {
         canChangeCoverage: false,
         canChangeBoxLimit: false,
         picksByTier: true,
-        rulesLimits: { rosterSizeMax: 10, picksPerEntryMax: 5, maxSquaresPerEntryMax: 10, livesMax: 2, livesDefault: 1, rankedTopNMax: null },
+        rulesLimits: { rosterSizeMax: 10, picksPerEntryMax: 5, maxSquaresPerEntryMax: 10, livesMax: 2, rankedTopNMax: null },
         fixedEntryLimit: null,
         cupWeight: 'NORMAL',
         tiebreaker: null,

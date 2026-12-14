@@ -3,7 +3,7 @@
  * name, each with its ways to play. Public reads: nothing here is about a league or a user.
  */
 import { z } from 'zod';
-import { ContestOpeningReason, ContestType, EventPageOfferState, Sport, URL_SEGMENT_PATTERN } from '@poolmaster/shared/domain';
+import { ContestType, EventPageOfferState, Sport, URL_SEGMENT_PATTERN } from '@poolmaster/shared/domain';
 import { DateTimeSchema, EVENT_NAME_FIELDS } from './common.dto';
 import { ContestConfigTemplateDtoSchema } from './contest-management.dto';
 import { PlatformScoringProfileWeightDtoSchema } from './profiles.dto';
@@ -43,7 +43,6 @@ export const EventPageOfferDtoSchema = z.object({
   sortOrder: z.number().int().describe('Where the offer sits on its page, first first.'),
   isPrimary: z.boolean().describe('The offer whose next slot heads the page: its dates are the page\'s. A page has one.'),
   state: z.enum(EventPageOfferState).describe('OPEN: Create contest would take the contest on the next slot\'s event now. NOT_YET: the event is still to open (not released, field not loaded, or a bracket\'s teams not set); show when it is expected from its start date.'),
-  waitingFor: z.enum(ContestOpeningReason).nullable().describe('What a NOT_YET offer waits for: EVENT_NOT_RELEASED, FIELD_NOT_LOADED or BRACKET_NOT_SET. Null when OPEN.'),
   nextSlot: EventPageNextSlotDtoSchema,
   closesAt: DateTimeSchema.describe('When the offer\'s contest stops taking entries on the next slot: the setup\'s cutoff on its event (for a contest over several slots, its first covered slot\'s), as Create contest decides it (#2507). Show it as given.'),
   scoringProfile: EventPageOfferScoringProfileDtoSchema.nullable().describe('For an offer whose setup scores players by a composite (a Clutch Card), its sport league\'s current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup.'),
@@ -58,29 +57,25 @@ export const EventPageDtoSchema = z.object({
   redirectTo: z.object(EventPageAddressShape).nullable().describe('For a retired page with a successor, the page its URL now goes to; null otherwise.'),
   sportLeagueId: z.uuid().describe('The sport league whose slot the page shows (#2050).'),
   sportLeagueName: z.string().describe('The sport league as screens away from its sport\'s own pages name it, such as "NFL".'),
-  sportLeagueCompetitionSlotId: z.uuid().describe('The slot definition the page shows (#2010, #2050), such as the NFL\'s conference championships: each Season has a slot of it, and every offer is shown with the next one not yet over.'),
   offers: z.array(EventPageOfferDtoSchema).describe('The page\'s ways to play in order, each with its next slot. Offers with no slot left to take the contest are left out, so an active page can have none: it is between seasons.'),
 }).describe('A public event page, such as Championship Weekend: a curated grouping of contest setups on the slots a fan would call one event.');
 export type EventPageDto = z.infer<typeof EventPageDtoSchema>;
 
 export const EventPageResponseSchema = z.object({
   eventPage: EventPageDtoSchema,
+  nextUp: EventPageDtoSchema.nullable().describe('The page to show as next up (#3140): the sport\'s first upcoming page, soonest first, whose primary offer\'s slot starts after this page\'s; when this page has no dated primary offer, the sport\'s soonest other upcoming page. Null for a retired page, or when nothing comes after it. Show it as given.'),
 }).describe('One event page.');
 export type EventPageResponse = z.infer<typeof EventPageResponseSchema>;
 
 export const EventPageListQuerySchema = z.object({
   sport: z.enum(Sport).optional().describe('Only this sport\'s pages. Omitted: every sport\'s.'),
-  upcoming: z
-    .boolean()
-    .optional()
-    .describe('true: only the pages with a slot coming, the one their primary offer shows (with `contestType`, their soonest offer of that type), soonest first (#1202). Omitted or false: every active page, by sport then display order.'),
   contestType: z.enum(ContestType).optional().describe('Only offers of this contest type, and only the pages left with one (#2507): the Clutch Card page\'s calendar asks for CLUTCH_CARD. Omitted: every offer.'),
 }).describe('Filters for the event page list.');
 export type EventPageListQuery = z.infer<typeof EventPageListQuerySchema>;
 
 export const EventPageListResponseSchema = z.object({
-  eventPages: z.array(EventPageDtoSchema).describe('The active pages, by sport then display order, or soonest first when only the upcoming ones are asked for. A page between seasons has no offers.'),
-}).describe('The active event pages.');
+  eventPages: z.array(EventPageDtoSchema).describe('The active pages with a slot coming, the one their primary offer shows (with `contestType`, their soonest offer of that type), soonest first (#1202). A page between seasons has no offers, so it is not listed.'),
+}).describe('The active event pages with a slot coming.');
 export type EventPageListResponse = z.infer<typeof EventPageListResponseSchema>;
 
 registerSchema('EventPageNextSlotDto', EventPageNextSlotDtoSchema);

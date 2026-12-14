@@ -11,11 +11,17 @@ import {
 } from './invitation-service';
 import { sendError } from '../../core/error-handler';
 import type { UserRepository } from '@poolmaster/shared/db';
+import type { AcceptInvitationRequest } from '@poolmaster/shared/dto';
+import { SquadOperationError } from '../squads/errors';
 import type { LeagueInvitation } from '@poolmaster/shared/domain';
 import {
+  mapLeagueInvitationListToDto,
   mapLeagueInvitationToDto,
   mapLeagueMembershipToDto,
 } from '../../mappers/leagues-extra.mapper';
+
+/** The refusals of the team name a joiner chose, which the join answers with 400 (#3131). */
+const TEAM_CHOICE_REFUSALS: ReadonlySet<string> = new Set(['SQUAD_NAME_TAKEN', 'SQUAD_NAME_REQUIRED']);
 
 /** The league invitation route handlers; each calls `InvitationService`. */
 export function createInvitationHandlers(
@@ -96,15 +102,12 @@ export function createInvitationHandlers(
       action: 'leagueInvitationRoute.list.enter',
       data: { leagueId: request.params.id, userId: request.authUser?.userId ?? null },
     }, 'Handling list league invitations request');
-    const invitations = await invitationService.listOutstandingInvitations(request.params.id);
-    const at = now();
+    const outstanding = await invitationService.listOutstandingInvitations(request.params.id);
     logger.info({
       action: 'leagueInvitationRoute.list.success',
-      data: { leagueId: request.params.id, invitationCount: invitations.length },
+      data: { leagueId: request.params.id, invitationCount: outstanding.invitations.length },
     }, 'Listed league invitations');
-    return reply.send({
-      invitations: invitations.map(({ invitation, emailState }) => mapLeagueInvitationToDto(invitation, emailState, at)),
-    });
+    return reply.send(mapLeagueInvitationListToDto(outstanding));
   }
 
   async function resendInvitation(
@@ -230,7 +233,7 @@ export function createInvitationHandlers(
   }
 
   async function acceptInvitation(
-    request: FastifyRequest<{ Body: { inviteCode: string } }>,
+    request: FastifyRequest<{ Body: AcceptInvitationRequest }>,
     reply: FastifyReply,
   ): Promise<void> {
     const logger = request.contextLogger ?? request.log;
@@ -249,6 +252,7 @@ export function createInvitationHandlers(
       const membership = await invitationService.acceptInvitation(
         request.body.inviteCode,
         userId,
+        { name: request.body.teamName, iconKey: request.body.teamIconKey },
       );
       logger.info({
         action: 'leagueInvitationRoute.accept.success',
@@ -276,6 +280,15 @@ export function createInvitationHandlers(
           action: 'leagueInvitationRoute.accept.invalid',
           data: { userId, errorCode: err.code },
         }, 'Rejected league invitation acceptance');
+        return sendError(reply, 400, err.code, err.message);
+      }
+      if (err instanceof SquadOperationError && TEAM_CHOICE_REFUSALS.has(err.code)) {
+        // The chosen team name is blank or taken: nothing was written, the join included (#3131).
+        // Any other team refusal is not the joiner's choice and goes on to its own answer.
+        logger.warn({
+          action: 'leagueInvitationRoute.accept.teamRefused',
+          data: { userId, errorCode: err.code },
+        }, 'Rejected league invitation acceptance for its team choice');
         return sendError(reply, 400, err.code, err.message);
       }
       throw err;

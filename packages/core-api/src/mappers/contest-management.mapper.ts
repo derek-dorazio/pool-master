@@ -30,14 +30,22 @@ export function mapContestConfigTemplateDto(
   };
 }
 
-/** An offering as Create contest reads it (#2020): every fact computed by `offeringsOf`. */
+/** An offering as Create contest reads it (#2020): the facts `offeringsOf` computed that a screen shows. */
 export function toContestOfferingDto(offering: ContestOffering): ContestOfferingDto {
   return {
-    ...offering,
+    templateId: offering.templateId,
+    contestType: offering.contestType,
+    sportLeagueId: offering.sportLeagueId,
+    sportLeagueSeasonId: offering.sportLeagueSeasonId,
+    sportEventId: offering.sportEventId,
+    startingSlotId: offering.startingSlotId,
     seasonSlotIds: [...offering.seasonSlotIds],
-    teams: offering.teams.map((team) => ({ ...team })),
+    label: offering.label,
+    suggestedName: offering.suggestedName,
     startsAt: offering.startsAt?.toISOString() ?? null,
     endsAt: offering.endsAt?.toISOString() ?? null,
+    opening: offering.opening,
+    teams: offering.teams.map((team) => ({ ...team })),
   };
 }
 

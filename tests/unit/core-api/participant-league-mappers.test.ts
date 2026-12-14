@@ -7,7 +7,7 @@ import type { LeagueInvitation, SportEventParticipant } from '@poolmaster/shared
 import { EmailMessageStatus, EmailSkipReason, InvitationStatus, InviteType } from '@poolmaster/shared/domain';
 import { buildInvitation, buildMembership, buildParticipant, buildUser } from '../../factories';
 import { mapContestEntryPickRowToDomain, type ContestEntryPickRow } from '../../../packages/core-api/src/mappers/contest-entry-picks.mapper';
-import { mapLeagueInvitationToDto, mapLeagueMembershipToDto } from '../../../packages/core-api/src/mappers/leagues-extra.mapper';
+import { mapLeagueInvitationListToDto, mapLeagueInvitationToDto, mapLeagueMembershipToDto } from '../../../packages/core-api/src/mappers/leagues-extra.mapper';
 import {
   mapParticipantProviderMappingToDto,
   mapParticipantToDto,
@@ -178,19 +178,17 @@ describe('league membership and invitation mappers', () => {
     updatedAt: updated,
   });
 
-  it('gives a join link with no email, expiry or acceptance, and no email sent, nulls for each', () => {
+  it('gives a join link with no email or expiry, and no email sent, nulls for each', () => {
     expect(mapLeagueInvitationToDto(joinLink, null, new Date())).toMatchObject({
       email: null,
       expiresAt: null,
-      acceptedAt: null,
-      acceptedBy: null,
       emailStatus: null,
       emailSkipReason: null,
       createdAt: '2026-01-01T00:00:00.000Z',
     });
   });
 
-  it('shows an accepted email invitation with its address, expiry, acceptance and where its email stands', () => {
+  it('shows an accepted email invitation with its address, expiry, status and where its email stands', () => {
     const accepted: LeagueInvitation = {
       ...joinLink,
       email: 'sam@example.test',
@@ -204,11 +202,20 @@ describe('league membership and invitation mappers', () => {
     expect(mapLeagueInvitationToDto(accepted, { status: EmailMessageStatus.SKIPPED, skipReason: EmailSkipReason.OPTED_OUT }, new Date())).toMatchObject({
       email: 'sam@example.test',
       expiresAt: '2026-03-01T00:00:00.000Z',
-      acceptedAt: '2026-02-15T00:00:00.000Z',
-      acceptedBy: 'user-2',
+      status: InvitationStatus.ACCEPTED,
       emailStatus: 'SKIPPED',
       emailSkipReason: 'OPTED_OUT',
     });
+  });
+
+  it('lists the invitations as read with each state as of the read, and passes the join link the service named', () => {
+    const asOf = new Date('2026-02-01T00:00:00.000Z');
+    const expired: LeagueInvitation = { ...joinLink, id: 'link-expired', expiresAt: new Date('2026-01-20T00:00:00.000Z') };
+
+    const response = mapLeagueInvitationListToDto({ invitations: [{ invitation: expired, emailState: null }, { invitation: joinLink, emailState: null }], joinLinkId: joinLink.id, asOf });
+
+    expect(response.invitations.map((invitation) => [invitation.id, invitation.status])).toEqual([['link-expired', 'EXPIRED'], [joinLink.id, 'PENDING']]);
+    expect(response.joinLinkId).toBe(joinLink.id);
   });
 });
 

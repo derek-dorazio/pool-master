@@ -35,9 +35,9 @@ afterAll(async () => {
 });
 
 async function readPage(client: Client) {
-  const response = await getEventPage({ client, path: { sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' } });
+  const response = await getEventPage({ throwOnError: false, client, path: { sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' } });
   expect(response.response?.status).toBe(200);
-  return EventPageResponseSchema.parse(response.data).eventPage;
+  return EventPageResponseSchema.parse(response.data);
 }
 
 describe('SDK Functional: event pages (#1007)', () => {
@@ -74,22 +74,27 @@ describe('SDK Functional: event pages (#1007)', () => {
     const visitor = getSdkClient();
 
     // --- The page: its squares offer is the primary -------------------------------------------
-    const page = await readPage(visitor);
+    const { eventPage: page, nextUp } = await readPage(visitor);
     const primary = expectDefined(page.offers.find((offer) => offer.isPrimary));
     expect([page.sportLeagueName, primary.template.templateKey]).toEqual(['NFL', 'nfl-squares']);
     expect([EventPageOfferState.NOT_YET, EventPageOfferState.OPEN]).toContain(primary.state);
     expect(page.offers.filter((offer) => offer.isPrimary)).toHaveLength(1);
 
-    // --- The list carries the same page --------------------------------------------------------
-    const list = EventPageListResponseSchema.parse((await listEventPages({ client: visitor, query: { sport: Sport.FOOTBALL } })).data);
-    expect(list.eventPages.find((listed) => listed.urlSegment === 'championship-weekend')?.offers.find((offer) => offer.isPrimary)?.template.templateKey)
+    // --- The list: the same page, among only pages with a primary edition coming, soonest first (#1202)
+    const upcoming = EventPageListResponseSchema.parse((await listEventPages({ client: visitor, query: { sport: Sport.FOOTBALL } })).data);
+    expect(upcoming.eventPages.find((listed) => listed.urlSegment === 'championship-weekend')?.offers.find((offer) => offer.isPrimary)?.template.templateKey)
       .toBe('nfl-squares');
-
-    // --- The upcoming list: only pages with a primary edition coming, soonest first (#1202) ------
-    const upcoming = EventPageListResponseSchema.parse((await listEventPages({ client: visitor, query: { sport: Sport.FOOTBALL, upcoming: true } })).data);
-    expect(upcoming.eventPages.map((listed) => listed.urlSegment)).toContain('championship-weekend');
     const starts = upcoming.eventPages.map((listed) => expectDefined(listed.offers.find((offer) => offer.isPrimary)).nextSlot.startDate);
     expect(starts).toEqual([...starts].sort((left, right) => (left ?? '\uffff').localeCompare(right ?? '\uffff')));
+
+    // --- Next up (#3140): the soonest other football page whose slot starts after this one's (any
+    // other, while this page's slot has no date), or none
+    const pageStart = primary.nextSlot.startDate;
+    const after = upcoming.eventPages.find((listed) => {
+      const start = expectDefined(listed.offers.find((offer) => offer.isPrimary)).nextSlot.startDate;
+      return listed.id !== page.id && (pageStart === null || (start !== null && start > pageStart));
+    });
+    expect(nextUp?.id ?? null).toBe(after?.id ?? null);
 
     // --- Filtered by contest type: only that type's offers, each with its cutoff and no composite (#2507)
     const squares = EventPageListResponseSchema.parse((await listEventPages({ client: visitor, query: { sport: Sport.FOOTBALL, contestType: ContestType.SQUARES } })).data);
@@ -99,30 +104,42 @@ describe('SDK Functional: event pages (#1007)', () => {
   });
 
   it('answers 404 EVENT_PAGE_NOT_FOUND at the sport\'s old long address, now that football\'s pages live under /play/football', async () => {
-    // eslint-disable-next-line @typescript-eslint/no-deprecated -- the old address is the case under test.
-    const response = await getEventPageAtSportAddress({ client: getSdkClient(), path: { sportUrlSegment: 'american-football', urlSegment: 'championship-weekend' } });
+    const response = await getEventPageAtSportAddress({ throwOnError: false, client: getSdkClient(), path: { sportUrlSegment: 'american-football', urlSegment: 'championship-weekend' } });
 
     expect(response.response?.status).toBe(404);
     expect(response.error?.error.code).toBe('EVENT_PAGE_NOT_FOUND');
   });
 
   it('answers 404 EVENT_PAGE_NOT_FOUND for an address no page has', async () => {
-    const response = await getEventPage({ client: getSdkClient(), path: { sportUrlSegment: 'basketball', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' } });
+    const response = await getEventPage({ throwOnError: false, client: getSdkClient(), path: { sportUrlSegment: 'basketball', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' } });
 
     expect(response.response?.status).toBe(404);
     expect(response.error?.error.code).toBe('EVENT_PAGE_NOT_FOUND');
   });
 
   it('answers 404 EVENT_PAGE_NOT_FOUND at an address naming another league than the page\'s', async () => {
-    const response = await getEventPage({ client: getSdkClient(), path: { sportUrlSegment: 'football', sportLeagueUrlSegment: 'ncaaf', urlSegment: 'championship-weekend' } });
+    const response = await getEventPage({ throwOnError: false, client: getSdkClient(), path: { sportUrlSegment: 'football', sportLeagueUrlSegment: 'ncaaf', urlSegment: 'championship-weekend' } });
 
     expect(response.response?.status).toBe(404);
     expect(response.error?.error.code).toBe('EVENT_PAGE_NOT_FOUND');
   });
 
+  it('answers 400 FST_ERR_VALIDATION, not a page or a 404, for an address whose page segment no page could have (upper case and a dot)', async () => {
+    const response = await getEventPage({ throwOnError: false, client: getSdkClient(), path: { sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'Championship.Weekend' } });
+
+    expect(response.response?.status).toBe(400);
+    expect(response.error?.error.code).toBe('FST_ERR_VALIDATION');
+  });
+
+  it('answers 400 FST_ERR_VALIDATION at the address from before the league was in it when its sport segment no page could have', async () => {
+    const response = await getEventPageAtSportAddress({ throwOnError: false, client: getSdkClient(), path: { sportUrlSegment: 'Foot_Ball', urlSegment: 'championship-weekend' } });
+
+    expect(response.response?.status).toBe(400);
+    expect(response.error?.error.code).toBe('FST_ERR_VALIDATION');
+  });
+
   it('answers the page at its address from before the league was in it, with its own path to move to', async () => {
-    // eslint-disable-next-line @typescript-eslint/no-deprecated -- the old address is the case under test.
-    const response = await getEventPageAtSportAddress({ client: getSdkClient(), path: { sportUrlSegment: 'football', urlSegment: 'championship-weekend' } });
+    const response = await getEventPageAtSportAddress({ throwOnError: false, client: getSdkClient(), path: { sportUrlSegment: 'football', urlSegment: 'championship-weekend' } });
 
     expect(response.response?.status).toBe(200);
     expect(EventPageResponseSchema.parse(response.data).eventPage.path).toBe('/play/football/nfl/championship-weekend');

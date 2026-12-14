@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { useState, type ReactNode } from 'react';
 import { openContest } from '@/lib/api';
-import { ApiError, extractErrorMessage, throwApiError } from '@/lib/errors';
+import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -72,9 +72,6 @@ export function OpenContestDialog({
   const openContestMutation = useInvalidatingMutation({
     mutationFn: async () => {
       const response = await openContest({ path: { id: leagueId, contestId } });
-      if (!response.data?.contest) {
-        throwApiError(response.error, 'Open contest response is missing data.');
-      }
       return response.data.contest;
     },
     onMutate: () => {
@@ -92,7 +89,7 @@ export function OpenContestDialog({
       showToast({ title: displayString('page.contests.openToast', { contest: contestName }), tone: 'success' });
     },
     invalidates: [
-      QueryKeys.contests.list({ leagueId }),
+      QueryKeys.contests.byLeague(leagueId),
       QueryKeys.managedContests.all,
       ...entryWriteKeys(contestId),
     ],

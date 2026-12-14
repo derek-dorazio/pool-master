@@ -1,8 +1,8 @@
-import { bracketInput, editInput, homeAwayOf, withHomeAway, type HomeAwayBracketInput } from '../../support/match-sides';
+import { bracketInput, editInput, homeAwayOf, MatchSide, sideNumberOfMatchSide, type HomeAwayBracketInput, withHomeAway } from '../../support/match-sides';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
 import type { ContestRepository } from '@poolmaster/shared/db';
-import { HomeAway, isAtPlace, matchIsNeutralSite, MatchSide, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, SportEventParticipantStatus, sideNumberOfMatchSide } from '@poolmaster/shared/domain';
+import { HomeAway, isAtPlace, matchIsNeutralSite, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import {
   findBracketProblems,
   SportEventBracketService,
@@ -21,19 +21,21 @@ import { RecordingDomainEvents } from '../../support/recording-domain-events';
 const NOW = new Date('2027-03-01T12:00:00.000Z');
 const TEAMS = ['Duke', 'Vermont', 'Houston', 'Texas'] as const;
 
-function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.DRAFT, picks = NO_PICKS_ON_EVENT, pairing = SlotPairing.FIXED }: {
+function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.DRAFT, picks = NO_PICKS_ON_EVENT, pairing = SlotPairing.FIXED, firstSlotKind = SlotKind.SEMIFINAL }: {
   sport?: Sport;
   status?: SportEventStatus;
   picks?: typeof NO_PICKS_ON_EVENT;
   /** How the semifinals' slot pairs its winners in the final: RESEEDED places them by seed (#2006, #1926). */
   pairing?: SlotPairing;
+  /** The kind of round 1's slot: a WEEK makes it a round of games (#3265). */
+  firstSlotKind?: SlotKind;
 } = {}) {
   const store = new InMemorySportEvents();
   const sportRow = store.addSport(sport);
   const sportLeague = store.addSportLeague(sportRow.id, 'NCAA Men\'s Basketball');
   const event = store.addEvent({ sportLeagueId: sportLeague.id, sport, status });
   // The semifinals and the final, each round in a slot of its own (#2006).
-  const [semifinal, final] = store.addRoundSlots(event.id, [{ slotKind: SlotKind.SEMIFINAL, pairing }, { slotKind: SlotKind.FINAL, pairing: SlotPairing.FIXED }]);
+  const [semifinal, final] = store.addRoundSlots(event.id, [{ slotKind: firstSlotKind, pairing }, { slotKind: SlotKind.FINAL, pairing: SlotPairing.FIXED }]);
   void store.addRounds(event.id, [
     { roundNumber: 1, scheduledDate: new Date('2027-03-18T16:00:00.000Z') },
     { roundNumber: 2, scheduledDate: new Date('2027-03-20T16:00:00.000Z') },
@@ -227,6 +229,15 @@ describe('findBracketProblems', () => {
 
     expect(findBracketProblems(onSides(groupThenFinal), { ...context, nonKnockoutRounds: new Set([1]) })).toEqual([]);
     expect(findBracketProblems(onSides(groupThenFinal), context)).toContain('round 1 match 1\'s winner advances nowhere, but it is not the final');
+  });
+
+  it('lets a team play several games of a round of games, and two teams meet twice in it, and still refuses one team on both sides of a game (#3265)', () => {
+    const week = [{ ...first, advancesTo: null }, { ...second, advancesTo: null, homeSportEventParticipantId: ids.duke }, { ...first, matchNumber: 3, advancesTo: null }];
+    const roundOfGames = { ...context, nonKnockoutRounds: new Set([1]) };
+
+    expect(findBracketProblems(onSides(week), roundOfGames)).toEqual([]);
+    expect(findBracketProblems(onSides([...week, { ...first, matchNumber: 4, advancesTo: null, awaySportEventParticipantId: ids.duke }]), roundOfGames))
+      .toEqual(['round 1 match 4 side 2 names the same field row as round 1 match 4 side 1']);
   });
 
   it('leaves the final and unplaced winners alone when the event\'s slots are not known yet (a data file before its load)', () => {
@@ -702,6 +713,19 @@ describe('SportEventBracketService.addRoundMatches (#2241)', () => {
     await expect(context.service.addRoundMatches(context.event.id, [game(2, context.houston.id, context.texas.id, { roundNumber: 2, matchNumber: 1, side: MatchSide.HOME })]))
       .rejects.toMatchObject({ code: 'BRACKET_INVALID', message: expect.stringContaining('round 1 is a round of games') });
     expect(context.store.matchRows).toHaveLength(1);
+  });
+
+  it('adds a second game for a team that already plays in a round of games, and still refuses one team on both sides of a game (#3265)', async () => {
+    const context = setup({ status: SportEventStatus.SCHEDULED, firstSlotKind: SlotKind.WEEK });
+    await context.service.addRoundMatches(context.event.id, [game(1, context.duke.id, context.vermont.id)]);
+
+    await context.service.addRoundMatches(context.event.id, [game(2, context.duke.id, context.texas.id), game(3, context.vermont.id, context.duke.id)]);
+
+    expect(context.store.matchRows.map((match) => [match.matchNumber, homeAwayOf(match).homeSportEventParticipantId, homeAwayOf(match).awaySportEventParticipantId])).toEqual([
+      [1, context.duke.id, context.vermont.id], [2, context.duke.id, context.texas.id], [3, context.vermont.id, context.duke.id],
+    ]);
+    await expect(context.service.addRoundMatches(context.event.id, [game(4, context.duke.id, context.duke.id)]))
+      .rejects.toMatchObject({ code: 'BRACKET_INVALID', message: expect.stringContaining('round 1 match 4 side 2 names the same field row as round 1 match 4 side 1') });
   });
 
   it('refuses (422 BRACKET_INVALID) a game in a round holding a bracket\'s linked matches', async () => {

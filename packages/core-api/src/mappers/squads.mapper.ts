@@ -2,6 +2,7 @@ import type { SquadDetails } from '@poolmaster/shared/db';
 import { SquadMembershipStatus, type SquadMembership, type User } from '@poolmaster/shared/domain';
 import type { SquadDto, SquadMembershipDto } from '@poolmaster/shared/dto';
 import { toMemberUserDto } from './users.mapper';
+import { leagueRoleChanges } from '../modules/leagues/league-manager';
 
 /**
  * #202 step 3.4 — takes the member rather than two loose name strings. The edge embeds the
@@ -35,16 +36,16 @@ export function toSquadDetailsDto(squad: SquadDetails): SquadDto {
   return {
     id: squad.id,
     leagueId: squad.leagueId,
-    createdBy: squad.createdBy,
     name: squad.name,
     iconKey: squad.iconKey,
     isActive: squad.isActive,
     memberCount: squad.members.filter(({ membership }) => membership.status === SquadMembershipStatus.ACTIVE).length,
     createdAt: squad.createdAt.toISOString(),
     updatedAt: squad.updatedAt.toISOString(),
-    members: squad.members.map(({ membership, user, leagueRole }) => ({
+    members: squad.members.map(({ membership, user, leagueRole, leagueMembershipStatus }) => ({
       ...toSquadMembershipDto(membership, user),
       leagueRole,
+      ...leagueRoleChanges(leagueRole === null || leagueMembershipStatus === null ? null : { role: leagueRole, status: leagueMembershipStatus }),
     })),
   };
 }

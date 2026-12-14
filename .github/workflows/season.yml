@@ -3,9 +3,12 @@
 # by email, contests are made from its setups, picks are made, results come in through the
 # sync, contests settle, a correction is re-settled and the championship year closes.
 #
-# Nightly at 07:17 UTC (about 2:17 AM Eastern), and by hand. It is not a pull request gate: a
-# run takes several minutes of real time, because kickoffs and pick locks run on the clock. The
-# daily CI check reads its result. See tests/season/README.md and docs/CI-AND-QUALITY-GATES.md.
+# Nightly at 07:17 UTC (about 2:17 AM Eastern), by hand, and from CI (`workflow_call`): the
+# stability gate on the API (rules/architecture-principles.md §5, move A). CI runs it on every pull
+# request and main push that changes the API, the shared package or the suite, and its `season-suite`
+# check is required. Rows run in parallel and bring kickoffs forward rather than waiting for them, so
+# a run takes about as long as its longest row (about 6 minutes). See tests/season/README.md and
+# docs/CI-AND-QUALITY-GATES.md.
 name: Full-season suite
 
 on:
@@ -13,15 +16,18 @@ on:
     # Off the hour and half hour, when GitHub's scheduler is busiest and delays or drops runs.
     - cron: '17 7 * * *'
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
   # The coverage guard reads whether each pending entry's ticket is still open.
   issues: read
 
+# One run per ref and trigger: a pull request's new push replaces its older run; the nightly and
+# main's runs never cancel one another.
 concurrency:
-  group: full-season-suite
-  cancel-in-progress: false
+  group: full-season-suite-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Each row file is its own job, so one slow row can't push the others past their limit, and a
@@ -41,7 +47,7 @@ jobs:
     name: ${{ matrix.row }}
     needs: rows
     runs-on: ubuntu-latest
-    # The longest row (playoffs.season.ts) takes about 16 minutes; see tests/season/README.md.
+    # The longest row takes about 6 minutes; see tests/season/README.md.
     timeout-minutes: 45
     strategy:
       fail-fast: false

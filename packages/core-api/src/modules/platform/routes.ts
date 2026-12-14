@@ -24,9 +24,9 @@ import {
   toSettingsGroupDto,
   toSettingsGroupListDto,
 } from '../../mappers/platform-settings.mapper';
-import { restrictToRootAdmin } from '../../core/root-admin-guard';
 import { requireAuthUser } from '../../plugins/auth-guard';
 import type { CdnInvalidator } from '../../core/cdn-invalidator';
+import { AccessRole } from '../../plugins/route-access';
 
 // ---------------------------------------------------------------------------
 // Route registration
@@ -41,7 +41,6 @@ export interface PlatformModuleOptions {
 
 export function platformModule(fastify: FastifyInstance, opts: PlatformModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
-  restrictToRootAdmin(fastify);
 
   const ingestionConfig = opts.ingestionConfigService;
   const platformSettings = opts.platformSettingsService;
@@ -59,6 +58,8 @@ export function platformModule(fastify: FastifyInstance, opts: PlatformModuleOpt
   } as const;
 
   fastify.get('/settings', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
+    noScreen: { decision: '#3081', why: 'A root admin reads every settings group at once by calling the API.' },
     schema: {
       tags: ['Platform'],
       summary: 'List settings groups',
@@ -75,6 +76,7 @@ export function platformModule(fastify: FastifyInstance, opts: PlatformModuleOpt
   });
 
   fastify.get('/settings/:key', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Platform'],
       summary: 'Get one settings group',
@@ -93,6 +95,7 @@ export function platformModule(fastify: FastifyInstance, opts: PlatformModuleOpt
   });
 
   fastify.put('/settings/:key', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Platform'],
       summary: 'Save a settings group',
@@ -125,6 +128,8 @@ export function platformModule(fastify: FastifyInstance, opts: PlatformModuleOpt
   });
 
   fastify.get('/settings/:key/history', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
+    noScreen: { decision: '#3081', why: 'It is the settings audit, and a root admin reads it by calling the API.' },
     schema: {
       tags: ['Platform'],
       summary: 'List recent changes to a settings group',
@@ -147,6 +152,7 @@ export function platformModule(fastify: FastifyInstance, opts: PlatformModuleOpt
   // -------------------------------------------------------------------------
 
   fastify.get('/ingestion-schedule', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Platform'],
       summary: 'Get ingestion schedule configuration',
@@ -165,6 +171,7 @@ export function platformModule(fastify: FastifyInstance, opts: PlatformModuleOpt
   });
 
   fastify.put('/ingestion-schedule', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Platform'],
       summary: 'Update ingestion schedule configuration',

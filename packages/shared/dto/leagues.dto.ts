@@ -19,7 +19,7 @@ import {
   Sport,
 } from '../domain/enums';
 import { DateTimeSchema, EmailInputSchema } from './common.dto';
-import { SquadMembershipDtoSchema } from './squads.dto';
+import { SquadMembershipDtoSchema, UpdateSquadRequestSchema } from './squads.dto';
 import { MemberUserDtoSchema } from './users.dto';
 import { PointsProfilePlaceDtoSchema } from './championship.dto';
 import { PlanEntitlementsDtoSchema } from './plans.dto';
@@ -146,7 +146,9 @@ export type ChangeLeagueMemberRoleRequest = z.infer<typeof ChangeLeagueMemberRol
 
 export const AcceptInvitationRequestSchema = z.object({
   inviteCode: z.string().min(1).describe('Invite code from the invite URL or invitation email.'),
-}).describe('Authenticated invitation-acceptance payload.');
+  teamName: UpdateSquadRequestSchema.shape.name.describe('Name for the joiner\'s team, unique in the league. Left out, the team keeps the name the league gives it on joining (after the member, made unique).'),
+  teamIconKey: UpdateSquadRequestSchema.shape.iconKey.describe('Built-in team icon for the joiner\'s team, from the curated PoolMaster team icon catalog. Left out, the team keeps its icon.'),
+}).describe('Authenticated invitation-acceptance payload. The membership, the team and its chosen name and icon are written together or not at all.');
 export type AcceptInvitationRequest = z.infer<typeof AcceptInvitationRequestSchema>;
 
 // #202 — the copy-season request schema is gone with the `copy-season` route.
@@ -257,12 +259,9 @@ export const LeagueInvitationDtoSchema = z.object({
     .enum([InviteType.EMAIL, InviteType.LINK])
     .describe('Invitation delivery mode, such as EMAIL or LINK.'),
   status: InvitationStateSchema,
-  maxUses: z.number().int().describe('Maximum accepted joins allowed for the invitation.'),
   currentUses: z.number().int().describe('How many times the invitation has already been accepted.'),
   invitedBy: z.string().nullable().describe('User ID of the commissioner or actor that issued the invite; null once that account is deleted.'),
   expiresAt: DateTimeSchema.nullable().optional().describe('When the invite stops being valid, if it expires.'),
-  acceptedAt: DateTimeSchema.nullable().optional().describe('When the invitation was accepted, if applicable.'),
-  acceptedBy: z.string().nullable().optional().describe('User ID that accepted the invite, when known.'),
   emailStatus: EmailMessageStatusSchema.nullable().describe(
     'Where the latest email of an email invite stands; null for a join link, which has no email, and for an email invite whose email is over 30 days old, once the outbox has deleted it.',
   ),
@@ -336,7 +335,7 @@ export type LeagueContextResponse = z.infer<typeof LeagueContextResponseSchema>;
  * beside the leagues, not a field repeated on every row.
  */
 export const LeagueListResponseSchema = z.object({
-  leagues: z.array(LeagueDtoSchema),
+  leagues: z.array(LeagueDtoSchema).describe('The caller\'s leagues, newest first (by when each was created); a client keeps this order.'),
   memberships: z.array(LeagueMembershipDtoSchema)
     .describe("The viewer's own memberships, one per returned league."),
   commissionerLeagueIds: z.array(z.string())
@@ -345,7 +344,7 @@ export const LeagueListResponseSchema = z.object({
 export type LeagueListResponse = z.infer<typeof LeagueListResponseSchema>;
 
 export const LeagueMembersResponseSchema = z.object({
-  members: z.array(LeagueMembershipDtoSchema),
+  members: z.array(LeagueMembershipDtoSchema).describe('The league\'s active members in the order they joined, first member first; a client keeps this order.'),
 }).describe('League-members response. Each member is the membership edge with the user embedded.');
 export type LeagueMembersResponse = z.infer<typeof LeagueMembersResponseSchema>;
 
@@ -385,6 +384,9 @@ export type GenerateInviteLinkResponse = z.infer<typeof GenerateInviteLinkRespon
 export const ListLeagueInvitationsResponseSchema = z.object({
   invitations: z.array(LeagueInvitationDtoSchema).describe(
     'The league\'s outstanding invitations, newest first: every invitation not yet accepted, cancelled or used up, email invite or join link. One past its expiresAt is listed with status EXPIRED until it is accepted or cancelled; Resend Invite renews an email invite.',
+  ),
+  joinLinkId: z.string().nullable().describe(
+    'The join link to share: the newest join link still usable (status PENDING), one of `invitations`; null when the league has none. Older join links keep working until cancelled and are listed with the rest.',
   ),
 }).describe('Commissioner list of a league\'s pending invitations.');
 export type ListLeagueInvitationsResponse = z.infer<typeof ListLeagueInvitationsResponseSchema>;

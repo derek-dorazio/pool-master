@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Modal } from "./modal";
+import { ReadOnlyDetailModal } from "./modal-templates";
 import { Toaster } from "./toaster";
 import { dismissAllToasts, dismissToast, getShownToasts, showToast } from "./toast-store";
 
@@ -53,7 +53,7 @@ describe("Toaster", () => {
     render(
       <>
         <Toaster />
-        <Modal onOpenChange={() => undefined} open title="NFL settings"><p>Body</p></Modal>
+        <ReadOnlyDetailModal detailContent={<p>Body</p>} onCancel={() => undefined} onOpenChange={() => undefined} open title="NFL settings" />
       </>,
     );
     act(() => {

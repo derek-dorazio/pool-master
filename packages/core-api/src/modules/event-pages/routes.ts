@@ -10,12 +10,11 @@ import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 // Registers the named components these routes $ref (#192).
 import '@poolmaster/shared/dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { getAppPrisma } from '../../core/prisma-context';
 import { readPublicReadCacheTtlMs } from '../../core/public-cache';
 import { ReadCache } from '../../core/read-cache';
 import { createEventPageHandlers } from './handler';
-import type { EventPageView } from './service';
-import { createEventPageService } from './wiring';
+import type { EventPageReadView, EventPageService, EventPageView } from './service';
+import { AccessRole, PublicReason } from '../../plugins/route-access';
 
 const TAGS = ['Event pages'];
 const PUBLIC = 'Public: no session is needed, and it holds nothing about any league or user.';
@@ -41,21 +40,27 @@ const SPORT_ADDRESS_PARAMS = {
 
 const PAGE_READ = 'Active or retired: a retired page has no offers and names the page its URL redirects to, if any. Each offer carries its slot definition\'s next Season slot that can still take the contest (the one under way, else the soonest upcoming), with the event that owns it, and whether Create contest would take it now (OPEN) or later (NOT_YET); an offer with no such slot is left out.';
 
-export function eventPagesModule(fastify: FastifyInstance): void {
+export interface EventPagesModuleOptions {
+  eventPageService: EventPageService;
+}
+
+export function eventPagesModule(fastify: FastifyInstance, opts: EventPagesModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
   // No write reaches these caches: the pages are seeded by migration, and an offer's next slot and
   // whether it opens follow the events, so each task's copy is at most one TTL old (#1181).
   const ttlMs = readPublicReadCacheTtlMs(process.env);
-  const handlers = createEventPageHandlers(createEventPageService(getAppPrisma(fastify), fastify.log), {
+  const handlers = createEventPageHandlers(opts.eventPageService, {
     lists: new ReadCache<EventPageView[]>(ttlMs),
-    pages: new ReadCache<EventPageView>(ttlMs),
+    pages: new ReadCache<EventPageReadView>(ttlMs),
   }, systemClock);
 
   fastify.get('/', {
+    // #1007 — migration-seeded event pages, identical for every viewer and tied to no league or user.
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA },
     schema: {
       tags: TAGS,
       summary: 'List event pages',
-      description: `The active event pages, of one sport or every sport, each with its offers and their next Season slots; with \`upcoming=true\`, only the pages with a slot coming, soonest first, for How to Play's and the welcome page's Coming up row. ${PUBLIC}`,
+      description: `The active event pages with a slot coming, of one sport or every sport, soonest first, each with its offers and their next Season slots: How to Play's and the welcome page's Coming up row and the Clutch Card calendar (an event page's next up comes with the page, #3140). ${PUBLIC}`,
       operationId: 'listEventPages',
       querystring: schemaRef('EventPageListQuery'),
       response: { 200: schemaRef('EventPageListResponse') },
@@ -64,6 +69,7 @@ export function eventPagesModule(fastify: FastifyInstance): void {
   });
 
   fastify.get('/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment', {
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA },
     schema: {
       tags: TAGS,
       summary: 'Get an event page',
@@ -76,13 +82,13 @@ export function eventPagesModule(fastify: FastifyInstance): void {
   });
 
   fastify.get('/:sportUrlSegment/:urlSegment', {
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA },
     schema: {
       tags: TAGS,
       summary: 'Get an event page by its address before the league was in it',
-      description: `One event page by the address pages had before #2466, the sport's URL segment then the page's, which shared links and link previews still carry. The page's URL segment is unique site-wide, so this finds the one page; its \`path\` is the address to move to. ${PAGE_READ} 404 EVENT_PAGE_NOT_FOUND when no page has that address. ${PUBLIC}`,
+      description: `One event page by the address pages had before #2466, the sport's URL segment then the page's, which shared links and link previews still carry. The page's URL segment is unique site-wide, so this finds the one page; its \`path\` is the address to move to. It answers the page as the full address does, its \`nextUp\` too. ${PAGE_READ} 404 EVENT_PAGE_NOT_FOUND when no page has that address. ${PUBLIC}`,
       operationId: 'getEventPageAtSportAddress',
-      // Kept for links shared before #2466; new code reads a page at its full address.
-      deprecated: true,
+      // Kept for good: links shared before #2466 never expire. New code reads a page at its full address.
       params: SPORT_ADDRESS_PARAMS,
       response: { 200: schemaRef('EventPageResponse'), 404: schemaRef('ErrorEnvelope') },
     },

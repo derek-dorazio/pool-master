@@ -54,6 +54,22 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('ParticipantRepository.findBySportLeague', () => {
+      it('answers the league\'s roster best rank first and unranked by name, or with testData its test participants alone, never another league\'s', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const other = await w.sportLeague();
+        const unranked = await w.participant(league.id, 'Zed Player');
+        const second = await w.participant(league.id, 'Bob Player', { ranking: 2 });
+        const first = await w.participant(league.id, 'Amy Player', { ranking: 1 });
+        const alsoUnranked = await w.participant(league.id, 'Cal Player');
+        const tester = await w.participant(league.id, 'Test Player', { isTestData: true });
+        await w.participant(other.id, 'Elsewhere Player');
+        expect(ids(await w.participants.findBySportLeague(league.id))).toEqual([first, second, alsoUnranked, unranked]);
+        expect(ids(await w.participants.findBySportLeague(league.id, true))).toEqual([tester]);
+      });
+    });
+
     describe('ProfileRepository.findBySportLeague of tier profiles', () => {
       it('answers the tier profile the sport league names, and null for a league that does not exist', async () => {
         const w = world();
@@ -222,21 +238,22 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('SportEventRepository.findBySportInStatuses', () => {
-      it('answers a root admin every event of the sport in the statuses, by start then name', async () => {
+    describe('SportEventRepository.findOfferableBySport', () => {
+      it('answers a root admin every event of the sport a contest can be made on, by start then name, switched-off leagues included and drafts and finished events left out', async () => {
         const w = world();
         const league = await w.sportLeague();
         const off = await w.sportLeague({ isActive: false });
         const later = await w.event(league, { name: 'A Later', startsAt: at(20) });
         const draft = await w.event(league, { name: 'B Draft', startsAt: at(10), status: SportEventStatus.DRAFT });
         const sameStartFirst = await w.event(off, { name: 'A Same', startsAt: at(10) });
-        await w.event(league, { name: 'Done', startsAt: at(1), status: SportEventStatus.COMPLETED });
-        const found = await w.events.findBySportInStatuses(Sport.GOLF, [SportEventStatus.SCHEDULED, SportEventStatus.DRAFT]);
-        expect(among(ids(found), [later, draft, sameStartFirst])).toEqual([sameStartFirst, draft, later]);
+        const live = await w.event(league, { name: 'C Live', startsAt: at(15), status: SportEventStatus.IN_PROGRESS });
+        const done = await w.event(league, { name: 'Done', startsAt: at(1), status: SportEventStatus.COMPLETED });
+        const found = await w.events.findOfferableBySport(Sport.GOLF);
+        expect(among(ids(found), [later, draft, sameStartFirst, live, done])).toEqual([sameStartFirst, live, later]);
       });
     });
 
-    describe('SportEventRepository.findReleasedBySportInStatuses', () => {
+    describe('SportEventRepository.findReleasedOfferableBySport', () => {
       it('answers a member only released events of sport leagues switched on', async () => {
         const w = world();
         const league = await w.sportLeague();
@@ -244,7 +261,7 @@ describeRepositoryContract<SportEventsWorld>(
         const released = await w.event(league, { startsAt: at(10) });
         const draft = await w.event(league, { startsAt: at(11), status: SportEventStatus.DRAFT });
         const switchedOff = await w.event(off, { startsAt: at(12) });
-        const found = await w.events.findReleasedBySportInStatuses(Sport.GOLF, [SportEventStatus.SCHEDULED, SportEventStatus.DRAFT]);
+        const found = await w.events.findReleasedOfferableBySport(Sport.GOLF);
         expect(among(ids(found), [released, draft, switchedOff])).toEqual([released]);
       });
     });
@@ -313,25 +330,26 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('SportEventRepository.transitionStatus', () => {
-      it('moves the event while it is in the status it moves from, and answers null once it has moved on', async () => {
+    describe('SportEventRepository.moveStatus', () => {
+      it('[leaves-others] moves the event while it is in a status the move starts from, answers its id, and answers none once it has moved on', async () => {
         const w = world();
         const league = await w.sportLeague();
         const event = await w.event(league, { startsAt: at(5), status: SportEventStatus.DRAFT });
         const other = await w.event(league, { startsAt: at(12), status: SportEventStatus.DRAFT });
-        const moved = await w.events.transitionStatus(event, { from: SportEventStatus.DRAFT, to: SportEventStatus.SCHEDULED, release: { releasedAt: NOW, autoReleaseCheck: null } });
-        expect(moved?.status).toBe(SportEventStatus.SCHEDULED);
-        expect(await w.events.transitionStatus(event, { from: SportEventStatus.DRAFT, to: SportEventStatus.SCHEDULED })).toBeNull();
+        const release = { from: [SportEventStatus.DRAFT], to: SportEventStatus.SCHEDULED } as const;
+        await expect(w.events.moveStatus([event], { ...release, release: { releasedAt: NOW, autoReleaseCheck: null } })).resolves.toEqual([event]);
+        expect((await w.events.findById(event))?.status).toBe(SportEventStatus.SCHEDULED);
+        await expect(w.events.moveStatus([event], release)).resolves.toEqual([]);
         expect((await w.events.findById(other))?.status).toBe(SportEventStatus.DRAFT);
-        expect(await w.events.transitionStatus(randomUUID(), { from: SportEventStatus.DRAFT, to: SportEventStatus.SCHEDULED })).toBeNull();
+        await expect(w.events.moveStatus([randomUUID()], release)).resolves.toEqual([]);
       });
 
       it('writes the end date given with the move', async () => {
         const w = world();
         const league = await w.sportLeague();
         const event = await w.event(league, { startsAt: at(-5), status: SportEventStatus.IN_PROGRESS });
-        const moved = await w.events.transitionStatus(event, { from: SportEventStatus.IN_PROGRESS, to: SportEventStatus.COMPLETED, endDate: at(-1) });
-        expect(moved?.endDate).toEqual(at(-1));
+        await w.events.moveStatus([event], { from: [SportEventStatus.IN_PROGRESS], to: SportEventStatus.COMPLETED, endDate: at(-1) });
+        expect((await w.events.findById(event))?.endDate).toEqual(at(-1));
       });
     });
 

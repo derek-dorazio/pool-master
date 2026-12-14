@@ -25,7 +25,7 @@ are covered by the `sports/` row, not one row each.
 | Untrusted JSON read as a shape | `unvalidated.ts` | `Unvalidated<T>` |
 | Sports, their scoring family, vocabulary and league nouns | `sports/` (`sports/registry.ts` and its neighbours) | `getSportDefinition`, `sportLeagueDefinitionOf`, `sportVocabulary`, `sportLeagueNounOf` |
 | Finding the row for a sport | `sport-rows.ts` | `findSportRow` |
-| URL segments | `url-segment.ts` | `isUrlSegment` |
+| URL segments | `url-segment.ts` | `URL_SEGMENT_PATTERN` |
 | An account's status: whether it is active (A9), and who may move it to which status | `user-status.ts` | `isActiveAccount`, `isSuspendedAccount`, `userStatusMoveAllowed`; never a status comparison in core-api (the web app reads `status` off the DTO) |
 | A league's structure (phase and slot definitions) in order | `sport-league-structure.ts` | `orderSportLeagueStructure`, `compareSlotDefinitions` |
 | Seasons: the current Season, the previous Season ("last year's"), which to sync, event dates from slots | `sport-league-seasons.ts` | `currentSeasonOf`, `previousSeasonIds`, `seasonsToSync`, `eventDatesFromSlots` |
@@ -39,7 +39,16 @@ are covered by the `sports/` row, not one row each.
 | A slot's tiebreaker game | `slot-tiebreaker.ts` | `chooseSlotTiebreakerGame` |
 | A ranked pick'em's slate: the week's games with a team ranked top N in the week's stored poll, and each side's rank | `ranked-slate.ts` | `rankedSlate`, `pollRankOf`, `isPollOverdue` (the poll-missing lead, read by the sync's POLL_MISSING and the tiebreaker's wait); the poll is `SportLeagueSeasonCompetitionSlotPollRank` rows, read through `PollRankReader` |
 | A contest tiebreaker: whether a guess is taken, the actual value, the distance and tie order, the guess as words | `contest-scoring.ts` | `tiebreakerGuessIssue`, `tiebreakerActual`, `winningScoreToPar`, `tiebreakerDistance`, `rankSortedStandings`, `formatTiebreakerGuess`; the kind and range are `ContestScoringTiebreaker` rows |
-| Event lifecycle transitions | `sport-event-lifecycle.ts` | `isDeclaredSportEventTransition` |
+| A sport event's status moves and the status it is created in | `sport-event-status.ts` | `SPORT_EVENT_STATUS_MOVES`, `SPORT_EVENT_INITIAL_STATUS`, `SportEventStatusMove`; moved only by `EventLifecycleService` through `SportEventRepository.moveStatus` |
+| A status's declared moves as a type: the statuses a move may start from, and the one argument a repository's `moveStatus` takes | `status-moves.ts` | `StatusMoves`, `FromsInto`, `StatusMove`, `fromsInto`, `statusMoveTo`; one table per status, never a second list of statuses |
+| A Season slot's status moves | `slot-status.ts` | `SEASON_SLOT_STATUS_MOVES`, `SeasonSlotStatusMove`, `adminSlotStatusMoves` (a root admin's part of the table); written only by `moveSeasonSlotStatus`, the one writer in the core-api adapters |
+| A Season competition's and phase's status moves (any to any: a feed correction can reopen one) | `season-competition-status.ts` | `SEASON_COMPETITION_STATUS_MOVES`, `SeasonCompetitionStatusMove`; written only by `moveSeasonCompetitionStatus` and `moveSeasonPhaseStatus` in the core-api adapters |
+| A Match's and Game's status moves (any to any: the feed's value) | `match-status.ts` | `MATCH_STATUS_MOVES`, `MatchStatusMove`, `matchStatusMoveTo`, `matchStatusMoveFrom`; written only by the `match-status.ts` adapter |
+| An account's status moves (any to any) and the status it is created in | `user-status.ts` | `USER_STATUS_MOVES`, `USER_INITIAL_STATUS`, `UserStatusMove`; who may make which move is `userStatusMoveAllowed`; written only by `moveUserStatus` and create in the user repository adapter |
+| A league membership's and a squad membership's status moves | `membership-status.ts` | `LEAGUE_MEMBERSHIP_STATUS_MOVES`, `SQUAD_MEMBERSHIP_STATUS_MOVES`, their initial statuses and move types; written only in each membership repository adapter |
+| A league invitation's and a team-owner invitation's stored status moves | `invitation-status.ts` | `LEAGUE_INVITATION_STATUS_MOVES`, `LEAGUE_INVITATION_INITIAL_STATUS`, `SQUAD_OWNER_INVITATION_STATUS_MOVES`; written only in each invitation repository adapter |
+| A contest's status moves, the status it is created in, and the statuses it goes live or settles from | `contest-status.ts` | `CONTEST_STATUS_MOVES`, `CONTEST_INITIAL_STATUS`, `ContestStatusMove`, `CONTEST_GOES_LIVE_FROM`, `CONTEST_SETTLES_FROM`; moved only by `ContestLifecycle` through `ContestRepository.moveStatus` |
+| An entry's status moves for a slot | `contest-entry-status.ts` | `CONTEST_ENTRY_STATUS_MOVES`, `CONTEST_ENTRY_INITIAL_STATUS`, `ContestEntryStatusMove`, `contestEntryStatusMoveTo`; written only by `moveEntrySlotStatus`, the one writer in the core-api adapters |
 | Release ready checks and the auto-release window | `release-checks.ts` | `releaseCheckHoldOf`, `isWithinAutoReleaseWindow` |
 | Whether an event plays matches or a field | `event-match-format.ts` | `eventPlaysMatches`, `eventPlaysField` |
 | A bracket from its seats | `bracket-seats.ts` | `bracketFromSeats`; seeds come only from seats, never derived |

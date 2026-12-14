@@ -33,7 +33,7 @@ function competition(overrides: Partial<SeasonCompetitionStatusState> = {}): Sea
 
 /** Competitions and phases in memory, with guarded writes that can be told another writer moved a row first. */
 function store(competitions: SeasonCompetitionStatusState[], phases: SeasonPhaseStatusState[] = []) {
-  const competitionMoves: Array<{ id: string; move: SeasonCompetitionMove; jobs: BackgroundJobRequest[] }> = [];
+  const competitionMoves: Array<{ id: string; move: SeasonCompetitionMove; jobs: BackgroundJobRequest[]; to: { status: SeasonCompetitionStatus; championParticipantId: string | null } }> = [];
   const phaseMoves: Array<{ id: string; to: SeasonCompetitionStatus }> = [];
   const movedElsewhere = new Set<string>();
   const repo: SeasonCompetitionStatusRepository = {
@@ -42,20 +42,22 @@ function store(competitions: SeasonCompetitionStatusState[], phases: SeasonPhase
       return row === undefined ? null : { ...row };
     },
     findCompetitionIdsOfEventFinals: async (sportEventId) => competitions.filter((each) => each.finalSlots.some((slot) => slot.sportEventId === sportEventId)).map((each) => each.seasonCompetitionId),
-    moveCompetition: async (id, move, jobs) => {
+    // Guarded by the move's statuses and the champion it was read with, as the adapter is.
+    moveCompetitionStatus: async (id, move, jobs) => {
       const row = competitions.find((each) => each.seasonCompetitionId === id);
-      if (row === undefined || movedElsewhere.has(id) || row.status !== move.from.status || row.championParticipantId !== move.from.championParticipantId) return false;
-      Object.assign(row, { status: move.to.status, championParticipantId: move.to.championParticipantId });
-      competitionMoves.push({ id, move, jobs: [...jobs] });
+      const from: readonly SeasonCompetitionStatus[] = 'keeps' in move.status ? [move.status.keeps] : move.status.from;
+      if (row === undefined || movedElsewhere.has(id) || !from.includes(row.status) || row.championParticipantId !== move.champion.from) return false;
+      Object.assign(row, { ...('to' in move.status && { status: move.status.to }), championParticipantId: move.champion.to });
+      competitionMoves.push({ id, move, jobs: [...jobs], to: { status: row.status, championParticipantId: row.championParticipantId } });
       return true;
     },
     findPhase: async (id) => {
       const row = phases.find((each) => each.seasonPhaseId === id);
       return row === undefined ? null : { ...row };
     },
-    movePhase: async (id, { from, to }) => {
+    movePhaseStatus: async (id, { from, to }) => {
       const row = phases.find((each) => each.seasonPhaseId === id);
-      if (row === undefined || movedElsewhere.has(id) || row.status !== from) return false;
+      if (row === undefined || movedElsewhere.has(id) || !(from as readonly SeasonCompetitionStatus[]).includes(row.status)) return false;
       row.status = to;
       phaseMoves.push({ id, to });
       return true;
@@ -89,7 +91,8 @@ describe('SeasonCompetitionStatusService.refreshCompetition', () => {
 
     expect(competitionMoves).toEqual([{
       id: 'playoffs',
-      move: { from: { status: SeasonCompetitionStatus.SCHEDULED, championParticipantId: null }, to: { status: SeasonCompetitionStatus.IN_PROGRESS, championParticipantId: null } },
+      move: { status: { from: [SeasonCompetitionStatus.SCHEDULED], to: SeasonCompetitionStatus.IN_PROGRESS }, champion: { from: null, to: null } },
+      to: { status: SeasonCompetitionStatus.IN_PROGRESS, championParticipantId: null },
       jobs: [expect.objectContaining({ type: BackgroundJobType.REFRESH_SEASON_PHASE_STATUS, payload: { sportLeagueId: 'league-1', seasonPhaseId: 'postseason' } })],
     }]);
   });
@@ -107,7 +110,7 @@ describe('SeasonCompetitionStatusService.refreshCompetition', () => {
 
     await statuses.refreshCompetition('playoffs');
 
-    expect(competitionMoves.map(({ move }) => move.to)).toEqual([{ status: SeasonCompetitionStatus.COMPLETED, championParticipantId: 'champion' }]);
+    expect(competitionMoves.map(({ to }) => to)).toEqual([{ status: SeasonCompetitionStatus.COMPLETED, championParticipantId: 'champion' }]);
     expect(resolved).toEqual([{ kind: ProviderSyncFindingKind.CHAMPION_UNDETERMINED, seasonSlotId: 'final' }]);
     expect(raised).toEqual([]);
   });
@@ -119,7 +122,7 @@ describe('SeasonCompetitionStatusService.refreshCompetition', () => {
 
     await expect(statuses.refreshCompetition('playoffs')).resolves.toEqual({ changedCount: 1 });
 
-    expect(competitionMoves.map(({ move, jobs }) => ({ to: move.to, jobs }))).toEqual([{ to: { status: SeasonCompetitionStatus.COMPLETED, championParticipantId: 'corrected' }, jobs: [] }]);
+    expect(competitionMoves.map(({ to, jobs }) => ({ to, jobs }))).toEqual([{ to: { status: SeasonCompetitionStatus.COMPLETED, championParticipantId: 'corrected' }, jobs: [] }]);
     expect(raised).toEqual([{
       kind: ProviderSyncFindingKind.CHAMPION_CHANGED, severity: ProviderSyncFindingSeverity.INFO, sportLeagueId: 'league-1', sportEventId: 'final-event',
       providerId: null, providerValue: null, providerValueName: null, seasonSlotId: 'final',
@@ -132,7 +135,7 @@ describe('SeasonCompetitionStatusService.refreshCompetition', () => {
 
     await statuses.refreshCompetition('playoffs');
 
-    expect(competitionMoves.map(({ move }) => move.to)).toEqual([{ status: SeasonCompetitionStatus.COMPLETED, championParticipantId: null }]);
+    expect(competitionMoves.map(({ to }) => to)).toEqual([{ status: SeasonCompetitionStatus.COMPLETED, championParticipantId: null }]);
     expect(raised).toEqual([expect.objectContaining({ kind: ProviderSyncFindingKind.CHAMPION_UNDETERMINED, severity: ProviderSyncFindingSeverity.WARNING, seasonSlotId: 'final', sportEventId: null })]);
   });
 
@@ -143,7 +146,7 @@ describe('SeasonCompetitionStatusService.refreshCompetition', () => {
 
     await statuses.refreshCompetition('playoffs');
 
-    expect(competitionMoves.map(({ move }) => move.to)).toEqual([{ status: SeasonCompetitionStatus.IN_PROGRESS, championParticipantId: null }]);
+    expect(competitionMoves.map(({ to }) => to)).toEqual([{ status: SeasonCompetitionStatus.IN_PROGRESS, championParticipantId: null }]);
   });
 });
 

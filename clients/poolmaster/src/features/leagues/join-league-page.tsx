@@ -1,9 +1,8 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
-import { SquadMembershipStatus, TeamIconKey } from '@poolmaster/shared/domain';
-import { acceptInvitation, getLeague, getLeagueSquad, updateLeagueSquad } from '@/lib/api';
+import { TeamIconKey } from '@poolmaster/shared/domain';
+import { acceptInvitation } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-context';
 import { getLogger } from '@/lib/logger';
 import {
@@ -28,16 +27,12 @@ import {
   buildLeaguePath,
   rememberRecentLeagueCode,
 } from './league-routing';
-import {
-  fetchInvitationPreview,
-  getInvitationPreviewQueryKey,
-} from './invitation-preview';
+import { useInvitationPreviewQuery } from './use-invitation-preview-query';
 import { getTeamIconOption, TEAM_ICON_OPTIONS } from '@/features/teams/team-icon-catalog';
 import { TeamAvatar } from '@/features/teams/team-avatar';
 import { QueryKeys } from '@/lib/query-keys';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { ApiError, extractErrorMessage, hasErrorCode, throwApiError } from '@/lib/errors';
-import type { ParsedRouteState } from '@/routes/route-state';
+import { ApiError, extractErrorMessage, hasErrorCode } from '@/lib/errors';
 
 export function JoinLeaguePage() {
   const { inviteCode = '' } = useParams<{ inviteCode: string }>();
@@ -50,17 +45,12 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
     feature: 'join-league-page',
   });
   const navigate = useNavigate();
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated } = useAuth();
   // Blank until the viewer types: a blank name keeps the one the API gave the team on joining,
   // after the member and unique in the league (#2638).
   const [teamName, setTeamName] = useState('');
   const [selectedIconKey, setSelectedIconKey] = useState<TeamIconKey>(TeamIconKey.CAPTAIN_SMILE_FIELD);
-  const invitationQuery = useQuery({
-    queryKey: getInvitationPreviewQueryKey(inviteCode),
-    queryFn: () => fetchInvitationPreview(inviteCode),
-    enabled: Boolean(inviteCode),
-    retry: false,
-  });
+  const invitationQuery = useInvitationPreviewQuery(inviteCode);
 
   useEffect(() => {
     if (!invitationQuery.isError) {
@@ -100,70 +90,20 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
 
   const acceptMutation = useInvalidatingMutation({
     mutationFn: async () => {
-      const response = await acceptInvitation({ body: { inviteCode } });
-
-      if (!response.data?.membership) {
-        throwApiError(response.error, 'Invitation acceptance response is missing data.');
-      }
-
-      const acceptedMembership = response.data.membership;
-      const leagueId = invitationQuery.data?.league.id;
-      const leagueCode = invitationQuery.data?.league.leagueCode;
       const nextTeamName = teamName.trim();
-      let teamSetupFailed = false;
-
-      if (leagueId && user?.id) {
-        // The viewer's own squad edge names their new team (#1209), so no team list is read.
-        const contextResponse = await getLeague({ path: { id: leagueId } });
-        const squadMembership = contextResponse.data?.squadMembership;
-        const myTeamResponse = squadMembership?.status === SquadMembershipStatus.ACTIVE
-          ? await getLeagueSquad({ path: { id: leagueId, squadId: squadMembership.squadId } })
-          : null;
-        const myTeam = myTeamResponse?.data?.squad;
-
-        if (!myTeam) {
-          // The name and icon have nowhere to go, which is as much a failed save as a refused rename.
-          teamSetupFailed = true;
-          logger.warn(
-            {
-              action: 'leagueInvite.teamSetup.failed',
-              data: { inviteCode, leagueId },
-              err: myTeamResponse?.error ?? contextResponse.error,
-            },
-            'Joined the league but could not find the new team to save its chosen name and icon',
-          );
-        } else {
-          const renames = nextTeamName !== '' && myTeam.name !== nextTeamName;
-          const needsTeamUpdate = renames || myTeam.iconKey !== selectedIconKey;
-
-          if (needsTeamUpdate) {
-            const updateResponse = await updateLeagueSquad({
-              path: { id: leagueId, squadId: myTeam.id },
-              body: { ...(renames ? { name: nextTeamName } : {}), iconKey: selectedIconKey },
-            });
-
-            // The join has already happened, so a failed rename must not read as a failed
-            // join: the viewer goes into the league, and League Home tells them to rename the
-            // team from My team.
-            if (!updateResponse.data?.squad) {
-              teamSetupFailed = true;
-              logger.warn(
-                {
-                  action: 'leagueInvite.teamSetup.failed',
-                  data: { inviteCode, leagueId, squadId: myTeam.id },
-                  err: updateResponse.error,
-                },
-                'Joined the league but could not save the chosen team name and icon',
-              );
-            }
-          }
-        }
-      }
+      // One request (#3131): the join, the team's name and its icon commit together, so a refused
+      // name refuses the join and the viewer can change it and try again.
+      const response = await acceptInvitation({
+        body: {
+          inviteCode,
+          ...(nextTeamName !== '' ? { teamName: nextTeamName } : {}),
+          teamIconKey: selectedIconKey,
+        },
+      });
 
       return {
-        membership: acceptedMembership,
-        leagueCode,
-        teamSetupFailed,
+        membership: response.data.membership,
+        leagueCode: invitationQuery.data?.league.leagueCode,
       };
     },
     onMutate: () => {
@@ -179,7 +119,7 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
         'Starting league invitation acceptance',
       );
     },
-    onSuccess: ({ leagueCode, teamSetupFailed }) => {
+    onSuccess: ({ leagueCode }) => {
       logger.info(
         {
           action: 'leagueInvite.accept.succeeded',
@@ -193,10 +133,7 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
       );
       if (leagueCode) {
         rememberRecentLeagueCode(leagueCode);
-        void navigate(
-          buildLeaguePath(leagueCode),
-          teamSetupFailed ? { state: { teamSetupFailed } satisfies ParsedRouteState } : undefined,
-        );
+        void navigate(buildLeaguePath(leagueCode));
       }
     },
     invalidates: [
@@ -213,7 +150,7 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
         err: error,
       };
 
-      // ApiError wraps every SDK rejection (see throwApiError) so it is
+      // ApiError wraps every SDK rejection (the client's error interceptor, lib/api.ts) so it is
       // always `instanceof Error`; check for it explicitly rather than
       // `error instanceof Error` to keep distinguishing an expected API
       // rejection from a genuine unexpected exception.

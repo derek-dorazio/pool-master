@@ -10,7 +10,7 @@ import {
   type ComponentProps,
   type ReactNode,
 } from "react";
-import { Button } from "./button";
+import { buttonVariants } from "./button-variants";
 import { cn } from "./class-names";
 import { HelpTip } from "./help-tip";
 
@@ -124,18 +124,17 @@ export function PasswordInput({ className, id, ...props }: PasswordInputProps) {
         {...props}
         type={isVisible ? "text" : "password"}
       />
-      <Button
+      <button
         aria-controls={inputId}
         aria-label={displayString('page.shared.formFieldShowPassword')}
         aria-pressed={isVisible}
-        className="absolute right-1 top-1/2 h-10 w-10 -translate-y-1/2 rounded-xl"
+        className={cn(buttonVariants({ size: "icon", variant: "ghost" }), "absolute right-1 top-1/2 h-10 w-10 -translate-y-1/2 rounded-xl")}
         disabled={props.disabled}
         onClick={() => setIsVisible((visible) => !visible)}
-        size="icon"
-        variant="ghost"
+        type="button"
       >
         <Icon aria-hidden className="text-muted-foreground" size={18} />
-      </Button>
+      </button>
     </div>
   );
 }

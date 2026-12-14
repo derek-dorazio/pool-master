@@ -30,6 +30,7 @@ import {
   integrationSyncFindings,
   setupIntegrationTests,
   teardownIntegrationTests,
+  endJobAnswer,
 } from '../helpers';
 import { recordStatements } from '../statement-log';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
@@ -82,7 +83,7 @@ function buildSync(named: RatingWeekSlot, games: ProviderRegularSeasonGame[]) {
 }
 
 const runSync = (sync: LeagueEventsSync, sportLeagueId: string) =>
-  sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE });
+  endJobAnswer(sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }));
 
 /** The event on a Season slot, with its slot's dates. */
 async function eventOnSlot(seasonSlotId: string) {
@@ -91,6 +92,62 @@ async function eventOnSlot(seasonSlotId: string) {
     select: { startsAt: true, endsAt: true, eventSlot: { select: { sportEvent: { select: { id: true, name: true, status: true, sportLeagueSeasonId: true } } } } },
   });
   return { startsAt: slot.startsAt, endsAt: slot.endsAt, event: slot.eventSlot?.sportEvent ?? null };
+}
+
+/** The week's teams on the event's field, each mapped to its provider id, as the field load writes them before the games. */
+async function fieldTeams(sportLeagueId: string, sportEventId: string, teamIds: readonly string[]): Promise<void> {
+  for (const teamId of [...new Set(teamIds)]) {
+    const team = await getPrisma().participant.create({ data: { sportLeagueId, name: `Team ${teamId} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
+    await getPrisma().participantProviderMapping.create({ data: { participantId: team.id, sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: teamId } });
+    await getPrisma().sportEventParticipant.create({ data: { sportEventId, participantId: team.id } });
+  }
+}
+
+/** The feed's listing of a week's games: each one game, its first team at home. */
+const slateOfGames = (games: readonly ProviderRegularSeasonGame[]): ProviderScheduledGame[] =>
+  games.map((game) => ({ games: [{ providerGameId: game.providerGameId, gameNumber: 1 }], teams: { homeExternalId: game.teams[0], awayExternalId: game.teams[1] }, scheduledAt: timed(game.startsAt) }));
+
+/** A week of three games (#3265): team 11 plays all three, and 11 and 12 meet twice, two days apart. */
+function busyWeekOf(week: ProviderDateSpan): ProviderRegularSeasonGame[] {
+  return [
+    { providerGameId: '801', startsAt: new Date(week.startsAt.getTime() + 1 * DAY), completed: true, teams: ['11', '12'] },
+    { providerGameId: '802', startsAt: new Date(week.startsAt.getTime() + 2 * DAY), completed: true, teams: ['11', '13'] },
+    { providerGameId: '803', startsAt: new Date(week.startsAt.getTime() + 3 * DAY), completed: true, teams: ['12', '11'] },
+  ];
+}
+
+/**
+ * A week's games played (#2030): each Game final with its side scores, found by the provider id it
+ * holds. Written here as the stores hold them: a rating week is never released, so no results sync
+ * writes it. A Game's status and its side scores are the feed's facts, not computed ones.
+ */
+async function playGames(sportEventId: string, finals: ReadonlyArray<{ providerGameId: string; scores: readonly [number, number] }>) {
+  for (const { providerGameId, scores } of finals) {
+    const game = await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({
+      where: { sportEventId, providerMappings: { some: { externalId: providerGameId } } },
+      select: { id: true, sideResults: { select: { id: true }, orderBy: { side: { sideNumber: 'asc' } } } },
+    });
+    await getPrisma().sportEventRoundMatchGame.update({ where: { id: game.id }, data: { status: 'COMPLETED', completedAt: new Date() } });
+    for (const [index, result] of game.sideResults.entries()) {
+      await getPrisma().sportEventRoundMatchGameSideResult.update({ where: { id: result.id }, data: { score: scores[index] } });
+    }
+  }
+}
+
+/** Each of the event's Games, by the provider id it holds: its match's teams by provider id and its final score by side. */
+async function gamesByProviderId(sportEventId: string) {
+  const rows = await getPrisma().sportEventRoundMatchGame.findMany({
+    where: { sportEventId },
+    select: {
+      status: true,
+      providerMappings: { select: { externalId: true } },
+      sideResults: { select: { score: true, side: { select: { sideNumber: true, sportEventParticipant: { select: { participant: { select: { providerMappings: { select: { externalId: true } } } } } } } } } },
+    },
+  });
+  return new Map(rows.map((row) => [row.providerMappings.map((mapping) => mapping.externalId).join(','), {
+    status: row.status,
+    scores: Object.fromEntries(row.sideResults.map((result) => [result.side.sportEventParticipant?.participant.providerMappings[0]?.externalId ?? '-', result.score])),
+  }]));
 }
 
 /** An event's shown name as the API reads it (#2314): a week event stores none and reads as its league and week. */
@@ -195,14 +252,11 @@ describe('the events sync\'s rating-window events', () => {
     const sportEventId = made?.id ?? '';
     // The field load writes the week's teams before its games; here they are written as it would.
     for (const teamId of games.flatMap((game) => game.teams)) {
-      // poolmaster-allow-query-in-loop: a test fixture's teams
       const team = await getPrisma().participant.create({ data: { sportLeagueId: league.id, name: `Team ${teamId} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
-      // poolmaster-allow-query-in-loop: a test fixture's teams
       await getPrisma().participantProviderMapping.create({ data: { participantId: team.id, sportLeagueId: league.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: teamId } });
-      // poolmaster-allow-query-in-loop: a test fixture's teams
       await getPrisma().sportEventParticipant.create({ data: { sportEventId, participantId: team.id } });
     }
-    const slate: ProviderScheduledGame[] = games.map((game) => ({ games: [{ providerGameId: game.providerGameId, gameNumber: 1 }], homeTeamExternalId: game.teams[0], awayTeamExternalId: game.teams[1], scheduledAt: timed(game.startsAt) }));
+    const slate: ProviderScheduledGame[] = games.map((game) => ({ games: [{ providerGameId: game.providerGameId, gameNumber: 1 }], teams: { homeExternalId: game.teams[0], awayExternalId: game.teams[1] }, scheduledAt: timed(game.startsAt) }));
     const { providerGames } = integrationSportEventServices(getAppPrisma());
 
     await expect(providerGames.syncGames({ sportEventId, providerId: providerSourceIdOf(ProviderCode.BALLDONTLIE), externalId: '2026', games: slate }))
@@ -218,5 +272,61 @@ describe('the events sync\'s rating-window events', () => {
     expect(unfilled.find((slot) => slot.seasonSlotId === seasonSlotId)?.event).toEqual({ sportEventId, hasGames: true });
     // Whether a week has Games is read from its own slot's Games, never by counting every Game row.
     expect(statements.map((statement) => statement.sql).filter((sql) => sql.includes('FROM "public"."sport_event_round_match_games" WHERE 1=1'))).toEqual([]);
+  });
+
+  /** The rating week event on week 2 of the 2027 Season, with `games`' teams on its field. */
+  async function busyWeekEvent(games: readonly ProviderRegularSeasonGame[]) {
+    const { league, current, weeks } = await weeklyLeague(getPrisma(), { weeks: 3 });
+    const week = calendarWeek(OPENER_2027, TIME_ZONE, 2);
+    const seasonSlotId = weeks[2027].get(2) ?? '';
+    await runSync(buildSync({ seasonSlotId, sportLeagueSeasonId: current, week, event: null }, [...games]).sync, league.id);
+    const sportEventId = (await eventOnSlot(seasonSlotId)).event?.id ?? '';
+    await fieldTeams(league.id, sportEventId, games.flatMap((game) => game.teams));
+    return { league, week, seasonSlotId, sportEventId };
+  }
+
+  it('loads a rating week in which a team plays three games and two teams meet twice as one match per feed game, each Game holding its own provider game id with that game\'s two teams, so the box scores read each game on its own Game (#3265)', async () => {
+    const week = calendarWeek(OPENER_2027, TIME_ZONE, 2);
+    const games = busyWeekOf(week);
+    const { league, sportEventId, seasonSlotId } = await busyWeekEvent(games);
+    const { providerGames } = integrationSportEventServices(getAppPrisma());
+
+    await expect(providerGames.syncGames({ sportEventId, providerId: providerSourceIdOf(ProviderCode.BALLDONTLIE), externalId: '2026', games: slateOfGames(games) }))
+      .resolves.toEqual({ outcome: 'LOADED', sportEventId, matchCount: 3 });
+    // Synced again, the week is as the feed lists it: nothing reloads, nothing is added.
+    await expect(providerGames.syncGames({ sportEventId, providerId: providerSourceIdOf(ProviderCode.BALLDONTLIE), externalId: '2026', games: slateOfGames(games) }))
+      .resolves.toEqual({ outcome: 'UNCHANGED', sportEventId });
+
+    expect(await getPrisma().sportEventRoundMatch.count({ where: { sportEventId } })).toBe(3);
+    expect(Object.fromEntries(await gamesByProviderId(sportEventId))).toEqual({
+      801: { status: 'SCHEDULED', scores: { 11: null, 12: null } },
+      802: { status: 'SCHEDULED', scores: { 11: null, 13: null } },
+      803: { status: 'SCHEDULED', scores: { 12: null, 11: null } },
+    });
+    const unfilled = await new PrismaPlayerRatingRepository(getAppPrisma()).findUnfilledWeekSlots(league.id, (await eventOnSlot(seasonSlotId)).event?.sportLeagueSeasonId ?? '');
+    expect(unfilled.find((slot) => slot.seasonSlotId === seasonSlotId)?.event).toEqual({ sportEventId, hasGames: true });
+  });
+
+  it('keeps a draft week\'s finished Games and their final scores when the feed adds a game to it, adding the game as a new mapped match (#3265)', async () => {
+    const week = calendarWeek(OPENER_2027, TIME_ZONE, 2);
+    const [first, second, third] = busyWeekOf(week);
+    const { sportEventId } = await busyWeekEvent([first, second, third]);
+    const { providerGames } = integrationSportEventServices(getAppPrisma());
+    const sync = (games: readonly ProviderRegularSeasonGame[]) => providerGames.syncGames({ sportEventId, providerId: providerSourceIdOf(ProviderCode.BALLDONTLIE), externalId: '2026', games: slateOfGames(games) });
+    await sync([first, second]);
+    await playGames(sportEventId, [{ providerGameId: first.providerGameId, scores: [99, 101] }, { providerGameId: second.providerGameId, scores: [90, 88] }]);
+
+    const playedIds = (await getPrisma().sportEventRoundMatchGame.findMany({ where: { sportEventId }, select: { id: true } })).map((game) => game.id).sort();
+
+    await expect(sync([first, second, third])).resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId, matches: [{ roundNumber: 1, matchNumber: 3 }] });
+
+    expect(Object.fromEntries(await gamesByProviderId(sportEventId))).toEqual({
+      801: { status: 'COMPLETED', scores: { 11: 101, 12: 99 } },
+      802: { status: 'COMPLETED', scores: { 11: 88, 13: 90 } },
+      803: { status: 'SCHEDULED', scores: { 12: null, 11: null } },
+    });
+    // The played Games are the same rows, never rebuilt: what their box scores hang on stays.
+    expect((await getPrisma().sportEventRoundMatchGame.findMany({ where: { id: { in: playedIds } }, select: { id: true } })).map((game) => game.id).sort()).toEqual(playedIds);
+    expect(await getPrisma().sportEventRoundMatch.count({ where: { sportEventId } })).toBe(3);
   });
 });

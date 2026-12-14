@@ -29,7 +29,6 @@ async function runMigration(): Promise<void> {
     .split('\n').filter((line) => !line.startsWith('--')).join('\n')
     .split(';').map((statement) => statement.trim()).filter((statement) => statement.length > 0);
   for (const statement of statements) {
-    // poolmaster-allow-query-in-loop: the migration's five statements, in order
     await getPrisma().$executeRawUnsafe(statement);
   }
 }
@@ -53,7 +52,6 @@ describe('the job payload cases migration', () => {
     ];
     const ids: string[] = [];
     for (const [type, payload] of old) {
-      // poolmaster-allow-query-in-loop: one old-shape row per case, nine in all
       ids.push((await prisma.backgroundJob.create({ data: { type, payload, trigger: JobTrigger.SYSTEM, createdAt: QUEUED_AT }, select: { id: true } })).id);
     }
     const payloads = async () => (await prisma.backgroundJob.findMany({ where: { id: { in: ids } }, select: { id: true, payload: true } }))

@@ -76,7 +76,7 @@ describe('ContestService entries — entering a contest', () => {
     expect(stored).toHaveLength(1);
     expect(stored[0]).toMatchObject({ entryNumber: 1, name: 'Birdie Brigade 1' });
     expect(stored[0].slots).toEqual([{ contestSeasonSlotId: entrySlotId, status: 'DRAFT' }]);
-    expect(dto.slots.map((slot) => [slot.contestSeasonSlotId, slot.status, slot.submittedAt])).toEqual([[entrySlotId, 'DRAFT', null]]);
+    expect(dto.slots).toEqual([{ contestSeasonSlotId: entrySlotId, status: 'DRAFT' }]);
     expect(dto).toMatchObject({ id: stored[0].id, squadName: 'Birdie Brigade', picksCount: 0 });
   });
 
@@ -356,6 +356,14 @@ describe('ContestService entries — renaming and tiebreakers', () => {
       .rejects.toMatchObject({ code: 'CONTEST_ENTRY_NAME_DUPLICATE' });
   });
 
+  it('refuses a new entry with CONTEST_ENTRY_NAME_DUPLICATE when the team renamed another entry to the name it would take', async () => {
+    const { owner, contest, service } = setup();
+    const first = await service.createEntry(contest.id, owner.id);
+    await service.updateEntry(contest.id, first.id, owner.id, { name: 'Birdie Brigade 2' });
+
+    await expect(service.createEntry(contest.id, owner.id)).rejects.toMatchObject({ code: 'CONTEST_ENTRY_NAME_DUPLICATE' });
+  });
+
   it('accepts re-saving an entry under its own name in different case', async () => {
     const { world, owner, contest, service } = setup();
     const created = await service.createEntry(contest.id, owner.id);
@@ -541,7 +549,6 @@ describe('ContestService entries — reads', () => {
 
     const result = await service.listEntries(contest.id, owner.id);
 
-    expect(result.picksRevealed).toBe(false);
     expect(result.entries.map((entry) => entry.id)).toEqual([mine.id, theirs.id]);
     expect(result.entries[0].participants).toHaveLength(1);
     expect(result.entries[1].participants ?? []).toEqual([]);
@@ -560,7 +567,6 @@ describe('ContestService entries — reads', () => {
 
     const result = await service.listEntries(contest.id, owner.id);
 
-    expect(result.picksRevealed).toBe(true);
     expect(result.entries[0].participants?.map((pick) => pick.sportEventParticipantId)).toEqual(['sep-1']);
   });
 
@@ -588,7 +594,6 @@ describe('ContestService entries — reads', () => {
 
     expect(asOwner.entry.participants).toHaveLength(1);
     expect(asOther.entry.participants ?? []).toEqual([]);
-    expect(asOther.picksRevealed).toBe(false);
   });
 
   it('answers ContestEntryNotFoundError for an entry that belongs to another contest', async () => {

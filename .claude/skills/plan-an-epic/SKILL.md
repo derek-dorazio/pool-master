@@ -36,7 +36,10 @@ git grep -nw "<name>" -- packages clients/poolmaster tests scripts docs rules .c
 
 For a fact held under no single name (a year from the clock, a round found by position, a
 web helper restating a server rule), use the matching search from `rules/review-triggers.md`
-§9 *Reviewing for hard-coded rules*, and read the hits. Group the hits by the slice that will
+§9 *Reviewing for hard-coded rules*, and read the hits. Do the same for every fact a slice
+adds or changes, not only those it retires, on both sides: a new API answer retires no name,
+and the web's copy goes by another one (`rules/workflow-rules.md` §1 *Grounding a plan in
+code before it is reviewed*). Group the hits by the slice that will
 own them. Every hit has exactly one owner, including tests, test builders, the test-data
 loader, the browser journeys and docs.
 
@@ -44,7 +47,7 @@ loader, the browser journeys and docs.
 
 Use the sections in `rules/workflow-rules.md` §1 *A slice ticket is a checklist*: Scope (with
 the model home for each fact), Retires and Readers (the hits from step 2, pasted, not
-summarised), Tests (the test types each scope line needs, from the table in `rules/testing-rules.md` §2
+summarised, web and server), Facts on a one-sided ticket, Tests (the test types each scope line needs, from the table in `rules/testing-rules.md` §2
 *Which tests a change needs*, plus query-count cases and failing tests first for defects), Blocked
 by and Done when. A ticket that says only "see the plan, section N" is not written yet.
 
@@ -53,13 +56,21 @@ its cases if its query forks, and which production code sends each case. A metho
 needs yet is not planned, and a case only a test would send is not a case
 (`rules/data-access-rules.md` §1 *The rules and their checks*).
 
+A scope line that adds a lint rule, a check script or a guard first takes the earliest step
+that can hold the rule instead (the model, the API contract, structure, a type, a startup
+refusal, a real-path test), and says why each earlier one cannot; it is cross-cutting, so it
+waits for the architecture review's go (`rules/architecture-principles.md` §3 *How a rule is
+enforced*; `rules/workflow-rules.md` §2 *Architecture review before a cross-cutting change*).
+
 ## Step 4 — register the retired names
 
 Add each retired name to `scripts/retired-names.json` with its epic and owner ticket under
 `$owners` (`"epic #E: #T: <its model home>"`) and its count from step 2, then run `node scripts/check-retired-names.mjs` to confirm the
 count. A new entry is a new baseline key, so declare it in `scripts/baseline-raises.json` as
 `{ file, key, now, reason }` with reason "retired by #N"; the ratchet refuses it otherwise,
-and the reviewer sees the declaration in the diff. From then on `rules:check:retired-names` stops new
+and the reviewer sees the declaration in the diff. The registry is a countdown of work an open
+ticket owns, deleted when the epic closes, not an exception list
+(`rules/workflow-rules.md` §1 *Grounding a plan in code before it is reviewed*). From then on `rules:check:retired-names` stops new
 readers appearing while the slices are built; closing the epic removes its entries
 (`rules/workflow-rules.md` §1 *When an epic closes*). A new field or export in the sport registry is
 never part of a plan: the registry is frozen (`rules/architecture-rules.md` §4 *Sport

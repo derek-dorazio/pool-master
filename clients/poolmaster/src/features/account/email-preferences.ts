@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import type { EmailPreferencesResponse } from '@poolmaster/shared/dto';
 import { OptionalEmailCategory } from '@poolmaster/shared/domain';
 import { getUserEmailPreferences } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { SELF_USER_ID } from './user-routing';
 
@@ -44,9 +43,6 @@ export const SELF_EMAIL_PREFERENCES_KEY = QueryKeys.emailPreferences.detail(SELF
 
 async function fetchOwnEmailPreferences(): Promise<EmailPreferencesResponse> {
   const response = await getUserEmailPreferences({ path: { userId: SELF_USER_ID } });
-  if (!response.data) {
-    throwApiError(response.error, 'Email preferences response is missing data.');
-  }
   return response.data;
 }
 

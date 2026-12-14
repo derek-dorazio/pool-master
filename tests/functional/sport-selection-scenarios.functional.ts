@@ -270,13 +270,14 @@ describe('SDK Functional: one journey per sport and contest type', () => {
       await placeEventsForTemplate([event.id], preset.id);
 
       const contest = await createContest({
+        throwOnError: false,
         client: commissioner.client,
         path: { id: league.id },
         body: { name: `Scenario Pool ${tag}`, sportEventIds: [event.id], contestType, templateId: preset.id },
       });
       expect([contest.response?.status, contest.error]).toEqual([201, undefined]);
       const contestId = expectDefined(contest.data).contest.id;
-      expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+      expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
 
       // --- Both teams enter; each picks its lineup, or the commissioner draws them --------------
       const entrants = [commissioner, member];
@@ -297,10 +298,10 @@ describe('SDK Functional: one journey per sport and contest type', () => {
           const lineup = lineupFor(room, index === 0 ? 'FIRST' : 'SECOND');
           lineups.set(entryId, lineup);
           for (const participantId of lineup) {
-            const pick = await selectContestPick({ client: entrant.client, path: { contestId, entryId, sportEventParticipantId: participantId } });
+            const pick = await selectContestPick({ throwOnError: false, client: entrant.client, path: { contestId, entryId, sportEventParticipantId: participantId } });
             expect([pick.response?.status, pick.error]).toEqual([200, undefined]);
           }
-          const submitted = await submitContestEntry({ client: entrant.client, path: await entrySlotPath(entrant.client, contestId, entryId, event.id) });
+          const submitted = await submitContestEntry({ throwOnError: false, client: entrant.client, path: await entrySlotPath(entrant.client, contestId, entryId, event.id) });
           expect([submitted.response?.status, submitted.error]).toEqual([200, undefined]);
         }
       }
@@ -310,8 +311,8 @@ describe('SDK Functional: one journey per sport and contest type', () => {
       }
 
       // --- The event plays out and settles the contest ------------------------------------------
-      expect((await setEventSlotsStatus(admin.client, event.id, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
-      expect((await setEventSlotsStatus(admin.client, event.id, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
+      expect((await setEventSlotsStatus(admin.client, event.id, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
+      expect((await setEventSlotsStatus(admin.client, event.id, 'COMPLETED')).data.event.status).toBe('COMPLETED');
       expect(expectDefined((await getContest({ client: member.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
 
       const board = expectMatchesSchema(ContestLeaderboardResponseSchema, (await getContestLeaderboard({ client: member.client, path: { contestId } })).data);
@@ -325,11 +326,11 @@ describe('SDK Functional: one journey per sport and contest type', () => {
         else expect(new Set(picked).size).toBe(drawnRosterSize);
         expect(entry.picks.some((pick) => scoreOf(pick) !== null)).toBe(true);
         expect(entry.totalScore).toBe(expectedTotal(entry, board.countingRule.count, direction));
-        expect(entry.picks.filter((pick) => pick.isCounting)).toHaveLength(Math.min(board.countingRule.count, entry.scoredPickCount));
+        expect(entry.picks.filter((pick) => pick.isCounting)).toHaveLength(Math.min(board.countingRule.count, expectDefined(entry.scoredPickCount)));
       }
       // Best total first, and the positions follow the totals.
       const [first, second] = board.entries;
-      expect(compareScores(direction, first.totalScore, second.totalScore)).toBeLessThanOrEqual(0);
+      expect(compareScores(direction, first.totalScore ?? null, second.totalScore ?? null)).toBeLessThanOrEqual(0);
       expect(expectDefined(first.position)).toBeLessThanOrEqual(expectDefined(second.position));
       expect(first.position === second.position).toBe(first.totalScore === second.totalScore);
 

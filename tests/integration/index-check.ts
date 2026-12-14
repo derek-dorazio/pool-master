@@ -15,29 +15,20 @@
  * plan) and reports a whole read of a table outside `REFERENCE_TABLES` that `TABLE_SCAN_ALLOWANCES`
  * does not list.
  *
+ * It plans on the plan database (`index-plan-database.ts`, #3070), never on the test database:
+ * there every table has a fixed, realistic size and statistics analyzed once, so a statement gets
+ * the same plan on every run whatever earlier files left behind or autovacuum did.
+ *
  * Raw SQL lives here only, to ask Postgres for plans (Derek 2026-10-29: none in application code).
  */
 import { randomUUID } from 'crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import { statementShape } from './statement-log';
+import { getPlanPrisma, REFERENCE_TABLES } from './index-plan-database';
 import { TABLE_SCAN_ALLOWANCES, type TableScanAllowance } from './table-scan-allowances';
 
-/**
- * Reference data: tables a migration or a root admin writes a handful of rows into, which stay
- * small however many leagues sign up. Every other table grows with customer data or with each
- * season's sport data, so a new table is checked unless it is listed here.
- *
- * `sport_league_provider_mappings` (#1997) is listed although it joins two tables: a root admin
- * writes it, about one row per sport league and provider league, so it stays as small as
- * `sport_leagues`; and its reads are by `sport_league_id` or `provider_league_id`, which its
- * unique key and its index serve.
- */
-export const REFERENCE_TABLES = new Set([
-  '_prisma_migrations', 'sports', 'sport_leagues', 'contest_config_templates',
-  'event_pages', 'event_page_offers', 'platform_runtime_configs', 'platform_runtime_config_history',
-  'platform_tier_profiles', 'platform_pricing_profiles', 'platform_scoring_profiles', 'platform_scoring_profile_weights', 'platform_rating_profiles', 'platform_championship_profiles', 'providers', 'provider_leagues', 'sport_league_provider_mappings',
-]);
+export { REFERENCE_TABLES };
 
 /** An app statement as the check keeps it: its SQL and the first test that sent it. */
 export interface Statement {
@@ -390,10 +381,10 @@ export async function planWholeScans(prisma: PrismaClient, sql: string, indexes:
 
 /** The whole-table reads of growing tables, among `sent`, that no allowance covers. */
 export async function findUnindexedScans(
-  prisma: PrismaClient,
   sent: Iterable<Statement>,
   allowances: readonly TableScanAllowance[] = TABLE_SCAN_ALLOWANCES,
 ): Promise<ScanFinding[]> {
+  const prisma = getPlanPrisma();
   const indexes = await readIndexLeads(prisma);
   const findings: ScanFinding[] = [];
   for (const statement of sent) {
@@ -411,8 +402,8 @@ export async function findUnindexedScans(
  * Plans the app's statements of this test file and forgets them for the next. The failure to
  * report, or null when every query on a growing table can use an index.
  */
-export async function describeUnindexedScans(prisma: PrismaClient): Promise<string | null> {
-  const findings = await findUnindexedScans(prisma, statements.values());
+export async function describeUnindexedScans(): Promise<string | null> {
+  const findings = await findUnindexedScans(statements.values());
   statements.clear();
   if (findings.length === 0) return null;
   return [

@@ -2,138 +2,80 @@
  * Leagues module — registers all league, invitation, and member management routes.
  */
 
-import { leagueMembershipCache } from '../../core/wiring';
 import { systemClock } from '../../core/clock';
 import type { FastifyInstance } from 'fastify';
 import { PlanFeature } from '@poolmaster/shared/domain';
+import type { LeagueRepository, SquadMembershipRepository, SquadRepository, UserRepository } from '@poolmaster/shared/db';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 // Registers the named components this module's routes $ref (#192).
 import '@poolmaster/shared/dto/leagues.dto';
 // Registers ErrorEnvelope and SuccessResponse, which this module's routes $ref (#192).
 import '@poolmaster/shared/dto';
+import type { LeagueService } from './service';
+import type { InvitationService } from './invitation-service';
+import type { MemberService } from './member-service';
+import type { MemberDirectoryService } from './member-directory-service';
 import {
-  PrismaContestRepository,
-  PrismaChampionshipProfileRepository,
-  PrismaLeagueRepository,
-  PrismaPointsProfileRepository,
-  PrismaLeagueMembershipRepository,
-  PrismaLeagueInvitationRepository,
-  PrismaSquadMembershipRepository,
-  PrismaInvitationEmailTransaction,
-  PrismaMembershipTransaction,
-  PrismaSportLeagueRepository,
-  PrismaSquadRepository,
-  PrismaUserRepository,
-  PrismaLeagueCupSettingsTransaction,
-  PrismaLeagueJoinTransaction,
-  PrismaLeagueFeatureSwitchRepository,
-  PrismaLeagueSetupGuideRepository,
-  PrismaLeagueFavoriteSportLeagueRepository,
-} from '../../adapters';
-import { LeagueService } from './service';
-import { InvitationService } from './invitation-service';
-import { MemberService } from './member-service';
-import { MemberDirectoryService } from './member-directory-service';
-import {
-  existingLeagueFromPath,
+  leagueFromCodeInPath,
   leagueFromPath,
-  leagueOfCallerMembership,
-  requireCommissioner,
-  requireMemberOfLeague,
+  leagueScope,
   requireWritableLeague,
+  existingLeagueFromPath,
+  type LeagueScopedModuleOptions,
 } from './permissions';
 import { createLeagueHandlers } from './handler';
 import { createLeagueEventEmailSettingsHandlers } from './event-email-settings-handler';
-import { LeagueEventEmailSettingsService } from './event-email-settings-service';
+import type { LeagueEventEmailSettingsService } from './event-email-settings-service';
 import { createInvitationHandlers } from './invitation-handler';
 import { createMemberHandlers } from './member-handler';
 import { createLeagueFeatureSwitchHandler } from './feature-switch-handler';
-import { LeagueFeatureSwitchService } from './feature-switch-service';
+import type { LeagueFeatureSwitchService } from './feature-switch-service';
 import { createLeagueSetupGuideHandlers } from './setup-guide-handler';
-import { LeagueSetupGuideService } from './setup-guide-service';
-import { getAppPrisma } from '../../core/prisma-context';
-import { requireRootAdmin } from '../../core/root-admin-guard';
-import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
-import { LeaguePlanService } from '../plans/league-plan-service';
+import type { LeagueSetupGuideService } from './setup-guide-service';
+import type { LeaguePlanService } from '../plans/league-plan-service';
 import type { PlanModuleOptions } from '../plans/routes';
 import { describePlanFeatureGate, requirePlanFeatures } from '../plans/plan-feature-gate';
-import type { MemberJoinedModuleOptions } from '../notifications/member-joined-notices';
+import { AccessRole } from '../../plugins/route-access';
 
-export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions & PlanModuleOptions & MemberJoinedModuleOptions): void {
+export interface LeaguesModuleOptions extends PlanModuleOptions, LeagueScopedModuleOptions {
+  leagueService: LeagueService;
+  invitationService: InvitationService;
+  memberService: MemberService;
+  memberDirectoryService: MemberDirectoryService;
+  leaguePlanService: LeaguePlanService;
+  leagueEventEmailSettingsService: LeagueEventEmailSettingsService;
+  leagueFeatureSwitchService: LeagueFeatureSwitchService;
+  leagueSetupGuideService: LeagueSetupGuideService;
+  /** The league a route's path names: its access scope and the inactive-league refusal read it. */
+  leagues: LeagueRepository;
+  /** The squad reads the league handlers answer with. */
+  squads: SquadRepository;
+  squadMemberships: SquadMembershipRepository;
+  users: UserRepository;
+}
+
+export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptions): void {
   // Routes below $ref named components, so they must be registered on this instance.
   void fastify.register(schemaComponentsPlugin);
 
-  const prisma = getAppPrisma(fastify);
-  const leagueRepo = new PrismaLeagueRepository(prisma);
+  const { leagueService, leagueMemberships: membershipRepo, leagues: leagueRepo, users: userRepo } = opts;
   // A write in an inactive league is refused (#2692), after the route's access gate.
   const writableLeague = requireWritableLeague(leagueRepo, leagueFromPath);
-  const membershipRepo = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
-  const invitationRepo = new PrismaLeagueInvitationRepository(prisma);
-  const squadRepo = new PrismaSquadRepository(prisma);
-  const squadMembershipRepo = new PrismaSquadMembershipRepository(prisma);
-  const userRepo = new PrismaUserRepository(prisma);
-  const joins = new PrismaLeagueJoinTransaction(prisma, leagueMembershipCache);
-  const email = opts.email;
-  const appBaseUrl = readApplicationBaseUrl(process.env);
 
-  const leagueService = new LeagueService({ now: systemClock, membershipCache: leagueMembershipCache,
-    leagues: leagueRepo,
-    memberships: membershipRepo,
-    joins,
-    users: userRepo,
-    pointsProfiles: new PrismaPointsProfileRepository(prisma),
-    championshipProfiles: new PrismaChampionshipProfileRepository(prisma),
-    cupSettings: new PrismaLeagueCupSettingsTransaction(prisma),
-    prisma,
-    logger: fastify.log,
-  });
-  const invitationService = new InvitationService({ now: systemClock,
-    invitations: invitationRepo,
-    memberships: membershipRepo,
-    leagues: leagueRepo,
-    joins,
-    users: userRepo,
-    contests: new PrismaContestRepository(prisma),
-    memberJoined: opts.memberJoined,
-    squadMemberships: squadMembershipRepo,
-    logger: fastify.log,
-    email,
-    invitationEmails: new PrismaInvitationEmailTransaction(prisma),
-    appBaseUrl,
-  });
-  const memberService = new MemberService({
-    leagueMemberships: membershipRepo,
-    membershipTransaction: new PrismaMembershipTransaction(prisma, leagueMembershipCache),
-    logger: fastify.log,
-  });
-  const memberDirectoryService = new MemberDirectoryService(membershipRepo, userRepo);
-
-  const leaguePlanService = new LeaguePlanService({ now: systemClock, leagues: leagueRepo, planEntitlements: opts.planEntitlements, logger: fastify.log });
   const league = createLeagueHandlers(
-    leagueService, squadRepo, squadMembershipRepo, userRepo, opts.planEntitlements, leaguePlanService, systemClock,
+    leagueService, opts.squads, opts.squadMemberships, userRepo, opts.planEntitlements, opts.leaguePlanService, systemClock,
   );
-  const eventEmailSettings = createLeagueEventEmailSettingsHandlers(new LeagueEventEmailSettingsService({
-    leagues: leagueRepo,
-    favorites: new PrismaLeagueFavoriteSportLeagueRepository(prisma),
-    sportLeagues: new PrismaSportLeagueRepository(prisma),
-    logger: fastify.log,
-  }), opts.planEntitlements, leagueService, systemClock);
-  const updateLeagueFeatureSwitches = createLeagueFeatureSwitchHandler(new LeagueFeatureSwitchService({ now: systemClock,
-    leagues: leagueRepo,
-    switches: new PrismaLeagueFeatureSwitchRepository(prisma),
-    logger: fastify.log,
-  }), opts.planEntitlements, leagueService, systemClock);
-  const invitation = createInvitationHandlers(invitationService, userRepo, systemClock);
-  const setupGuide = createLeagueSetupGuideHandlers(new LeagueSetupGuideService({ now: systemClock,
-    guides: new PrismaLeagueSetupGuideRepository(prisma),
-    logger: fastify.log,
-  }));
-  const member = createMemberHandlers(memberService, memberDirectoryService, userRepo);
+  const eventEmailSettings = createLeagueEventEmailSettingsHandlers(opts.leagueEventEmailSettingsService, opts.planEntitlements, leagueService, systemClock);
+  const updateLeagueFeatureSwitches = createLeagueFeatureSwitchHandler(opts.leagueFeatureSwitchService, opts.planEntitlements, leagueService, systemClock);
+  const invitation = createInvitationHandlers(opts.invitationService, userRepo, systemClock);
+  const setupGuide = createLeagueSetupGuideHandlers(opts.leagueSetupGuideService);
+  const member = createMemberHandlers(opts.memberService, opts.memberDirectoryService, userRepo);
 
   // --- League CRUD ---
 
   fastify.get('/', {
+    access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: ['Leagues'],
       summary: 'List leagues',
@@ -150,6 +92,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
   });
 
   fastify.post('/', {
+    access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: ['Leagues'],
       summary: 'Create a new league',
@@ -180,7 +123,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireMemberOfLeague(membershipRepo, existingLeagueFromPath(leagueRepo)),
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leagueScope(membershipRepo, existingLeagueFromPath(leagueRepo)) },
     handler: league.getLeague,
   });
 
@@ -198,6 +141,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leagueScope(membershipRepo, leagueFromCodeInPath((leagueCode) => leagueService.findByCode(leagueCode))) },
     handler: league.getLeagueByCode,
   });
 
@@ -217,7 +161,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: league.updateLeagueDetails,
   });
 
@@ -238,7 +182,8 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         422: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [requireCommissioner(membershipRepo), requirePlanFeatures(opts.planEntitlements, [PlanFeature.CUP_SETTINGS])],
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
+    preHandler: requirePlanFeatures(opts.planEntitlements, [PlanFeature.CUP_SETTINGS]),
     handler: league.updateLeagueCupSettings,
   });
 
@@ -259,7 +204,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         409: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: league.updateLeaguePlan,
   });
 
@@ -278,7 +223,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     handler: league.extendRunningPlanRenewals,
   });
 
@@ -298,8 +243,29 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     handler: league.extendLeaguePlanRenewal,
+  });
+
+  fastify.put('/:id/customer-plan', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
+    schema: {
+      tags: ['Leagues'],
+      summary: 'Save a league\'s plan and gifted plan end as root admin',
+      description:
+        'Root admin only: the one save of a league on Customers › Leagues (#3132). Moves the league to `plan` as updateLeaguePlan does (any plan, `commissionerSelectable` or not), then extends its gifted plan to `extendRenewalMonths` from now as extendLeaguePlanRenewal does, each only when sent, in one transaction: a refused part leaves the league as it was. Returns the league as the save leaves it. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE when a plan is sent for an inactive league; 404 LEAGUE_NOT_FOUND; 409 LEAGUE_PLAN_CHANGED when someone else changed the plan during this save.',
+      operationId: 'updateCustomerLeaguePlan',
+      body: schemaRef('UpdateCustomerLeaguePlanRequest'),
+      response: {
+        200: schemaRef('LeagueResponse'),
+        400: schemaRef('ErrorEnvelope'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
+        409: schemaRef('ErrorEnvelope'),
+      },
+    },
+    handler: league.updateCustomerLeaguePlan,
   });
 
   fastify.get('/:id/favorite-sport-leagues', {
@@ -316,7 +282,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: eventEmailSettings.getLeagueFavoriteSportLeagues,
   });
 
@@ -336,7 +302,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: eventEmailSettings.updateLeagueEventEmailSettings,
   });
 
@@ -356,7 +322,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: updateLeagueFeatureSwitches,
   });
 
@@ -376,7 +342,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: setupGuide.getLeagueSetupGuide,
   });
 
@@ -395,7 +361,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: setupGuide.confirmLeagueSetupSettings,
   });
 
@@ -414,7 +380,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: setupGuide.dismissLeagueSetupGuide,
   });
 
@@ -433,7 +399,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: league.inactivateLeague,
   });
 
@@ -452,7 +418,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: league.activateLeague,
   });
 
@@ -472,7 +438,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: league.deleteLeague,
   });
 
@@ -492,7 +458,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: invitation.sendInvitations,
   });
 
@@ -508,7 +474,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: invitation.listInvitations,
   });
 
@@ -526,7 +492,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         409: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: invitation.resendInvitation,
   });
 
@@ -544,7 +510,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: invitation.generateInviteLink,
   });
 
@@ -562,7 +528,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         409: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: invitation.revokeInviteLink,
   });
 
@@ -581,7 +547,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireMemberOfLeague(membershipRepo, leagueFromPath),
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: member.listMembers,
   });
 
@@ -600,7 +566,8 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [requireCommissioner(membershipRepo), writableLeague],
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
+    preHandler: writableLeague,
     handler: member.changeRole,
   });
 
@@ -609,16 +576,18 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
       tags: ['Leagues'],
       summary: 'Leave a league as the current member',
       description:
-        'Allows the authenticated user to leave a league through their own membership rather than through a commissioner-managed removal flow. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league: leaving ends the member\'s team there, which an inactive league keeps as it is.',
+        'Allows the authenticated user to leave a league through their own membership rather than through a commissioner-managed removal flow. Active members only: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE for anyone else. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league: leaving ends the member\'s team there, which an inactive league keeps as it is.',
       operationId: 'leaveLeague',
       response: {
         200: schemaRef('SuccessResponse'),
         400: schemaRef('ErrorEnvelope'),
         401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireWritableLeague(leagueRepo, leagueOfCallerMembership(membershipRepo)),
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leagueScope(membershipRepo, leagueFromPath) },
+    preHandler: writableLeague,
     handler: member.leaveLeague,
   });
 

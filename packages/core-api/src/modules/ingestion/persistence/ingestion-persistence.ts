@@ -169,7 +169,7 @@ export class IngestionPersistence {
       }
       const values = participantValues(participant);
       if (!participantValuesEqual(mapping.participant, values)) {
-        // poolmaster-allow-query-in-loop: the changed participants of one provider feed (per-row values, one transaction)
+        // poolmaster-allow-query-in-loop: the changed participants of one provider feed, each row its own value (waits on #2835)
         updates.push(this.prisma.participant.update({ where: { id: mapping.participantId }, data: values }));
       }
     }
@@ -341,7 +341,8 @@ export class IngestionPersistence {
         sportLeagueId: sportLeague.id,
         sportLeagueSeasonId: persistedEvent.sportLeagueSeasonId,
         providerSourceId: detail.providerId,
-        playing: seasonTeamIdsOfGames((detail.games ?? []).map((game) => ({ teams: [game.homeTeamExternalId, game.awayTeamExternalId] }))),
+        // A game listed before its teams are known (#3252) names no team.
+        playing: seasonTeamIdsOfGames((detail.games ?? []).flatMap((game) => (game.teams === null ? [] : [{ teams: [game.teams.homeExternalId, game.teams.awayExternalId] }]))),
         teams: detail.participants.flatMap((participant) => {
           const participantId = participantIdByKey.get(providerKey(participant));
           return participantId === undefined ? [] : [{ participantId, participant }];
@@ -521,7 +522,7 @@ export class IngestionPersistence {
           data: toCreate.map((plan) => ({ sportEventId, participantId: plan.participantId, ...plan.data })),
           select: { id: true, participantId: true },
         }),
-        // poolmaster-allow-query-in-loop: the changed rows of one event's field (per-row values, one transaction)
+        // poolmaster-allow-query-in-loop: the changed rows of one event's field, each row its own value (waits on #2835)
         ...toUpdate.map((plan) => this.prisma.sportEventParticipant.update({
           where: { id: (plan.existing as { id: string }).id },
           data: plan.data,
@@ -590,14 +591,17 @@ function feedOfEvent(
     placedGames: ReadonlyArray<{ externalId: string }>;
   } }>,
 ): { participants: SportEventDetail['participants']; games: SportEventDetail['games']; fieldFromFeed: boolean; fromPlacedGames: boolean } {
+  // A seats-fed field is its seats' (10h.2d); its games are the feed's, and the slate reads only those
+  // its seated teams play after their seats were set (#3175).
   if (slots.some(({ seasonSlot }) => seasonSlot.definition.competition.fieldSource === PrismaCompetitionFieldSource.SEATS)) {
-    return { participants: detail.participants, games: [], fieldFromFeed: false, fromPlacedGames: false };
+    return { participants: detail.participants, games: detail.games, fieldFromFeed: false, fromPlacedGames: false };
   }
   const restOfPhase = slots.some(({ seasonSlot }) => seasonSlot.definition.providerMappings.some((mapping) => placesByConfirmedGames(mapping.matchType)));
   if (!restOfPhase) return { participants: detail.participants, games: detail.games, fieldFromFeed: true, fromPlacedGames: false };
   const placed = new Set(slots.flatMap(({ seasonSlot }) => seasonSlot.placedGames.map((game) => game.externalId)));
   const games = (detail.games ?? []).filter((game) => game.games.some((each) => placed.has(each.providerGameId)));
-  const teams = new Set(games.flatMap((game) => [game.homeTeamExternalId, game.awayTeamExternalId]));
+  // A confirmed game listed before its teams are known (#3252) stays for its kickoff, and adds no team.
+  const teams = new Set(games.flatMap((game) => (game.teams === null ? [] : [game.teams.homeExternalId, game.teams.awayExternalId])));
   return { participants: detail.participants.filter((participant) => teams.has(participant.externalId)), games, fieldFromFeed: true, fromPlacedGames: true };
 }
 

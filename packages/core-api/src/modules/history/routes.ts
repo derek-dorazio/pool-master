@@ -2,7 +2,6 @@
  * History module (#837) — what happened in a league's past, under /api/v1/leagues/:id/history.
  * Members of the league read it (root admins bypass).
  */
-import { leagueMembershipCache } from '../../core/wiring';
 import type { FastifyInstance } from 'fastify';
 import { PlanFeature } from '@poolmaster/shared/domain';
 import type { GetSquadYearQuery } from '@poolmaster/shared/dto';
@@ -10,24 +9,24 @@ import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 // Registers the named components these routes $ref (#192).
 import '@poolmaster/shared/dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { getAppPrisma } from '../../core/prisma-context';
-import { PrismaLeagueMembershipRepository } from '../../adapters';
-import { leagueFromPath, requireMemberOfLeague } from '../leagues/permissions';
+import { leagueFromPath, leagueScope, type LeagueScopedModuleOptions } from '../leagues/permissions';
 import { createHistoryHandlers } from './handler';
-import { createHistoryService } from './wiring';
+import type { HistoryService } from './service';
 import { describePlanFeatureGate, requirePlanFeatures } from '../plans/plan-feature-gate';
 import type { YearGatedModuleOptions } from '../plans/routes';
+import { AccessRole } from '../../plugins/route-access';
 
 const MEMBERS_ONLY = 'Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.';
 
-export function historyModule(fastify: FastifyInstance, opts: YearGatedModuleOptions): void {
+export interface HistoryModuleOptions extends YearGatedModuleOptions, LeagueScopedModuleOptions {
+  historyService: HistoryService;
+}
+
+export function historyModule(fastify: FastifyInstance, opts: HistoryModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const prisma = getAppPrisma(fastify);
-  const memberships = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
-  const membersOnly = requireMemberOfLeague(memberships, leagueFromPath);
-  const history = createHistoryService(prisma, fastify.log, opts.planEntitlements);
-  const handlers = createHistoryHandlers(history, opts.planEntitlements);
+  const membersLeague = leagueScope(opts.leagueMemberships, leagueFromPath);
+  const handlers = createHistoryHandlers(opts.historyService, opts.planEntitlements);
   const inPlan = (...features: PlanFeature[]) => requirePlanFeatures(opts.planEntitlements, features);
 
   fastify.get('/summary', {
@@ -42,7 +41,8 @@ export function historyModule(fastify: FastifyInstance, opts: YearGatedModuleOpt
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [membersOnly, inPlan(PlanFeature.ALL_TIME_SUMMARY)],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
+    preHandler: inPlan(PlanFeature.ALL_TIME_SUMMARY),
     handler: handlers.getHistorySummary,
   });
 
@@ -58,7 +58,8 @@ export function historyModule(fastify: FastifyInstance, opts: YearGatedModuleOpt
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [membersOnly, inPlan(PlanFeature.TROPHY_SHELF)],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
+    preHandler: inPlan(PlanFeature.TROPHY_SHELF),
     handler: handlers.listPerpetualTrophies,
   });
 
@@ -74,7 +75,8 @@ export function historyModule(fastify: FastifyInstance, opts: YearGatedModuleOpt
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [membersOnly, inPlan(PlanFeature.RECORD_BOOK)],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
+    preHandler: inPlan(PlanFeature.RECORD_BOOK),
     handler: handlers.listRecords,
   });
 
@@ -82,7 +84,7 @@ export function historyModule(fastify: FastifyInstance, opts: YearGatedModuleOpt
     schema: {
       tags: ['History'],
       summary: 'Get a squad\'s history',
-      description: `A squad's whole history for its squad page: its contest medals all time (its championship rows' 1sts, 2nds and 3rds summed over every year), its trophy shelf (league championships finished 1st to 3rd in years that are over, and crowned cups' trophies), and its year, as \`getSquadYear\` reads it, for every year the league has a championship or a cup season in, newest first. A league whose plan lacks PAST_YEARS gets only the current year; each year's championship row is null without CHAMPIONSHIP, and its cup rows empty without CUP_STANDINGS. A squad of another league is 404 SQUAD_NOT_FOUND. ${MEMBERS_ONLY} ${describePlanFeatureGate([PlanFeature.TROPHY_SHELF])}`,
+      description: `A squad's whole history for its squad page: its contest medals all time (its championship rows' 1sts, 2nds and 3rds summed over every year), its trophy shelf (league championships finished 1st to 3rd in years that are over, and crowned cups' trophies), every perpetual trophy plate its name is on (newest Season first, as \`listPerpetualTrophies\` names the plates), and its year, as \`getSquadYear\` reads it, for every year the league has a championship or a cup season in, newest first. A league whose plan lacks PAST_YEARS gets only the current year; each year's championship row is null without CHAMPIONSHIP, and its cup rows empty without CUP_STANDINGS. A squad of another league is 404 SQUAD_NOT_FOUND. ${MEMBERS_ONLY} ${describePlanFeatureGate([PlanFeature.TROPHY_SHELF])}`,
       operationId: 'getSquadHistory',
       response: {
         200: schemaRef('SquadHistoryResponse'),
@@ -91,7 +93,8 @@ export function historyModule(fastify: FastifyInstance, opts: YearGatedModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [membersOnly, inPlan(PlanFeature.TROPHY_SHELF)],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
+    preHandler: inPlan(PlanFeature.TROPHY_SHELF),
     handler: handlers.getSquadHistory,
   });
 
@@ -108,7 +111,8 @@ export function historyModule(fastify: FastifyInstance, opts: YearGatedModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [membersOnly, inPlan(PlanFeature.TROPHY_SHELF)],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
+    preHandler: inPlan(PlanFeature.TROPHY_SHELF),
     handler: handlers.getSquadRecurringContests,
   });
 
@@ -127,9 +131,10 @@ export function historyModule(fastify: FastifyInstance, opts: YearGatedModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [membersOnly, requirePlanFeatures(opts.planEntitlements, [], {
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
+    preHandler: requirePlanFeatures(opts.planEntitlements, [], {
       year: { yearOf: (request) => (request.query as GetSquadYearQuery).year, closedYears: opts.closedYears },
-    })],
+    }),
     handler: handlers.getSquadYear,
   });
 
@@ -137,7 +142,7 @@ export function historyModule(fastify: FastifyInstance, opts: YearGatedModuleOpt
     schema: {
       tags: ['History'],
       summary: 'List a year\'s final contests',
-      description: `Every completed contest of the league in the championship year (its Season's year, however late it went final), newest first, with its winners and whether it counted. With squadId, only the counted contests that squad placed in; with squadId and place, only those it finished in that place, so each list matches the finish matrix. With finishOf, each contest carries that squad's finish (its place, from its best entry) without the list narrowing: Contests > Past shows the viewer's team's place this way (#1570). With finishedSince, only the contests that went final at or after it: League Home's last few days of finals (#1782). No paging: a league finishes a few hundred contests a year at most. ${MEMBERS_ONLY}`,
+      description: `Every completed contest of the league in the championship year (its Season's year, however late it went final), newest first, with its winners and whether it counted. With squadId, only the counted contests that squad placed in; with squadId and place, only those it finished in that place, so each list matches the finish matrix. With finishOf, each contest carries that squad's finish (its place, from its best entry) without the list narrowing: Contests > Past shows the viewer's team's place this way (#1570). League Home's last few days of finals are \`listRecentlyFinalContests\`. No paging: a league finishes a few hundred contests a year at most. ${MEMBERS_ONLY}`,
       operationId: 'listContestResults',
       querystring: schemaRef('ListContestResultsQuery'),
       response: {
@@ -148,7 +153,42 @@ export function historyModule(fastify: FastifyInstance, opts: YearGatedModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: membersOnly,
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
     handler: handlers.listContestResults,
+  });
+
+  fastify.get('/squads/:squadId/latest-contests', {
+    schema: {
+      tags: ['History'],
+      summary: 'Get a squad\'s latest past contests',
+      description: `A team's newest three past contests, the ones it entered, newest first, each with its finish, and whether All would show more (#1763, #3135): My team's Past contests before All. Early in a year they run back into the year before. All lists a year at a time with \`listContestResults\` (finishOf and enteredOnly). A squad of another league is 404 SQUAD_NOT_FOUND. ${MEMBERS_ONLY}`,
+      operationId: 'getSquadLatestContests',
+      response: {
+        200: schemaRef('SquadLatestContestsResponse'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
+      },
+    },
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
+    handler: handlers.getSquadLatestContests,
+  });
+
+  fastify.get('/recently-final', {
+    schema: {
+      tags: ['History'],
+      summary: 'List the recently final contests',
+      description: `The league's contests that went final in the last three days, whatever championship year each counts in, newest first (#1763, #3135): League Home's More contests. Each is listed as \`listContestResults\` lists it; with finishOf, each carries that squad's finish. The window is the API's, so a page neither keeps it nor re-filters or re-sorts the answer. ${MEMBERS_ONLY}`,
+      operationId: 'listRecentlyFinalContests',
+      querystring: schemaRef('ListRecentlyFinalContestsQuery'),
+      response: {
+        200: schemaRef('ContestResultListResponse'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
+      },
+    },
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
+    handler: handlers.listRecentlyFinalContests,
   });
 }

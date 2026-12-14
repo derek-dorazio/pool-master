@@ -1,7 +1,7 @@
 import type { Clock } from '../../core/clock';
-import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
+  ContestEntryStandingRepository,
   LeagueMembershipRepository,
   MembershipTransaction,
   SquadMembershipRepository,
@@ -9,7 +9,6 @@ import type {
   UserRepository,
 } from '@poolmaster/shared/db';
 import {
-  ContestStatus,
   LeagueMembershipStatus,
   SquadMembershipStatus,
   TeamIconKey,
@@ -17,12 +16,11 @@ import {
   type SquadMembership,
 } from '@poolmaster/shared/domain';
 import type { SquadDto, SquadMembershipDto } from '@poolmaster/shared/dto';
-import { lockContestRows } from '../../adapters';
 import { forgetReads, ReadMemoKey } from '../../core/request-read-memo';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import { toSquadDetailsDto, toSquadMembershipDto } from '../../mappers/squads.mapper';
 import { activeSquadConflictError, SquadNotFoundError, SquadOperationError, squadNameTakenError } from './errors';
-import { assertSquadNameAvailable, resolveAvailableDefaultSquadName } from './squad-name';
+import { chosenSquadName, createUnderDefaultSquadName, editSquadDetails } from './squad-name';
 import {
   inactivateLeagueMemberUnit,
   requireCommissionerLeft,
@@ -57,7 +55,7 @@ export interface SquadServiceDeps {
   squadMemberships: SquadMembershipRepository;
   leagueMemberships: LeagueMembershipRepository;
   users: UserRepository;
-  prisma: PrismaClient;
+  standings: Pick<ContestEntryStandingRepository, 'countFinishedPlacesOfSquad'>;
   membershipTransaction: MembershipTransaction;
   logger?: FastifyBaseLogger;
 }
@@ -68,7 +66,7 @@ export class SquadService {
   private readonly squadMembershipRepo: SquadMembershipRepository;
   private readonly leagueMembershipRepo: LeagueMembershipRepository;
   private readonly users: UserRepository;
-  private readonly prisma: PrismaClient;
+  private readonly standings: Pick<ContestEntryStandingRepository, 'countFinishedPlacesOfSquad'>;
   private readonly membershipTransaction: MembershipTransaction;
   private readonly logger?: FastifyBaseLogger;
   private readonly now: Clock;
@@ -79,7 +77,7 @@ export class SquadService {
     this.squadMembershipRepo = deps.squadMemberships;
     this.leagueMembershipRepo = deps.leagueMemberships;
     this.users = deps.users;
-    this.prisma = deps.prisma;
+    this.standings = deps.standings;
     this.membershipTransaction = deps.membershipTransaction;
     this.logger = deps.logger;
   }
@@ -120,44 +118,33 @@ export class SquadService {
     await this.ensureUserCanJoinLeagueSquad(leagueId, userId);
 
     const user = await this.requireUser(userId);
-    // #202 — squad names are unique per league. A name the user typed must be rejected on
-    // collision; the default name must not be able to block them, so it disambiguates.
+    // #202: team names are unique per league. A name the user typed is refused at the database's
+    // key when taken (below, #3151); the default name must not be able to block them, so a taken
+    // default name moves to the next one (#3158).
     const requestedName = input.name?.trim();
-    let name: string;
-    if (requestedName) {
-      await assertSquadNameAvailable(this.squadRepo, leagueId, requestedName);
-      name = requestedName;
-    } else {
-      name = await resolveAvailableDefaultSquadName(
-        this.squadRepo,
-        leagueId,
-        user.firstName,
-        user.lastName,
-      );
-    }
     // One transaction (#2628): a failed owner write, such as a double submit's second insert,
     // leaves no team behind with no owner holding its name.
     const squad = await this.membershipTransaction.run(async (repos) => {
-      const created = await repos.squads.create({
+      const createNamed = (name: string) => repos.squads.create({
         leagueId,
         createdBy: userId,
         name,
         iconKey: input.iconKey ?? TeamIconKey.CAPTAIN_SMILE_FIELD,
         isActive: true,
       });
+      const created = requestedName ? await createNamed(requestedName) : await createUnderDefaultSquadName(user, createNamed);
       await repos.squadMemberships.create({
         squadId: created.id,
         leagueId,
         userId,
-        status: SquadMembershipStatus.ACTIVE,
         joinedAt: this.now(),
       });
       return created;
     }).catch((error: unknown) => {
-      // A create sent at the same moment passed the checks above too and took the name or the
-      // member's one team per league first (#2869): answer as the checks do.
+      // The name is taken, by an earlier team or one sent at the same moment, or the member's one
+      // team per league is (#2869, #3151).
       const taken = takenKeyOf(error);
-      if (taken === UniqueKey.SQUAD_NAME) throw squadNameTakenError(name);
+      if (taken === UniqueKey.SQUAD_NAME && requestedName) throw squadNameTakenError(requestedName);
       if (taken === UniqueKey.SQUAD_MEMBERSHIP) throw activeSquadConflictError();
       throw error;
     });
@@ -190,25 +177,7 @@ export class SquadService {
       },
     }, 'Updating squad');
     await this.requireLeagueScopedSquad(leagueId, squadId);
-    const nextName = input.name?.trim();
-    if (nextName === '') {
-      // The DTO's min(1) admits a name of only spaces, which trims to nothing.
-      this.logger?.warn({
-        action: 'squad.update.blankName',
-        data: { leagueId, squadId, userId },
-      }, 'Rejected blank squad name');
-      throw new SquadOperationError('Name cannot be blank', 'SQUAD_NAME_REQUIRED');
-    }
-    if (nextName !== undefined) {
-      // excludeSquadId so a no-op rename does not collide with itself (#202).
-      await assertSquadNameAvailable(this.squadRepo, leagueId, nextName, {
-        excludeSquadId: squadId,
-      });
-    }
-    await this.squadRepo.editDetails(squadId, {
-      ...(nextName !== undefined ? { name: nextName } : {}),
-      ...(input.iconKey !== undefined ? { iconKey: input.iconKey } : {}),
-    });
+    await editSquadDetails(this.squadRepo, squadId, { name: chosenSquadName(input.name), iconKey: input.iconKey });
     const squad = await this.getSquadDetails(leagueId, squadId);
     this.logger?.info({
       action: 'squad.update.success',
@@ -219,7 +188,7 @@ export class SquadService {
 
   /**
    * Inactivate a squad. **Commissioner or root admin only (#219)**, which its route's
-   * `requireCommissioner` gate decides (#2410).
+   * `COMMISSIONER` access decides (#2410).
    *
    * It used to be open to the squad's owners too. #218 made that
    * consequential rather than merely generous: inactivating a squad ends its owners' league
@@ -317,7 +286,6 @@ export class SquadService {
         squadId,
         leagueId,
         userId: targetUserId,
-        status: SquadMembershipStatus.ACTIVE,
         joinedAt: this.now(),
       });
     } catch (error) {
@@ -485,51 +453,23 @@ export class SquadService {
       );
     }
 
-    await this.prisma.$transaction(async (tx) => {
-      // The contests' row locks come before any entry is touched, the order a random draw
-      // takes them in, so a delete racing a draw waits for it instead of deadlocking (#646).
-      const entries = await tx.contestEntry.findMany({ where: { squadId }, select: { id: true, contestId: true } });
-      await lockContestRows(tx, entries.map((entry) => entry.contestId));
-      // A place in a finished contest is a cup's and a championship year's input (#841): the team
-      // that earned it stays, inactive, so no past standing loses a finisher.
-      const finishedPlaces = await tx.contestEntryStanding.count({
-        where: { contestEntry: { squadId }, contest: { status: ContestStatus.COMPLETED }, position: { not: null } },
-      });
-      if (finishedPlaces > 0) {
-        this.logger?.warn({
-          action: 'squad.delete.hasResults',
-          data: { leagueId, squadId, userId, finishedPlaces },
-        }, 'Rejected squad delete because the team has places in finished contests');
-        throw new SquadOperationError(
-          `${squad.name} has finished contests behind it, so it stays in the league's results. It can stay inactive instead.`,
-          'SQUAD_DELETE_HAS_RESULTS',
-        );
-      }
-      const entryIds = entries.map((entry) => entry.id);
-
-      if (entryIds.length > 0) {
-        await tx.contestEntryPick.deleteMany({
-          where: {
-            entryId: { in: entryIds },
-          },
-        });
-        await tx.contestEntry.deleteMany({
-          where: {
-            id: { in: entryIds },
-          },
-        });
-      }
-
-      await tx.squadOwnerInvitation.deleteMany({
-        where: { squadId },
-      });
-      await tx.squadMembership.deleteMany({
-        where: { squadId },
-      });
-      await tx.squad.delete({
-        where: { id: squadId },
-      });
-    });
+    // The contests' row locks come before any entry is touched, the order a random draw takes
+    // them in, so a delete racing a draw waits for it instead of deadlocking (#646).
+    await this.squadRepo.lockEnteredContests(squadId);
+    // A place in a finished contest is a cup's and a championship year's input (#841): the team
+    // that earned it stays, inactive, so no past standing loses a finisher.
+    const finishedPlaces = await this.standings.countFinishedPlacesOfSquad(squadId);
+    if (finishedPlaces > 0) {
+      this.logger?.warn({
+        action: 'squad.delete.hasResults',
+        data: { leagueId, squadId, userId, finishedPlaces },
+      }, 'Rejected squad delete because the team has places in finished contests');
+      throw new SquadOperationError(
+        `${squad.name} has finished contests behind it, so it stays in the league's results. It can stay inactive instead.`,
+        'SQUAD_DELETE_HAS_RESULTS',
+      );
+    }
+    await this.squadRepo.deleteSquadCascade(squadId);
     forgetReads(ReadMemoKey.squad);
     forgetReads(ReadMemoKey.squadMembership);
 

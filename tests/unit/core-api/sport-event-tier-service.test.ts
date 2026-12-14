@@ -1,9 +1,9 @@
-import { FieldOrderBasis, MatchSide, MatchStatus, SlotKind, Sport, SportEventStatus, SportEventParticipantStatus, TemplateCoverageMode, TierSetKind } from '@poolmaster/shared/domain';
+import { FieldOrderBasis, MatchStatus, SlotKind, Sport, SportEventStatus, SportEventParticipantStatus, TemplateCoverageMode, TierSetKind } from '@poolmaster/shared/domain';
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { IN_MEMORY_PLATFORM_TIER_PROFILE_ID, InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import { expectDefined } from '../../support/expect-defined';
-import { legacyMatch } from '../../support/match-sides';
+import { legacyMatch, MatchSide } from '../../support/match-sides';
 import { roundSlot } from '../../support/round-slots';
 
 // Tier and valuation rules against an in-memory store: defaults, the fill order of
@@ -739,6 +739,38 @@ describe('SportEventTierService — prices and the contest-side read', () => {
     expect(byEvent.get(untiered.id)).toEqual([]);
     expect(await service.getEffectiveTiersForSportEvent(event.id)).toEqual(byEvent.get(event.id));
     for (const read of reads) expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives several events\' picks their tier numbers and prices from one read each of tiers and valuations and no field read, an event with no set left out (#3140)', async () => {
+    const { store, event } = setup();
+    const second = store.addSlottedEvent({ status: SportEventStatus.DRAFT });
+    await store.addTiers(event.id, TWO_TIERS);
+    const [, tier2] = store.tierRows;
+    const placed = store.addToField(event.id, 'p-1');
+    const unplaced = store.addToField(event.id, 'p-2');
+    await store.valuationRepo().assignTiers(store.tierSetSlotOf(event.id), [
+      { sportEventParticipantId: placed.id, sportEventSlotTierId: expectDefined(tier2).id, tierOrderIndex: 1, source: 'MANUAL' },
+      { sportEventParticipantId: unplaced.id, sportEventSlotTierId: null, tierOrderIndex: 2, source: 'MANUAL' },
+    ]);
+    const tiers = store.tierRepo();
+    const valuations = store.valuationRepo();
+    const field = store.fieldRepo();
+    const reads = [jest.spyOn(tiers, 'findBySlots'), jest.spyOn(valuations, 'findBySlots')];
+    const fieldReads = [jest.spyOn(field, 'findBySportEvents'), jest.spyOn(field, 'findBySportEvent')];
+    const service = new SportEventTierService({
+      now: () => new Date(), sportEvents: store.sportEventRepo(), tiers, valuations, field, matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
+
+    const byEvent = await service.pickValuesForSportEvents([event.id, second.id, 'no-such-event']);
+
+    expect([...expectDefined(byEvent.get(event.id)).byRowId]).toEqual([
+      [placed.id, { tierNumber: expectDefined(tier2).tierNumber, price: null }],
+      [unplaced.id, { tierNumber: null, price: null }],
+    ]);
+    expect(byEvent.get(event.id)?.salaryCap).toBeNull();
+    expect(byEvent.get(second.id)?.byRowId.size).toBe(0);
+    expect(byEvent.has('no-such-event')).toBe(false);
+    for (const read of reads) expect(read).toHaveBeenCalledTimes(1);
+    for (const read of fieldReads) expect(read).not.toHaveBeenCalled();
   });
 
   it('places a player set\'s rows by the events\' player rows, so each placement names its player, and never reads the team field for it (#2030)', async () => {

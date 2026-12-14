@@ -7,17 +7,13 @@
  * (`{ INCLUDED: 'INCLUDED', LOCKED: 'LOCKED' }`), is a second set of codes the API never sees:
  * either it copies a shared enum, or it is a domain state the API should name. Use the shared
  * enum, or a field the API adds. A pure layout choice (which tab is open) is a union of
- * lower-case display keys, not codes.
+ * lower-case display keys, not codes; a yes/no fact is the API's boolean. There is no list of
+ * excused files and no marker: every finding is fixed.
  *
- * A set of codes that is not domain (a third-party library's constants) takes
- * `// poolmaster-allow-local-enum: <reason>` on the line before.
- *
- * Grandfathered files sit on a shrink-only count (`eslint-rules/local-enum-baseline.json`).
+ * Rule: rules/domain-model-conventions-rules.md §17 *The web app holds no domain values*
+ * Why lint until #3162: once the web depends on the contract package alone (move D), it imports
+ * the enum; until then a local union or const object with the same values is legal TypeScript.
  */
-import { relative, sep } from 'node:path';
-
-import { allowMarkers } from './allow-markers.mjs';
-
 const CODE = /^[A-Z][A-Z0-9_]*$/;
 
 function isCodeObject(init) {
@@ -34,43 +30,24 @@ export default {
   meta: {
     type: 'problem',
     docs: { description: 'No enum declared in the web app: use the shared enum or a field the API adds.' },
-    schema: [{
-      type: 'object',
-      properties: { baseline: { type: 'object', additionalProperties: { type: 'integer', minimum: 0 } } },
-      additionalProperties: false,
-    }],
+    schema: [],
     messages: {
       localEnum:
         '{{name}} declares codes of its own. The contract\'s enums come from the shared package: use the shared enum, or a field the API adds (rules/domain-model-conventions-rules.md §17).',
-      missingReason: 'poolmaster-allow-local-enum needs a reason: "// poolmaster-allow-local-enum: <why these codes are not domain>".',
-      unusedAllow: 'This poolmaster-allow-local-enum marker excuses nothing; delete it.',
-      overBaseline:
-        '{{name}} — this file has {{found}} local enums and eslint-rules/local-enum-baseline.json allows {{allowed}}. Remove the new one: use the shared enum.',
     },
   },
   create(context) {
-    const baseline = context.options[0]?.baseline ?? {};
-    const file = relative(context.cwd, context.filename).split(sep).join('/');
-    const allowed = baseline[file] ?? 0;
-    const allow = allowMarkers(context, 'poolmaster-allow-local-enum');
-    const hits = [];
+    function report(node, name) {
+      context.report({ node, messageId: 'localEnum', data: { name } });
+    }
 
     return {
       TSEnumDeclaration(node) {
-        if (allow.covers(node)) return;
-        hits.push({ node, name: node.id.name });
+        report(node, node.id.name);
       },
       VariableDeclarator(node) {
-        if (node.parent.kind !== 'const' || node.id.type !== 'Identifier' || !isCodeObject(node.init) || allow.covers(node)) return;
-        hits.push({ node, name: node.id.name });
-      },
-      'Program:exit'() {
-        allow.reportUnused();
-        if (hits.length <= allowed) return;
-        for (const { node, name } of hits) {
-          if (allowed === 0) context.report({ node, messageId: 'localEnum', data: { name } });
-          else context.report({ node, messageId: 'overBaseline', data: { name, found: String(hits.length), allowed: String(allowed) } });
-        }
+        if (node.parent.kind !== 'const' || node.id.type !== 'Identifier' || !isCodeObject(node.init)) return;
+        report(node, node.id.name);
       },
     };
   },

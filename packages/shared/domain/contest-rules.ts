@@ -73,13 +73,34 @@ export const RandomDrawContestRulesSchema = z.object({
 }).describe("Random-draw rules: the commissioner's draw deals every entry the same number of the field at random.");
 export type RandomDrawContestRules = z.infer<typeof RandomDrawContestRulesSchema>;
 
+const PICK_EM_RULES_DESCRIPTION = "Pick'em rules: pick a team in every game of each event, by its mode. What a correct pick names, the winner or the team that covers the spread, is a scoring setting (#2018).";
+const pickEmMode = z.enum(PickEmMode)
+  .describe('STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.');
+const rankedTopN = z.number().int().min(1);
+const RANKED_TOP_N_DESCRIPTION = "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise).";
+
+/**
+ * A pick'em's rules as a commissioner sends them: `rankedTopN` may be left out. `storedContestRules`
+ * writes it in (null: every game), so only a request has this shape.
+ */
+const PickEmContestRulesRequestSchema = z.object({
+  contestType: z.literal(ContestType.PICK_EM),
+  mode: pickEmMode,
+  rankedTopN: rankedTopN.nullable().optional()
+    .describe(`${RANKED_TOP_N_DESCRIPTION} Left out or null: every game of the week.`),
+}).describe(PICK_EM_RULES_DESCRIPTION);
+type PickEmContestRulesRequest = z.infer<typeof PickEmContestRulesRequestSchema>;
+
+/**
+ * A pick'em's rules as they are stored and as every response carries them (#2165, #3162): `rankedTopN`
+ * always there, null for every game, so nothing that reads a contest's or a template's rules applies a default.
+ */
 export const PickEmContestRulesSchema = z.object({
   contestType: z.literal(ContestType.PICK_EM),
-  mode: z.enum(PickEmMode)
-    .describe('STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.'),
-  rankedTopN: z.number().int().min(1).nullable().optional()
-    .describe("A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week."),
-}).describe("Pick'em rules: pick a team in every game of each event, by its mode. What a correct pick names, the winner or the team that covers the spread, is a scoring setting (#2018).");
+  mode: pickEmMode,
+  rankedTopN: rankedTopN.nullable()
+    .describe(`${RANKED_TOP_N_DESCRIPTION} Null: every game of the week.`),
+}).describe(PICK_EM_RULES_DESCRIPTION);
 export type PickEmContestRules = z.infer<typeof PickEmContestRulesSchema>;
 
 export const BracketContestRulesSchema = z.object({
@@ -88,16 +109,36 @@ export const BracketContestRulesSchema = z.object({
 export type BracketContestRules = z.infer<typeof BracketContestRulesSchema>;
 
 /** A survivor entry's lives (#1754): one by default, two at most, so an entry can lose once and stay in. */
-export const SURVIVOR_LIVES_DEFAULT = 1;
+const SURVIVOR_LIVES_DEFAULT = 1;
 export const SURVIVOR_LIVES_MAX = 2;
 
-export const SurvivorContestRulesSchema = z.object({
+const SURVIVOR_RULES_DESCRIPTION = 'Survivor rules: pick one team to win each week, each team once (a cycle, when teams can be picked again). A loss, a tie or a week left unsubmitted costs a life, and the entry is out when its last life is gone; the last entries standing win.';
+const survivorLives = z.number().int().min(1).max(SURVIVOR_LIVES_MAX);
+
+/**
+ * A survivor's rules as a commissioner sends them: `lives` and `reuseTeamsOnceAllUsed` may be left
+ * out. `storedContestRules` writes both in, so only a request has this shape.
+ */
+const SurvivorContestRulesRequestSchema = z.object({
   contestType: z.literal(ContestType.SURVIVOR),
-  lives: z.number().int().min(1).max(SURVIVOR_LIVES_MAX).optional()
+  lives: survivorLives.optional()
     .describe('How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.'),
   reuseTeamsOnceAllUsed: z.boolean().optional()
     .describe('Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest\'s weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes.'),
-}).describe('Survivor rules: pick one team to win each week, each team once (a cycle, when teams can be picked again). A loss, a tie or a week left unsubmitted costs a life, and the entry is out when its last life is gone; the last entries standing win.');
+}).describe(SURVIVOR_RULES_DESCRIPTION);
+type SurvivorContestRulesRequest = z.infer<typeof SurvivorContestRulesRequestSchema>;
+
+/**
+ * A survivor's rules as they are stored and as every response carries them (#2120, #3162): both
+ * values always there, so nothing that reads a contest's or a template's rules applies a default.
+ */
+export const SurvivorContestRulesSchema = z.object({
+  contestType: z.literal(ContestType.SURVIVOR),
+  lives: survivorLives
+    .describe('How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second.'),
+  reuseTeamsOnceAllUsed: z.boolean()
+    .describe('Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest\'s weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams.'),
+}).describe(SURVIVOR_RULES_DESCRIPTION);
 export type SurvivorContestRules = z.infer<typeof SurvivorContestRulesSchema>;
 
 
@@ -113,15 +154,14 @@ export const SquaresContestRulesSchema = z.object({
 export type SquaresContestRules = z.infer<typeof SquaresContestRulesSchema>;
 
 /**
- * The bounds and defaults of the rules a commissioner sets (#2107), as the API hands them to the
- * rules form so it holds none of its own. Read from the same constants the rules schemas check.
+ * The bounds of the rules a commissioner sets (#2107), as the API hands them to the
+ * rules form so it holds none of its own. A rule's starting value is its template's (#3162). Read from the same constants the rules schemas check.
  */
 const CONTEST_RULES_LIMITS = {
   rosterSizeMax: BUDGET_ROSTER_SIZE_MAX,
   picksPerEntryMax: RANDOM_DRAW_PICKS_PER_ENTRY_MAX,
   maxSquaresPerEntryMax: SQUARES_PER_ENTRY_MAX,
   livesMax: SURVIVOR_LIVES_MAX,
-  livesDefault: SURVIVOR_LIVES_DEFAULT,
 } as const;
 
 /** The rules' bounds, with the ones a league's feed sets (#2165). */
@@ -130,7 +170,6 @@ interface ContestRulesLimits {
   picksPerEntryMax: number;
   maxSquaresPerEntryMax: number;
   livesMax: number;
-  livesDefault: number;
   /** The most a ranked pick'em's `rankedTopN` may be: how many teams the league's weekly poll ranks; null where its feed sends no poll, so it is not offered. */
   rankedTopNMax: number | null;
 }
@@ -141,7 +180,7 @@ export function contestRulesLimits(pollRankCount: number | null): ContestRulesLi
 }
 
 /** Whether `rules` set a top N the league cannot take (#2165): it sends no poll, or ranks fewer teams. */
-export function rankedTopNUnavailable(rules: ContestRules, limits: Pick<ContestRulesLimits, 'rankedTopNMax'>): boolean {
+export function rankedTopNUnavailable(rules: ContestRulesInput, limits: Pick<ContestRulesLimits, 'rankedTopNMax'>): boolean {
   if (rules.contestType !== ContestType.PICK_EM) return false;
   return rankedTopNBeyondPoll(rules.rankedTopN ?? null, limits.rankedTopNMax);
 }
@@ -203,12 +242,22 @@ export function isPicksByTierRules(rules: ContestRules): rules is TieredContestR
 }
 
 /**
- * A contest's survivor lives from its rules (#1754): 1 when they name none, as every contest
- * before lives did, and for rules of any other contest type.
+ * A contest's survivor lives from its rules (#1754); 1 for rules of any other contest type, and
+ * for a contest with no rules row.
  */
 export function survivorLivesOf(rules: ContestRules | null | undefined): number {
-  return rules?.contestType === ContestType.SURVIVOR ? rules.lives ?? SURVIVOR_LIVES_DEFAULT : SURVIVOR_LIVES_DEFAULT;
+  return rules?.contestType === ContestType.SURVIVOR ? rules.lives : SURVIVOR_LIVES_DEFAULT;
 }
+
+/**
+ * Rules as a request names them: a survivor's `lives` and `reuseTeamsOnceAllUsed`, and a pick'em's
+ * `rankedTopN`, may be left out.
+ * `storedContestRules` turns them into `ContestRules`, the only way to get one from a request.
+ */
+export type ContestRulesInput =
+  | Exclude<ContestRules, SurvivorContestRules | PickEmContestRules>
+  | SurvivorContestRulesRequest
+  | PickEmContestRulesRequest;
 
 /** Whether a survivor's teams can be picked again once all are used (#787), when its rules name nothing. */
 const SURVIVOR_REUSE_TEAMS_DEFAULT = true;
@@ -219,7 +268,7 @@ const SURVIVOR_REUSE_TEAMS_DEFAULT = true;
  * when it names none (#2165); every other type's as given. Applied once,
  * on write, so a stored survivor always carries both and no read infers them.
  */
-export function storedContestRules(rules: ContestRules): ContestRules {
+export function storedContestRules(rules: ContestRulesInput): ContestRules {
   // A pick'em with no top N picks every game (#2165): stored as null, so no read infers it.
   if (rules.contestType === ContestType.PICK_EM) return { contestType: rules.contestType, mode: rules.mode, rankedTopN: rules.rankedTopN ?? null };
   if (rules.contestType !== ContestType.SURVIVOR) return rules;
@@ -241,7 +290,7 @@ export type ContestRulesProblem =
   | { kind: 'BUDGET_COUNTS_MORE_THAN_ITS_ROSTER'; countedScores: number; rosterSize: number };
 
 /** The first problem with `rules` and their entries-per-team limit (null is unlimited), or null. */
-export function contestRulesProblem(rules: ContestRules, maxEntriesPerSquad: number | null): ContestRulesProblem | null {
+export function contestRulesProblem(rules: ContestRulesInput, maxEntriesPerSquad: number | null): ContestRulesProblem | null {
   // A contest type that fixes its entry limit takes that limit and no other (#2629): the API
   // refuses a wrong one rather than storing what it was not sent.
   const fixedEntryLimit = fixedEntryLimitOf(rules.contestType);
@@ -266,10 +315,10 @@ export function fixedEntryLimitOf(contestType: ContestType): number | null {
   return contestType === ContestType.SQUARES ? 1 : null;
 }
 
-const maxEntriesPerSquadSchema = z.number().int().min(1).nullable()
+export const MaxEntriesPerSquadSchema = z.number().int().min(1).nullable()
   .describe('Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.');
 
-const withEntryLimit = { maxEntriesPerSquad: maxEntriesPerSquadSchema };
+const withEntryLimit = { maxEntriesPerSquad: MaxEntriesPerSquadSchema };
 
 /**
  * Rules with an entries-per-team limit: what a template presets (its scoring is its own row,
@@ -290,7 +339,7 @@ export const ContestRulesWithEntryLimitSchema = z.discriminatedUnion('contestTyp
 const scoringSchema = ContestScoringRequestSchema.optional()
   .describe("The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.");
 
-const withEntryLimitAndScoring = { maxEntriesPerSquad: maxEntriesPerSquadSchema, scoring: scoringSchema };
+const withEntryLimitAndScoring = { maxEntriesPerSquad: MaxEntriesPerSquadSchema, scoring: scoringSchema };
 
 /**
  * Rules with an entries-per-team limit and, optionally, scoring settings: what a commissioner
@@ -302,10 +351,10 @@ export const ContestRulesRequestSchema = z.discriminatedUnion('contestType', [
   extendRules(BudgetContestRulesSchema, withEntryLimitAndScoring),
   extendRules(RandomDrawContestRulesSchema, withEntryLimitAndScoring),
   extendRules(ClutchCardContestRulesSchema, withEntryLimitAndScoring),
-  extendRules(PickEmContestRulesSchema, withEntryLimitAndScoring),
+  extendRules(PickEmContestRulesRequestSchema, withEntryLimitAndScoring),
   extendRules(SquaresContestRulesSchema, withEntryLimitAndScoring),
   // Last, with bracket: see the note above `ContestRules`.
-  extendRules(SurvivorContestRulesSchema, withEntryLimitAndScoring),
+  extendRules(SurvivorContestRulesRequestSchema, withEntryLimitAndScoring),
   extendRules(BracketContestRulesSchema, withEntryLimitAndScoring),
 ]);
 export type ContestRulesRequest = z.infer<typeof ContestRulesRequestSchema>;
@@ -325,10 +374,10 @@ export const ContestRulesEditRequestSchema = z.discriminatedUnion('contestType',
   extendRules(BudgetContestRulesSchema, withEntryLimitScoringAndName),
   extendRules(RandomDrawContestRulesSchema, withEntryLimitScoringAndName),
   extendRules(ClutchCardContestRulesSchema, withEntryLimitScoringAndName),
-  extendRules(PickEmContestRulesSchema, withEntryLimitScoringAndName),
+  extendRules(PickEmContestRulesRequestSchema, withEntryLimitScoringAndName),
   extendRules(SquaresContestRulesSchema, withEntryLimitScoringAndName),
   // Last, with bracket: see the note above `ContestRules`.
-  extendRules(SurvivorContestRulesSchema, withEntryLimitScoringAndName),
+  extendRules(SurvivorContestRulesRequestSchema, withEntryLimitScoringAndName),
   extendRules(BracketContestRulesSchema, withEntryLimitScoringAndName),
 ]);
 
@@ -354,10 +403,33 @@ export function toCents(dollars: number): number {
 }
 
 /**
+ * What a budget lineup's picks cost, in whole cents: the one sum the pick room judges a lineup
+ * against its cap by and every read shows (#93, #3140). A pick with no price adds nothing.
+ */
+export function lineupSpentCents(prices: readonly (number | null | undefined)[]): number {
+  return prices.reduce<number>((sum, price) => sum + (price === null || price === undefined ? 0 : toCents(price)), 0);
+}
+
+/** `lineupSpentCents` in dollars, as the entry reads show it. */
+export function lineupSpent(prices: readonly (number | null | undefined)[]): number {
+  return lineupSpentCents(prices) / 100;
+}
+
+/**
  * Whether a team holding `entryCount` entries may start another under the contest's most entries
  * per team (null: no limit). The one rule the entry create applies under the contest's lock and
  * the contest reads answer as `canEnter` (#2633).
  */
 export function squadHasEntryRoom(entryCount: number, maxEntriesPerSquad: number | null): boolean {
   return maxEntriesPerSquad === null || entryCount < maxEntriesPerSquad;
+}
+
+/**
+ * Whether a contest holding `allEntryCount` entries, every team's drafts included, takes another
+ * under its cap (`entriesPerContest`, null: no limit; #947, #987). The one rule the entry create
+ * applies under the contest's lock, `canEnter` starts from, and the contest reads answer as
+ * `isFull` (#3133).
+ */
+export function contestHasEntryRoom(allEntryCount: number, entriesPerContest: number | null): boolean {
+  return entriesPerContest === null || allEntryCount < entriesPerContest;
 }

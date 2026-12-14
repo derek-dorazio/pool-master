@@ -121,7 +121,7 @@ describe('SDK Functional: American football', () => {
     // --- The NFL's tiers are seed ranges (#2160): a per-event tier size has no meaning there -------
     // Tiers are edited only before release, so the event is a draft for this one call.
     await getFunctionalPrisma().sportEvent.update({ where: { id: event.id }, data: { status: 'DRAFT' } });
-    const sized = await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, event.id), body: { tierSize: 4 } });
+    const sized = await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, event.id), body: { tierSize: 4 } });
     expect([sized.response?.status, sized.error?.error.code]).toEqual([422, 'TIER_SIZE_NOT_FOR_RANGES']);
     await getFunctionalPrisma().sportEvent.update({ where: { id: event.id }, data: { status: 'SCHEDULED' } });
 
@@ -156,29 +156,30 @@ describe('SDK Functional: American football', () => {
     const mayeMapping = await getFunctionalPrisma().participantProviderMapping.findFirst({ where: { externalId: '279866', participant: { name: 'Drake Maye', sportLeagueId: nfl.id } }, select: { participantId: true } });
     expect(mayeMapping?.participantId).toBe(statLines.find((row) => row.player.name === 'Drake Maye')?.participantId);
     const mayeLine = { lines: [{ participantId: expectDefined(mayeMapping).participantId, teamId: expectDefined(field.find((row) => row.participant.name === 'New England Patriots')).participantId, stats: [{ stat: 'PASSING_YARDS' as const, value: 295 }] }] };
-    const otherGame = await writeEventGameBoxScore({ client: a, path: { eventId: event.id, gameId: ANY_UUID }, body: mayeLine });
+    const otherGame = await writeEventGameBoxScore({ throwOnError: false, client: a, path: { eventId: event.id, gameId: ANY_UUID }, body: mayeLine });
     expect([otherGame.response?.status, otherGame.error?.error.code]).toEqual([404, 'BOX_SCORE_GAME_NOT_FOUND']);
 
     // Each round numbers its games from 1 (#2161): the Super Bowl is round 4's match 1.
     const superBowlPlace = { roundNumber: 4, matchNumber: 1 };
     const superBowlQuarter = (periodNumber: number) => ({ eventId: event.id, ...superBowlPlace, periodNumber });
     // A score below the half's, past the final score, or for the last quarter is refused; a member may not enter one.
-    expect((await recordEventMatchPeriodScore({ client: a, path: superBowlQuarter(3), body: periodBody({ homeScore: 0, awayScore: 6 }) })).error?.error.code).toBe('MATCH_PERIOD_SCORE_INVALID');
-    expect((await recordEventMatchPeriodScore({ client: a, path: superBowlQuarter(3), body: periodBody({ homeScore: 14, awayScore: 12 }) })).error?.error.code).toBe('MATCH_PERIOD_SCORE_INVALID');
-    expect((await recordEventMatchPeriodScore({ client: a, path: superBowlQuarter(4), body: periodBody({ homeScore: 0, awayScore: 12 }) })).error?.error.code).toBe('MATCH_PERIOD_INVALID');
+    expect((await recordEventMatchPeriodScore({ throwOnError: false, client: a, path: superBowlQuarter(3), body: periodBody({ homeScore: 0, awayScore: 6 }) })).error?.error.code).toBe('MATCH_PERIOD_SCORE_INVALID');
+    expect((await recordEventMatchPeriodScore({ throwOnError: false, client: a, path: superBowlQuarter(3), body: periodBody({ homeScore: 14, awayScore: 12 }) })).error?.error.code).toBe('MATCH_PERIOD_SCORE_INVALID');
+    expect((await recordEventMatchPeriodScore({ throwOnError: false, client: a, path: superBowlQuarter(4), body: periodBody({ homeScore: 0, awayScore: 12 }) })).error?.error.code).toBe('MATCH_PERIOD_INVALID');
     const outsider = await buildRegisteredUser({ displayName: 'Scoreboard Stranger' });
-    expect((await recordEventMatchPeriodScore({ client: outsider.client, path: superBowlQuarter(1), body: periodBody({ homeScore: 0, awayScore: 3 }) })).response?.status).toBe(403);
+    expect((await recordEventMatchPeriodScore({ throwOnError: false, client: outsider.client, path: superBowlQuarter(1), body: periodBody({ homeScore: 0, awayScore: 3 }) })).response?.status).toBe(403);
     // Entered again, the half's score reads as before.
-    expect((await recordEventMatchPeriodScore({ client: a, path: superBowlQuarter(2), body: periodBody({ homeScore: 0, awayScore: 9 }) })).response?.status).toBe(200);
+    expect((await recordEventMatchPeriodScore({ throwOnError: false, client: a, path: superBowlQuarter(2), body: periodBody({ homeScore: 0, awayScore: 9 }) })).response?.status).toBe(200);
     expect((await superBowlOf()).periodScores).toEqual(asLoaded);
 
     // Results come only from the feed (#2074): the routes that cleared a result or a quarter's score,
     // postponed a game or replaced a withdrawn participant are gone, so even a root admin gets 404.
     const removedRoutes = await Promise.all([
-      a.delete({ url: '/api/v1/events/{eventId}/bracket/rounds/{roundNumber}/matches/{matchNumber}/result', path: { eventId: event.id, ...superBowlPlace } }),
-      a.delete({ url: '/api/v1/events/{eventId}/bracket/rounds/{roundNumber}/matches/{matchNumber}/periods/{periodNumber}', path: superBowlQuarter(2) }),
-      a.post({ url: '/api/v1/events/{eventId}/bracket/rounds/{roundNumber}/matches/{matchNumber}/postpone', path: { eventId: event.id, ...superBowlPlace } }),
+      a.delete({ throwOnError: false, url: '/api/v1/events/{eventId}/bracket/rounds/{roundNumber}/matches/{matchNumber}/result', path: { eventId: event.id, ...superBowlPlace } }),
+      a.delete({ throwOnError: false, url: '/api/v1/events/{eventId}/bracket/rounds/{roundNumber}/matches/{matchNumber}/periods/{periodNumber}', path: superBowlQuarter(2) }),
+      a.post({ throwOnError: false, url: '/api/v1/events/{eventId}/bracket/rounds/{roundNumber}/matches/{matchNumber}/postpone', path: { eventId: event.id, ...superBowlPlace } }),
       a.put({
+        throwOnError: false,
         url: '/api/v1/events/{eventId}/participants/{sportEventParticipantId}/replacement',
         path: { eventId: event.id, sportEventParticipantId: superBowl.homeSportEventParticipantId },
         body: {},
@@ -213,20 +214,20 @@ describe('SDK Functional: American football', () => {
     const seahawks = rowOf('Seattle Seahawks');
     const matchPath = { eventId: event.id, ...superBowlPlace };
     const refused = await Promise.all([
-      loadEventBracket({ client: a, path: { eventId: event.id }, body: { matches: [bracketMatch({ matchNumber: 1, roundNumber: 1, homeSportEventParticipantId: null, awaySportEventParticipantId: null, isNeutralSite: false, scheduledDate: null, advancesTo: null })] } }),
-      updateEventBracketMatch({ client: a, path: matchPath, body: { isNeutralSite: true } }),
-      recordEventMatchResult({ client: a, path: matchPath, body: resultBody({ winnerSide: 'AWAY', homeScore: 13, awayScore: 29 }) }),
-      cancelEventMatch({ client: a, path: matchPath }),
-      setEventRoundMatchups({ client: a, path: { eventId: event.id, roundNumber: 2 }, body: { matches: [matchup({ matchNumber: 1, homeSportEventParticipantId: seahawks, awaySportEventParticipantId: rowOf('Los Angeles Rams') })] } }),
-      applyEventGolfRoundScores({ client: a, path: { eventId: event.id, roundNumber: 1 }, body: { rows: [{ participantId: ANY_UUID, strokes: 70, scoreToPar: -2, status: 'FINISHED' }] } }),
-      updateEventParticipantGolfRoundScore({ client: a, path: { eventId: event.id, roundNumber: 1, sportEventParticipantId: seahawks }, body: { strokes: 70 } }),
-      applyEventRaceResults({ client: a, path: { eventId: event.id }, body: { isOfficial: true, rows: [{ participantId: ANY_UUID, resultStatus: 'FINISHED', finishPosition: 1, startPosition: null }] } }),
-      writeEventGameBoxScore({ client: a, path: { eventId: event.id, gameId: superBowlGameId }, body: mayeLine }),
+      loadEventBracket({ throwOnError: false, client: a, path: { eventId: event.id }, body: { matches: [bracketMatch({ matchNumber: 1, roundNumber: 1, homeSportEventParticipantId: null, awaySportEventParticipantId: null, isNeutralSite: false, scheduledDate: null, advancesTo: null })] } }),
+      updateEventBracketMatch({ throwOnError: false, client: a, path: matchPath, body: { isNeutralSite: true } }),
+      recordEventMatchResult({ throwOnError: false, client: a, path: matchPath, body: resultBody({ winnerSide: 'AWAY', homeScore: 13, awayScore: 29 }) }),
+      cancelEventMatch({ throwOnError: false, client: a, path: matchPath }),
+      setEventRoundMatchups({ throwOnError: false, client: a, path: { eventId: event.id, roundNumber: 2 }, body: { matches: [matchup({ matchNumber: 1, homeSportEventParticipantId: seahawks, awaySportEventParticipantId: rowOf('Los Angeles Rams') })] } }),
+      applyEventGolfRoundScores({ throwOnError: false, client: a, path: { eventId: event.id, roundNumber: 1 }, body: { rows: [{ participantId: ANY_UUID, strokes: 70, scoreToPar: -2, status: 'FINISHED' }] } }),
+      updateEventParticipantGolfRoundScore({ throwOnError: false, client: a, path: { eventId: event.id, roundNumber: 1, sportEventParticipantId: seahawks }, body: { strokes: 70 } }),
+      applyEventRaceResults({ throwOnError: false, client: a, path: { eventId: event.id }, body: { isOfficial: true, rows: [{ participantId: ANY_UUID, resultStatus: 'FINISHED', finishPosition: 1, startPosition: null }] } }),
+      writeEventGameBoxScore({ throwOnError: false, client: a, path: { eventId: event.id, gameId: superBowlGameId }, body: mayeLine }),
     ]);
     expect(refused.map((reply) => [reply.response?.status, reply.error?.error.code])).toEqual(refused.map(() => [409, 'SPORT_EVENT_NOT_TEST_DATA']));
     expect(await superBowlOf()).toMatchObject({ isNeutralSite: superBowl.isNeutralSite, status: superBowl.status, periodScores: asLoaded });
     await moveLinks((link) => link.sportLeagueSeasonCompetitionSlotId);
-    expect((await recordEventMatchPeriodScore({ client: a, path: superBowlQuarter(2), body: periodBody({ homeScore: 0, awayScore: 9 }) })).response?.status).toBe(200);
+    expect((await recordEventMatchPeriodScore({ throwOnError: false, client: a, path: superBowlQuarter(2), body: periodBody({ homeScore: 0, awayScore: 9 }) })).response?.status).toBe(200);
 
     // --- A contest from the NFL's default template ----------------------------------------------
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Playoff Commissioner', leagueName: `Gridiron ${RUN}` });
@@ -248,24 +249,25 @@ describe('SDK Functional: American football', () => {
     expect(tiered.templateKey).toBe('nfl-tiered-pick-3');
 
     const contest = await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: { name: `Playoff Pool ${RUN}`, sportEventIds: [event.id], contestType: ContestType.TIERED, templateId: tiered.id },
     });
     expect(contest.response?.status).toBe(201);
     const contestId = expectDefined(contest.data).contest.id;
-    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
 
     // One team from each of the NFL's seed tiers (#2160): a 1 seed, a 2 to 4 seed, and a 5 seed or below.
     const lineup = ['Seattle Seahawks', 'New England Patriots', 'Los Angeles Rams'];
     const entryId = expectDefined((await enterContest({ client: member.client, path: { contestId } })).data).entry.id;
     for (const team of lineup) {
-      expect((await selectContestPick({ client: member.client, path: { contestId, entryId, sportEventParticipantId: rowOf(team) } })).response?.status).toBe(200);
+      expect((await selectContestPick({ throwOnError: false, client: member.client, path: { contestId, entryId, sportEventParticipantId: rowOf(team) } })).response?.status).toBe(200);
     }
-    expect((await submitContestEntry({ client: member.client, path: await entrySlotPath(member.client, contestId, entryId, event.id) })).response?.status).toBe(200);
+    expect((await submitContestEntry({ throwOnError: false, client: member.client, path: await entrySlotPath(member.client, contestId, entryId, event.id) })).response?.status).toBe(200);
 
     // --- Kickoff, then settled ----------------------------------------------------------------------
-    expect((await setEventSlotsStatus(a, event.id, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, event.id, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
     const board = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data);
     const points = Object.fromEntries(board.entries.flatMap((entry) => entry.picks)
       .map((pick) => [expectDefined(field.find((row) => row.id === pick.sportEventParticipantId)).participant.name, pick.knockout?.points]));
@@ -276,7 +278,7 @@ describe('SDK Functional: American football', () => {
       'Los Angeles Rams': 3,
     });
 
-    expect((await setEventSlotsStatus(a, event.id, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, event.id, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     expect(expectDefined((await getContest({ client: member.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
     const settled = await getFunctionalPrisma().contestEntryStanding.findUniqueOrThrow({ where: { contestEntryId: entryId } });
     expect([settled.totalScore, settled.displayPosition]).toEqual([25, '1']);

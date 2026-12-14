@@ -6,35 +6,51 @@
 import { systemClock } from '../../core/clock';
 import type { ContestOpenedNotice } from '../notifications/contest-notices';
 import type { DomainEvents } from '../domain-events';
-import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
-import {
-  PrismaClutchCardOfferingReader,
-  PrismaPollRankReader,
-  PrismaPlayerTierSetRepository,
-  PrismaContestConfigTemplateRepository,
-  PrismaContestConfigurationRepository,
-  PrismaContestRepository,
-  PrismaLeagueChampionshipYearRepository,
-  PrismaSportEventRoundMatchRepository,
-  PrismaSportEventRoundRepository,
-  PrismaSportEventParticipantRepository,
-  PrismaSportEventSlotParticipantValuationRepository,
-  PrismaSportEventSlotTierRepository,
-  PrismaSportEventRepository,
-} from '../../adapters';
-import { PrismaSportLeagueSeasonRepository } from '../../adapters/prisma-sport-league-season-repository';
-import { PrismaBracketSeatRepository } from '../../adapters/prisma-bracket-seat-repository';
-import { createSportEventTierService } from '../events/wiring';
-import { createCupService } from '../cups/wiring';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import type { ContestOpeningReader } from './contest-opening';
 import { createBatchedContestOpeningReader, createContestSportEventReader } from './contest-sport-event-reader';
 import { ContestOfferingsReader } from './offerings-reader';
-import { ContestManagementService } from './service';
+import { ContestManagementService, type ContestManagementServiceDeps } from './service';
+import type {
+  BracketSeatRepository,
+  ClutchCardOfferingReader,
+  ContestConfigTemplateRepository,
+  ContestConfigurationRepository,
+  ContestRepository,
+  LeagueChampionshipYearRepository,
+  PlayerTierSetRepository,
+  PollRankReader,
+  SportEventParticipantRepository,
+  SportEventRepository,
+  SportEventRoundMatchRepository,
+  SportEventRoundRepository,
+  SportEventSlotParticipantValuationRepository,
+  SportEventSlotTierRepository,
+  SportLeagueSeasonRepository,
+} from '@poolmaster/shared/db';
+
+/** The ports this module's factories read, named as the composition root names them (#3004). */
+export interface ContestManagementPorts {
+  readonly bracketSeats: BracketSeatRepository;
+  readonly clutchCardOfferings: ClutchCardOfferingReader;
+  readonly contestConfigTemplates: ContestConfigTemplateRepository;
+  readonly contestConfigurations: ContestConfigurationRepository;
+  readonly contests: ContestRepository;
+  readonly leagueChampionshipYears: LeagueChampionshipYearRepository;
+  readonly playerTierSets: PlayerTierSetRepository;
+  readonly pollRanks: PollRankReader;
+  readonly sportEventParticipants: SportEventParticipantRepository;
+  readonly sportEventRoundMatches: SportEventRoundMatchRepository;
+  readonly sportEventRounds: SportEventRoundRepository;
+  readonly sportEventSlotParticipantValuations: SportEventSlotParticipantValuationRepository;
+  readonly sportEventSlotTiers: SportEventSlotTierRepository;
+  readonly sportEvents: SportEventRepository;
+  readonly sportLeagueSeasons: SportLeagueSeasonRepository;
+}
 
 export function createContestManagementService(
-  prisma: PrismaClient,
+  ports: Pick<ContestManagementPorts, 'bracketSeats' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestConfigurations' | 'contests' | 'leagueChampionshipYears' | 'playerTierSets' | 'pollRanks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons'>,
   logger: FastifyBaseLogger,
   planEntitlements: PlanEntitlementsService,
   options: {
@@ -42,32 +58,35 @@ export function createContestManagementService(
     domainEvents: Pick<DomainEvents, 'collect' | 'collectEach'>;
     /** Who is told a contest has opened (#845); without it, nobody is. */
     contestOpened?: ContestOpenedNotice;
+    /** The cups a new contest is counted in (#841, #2036): the app's one cup service. */
+    cups: ContestManagementServiceDeps['cups'];
+    /** The app's one tier service (#3004). */
+    tiers: ContestManagementServiceDeps['tiers'];
   },
 ): ContestManagementService {
-  const sportEventTierService = createSportEventTierService(prisma, logger);
   return new ContestManagementService({
     now: systemClock,
-    contests: new PrismaContestRepository(prisma),
-    configTemplates: new PrismaContestConfigTemplateRepository(prisma),
-    configurations: new PrismaContestConfigurationRepository(prisma),
-    tiers: sportEventTierService,
+    contests: ports.contests,
+    configTemplates: ports.contestConfigTemplates,
+    configurations: ports.contestConfigurations,
+    tiers: options.tiers,
     logger,
-    seasons: new PrismaSportLeagueSeasonRepository(prisma),
+    seasons: ports.sportLeagueSeasons,
     sportEventReader: createContestSportEventReader({
-      sportEvents: new PrismaSportEventRepository(prisma),
-      field: new PrismaSportEventParticipantRepository(prisma),
-      tiers: new PrismaSportEventSlotTierRepository(prisma),
-      valuations: new PrismaSportEventSlotParticipantValuationRepository(prisma),
-      playerSets: new PrismaPlayerTierSetRepository(prisma),
-      matches: new PrismaSportEventRoundMatchRepository(prisma),
-      rounds: new PrismaSportEventRoundRepository(prisma),
-      seats: new PrismaBracketSeatRepository(prisma),
+      sportEvents: ports.sportEvents,
+      field: ports.sportEventParticipants,
+      tiers: ports.sportEventSlotTiers,
+      valuations: ports.sportEventSlotParticipantValuations,
+      playerSets: ports.playerTierSets,
+      matches: ports.sportEventRoundMatches,
+      rounds: ports.sportEventRounds,
+      seats: ports.bracketSeats,
     }),
-    cups: createCupService(prisma, logger, planEntitlements),
+    cups: options.cups,
     planEntitlements,
-    championshipYears: new PrismaLeagueChampionshipYearRepository(prisma),
-    clutchCardOffering: new PrismaClutchCardOfferingReader(prisma),
-    polls: new PrismaPollRankReader(prisma),
+    championshipYears: ports.leagueChampionshipYears,
+    clutchCardOffering: ports.clutchCardOfferings,
+    polls: ports.pollRanks,
     contestOpened: options.contestOpened,
     domainEvents: options.domainEvents,
   });
@@ -79,16 +98,16 @@ export function createContestManagementService(
  * the events asked about together, as an event page's offers are, are read together, each read
  * once for all of them. Build one for each page read and let it go with it.
  */
-export function createContestOpeningReader(prisma: PrismaClient): ContestOpeningReader {
+export function createContestOpeningReader(ports: Pick<ContestManagementPorts, 'bracketSeats' | 'playerTierSets' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents'>): ContestOpeningReader {
   return createBatchedContestOpeningReader({
-    sportEvents: new PrismaSportEventRepository(prisma),
-    field: new PrismaSportEventParticipantRepository(prisma),
-    tiers: new PrismaSportEventSlotTierRepository(prisma),
-    valuations: new PrismaSportEventSlotParticipantValuationRepository(prisma),
-    playerSets: new PrismaPlayerTierSetRepository(prisma),
-    matches: new PrismaSportEventRoundMatchRepository(prisma),
-    rounds: new PrismaSportEventRoundRepository(prisma),
-    seats: new PrismaBracketSeatRepository(prisma),
+    sportEvents: ports.sportEvents,
+    field: ports.sportEventParticipants,
+    tiers: ports.sportEventSlotTiers,
+    valuations: ports.sportEventSlotParticipantValuations,
+    playerSets: ports.playerTierSets,
+    matches: ports.sportEventRoundMatches,
+    rounds: ports.sportEventRounds,
+    seats: ports.bracketSeats,
   });
 }
 
@@ -96,21 +115,21 @@ export function createContestOpeningReader(prisma: PrismaClient): ContestOpening
  * The one read of the leagues' offerings (#2020), for a caller outside the service: the commissioner
  * notices are about the offerings Create contest offers, read the same way.
  */
-export function createContestOfferingsReader(prisma: PrismaClient): ContestOfferingsReader {
+export function createContestOfferingsReader(ports: Pick<ContestManagementPorts, 'bracketSeats' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'playerTierSets' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons'>): ContestOfferingsReader {
   return new ContestOfferingsReader({
     now: systemClock,
-    templates: new PrismaContestConfigTemplateRepository(prisma),
-    seasons: new PrismaSportLeagueSeasonRepository(prisma),
+    templates: ports.contestConfigTemplates,
+    seasons: ports.sportLeagueSeasons,
     sportEvents: createContestSportEventReader({
-      sportEvents: new PrismaSportEventRepository(prisma),
-      field: new PrismaSportEventParticipantRepository(prisma),
-      tiers: new PrismaSportEventSlotTierRepository(prisma),
-      valuations: new PrismaSportEventSlotParticipantValuationRepository(prisma),
-      playerSets: new PrismaPlayerTierSetRepository(prisma),
-      matches: new PrismaSportEventRoundMatchRepository(prisma),
-      rounds: new PrismaSportEventRoundRepository(prisma),
-      seats: new PrismaBracketSeatRepository(prisma),
+      sportEvents: ports.sportEvents,
+      field: ports.sportEventParticipants,
+      tiers: ports.sportEventSlotTiers,
+      valuations: ports.sportEventSlotParticipantValuations,
+      playerSets: ports.playerTierSets,
+      matches: ports.sportEventRoundMatches,
+      rounds: ports.sportEventRounds,
+      seats: ports.bracketSeats,
     }),
-    clutchCardOffering: new PrismaClutchCardOfferingReader(prisma),
+    clutchCardOffering: ports.clutchCardOfferings,
   });
 }

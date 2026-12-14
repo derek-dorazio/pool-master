@@ -9,9 +9,10 @@
  */
 
 import { z } from 'zod';
-import { BackgroundJobType, type BackgroundJobOutcome, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { ContestLeaderboardSnapshotRepository } from '@poolmaster/shared/db';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { BackgroundJobQueue, JobRequests } from '../background-jobs/background-job-queue';
+import { QueuesJobs, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 import type { LeaderboardChanges, LeaderboardRebuilds } from './leaderboard-snapshots';
@@ -33,7 +34,7 @@ export type RebuildLeaderboardsJobPayload = z.infer<typeof RebuildLeaderboardsJo
 
 /** The job rebuilding one subject's boards, due at once. */
 export function rebuildLeaderboardsJob(
-  jobs: Pick<BackgroundJobQueue, 'request'>,
+  jobs: JobRequests,
   subject: LeaderboardRebuildSubject,
   id: string,
 ): BackgroundJobRequest {
@@ -51,18 +52,20 @@ export function rebuildLeaderboardsJob(
  */
 export function rebuildLeaderboardsJobHandler(deps: {
   snapshots: Pick<ContestLeaderboardSnapshotRepository<unknown>, 'findKeysByContestsOrEvents'>;
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  jobs: JobRequests;
   rebuilder: { rebuildLeaderboardSnapshots(changes: LeaderboardChanges): Promise<number> };
 }) {
-  return async (payload: RebuildLeaderboardsJobPayload): Promise<BackgroundJobOutcome> => {
+  return async (payload: RebuildLeaderboardsJobPayload): Promise<BackgroundJobAnswer> => {
     if (payload.subject === LeaderboardRebuildSubject.CONTEST) {
       return { changedCount: await deps.rebuilder.rebuildLeaderboardSnapshots({ sportEventIds: [], contestIds: [payload.id] }) };
     }
     const keys = await deps.snapshots.findKeysByContestsOrEvents([], [payload.id]);
     const contestIds = [...new Set(keys.map((key) => key.contestId))];
-    // poolmaster-allow-direct-job: an event's rebuild fans out one rebuild job per contest with boards on it (#2691)
-    const queued = await deps.jobs.enqueueAll(contestIds.map((contestId) => rebuildLeaderboardsJob(deps.jobs, LeaderboardRebuildSubject.CONTEST, contestId)));
-    return { changedCount: queued };
+    // An event's rebuild answers one rebuild job per contest with boards on it (#2691).
+    return new QueuesJobs(
+      contestIds.map((contestId) => rebuildLeaderboardsJob(deps.jobs, LeaderboardRebuildSubject.CONTEST, contestId)),
+      (queued) => ({ changedCount: queued }),
+    );
   };
 }
 

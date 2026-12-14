@@ -19,6 +19,7 @@ import {
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
+  type TestUserResult,
 } from '../helpers';
 
 /** Every root admin this file suspended, to make active again when it ends. */
@@ -46,8 +47,14 @@ function suspend(headers: Record<string, string>, userId: string) {
   return getApp().inject({ method: 'PUT', url: `/api/v1/users/${userId}/status`, headers, payload: { status: UserStatus.SUSPENDED } });
 }
 
-function demote(headers: Record<string, string>, userId: string) {
-  return getApp().inject({ method: 'POST', url: `/api/v1/users/${userId}/root-admin`, headers, payload: { isRootAdmin: false } });
+/** Takes the role away in the one profile save a root admin makes for another user (#3132). */
+function demote(headers: Record<string, string>, target: TestUserResult['user']) {
+  return getApp().inject({
+    method: 'PUT',
+    url: `/api/v1/users/${target.id}/profile`,
+    headers,
+    payload: { email: target.email, firstName: target.firstName, lastName: target.lastName, isRootAdmin: false },
+  });
 }
 
 async function activeRootAdmins(ids: string[]): Promise<number> {
@@ -79,7 +86,7 @@ describe('the last two root admins removing each other at the same moment', () =
     const { first, second } = await lastTwoRootAdmins('DemoteRace');
 
     const responses = await Promise.all([
-      demote(first.headers, second.user.id),
+      demote(first.headers, second.user),
       suspend(second.headers, first.user.id),
     ]);
 

@@ -19,7 +19,6 @@ const mocks = vi.hoisted(() => ({
   setUserStatus: vi.fn(),
   deleteUser: vi.fn(),
   updateUserProfile: vi.fn(),
-  setUserRootAdmin: vi.fn(),
 }));
 
 bindApiMocks(mocks);
@@ -288,18 +287,6 @@ describe('RootAdminCustomerUsersPage', () => {
     expect(mocks.setUserStatus).not.toHaveBeenCalled();
   });
 
-  it('keeps the status confirm open with a plain reason, no code, when the response carries neither the user nor an API error', async () => {
-    seed();
-    mocks.setUserStatus.mockResolvedValue({ data: {} });
-    renderPage();
-
-    await openUser();
-    fireEvent.change(screen.getByTestId(`${DIALOG}-status-select`), { target: { value: 'SUSPENDED' } });
-    fireEvent.click(await screen.findByTestId(`${DIALOG}-submit-status`));
-
-    expect(await within(screen.getByTestId(`${DIALOG}-status-confirm`)).findByText('Status response is missing the updated user.')).toBeInTheDocument();
-  });
-
   it('closes the reset-password and delete confirms on Escape without calling the server', async () => {
     seed([customer({ status: 'INACTIVE' })]);
     renderPage();
@@ -370,10 +357,9 @@ describe('RootAdminCustomerUsersPage', () => {
     expect(screen.getByTestId(DIALOG)).toBeInTheDocument();
   });
 
-  it('saves a changed name with the account\'s own email and a changed role, then returns to view mode', async () => {
+  it('saves a changed name with the account\'s own email and a changed role in one request, then returns to view mode', async () => {
     seed();
     mocks.updateUserProfile.mockResolvedValue({ data: { user: { ...SIGNED_IN_ADMIN, id: 'user-2' } } });
-    mocks.setUserRootAdmin.mockResolvedValue({ data: { success: true } });
     renderPage();
 
     await openUser();
@@ -387,17 +373,17 @@ describe('RootAdminCustomerUsersPage', () => {
     expect(mocks.updateUserProfile).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId(`${DIALOG}-submit-role`));
 
-    await waitFor(() => expect(mocks.setUserRootAdmin).toHaveBeenCalledWith(expect.objectContaining({ path: { userId: 'user-2' }, body: { isRootAdmin: true } })));
-    expect(mocks.updateUserProfile).toHaveBeenCalledWith(expect.objectContaining({
+    await waitFor(() => expect(mocks.updateUserProfile).toHaveBeenCalledWith(expect.objectContaining({
       path: { userId: 'user-2' },
-      body: { email: 'target@example.com', firstName: 'Tara', lastName: 'User' },
-    }));
+      body: { email: 'target@example.com', firstName: 'Tara', lastName: 'User', isRootAdmin: true },
+    })));
+    expect(mocks.updateUserProfile).toHaveBeenCalledTimes(1);
     expect(await screen.findByTestId(`${DIALOG}-edit`)).toBeInTheDocument();
   });
 
-  it('sends only the role when the name is unchanged, and shows a refused save in the form', async () => {
+  it('sends the role with the unchanged name when only the role changed, and shows a refused save in the form', async () => {
     seed([customer({ isRootAdmin: true })]);
-    mocks.setUserRootAdmin.mockResolvedValue({ error: { error: { code: 'ACCOUNT_LAST_ROOT_ADMIN', message: 'The last root admin cannot be removed.' } } });
+    mocks.updateUserProfile.mockResolvedValue({ error: { error: { code: 'ACCOUNT_LAST_ROOT_ADMIN', message: 'The last root admin cannot be removed.' } } });
     renderPage();
 
     await openUser();
@@ -409,7 +395,9 @@ describe('RootAdminCustomerUsersPage', () => {
     fireEvent.click(screen.getByTestId(`${DIALOG}-submit-role`));
 
     expect(await screen.findByText(/Cannot remove the last remaining root admin\./)).toBeInTheDocument();
-    expect(mocks.updateUserProfile).not.toHaveBeenCalled();
+    expect(mocks.updateUserProfile).toHaveBeenCalledWith(expect.objectContaining({
+      body: { email: 'target@example.com', firstName: 'Target', lastName: 'User', isRootAdmin: false },
+    }));
     expect(screen.getByTestId(`${DIALOG}-save`)).toBeInTheDocument();
   });
 
@@ -425,11 +413,11 @@ describe('RootAdminCustomerUsersPage', () => {
     fireEvent.click(within(await screen.findByTestId(`${DIALOG}-role-confirm`)).getByRole('button', { name: 'Cancel' }));
 
     await waitFor(() => expect(screen.queryByTestId(`${DIALOG}-role-confirm`)).not.toBeInTheDocument());
-    expect(mocks.setUserRootAdmin).not.toHaveBeenCalled();
+    expect(mocks.updateUserProfile).not.toHaveBeenCalled();
     expect(screen.getByTestId(`${DIALOG}-save`)).toBeInTheDocument();
   });
 
-  it('saves a name change without a role confirm', async () => {
+  it('saves a name change without a role confirm, sending no role', async () => {
     seed();
     mocks.updateUserProfile.mockResolvedValue({ data: { user: { ...SIGNED_IN_ADMIN, id: 'user-2' } } });
     renderPage();
@@ -442,13 +430,14 @@ describe('RootAdminCustomerUsersPage', () => {
 
     await waitFor(() => expect(mocks.updateUserProfile).toHaveBeenCalledTimes(1));
     expect(screen.queryByTestId(`${DIALOG}-role-confirm`)).not.toBeInTheDocument();
-    expect(mocks.setUserRootAdmin).not.toHaveBeenCalled();
+    expect(mocks.updateUserProfile).toHaveBeenCalledWith(expect.objectContaining({
+      body: { email: 'target@example.com', firstName: 'Target', lastName: 'Usher' },
+    }));
   });
 
-  it('says what was saved when the name saves but the role change is refused, and reloads the users', async () => {
+  it('keeps the edit open with the refusal and nothing to report as half-saved when a name and role save is refused', async () => {
     seed();
-    mocks.updateUserProfile.mockResolvedValue({ data: { user: { ...SIGNED_IN_ADMIN, id: 'user-2' } } });
-    mocks.setUserRootAdmin.mockResolvedValue({ error: { error: { code: 'ROOT_ADMIN_ACCESS_REQUIRED', message: 'Root admin access required' } } });
+    mocks.updateUserProfile.mockResolvedValue({ error: { error: { code: 'ROOT_ADMIN_ACCESS_REQUIRED', message: 'Root admin access required' } } });
     renderPage();
 
     await openUser();
@@ -459,8 +448,10 @@ describe('RootAdminCustomerUsersPage', () => {
     fireEvent.click(screen.getByTestId(`${DIALOG}-save`));
     fireEvent.click(await screen.findByTestId(`${DIALOG}-submit-role`));
 
-    expect(await screen.findByText(/Saved the name, but not the role: Root admin access required/)).toBeInTheDocument();
-    await waitFor(() => expect(mocks.listCustomerUsers).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText(/Root admin access required|Root-admin access is required/)).toBeInTheDocument();
+    expect(screen.queryByText(/Saved the name/)).not.toBeInTheDocument();
+    expect(mocks.updateUserProfile).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId(`${DIALOG}-save`)).toBeInTheDocument();
   });
 
   it('refuses to save an empty first name', async () => {

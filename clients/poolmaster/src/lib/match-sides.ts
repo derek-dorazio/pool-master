@@ -20,11 +20,6 @@ export function teamOn(match: MatchSides, sideNumber: number): string | null {
   return sideOn(match, sideNumber)?.sportEventParticipantId ?? null;
 }
 
-/** The side a team plays in a match, or undefined when it plays neither. */
-export function sideOfTeam(match: MatchSides, sportEventParticipantId: string): SportEventRoundMatchSideDto | undefined {
-  return match.sides.find((side) => side.sportEventParticipantId === sportEventParticipantId);
-}
-
 /** The side playing against the given one. */
 export function opposingSide(match: MatchSides, sideNumber: number): SportEventRoundMatchSideDto | undefined {
   return match.sides.find((side) => side.sideNumber !== sideNumber);
@@ -63,12 +58,12 @@ export interface BilledSides<Side> {
  * first, and the two are joined by "vs".
  */
 function billInOrder<Side extends { sideNumber: number }>(sides: readonly Side[], homeAway: (side: Side) => HomeAway): BilledSides<Side> {
-  const ordered = [...sides].sort((left, right) => left.sideNumber - right.sideNumber);
-  const first = ordered.find((side) => homeAway(side) === HomeAway.AWAY) ?? ordered[0];
+  // The side playing away first, else side 1 (a neutral site).
+  const first = sides.find((side) => homeAway(side) === HomeAway.AWAY) ?? sides.find((side) => side.sideNumber === 1);
   return {
     first,
-    second: ordered.find((side) => side !== first),
-    isNeutralSite: ordered.every((side) => homeAway(side) === HomeAway.NONE),
+    second: sides.find((side) => side !== first),
+    isNeutralSite: sides.every((side) => homeAway(side) === HomeAway.NONE),
   };
 }
 

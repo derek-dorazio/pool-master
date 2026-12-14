@@ -1,11 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { SquadMembershipStatus, TeamIconKey } from '@poolmaster/shared/domain';
+import { TeamIconKey } from '@poolmaster/shared/domain';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
-import { parseRouteState } from '@/routes/route-state';
 import { JoinLeaguePage } from './join-league-page';
 import {
   acceptInvitationData,
@@ -13,14 +12,7 @@ import {
   buildAcceptedLeagueMembership,
   buildCurrentUser,
   buildInvitationPreview,
-  buildLeague,
-  buildLeagueSquad,
-  buildLeagueSquadMember,
-  buildMemberUser,
   getInvitationPreviewData,
-  getLeagueByCodeData,
-  getLeagueSquadFrom,
-  updateLeagueSquadData,
 } from './test/fixtures';
 
 const {
@@ -78,19 +70,17 @@ bindApiMocks({
   updateLeagueSquad: updateLeagueSquadMock,
 });
 
-/** The viewer has joined: the league context names their new team, and that team reads by id. */
-function viewerJoinedWith(squads: ReturnType<typeof buildLeagueSquad>[]) {
-  getLeagueMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(buildLeague(), {
-    squadMembership: buildLeagueSquadMember(),
-    squadName: 'Derek Dorazio',
-  })));
-  getLeagueSquadMock.mockImplementation(getLeagueSquadFrom(squads));
+/** Stands in for League Home. */
+function LeagueDestination() {
+  return <div data-testid="league-destination" />;
 }
 
-/** Stands in for League Home and shows whether the join page asked it to report a failed team setup. */
-function LeagueDestination() {
-  const { teamSetupFailed = false } = parseRouteState(useLocation().state);
-  return <div data-team-setup-failed={String(teamSetupFailed)} data-testid="league-destination" />;
+/** The join is one request (#3131): the page reads no league or team and saves no team after it. */
+function expectNoCallBesideTheJoin() {
+  expect(getLeagueMock).not.toHaveBeenCalled();
+  expect(getLeagueSquadMock).not.toHaveBeenCalled();
+  expect(listLeagueSquadsMock).not.toHaveBeenCalled();
+  expect(updateLeagueSquadMock).not.toHaveBeenCalled();
 }
 
 /** Stands in for a second invite link followed while the join page is open. */
@@ -183,7 +173,7 @@ describe('pool-master-rop.23: JoinLeaguePage generated DTO fixtures', () => {
     expect(screen.getByTestId(`join-league-team-icon-${TeamIconKey.TURBO_TURTLE_MIDNIGHT}`)).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('pool-master-rop.23: lets an authenticated member set team name and icon during join', async () => {
+  it('sends the chosen team name and icon with the join in one request, and saves nothing after it', async () => {
     getCurrentUserMock.mockResolvedValue(apiSuccess({
       user: buildCurrentUser({
         email: 'derek@example.com',
@@ -200,28 +190,6 @@ describe('pool-master-rop.23: JoinLeaguePage generated DTO fixtures', () => {
     acceptInvitationMock.mockResolvedValue(apiSuccess(acceptInvitationData(
       buildAcceptedLeagueMembership(),
     )));
-    viewerJoinedWith([
-      buildLeagueSquad({
-        name: "Derek Dorazio",
-        createdAt: '2026-04-16T00:00:00.000Z',
-        updatedAt: '2026-04-16T00:00:00.000Z',
-        members: [
-          buildLeagueSquadMember({
-            user: buildMemberUser({ name: 'Derek Dorazio' }),
-            joinedAt: '2026-04-16T00:00:00.000Z',
-            createdAt: '2026-04-16T00:00:00.000Z',
-            updatedAt: '2026-04-16T00:00:00.000Z',
-          }),
-        ],
-      }),
-    ]);
-    updateLeagueSquadMock.mockResolvedValue(apiSuccess(updateLeagueSquadData(buildLeagueSquad({
-      name: 'Beer Bellies',
-      iconKey: TeamIconKey.TURBO_TURTLE_MIDNIGHT,
-      createdAt: '2026-04-16T00:00:00.000Z',
-      updatedAt: '2026-04-16T00:00:00.000Z',
-      members: [],
-    }))));
 
     renderJoinLeaguePage();
 
@@ -232,17 +200,14 @@ describe('pool-master-rop.23: JoinLeaguePage generated DTO fixtures', () => {
     fireEvent.click(screen.getByTestId(`join-league-team-icon-${TeamIconKey.TURBO_TURTLE_MIDNIGHT}`));
     fireEvent.click(screen.getByTestId('invite-accept'));
 
-    await waitFor(() =>
-      expect(updateLeagueSquadMock).toHaveBeenCalledWith({
-        path: { id: 'league-1', squadId: 'team-1' },
-        body: { name: 'Beer Bellies', iconKey: TeamIconKey.TURBO_TURTLE_MIDNIGHT },
-      }),
-    );
     await screen.findByTestId('league-destination');
+    expect(acceptInvitationMock).toHaveBeenCalledWith({
+      body: { inviteCode: 'LEAGUE123', teamName: 'Beer Bellies', teamIconKey: TeamIconKey.TURBO_TURTLE_MIDNIGHT },
+    });
+    expectNoCallBesideTheJoin();
     expect(mockLogger.info).toHaveBeenCalledWith(
-      expect.objectContaining({
+      expect.objectContaining<Record<string, unknown>>({
         action: 'leagueInvite.accept.succeeded',
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- Vitest asymmetric-matcher sentinel, typed any by design.
         data: expect.objectContaining({
           leagueCode: 'BIGDAWGS',
         }),
@@ -304,15 +269,6 @@ describe('Joining a league from an invite link', () => {
       user: buildCurrentUser({ firstName: 'Derek', lastName: 'Dorazio' }),
     }));
     refreshTokenMock.mockResolvedValue({ data: null });
-  }
-
-  function viewersNewTeam(overrides: Parameters<typeof buildLeagueSquad>[0] = {}) {
-    return buildLeagueSquad({
-      name: "Derek Dorazio",
-      iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-      members: [buildLeagueSquadMember()],
-      ...overrides,
-    });
   }
 
   it('asks a signed-out visitor to sign in or create an account, returning them to this invite, with no join button', async () => {
@@ -386,11 +342,10 @@ describe('Joining a league from an invite link', () => {
     expect(screen.getByTestId('invitation-context-card')).toHaveClass('rounded-lg');
   });
 
-  it('joins with a blank name, keeping the name the API gave the new team rather than one the page made up', async () => {
+  it('joins with a name of only spaces by leaving the name out, keeping the name the API gives the new team', async () => {
     signIn();
     getInvitationPreviewMock.mockResolvedValue(apiSuccess(getInvitationPreviewData(buildInvitationPreview())));
     acceptInvitationMock.mockResolvedValue(apiSuccess(acceptInvitationData(buildAcceptedLeagueMembership())));
-    viewerJoinedWith([viewersNewTeam()]);
 
     renderJoinLeaguePage();
 
@@ -398,14 +353,16 @@ describe('Joining a league from an invite link', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Join league' }));
 
     expect(await screen.findByTestId('league-destination')).toBeInTheDocument();
-    expect(updateLeagueSquadMock).not.toHaveBeenCalled();
+    expect(acceptInvitationMock).toHaveBeenCalledWith({
+      body: { inviteCode: 'LEAGUE123', teamIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD },
+    });
+    expectNoCallBesideTheJoin();
   });
 
-  it('joins without renaming the new team when the viewer leaves its name blank and keeps the default icon', async () => {
+  it('joins with no team name when the viewer leaves it blank, sending only the icon shown as chosen', async () => {
     signIn();
     getInvitationPreviewMock.mockResolvedValue(apiSuccess(getInvitationPreviewData(buildInvitationPreview())));
     acceptInvitationMock.mockResolvedValue(apiSuccess(acceptInvitationData(buildAcceptedLeagueMembership())));
-    viewerJoinedWith([viewersNewTeam()]);
 
     renderJoinLeaguePage();
 
@@ -413,126 +370,37 @@ describe('Joining a league from an invite link', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Join league' }));
 
     expect(await screen.findByTestId('league-destination')).toBeInTheDocument();
-    expect(acceptInvitationMock).toHaveBeenCalledWith({ body: { inviteCode: 'LEAGUE123' } });
-    expect(updateLeagueSquadMock).not.toHaveBeenCalled();
-    expect(screen.getByTestId('league-destination')).toHaveAttribute('data-team-setup-failed', 'false');
+    expect(acceptInvitationMock).toHaveBeenCalledTimes(1);
+    expect(acceptInvitationMock).toHaveBeenCalledWith({
+      body: { inviteCode: 'LEAGUE123', teamIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD },
+    });
+    expectNoCallBesideTheJoin();
   });
 
-  it('still takes the viewer into the league they joined when saving their chosen team name fails afterwards', async () => {
+  it('keeps the viewer on the join page with the refusal when their team name is taken, and joins once they change it', async () => {
     signIn();
     getInvitationPreviewMock.mockResolvedValue(apiSuccess(getInvitationPreviewData(buildInvitationPreview())));
-    acceptInvitationMock.mockResolvedValue(apiSuccess(acceptInvitationData(buildAcceptedLeagueMembership())));
-    viewerJoinedWith([viewersNewTeam()]);
-    updateLeagueSquadMock.mockResolvedValue({
-      error: { error: { code: 'SQUAD_NAME_TAKEN', message: 'That team name is already taken in this league.' } },
+    acceptInvitationMock.mockResolvedValueOnce({
+      error: { error: { code: 'SQUAD_NAME_TAKEN', message: 'Someone in this league already uses the name "Taken Name"' } },
     });
+    acceptInvitationMock.mockResolvedValueOnce(apiSuccess(acceptInvitationData(buildAcceptedLeagueMembership())));
 
     renderJoinLeaguePage();
 
-    fireEvent.change(await screen.findByRole('textbox', { name: /^Your team name/ }), { target: { value: 'Taken Name' } });
+    const nameInput = await screen.findByRole('textbox', { name: /^Your team name/ });
+    fireEvent.change(nameInput, { target: { value: 'Taken Name' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Join league' }));
+
+    expect(await screen.findByTestId('join-league-accept-error')).toHaveTextContent('Someone in this league already uses that name.');
+    expect(screen.queryByTestId('league-destination')).not.toBeInTheDocument();
+
+    fireEvent.change(nameInput, { target: { value: 'Fresh Name' } });
     fireEvent.click(screen.getByRole('button', { name: 'Join league' }));
 
     expect(await screen.findByTestId('league-destination')).toBeInTheDocument();
-    expect(acceptInvitationMock).toHaveBeenCalledTimes(1);
-  });
-
-  it('tells League Home the chosen team name and icon did not save, so it can say so', async () => {
-    signIn();
-    getInvitationPreviewMock.mockResolvedValue(apiSuccess(getInvitationPreviewData(buildInvitationPreview())));
-    acceptInvitationMock.mockResolvedValue(apiSuccess(acceptInvitationData(buildAcceptedLeagueMembership())));
-    viewerJoinedWith([viewersNewTeam()]);
-    updateLeagueSquadMock.mockResolvedValue({
-      error: { code: 'SQUAD_NAME_TAKEN', message: 'That team name is already taken in this league.' },
+    expect(acceptInvitationMock).toHaveBeenLastCalledWith({
+      body: { inviteCode: 'LEAGUE123', teamName: 'Fresh Name', teamIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD },
     });
-
-    renderJoinLeaguePage();
-
-    fireEvent.change(await screen.findByRole('textbox', { name: /^Your team name/ }), { target: { value: 'Taken Name' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Join league' }));
-
-    expect(await screen.findByTestId('league-destination')).toHaveAttribute('data-team-setup-failed', 'true');
-  });
-
-  it('tells League Home the chosen team name and icon did not save when the joined league cannot be read', async () => {
-    signIn();
-    getInvitationPreviewMock.mockResolvedValue(apiSuccess(getInvitationPreviewData(buildInvitationPreview())));
-    acceptInvitationMock.mockResolvedValue(apiSuccess(acceptInvitationData(buildAcceptedLeagueMembership())));
-    getLeagueMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Try again.' } }, status: 500 });
-
-    renderJoinLeaguePage();
-
-    fireEvent.change(await screen.findByRole('textbox', { name: /^Your team name/ }), { target: { value: 'Fresh Name' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Join league' }));
-
-    expect(await screen.findByTestId('league-destination')).toHaveAttribute('data-team-setup-failed', 'true');
-    expect(updateLeagueSquadMock).not.toHaveBeenCalled();
-  });
-
-  it('tells League Home the chosen team name and icon did not save when the viewer\'s new team is not found by id', async () => {
-    signIn();
-    getInvitationPreviewMock.mockResolvedValue(apiSuccess(getInvitationPreviewData(buildInvitationPreview())));
-    acceptInvitationMock.mockResolvedValue(apiSuccess(acceptInvitationData(buildAcceptedLeagueMembership())));
-    viewerJoinedWith([]);
-
-    renderJoinLeaguePage();
-
-    fireEvent.change(await screen.findByRole('textbox', { name: /^Your team name/ }), { target: { value: 'Fresh Name' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Join league' }));
-
-    expect(await screen.findByTestId('league-destination')).toHaveAttribute('data-team-setup-failed', 'true');
-  });
-
-  it('tells League Home the chosen team name and icon did not save when the joined league names no active team for the viewer', async () => {
-    signIn();
-    getInvitationPreviewMock.mockResolvedValue(apiSuccess(getInvitationPreviewData(buildInvitationPreview())));
-    acceptInvitationMock.mockResolvedValue(apiSuccess(acceptInvitationData(buildAcceptedLeagueMembership())));
-    getLeagueMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(buildLeague(), {
-      squadMembership: buildLeagueSquadMember({ status: SquadMembershipStatus.INACTIVE }),
-    })));
-
-    renderJoinLeaguePage();
-
-    fireEvent.change(await screen.findByRole('textbox', { name: /^Your team name/ }), { target: { value: 'Fresh Name' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Join league' }));
-
-    expect(await screen.findByTestId('league-destination')).toHaveAttribute('data-team-setup-failed', 'true');
-    expect(getLeagueSquadMock).not.toHaveBeenCalled();
-    expect(updateLeagueSquadMock).not.toHaveBeenCalled();
-  });
-
-  it('finds the viewer\'s new team from their own team in the joined league and reads that one team, never the league\'s team list', async () => {
-    signIn();
-    getInvitationPreviewMock.mockResolvedValue(apiSuccess(getInvitationPreviewData(buildInvitationPreview())));
-    acceptInvitationMock.mockResolvedValue(apiSuccess(acceptInvitationData(buildAcceptedLeagueMembership())));
-    const team = viewersNewTeam();
-    viewerJoinedWith([team]);
-    updateLeagueSquadMock.mockResolvedValue(apiSuccess(updateLeagueSquadData({ ...team, name: 'Fresh Name' })));
-
-    renderJoinLeaguePage();
-
-    fireEvent.change(await screen.findByRole('textbox', { name: /^Your team name/ }), { target: { value: 'Fresh Name' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Join league' }));
-
-    expect(await screen.findByTestId('league-destination')).toHaveAttribute('data-team-setup-failed', 'false');
-    expect(getLeagueMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' } }));
-    expect(getLeagueSquadMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1', squadId: 'team-1' } }));
-    expect(listLeagueSquadsMock).not.toHaveBeenCalled();
-  });
-
-  it('does not report a failed team setup when the chosen team name and icon save', async () => {
-    signIn();
-    getInvitationPreviewMock.mockResolvedValue(apiSuccess(getInvitationPreviewData(buildInvitationPreview())));
-    acceptInvitationMock.mockResolvedValue(apiSuccess(acceptInvitationData(buildAcceptedLeagueMembership())));
-    const team = viewersNewTeam();
-    viewerJoinedWith([team]);
-    updateLeagueSquadMock.mockResolvedValue(apiSuccess(updateLeagueSquadData({ ...team, name: 'Fresh Name' })));
-
-    renderJoinLeaguePage();
-
-    fireEvent.change(await screen.findByRole('textbox', { name: /^Your team name/ }), { target: { value: 'Fresh Name' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Join league' }));
-
-    expect(await screen.findByTestId('league-destination')).toHaveAttribute('data-team-setup-failed', 'false');
-    expect(updateLeagueSquadMock).toHaveBeenCalledTimes(1);
+    expectNoCallBesideTheJoin();
   });
 });

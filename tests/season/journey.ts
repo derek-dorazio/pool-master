@@ -143,6 +143,42 @@ export async function syncField(run: SeasonRun, eventId: string): Promise<void> 
   await awaitJobsIdle(run.admin, since);
 }
 
+/**
+ * How far ahead a row schedules the games it sets contests up on: entries and picks close at a
+ * game's lock, a few minutes before its start (the league's lock profile), so the games start well
+ * past that, with room to set up and pick. Once picked, the vendor brings them forward to now
+ * (`kickOffNow`) rather than the run waiting for them.
+ */
+export const SCHEDULE_AHEAD_MS = 30 * 60 * 1000;
+
+/**
+ * Where a root admin's window for a slot from the published schedule starts when the row needs the
+ * slot locked by its window: late tomorrow, UTC. A slot dated only by its window locks on the
+ * window's first day, at a time of day in the league's own zone (its lock profile), so a window on
+ * a day still to come keeps the slot taking entries until its games lock it by their kickoffs; and
+ * the scores sync, which reads a day either side of today (UTC), still reads a game kicking off in it.
+ */
+export function lateTomorrowUtc(): Date {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 23));
+}
+
+/**
+ * The vendor brings games forward to start now, as it would a game moved earlier (`bringForward`
+ * moves them and answers the last start), and the sync reads the new starts: the events sync for
+ * the slots' dates, and the scores and field syncs of each event named for its Games' kickoffs (a
+ * feed may send a game's kickoff with its live scores only). Their locks follow
+ * them back past now, so their contests go live. `at` is a start a little ahead (games the feed
+ * places by a date window start no earlier than their window). Waits until the last has started.
+ */
+export async function kickOffNow(run: SeasonRun, league: SyncedLeague, eventIds: readonly string[], bringForward: (to: Date) => Date, at = new Date()): Promise<void> {
+  const last = bringForward(at);
+  await syncEvents(run, league);
+  await syncScores(run, eventIds);
+  for (const eventId of eventIds) await syncField(run, eventId);
+  await sleep(Math.max(0, last.getTime() + 5_000 - Date.now()));
+}
+
 /** Sync now for the events' scores, waiting for what follows them. */
 export async function syncScores(run: SeasonRun, eventIds: readonly string[]): Promise<void> {
   const since = new Date();
@@ -326,7 +362,7 @@ export async function pickSlot(member: Member, contestId: string, entryId: strin
     if (!side) continue;
     const next = [...picks, { sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: side.sportEventParticipantId }];
     const withConfidence = state.confidenceValues.length === 0 ? next : next.map((pick, index) => ({ ...pick, confidence: state.confidenceValues[state.confidenceValues.length - 1 - index] }));
-    const saved = await saveGamePicks({ client: member.client, path, body: { picks: withConfidence, ...(state.tiebreaker ? { tiebreakerValue: tiebreakerGuess ?? state.tiebreaker.min } : {}) } });
+    const saved = await saveGamePicks({ throwOnError: false, client: member.client, path, body: { picks: withConfidence, ...(state.tiebreaker ? { tiebreakerValue: tiebreakerGuess ?? state.tiebreaker.min } : {}) } });
     if (saved.data === undefined) {
       if (saved.response?.status === 409 && picks.length > 0) break;
       throw new Error(`${member.key}'s pick was refused (${String(saved.response?.status)}): ${JSON.stringify(saved.error)}`);
@@ -372,7 +408,7 @@ export async function pickBySeed(member: Member, contestId: string, entryId: str
     tried.add(game.sportEventRoundMatchId);
     const [choice] = game.sides.flatMap((side) => { const offered = choiceOf(side); return offered === null ? [] : [offered]; }).sort((left, right) => rank(left.seedNumber) - rank(right.seedNumber));
     const next = [...picks, { sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: choice.sportEventParticipantId, fedSeasonSeatId: choice.fedSeasonSeatId }];
-    const saved = await saveGamePicks({ client: member.client, path, body: { picks: next, ...(state.tiebreaker ? { tiebreakerValue: tiebreakerGuess ?? state.tiebreaker.min } : {}) } });
+    const saved = await saveGamePicks({ throwOnError: false, client: member.client, path, body: { picks: next, ...(state.tiebreaker ? { tiebreakerValue: tiebreakerGuess ?? state.tiebreaker.min } : {}) } });
     if (saved.data === undefined) {
       if (PICK_REFUSALS_TO_SKIP.has((saved.error as { error?: { code?: string } } | undefined)?.error?.code ?? '')) continue;
       throw new Error(`${member.key}'s pick was refused (${String(saved.response?.status)}): ${JSON.stringify(saved.error)}`);

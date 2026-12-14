@@ -124,12 +124,6 @@ export const SportLeagueListQuerySchema = z.object({
 }).describe('Filters for the sport-league list.');
 export type SportLeagueListQuery = z.infer<typeof SportLeagueListQuerySchema>;
 
-/** The roster, or a test event's choices (#2096). */
-export const SportLeagueParticipantListQuerySchema = z.object({
-  testData: z.boolean().optional().describe('True lists only the league\'s test participants, the ones a test event\'s field takes; false or omitted lists its roster, which holds no test participant.'),
-}).describe('Which of a sport league\'s participants to list.');
-export type SportLeagueParticipantListQuery = z.infer<typeof SportLeagueParticipantListQuerySchema>;
-
 const SportContestTypesDtoSchema = z.object({
   sport: z.enum(Sport).describe('The sport.'),
   contestTypes: z.array(z.enum(ContestType)).describe('The contest types its listed active sport leagues offer, in the order screens list them: the leagues in their display order, each league\'s types in its own template order, each type once. Empty when none of them offers one, or every one is switched off.'),
@@ -137,7 +131,7 @@ const SportContestTypesDtoSchema = z.object({
 }).describe('What a contest in a sport can be (#2020): computed by the API from its sport leagues\' active templates, never by a screen.');
 
 export const SportLeagueListResponseSchema = z.object({
-  sportLeagues: z.array(SportLeagueDtoSchema).describe('Matching sport leagues, by name.'),
+  sportLeagues: z.array(SportLeagueDtoSchema).describe('Matching sport leagues in the platform\'s sport league order: by their sport\'s display order, then each league\'s place among its sport\'s leagues (unplaced ones after), then by name. A client keeps this order.'),
   sports: z.array(SportContestTypesDtoSchema).describe('Each sport among the matching sport leagues, in the sports\' display order, with the contest types its active ones offer (#2020).'),
 }).describe('Sport leagues matching the filters.');
 export type SportLeagueListResponse = z.infer<typeof SportLeagueListResponseSchema>;
@@ -655,7 +649,6 @@ registerSchema('SportListResponse', SportListResponseSchema);
 registerSchema('SportLeagueProviderMappingDto', SportLeagueProviderMappingDtoSchema);
 registerSchema('SportLeagueDto', SportLeagueDtoSchema);
 registerSchema('SportLeagueListQuery', SportLeagueListQuerySchema);
-registerSchema('SportLeagueParticipantListQuery', SportLeagueParticipantListQuerySchema);
 registerSchema('SportLeagueListResponse', SportLeagueListResponseSchema);
 registerSchema('SportLeagueResponse', SportLeagueResponseSchema);
 registerSchema('UpdateSportLeagueRequest', UpdateSportLeagueRequestSchema);

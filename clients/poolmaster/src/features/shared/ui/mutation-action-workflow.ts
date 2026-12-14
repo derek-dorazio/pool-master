@@ -17,12 +17,9 @@ type MutationActionInvalidate<TData, TVariables> =
   | readonly QueryKey[]
   | ((data: TData, variables: TVariables) => readonly QueryKey[] | Promise<readonly QueryKey[]>);
 
-// `void` is TanStack Query's own marker for a mutation that takes no variables
-// (`useMutation<TData, TError, void>`), so it is the type this has to test for.
-// eslint-disable-next-line @typescript-eslint/no-invalid-void-type
-type MutationActionRun<TVariables, TData> = [TVariables] extends [void]
-  ? () => Promise<TData>
-  : (variables: TVariables) => Promise<TData>;
+// A mutation with no variables has `void` ones (`useMutation<TData, TError, void>`), and a `void`
+// parameter may be left out, so `run()` needs no form of its own.
+type MutationActionRun<TVariables, TData> = (variables: TVariables) => Promise<TData>;
 
 export type MutationActionWorkflowOptions<TData, TVariables = void> = {
   action: (variables: TVariables) => Promise<TData>;
@@ -131,7 +128,7 @@ export function useMutationActionWorkflow<TData, TVariables = void>({
 
         return result;
       } catch (caughtError) {
-        // Actions throw real Errors (SDK failures go through throwApiError);
+        // Actions throw real Errors (the SDK throws its refusals as ApiError);
         // anything else thrown is still a failure, so it is wrapped rather
         // than dropped, keeping `isError` true.
         const failure = caughtError instanceof Error ? caughtError : new Error(String(caughtError));

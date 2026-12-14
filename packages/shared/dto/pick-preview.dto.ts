@@ -35,7 +35,6 @@ export const RosterPickPreviewResponseSchema = z.object({
   contestType: z.enum([ContestType.TIERED, ContestType.BUDGET_PICK]),
   rosterSize: z.number().int().describe('How many picks an entry makes under these rules: the tiers used times picks per tier, or the budget roster.'),
   selectionGroups: z.array(SelectionGroupDtoSchema).describe('The field as members pick from it: one group per tier, or the whole field dearest first in a budget setup. The trial picks are marked selected.'),
-  availableParticipantIds: z.array(z.uuid()).describe('The field rows that can be picked: every row not withdrawn.'),
   pickCount: z.number().int().describe('How many of the trial picks are in the event\'s field.'),
   isComplete: z.boolean().describe('Whether the trial picks make a lineup an entry could submit: the full roster, each tier\'s picks, and in a budget setup within the salary cap.'),
   lineupSummary: SelectionBudgetLineupSummaryDtoSchema.nullable().describe('A budget setup\'s spend of the trial picks against the event\'s salary cap; null in a tiered setup.'),
@@ -90,7 +89,7 @@ export const GamePickPreviewResponseSchema = z.object({
   confidenceCount: z.number().int().nullable().describe('A confidence setup\'s values run 1 to this (#2674): the week\'s covered games, a postponed one included. Null outside a confidence pool.'),
   confidenceValues: z.array(z.number().int().min(1)).describe('The confidence values a pick may carry, largest first (#2629): 1 to `confidenceCount` in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own.'),
   tiebreakerMatchId: z.uuid().nullable().describe('The game an entry\'s tiebreaker would guess the total points of: a bracket\'s final, a pick\'em week\'s last game. Null where there is none.'),
-  games: z.array(GamePickPreviewGameDtoSchema).describe('The games an entry would pick, in game-number order: cancelled games left out.'),
+  games: z.array(GamePickPreviewGameDtoSchema).describe('The games an entry would pick, in the order its pick screen lists them (#3140): a bracket by round then match, a pick\'em or survivor week by kickoff, then round and match. A client keeps this order. Cancelled games are left out.'),
 }).describe('A game setup\'s pick screen as members would see it, with the trial picks on it. Nothing is saved.');
 export type GamePickPreviewResponse = z.infer<typeof GamePickPreviewResponseSchema>;
 

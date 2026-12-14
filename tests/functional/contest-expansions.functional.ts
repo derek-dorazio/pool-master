@@ -70,9 +70,9 @@ describe('SDK Functional: contest expansions (#987)', () => {
       ],
     });
     for (let entry = 1; entry <= 20; entry += 1) {
-      expect((await enterContest({ client: commissioner.client, path: { contestId } })).response?.status).toBe(201);
+      expect((await enterContest({ throwOnError: false, client: commissioner.client, path: { contestId } })).response?.status).toBe(201);
     }
-    expect((await enterContest({ client: commissioner.client, path: { contestId } })).error?.error.code).toBe('CONTEST_FULL');
+    expect((await enterContest({ throwOnError: false, client: commissioner.client, path: { contestId } })).error?.error.code).toBe('CONTEST_FULL');
 
     const expanded = await expandContest({ client: commissioner.client, path, body: { entriesPerContest: 50 } });
 
@@ -89,9 +89,9 @@ describe('SDK Functional: contest expansions (#987)', () => {
         { entriesPerContest: 500, priceCents: 4000 },
       ],
     });
-    expect((await enterContest({ client: commissioner.client, path: { contestId } })).response?.status).toBe(201);
+    expect((await enterContest({ throwOnError: false, client: commissioner.client, path: { contestId } })).response?.status).toBe(201);
     // Every contest read carries the contest's own cap, so the contest page shows 21 of 50.
-    expect((await getContest({ client: commissioner.client, path: { contestId } })).data?.contest.entriesPerContest).toBe(50);
+    expect((await getContest({ client: commissioner.client, path: { contestId } })).data.contest.entriesPerContest).toBe(50);
 
     await expandContest({ client: commissioner.client, path, body: { entriesPerContest: 100 } });
     expect(await paymentLines(league.id)).toEqual([
@@ -105,7 +105,7 @@ describe('SDK Functional: contest expansions (#987)', () => {
 
     const expanded = await expandContest({ client: commissioner.client, path: { id: league.id, contestId }, body: { entriesPerContest: 200 } });
 
-    expect(expanded.data?.entriesPerContest).toBe(200);
+    expect(expanded.data.entriesPerContest).toBe(200);
   });
 
   it('refuses a band not offered and one already passed with 409 CONTEST_EXPANSION_BAND_UNAVAILABLE, writing nothing', async () => {
@@ -113,8 +113,8 @@ describe('SDK Functional: contest expansions (#987)', () => {
     const path = { id: league.id, contestId };
     await expandContest({ client: commissioner.client, path, body: { entriesPerContest: 100 } });
 
-    const odd = await expandContest({ client: commissioner.client, path, body: { entriesPerContest: 75 } });
-    const passed = await expandContest({ client: commissioner.client, path, body: { entriesPerContest: 50 } });
+    const odd = await expandContest({ throwOnError: false, client: commissioner.client, path, body: { entriesPerContest: 75 } });
+    const passed = await expandContest({ throwOnError: false, client: commissioner.client, path, body: { entriesPerContest: 50 } });
 
     expect([odd.response?.status, odd.error?.error.code]).toEqual([409, 'CONTEST_EXPANSION_BAND_UNAVAILABLE']);
     expect([passed.response?.status, passed.error?.error.code]).toEqual([409, 'CONTEST_EXPANSION_BAND_UNAVAILABLE']);
@@ -125,7 +125,7 @@ describe('SDK Functional: contest expansions (#987)', () => {
     const { commissioner, league } = await freeContest('Home League');
     const other = await freeContest('Away League');
 
-    const read = await getContestExpansion({ client: commissioner.client, path: { id: league.id, contestId: other.contestId } });
+    const read = await getContestExpansion({ throwOnError: false, client: commissioner.client, path: { id: league.id, contestId: other.contestId } });
 
     expect([read.response?.status, read.error?.error.code]).toEqual([404, 'CONTEST_NOT_FOUND']);
   });
@@ -137,11 +137,11 @@ describe('SDK Functional: contest expansions (#987)', () => {
     await getFunctionalPrisma().league.update({ where: { id: league.id }, data: { isActive: false } });
     const path = { id: league.id, contestId };
 
-    const refused = await expandContest({ client: commissioner.client, path, body: { entriesPerContest: 50 } });
+    const refused = await expandContest({ throwOnError: false, client: commissioner.client, path, body: { entriesPerContest: 50 } });
     const granted = await grantContestExpansion({ client: admin.client, path, body: { entriesPerContest: 50, reason: 'Reactivating soon' } });
 
     expect([refused.response?.status, refused.error?.error.code]).toEqual([400, 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE']);
-    expect(granted.data?.entriesPerContest).toBe(50);
+    expect(granted.data.entriesPerContest).toBe(50);
     expect(await paymentLines(league.id)).toEqual([
       expect.objectContaining({ kind: LeaguePaymentKind.CONTEST_EXPANSION_GRANT }),
     ]);
@@ -152,8 +152,8 @@ describe('SDK Functional: contest expansions (#987)', () => {
     const outsider = await buildRegisteredUser({ displayName: 'Price Peeker' });
     const path = { id: league.id, contestId };
 
-    expect((await getContestExpansion({ client: outsider.client, path })).response?.status).toBe(403);
-    expect((await expandContest({ client: outsider.client, path, body: { entriesPerContest: 50 } })).response?.status).toBe(403);
+    expect((await getContestExpansion({ throwOnError: false, client: outsider.client, path })).response?.status).toBe(403);
+    expect((await expandContest({ throwOnError: false, client: outsider.client, path, body: { entriesPerContest: 50 } })).response?.status).toBe(403);
   });
 
   it('lets a root admin give any size above the cap free with a reason, recorded as a $0 grant, and refuses a commissioner', async () => {
@@ -162,8 +162,8 @@ describe('SDK Functional: contest expansions (#987)', () => {
     await promoteToRootAdmin(admin);
     const path = { id: league.id, contestId };
 
-    const byCommissioner = await grantContestExpansion({ client: commissioner.client, path, body: { entriesPerContest: 300, reason: 'Please' } });
-    const tooSmall = await grantContestExpansion({ client: admin.client, path, body: { entriesPerContest: 20, reason: 'No change' } });
+    const byCommissioner = await grantContestExpansion({ throwOnError: false, client: commissioner.client, path, body: { entriesPerContest: 300, reason: 'Please' } });
+    const tooSmall = await grantContestExpansion({ throwOnError: false, client: admin.client, path, body: { entriesPerContest: 20, reason: 'No change' } });
     const granted = await grantContestExpansion({ client: admin.client, path, body: { entriesPerContest: 300, reason: 'Charity pool' } });
 
     expect(byCommissioner.response?.status).toBe(403);
@@ -215,8 +215,8 @@ describe('SDK Functional: contest expansions (#987)', () => {
 
     const byCommissioner = LeaguePaymentListResponseSchema.parse(expectDefined((await listLeaguePayments({ client: commissioner.client, path: { id: league.id } })).data));
     const byAdmin = await listLeaguePayments({ client: admin.client, path: { id: league.id } });
-    const byOutsider = await listLeaguePayments({ client: outsider.client, path: { id: league.id } });
-    const byMember = await listLeaguePayments({ client: member.client, path: { id: league.id } });
+    const byOutsider = await listLeaguePayments({ throwOnError: false, client: outsider.client, path: { id: league.id } });
+    const byMember = await listLeaguePayments({ throwOnError: false, client: member.client, path: { id: league.id } });
 
     // Each line names its contest and where that contest stands, so the page links it where it opens.
     const contest = { id: contestId, status: 'OPEN' };
@@ -224,7 +224,7 @@ describe('SDK Functional: contest expansions (#987)', () => {
       { amountCents: 0, description: 'Ledger House Picks: 50 to 300 entries', grantReason: 'Office party', contest, payer: null },
       { amountCents: 0, description: 'Ledger House Picks: up to 50 entries, free while payments are off', grantReason: null, contest, payer: { id: commissioner.userId, name: commissioner.displayName } },
     ]);
-    expect(byAdmin.data?.payments).toHaveLength(2);
+    expect(byAdmin.data.payments).toHaveLength(2);
     expect(byOutsider.response?.status).toBe(403);
     // Members never see money (the #931 plan §7).
     expect(byMember.response?.status).toBe(403);
@@ -239,7 +239,7 @@ describe('SDK Functional: contest expansions (#987)', () => {
     await grantContestExpansion({ client: admin.client, path: { id: first.league.id, contestId: first.contestId }, body: { entriesPerContest: 400, reason: 'Big office' } });
 
     const mine = UserPaymentListResponseSchema.parse(expectDefined((await listUserPayments({ client: first.commissioner.client, path: { userId: 'me' } })).data));
-    const snooped = await listUserPayments({ client: other.client, path: { userId: first.commissioner.userId } });
+    const snooped = await listUserPayments({ throwOnError: false, client: other.client, path: { userId: first.commissioner.userId } });
     const theirOwn = await listUserPayments({ client: other.client, path: { userId: 'me' } });
 
     expect(mine.payments).toEqual([expect.objectContaining({
@@ -248,8 +248,8 @@ describe('SDK Functional: contest expansions (#987)', () => {
       league: { id: first.league.id, name: first.league.name, leagueCode: first.league.leagueCode },
     })]);
     expect(snooped.response?.status).toBe(403);
-    expect(theirOwn.data?.payments).toEqual([]);
+    expect(theirOwn.data.payments).toEqual([]);
     // A grant is Poolmaster's gift, not a payment the admin made.
-    expect((await listUserPayments({ client: admin.client, path: { userId: 'me' } })).data?.payments).toEqual([]);
+    expect((await listUserPayments({ client: admin.client, path: { userId: 'me' } })).data.payments).toEqual([]);
   });
 });

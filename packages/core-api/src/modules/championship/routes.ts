@@ -2,20 +2,19 @@
  * Championship module (#863) — a league's championship across every sport, under
  * /api/v1/leagues/:id/championship. Members of the league read it (root admins bypass).
  */
-import { leagueMembershipCache } from '../../core/wiring';
 import type { FastifyInstance } from 'fastify';
 import { PlanFeature } from '@poolmaster/shared/domain';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 // Registers the named components these routes $ref (#192).
 import '@poolmaster/shared/dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { getAppPrisma } from '../../core/prisma-context';
-import { PrismaLeagueMembershipRepository } from '../../adapters';
-import { leagueFromPath, requireMemberOfLeague } from '../leagues/permissions';
+import { leagueFromPath, leagueScope, type LeagueScopedModuleOptions } from '../leagues/permissions';
 import { describePlanFeatureGate, requirePlanFeatures } from '../plans/plan-feature-gate';
 import type { YearGatedModuleOptions } from '../plans/routes';
 import { createChampionshipHandlers } from './handler';
-import { createChampionshipCalendarService, createChampionshipService } from './wiring';
+import type { ChampionshipCalendarService } from './calendar-service';
+import type { ChampionshipService } from './service';
+import { AccessRole } from '../../plugins/route-access';
 
 const MEMBERS_ONLY = 'Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.';
 
@@ -28,12 +27,16 @@ const YEAR_PARAMS = {
   },
 } as const;
 
-export function championshipModule(fastify: FastifyInstance, opts: YearGatedModuleOptions): void {
+export interface ChampionshipModuleOptions extends YearGatedModuleOptions, LeagueScopedModuleOptions {
+  championshipService: ChampionshipService;
+  championshipCalendarService: ChampionshipCalendarService;
+}
+
+export function championshipModule(fastify: FastifyInstance, opts: ChampionshipModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const prisma = getAppPrisma(fastify);
-  const membersOnly = requireMemberOfLeague(new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache), leagueFromPath);
-  const handlers = createChampionshipHandlers(createChampionshipService(prisma, fastify.log), createChampionshipCalendarService(prisma, fastify.log));
+  const membersLeague = leagueScope(opts.leagueMemberships, leagueFromPath);
+  const handlers = createChampionshipHandlers(opts.championshipService, opts.championshipCalendarService);
 
   fastify.get('/', {
     schema: {
@@ -47,7 +50,8 @@ export function championshipModule(fastify: FastifyInstance, opts: YearGatedModu
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [membersOnly, requirePlanFeatures(opts.planEntitlements, [PlanFeature.CHAMPIONSHIP, PlanFeature.PAST_YEARS])],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
+    preHandler: requirePlanFeatures(opts.planEntitlements, [PlanFeature.CHAMPIONSHIP, PlanFeature.PAST_YEARS]),
     handler: handlers.listChampionshipYears,
   });
 
@@ -55,7 +59,7 @@ export function championshipModule(fastify: FastifyInstance, opts: YearGatedModu
     schema: {
       tags: ['Championship'],
       summary: 'Get the championship calendar',
-      description: `The league's championship years, open and closed, the year it is in now and what still holds each open year open: each sport league's last Season slot of the year still to finish ("closes after the Super Bowl") and its contests not yet final. Every screen that names a championship year reads it from here, never from the calendar (#2021). Names only years, slots and contest names, so it is not gated by plan. ${MEMBERS_ONLY}`,
+      description: `The league's championship years, open and closed, the year it is in now and what still holds each open year open: each sport league's last Season slot of the year still to finish ("closes after the Super Bowl") and its contests not yet final. Every screen that names a championship year reads it from here, never from the calendar (#2021). Also \`offeredYears\`, the years the year pickers offer, which follow the league's plan (PAST_YEARS, CUP_STANDINGS) so no page merges or filters year lists (#3135). Names only years, slots and contest names, so it is not gated by plan. ${MEMBERS_ONLY}`,
       operationId: 'getChampionshipCalendar',
       params: {
         type: 'object',
@@ -68,7 +72,7 @@ export function championshipModule(fastify: FastifyInstance, opts: YearGatedModu
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [membersOnly],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
     handler: handlers.getChampionshipCalendar,
   });
 
@@ -98,7 +102,7 @@ export function championshipModule(fastify: FastifyInstance, opts: YearGatedModu
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [membersOnly],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
     handler: handlers.listChampionshipProfiles,
   });
 
@@ -117,9 +121,10 @@ export function championshipModule(fastify: FastifyInstance, opts: YearGatedModu
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [membersOnly, requirePlanFeatures(opts.planEntitlements, [PlanFeature.CHAMPIONSHIP], {
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
+    preHandler: requirePlanFeatures(opts.planEntitlements, [PlanFeature.CHAMPIONSHIP], {
       year: { yearOf: (request) => (request.params as { year: number }).year, closedYears: opts.closedYears },
-    })],
+    }),
     handler: handlers.getChampionship,
   });
 }

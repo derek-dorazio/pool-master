@@ -1,5 +1,4 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import { useQueries } from '@tanstack/react-query';
 import { Lock, X } from 'lucide-react';
 import { ContestEntryStatus, SportEventStatus, SurvivorWeekOutcome, describeSurvivorRules } from '@poolmaster/shared/domain';
 import type { ContestDto, GamePicksResponse } from '@/lib/api';
@@ -25,7 +24,7 @@ import {
 } from './survivor-board';
 import { useContestLeague } from './use-contest-league';
 import { useSurvivorLeaderboardQuery } from './use-contest-leaderboard';
-import { gamePicksQueryOptions } from './use-game-picks';
+import { useGamePicksQueries } from './use-game-picks';
 import { useLeaderboardFallback } from './use-leaderboard-fallback';
 
 /** The prefix of the board's test ids. */
@@ -58,7 +57,7 @@ function WeekHeading({ week, weekName }: { week: SurvivorWeek; weekName: Survivo
  */
 function useOwnWeekTeams(contest: ContestDto, ownEntryIds: readonly string[], week: SurvivorWeek | null): ReadonlyMap<string, string> {
   // Each week is read on its own covered slot (18.A0), a playoff's rounds included.
-  const reads = useQueries({ queries: (week ? ownEntryIds : []).map((entryId) => gamePicksQueryOptions(contest, entryId, week?.contestSeasonSlotId ?? '')) });
+  const reads = useGamePicksQueries(contest, week ? ownEntryIds : [], week?.contestSeasonSlotId ?? '');
   const teamOf = (picks: GamePicksResponse | undefined) => {
     if (!picks || !week || picks.status !== ContestEntryStatus.SUBMITTED) {
       return null;
@@ -242,7 +241,7 @@ export function SurvivorLeaderboard({ contest }: { contest: ContestDto }) {
         </>
       )}
       summary={(
-        <span data-testid="survivor-leaderboard-rules">{describeSurvivorRules(null)}</span>
+        <span data-testid="survivor-leaderboard-rules">{describeSurvivorRules(board.rules)}</span>
       )}
     >
       <SeasonWeeksGrid

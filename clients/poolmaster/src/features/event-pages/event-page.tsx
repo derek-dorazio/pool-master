@@ -1,23 +1,22 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { useEffect, useMemo, useRef, type ReactElement } from 'react';
 import { Navigate, useParams } from 'react-router';
-import { EventPageOfferState, isUrlSegment } from '@poolmaster/shared/domain';
-import type { EventPageDto, EventPageOfferDto } from '@/lib/api';
-import { hasErrorCode } from '@/lib/errors';
+import { EventPageOfferState } from '@poolmaster/shared/domain';
+import type { EventPageDto, EventPageOfferDto, EventPageResponse } from '@/lib/api';
+import { isAddressLeadingNowhere } from './event-page-address';
 import { getLogger } from '@/lib/logger';
 import { previewOffer } from '@/features/plans/preview-offer';
 import { useLeaguePlansQuery } from '@/features/plans/use-league-plans-query';
-import { Breadcrumbs, Chip, cn, EmptyState, ErrorState, Eyebrow, formatDateDisplay, Heading, LinkButton, LoadingState, NumberedSteps, StickyActionBar, Tile, useDisplayPreferences } from '@/features/shared/ui';
+import { Breadcrumbs, Chip, cn, EmptyState, ErrorState, Eyebrow, formatDateDisplay, Heading, LinkButton, LoadingState, NumberedSteps, PanelCard, StickyActionBar, useDisplayPreferences } from '@/features/shared/ui';
 import { LandingDisclaimer } from './components/landing-disclaimer';
 import { LandingSection } from './components/landing-section';
 import { NextUpCard } from './components/next-up-card';
 import { PhotoHero } from './components/photo-hero';
 import { StartButton } from './components/start-button';
-import { withPrimaryOffer } from './event-page-offers';
 import { EVENT_PAGE_ACTIONS, eventPageCopy, eventPageOfferCopy, SLOT_DATE_TO_BE_SET, type EventPageCopy } from './event-page-copy';
 import { buildHowToPlaySportPath } from './event-page-paths';
 import type { StartRequest } from './start-path';
-import { useEventPageAtSportAddressQuery, useEventPageQuery, useEventPagesQuery } from './use-event-pages-query';
+import { useEventPageAtSportAddressQuery, useEventPageQuery } from './use-event-pages-query';
 
 /** The page's three steps to a running pool, as How to Play tells them. */
 function readySteps(): readonly { title: string; body: string }[] {
@@ -33,7 +32,7 @@ function OfferCard({ copy, offer, page, testId }: { copy: EventPageCopy; offer: 
   const offerCopy = eventPageOfferCopy(copy, offer);
   const isOpen = offer.state === EventPageOfferState.OPEN;
   return (
-    <Tile className={cn('flex flex-col gap-3', offer.isPrimary ? 'border-primary' : null)} data-testid={testId} padding="md" radius="panel">
+    <PanelCard className={cn('flex flex-col gap-3', offer.isPrimary ? 'border-primary' : null)} data-testid={testId} padding="md">
       <Heading level={3} variant="card" size="xl">{offerCopy.contestTypeName}</Heading>
       <p className="text-sm font-semibold text-foreground">{displayString('page.eventPages.eventStartsAs', { name: offer.template.name })}</p>
       <p className="text-sm text-muted-foreground">{offerCopy.line}</p>
@@ -54,22 +53,17 @@ function OfferCard({ copy, offer, page, testId }: { copy: EventPageCopy; offer: 
           </>
         )}
       </div>
-    </Tile>
+    </PanelCard>
   );
 }
 
-function EventPageContent({ page }: { page: EventPageDto }) {
+function EventPageContent({ page, nextUp }: { page: EventPageDto; nextUp: EventPageResponse['nextUp'] }) {
   const displayPreferences = useDisplayPreferences();
   const copy = eventPageCopy(page);
   const sportName = page.sportName;
   const primary = page.offers.find((offer) => offer.isPrimary);
   const plansQuery = useLeaguePlansQuery();
   const gift = plansQuery.data ? previewOffer(plansQuery.data, displayPreferences.locale) : null;
-  const sportPagesQuery = useEventPagesQuery(page.sport, { upcoming: true });
-  // poolmaster-allow-list-lookup: the sport's few upcoming event pages, shown as what comes next
-  const nextUp = withPrimaryOffer((sportPagesQuery.data ?? []).filter((other) => other.id !== page.id))
-    .find(({ primary: other }) => primary === undefined || primary.nextSlot.startDate === null
-      || (other.nextSlot.startDate !== null && other.nextSlot.startDate > primary.nextSlot.startDate));
   const startRequest: StartRequest = { sportUrlSegment: page.sportUrlSegment, sportLeagueUrlSegment: page.sportLeagueUrlSegment, urlSegment: page.urlSegment, templateId: primary?.template.id ?? null };
   const hero = useRef<HTMLDivElement>(null);
 
@@ -117,9 +111,9 @@ function EventPageContent({ page }: { page: EventPageDto }) {
       {nextUp ? (
         <NextUpCard
           actionLabel={displayString('page.eventPages.eventSeeWaysTo')}
-          name={eventPageCopy(nextUp.page).name}
+          name={eventPageCopy(nextUp).name}
           testId="event-page-next-up"
-          to={nextUp.page.path}
+          to={nextUp.path}
         />
       ) : null}
 
@@ -152,10 +146,9 @@ function MovedPage() {
 export function EventPage() {
   const logger = useMemo(() => getLogger().child({ feature: 'event-page' }), []);
   const { sportUrlSegment = '', sportLeagueUrlSegment = '', urlSegment = '' } = useParams<'sportUrlSegment' | 'sportLeagueUrlSegment' | 'urlSegment'>();
-  // An address no page could have is not asked for: it has moved, as a missing page has.
-  const isAddress = isUrlSegment(sportUrlSegment) && isUrlSegment(sportLeagueUrlSegment) && isUrlSegment(urlSegment);
-  const pageQuery = useEventPageQuery(isAddress ? { sportUrlSegment, sportLeagueUrlSegment, urlSegment } : undefined);
-  const isNotFound = !isAddress || hasErrorCode(pageQuery.error, 'EVENT_PAGE_NOT_FOUND');
+  const pageQuery = useEventPageQuery({ sportUrlSegment, sportLeagueUrlSegment, urlSegment });
+  // An address with no page, or one no page could have, has moved: the API says which.
+  const isNotFound = isAddressLeadingNowhere(pageQuery.error);
 
   useEffect(() => {
     if (pageQuery.isError && !isNotFound) {
@@ -170,11 +163,11 @@ export function EventPage() {
   if (pending !== null || !pageQuery.data) {
     return pending;
   }
-  const page = pageQuery.data;
+  const page = pageQuery.data.eventPage;
   if (!page.isActive) {
     return page.redirectTo ? <Navigate replace to={page.redirectTo.path} /> : <MovedPage />;
   }
-  return <EventPageContent page={page} />;
+  return <EventPageContent nextUp={pageQuery.data.nextUp} page={page} />;
 }
 
 /**
@@ -184,17 +177,16 @@ export function EventPage() {
  */
 export function EventPageAtSportAddress() {
   const { sportUrlSegment = '', urlSegment = '' } = useParams<'sportUrlSegment' | 'urlSegment'>();
-  const isAddress = isUrlSegment(sportUrlSegment) && isUrlSegment(urlSegment);
-  const pageQuery = useEventPageAtSportAddressQuery(isAddress ? sportUrlSegment : undefined, urlSegment);
+  const pageQuery = useEventPageAtSportAddressQuery(sportUrlSegment, urlSegment);
 
-  if (!isAddress || hasErrorCode(pageQuery.error, 'EVENT_PAGE_NOT_FOUND')) {
+  if (isAddressLeadingNowhere(pageQuery.error)) {
     return <MovedPage />;
   }
   const pending = unansweredPageRead(pageQuery);
   if (pending !== null || !pageQuery.data) {
     return pending;
   }
-  return <Navigate replace to={pageQuery.data.path} />;
+  return <Navigate replace to={pageQuery.data.eventPage.path} />;
 }
 
 /** The loading line or the error while a page read has no answer yet; null once it has one. */

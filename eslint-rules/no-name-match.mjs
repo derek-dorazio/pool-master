@@ -19,11 +19,12 @@
  * the stored one to update it, or any other comparison that is not a lookup, takes
  * `// poolmaster-allow-name-match: <reason>` on the line before.
  *
- * Grandfathered files sit on a shrink-only count (`eslint-rules/name-match-baseline.json`).
+ * Rule: rules/domain-model-conventions-rules.md §17 *Never match on a name*
+ * Why lint: comparing two strings type-checks; only the rule knows which strings are names.
  */
-import { relative, sep } from 'node:path';
-
 import { allowMarkers } from './allow-markers.mjs';
+
+const MARKER = 'poolmaster-allow-name-match';
 
 const CALLBACKS = new Set(['find', 'filter', 'some', 'every', 'findIndex', 'findLast']);
 const NAMES = new Set(['name', 'label']);
@@ -65,27 +66,20 @@ function insideWhere(node) {
 
 export default {
   meta: {
+    // The comment word that excuses a finding; scripts/check-allow-markers.mjs reads it here.
+    allowMarker: MARKER,
     type: 'problem',
     docs: { description: 'No domain row looked up by its name: find it by id, code or key.' },
-    schema: [{
-      type: 'object',
-      properties: { baseline: { type: 'object', additionalProperties: { type: 'integer', minimum: 0 } } },
-      additionalProperties: false,
-    }],
+    schema: [],
     messages: {
       nameMatch:
         '{{what}} finds a row by its name. A name is display text: find the row by its id, code or key (rules/domain-model-conventions-rules.md §17). A comparison that is not a lookup takes "// poolmaster-allow-name-match: <reason>".',
       missingReason: 'poolmaster-allow-name-match needs a reason: "// poolmaster-allow-name-match: <why this is not a lookup by name>".',
       unusedAllow: 'This poolmaster-allow-name-match marker excuses nothing; delete it.',
-      overBaseline:
-        '{{what}} — this file has {{found}} name matches and eslint-rules/name-match-baseline.json allows {{allowed}}. Remove the new one: find the row by its id, code or key.',
     },
   },
   create(context) {
-    const baseline = context.options[0]?.baseline ?? {};
-    const file = relative(context.cwd, context.filename).split(sep).join('/');
-    const allowed = baseline[file] ?? 0;
-    const allow = allowMarkers(context, 'poolmaster-allow-name-match');
+    const allow = allowMarkers(context, MARKER);
     const hits = [];
     const hit = (node) => {
       if (!allow.covers(node)) hits.push({ node, what: context.sourceCode.getText(node).split('\n')[0].slice(0, 80) });
@@ -114,10 +108,8 @@ export default {
       },
       'Program:exit'() {
         allow.reportUnused();
-        if (hits.length <= allowed) return;
         for (const { node, what } of hits) {
-          if (allowed === 0) context.report({ node, messageId: 'nameMatch', data: { what } });
-          else context.report({ node, messageId: 'overBaseline', data: { what, found: String(hits.length), allowed: String(allowed) } });
+          context.report({ node, messageId: 'nameMatch', data: { what } });
         }
       },
     };

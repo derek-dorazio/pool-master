@@ -14,7 +14,9 @@ import {
   Sport,
   SportEventStatus,
   type ContestRules,
-  } from '@poolmaster/shared/domain';
+    contestEntryStatusMoveTo,
+  storedContestRules,
+} from '@poolmaster/shared/domain';
 import {
   BracketLeaderboardResponseSchema,
   ContestConfigTemplateListResponseSchema,
@@ -363,8 +365,8 @@ async function seedOfferings({ templates, events }: { templates: number; events:
 type PredictionType = typeof ContestType.PICK_EM | typeof ContestType.SURVIVOR;
 
 const RULES_OF: Record<PredictionType, ContestRules> = {
-  [ContestType.PICK_EM]: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP },
-  [ContestType.SURVIVOR]: { contestType: ContestType.SURVIVOR },
+  [ContestType.PICK_EM]: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null },
+  [ContestType.SURVIVOR]: storedContestRules({ contestType: ContestType.SURVIVOR }),
 };
 
 /**
@@ -420,7 +422,7 @@ async function seedPredictionContest(contestType: PredictionType, { entries, wee
           confidence: null,
         })),
         clearedMatchIds: [],
-        slotStatus: ContestEntryStatus.SUBMITTED,
+        slotStatus: contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED),
         at: new Date(week.event.startDate.getTime() - HOUR),
       });
     }
@@ -498,7 +500,7 @@ async function seedBracketContest(entries: number) {
         confidence: null,
       })),
       clearedMatchIds: [],
-      slotStatus: ContestEntryStatus.SUBMITTED,
+      slotStatus: contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED),
       at: new Date(event.startDate.getTime() - HOUR),
     });
   }

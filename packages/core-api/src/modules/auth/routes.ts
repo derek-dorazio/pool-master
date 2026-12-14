@@ -11,42 +11,34 @@
  *   POST /email-change/undo      — Put back an account's old email address (#903 A5)
  */
 
-import { systemClock } from '../../core/clock';
 import type { FastifyInstance } from 'fastify';
-import { AuthService } from './auth-service';
-import { PasswordResetService } from './password-reset-service';
-import { EmailChangeUndoService } from './email-change-undo-service';
+import type { AuthService } from './auth-service';
+import type { PasswordResetService } from './password-reset-service';
+import type { EmailChangeUndoService } from './email-change-undo-service';
 import { createAuthHandlers } from './handler';
 import type { SignInRateLimitModuleOptions } from './sign-in-rate-limit';
-import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
-import { getAppPrisma } from '../../core/prisma-context';
-import { PrismaEmailChangeTransaction, PrismaUserRepository } from '../../adapters';
 // Registers ErrorEnvelope and SuccessResponse, which this module's routes $ref (#192).
 import '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 // Registers the named components this module's routes $ref (#192).
 import '@poolmaster/shared/dto/auth.dto';
+import { AccessRole, PublicReason } from '../../plugins/route-access';
 
-export function authModule(fastify: FastifyInstance, opts: MailModuleOptions & SignInRateLimitModuleOptions): void {
+export interface AuthModuleOptions extends SignInRateLimitModuleOptions {
+  authService: AuthService;
+  passwordResetService: PasswordResetService;
+  emailChangeUndoService: EmailChangeUndoService;
+}
+
+export function authModule(fastify: FastifyInstance, opts: AuthModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const prisma = getAppPrisma(fastify);
-  const users = new PrismaUserRepository(prisma);
-  const authService = new AuthService(users, prisma, systemClock, fastify.log);
-  const appBaseUrl = readApplicationBaseUrl(process.env);
-  const passwordResetService = new PasswordResetService({ now: systemClock,
-    users,
-    prisma,
-    email: opts.email,
-    appBaseUrl,
-    logger: fastify.log,
-  });
-  const emailChangeUndoService = new EmailChangeUndoService({ now: systemClock, users, prisma, emailChanges: new PrismaEmailChangeTransaction(prisma), email: opts.email, appBaseUrl, logger: fastify.log });
-  const handlers = createAuthHandlers(authService, passwordResetService, emailChangeUndoService, opts.signInRateLimit);
+  const handlers = createAuthHandlers(opts.authService, opts.passwordResetService, opts.emailChangeUndoService, opts.signInRateLimit);
 
   // --- Registration ---
   fastify.post('/register', {
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.CREDENTIAL_IN_REQUEST },
     schema: {
       tags: ['Auth'],
       summary: 'Register a new user account',
@@ -66,6 +58,7 @@ export function authModule(fastify: FastifyInstance, opts: MailModuleOptions & S
 
   // --- Login ---
   fastify.post('/login', {
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.CREDENTIAL_IN_REQUEST },
     schema: {
       tags: ['Auth'],
       summary: 'Authenticate with username or email and password',
@@ -84,6 +77,7 @@ export function authModule(fastify: FastifyInstance, opts: MailModuleOptions & S
 
   // --- Token Refresh ---
   fastify.post('/refresh', {
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.CREDENTIAL_IN_REQUEST },
     schema: {
       tags: ['Auth'],
       summary: 'Exchange refresh token for new access token',
@@ -100,6 +94,7 @@ export function authModule(fastify: FastifyInstance, opts: MailModuleOptions & S
 
   // --- Logout ---
   fastify.post('/logout', {
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.CREDENTIAL_IN_REQUEST },
     schema: {
       tags: ['Auth'],
       summary: 'Revoke refresh token',
@@ -116,6 +111,8 @@ export function authModule(fastify: FastifyInstance, opts: MailModuleOptions & S
 
   // --- Password recovery (#847) ---
   fastify.post('/password-reset/request', {
+    // #847 — for someone who cannot sign in; it answers the same whether or not an account matches.
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.CREDENTIAL_IN_REQUEST },
     schema: {
       tags: ['Auth'],
       summary: 'Email a password reset link',
@@ -133,6 +130,8 @@ export function authModule(fastify: FastifyInstance, opts: MailModuleOptions & S
   });
 
   fastify.post('/password-reset/confirm', {
+    // #847 — the reset token is its whole authority.
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.CREDENTIAL_IN_REQUEST },
     schema: {
       tags: ['Auth'],
       summary: 'Set a new password with a reset link',
@@ -151,6 +150,8 @@ export function authModule(fastify: FastifyInstance, opts: MailModuleOptions & S
 
   // --- Undoing an email change (#903 A5) ---
   fastify.post('/email-change/undo', {
+    // #903 A5 — for someone whose account was taken over; the emailed token is its whole authority.
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.CREDENTIAL_IN_REQUEST },
     schema: {
       tags: ['Auth'],
       summary: 'Put back an account\'s old email address',

@@ -34,7 +34,7 @@ describe('SDK Functional: the platform points and championship profiles', () => 
   it('refuses both lists to a member who is not a root admin with 403 ROOT_ADMIN_ACCESS_REQUIRED', async () => {
     const member = await buildRegisteredUser({ displayName: 'Points Profile Member' });
 
-    expectFunctionalError(await listPlatformPointsProfiles({ client: member.client }), { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
-    expectFunctionalError(await listPlatformChampionshipProfiles({ client: member.client }), { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
+    expectFunctionalError(await listPlatformPointsProfiles({ throwOnError: false, client: member.client }), { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
+    expectFunctionalError(await listPlatformChampionshipProfiles({ throwOnError: false, client: member.client }), { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
   });
 });

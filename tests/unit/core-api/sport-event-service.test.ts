@@ -1,15 +1,17 @@
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
+import { endOfAnswer, jobsOfAnswer } from '../../support/job-answers';
 import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
 import { SlotResettleService } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
 import { expect, jest } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
-import { BackgroundJobType, CompetitionFormat, EventGrouping, MatchFormat, SeasonSlotStatus, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportEvent, type SportLeague, HomeAway, SportEventParticipantStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CompetitionFormat, EventGrouping, MatchFormat, SeasonSlotStatus, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportEvent, type SportLeague, HomeAway, SportEventParticipantStatus, ProviderEventIdKind, ProviderSyncKind } from '@poolmaster/shared/domain';
 import type { ContestRepository } from '@poolmaster/shared/db';
 import { EventLifecycleService } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
 import type { SportEventChangedNotice } from '../../../packages/core-api/src/modules/notifications';
 import { SeasonSlotGamesService } from '../../../packages/core-api/src/modules/events/season-slot-games-service';
 import { SeasonSlotWindowService } from '../../../packages/core-api/src/modules/events/season-slot-window-service';
 import { SportEventService } from '../../../packages/core-api/src/modules/events/service';
+import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { ProviderGameSlateService } from '../../../packages/core-api/src/modules/events/provider-game-slate';
 import { TestBoxScoreService } from '../../../packages/core-api/src/modules/events/test-box-score-service';
 import { TestSeriesGameService } from '../../../packages/core-api/src/modules/events/test-series-game-service';
@@ -21,6 +23,7 @@ import { SportEventRoundService } from '../../../packages/core-api/src/modules/e
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { SportEventParticipantService } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
+import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
 import { StrokePlayResultService } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
 import { IngestionService } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { RaceResultService } from '../../../packages/core-api/src/modules/scoring-families/finish-position/race-result-service';
@@ -455,6 +458,30 @@ describe('SportEventService.importProviderSeason', () => {
     expect(slots.map((slot) => ({ id: slot.id, startsAt: slot.startsAt, endsAt: slot.endsAt })))
       .toEqual([{ id: slotId, startsAt: slate[0].startDate, endsAt: slate[0].endDate }]);
     expect(created[0].event).toEqual(expect.objectContaining({ startDate: slate[0].startDate, endDate: slate[0].endDate }));
+  });
+
+  it('writes a new event\'s lock-time job with its slot\'s first dates, so a lock job that ran before the dates were written works the lock out again and entries open', async () => {
+    // The created event's own lock job is written with the event, before its slot's dates: a worker
+    // may run it in between, find no start, and write no lock. The dates' write must queue it again.
+    const datedWrites: Array<{ slotIds: string[]; lockJobs: unknown[] }> = [];
+    const { store, service, sportLeague } = setup(Sport.GOLF, undefined, undefined, undefined, (inMemory) => {
+      const seasons = inMemory.seasonRepo();
+      return {
+        ...seasons,
+        recordSyncedSlots: async (record) => {
+          datedWrites.push({
+            slotIds: record.slotDates.map((dated) => dated.seasonSlotId),
+            lockJobs: (record.jobs ?? []).filter((job) => job.type === BackgroundJobType.REFRESH_EVENT_LOCKS).map((job) => job.payload),
+          });
+          return seasons.recordSyncedSlots(record);
+        },
+      };
+    });
+    const [slotId] = slotsFor(store, sportLeague, [slate[0]]);
+
+    const { created } = await service.importProviderSeason(importOf(sportLeague, [slate[0]]));
+
+    expect(datedWrites).toEqual([{ slotIds: [slotId], lockJobs: [{ sportEventId: created[0].event.id }] }]);
   });
 
   it('takes an event\'s dates from the slots its games matched, leaving out games whose code no mapping includes', async () => {
@@ -1058,7 +1085,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     const moved = providerEvent('pga-2026-a', 'Alpha Invitational', 'B Links', new Date(listed.startDate.getTime() + 7 * DAY), new Date(listedEnd.getTime() + 7 * DAY));
     await service.importProviderSeason(importOf(sportLeague, [moved]));
 
-    const changes = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [moved] });
+    const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [moved] });
 
     expect(changes).toEqual([{ sportEventId: eventId, externalId: 'pga-2026-a', changed: ['name', 'venue', 'startDate', 'endDate'], membersToldRecently: false }]);
     expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ name: 'Alpha Invitational', venue: 'B Links', startDate: moved.startDate, endDate: moved.endDate }));
@@ -1072,7 +1099,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     const moved = providerEvent('pga-2026-a', 'Alpha Open', 'A Links', new Date(listed.startDate.getTime() + DAY), new Date(listedEnd.getTime() + DAY));
     await service.importProviderSeason(importOf(sportLeague, [moved]));
 
-    const changes = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [moved] });
+    const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [moved] });
 
     expect(changes).toEqual([{ sportEventId: eventId, externalId: 'pga-2026-a', changed: ['startDate', 'endDate'], membersToldRecently: true }]);
     expect(toldRecently).toHaveBeenCalledTimes(1);
@@ -1081,40 +1108,77 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     expect(notice.sportEventChangedJobs).not.toHaveBeenCalled();
   });
 
-  it('tells members once of the start the feed settled on after a move it held back: from the start they were last told (#1735)', async () => {
+  it('names an event whose held-back start the feed left where it was, telling nobody itself; its job tells members once, from the start they were last told (#1735, #3150)', async () => {
     const notice = recordingSportEventChangedNotice();
-    const { service, sportLeague, eventId, lastToldStarts } = await linkedEvent(SportEventStatus.SCHEDULED, Sport.GOLF, notice);
+    const { service, store, sportLeague, eventId, lastToldStarts } = await linkedEvent(SportEventStatus.SCHEDULED, Sport.GOLF, notice);
     const told = new Date(listed.startDate.getTime() - DAY);
     lastToldStarts.mockResolvedValue(new Map([[eventId, told]]));
 
-    const changes = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [listed] });
+    const kept = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [listed] });
 
-    expect(changes).toEqual([]);
+    expect(kept).toEqual({ changes: [], settledStartEventIds: [eventId] });
     expect(lastToldStarts).toHaveBeenCalledWith([eventId]);
+    expect(notice.sportEventChangedJobs).not.toHaveBeenCalled();
+    // The job answers the change email's job (#3152); the runner writes it with the outcome.
+    const answer = await service.tellSettledStart(eventId);
+    await expect(endOfAnswer(answer)).resolves.toEqual({ changedCount: 1 });
     expect(notice.sportEventChangedJobs).toHaveBeenCalledTimes(1);
     expect(notice.sportEventChangedJobs).toHaveBeenCalledWith({ id: eventId, startDate: listed.startDate }, { kind: 'RESCHEDULED', previousStart: told });
+    expect(jobsOfAnswer(answer).filter((job) => job.type === BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS)).toHaveLength(1);
+    expect(noticeJobs(store)).toEqual([]);
   });
 
-  it('tells nothing more of an event whose start members were told, or were never told of a move, and asks nothing of one the feed moved this run (#1735)', async () => {
+  it('reads the told starts of every listed event in one read and tells none of them in the sync, however many held-back starts settled, naming each for its own job (#3150)', async () => {
+    const notice = recordingSportEventChangedNotice();
+    const built = setup(Sport.GOLF, notice);
+    const feed = ['a', 'b', 'c'].map((code, index) => providerEvent(`pga-2026-${code}`, `${code} Open`, 'A Links', new Date(listed.startDate.getTime() + index * 7 * DAY), new Date(listedEnd.getTime() + index * 7 * DAY)));
+    slotsFor(built.store, built.sportLeague, feed);
+    const { created } = await built.service.importProviderSeason(importOf(built.sportLeague, feed));
+    const eventIds = created.map(({ event }) => event.id);
+    for (const eventId of eventIds) await moveEventStatus(built.store.sportEventRepo(), eventId, SportEventStatus.SCHEDULED);
+    built.lastToldStarts.mockResolvedValue(new Map(eventIds.map((eventId) => [eventId, new Date(listed.startDate.getTime() - DAY)])));
+    const update = jest.spyOn(built.sportEvents, 'update');
+
+    const kept = await built.service.keepProviderEventsCurrent({ sportLeagueId: built.sportLeague.id, providerId: FEED, providerEvents: feed });
+
+    expect(new Set(kept.settledStartEventIds)).toEqual(new Set(eventIds));
+    expect(built.lastToldStarts).toHaveBeenCalledTimes(1);
+    expect(notice.sportEventChangedJobs).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('names no event whose start members were told, or were never told of a move, and asks nothing of one the feed moved this run (#1735)', async () => {
     const notice = recordingSportEventChangedNotice();
     const { service, sportLeague, eventId, lastToldStarts } = await linkedEvent(SportEventStatus.SCHEDULED, Sport.GOLF, notice);
     lastToldStarts.mockResolvedValueOnce(new Map([[eventId, listed.startDate]])).mockResolvedValueOnce(new Map());
 
-    await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [listed] });
-    await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [listed] });
+    const toldItsStart = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [listed] });
+    const neverTold = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [listed] });
     lastToldStarts.mockClear();
     const moved = providerEvent('pga-2026-a', 'Alpha Open', 'A Links', new Date(listed.startDate.getTime() + DAY), new Date(listedEnd.getTime() + DAY));
     await service.importProviderSeason(importOf(sportLeague, [moved]));
-    await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [moved] });
+    const movedNow = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [moved] });
 
+    expect([toldItsStart.settledStartEventIds, neverTold.settledStartEventIds, movedNow.settledStartEventIds]).toEqual([[], [], []]);
     expect(lastToldStarts).not.toHaveBeenCalled();
     expect(notice.sportEventChangedJobs.mock.calls.map(([, change]) => change)).toEqual([{ kind: 'RESCHEDULED', previousStart: listed.startDate }]);
+  });
+
+  it('tells nothing from a settled start\'s job, and leaves no row, when members were since told the start, were never told of a move, or the event is gone (#3150)', async () => {
+    const notice = recordingSportEventChangedNotice();
+    const { service, eventId, lastToldStarts } = await linkedEvent(SportEventStatus.SCHEDULED, Sport.GOLF, notice);
+    lastToldStarts.mockResolvedValueOnce(new Map([[eventId, listed.startDate]])).mockResolvedValueOnce(new Map());
+
+    const answers = [await service.tellSettledStart(eventId), await service.tellSettledStart(eventId), await service.tellSettledStart('no-such-event')];
+
+    expect(answers).toEqual([DISCARD_BACKGROUND_JOB, DISCARD_BACKGROUND_JOB, DISCARD_BACKGROUND_JOB]);
+    expect(notice.sportEventChangedJobs).not.toHaveBeenCalled();
   });
 
   it('asks about no event whose start the feed left where it was (#1735)', async () => {
     const { service, sportLeague, toldRecently } = await linkedEvent(SportEventStatus.SCHEDULED);
 
-    const changes = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [{ ...listed, venue: 'B Links' }] });
+    const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [{ ...listed, venue: 'B Links' }] });
 
     expect(changes.map((change) => [change.changed, change.membersToldRecently])).toEqual([[['venue'], false]]);
     expect(toldRecently).toHaveBeenCalledWith([]);
@@ -1123,8 +1187,8 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
   it('writes the format the feed names over a released event\'s, and keeps it when a later feed names none (#2430)', async () => {
     const { service, sportLeague, sportEvents, eventId } = await linkedEvent(SportEventStatus.SCHEDULED);
 
-    const named = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [{ ...listed, format: CompetitionFormat.TEAM_SCORE }] });
-    const silent = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [listed] });
+    const { changes: named } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [{ ...listed, format: CompetitionFormat.TEAM_SCORE }] });
+    const { changes: silent } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [listed] });
 
     expect(named.map((change) => change.changed)).toEqual([['format']]);
     expect(silent).toEqual([]);
@@ -1136,7 +1200,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     await sportEvents.update(eventId, { name: 'Bowl Games' });
     const renamed = { ...listed, name: 'College football 2026 season', venue: 'B Links' };
 
-    const changes = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [renamed], eventNames: new Map([[eventId, { name: 'Bowl Games' }]]) });
+    const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [renamed], eventNames: new Map([[eventId, { name: 'Bowl Games' }]]) });
 
     expect(changes.map((change) => change.changed)).toEqual([['venue']]);
     expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ name: 'Bowl Games', venue: 'B Links' }));
@@ -1147,7 +1211,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     const delayed = providerEvent('pga-2026-a', 'Alpha Open', 'Rain Links', new Date(listed.startDate.getTime() + DAY), new Date(listedEnd.getTime() + DAY));
     await service.importProviderSeason(importOf(sportLeague, [delayed]));
 
-    const changes = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [delayed] });
+    const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [delayed] });
 
     expect(changes.map((change) => change.changed)).toEqual([['venue', 'endDate']]);
     expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ venue: 'Rain Links', startDate: listed.startDate, endDate: delayed.endDate }));
@@ -1157,7 +1221,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     const { service, sportLeague, sportEvents, eventId } = await linkedEvent(SportEventStatus.SCHEDULED);
     const before = await sportEvents.findById(eventId);
 
-    const changes = await service.keepProviderEventsCurrent({
+    const { changes } = await service.keepProviderEventsCurrent({
       sportLeagueId: sportLeague.id,
       providerId: FEED,
       providerEvents: [{ ...listed, startDate: new Date(listed.startDate.getTime() - DAY), endDate: new Date(listedEnd.getTime() + DAY) }],
@@ -1172,7 +1236,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     const rescheduled = providerEvent('pga-2026-a', 'Alpha Open', 'A Links', new Date(listed.startDate.getTime() + 2 * DAY), new Date(listedEnd.getTime() + 3 * DAY));
     await service.importProviderSeason(importOf(sportLeague, [rescheduled]));
 
-    const changes = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [{ ...rescheduled, endDate: null }] });
+    const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [{ ...rescheduled, endDate: null }] });
 
     expect(changes.map((change) => change.changed)).toEqual([['startDate', 'endDate']]);
     const slot = expectDefined(store.seasonSlots.find((each) => each.startsAt?.getTime() === rescheduled.startDate.getTime()));
@@ -1183,7 +1247,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     const { service, sportLeague, sportEvents, eventId } = await linkedEvent(status);
     const before = await sportEvents.findById(eventId);
 
-    const changes = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [{ ...listed, name: 'Renamed', startDate: new Date(listed.startDate.getTime() + DAY) }] });
+    const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [{ ...listed, name: 'Renamed', startDate: new Date(listed.startDate.getTime() + DAY) }] });
 
     expect(changes).toEqual([]);
     expect(await sportEvents.findById(eventId)).toEqual(before);
@@ -1192,7 +1256,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
   it('keeps the venue and end when the provider stops sending them, and changes nothing when the details still match', async () => {
     const { service, sportLeague, sportEvents, eventId } = await linkedEvent();
 
-    const changes = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [{ ...listed, venue: null, endDate: null }, { ...listed, externalId: 'not-linked' }] });
+    const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [{ ...listed, venue: null, endDate: null }, { ...listed, externalId: 'not-linked' }] });
 
     expect(changes).toEqual([]);
     expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ venue: 'A Links', endDate: listed.endDate }));
@@ -1203,7 +1267,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     const { event: testEvent } = await service.createEvent({ seasonSlotIds: [store.addTestSlot(sportLeague, listed.startDate)], name: 'Test- Alpha Open' });
     const before = await sportEvents.findById(testEvent.id);
 
-    const changes = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [{ ...listed, name: 'Test- Alpha Open', startDate: new Date(listed.startDate.getTime() + DAY) }] });
+    const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [{ ...listed, name: 'Test- Alpha Open', startDate: new Date(listed.startDate.getTime() + DAY) }] });
 
     expect(changes).toEqual([]);
     expect(await sportEvents.findById(testEvent.id)).toEqual(before);
@@ -1222,7 +1286,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
       return realUpdate(id, updates, options);
     });
 
-    const changes = await service.keepProviderEventsCurrent({
+    const { changes } = await service.keepProviderEventsCurrent({
       sportLeagueId: sportLeague.id,
       providerId: FEED,
       providerEvents: [{ ...listed, name: 'Alpha Renamed' }, { ...second, name: 'Bravo Renamed' }],
@@ -1240,7 +1304,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     const { service, store, sportEvents, eventId } = await linkedEvent();
     const otherLeague = store.addSportLeague(store.sportLeagues[0].sportId, 'Other Tour');
 
-    const changes = await service.keepProviderEventsCurrent({ sportLeagueId: otherLeague.id, providerId: FEED, providerEvents: [{ ...listed, name: 'Renamed' }] });
+    const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: otherLeague.id, providerId: FEED, providerEvents: [{ ...listed, name: 'Renamed' }] });
 
     expect(changes).toEqual([]);
     expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ name: 'Alpha Open' }));
@@ -1453,18 +1517,18 @@ describe('SportEventService — read, update, delete', () => {
     }
   });
 
-  it('narrows a sport\'s list to the statuses asked for', async () => {
+  it('lists a sport\'s events a contest can be made on, leaving a finished one out: the API decides which', async () => {
     const { store, service } = setup();
     const scheduled = store.addEvent({ status: SportEventStatus.SCHEDULED });
     const live = store.addEvent({ status: SportEventStatus.IN_PROGRESS });
     store.addEvent({ status: SportEventStatus.COMPLETED });
 
-    const listed = await service.listReleasedEvents({ sport: Sport.GOLF, statuses: [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS] });
+    const listed = await service.listReleasedEvents({ sport: Sport.GOLF });
 
     expect(listed.map(({ event }) => event.id).sort()).toEqual([scheduled.id, live.id].sort());
   });
 
-  it('gives a member a sport\'s released events of sport leagues switched on, and a root admin every one in the statuses', async () => {
+  it('gives a member a sport\'s offerable events of sport leagues switched on, and a root admin switched-off leagues\' too, a draft to neither', async () => {
     const { store, service } = setup();
     const sportId = store.sports[0]?.id ?? 'sport-golf';
     const on = store.addSportLeague(sportId, 'Tour On');
@@ -1473,13 +1537,13 @@ describe('SportEventService — read, update, delete', () => {
     const offered = store.addEvent({ status: SportEventStatus.SCHEDULED, sportLeagueId: on.id });
     const draft = store.addEvent({ status: SportEventStatus.DRAFT, sportLeagueId: on.id });
     const switchedOff = store.addEvent({ status: SportEventStatus.SCHEDULED, sportLeagueId: off.id });
-    const statuses = [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED];
 
-    const forMember = await service.listReleasedEvents({ sport: Sport.GOLF, statuses });
-    const forRootAdmin = await service.listEventsForAdmin({ sport: Sport.GOLF, statuses });
+    const forMember = await service.listReleasedEvents({ sport: Sport.GOLF });
+    const forRootAdmin = await service.listEventsForAdmin({ sport: Sport.GOLF });
 
     expect(forMember.map(({ event }) => event.id)).toEqual([offered.id]);
-    expect(forRootAdmin.map(({ event }) => event.id).sort()).toEqual([offered.id, draft.id, switchedOff.id].sort());
+    expect(forRootAdmin.map(({ event }) => event.id).sort()).toEqual([offered.id, switchedOff.id].sort());
+    expect(forRootAdmin.map(({ event }) => event.id)).not.toContain(draft.id);
   });
 
   it('gives a member one Season\'s released events and a root admin its drafts too', async () => {
@@ -1492,6 +1556,21 @@ describe('SportEventService — read, update, delete', () => {
 
     expect(forMember.map(({ event }) => event.id)).toEqual([released.id]);
     expect(forRootAdmin.map(({ event }) => event.id).sort()).toEqual([released.id, draft.id].sort());
+  });
+
+  it('lists a Season\'s events that can run the chosen sync now, and leaves out unsynced events and those the sync kind rules out', async () => {
+    const { store, service } = setup();
+    // A draft's field syncs but it takes no scores yet; an event in play takes both.
+    const draft = store.addEvent({ status: SportEventStatus.DRAFT, syncProviderId: 'balldontlie' });
+    const inPlay = store.addEvent({ status: SportEventStatus.IN_PROGRESS, syncProviderId: 'balldontlie' });
+    store.addEvent({ status: SportEventStatus.SCHEDULED });
+    store.addEvent({ status: SportEventStatus.SCHEDULED, syncProviderId: 'balldontlie', sportLeagueSeasonId: 'another-season' });
+
+    const field = await service.listSyncableEvents(IN_MEMORY_SEASON_ID, ProviderSyncKind.FIELD);
+    const scores = await service.listSyncableEvents(IN_MEMORY_SEASON_ID, ProviderSyncKind.SCORES);
+
+    expect(field.map(({ event }) => event.id).sort()).toEqual([draft.id, inPlay.id].sort());
+    expect(scores.map(({ event }) => event.id)).toEqual([inPlay.id]);
   });
 
   it('lists one sport league\'s events in every status', async () => {
@@ -1522,13 +1601,9 @@ describe('SportEventService — read, update, delete', () => {
 
   it.each([
     ['nothing named', {}],
-    ['statuses alone', { statuses: [SportEventStatus.DRAFT] }],
-    ['a sport without statuses', { sport: Sport.GOLF }],
-    ['a sport with no statuses', { sport: Sport.GOLF, statuses: [] }],
-    ['statuses with a Season', { sportLeagueSeasonId: IN_MEMORY_SEASON_ID, statuses: [SportEventStatus.SCHEDULED] }],
-    ['statuses with a sport league', { sportLeagueId: 'pga', statuses: [SportEventStatus.SCHEDULED] }],
+    ['a sport and a sport league', { sport: Sport.GOLF, sportLeagueId: 'pga' }],
     ['a Season and a sport league', { sportLeagueSeasonId: IN_MEMORY_SEASON_ID, sportLeagueId: 'pga' }],
-    ['a sport and a Season', { sport: Sport.GOLF, statuses: [SportEventStatus.SCHEDULED], sportLeagueSeasonId: IN_MEMORY_SEASON_ID }],
+    ['a sport and a Season', { sport: Sport.GOLF, sportLeagueSeasonId: IN_MEMORY_SEASON_ID }],
   ])('refuses a list naming %s with 400 SPORT_EVENT_FILTER_REQUIRED: exactly one list is named', async (_label, query) => {
     const { store, service } = setup();
     store.addEvent();
@@ -1699,6 +1774,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
     const listBracket = mockFn<SportEventBracketService['listBracket']>(async () => []);
     const handlers = createEventHandlers({
       now: () => new Date(),
+      fieldCache: createEventFieldCache({}),
       services: {
         sportEvents: context.service,
         rounds: stubInstance(SportEventRoundService, {}),
@@ -1750,13 +1826,13 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
     expect(response.events).toEqual([expect.objectContaining({ id: event.id, adminCounts: expect.objectContaining({ contestCount: 3 }) })]);
   });
 
-  it('passes the statuses asked for on to the list, so contest setup reads only events it can offer', async () => {
+  it('answers a sport\'s list with only events a contest can be made on, so contest setup sends the sport alone', async () => {
     const { store, handlers } = setupHandlers();
     const scheduled = store.addEvent({ status: SportEventStatus.SCHEDULED });
     store.addEvent({ status: SportEventStatus.COMPLETED });
 
     const response = await handlers.listEvents(asFastifyRequest<ListEventsRequest>({
-      query: { sport: Sport.GOLF, status: [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS] },
+      query: { sport: Sport.GOLF },
       authUser: MEMBER,
       log,
     }));

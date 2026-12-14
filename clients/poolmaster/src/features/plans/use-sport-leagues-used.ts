@@ -1,6 +1,5 @@
-import { queryOptions, skipToken, useQueries } from '@tanstack/react-query';
+import { queryOptions, skipToken, useQueries, useQuery } from '@tanstack/react-query';
 import { listSportLeaguesUsed, type SportLeaguesUsedResponse } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 
 type SportLeaguesUsedResult = { data?: SportLeaguesUsedResponse };
@@ -17,14 +16,11 @@ function byChampionshipYear(results: SportLeaguesUsedResult[]): ReadonlyMap<numb
  * says a new contest that year would put over the plan's cap, as a query: for a caller that needs
  * its loading and error. Waits while the year is not known (null).
  */
-export function sportLeaguesUsedQuery(leagueId: string | undefined, championshipYear: number | null, offered: readonly string[]) {
+function sportLeaguesUsedQuery(leagueId: string | undefined, championshipYear: number | null, offered: readonly string[]) {
   return queryOptions({
     queryKey: QueryKeys.plans.sportLeaguesUsed(leagueId, championshipYear, offered),
     queryFn: championshipYear === null ? skipToken : async () => {
       const response = await listSportLeaguesUsed({ path: { id: leagueId ?? '' }, query: { championshipYear, sportLeagueIds: [...offered] } });
-      if (!response.data) {
-        throwApiError(response.error, 'Sports leagues used response is missing data.');
-      }
       return response.data;
     },
     enabled: Boolean(leagueId),
@@ -53,4 +49,9 @@ export function useSportLeaguesUsed(
     queries: (enabled ? offerings : []).map((year) => sportLeaguesUsedQuery(leagueId, year.championshipYear, year.sportLeagueIds)),
     combine: byChampionshipYear,
   });
+}
+
+/** One championship year's sports leagues used, read only while `enabled` (a capped plan). */
+export function useSportLeaguesUsedQuery(leagueId: string | undefined, championshipYear: number | null, offered: readonly string[], enabled: boolean) {
+  return useQuery({ ...sportLeaguesUsedQuery(leagueId, championshipYear, offered), enabled: enabled && Boolean(leagueId) });
 }

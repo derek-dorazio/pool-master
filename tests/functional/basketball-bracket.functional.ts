@@ -119,14 +119,14 @@ describe('SDK Functional: Basketball bracket', () => {
       body: { rows: FIELD.map((team) => ({ playerName: `${team.name} ${RUN}`, seedNumber: team.seed })) },
     });
     expect(upload.response?.status).toBe(200);
-    expect((await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
-    expect((await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
 
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
     const rowOf = (name: string) => expectDefined(field.find((row) => row.participant.name === `${name} ${RUN}`)).id;
 
     // --- No release without a bracket, and no bracket with two finals ---------------------------
-    const early = await releaseEvent({ client: a, path: { eventId } });
+    const early = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
     expectFunctionalError(early, { status: 422, code: 'SPORT_EVENT_NOT_READY' });
     expect(JSON.stringify(early.error)).toContain('its bracket is not loaded');
     expect(expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches).toEqual([]);
@@ -142,6 +142,7 @@ describe('SDK Functional: Basketball bracket', () => {
     ];
     expectFunctionalError(
       await loadEventBracket({
+        throwOnError: false,
         client: a,
         path: { eventId },
         // Game 1 links nowhere while game 2 feeds a final, so two games end the bracket. (Games
@@ -159,6 +160,7 @@ describe('SDK Functional: Basketball bracket', () => {
 
     // --- The bracket loads whole and reads back round by round ----------------------------------
     const loaded = await loadEventBracket({
+      throwOnError: false,
       client: a,
       path: { eventId },
       body: {
@@ -180,25 +182,25 @@ describe('SDK Functional: Basketball bracket', () => {
     expect(final.sides.map((side) => [side.sideNumber, side.sportEventParticipantId, side.outcome])).toEqual([[1, null, MatchSideOutcome.PENDING], [2, null, MatchSideOutcome.PENDING]]);
     expect(final.games.map((game) => [game.gameNumber, game.isFinal, game.sideResults.map((result) => result.homeAway)])).toEqual([[1, false, [HomeAway.NONE, HomeAway.NONE]]]);
 
-    const release = await releaseEvent({ client: a, path: { eventId } });
+    const release = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
     expect(release.error).toBeUndefined();
     expect(release.data?.event.status).toBe('SCHEDULED');
 
     // --- Released: pairings, seeds and the bracket's teams are locked, a time is not ------------
     expectFunctionalError(
-      await loadEventBracket({ client: a, path: { eventId }, body: { matches: firstRound } }),
+      await loadEventBracket({ throwOnError: false, client: a, path: { eventId }, body: { matches: firstRound } }),
       { status: 409, code: 'SPORT_EVENT_BRACKET_LOCKED' },
     );
     expectFunctionalError(
-      await updateEventBracketMatch({ client: a, path: { eventId, roundNumber: 1, matchNumber: 1 }, body: { sides: [{ sideNumber: 1, sportEventParticipantId: rowOf('Vermont') }, { sideNumber: 2, sportEventParticipantId: rowOf('Duke') }] } }),
+      await updateEventBracketMatch({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber: 1 }, body: { sides: [{ sideNumber: 1, sportEventParticipantId: rowOf('Vermont') }, { sideNumber: 2, sportEventParticipantId: rowOf('Duke') }] } }),
       { status: 409, code: 'SPORT_EVENT_BRACKET_LOCKED' },
     );
     expectFunctionalError(
-      await updateEventParticipants({ client: a, path: { eventId }, body: { participants: [{ sportEventParticipantId: rowOf('Duke'), seedNumber: 3 }] } }),
+      await updateEventParticipants({ throwOnError: false, client: a, path: { eventId }, body: { participants: [{ sportEventParticipantId: rowOf('Duke'), seedNumber: 3 }] } }),
       { status: 409, code: 'SPORT_EVENT_SEEDS_LOCKED' },
     );
     expectFunctionalError(
-      await removeEventParticipant({ client: a, path: { eventId, sportEventParticipantId: rowOf('Vermont') } }),
+      await removeEventParticipant({ throwOnError: false, client: a, path: { eventId, sportEventParticipantId: rowOf('Vermont') } }),
       { status: 409, code: 'EVENT_PARTICIPANT_IN_BRACKET' },
     );
 

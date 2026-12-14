@@ -2,22 +2,6 @@
   "$comment": "Known flaky tests: each one a tracked defect with an open ticket and a fix-by date (rules/testing-rules.md §1C *Known flaky tests are tracked, never skipped*). An entry changes nothing about how its test runs. Checked by scripts/check-flaky-tests.mjs. The fix's PR removes its entry.",
   "tests": [
     {
-      "file": "tests/integration/core-api/sync-tick.integration.ts",
-      "test": "reads and writes in the same statements however many player-pick leagues and covered events are due",
-      "ticket": 2840,
-      "firstSeen": "2026-12-03",
-      "fixBy": "2026-12-23",
-      "cause": "The file's index-plan check (teardownIntegrationTests) sometimes finds sport_league_season_competition_slots read by walking the whole seat_target_key index: the planner's choice follows the table's statistics, which depend on what earlier files in the shard left behind. Seen on main run 47064265865 attempt 1, green on re-run."
-    },
-    {
-      "file": "tests/integration/core-api/lifecycle-sweep.integration.ts",
-      "test": "queues one go-live job per event with an open contest past its start in the same number of statements for one event as for three, and none more on a second sweep before they run (#2913)",
-      "ticket": 2840,
-      "firstSeen": "2026-12-10",
-      "fixBy": "2026-12-23",
-      "cause": "The file's index-plan check (teardownIntegrationTests) found sport_league_season_competition_slots read by walking the whole seat_target_key index for the lifecycle sweep's sport_events read: the same planner choice on near-empty statistics as the sync-tick entry. Seen on PR 3062 run 48548574884 (shard 1/6, attempt 1), green on re-run."
-    },
-    {
       "file": "tests/functional/cups.functional.ts",
       "test": "makes the season's cup with its first contest, lists it by championship year (refusing the old seasonYear parameter with 400), then ranks squads on STANDARD points from settled races, sharing 1st on a tie and moving the climber, and writes the league championship year alike; a new points profile rescores the open cup and year, and a closed year and crowned cup keep theirs",
       "ticket": 2841,
@@ -74,12 +58,12 @@
       "cause": "Read the contest OPEN right after its event went IN_PROGRESS (PR 2941, job 148364391098); passes locally. Likely the go-live timing defect #2927: the harness does not wait on a go-live job the write joined."
     },
     {
-      "file": "tests/integration/core-api/lifecycle-sweep.integration.ts",
-      "test": "takes the contests live on an event covering a slot whose start has passed, leaving the event to its slots (#2013), queues each of the five kinds of clock-driven email that is due, moves an ended preview to Free, and logs no failure from any step, while a settled week's standings come from its contest's job",
-      "ticket": 3070,
-      "firstSeen": "2026-12-10",
-      "fixBy": "2026-12-23",
-      "cause": "The file's index-plan check (teardownIntegrationTests) sometimes finds the contest-activation sweep's read walking all of sport_league_season_competition_slots_season_id_key: the plan follows table statistics, which depend on autovacuum timing. Seen on PR 3085 run 48568497205 (shard 1/6) and on PR 3054 and main at 96943c1; green on re-run."
+      "file": "clients/poolmaster/e2e/contest-setup-journey.e2e.ts",
+      "test": "act 3: a new member joins by the link and enters every contest through its own screen: picks and submits, joins the draw, or claims a box",
+      "ticket": 3229,
+      "firstSeen": "2026-12-14",
+      "fixBy": "2026-12-28",
+      "cause": "Once in about 23 local paired runs (beside screen-matches-api.e2e.ts, PR 3219 before its #3228 fix) a write act 3 waits on did not answer within 20 s: page.waitForResponse timed out; step, call and whether the request was sent not captured (traces were off). 26 paired runs green since the #3228 fix (ffc52f6). CI now keeps a retried test's trace for the next one."
     }
   ]
 }

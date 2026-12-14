@@ -42,7 +42,6 @@ export function buildCup(overrides: Partial<CupDto> = {}): CupDto {
     championshipYear: 2026,
     sportLeagueId: 'sport-league-pga',
     sportLeagueName: 'PGA Tour',
-    cupDefinitionId: 'cup-definition-pga-season',
     nameKind: 'SEASON',
     properName: null,
     name: '2026 PGA Tour Season Cup',
@@ -103,9 +102,9 @@ export function buildRunningCupProjection(): CupProjectionDto {
     cupId: 'cup-pga',
     contests: [{ contestId: 'contest-4', name: 'Tour Championship Tiers' }],
     standings: [
-      { squadId: 'team-1', position: 1, tied: false, displayPosition: '1', points: 2650, gained: 1000, movement: 1 },
-      { squadId: 'team-2', position: 2, tied: false, displayPosition: '2', points: 2600, gained: 800, movement: -1 },
-      { squadId: 'team-3', position: 3, tied: false, displayPosition: '3', points: 2000, gained: 650, movement: 0 },
+      { squadId: 'team-1', position: 1, tied: false, displayPosition: '1', points: 2650, movement: 1 },
+      { squadId: 'team-2', position: 2, tied: false, displayPosition: '2', points: 2600, movement: -1 },
+      { squadId: 'team-3', position: 3, tied: false, displayPosition: '3', points: 2000, movement: 0 },
     ],
   };
 }
@@ -262,6 +261,7 @@ export function buildSquadHistory(overrides: Partial<SquadHistoryDto> = {}): Squ
         cups: [buildSquadCup({ cupId: 'cup-nfl', sportLeagueId: 'nfl', name: '2025 NFL Cup', status: 'CROWNED' }, { trophy: 'CHAMPION' })],
       }),
     ],
+    plates: [],
     ...overrides,
   };
 }
@@ -342,6 +342,7 @@ export function buildChampionshipCalendar(overrides: Partial<ChampionshipCalenda
       { championshipYear: 2025, isClosed: true, settlesAt: null, closesAfter: [], unfinishedContests: [] },
       { championshipYear: 2024, isClosed: true, settlesAt: null, closesAfter: [], unfinishedContests: [] },
     ],
+    offeredYears: [2026, 2025, 2024],
     ...overrides,
   };
 }

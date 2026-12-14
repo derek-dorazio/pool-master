@@ -102,6 +102,7 @@ async function inviteAndJoin(
   invitee: RegisteredUserContext,
 ): Promise<string> {
   const invite = await sendLeagueInvitations({
+    throwOnError: false,
     client: commissioner.client,
     path: { id: leagueId },
     body: { emails: [invitee.email] },
@@ -110,7 +111,7 @@ async function inviteAndJoin(
   const inviteCode = invite.data?.sent[0]?.inviteCode as string;
   expect(inviteCode).toBeTruthy();
 
-  const accepted = await acceptInvitation({ client: invitee.client, body: { inviteCode } });
+  const accepted = await acceptInvitation({ throwOnError: false, client: invitee.client, body: { inviteCode } });
   expect(accepted.response?.status).toBe(201);
   return inviteCode;
 }
@@ -120,7 +121,7 @@ async function inviteEmailStatusesOnceSettled(commissioner: RegisteredUserContex
   const deadline = Date.now() + 10_000;
   for (;;) {
     const listed = await listLeagueInvitations({ client: commissioner.client, path: { id: leagueId } });
-    const statuses = listed.data?.invitations.map((invitation) => invitation.emailStatus) ?? [];
+    const statuses = listed.data.invitations.map((invitation) => invitation.emailStatus);
     if (!statuses.some((status) => status === 'QUEUED' || status === 'SENDING') || Date.now() >= deadline) return statuses;
     await new Promise((resolve) => { setTimeout(resolve, 100); });
   }
@@ -146,10 +147,11 @@ async function enteredContest() {
     client: commissioner.client,
     query: { sportLeagueId: await seededSportLeagueId(getFunctionalPrisma(), 'GOLF', 'PGA TOUR') },
   });
-  const template = templates.data?.templates.find((candidate) => candidate.contestFormat === ContestFormat.ROSTER && candidate.isDefault);
+  const template = templates.data.templates.find((candidate) => candidate.contestFormat === ContestFormat.ROSTER && candidate.isDefault);
   expect(template).toBeDefined();
   const contestName = `Email Contest ${randomUUID().slice(0, 6)}`;
   const created = await createContest({
+    throwOnError: false,
     client: commissioner.client,
     path: { id: league.id },
     body: {
@@ -163,7 +165,7 @@ async function enteredContest() {
   expect(created.response?.status).toBe(201);
   const contestId = created.data?.contest.id as string;
   const opened = await openContest({ client: commissioner.client, path: { id: league.id, contestId } });
-  expect(opened.data?.contest.status).toBe('OPEN');
+  expect(opened.data.contest.status).toBe('OPEN');
   const contestUrl = `${FUNCTIONAL_APP_BASE_URL}/league/${league.leagueCode}/contests/${contestId}`;
   for (const recipient of [commissioner, member, bystander]) {
     const announcements = await awaitSentMailTo(recipient.email, 1, `New contest: ${contestName}`);
@@ -173,10 +175,10 @@ async function enteredContest() {
   }
 
   const entered = await enterContest({ client: member.client, path: { contestId } });
-  const entryId = entered.data?.entry.id as string;
+  const entryId = entered.data.entry.id;
   expect(entryId).toBeTruthy();
   // #481: an entry with an incomplete lineup cannot be submitted.
-  const early = await submitContestEntry({ client: member.client, path: await entrySlotPath(member.client, contestId, entryId, event.sportEventId) });
+  const early = await submitContestEntry({ throwOnError: false, client: member.client, path: await entrySlotPath(member.client, contestId, entryId, event.sportEventId) });
   expect(early.response?.status).toBe(409);
   expect(early.error?.error.code).toBe('ENTRY_LINEUP_INCOMPLETE');
   const picked = await selectContestPick({
@@ -184,11 +186,12 @@ async function enteredContest() {
     path: { contestId, entryId, sportEventParticipantId: event.sportEventParticipantId },
   });
   // The one-golfer lineup is now full, and still a draft until it is submitted.
-  expect(picked.data?.picks).toHaveLength(1);
-  expect(picked.data?.entryStatus).toBe('DRAFT');
+  expect(picked.data.picks).toHaveLength(1);
+  expect(picked.data.entryStatus).toBe('DRAFT');
   expect(await sentMailWithSubject(member.email, `Entry submitted: ${contestName}`)).toHaveLength(0);
 
   const completed = await updateContestEntry({
+    throwOnError: false,
     client: member.client,
     path: { contestId, entryId },
     body: { tiebreakerValue: -12 },
@@ -225,6 +228,7 @@ describe('SDK Functional: system emails', () => {
     const invitee = await buildRegisteredUser({ displayName: 'Invited Member' });
 
     const invite = await sendLeagueInvitations({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: { emails: [invitee.email] },
@@ -244,7 +248,7 @@ describe('SDK Functional: system emails', () => {
     // The commissioner's pending invites show the email went out, once the sender has recorded it.
     expect(await inviteEmailStatusesOnceSettled(commissioner, league.id)).toEqual(['SENT']);
 
-    const accepted = await acceptInvitation({ client: invitee.client, body: { inviteCode } });
+    const accepted = await acceptInvitation({ throwOnError: false, client: invitee.client, body: { inviteCode } });
     expect(accepted.response?.status).toBe(201);
 
     const welcomes = await awaitSentMailTo(invitee.email, 1, `Welcome to ${league.name}`);
@@ -270,18 +274,19 @@ describe('SDK Functional: system emails', () => {
       path: { id: league.id },
       body: { emails: [invitee.email] },
     });
-    const original = invite.data?.sent[0];
+    const original = invite.data.sent[0];
     expect(original).toBeDefined();
 
     const resent = await resendLeagueInvitation({
+      throwOnError: false,
       client: commissioner.client,
-      path: { id: league.id, invitationId: original?.id as string },
+      path: { id: league.id, invitationId: original.id },
     });
 
     expect(resent.response?.status).toBe(200);
     const newCode = resent.data?.invitation.inviteCode as string;
     expect(newCode).toBeTruthy();
-    expect(newCode).not.toBe(original?.inviteCode);
+    expect(newCode).not.toBe(original.inviteCode);
     const invitesSent = await awaitSentMailTo(
       invitee.email,
       2,
@@ -291,18 +296,19 @@ describe('SDK Functional: system emails', () => {
     expect(linksIn(invitesSent[1])).toEqual([`${FUNCTIONAL_APP_BASE_URL}/invite/${newCode}`]);
 
     const oldLink = await acceptInvitation({
+      throwOnError: false,
       client: invitee.client,
-      body: { inviteCode: original?.inviteCode as string },
+      body: { inviteCode: original.inviteCode },
     });
     expect(oldLink.response?.status).toBe(404);
-    const newLink = await acceptInvitation({ client: invitee.client, body: { inviteCode: newCode } });
+    const newLink = await acceptInvitation({ throwOnError: false, client: invitee.client, body: { inviteCode: newCode } });
     expect(newLink.response?.status).toBe(201);
   });
 
   it('tells every league member a contest opened, sends the entry confirmation to the entry\'s owner linking to that entry, and wishes every member good luck with a leaderboard link when an admin starts the event', async () => {
     const { commissioner, member, bystander, event, contestId, contestUrl, entryId, contestName } = await enteredContest();
 
-    const submitted = await submitContestEntry({ client: member.client, path: await entrySlotPath(member.client, contestId, entryId, event.sportEventId) });
+    const submitted = await submitContestEntry({ throwOnError: false, client: member.client, path: await entrySlotPath(member.client, contestId, entryId, event.sportEventId) });
     expect(submitted.response?.status).toBe(200);
     expect(submitted.data?.entries.find((row) => row.id === entryId)?.status).toBe('SUBMITTED');
 
@@ -337,13 +343,14 @@ describe('SDK Functional: email preferences and unsubscribe', () => {
   it('stops a member\'s contest-started email once they turn live standings off, and turns receipts off from the one-click unsubscribe header of their entry receipt', async () => {
     const { commissioner, member, event, contestId, entryId, contestName } = await enteredContest();
     const liveOff = await updateUserEmailPreference({
+      throwOnError: false,
       client: member.client,
       path: { userId: 'me' },
       body: { category: 'LIVE_STANDINGS', enabled: false },
     });
     expect(liveOff.response?.status).toBe(200);
 
-    const submitted = await submitContestEntry({ client: member.client, path: await entrySlotPath(member.client, contestId, entryId, event.sportEventId) });
+    const submitted = await submitContestEntry({ throwOnError: false, client: member.client, path: await entrySlotPath(member.client, contestId, entryId, event.sportEventId) });
     expect(submitted.response?.status).toBe(200);
     const [receipt] = await awaitSentMailTo(member.email, 1, `Entry submitted: ${contestName}`);
     expect(receipt.listUnsubscribePost).toBe('List-Unsubscribe=One-Click');
@@ -355,7 +362,7 @@ describe('SDK Functional: email preferences and unsubscribe', () => {
     });
     expect(unsubscribed.data).toEqual({ category: 'RECEIPTS' });
     const preferences = await getUserEmailPreferences({ client: member.client, path: { userId: 'me' } });
-    expect(preferences.data?.preferences.filter((preference) => !preference.enabled).map((preference) => preference.category))
+    expect(preferences.data.preferences.filter((preference) => !preference.enabled).map((preference) => preference.category))
       .toEqual(['LIVE_STANDINGS', 'RECEIPTS']);
 
     const admin = await buildRegisteredUser({ displayName: 'Preferences Root Admin' });
@@ -372,6 +379,7 @@ describe('SDK Functional: email preferences and unsubscribe', () => {
 describe('SDK Functional: SES delivery events', () => {
   it('refuses, without a session, an SNS message the server cannot verify as its SES events topic\'s', async () => {
     const answer = await receiveSesEvent({
+      throwOnError: false,
       client: getSdkClient(),
       body: {
         Type: 'Notification',

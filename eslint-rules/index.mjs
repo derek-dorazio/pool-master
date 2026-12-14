@@ -14,16 +14,12 @@
 import followUpsViaDomainEvents from './follow-ups-via-domain-events.mjs';
 import guardedStatusWrites from './guarded-status-writes.mjs';
 import noCatchAllUpdates from './no-catch-all-updates.mjs';
-import jobRequestDedupeKey from './job-request-dedupe-key.mjs';
 import jobPayloadShape from './job-payload-shape.mjs';
 import noAdHocMoreInfo from './no-ad-hoc-more-info.mjs';
 import noBareEnumLiterals from './no-bare-enum-literals.mjs';
 import noBareUiControls from './no-bare-ui-controls.mjs';
-import noButtonRowOverride from './no-button-row-override.mjs';
-import noButtonStyleOverride from './no-button-style-override.mjs';
 import noInlinePageText from './no-inline-page-text.mjs';
-import noPanelCorner from './no-panel-corner.mjs';
-import noRawModal from './no-raw-modal.mjs';
+import noLiteralFormBounds from './no-literal-form-bounds.mjs';
 import noDisabledTests from './no-disabled-tests.mjs';
 import noDuplicateExtractErrorMessage from './no-duplicate-extract-error-message.mjs';
 import noFindFirstByUniqueKey from './no-find-first-by-unique-key.mjs';
@@ -57,22 +53,18 @@ export default {
   meta: { name: 'poolmaster-local', version: '1.0.0' },
   rules: {
     'follow-ups-via-domain-events': followUpsViaDomainEvents,
-    'job-request-dedupe-key': jobRequestDedupeKey,
     'job-payload-shape': jobPayloadShape,
     'no-ad-hoc-more-info': noAdHocMoreInfo,
     'no-bare-enum-literals': noBareEnumLiterals,
     'no-bare-ui-controls': noBareUiControls,
-    'no-button-row-override': noButtonRowOverride,
-    'no-button-style-override': noButtonStyleOverride,
     'no-inline-page-text': noInlinePageText,
-    'no-panel-corner': noPanelCorner,
-    'no-raw-modal': noRawModal,
     'no-disabled-tests': noDisabledTests,
     'no-hand-written-query-states': noHandWrittenQueryStates,
     'no-duplicate-extract-error-message': noDuplicateExtractErrorMessage,
     'no-find-first-by-unique-key': noFindFirstByUniqueKey,
     'no-env-fallbacks': noEnvFallbacks,
     'no-inline-display-format': noInlineDisplayFormat,
+    'no-literal-form-bounds': noLiteralFormBounds,
     'no-inline-query-keys': noInlineQueryKeys,
     'no-parallel-api-types': noParallelApiTypes,
     'no-widened-enum-fields': noWidenedEnumFields,

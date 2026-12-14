@@ -7,15 +7,10 @@ import { extractErrorMessage } from '@/lib/errors';
 import { LeagueContestTemplateDialog } from './league-contest-template-dialog';
 import { useLeaguePage } from './league-page-context';
 import { OnOffChip } from './on-off-chip';
-import { LEAGUE_STATUS } from './sport-league-overview-columns';
+import { ON_OFF_OPTIONS } from './on-off-options';
 import { useSportLeagueContestTemplatesQuery } from './use-sport-league-page';
 
 const columnHelper = createColumnHelper<ContestConfigTemplateDto>();
-
-const TEMPLATE_STATUS_OPTIONS = [
-  { value: LEAGUE_STATUS.ON, label: 'On' },
-  { value: LEAGUE_STATUS.OFF, label: 'Off' },
-];
 
 /** The Contest templates grid's columns: every one typed and explained behind its (i). */
 const leagueContestTemplateColumns = [
@@ -37,11 +32,11 @@ const leagueContestTemplateColumns = [
     },
     cell: ({ getValue }) => formatContestTypeName(getValue()),
   }),
-  columnHelper.accessor((template) => (template.active ? LEAGUE_STATUS.ON : LEAGUE_STATUS.OFF), {
+  columnHelper.accessor('active', {
     id: 'status',
     header: 'Status',
-    meta: { info: 'On: commissioners can pick it. Off: hidden from new contests.', type: { kind: 'enum', values: TEMPLATE_STATUS_OPTIONS } },
-    cell: ({ getValue }) => <OnOffChip on={getValue() === LEAGUE_STATUS.ON} />,
+    meta: { info: 'On: commissioners can pick it. Off: hidden from new contests.', type: { kind: 'enum', values: ON_OFF_OPTIONS } },
+    cell: ({ getValue }) => <OnOffChip on={getValue()} />,
   }),
 ];
 

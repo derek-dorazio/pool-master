@@ -5,13 +5,13 @@ import { buildStartDestination, buildStartPath, parseStartRequest, parseStartRet
 const REQUEST = { sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend', templateId: 'template-1' };
 
 describe('Start paths', () => {
-  it('reads back the page and setup a start path names, and nothing from a path missing its page or naming a segment no address could have', () => {
+  it('reads back the page and setup a start path names, and nothing from a path missing its sport, league or page', () => {
     expect(parseStartRequest(buildStartPath(REQUEST).split('?')[1])).toEqual(REQUEST);
     expect(parseStartReturnPath(buildStartPath({ ...REQUEST, templateId: null }))).toEqual({ ...REQUEST, templateId: null });
     expect(parseStartRequest('sport=football&page=championship-weekend')).toEqual({ ...REQUEST, sportLeagueUrlSegment: null, templateId: null });
-    expect(parseStartRequest('sport=football&league=NFL!&page=championship-weekend')).toBeNull();
+    expect(parseStartRequest('sport=football&league=&page=championship-weekend')).toBeNull();
     expect(parseStartRequest('sport=football')).toBeNull();
-    expect(parseStartRequest('sport=American_Football&page=championship-weekend')).toBeNull();
+    expect(parseStartRequest('page=championship-weekend')).toBeNull();
     expect(parseStartReturnPath('/invite/ABC?sport=football&page=x')).toBeNull();
   });
 

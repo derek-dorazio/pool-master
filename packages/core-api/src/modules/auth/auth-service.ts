@@ -10,20 +10,19 @@
  * method those two asked for, `findByIdentifier`, was added in step 3.2 for exactly this and
  * is now wired here.
  *
- * `prisma` stays for refresh tokens, which are this module's own aggregate, and for the one
- * `passwordHash` read the port deliberately never serves.
+ * Refresh tokens go through `RefreshTokenRepository`, and the one `passwordHash` read through
+ * `UserCredentialsRepository`, which `UserRepository` deliberately never serves (#3004).
  */
 
 import type { Clock } from '../../core/clock';
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
+import { sign, type JwtPayload } from 'jsonwebtoken';
 import { randomUUID } from 'node:crypto';
-import type { Prisma, PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
-import type { UserRepository } from '@poolmaster/shared/db';
-import { AuthProvider, isKnownLocale, isKnownTimeZone, isSuspendedAccount, UserStatus, type User } from '@poolmaster/shared/domain';
+import type { RefreshTokenRepository, UserCredentials, UserCredentialsRepository, UserRepository } from '@poolmaster/shared/db';
+import { AuthProvider, isKnownLocale, isKnownTimeZone, isSuspendedAccount, type UserStatus, type User } from '@poolmaster/shared/domain';
 import { readJwtSecret } from '../../core/config';
-import { lockMemberRow } from '../../adapters';
+import { keepWhateverTheOutcome } from '../../core/unit-of-work';
 import { hashRefreshToken } from './refresh-token-hash';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
@@ -42,7 +41,6 @@ export interface TokenPair {
   accessToken: string;
   refreshToken: string;
   csrfToken: string;
-  expiresIn: number;
   sessionId: string;
 }
 
@@ -85,7 +83,8 @@ export class AuthService {
 
   constructor(
     private readonly users: UserRepository,
-    private readonly prisma: PrismaClient,
+    private readonly refreshTokens: RefreshTokenRepository,
+    private readonly userCredentials: Pick<UserCredentialsRepository, 'findByUserId'>,
     private readonly now: Clock,
     private readonly logger?: FastifyBaseLogger,
   ) {
@@ -131,15 +130,17 @@ export class AuthService {
       username: normalizedUsername,
       firstName,
       lastName,
-      status: UserStatus.ACTIVE,
       isRootAdmin: false,
       authProvider: AuthProvider.EMAIL,
       ...(preferences.timezone !== undefined && { timezone: preferences.timezone }),
       ...(preferences.locale !== undefined && { locale: preferences.locale }),
-    }, { passwordHash }).catch((error: unknown) => {
+    }, { passwordHash }).catch(async (error: unknown) => {
       // A sign-up sent at the same moment passed the check above too and took the address or
-      // username first (#2869): answer as the check does.
+      // username first (#2869): answer as the check does, by running it again. Which unique
+      // index Postgres reports when both are taken (a username that is the email) depends on
+      // the indexes' build order, so the key alone cannot say which refusal comes first.
       const taken = takenKeyOf(error);
+      if (taken !== null) await this.assertIdentifierAvailability(normalizedUsername, normalizedEmail);
       if (taken === UniqueKey.USER_EMAIL) throw emailTakenError();
       if (taken === UniqueKey.USER_USERNAME) throw usernameTakenError();
       throw error;
@@ -217,32 +218,25 @@ export class AuthService {
     this.logger?.debug({
       action: 'authService.refresh.start',
     }, 'Refreshing session');
-    const stored = await this.prisma.refreshToken.findUnique({
-      where: { tokenHash: hashRefreshToken(refreshTokenValue) },
-      include: { user: true },
-    });
+    const stored = await this.refreshTokens.findByTokenHash(hashRefreshToken(refreshTokenValue));
 
     const now = this.now();
     if (stored?.rotatedAt && now.getTime() - stored.rotatedAt.getTime() > ROTATED_TOKEN_GRACE_MS) {
       // A token a refresh replaced has come back after the two-tab grace window: someone holds a
       // copy of it. Whoever refreshed first may be the thief, so the whole session ends (#1229).
       // Behind the member's lock, so a rotation in flight commits its new token first and the
-      // revoke sees it (#1264).
-      const ended = await this.prisma.$transaction(async (tx) => {
-        await lockMemberRow(tx, stored.userId);
-        return tx.refreshToken.updateMany({
-          where: { userId: stored.userId, sessionId: stored.sessionId, revokedAt: null },
-          data: { revokedAt: now },
-        });
+      // revoke sees it (#1264). The refusal below rolls the request's unit of work back, so the
+      // revoke is kept whatever becomes of that unit: it runs once the unit ends, in a unit of its
+      // own (#3237, #3250). The 401 still goes out, and still would if the revoke itself failed.
+      const { userId, sessionId } = stored;
+      await keepWhateverTheOutcome(async () => {
+        await this.users.lockForSessionChange(userId);
+        const revokedCount = await this.refreshTokens.revokeSession(userId, sessionId, now);
+        this.logger?.warn({
+          action: 'authService.refresh.reuseDetected',
+          data: { userId, sessionId, revokedCount },
+        }, 'Ended a session because a rotated refresh token was used again');
       });
-      this.logger?.warn({
-        action: 'authService.refresh.reuseDetected',
-        data: {
-          userId: stored.userId,
-          sessionId: stored.sessionId,
-          revokedCount: ended.count,
-        },
-      }, 'Ended a session because a rotated refresh token was used again');
       throw new AuthError('Invalid or expired refresh token', 'INVALID_REFRESH_TOKEN');
     }
 
@@ -258,33 +252,26 @@ export class AuthService {
 
     // Revoke the old refresh token (rotation). The read above is not enough: two refreshes with
     // the same token can both see it live, so only the one whose conditional update revokes it
-    // may issue the next token (#1175). One transaction, so a failed insert leaves the old token
+    // may issue the next token (#1175). One unit of work, so a failed insert leaves the old token
     // live rather than signing the member out. The member's lock comes first, so a reuse revoke
     // under way finishes before this rotation reads the token (#1264).
-    const tokens = await this.prisma.$transaction(async (tx) => {
-      await lockMemberRow(tx, stored.userId);
-      const rotated = await tx.refreshToken.updateMany({
-        where: { id: stored.id, revokedAt: null },
-        data: { revokedAt: now, rotatedAt: now },
-      });
-      if (rotated.count === 0) {
-        this.logger?.warn({
-          action: 'authService.refresh.alreadyRotated',
-          data: {
-            userId: stored.user.id,
-            sessionId: stored.sessionId,
-          },
-        }, 'Rejected refresh for a token another refresh already rotated');
-        throw new AuthError('Invalid or expired refresh token', 'INVALID_REFRESH_TOKEN');
-      }
-      return this.issueTokens(
-        stored.user.id,
-        stored.user.email,
-        stored.user.isRootAdmin,
-        stored.sessionId,
-        tx,
-      );
-    });
+    await this.users.lockForSessionChange(stored.userId);
+    if (!await this.refreshTokens.rotate(stored.id, now)) {
+      this.logger?.warn({
+        action: 'authService.refresh.alreadyRotated',
+        data: {
+          userId: stored.user.id,
+          sessionId: stored.sessionId,
+        },
+      }, 'Rejected refresh for a token another refresh already rotated');
+      throw new AuthError('Invalid or expired refresh token', 'INVALID_REFRESH_TOKEN');
+    }
+    const tokens = await this.issueTokens(
+      stored.user.id,
+      stored.user.email,
+      stored.user.isRootAdmin,
+      stored.sessionId,
+    );
     this.logger?.info({
       action: 'authService.refresh.success',
       data: {
@@ -302,14 +289,11 @@ export class AuthService {
     this.logger?.debug({
       action: 'authService.logout.start',
     }, 'Revoking refresh token');
-    const result = await this.prisma.refreshToken.updateMany({
-      where: { tokenHash: hashRefreshToken(refreshTokenValue), revokedAt: null },
-      data: { revokedAt: this.now() },
-    });
+    const revokedCount = await this.refreshTokens.revokeByTokenHash(hashRefreshToken(refreshTokenValue), this.now());
     this.logger?.info({
       action: 'authService.logout.success',
       data: {
-        revokedCount: result.count,
+        revokedCount,
       },
     }, 'Revoked refresh token');
   }
@@ -374,7 +358,6 @@ export class AuthService {
     email: string,
     isRootAdmin: boolean,
     sessionId: string = randomUUID(),
-    db: Pick<Prisma.TransactionClient, 'refreshToken'> = this.prisma,
   ): Promise<TokenPair> {
     this.logger?.debug({
       action: 'authService.issueTokens.start',
@@ -386,21 +369,19 @@ export class AuthService {
     }, 'Issuing auth tokens');
     const now = Math.floor(this.now().getTime() / 1000);
 
-    const accessToken = jwt.sign(
-      { sub: userId, email, isRootAdmin, sid: sessionId, iat: now, exp: now + ACCESS_TOKEN_EXPIRY } satisfies jwt.JwtPayload,
+    const accessToken = sign(
+      { sub: userId, email, isRootAdmin, sid: sessionId, iat: now, exp: now + ACCESS_TOKEN_EXPIRY } satisfies JwtPayload,
       this.jwtSecret,
     );
 
     const refreshTokenValue = randomUUID();
     const expiresAt = new Date(this.now().getTime() + REFRESH_TOKEN_EXPIRY_DAYS * 24 * 60 * 60 * 1000);
 
-    await db.refreshToken.create({
-      data: {
-        tokenHash: hashRefreshToken(refreshTokenValue),
-        sessionId,
-        userId,
-        expiresAt,
-      },
+    await this.refreshTokens.issue({
+      tokenHash: hashRefreshToken(refreshTokenValue),
+      sessionId,
+      userId,
+      expiresAt,
     });
     this.logger?.info({
       action: 'authService.issueTokens.success',
@@ -414,7 +395,6 @@ export class AuthService {
       accessToken,
       refreshToken: refreshTokenValue,
       csrfToken: randomUUID(),
-      expiresIn: ACCESS_TOKEN_EXPIRY,
       sessionId,
     };
   }
@@ -423,11 +403,8 @@ export class AuthService {
    * The one user column `UserRepository` never returns. Read by id, after the port has
    * resolved the identifier, so the lookup and the secret stay separate concerns.
    */
-  private async readCredentials(userId: string): Promise<{ passwordHash: string | null } | null> {
-    return this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { passwordHash: true },
-    });
+  private readCredentials(userId: string): Promise<UserCredentials | null> {
+    return this.userCredentials.findByUserId(userId);
   }
 
   private async assertIdentifierAvailability(

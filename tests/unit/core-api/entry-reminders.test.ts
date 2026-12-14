@@ -3,7 +3,7 @@
  * sweep never sends one twice. The contest world is in memory; the email service is the real one
  * over an in-memory outbox, so the tests assert on the emails recorded.
  */
-import { legacyMatch, squaresGameOf } from '../../support/match-sides';
+import { legacyMatch, MatchSide, squaresGameOf } from '../../support/match-sides';
 import type { ContestEntrySeasonPrediction } from '@poolmaster/shared/db';
 import {
   BackgroundJobType,
@@ -11,7 +11,6 @@ import {
   ContestEntryStatus,
   ContestStatus,
   LeagueMembershipStatus,
-  MatchSide,
   MatchStatus,
   ContestType,
   EmailSubjectKind,
@@ -455,7 +454,7 @@ describe('EntryReminders.queueDue', () => {
     const week = world.addSportEvent({ name: 'Week 7', startDate: CLOSES_AT });
     const contest = world.addContest(league.id, { contestType: ContestType.PICK_EM, sportEventIds: [week.id] });
     world.addConfiguration(contest.id, {
-      rules: { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP' },
+      rules: { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP', rankedTopN: null },
     });
     // The week's games play its Season slot, which the contest covers.
     const seasonSlotId = expectDefined(world.seasonSlotIdsOfEvent(week.id).at(0));

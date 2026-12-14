@@ -16,9 +16,12 @@
  *
  * - **No session is refused.** Every route the spec does not mark public (its `security`) answers its
  *   documented 401 AUTH_SESSION_REQUIRED to a caller with no session, and writes nothing.
- * - **The wrong role is refused.** A route whose gate holds it to commissioners refuses a member,
- *   and one held to root admins refuses a commissioner, with a documented 403, writing nothing. The
- *   gates are read from the running app's hooks (`route-table-gates.ts`).
+ * - **Each route's roles hold (#3161).** Read from the roles the spec documents for it (`x-roles`,
+ *   written by the auth guard from the route's own `access`): the caller one role short of the
+ *   route's role (a member on a commissioner route, a commissioner on a root admin route, a user
+ *   outside the league on a league or team route, another user on an account route) is refused with
+ *   a documented 403 and writes nothing; and on every read, the caller who holds the role is let
+ *   through the access check (`route-table-gates.ts`).
  * - **A malformed path id is refused before the route runs.** Each path parameter named `id` or
  *   `…Id`, set to a string that is not a UUID with the rest of the request valid, answers 400
  *   FST_ERR_VALIDATION naming that parameter, never a Prisma 500 (#2863). The caller is a root
@@ -35,11 +38,12 @@
  */
 import { isDeepStrictEqual } from 'node:util';
 import type { Response } from 'light-my-request';
-import { cleanupTestData, deliverQueuedIntegrationEmail, drainBackgroundJobs, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, withoutJsonBodyHeaders, type TestUserResult } from '../helpers';
+import { cleanupTestData, createTestUser, deliverQueuedIntegrationEmail, drainBackgroundJobs, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, withoutJsonBodyHeaders, type TestUserResult } from '../helpers';
 import { idsForPath, seedRouteTableWorld, type RouteTableLeague, type RouteTableWorld, type LeagueScopedId } from '../route-table-fixture';
 import { requestFor, routeLabel, routeTable, type IdValues, type Route, type SampleValues } from '../route-table-requests';
 import { ROUTE_TABLE_EXCEPTIONS, type RouteTableCheck, type RouteTableException } from '../route-table-exceptions';
-import { routeKey, routeRoles, type RouteRole } from '../route-table-gates';
+import { ACCESS_REFUSALS, hasCallerOneRoleShort, heldRoleOf, holderOf, oneRoleShort, rolesOf, type RouteTableCallers } from '../route-table-gates';
+import { AccessRole, REQUEST_LIMITS } from '../../../packages/core-api/src/plugins/route-access';
 import { CREATE_BUILDER_OPERATIONS, createCallFor, createdSportLeagueIds, sendCreate } from '../route-table-creates';
 import { deleteTestSportLeagues } from '../../support/test-slots';
 import { LEAGUE_READ_ONLY } from '../../../packages/core-api/src/modules/leagues/league-read-only';
@@ -62,8 +66,8 @@ const CREATE_ROUTES = ROUTES.filter((route) => route.documented.includes(201));
 let world: RouteTableWorld;
 let writeSnapshotSql: string;
 let rowCountSql: string;
-/** The role each route's gates hold it to, read from the running app. */
-let roles: Map<string, RouteRole>;
+/** League A's callers, and a signed-in user in no league of the world. */
+let callers: RouteTableCallers;
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -85,7 +89,7 @@ beforeAll(async () => {
   writeSnapshotSql = tables.map(({ table_name: table, has_updated_at: hasUpdatedAt }) =>
     `SELECT '${table}' AS name, count(*)::int AS rows, ${hasUpdatedAt ? 'max(updated_at)::text' : 'coalesce(sum(hashtext(row_data::text)::bigint), 0)::text'} AS updated FROM "${table}" row_data`).join(' UNION ALL ');
   rowCountSql = tables.map(({ table_name: table }) => `SELECT '${table}' AS name, count(*)::int AS rows FROM "${table}"`).join(' UNION ALL ');
-  roles = routeRoles(getApp());
+  callers = { world, outsider: await createTestUser({ displayName: 'Route Table Outsider' }) };
 }, 120_000);
 
 afterAll(async () => {
@@ -258,27 +262,51 @@ describe('route table: a caller with no session is refused', () => {
   });
 });
 
-/** Who is one role short of each role a gate holds a route to, and what the gate answers them. */
-const ONE_ROLE_SHORT: Readonly<Record<RouteRole, { label: string; caller: () => TestUserResult; code: string; atLeast: number }>> = {
-  commissioner: { label: 'a member of the league', caller: () => world.a.member, code: 'LEAGUE_PERMISSION_DENIED', atLeast: 30 },
-  rootAdmin: { label: 'a commissioner, not a root admin', caller: () => world.a.commissioner, code: 'ROOT_ADMIN_ACCESS_REQUIRED', atLeast: 100 },
-};
+/** Every route a signed-in caller can fall one role short of, with that caller and their refusal. */
+const oneRoleShortCases = ROUTES.map((route) => ({ route, role: heldRoleOf(route) }))
+  .filter(({ role }) => hasCallerOneRoleShort(role))
+  .map(({ route, role }) => ({ name: `${routeLabel(route)} (${role})`, route, role }));
 
-describe('route table: a caller without the role a route\'s gate asks for is refused', () => {
-  // The roles are read from the running app's hooks, so the routes are found in the test, not listed before it.
-  test.each(Object.entries(ONE_ROLE_SHORT).map(([role, short]) => ({ role: role as RouteRole, ...short })))('every $role route refuses $label with a documented 403 $code and writes nothing', async ({ role, caller, code, atLeast }) => {
-    const gated = ROUTES.filter((route) => roles.get(routeKey(route.method, route.path)) === role);
-    const wrong: unknown[] = [];
-    for (const route of gated) {
-      const before = route.method === 'GET' ? undefined : await writeSnapshot();
-      const response = await call(route, caller(), requestFor(route, idsForPath(world.a, route.path), valuesOf(world.a)));
-      const after = route.method === 'GET' ? undefined : await writeSnapshot();
-      const wrote = Object.keys(after ?? {}).filter((table) => after?.[table] !== before?.[table]).map((table) => `${table}: ${before?.[table] ?? '-'} -> ${after?.[table] ?? '-'}`);
-      const answer = { ...refusalOf(response), documented: route.documented.includes(403), wrote };
-      const expected = { status: 403, code, bodyKeys: ['error'], documented: true, wrote: [] };
-      if (JSON.stringify(answer) !== JSON.stringify(expected)) wrong.push({ route: routeLabel(route), ...answer });
+describe('route table: a caller one role short of a route\'s role is refused', () => {
+  test.each(oneRoleShortCases)('$name refuses the caller one role short with its documented 403 and writes nothing', async ({ route, role }) => {
+    const short = oneRoleShort(role, route, callers);
+    if (short === undefined) throw new Error(`${routeLabel(route)}: no caller is one role short of ${role}`);
+    const before = route.method === 'GET' ? undefined : await writeSnapshot();
+    const response = await call(route, short.caller, requestFor(route, idsForPath(world.a, route.path), valuesOf(world.a)));
+    const after = route.method === 'GET' ? undefined : await writeSnapshot();
+    const wrote = Object.keys(after ?? {}).filter((table) => after?.[table] !== before?.[table]).map((table) => `${table}: ${before?.[table] ?? '-'} -> ${after?.[table] ?? '-'}`);
+    expect({ caller: short.label, ...refusalOf(response), documented: route.documented.includes(403), wrote })
+      .toEqual({ caller: short.label, status: 403, code: short.code, bodyKeys: ['error'], documented: true, wrote: [] });
+  });
+
+  it('covers the routes held to each role', () => {
+    const count = (role: AccessRole) => oneRoleShortCases.filter((each) => each.role === role).length;
+    expect({ commissioner: count(AccessRole.COMMISSIONER) >= 30, rootAdmin: count(AccessRole.ROOT_ADMIN) >= 100, member: count(AccessRole.LEAGUE_MEMBER) >= 30, account: count(AccessRole.ACCOUNT_OWNER) >= 10 })
+      .toEqual({ commissioner: true, rootAdmin: true, member: true, account: true });
+  });
+});
+
+/**
+ * Every read whose role a caller here holds. Only reads: a write let through would change the
+ * world every other case reads; the refusals above and the suites of each module cover writes.
+ */
+const holderCases = ROUTES.filter((route) => route.method === 'GET' && heldRoleOf(route) !== AccessRole.WEBHOOK_SIGNED)
+  .map((route) => ({ name: `${routeLabel(route)} (${rolesOf(route).join(', ')})`, route }));
+
+describe('route table: a caller who holds a read\'s role passes its access check', () => {
+  test.each(holderCases)('$name lets the role\'s holder past the access check', async ({ route }) => {
+    const holder = holderOf(heldRoleOf(route), callers);
+    const request = requestFor(route, idsForPath(world.a, route.path), valuesOf(world.a));
+    const response = holder === null || holder === undefined
+      ? await getApp().inject({ method: route.method, url: request.url })
+      : await call(route, holder, request);
+    const { status, code } = refusalOf(response);
+    const exception = exceptionFor(route, 'holder');
+    if (exception?.expect !== undefined) {
+      expect({ status, code }).toEqual(exception.expect);
+      return;
     }
-    expect({ wrong, enough: gated.length >= atLeast }).toEqual({ wrong: [], enough: true });
+    expect({ status, refusedByAccess: typeof code === 'string' && ACCESS_REFUSALS.has(code) }).toEqual({ status, refusedByAccess: false });
   });
 });
 
@@ -304,7 +332,7 @@ const doubleSubmitCases = CREATE_ROUTES
 
 describe('route table: a create sent twice at once writes what one send writes', () => {
   test.each(doubleSubmitCases)('$name sent twice at once writes what one send writes, succeeds at least once, and refuses any other with a typed documented 4xx, never a 500', async ({ route }) => {
-    const context = { world, route, defaultCaller: roles.get(routeKey(route.method, route.path)) === 'rootAdmin' ? world.rootAdmin : world.a.commissioner, values: valuesOf(world.a) };
+    const context = { world, route, defaultCaller: heldRoleOf(route) === AccessRole.ROOT_ADMIN ? world.rootAdmin : world.a.commissioner, values: valuesOf(world.a) };
     const once = await createCallFor(context);
     const single = await rowsWrittenBy(async () => [await sendCreate(route, once)]);
     const twice = await createCallFor(context);
@@ -320,12 +348,27 @@ describe('route table: a create sent twice at once writes what one send writes',
   });
 });
 
+/**
+ * A route counts per user exactly when it needs a session (#3227). Both the limiter and the guard
+ * ask `admitsWithoutSession`, and the guard writes its answer as the route's `security`, so the
+ * test reads that answer (`SESSION_ROUTES`) rather than keeping its own list of sessionless roles.
+ */
+describe('route table: every route has a request limit no looser than its role\'s', () => {
+  test.each(ROUTES.map((route) => ({ name: routeLabel(route), route })))('$name documents its 429 and a limit no looser than its roles\' own, counted per user or per address as its roles need', ({ route }) => {
+    const roles = rolesOf(route);
+    const ceiling = Math.min(...roles.map((role) => REQUEST_LIMITS[role].perMinute));
+    const limit = route.operation['x-rate-limit'];
+    expect({ documents429: route.documented.includes(429), withinRole: limit.perMinute <= ceiling, per: limit.per })
+      .toEqual({ documents429: true, withinRole: true, per: SESSION_ROUTES.includes(route) ? 'user' : 'address' });
+  });
+});
+
 describe('route table: the exceptions list', () => {
   test('names only routes in the API, each for a check the route runs, once, with a reason', () => {
     const stale = ROUTE_TABLE_EXCEPTIONS.filter((entry) => {
       const route = ROUTES.find((each) => each.operationId === entry.operationId);
       if (route === undefined || (entry.swapped !== undefined && !route.scopedIds.includes(entry.swapped))) return true;
-      const checked = entry.check === 'crossLeague' ? LEAGUE_ROUTES : entry.check === 'doubleSubmit' ? CREATE_ROUTES : WRITE_ROUTES;
+      const checked = entry.check === 'crossLeague' ? LEAGUE_ROUTES : entry.check === 'doubleSubmit' ? CREATE_ROUTES : entry.check === 'holder' ? holderCases.map((each) => each.route) : WRITE_ROUTES;
       return !checked.includes(route);
     });
     const keys = ROUTE_TABLE_EXCEPTIONS.map((entry) => `${entry.operationId} ${entry.check}`);

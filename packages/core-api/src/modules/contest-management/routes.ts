@@ -1,41 +1,25 @@
-import { leagueMembershipCache } from '../../core/wiring';
 import type { FastifyInstance } from 'fastify';
 // Registers the named components this module's routes $ref (#192).
 import '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { PrismaLeagueFavoriteSportLeagueRepository, PrismaLeagueMembershipRepository, PrismaSportRepository } from '../../adapters';
-import { LeaguePickerOrderReader } from './picker-order';
-import { requireCommissioner } from '../leagues/permissions';
+import type { LeaguePickerOrderReader } from './picker-order';
+import { leagueFromPath, leagueScope, type LeagueScopedModuleOptions } from '../leagues/permissions';
 import { createContestManagementHandlers } from './handler';
-import { createContestManagementService } from './wiring';
-import { getAppPrisma } from '../../core/prisma-context';
-import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
-import { createContestNotices } from '../notifications/wiring';
-import type { PlanModuleOptions } from '../plans/routes';
-import type { DomainEventsModuleOptions } from '../domain-events';
+import type { ContestManagementService } from './service';
+import { AccessRole } from '../../plugins/route-access';
 
-export function contestManagementModule(
-  fastify: FastifyInstance,
-  opts: MailModuleOptions & PlanModuleOptions & DomainEventsModuleOptions,
-): void {
+export interface ContestManagementModuleOptions extends LeagueScopedModuleOptions {
+  contestManagementService: ContestManagementService;
+  leaguePickerOrderReader: Pick<LeaguePickerOrderReader, 'read'>;
+}
+
+export function contestManagementModule(fastify: FastifyInstance, opts: ContestManagementModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const prisma = getAppPrisma(fastify);
-  const membershipRepo = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
+  const membershipRepo = opts.leagueMemberships;
   // Every write here is refused in an inactive league (#2692): the service checks the contest it loads (`assertLeagueWritable`), at no extra query.
-  const contestManagementService = createContestManagementService(prisma, fastify.log, opts.planEntitlements, {
-    domainEvents: opts.domainEvents,
-    contestOpened: createContestNotices(prisma, {
-      email: opts.email,
-      appBaseUrl: readApplicationBaseUrl(process.env),
-      logger: fastify.log,
-    }),
-  });
-  const handlers = createContestManagementHandlers(contestManagementService, new LeaguePickerOrderReader({
-    favorites: new PrismaLeagueFavoriteSportLeagueRepository(prisma),
-    sports: new PrismaSportRepository(prisma),
-  }));
+  const handlers = createContestManagementHandlers(opts.contestManagementService, opts.leaguePickerOrderReader);
 
   fastify.get('/offerings', {
     schema: {
@@ -51,7 +35,7 @@ export function contestManagementModule(
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: handlers.listOfferings,
   });
 
@@ -70,7 +54,7 @@ export function contestManagementModule(
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: handlers.getOfferingAtSlot,
   });
 
@@ -89,7 +73,7 @@ export function contestManagementModule(
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: handlers.getContest,
   });
 
@@ -117,7 +101,7 @@ export function contestManagementModule(
         },
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: handlers.updateContestConfiguration,
   });
 
@@ -147,7 +131,7 @@ export function contestManagementModule(
         },
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: handlers.openContest,
   });
 
@@ -178,7 +162,7 @@ export function contestManagementModule(
         },
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: handlers.setContestCoverage,
   });
 }

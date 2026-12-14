@@ -21,7 +21,7 @@ import {
   type DetailAction,
   type Fact,
 } from '@/features/shared/ui';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -72,7 +72,6 @@ export function EventSettingsDialog({
         path: { eventId: event.id },
         body: settingsRequestBody(values, current, { isTestData: event.isTestData }),
       });
-      if (!response.data?.event) throwApiError(response.error, 'The event update response is missing data.');
       return response.data.event;
     },
     invalidates: eventKeys,
@@ -86,7 +85,6 @@ export function EventSettingsDialog({
   const autoMutation = useInvalidatingMutation({
     mutationFn: async (autoLifecycleEnabled: boolean) => {
       const response = await updateEvent({ path: { eventId: event.id }, body: { autoLifecycleEnabled } });
-      if (!response.data?.event) throwApiError(response.error, 'The event update response is missing data.');
       return response.data.event;
     },
     invalidates: eventWriteKeys(event.id),

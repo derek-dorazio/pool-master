@@ -106,7 +106,7 @@ describe('SDK Functional: Cycling UCI WorldTour Top 10 points', () => {
       created.participantIds.add(id);
       riderIds.push(id);
     }
-    expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: riderIds } })).data?.added).toBe(6);
+    expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: riderIds } })).data.added).toBe(6);
 
     // The admin uploads each rider's ranking (odds come only from the feed), then tiers and prices follow from it.
     const upload = await setFieldRows({
@@ -115,9 +115,9 @@ describe('SDK Functional: Cycling UCI WorldTour Top 10 points', () => {
       body: { rows: RIDERS.map((rider, index) => ({ playerName: `${rider} ${RUN}`, ranking: index + 1 })) },
     });
     expect(upload.response?.status).toBe(200);
-    expect((await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
-    expect((await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
-    expect((await releaseEvent({ client: a, path: { eventId } })).data?.event.status).toBe('SCHEDULED');
+    expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
+    expect((await releaseEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
 
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
     const riderOf = (fieldRowId: string) => expectDefined(field.find((row) => row.id === fieldRowId)).participant.name.replace(` ${RUN}`, '');
@@ -145,6 +145,7 @@ describe('SDK Functional: Cycling UCI WorldTour Top 10 points', () => {
     expect(tieredTemplate.templateKey).toBe('uci-worldtour-tiered-top-10');
 
     const contest = await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: {
@@ -163,30 +164,30 @@ describe('SDK Functional: Cycling UCI WorldTour Top 10 points', () => {
       settings: { places: TOP_10_POINTS.map((points, index) => ({ place: index + 1, points })), didNotFinishPoints: 0 },
     });
 
-    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
 
     // --- Two entries, one rider from each tier -------------------------------------------------
     const enterWith = async (client: typeof a, lineup: string[]) => {
       const entryId = expectDefined((await enterContest({ client, path: { contestId } })).data).entry.id;
       for (const rider of lineup) {
-        const pick = await selectContestPick({ client, path: { contestId, entryId, sportEventParticipantId: fieldRowOf(rider) } });
+        const pick = await selectContestPick({ throwOnError: false, client, path: { contestId, entryId, sportEventParticipantId: fieldRowOf(rider) } });
         expect(pick.response?.status).toBe(200);
       }
-      expect((await submitContestEntry({ client, path: await entrySlotPath(client, contestId, entryId, eventId) })).response?.status).toBe(200);
+      expect((await submitContestEntry({ throwOnError: false, client, path: await entrySlotPath(client, contestId, entryId, eventId) })).response?.status).toBe(200);
       return entryId;
     };
     const commissionerEntryId = await enterWith(commissioner.client, ['Pogacar', 'Vingegaard', 'Evenepoel', 'Ayuso', 'Roglic']);
     const memberEntryId = await enterWith(member.client, ['Pogacar', 'Vingegaard', 'Evenepoel', 'Ayuso', 'Almeida']);
 
     // --- The race runs, and the final overall order goes in, Ayuso's abandon as a DNF ----------
-    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
     const rows = await byParticipantId(a, eventId, RIDERS.map((rider) => ({
       playerName: `${rider} ${RUN}`,
       resultStatus: FINISH[rider] === null ? 'DID_NOT_FINISH' as const : 'FINISHED' as const,
       finishPosition: FINISH[rider],
       startPosition: null,
     })));
-    const official = await applyEventRaceResults({ client: a, path: { eventId }, body: { isOfficial: true, rows } });
+    const official = await applyEventRaceResults({ throwOnError: false, client: a, path: { eventId }, body: { isOfficial: true, rows } });
     expect(official.response?.status).toBe(200);
     expect(Object.fromEntries(expectDefined(official.data).participants.map((row) => [riderOf(row.id), row.race?.finishPosition ?? null])))
       .toEqual(FINISH);
@@ -197,14 +198,14 @@ describe('SDK Functional: Cycling UCI WorldTour Top 10 points', () => {
       [commissionerEntryId]: { totalScore: 34, displayPosition: '1' },
       [memberEntryId]: { totalScore: 33, displayPosition: '2' },
     };
-    const standingsOf = (entries: Array<{ entryId: string; displayPosition: string | null; totalScore: number | null }>) =>
+    const standingsOf = (entries: Array<{ entryId: string; displayPosition: string | null; totalScore?: number | null }>) =>
       Object.fromEntries(entries.map((entry) => [entry.entryId, { totalScore: entry.totalScore, displayPosition: entry.displayPosition }]));
     const board = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data);
     expect(board.scoringDefinitionId).toBe('FINISH_POSITION_POINTS');
     expect(standingsOf(board.entries)).toEqual(expected);
     expect(board.entries.map((entry) => entry.entryId)).toEqual([commissionerEntryId, memberEntryId]);
 
-    expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     expect(expectDefined((await getContest({ client: member.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
     const settled = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data);
     expect(standingsOf(settled.entries)).toEqual(expected);

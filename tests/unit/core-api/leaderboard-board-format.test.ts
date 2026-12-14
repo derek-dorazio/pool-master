@@ -80,6 +80,14 @@ const SHAPE_HASH_BY_FORMAT: Readonly<Record<number, string>> = {
   35: '93a41cc647a12b60459a6382b4314b87d1fea17c365c98f9c4da9adc08976c7a',
   // #2695: the survivor board names its current week and whether it is live, and each week whether it is decided.
   36: '8e2a4e7cfc7f2903bca2dc5af4041dab0b99b511b431ccc894180e21a579c940',
+  // #3140: a knockout pick carries its games, the round it went out in and its next game, so the web never scans the bracket.
+  37: 'b4104126d741153b596f6c28fb8529513fb7fcaf4f0dd98e46a7db95c0096dd1',
+  // #3140: a contest board names the round columns it shows (roundNumbers), in round order.
+  38: 'ced32e7f5aef57c0a3117eb66c0ceda8936c03d585c8ac24193e9dcdae7bb7cd',
+  // #3137: ten fields no client reads become optional (still written), so #3212 can remove them once this deploys.
+  39: 'e5805ad1929eb8a5c6a7df1de7c2a969a576578e5e69380c940bc6ce0fae44bd',
+  // #3162: the survivor board carries the contest's rules (its lives and team reuse).
+  40: '41af6fba19e40aa2b29c8e42273ff73cc73d20d37ce8b6a4f2b74c6755a6bf8c',
 };
 
 const LEADERBOARD_RESPONSES = ['ContestLeaderboardResponse', 'BracketLeaderboardResponse', 'PickEmLeaderboardResponse', 'SurvivorLeaderboardResponse'];

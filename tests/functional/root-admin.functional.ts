@@ -7,10 +7,10 @@ import {
   getIngestionSchedule,
   getProviderSyncRun,
   submitEventSync,
-  setUserRootAdmin,
   listContestConfigTemplates,
   resetUserPassword,
   getUser,
+  updateUserProfile,
   updateContestConfigTemplate,
   updateIngestionSchedule,
   deleteLeague,
@@ -58,6 +58,7 @@ describe('SDK Functional: Root Admin', () => {
     });
 
     const response = await listCustomerUsers({
+      throwOnError: false,
       client: user.client,
     });
 
@@ -67,6 +68,7 @@ describe('SDK Functional: Root Admin', () => {
     });
 
     const providerResponse = await getProviderSyncRun({
+      throwOnError: false,
       client: user.client,
       path: { syncRunId: randomUUID() },
     });
@@ -77,6 +79,7 @@ describe('SDK Functional: Root Admin', () => {
     });
 
     const leagueResponse = await listCustomerLeagues({
+      throwOnError: false,
       client: user.client,
     });
 
@@ -86,6 +89,7 @@ describe('SDK Functional: Root Admin', () => {
     });
 
     const prepareSyncResponse = await submitEventSync({
+      throwOnError: false,
       client: user.client,
       path: { eventId: randomUUID() },
       body: { kinds: ['SCORES'] },
@@ -96,12 +100,16 @@ describe('SDK Functional: Root Admin', () => {
       code: 'ROOT_ADMIN_ACCESS_REQUIRED',
     });
 
-    const roleResponse = await setUserRootAdmin({
+    const roleResponse = await updateUserProfile({
+      throwOnError: false,
       client: user.client,
       path: {
         userId: user.userId,
       },
       body: {
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
         isRootAdmin: true,
       },
     });
@@ -121,7 +129,7 @@ describe('SDK Functional: Root Admin', () => {
     const usersResponse = await listCustomerUsers({
       client: user.client,
     });
-    expect(usersResponse.data?.users.some((item) => item.id === user.userId)).toBe(true);
+    expect(usersResponse.data.users.some((item) => item.id === user.userId)).toBe(true);
 
     const detailResponse = await getUser({
       client: user.client,
@@ -131,8 +139,8 @@ describe('SDK Functional: Root Admin', () => {
     });
     // #202 step 3.4 — `{ user }`, the same envelope getCurrentUser uses, and no
     // `viewerAuthority` block (A8).
-    expect(detailResponse.data?.user.id).toBe(user.userId);
-    expect(detailResponse.data?.user.email).toBe(user.email);
+    expect(detailResponse.data.user.id).toBe(user.userId);
+    expect(detailResponse.data.user.email).toBe(user.email);
   });
 
   it('returns stable not-found codes for root-admin user detail reads', async () => {
@@ -142,6 +150,7 @@ describe('SDK Functional: Root Admin', () => {
     await promoteToRootAdmin(user);
 
     const response = await getUser({
+      throwOnError: false,
       client: user.client,
       path: {
         userId: '00000000-0000-0000-0000-000000000000',
@@ -164,17 +173,16 @@ describe('SDK Functional: Root Admin', () => {
       displayName: 'Root Admin Role Target',
     });
 
-    const promoteResponse = await setUserRootAdmin({
+    const asSaved = { email: targetUser.email, firstName: targetUser.firstName, lastName: targetUser.lastName };
+    const promoteResponse = await updateUserProfile({
       client: rootAdmin.client,
       path: {
         userId: targetUser.userId,
       },
-      body: {
-        isRootAdmin: true,
-      },
+      body: { ...asSaved, isRootAdmin: true },
     });
 
-    expect(promoteResponse.data?.success).toBe(true);
+    expect(promoteResponse.data.user.isRootAdmin).toBe(true);
     await expect(
       getFunctionalPrisma().user.findUniqueOrThrow({
         where: { id: targetUser.userId },
@@ -183,17 +191,15 @@ describe('SDK Functional: Root Admin', () => {
       isRootAdmin: true,
     });
 
-    const demoteResponse = await setUserRootAdmin({
+    const demoteResponse = await updateUserProfile({
       client: rootAdmin.client,
       path: {
         userId: targetUser.userId,
       },
-      body: {
-        isRootAdmin: false,
-      },
+      body: { ...asSaved, isRootAdmin: false },
     });
 
-    expect(demoteResponse.data?.success).toBe(true);
+    expect(demoteResponse.data.user.isRootAdmin).toBe(false);
     await expect(
       getFunctionalPrisma().user.findUniqueOrThrow({
         where: { id: targetUser.userId },
@@ -229,7 +235,7 @@ describe('SDK Functional: Root Admin', () => {
     });
 
     // #849: the reset emails the person a link; their password stands until they use it.
-    expect(resetResponse.data?.outcome).toBe('SENT');
+    expect(resetResponse.data.outcome).toBe('SENT');
 
     const reloginResponse = await loginUser({
       client: getSdkClient(),
@@ -238,11 +244,12 @@ describe('SDK Functional: Root Admin', () => {
         password: 'OriginalPass123!',
       },
     });
-    expect(reloginResponse.data?.user.id).toBe(targetUser.userId);
+    expect(reloginResponse.data.user.id).toBe(targetUser.userId);
 
     // #2415 — a root admin sets another account's status: suspended refuses its sign-in, and
     // back to Active restores it.
     const suspendResponse = await setUserStatus({
+      throwOnError: false,
       client: rootAdmin.client,
       path: { userId: targetUser.userId },
       body: { status: 'SUSPENDED' },
@@ -250,12 +257,14 @@ describe('SDK Functional: Root Admin', () => {
     expect(suspendResponse.response?.status).toBe(200);
     expect(suspendResponse.data?.user.status).toBe('SUSPENDED');
     const suspendedLogin = await loginUser({
+      throwOnError: false,
       client: getSdkClient(),
       body: { identifier: targetUser.username, password: 'OriginalPass123!' },
     });
     expect(suspendedLogin.response?.status).toBe(403);
 
     const activeResponse = await setUserStatus({
+      throwOnError: false,
       client: rootAdmin.client,
       path: { userId: targetUser.userId },
       body: { status: 'ACTIVE' },
@@ -268,7 +277,7 @@ describe('SDK Functional: Root Admin', () => {
       path: { userId: targetUser.userId },
       body: { status: 'INACTIVE' },
     });
-    expect(inactiveResponse.data?.user.status).toBe('INACTIVE');
+    expect(inactiveResponse.data.user.status).toBe('INACTIVE');
 
     const deleteResponse = await deleteUser({
       client: rootAdmin.client,
@@ -280,7 +289,7 @@ describe('SDK Functional: Root Admin', () => {
       },
     });
 
-    expect(deleteResponse.data?.success).toBe(true);
+    expect(deleteResponse.data.success).toBe(true);
     await expect(
       getFunctionalPrisma().user.findUnique({
         where: { id: targetUser.userId },
@@ -338,6 +347,7 @@ describe('SDK Functional: Root Admin', () => {
 
     // Opening the run reads its outcome and its detailed diagnostics (#1174).
     const runResponse = await getProviderSyncRun({
+      throwOnError: false,
       client: user.client,
       path: { syncRunId: completedRunId },
     });
@@ -362,24 +372,24 @@ describe('SDK Functional: Root Admin', () => {
         },
       },
     });
-    expect(ingestionUpdate.data?.SCORES.intervals.IN_SEASON.intervalSeconds).toBe(45);
+    expect(ingestionUpdate.data.SCORES.intervals.IN_SEASON.intervalSeconds).toBe(45);
 
     const ingestionRead = await getIngestionSchedule({
       client: user.client,
     });
-    expect(ingestionRead.data?.SCORES.intervals.IN_SEASON.intervalSeconds).toBe(45);
+    expect(ingestionRead.data.SCORES.intervals.IN_SEASON.intervalSeconds).toBe(45);
 
     const eventListUpdate = await updateIngestionSchedule({
       client: user.client,
       body: { EVENTS: { intervals: { OFFSEASON: { intervalMinutes: 720 } } } },
     });
-    expect(eventListUpdate.data?.EVENTS).toEqual({
+    expect(eventListUpdate.data.EVENTS).toEqual({
       enabled: true,
       intervals: { IN_SEASON: { intervalMinutes: 360 }, OFFSEASON: { intervalMinutes: 720 } },
       runs: true,
       switchable: true,
     });
-    expect(eventListUpdate.data?.SCORES.intervals.IN_SEASON.intervalSeconds).toBe(45);
+    expect(eventListUpdate.data.SCORES.intervals.IN_SEASON.intervalSeconds).toBe(45);
   });
 
   it('allows a promoted root-admin user to find, inactivate, and delete a league they do not belong to', async () => {
@@ -399,7 +409,7 @@ describe('SDK Functional: Root Admin', () => {
       client: rootAdmin.client,
     });
 
-    expect(listResponse.data?.leagues.some((item) => item.id === league.id)).toBe(true);
+    expect(listResponse.data.leagues.some((item) => item.id === league.id)).toBe(true);
 
     const inactivateResponse = await inactivateLeague({
       client: rootAdmin.client,
@@ -408,8 +418,8 @@ describe('SDK Functional: Root Admin', () => {
       },
     });
 
-    expect(inactivateResponse.data?.league.id).toBe(league.id);
-    expect(inactivateResponse.data?.league.isActive).toBe(false);
+    expect(inactivateResponse.data.league.id).toBe(league.id);
+    expect(inactivateResponse.data.league.isActive).toBe(false);
 
     const deleteResponse = await deleteLeague({
       client: rootAdmin.client,
@@ -421,7 +431,7 @@ describe('SDK Functional: Root Admin', () => {
       },
     });
 
-    expect(deleteResponse.data?.success).toBe(true);
+    expect(deleteResponse.data.success).toBe(true);
     expect(await getFunctionalPrisma().league.findUnique({ where: { id: league.id } })).toBeNull();
   });
 
@@ -437,11 +447,8 @@ describe('SDK Functional: Root Admin', () => {
       query: { active: true },
     });
 
-    const template = listResponse.data?.templates[0];
+    const template = listResponse.data.templates[0];
     expect(template).toBeDefined();
-    if (!template) {
-      throw new Error('Expected at least one contest template');
-    }
     if (
       template.configuration.contestType === ContestType.PICK_EM
       || template.configuration.contestType === ContestType.BRACKET
@@ -461,8 +468,9 @@ describe('SDK Functional: Root Admin', () => {
       client: plainUser.client,
       query: { active: true },
     });
-    expect(plainListResponse.data?.templates.map((entry) => entry.id)).toContain(template.id);
+    expect(plainListResponse.data.templates.map((entry) => entry.id)).toContain(template.id);
     const plainUpdateResponse = await updateContestConfigTemplate({
+      throwOnError: false,
       client: plainUser.client,
       path: {
         templateId: template.id,
@@ -488,8 +496,8 @@ describe('SDK Functional: Root Admin', () => {
         },
       });
 
-      expect(updateResponse.data?.template.description).toBe('Updated from functional root-admin coverage.');
-      expect(updateResponse.data?.template.configuration).toMatchObject({ countedScores: 5 });
+      expect(updateResponse.data.template.description).toBe('Updated from functional root-admin coverage.');
+      expect(updateResponse.data.template.configuration).toMatchObject({ countedScores: 5 });
     } finally {
       await getFunctionalPrisma().contestConfigTemplate.update({
         where: { id: template.id },
@@ -516,21 +524,21 @@ describe('SDK Functional: Root Admin', () => {
     const templateOf = (templateKey: string) => prisma.contestConfigTemplate.findFirstOrThrow({ where: { sportLeagueId: nfl.id, templateKey } });
 
     const onWeek = await listContestConfigTemplates({ client: user.client, query: { sportLeagueId: nfl.id, slotDefinitionIds: [week.id] } });
-    const keys = onWeek.data?.templates.map((template) => template.templateKey) ?? [];
+    const keys = onWeek.data.templates.map((template) => template.templateKey);
     expect(keys).toEqual(expect.arrayContaining(['nfl-pick-em-straight-up', 'nfl-survivor']));
     // Squares are played on single postseason games, never on a regular-season week (#2019).
     expect(keys.filter((key) => key.startsWith('nfl-bracket') || key === 'nfl-squares')).toEqual([]);
-    expect(onWeek.data?.templates.every((template) => template.slots.some((slot) => slot.id === week.id))).toBe(true);
+    expect(onWeek.data.templates.every((template) => template.slots.some((slot) => slot.id === week.id))).toBe(true);
 
     const bracket = await templateOf('nfl-bracket-doubling');
     expectFunctionalError(
-      await updateContestConfigTemplate({ client: user.client, path: { templateId: bracket.id }, body: { slotDefinitionIds: [week.id] } }),
+      await updateContestConfigTemplate({ throwOnError: false, client: user.client, path: { templateId: bracket.id }, body: { slotDefinitionIds: [week.id] } }),
       { status: 422, code: 'CONTEST_CONFIG_TEMPLATE_BRACKET_OUTSIDE_KNOCKOUT' },
     );
     const tiered = await templateOf('nfl-tiered-pick-3');
     expectFunctionalError(
       // A regular-season week and the Super Bowl sit in two competitions, which no contest crosses.
-      await updateContestConfigTemplate({ client: user.client, path: { templateId: tiered.id }, body: { slotDefinitionIds: [week.id, final.id] } }),
+      await updateContestConfigTemplate({ throwOnError: false, client: user.client, path: { templateId: tiered.id }, body: { slotDefinitionIds: [week.id, final.id] } }),
       { status: 422, code: 'CONTEST_CONFIG_TEMPLATE_SPANS_COMPETITIONS' },
     );
 
@@ -540,7 +548,7 @@ describe('SDK Functional: Root Admin', () => {
     try {
       const moved = await updateContestConfigTemplate({ client: user.client, path: { templateId: escalating.id }, body: { isDefault: true } });
 
-      expect(moved.data?.template.isDefault).toBe(true);
+      expect(moved.data.template.isDefault).toBe(true);
       expect((await prisma.contestConfigTemplate.findUniqueOrThrow({ where: { id: oldDefault.id } })).isDefault).toBe(false);
     } finally {
       await prisma.contestConfigTemplate.update({ where: { id: escalating.id }, data: { isDefault: false } });
@@ -567,7 +575,7 @@ describe('SDK Functional: Root Admin', () => {
       body,
     });
 
-    expect(response.data?.user.isRootAdmin).toBe(false);
+    expect(response.data.user.isRootAdmin).toBe(false);
 
     const storedUser = await getFunctionalPrisma().user.findUniqueOrThrow({
       where: { email },

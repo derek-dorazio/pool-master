@@ -8,10 +8,6 @@ import type { ContestantRecord, LiveGolfContestantRecord, LiveReplayResponse, Li
 import { simulateGolfLiveScores, type GolfLiveTimeline } from './golf-live-simulation';
 import { ScenarioStore } from './scenario-store';
 
-/* eslint-disable @typescript-eslint/no-floating-promises --
- * node:test registers top-level tests unawaited; see scenario-store.test.ts for why these
- * are not prefixed with `void`. */
-
 const scenarioDir = resolve(process.cwd(), 'contest-feed-scenarios');
 const scenarioId = 'golf-major-2026';
 const eventId = 'golf-players-2026';

@@ -1,13 +1,19 @@
 /**
- * Auth guard plugin — Fastify preHandler that validates JWT access tokens.
+ * Auth guard plugin — the one enforcer of every route's `access` (#3161, `route-access.ts`).
  *
- * Decodes the Bearer token from the Authorization header, verifies it,
- * and attaches user context to the request.
- * Public routes (auth module, health check) are skipped automatically.
+ * - At boot (`onRoute`) it refuses a route that declares no access, copies the access into the
+ *   route's config, and documents the route's session and roles in the API.
+ * - `onRequest`, before validation: a root-admin-only route refuses everyone else with 401/403, so
+ *   a non-admin's malformed request is not answered 400, which would tell them its shape.
+ * - `preValidation`: a signed delivery (`WEBHOOK_SIGNED`) is checked by the route's verifier once
+ *   its body is parsed and before its schema, so an unsigned caller learns nothing about its shape.
+ * - `preHandler`: it verifies the access token and attaches the user, then checks the route's
+ *   league, team or account role in its scope. A route open without a session skips both, reading
+ *   an optional session where its reason says so.
  */
 
 import fp from 'fastify-plugin';
-import jwt, { type JwtPayload } from 'jsonwebtoken';
+import { verify, type JwtPayload } from 'jsonwebtoken';
 import type { FastifyInstance, FastifyReply, FastifyRequest, RouteOptions } from 'fastify';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { readJwtSecret } from '../core/config';
@@ -18,6 +24,20 @@ import {
   readCsrfCookie,
 } from '../core/session-cookies';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import { JobTrigger } from '@poolmaster/shared/domain';
+import { actsAs } from './request-job-start';
+import {
+  AccessRole,
+  admitsWithoutSession,
+  declaredAccess,
+  noScreenSentence,
+  effectiveRoles,
+  enforceScopedAccess,
+  verifyDelivery,
+  isRootAdminOnly,
+  readsOptionalSession,
+  type RouteAccess,
+} from './route-access';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -57,105 +77,11 @@ export function requireAuthUser(request: FastifyRequest): AuthUser {
 }
 
 // ---------------------------------------------------------------------------
-// Public route prefixes (these skip JWT validation)
-// ---------------------------------------------------------------------------
-
-const PUBLIC_ROUTES = new Set([
-  'POST /api/v1/auth/register',
-  'POST /api/v1/auth/login',
-  'POST /api/v1/auth/refresh',
-  'POST /api/v1/auth/logout',
-  // #847 — password recovery is for someone who cannot sign in. The request answers the same
-  // whether or not an account matches, and the confirm's token is its whole authority.
-  'POST /api/v1/auth/password-reset/request',
-  'POST /api/v1/auth/password-reset/confirm',
-  // #903 A5 — putting back an old email address is for someone whose account was taken over;
-  // the token from the email to that address is its whole authority.
-  'POST /api/v1/auth/email-change/undo',
-  'POST /api/v1/client-logs',
-  // #844 — SES delivery events, posted by Amazon SNS. The SNS signature and this environment's
-  // topic are the whole authority; the route refuses anything else with 403.
-  'POST /api/v1/email/ses-events',
-  // #1498 — BALLDONTLIE webhook notifications. The delivery's HMAC signature under this
-  // environment's endpoint secret is the whole authority; the route refuses anything else with 403.
-  'POST /api/v1/provider-webhooks/balldontlie',
-  // #844 slice 5 — one-click unsubscribe from an email's link; its token is its whole authority
-  // and can only turn one category of email off for one user.
-  'POST /api/v1/email/unsubscribe',
-  // #217 — registering against a squad-owner invitation. Public by necessity: the caller has no
-  // account yet, which is the entire reason this route exists alongside
-  // `POST /api/v1/team-invitations/accept`, which requires a session. It is not an open
-  // registration hole — it needs a valid PENDING invite code, and it creates the account with the
-  // email the commissioner invited rather than one the caller supplies.
-  'POST /api/v1/team-invitations/register',
-  // #803 — the contest templates, read by the public How to Play page. They are platform-seeded
-  // product copy, identical for every viewer and tied to no league or user, so a visitor deciding
-  // whether to sign up may read what contests PoolMaster runs. Their update stays root-admin only.
-  'GET /api/v1/contest-config-templates',
-  // The sport league list, read by How to Play to name each sport's leagues (the NFL, the PGA
-  // TOUR). Platform reference data, identical for every viewer and tied to no league or user, as
-  // the templates are. Reading one sport league, and every write, still need a session.
-  'GET /api/v1/sport-leagues',
-  // #971 — what each league plan allows, read by the public Plans page. Built from the plan
-  // settings alone, identical for every viewer and tied to no league or user, so a visitor
-  // comparing plans before signing up may read it. A league's own plan still needs a session.
-  'GET /api/v1/plans',
-  // #1007 — the event pages, read by the public event pages and How to Play's Coming up row.
-  // Migration-seeded reference data with the next editions of public sport events, identical for
-  // every viewer and tied to no league or user.
-  'GET /api/v1/event-pages',
-]);
-
-const PUBLIC_ROUTE_PATTERNS = [
-  /^GET \/api\/v1\/invitations\/[^/?#]+$/,
-  // #217 — the team-owner invitation preview. Its own route description called it "the public
-  // team-owner invitation flow before or after authentication", but it was never actually
-  // exempted, so an invited stranger could not read it. Found while making the register route
-  // public; the league invitation preview one line above was already handled this way.
-  /^GET \/api\/v1\/team-invitations\/[^/?#]+$/,
-  // #1007 — one event page, by its sport, sport league and page URL segments (#2466), or by the
-  // sport and page address it had before: public for the same reason as the list.
-  /^GET \/api\/v1\/event-pages\/[^/?#]+\/[^/?#]+(\/[^/?#]+)?$/,
-];
-
-const PUBLIC_ROUTE_OPTIONAL_AUTH_PATTERNS = [
-  /^POST \/api\/v1\/client-logs\/?$/,
-];
-
-/**
- * `METHOD /path`, with a trailing slash normalised away (#212).
- *
- * Fastify's `prefixTrailingSlash: 'both'` default serves a route registered at a prefix root
- * under two spellings — `/api/v1/client-logs` and `/api/v1/client-logs/` — and the generated
- * OpenAPI spec documents the second, so the SDK calls it. Matching the literal spelling exempted
- * only one of them, which meant the **documented** path of a deliberately public route answered
- * 401 to the unauthenticated callers it exists for.
- *
- * Normalising here fixes the class rather than the instance. The `/version` checks below used to
- * spell both forms out by hand, which is the same bug caught once and patched narrowly.
- */
-function routeSignature(method: string, url: string): string {
-  const path = url.split('?')[0] ?? url;
-  const normalized = path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path;
-  return `${method.toUpperCase()} ${normalized}`;
-}
-
-function isPublicRoute(method: string, url: string): boolean {
-  const signature = routeSignature(method, url);
-  const path = signature.slice(signature.indexOf(' ') + 1);
-  return path.startsWith('/health')
-    || path === '/version'
-    || path === '/api/v1/version'
-    || PUBLIC_ROUTES.has(signature)
-    || PUBLIC_ROUTE_PATTERNS.some((pattern) => pattern.test(signature));
-}
-
-// ---------------------------------------------------------------------------
-// Token reading, shared with route-level guards that must decide before validation
+// Token reading
 // ---------------------------------------------------------------------------
 
 /** The access token a request carries: the Bearer header, else the session cookie. */
-export function readRequestAccessToken(request: FastifyRequest): string | undefined {
+function readRequestAccessToken(request: FastifyRequest): string | undefined {
   const authHeader = request.headers.authorization;
   return authHeader?.startsWith('Bearer ')
     ? authHeader.slice(7)
@@ -166,13 +92,13 @@ export function readRequestAccessToken(request: FastifyRequest): string | undefi
  * Verifies an access token and returns the user it names. Throws when it is invalid or expired,
  * or when it does not name a user (#153).
  *
- * `jwt.verify` returns `string | JwtPayload`, whose `sub` and `email` are optional. A
+ * `verify` returns `string | JwtPayload`, whose `sub` and `email` are optional. A
  * signature-valid token without them used to become an authenticated request with an `undefined`
  * user id, which Prisma reads as "omit this filter" — a widened query rather than an error. Every
  * caller turns the throw into a 401.
  */
-export function verifyAccessToken(accessToken: string, jwtSecret: string): AuthUser {
-  const payload = jwt.verify(accessToken, jwtSecret);
+function verifyAccessToken(accessToken: string, jwtSecret: string): AuthUser {
+  const payload = verify(accessToken, jwtSecret);
   if (typeof payload === 'string') {
     throw new Error('Access token payload is not an object');
   }
@@ -200,32 +126,98 @@ export function verifyAccessToken(accessToken: string, jwtSecret: string): AuthU
 // ---------------------------------------------------------------------------
 
 /**
- * The API documents which routes need a session (#2818), from the public set above, so the spec
- * says it rather than every route's schema: a public route's operation needs no security (`[]`), or
- * takes a session optionally (`[{}, BearerAuth]`); every other route keeps the spec's global
- * BearerAuth and documents the 401 it answers without one, unless it has no response map to
- * document it in.
+ * The API documents each route's access from its declaration (#2818, #3161), so the spec says it
+ * rather than every route's schema: `x-roles` lists every role that may call the operation (root
+ * admin included where a league or team role admits one) and the description says it in words; a route kept
+ * with no screen carries `x-no-screen` and its sentence the same way (#3261). A
+ * route open without a session needs no security (`[]`), or takes a session optionally
+ * (`[{}, BearerAuth]`); every other route keeps the spec's global BearerAuth and documents the 401
+ * it answers without one, unless it has no response map to document it in.
  */
-function documentSession(routeOptions: RouteOptions): void {
-  const { schema } = routeOptions;
-  const methods = Array.isArray(routeOptions.method) ? routeOptions.method : [routeOptions.method];
-  const signatures = methods.map((method) => routeSignature(method, routeOptions.url));
+function documentAccess(routeOptions: RouteOptions, access: RouteAccess): void {
+  const roles = effectiveRoles(access);
   // A new schema object, never a write into one: modules share response maps between routes.
-  if (methods.every((method) => isPublicRoute(method, routeOptions.url))) {
-    const optional = signatures.every((signature) => PUBLIC_ROUTE_OPTIONAL_AUTH_PATTERNS.some((pattern) => pattern.test(signature)));
-    routeOptions.schema = { ...schema, security: optional ? [{}, { BearerAuth: [] }] : [] };
+  const description = routeOptions.schema?.description;
+  // A route kept with no screen says so in the document, from its declaration (#3261).
+  const { noScreen } = routeOptions;
+  const kept = noScreen === undefined ? '' : ` ${noScreenSentence(noScreen)}`;
+  const schema = {
+    ...routeOptions.schema,
+    'x-roles': roles,
+    ...(noScreen === undefined ? {} : { 'x-no-screen': noScreen }),
+    ...(typeof description === 'string' ? { description: `${description}${kept} Who may call: ${roles.join(', ')}.` } : {}),
+  };
+  if (admitsWithoutSession(access)) {
+    routeOptions.schema = { ...schema, security: readsOptionalSession(access) ? [{}, { BearerAuth: [] }] : [] };
     return;
   }
-  const response = schema?.response;
-  if (schema === undefined || response === undefined || typeof response !== 'object' || response === null || '401' in response) return;
+  routeOptions.schema = schema;
+  const response = schema.response;
+  if (response === undefined || typeof response !== 'object' || response === null || '401' in response) return;
   routeOptions.schema = { ...schema, response: { ...(response as Record<string, unknown>), 401: schemaRef('ErrorEnvelope') } };
+}
+
+/**
+ * A root-admin-only route, decided in `onRequest` (A10): the guard's `preHandler` comes after
+ * validation, so it reads the token itself here. A root admin's request records ADMIN and the
+ * admin on any job it queues (#1861).
+ */
+async function admitRootAdmin(request: FastifyRequest, reply: FastifyReply, jwtSecret: string): Promise<void> {
+  const accessToken = readRequestAccessToken(request);
+  if (!accessToken) {
+    await sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
+    return;
+  }
+  let user: AuthUser;
+  try {
+    user = verifyAccessToken(accessToken, jwtSecret);
+  } catch {
+    await sendError(reply, 401, 'AUTH_ACCESS_TOKEN_INVALID', 'Invalid or expired access token');
+    return;
+  }
+  if (user.isRootAdmin) {
+    actsAs(request, JobTrigger.ADMIN);
+    return;
+  }
+  (request.contextLogger ?? request.log).warn(
+    { action: 'rootAdmin.route.forbidden', data: { method: request.method, route: request.routeOptions.url } },
+    'Rejected a root-admin route from a caller without the claim',
+  );
+  await sendError(reply, 403, 'ROOT_ADMIN_ACCESS_REQUIRED', 'Root-admin access is required');
+}
+
+/** What an unknown path asks for: a session, as before it answers 404 (no route, so no scope). */
+const NOT_FOUND_ACCESS: RouteAccess = { roles: [AccessRole.SIGNED_IN] };
+
+/** The access the guard copied into the route's config at boot. */
+function accessOf(request: FastifyRequest): RouteAccess {
+  const access = request.routeOptions.config.access;
+  if (access !== undefined) return access;
+  if (request.is404) return NOT_FOUND_ACCESS;
+  // Every route added after the guard has one (`onRoute` below); a route added before it is a wiring mistake.
+  throw new Error(`${request.method} ${request.routeOptions.url ?? request.url} was added before the auth guard and declares no access`);
 }
 
 function authGuardPlugin(fastify: FastifyInstance): void {
   // pool-master-rop.76.1 — single bootstrap source, throws if unset.
   const jwtSecret = readJwtSecret();
 
-  fastify.addHook('onRoute', documentSession);
+  // A route without access stops the app from starting (#3161); its access is kept in its config
+  // for the hooks below, and documented.
+  fastify.addHook('onRoute', (routeOptions) => {
+    const access = declaredAccess(routeOptions);
+    routeOptions.config = { ...routeOptions.config, access };
+    // A HEAD route copied from its GET arrives with its schema already documented.
+    if (routeOptions.method !== 'HEAD') documentAccess(routeOptions, access);
+  });
+
+  fastify.addHook('onRequest', async (request: FastifyRequest, reply: FastifyReply) => {
+    if (isRootAdminOnly(accessOf(request))) await admitRootAdmin(request, reply, jwtSecret);
+  });
+
+  fastify.addHook('preValidation', async (request: FastifyRequest, reply: FastifyReply) => {
+    await verifyDelivery(accessOf(request), request, reply);
+  });
 
   fastify.decorateRequest('authUser', undefined);
 
@@ -243,10 +235,9 @@ function authGuardPlugin(fastify: FastifyInstance): void {
   }
 
   fastify.addHook('preHandler', async (request: FastifyRequest, reply: FastifyReply) => {
-    const signature = routeSignature(request.method, request.url);
-
-    if (isPublicRoute(request.method, request.url)) {
-      if (PUBLIC_ROUTE_OPTIONAL_AUTH_PATTERNS.some((pattern) => pattern.test(signature))) {
+    const access = accessOf(request);
+    if (admitsWithoutSession(access)) {
+      if (readsOptionalSession(access)) {
         tryAttachOptionalAuthUser(request);
       }
       return;
@@ -279,6 +270,7 @@ function authGuardPlugin(fastify: FastifyInstance): void {
         'Invalid or expired access token',
       );
     }
+    await enforceScopedAccess(access, request, reply);
   });
 }
 

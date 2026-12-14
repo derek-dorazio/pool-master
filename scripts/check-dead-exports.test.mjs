@@ -6,7 +6,7 @@ import { classifyExports, compareWithBaseline, entriesFor, exportedNames, identi
 const file = (text, exports = null, path = 'x.ts') => ({ identifiers: identifierCounts(path, text), exports, renames: renamedSpecifiers(path, text) });
 
 describe('check-dead-exports (#2111)', () => {
-  it('lists exported values, leaving out types, default exports, enum order lists built by explicitOrder or alphabeticalOrder, and marked test hooks', () => {
+  it('lists exported values, leaving out types, default exports, enum order lists built by explicitOrder or alphabeticalOrder, and keeping a test hook, which no marker exempts', () => {
     const text = [
       'export const LIMIT = 3;',
       'export function used() {}',
@@ -21,7 +21,7 @@ describe('check-dead-exports (#2111)', () => {
       '// poolmaster-allow-test-export: module state the tests reset',
       'export function resetForTests() {}',
     ].join('\n');
-    assert.deepEqual(exportedNames('src/a.ts', text), ['LIMIT', 'used', 'sortOrder', 'local']);
+    assert.deepEqual(exportedNames('src/a.ts', text), ['LIMIT', 'used', 'sortOrder', 'local', 'resetForTests']);
   });
 
   it('classifies an export no file names as unused, one only tests name as tests-only, and one a production file names as alive', () => {

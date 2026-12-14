@@ -1,7 +1,8 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
+import { useSelectionStateQuery } from './use-selection-state';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { getSelectionState, selectContestPick, submitContestEntry, unselectContestPick, updateContestEntry, type SelectionStateResponse } from '@/lib/api';
+import { selectContestPick, submitContestEntry, unselectContestPick, updateContestEntry, type SelectionStateResponse } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { ContestEntryStatus, ContestType } from '@poolmaster/shared/domain';
 import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
@@ -28,12 +29,12 @@ import { entryTiebreakerUi } from './contest-tiebreaker';
 import { entryWriteKeys, useContestEntryQuery } from './use-contest-entries';
 import { contestSchedule } from './use-contest-schedule';
 import { ContestEventSwitcher } from './contest-event-switcher';
-import { entryEventStatus, entrySlotIdOfEvent, hasContestEventStarted } from './contest-events';
+import { entryEventStatus, entrySlotIdOfEvent } from './contest-events';
 import { RosterContestEntryLineupSection, type PickChange } from './roster-contest-entry-lineup-section';
 import { EntryFinishCard } from './entry-finish-card';
 import { entryFinishStatus, entryStatusLine } from './entry-status-line';
 import { useContestQuery } from './use-contest-query';
-import { ApiError, extractErrorMessage, throwApiError } from '@/lib/errors';
+import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { refreshAfterWrite, useInvalidatingMutation } from '@/lib/mutation-hooks';
 
@@ -64,21 +65,7 @@ export function RosterContestEntryPage() {
 
   const entryQuery = useContestEntryQuery(contestId, entryId);
 
-  const selectionStateQuery = useQuery({
-    queryKey: selectionStateQueryKey,
-    queryFn: async (): Promise<SelectionState> => {
-      const response = await getSelectionState({
-        path: { contestId },
-        query: requestedEventId ? { entryId, sportEventId: requestedEventId } : { entryId },
-      });
-      if (!response.data) {
-        throwApiError(response.error, 'Selection state response is missing data.');
-      }
-      return response.data;
-    },
-    enabled: Boolean(contestId && entryId),
-    retry: false,
-  });
+  const selectionStateQuery = useSelectionStateQuery(contestId, entryId, requestedEventId ?? undefined);
 
   // The league is the URL's: every contest page lives under its league (#1393).
   const leagueCode = useContestLeagueCode();
@@ -211,10 +198,6 @@ export function RosterContestEntryPage() {
         body,
       });
 
-      if (!response.data?.entry) {
-        throwApiError(response.error, 'Contest entry update response is missing data.');
-      }
-
       return response.data.entry;
     },
     onMutate: () => {
@@ -272,10 +255,6 @@ export function RosterContestEntryPage() {
       const response = isSelected
         ? await unselectContestPick({ path })
         : await selectContestPick({ path });
-
-      if (!response.data) {
-        throwApiError(response.error, 'Contest pick response is missing data.');
-      }
 
       return response.data;
     },
@@ -360,9 +339,6 @@ export function RosterContestEntryPage() {
       // Submitted on the event's entry slot (#2016).
       const contestSeasonSlotId = entrySlotIdOfEvent(contest, sportEventId) ?? '';
       const response = await submitContestEntry({ path: { contestId, entryId, contestSeasonSlotId } });
-      if (!response.data) {
-        throwApiError(response.error, 'Contest entry submit response is missing data.');
-      }
       return response.data;
     },
     onSuccess: (selectionState) => {
@@ -423,19 +399,17 @@ export function RosterContestEntryPage() {
   const isMyEntry = myEntryIds.includes(entryId);
   const isRandomDraw = contest.contestType === ContestType.RANDOM_DRAW;
   const shownEventId = selectionState.sportEventId;
-  const shownEvent = contest.sportEvents.find((sportEvent) => sportEvent.sportEventId === shownEventId) ?? null;
   // The entry's name and tiebreaker are the contest's: they lock when its first event starts. A
   // random draw closes entries when it deals, even though the contest stays open until tee-off.
   // Whether the entry's name and tiebreaker can still change is the API's answer (#2881).
   const detailsEditable = contest.entriesOpen === true;
   // The shown event's picks are its own (#713): open while the API's selection state says they
-  // are (#2633: `acceptsPicks`, the rule the pick writes check, which a dealt draw closes), and
-  // closed here too once the start passes with the page still open.
-  const isEditable = selectionState.acceptsPicks
-    && !(shownEvent && hasContestEventStarted(shownEvent));
-  // Before the contest locks, the server answers the viewer's own entry when another team's is
-  // asked for, so a different selected entry means this one's picks are not ours to see yet.
-  const picksHidden = selectionState.selectedEntryId !== entryId;
+  // are (#2633: `acceptsPicks`, the rule the pick writes check, which a dealt draw closes). The API
+  // locks at the contest's covered slot, not the event's first (#3129), so the room trusts it alone.
+  const isEditable = selectionState.acceptsPicks;
+  // Whether this entry's picks are another team's, hidden until the event's picks are revealed,
+  // is the API's answer (#3133); the room then holds the viewer's own entry instead.
+  const picksHidden = selectionState.askedEntryHidden;
   const selectedEntry = selectionState.entries.find((entry) => entry.id === entryId) ?? null;
   // The room's copy is the fresher one: a pick change answers with it, and a change that leaves
   // a submitted lineup short sends the entry back to DRAFT there.

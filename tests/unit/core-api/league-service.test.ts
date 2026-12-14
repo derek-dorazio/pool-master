@@ -1,13 +1,13 @@
-import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
-import type { PrismaClient } from '@prisma/client';
+import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
 import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
 import type {
+  ContestRepository,
   LeagueMembershipRepository,
   LeagueRepository,
   SquadMembershipRepository,
   SquadRepository,
 } from '@poolmaster/shared/db';
-import { EventEmailDelivery, LeagueFeatureSwitch, LeagueIconKey, LeaguePlan, LeagueRole } from '@poolmaster/shared/domain';
+import { EventEmailDelivery, LeagueFeatureSwitch, LeagueIconKey, LeagueMembershipStatus, LeaguePlan, LeagueRole, SquadMembershipStatus } from '@poolmaster/shared/domain';
 import { buildLeague, buildMembership, buildUser } from '../../factories';
 import {
   fakeLeagueMembershipRepo,
@@ -19,10 +19,12 @@ import {
   withPassThroughJoins as passThroughJoins,
 } from '../../support/repo-fakes';
 import { ALL_CONTESTS_PROFILE, InMemoryChampionshipProfiles, InMemoryPointsProfiles, passThroughCupSettings, STANDARD_PROFILE } from '../../support/points-profiles';
-import { asPrismaClient } from '../../support/prisma-double';
 import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { takenKeyError } from '../../support/unique-key-taken';
 import { mockFn } from '../../support/mock-fn';
+
+/** A membership cache of the test's own, as the app's composition root builds one (#3004). */
+const leagueMembershipCache = new LeagueMembershipCache(30_000, () => new Date());
 
 /** The league service's deps with pass-through joins and the platform profiles. */
 function withPassThroughJoins<D extends Parameters<typeof passThroughJoins>[0]>(deps: D) {
@@ -56,6 +58,7 @@ function createMockMembershipRepo(
   return fakeLeagueMembershipRepo({
     create: mockFn<LeagueMembershipRepository['create']>(async (input) => ({
       ...input,
+      status: LeagueMembershipStatus.ACTIVE,
       id: 'new-membership-id',
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -82,6 +85,7 @@ function createMockSquadMembershipRepo(
   return fakeSquadMembershipRepo({
     create: mockFn<SquadMembershipRepository['create']>(async (input) => ({
       ...input,
+      status: SquadMembershipStatus.ACTIVE,
       id: 'new-squad-membership-id',
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -97,12 +101,14 @@ function createProvisioningUsers() {
 }
 
 
-/** No contests to count: the league list's open-or-live counts come back empty. */
-const NO_CONTEST_COUNTS = asPrismaClient({ contest: { groupBy: async () => [] } });
+/** The active contests of each league, by league id: none unless the test gives some. */
+function countingContests(counts: ReadonlyMap<string, number> = new Map()): Pick<ContestRepository, 'countActiveByLeagues'> {
+  return { countActiveByLeagues: jest.fn().mockResolvedValue(new Map(counts)) };
+}
 
-/** The service's deps with pass-through joins and, unless the test gives one, a database with no contests (#2637: it always has one). */
-function leagueDeps<D extends Parameters<typeof withPassThroughJoins>[0] & { prisma?: PrismaClient }>(deps: D) {
-  return { ...withPassThroughJoins(deps), prisma: deps.prisma ?? NO_CONTEST_COUNTS, now: () => new Date(), membershipCache: leagueMembershipCache };
+/** The service's deps with pass-through joins and, unless the test gives them, no active contests to count. */
+function leagueDeps<D extends Parameters<typeof withPassThroughJoins>[0] & { contests?: Pick<ContestRepository, 'countActiveByLeagues'> }>(deps: D) {
+  return { ...withPassThroughJoins(deps), contests: deps.contests ?? countingContests(), now: () => new Date(), membershipCache: leagueMembershipCache };
 }
 
 describe('LeagueService', () => {
@@ -224,25 +230,17 @@ describe('LeagueService', () => {
    * only its home did.
    */
   describe('listLeagues', () => {
-    function createCountingPrisma(
-      contestRows: Array<{ leagueId: string; _count: { _all: number } }> = [],
-    ) {
-      return {
-        contest: { groupBy: jest.fn().mockResolvedValue(contestRows) },
-      };
-    }
-
     function createService(options: {
       leagueRepo?: LeagueRepository;
       membershipRepo?: LeagueMembershipRepository;
-      prisma?: object;
+      contests?: Pick<ContestRepository, 'countActiveByLeagues'>;
     } = {}) {
       return new LeagueService(leagueDeps({
         leagues: options.leagueRepo ?? createMockLeagueRepo(),
         memberships: options.membershipRepo ?? createMockMembershipRepo(),
         squads: createMockSquadRepo(),
         squadMemberships: createMockSquadMembershipRepo(),
-        prisma: asPrismaClient(options.prisma ?? createCountingPrisma()),
+        contests: options.contests ?? countingContests(),
         users: fakeUserRepo(),
       }));
     }
@@ -262,7 +260,7 @@ describe('LeagueService', () => {
       const rows = await createService({
         leagueRepo,
         membershipRepo,
-        prisma: createCountingPrisma([{ leagueId: 'league-2', _count: { _all: 7 } }]),
+        contests: countingContests(new Map([['league-2', 7]])),
       }).listLeagues({ userId: 'user-1' });
 
       expect(membershipRepo.countActiveByLeagues).toHaveBeenCalledWith(['league-1', 'league-2']);
@@ -286,7 +284,7 @@ describe('LeagueService', () => {
       const [row] = await createService({
         leagueRepo,
         membershipRepo,
-        prisma: createCountingPrisma([{ leagueId: 'league-1', _count: { _all: 2 } }]),
+        contests: countingContests(new Map([['league-1', 2]])),
       }).listLeagues({ userId: 'user-1' });
 
       // The defect the collapse fixed: the member list called the mapper with no counts, so
@@ -332,14 +330,15 @@ describe('LeagueService', () => {
       const membershipRepo = createMockMembershipRepo({
         findByUser: jest.fn().mockResolvedValue([]),
       });
-      const prisma = createCountingPrisma();
+      const contests = countingContests();
 
       await expect(
-        createService({ membershipRepo, prisma }).listLeagues({ userId: 'user-1' }),
+        createService({ membershipRepo, contests }).listLeagues({ userId: 'user-1' }),
       ).resolves.toEqual([]);
 
-      // An empty `in` list would scan, so the member count is skipped entirely.
+      // An empty `in` list would scan, so both counts are skipped entirely.
       expect(membershipRepo.countActiveByLeagues).not.toHaveBeenCalled();
+      expect(contests.countActiveByLeagues).not.toHaveBeenCalled();
     });
 
     it('attaches the viewer\'s own membership to each league, and null where none was read beside it', async () => {
@@ -540,28 +539,19 @@ describe('LeagueService', () => {
       findById: jest.fn().mockResolvedValue(buildLeague({ id: 'league-1', leagueCode: 'GONE123', isActive: false })),
     });
 
-    it('locks the league\'s contests, then deletes everything the league owns and the league last, in one transaction', async () => {
-      const deleted: string[] = [];
-      const locked: unknown[] = [];
-      const tx = new Proxy({}, {
-        get: (_target, model: string) => (model === '$queryRaw'
-          ? (_strings: TemplateStringsArray, ...values: unknown[]) => { locked.push(values[0]); return Promise.resolve([]); }
-          : {
-              findMany: () => Promise.resolve([{ id: 'contest-b' }, { id: 'contest-a' }]),
-              deleteMany: () => { deleted.push(model); return Promise.resolve({ count: 1 }); },
-              delete: () => { deleted.push(`${model}!`); return Promise.resolve({}); },
-            }),
-      });
-      const prisma = asPrismaClient({ $transaction: jest.fn((work: (client: typeof tx) => Promise<unknown>) => work(tx)) });
-      const service = new LeagueService(leagueDeps({ leagues: inactive(), memberships: createMockMembershipRepo(), users: fakeUserRepo(), prisma }));
+    it('deletes a confirmed inactive league through its one cascade write, inside the membership cache\'s write, and forgets the league\'s members', async () => {
+      const leagues = inactive();
+      const writing = jest.spyOn(leagueMembershipCache, 'writing');
+      const forgetLeague = jest.spyOn(leagueMembershipCache, 'forgetLeague');
+      const service = new LeagueService(leagueDeps({ leagues, memberships: createMockMembershipRepo(), users: fakeUserRepo() }));
 
       await service.deleteInactiveLeague('league-1', 'GONE123');
 
-      expect(locked).toEqual(['contest-a', 'contest-b']);
-      expect(deleted).toEqual([
-        'contestEntryPick', 'contestEntry', 'contestConfiguration', 'contestScoringConfiguration', 'contestRulesConfiguration',
-        'contest', 'leagueInvitation', 'squadOwnerInvitation', 'squadMembership', 'leagueMembership', 'squad', 'league!',
-      ]);
+      expect(leagues.deleteLeagueCascade).toHaveBeenCalledWith('league-1');
+      expect(writing).toHaveBeenCalledTimes(1);
+      expect(forgetLeague).toHaveBeenCalledWith('league-1');
+      writing.mockRestore();
+      forgetLeague.mockRestore();
     });
   });
 
