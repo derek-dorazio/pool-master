@@ -3,11 +3,11 @@ import {
   filterFns,
   getSortedRowModel,
   type Column,
-  type ColumnDef,
   type Row,
   type RowModel,
   type SortingFn,
   type Table,
+  type TableOptions,
 } from "@tanstack/react-table";
 import { compareByEnumOrder, explicitOrderValues, type EnumOrder } from "@poolmaster/shared/domain";
 import {
@@ -285,16 +285,19 @@ const BUILT_IN_SORT: Partial<Record<DataGridColumnKind, "text" | "basic" | "date
 };
 
 /**
+ * A grid's columns, as TanStack's own table takes them: each column holds a value of its own
+ * type, so the list names none.
+ */
+export type DataGridColumns<TData> = TableOptions<TData>["columns"];
+
+/**
  * The grid's columns, each typed one sorting and filtering as its type says, and each untyped
  * one doing neither. A column naming its own filter or sort keeps it.
  */
-// `any` as in DataGrid's own `columns`: TanStack's ColumnDef is invariant in its value type.
 export function withGridFilters<TData>(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  columns: ColumnDef<TData, any>[],
+  columns: DataGridColumns<TData>,
   preferences: DisplayPreferences,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-): ColumnDef<TData, any>[] {
+): DataGridColumns<TData> {
   return columns.map((column) => {
     const type = column.meta?.type;
     if (type === undefined) {

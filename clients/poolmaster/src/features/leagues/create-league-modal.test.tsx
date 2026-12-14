@@ -162,9 +162,8 @@ describe('pool-master-rop.23: CreateLeagueModal generated DTO fixtures', () => {
       expectedContext,
     );
     expect(mockLogger.info).toHaveBeenCalledWith(
-      expect.objectContaining({
+      expect.objectContaining<Record<string, unknown>>({
         action: 'league.create.succeeded',
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- Vitest asymmetric-matcher sentinel, typed any by design.
         data: expect.objectContaining({
           leagueCode: 'BIGDAWGS',
         }),

@@ -5,9 +5,7 @@ import {
   getCoreRowModel,
   getFilteredRowModel,
   type Column,
-  type ColumnDef,
   type ColumnFiltersState,
-  type RowData,
   type SortingState,
   useReactTable,
 } from "@tanstack/react-table";
@@ -31,7 +29,7 @@ import {
   hasClockSpan,
   initialFilters,
   withGridFilters,
-  type DataGridColumnType,
+  type DataGridColumns,
 } from "./data-grid-filters";
 import { useDisplayPreferences } from "./display-preferences";
 import { decodeGridState, encodeGridState, gridUrlColumns, type GridUrlState } from "./data-grid-url-state";
@@ -117,15 +115,11 @@ const ROW_TONE_CLASS: Record<DataGridRowTone, string> = {
 };
 
 export type DataGridProps<TData> = {
-  // TanStack's ColumnDef<TData, TValue> is invariant in TValue, so a heterogeneous column
-  // array cannot name a single TValue -- `unknown` rejects ColumnDef<Row, string>. `any` is
-  // TanStack's own documented shape for this position.
   /**
    * A filterable column needs a text header: its filter is named by it, else by the raw column id.
    * A column whose `meta.options` names its fixed set of values filters by ticking them.
    */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  columns: ColumnDef<TData, any>[];
+  columns: DataGridColumns<TData>;
   data: TData[];
   emptyMessage: string;
   filterTestIdPrefix?: string;
@@ -221,35 +215,6 @@ export type DataGridProps<TData> = {
       getRowLinkProps?: never;
     }
 );
-
-declare module "@tanstack/react-table" {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the generics must match TanStack's own declaration to merge with it.
-  interface ColumnMeta<TData extends RowData, TValue> {
-    /**
-     * `start`: the column stays pinned to the grid's left edge while the rest scroll sideways
-     * under it, such as a leaderboard's Entry column on a phone.
-     */
-    pinned?: "start";
-    /**
-     * Which screens show the column, header and cells (#2699): `wide` leaves it out on a phone,
-     * where its facts are shown another way (under the first column's name); `phone` shows it
-     * only on a phone, such as a total moved up beside the name so it never scrolls away.
-     * Every screen when absent.
-     */
-    screen?: "wide" | "phone";
-    /**
-     * What the column holds and why, in one or two plain sentences of product copy: a small (i)
-     * after the column's name shows it. Explanations live only here, never as text on the page.
-     */
-    info?: string;
-    /**
-     * What the column holds (`DataGridColumnType`): text, a value from a fixed set, yes/no, a
-     * number, a date or a date range. The grid supplies its filter, its sort and, for numbers
-     * and dates, the cell's look. A column with no type neither sorts nor filters.
-     */
-    type?: DataGridColumnType;
-  }
-}
 
 /**
  * The words a column's filter box names it by: its header when that is text, else its id. A header

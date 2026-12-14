@@ -18,9 +18,11 @@ function runFirstPaintScript() {
   const open = '<script>';
   const start = indexHtml.indexOf(open) + open.length;
   const script = indexHtml.slice(start, indexHtml.indexOf('</script>', start));
-  // eslint-disable-next-line @typescript-eslint/no-implied-eval -- runs index.html's own first-paint script, read from the file
-  const firstPaint = new Function(script) as () => void;
-  firstPaint();
+  // A script element runs as the page's own does: jsdom runs it once it is in the document.
+  const element = document.createElement('script');
+  element.textContent = script;
+  document.head.append(element);
+  element.remove();
 }
 
 describe('resolveColorScheme', () => {
