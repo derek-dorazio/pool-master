@@ -18,6 +18,9 @@
  * through a typed double or builder, or narrow it with a check. `as const` and a cast to `unknown`
  * or `any` claim nothing and pass. An array or tuple with an element typed `unknown` or `any` is
  * reported too (#2952): `JSON.parse(text).rows as Contest[]` is the same claim, element by element.
+ *
+ * Rule: rules/testing-rules.md §1B *Test doubles are typed by the contract they stand in for*
+ * Why lint: `as unknown as` is the language's own escape hatch; no type can forbid a cast.
  */
 
 // TypeScript's TypeFlags.Any and TypeFlags.Unknown.

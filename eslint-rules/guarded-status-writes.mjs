@@ -15,6 +15,12 @@
  * Syntactic: it reads the `data` written inline at the call, including keys spread in from an
  * object literal (`...(c && { status })`). A `data` built elsewhere or passed into a helper is not
  * seen, so review holds that shape (rules/review-triggers.md).
+ *
+ * Rule: rules/architecture-rules.md §5 *One function per question*
+ * Why lint: Prisma's update type accepts a status column, and no generated type can leave it
+ * out (the narrowed-client spike failed). Move E narrows this rule to its lasting form, a status
+ * column with a transition table written only in its owner's adapter file, and that form stays
+ * lint: which file may write a column is not a type.
  */
 const WRITES = new Set(['update', 'updateMany', 'updateManyAndReturn', 'upsert']);
 const STATUS_KEY = /^(status|[a-z]\w*Status)$/;

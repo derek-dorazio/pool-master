@@ -720,6 +720,10 @@ how auth, transactions, jobs, events, caching, the clock, errors or logging work
   the proposal is narrowed (principle 8, *No grandfathering*).
 - **Prefer the standard tool.** If the framework, the compiler or a well-known library already
   does it, the proposal says why that is not used.
+- **Every custom lint rule keeps its reason.** The header of each rule in `eslint-rules/` names
+  the rule it enforces, `Rule: rules/<file>.md §<n> *<heading>*`, and why no earlier step of
+  `architecture-principles.md` §3 can hold it, `Why lint: <what the compiler cannot see>`; a rule
+  a planned change will replace says `Why lint until #<ticket>:` instead.
 
 ### Know The CI Baseline Before You Start
 
