@@ -19,7 +19,7 @@ import {
 import { fixtureSeasonId, freshEventEdition } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
-import { contestOnEvents, writeFixtureConfiguration } from '../../support/contest-rows';
+import { contestOnEvents, firstCoveredSeasonSlotIdRow, writeFixtureConfiguration } from '../../support/contest-rows';
 import { PrismaChampionshipRepository } from '../../../packages/core-api/src/adapters/prisma-championship-repository';
 import { createSlottedEvent } from '../../support/slotted-events';
 
@@ -68,8 +68,7 @@ async function seedLeague() {
     for (const year of [2024, 2025, 2026, 2027]) {
       await fixtureSeasonId(prisma, edition.sportLeagueId, year);
     }
-    const covered = await prisma.contestSeasonSlot.findFirstOrThrow({ where: { contestId: row.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
-    return { contest: row, event, seasonSlotId: covered.sportLeagueSeasonCompetitionSlotId, sportLeagueId: options.sportLeagueId ?? edition.sportLeagueId };
+    return { contest: row, event, seasonSlotId: await firstCoveredSeasonSlotIdRow(prisma, row.id), sportLeagueId: options.sportLeagueId ?? edition.sportLeagueId };
   };
   /** The league's Season Cup key of the sports league's `championshipYear`. */
   const cupKey = async (sportLeagueId: string, championshipYear = 2026, leagueId = league.id) => ({
