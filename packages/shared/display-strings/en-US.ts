@@ -3824,6 +3824,7 @@ export const enUS = {
       createEvents: 'events',
       createSportEvents: '{{sport}} events',
       createLoadingEvents: 'Loading events...',
+      createLoadingRules: 'Loading the rules for this event...',
       createLoadEventsFailed: "We couldn't load {{events}}.",
       createNoEvents: 'No {{events}} are currently available for contest setup.',
       createNoEventsHelp: 'An event appears here once an admin releases it for contests, until it starts. Check back when the next {{event}} is released.',

@@ -133,12 +133,28 @@ export async function buildGameEvent(
     matches: [bracketLoadMatch({ ...GAME, home: rowIds[0], away: rowIds[1], isNeutralSite: true, scheduledDate: input.startsAt, advancesTo: null })],
   });
   await admin('post', `/api/v1/events/${event.id}/release`);
-  const { games } = await admin<{ games: unknown[] }>('get', `/api/v1/events/${event.id}/squares-games`);
+  const games = await releasedGames(admin, event.id);
   if (games.length !== 1) {
     throw new NotOneGameError(slot.id, `slot definition ${input.slotDefinitionId} released with ${games.length} games, not one: pick a single-game definition for its row`);
   }
   return { eventId: event.id, seasonSlotId: slot.id };
 }
+
+/**
+ * The event's squares Game choices once they are offered. A Game is offered only once a background
+ * job has written its lock (#3078), so an empty answer is read again until one shows or
+ * `GAMES_OFFERED_WITHIN_MS` passes; a slot that offers none by then answers none.
+ */
+async function releasedGames(admin: Call, eventId: string): Promise<unknown[]> {
+  const givesUpAt = Date.now() + GAMES_OFFERED_WITHIN_MS;
+  for (;;) {
+    const { games } = await admin<{ games: unknown[] }>('get', `/api/v1/events/${eventId}/squares-games`);
+    if (games.length > 0 || Date.now() >= givesUpAt) return games;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+
+const GAMES_OFFERED_WITHIN_MS = 30_000;
 
 /**
  * Creates a contest of the template's type on the event, as Create contest does: from the offering
