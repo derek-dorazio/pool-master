@@ -263,8 +263,6 @@ export const LeagueInvitationDtoSchema = z.object({
   currentUses: z.number().int().describe('How many times the invitation has already been accepted.'),
   invitedBy: z.string().nullable().describe('User ID of the commissioner or actor that issued the invite; null once that account is deleted.'),
   expiresAt: DateTimeSchema.nullable().optional().describe('When the invite stops being valid, if it expires.'),
-  acceptedAt: DateTimeSchema.nullable().optional().describe('When the invitation was accepted, if applicable.'),
-  acceptedBy: z.string().nullable().optional().describe('User ID that accepted the invite, when known.'),
   emailStatus: EmailMessageStatusSchema.nullable().describe(
     'Where the latest email of an email invite stands; null for a join link, which has no email, and for an email invite whose email is over 30 days old, once the outbox has deleted it.',
   ),

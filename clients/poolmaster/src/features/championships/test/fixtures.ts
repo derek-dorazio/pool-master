@@ -42,7 +42,6 @@ export function buildCup(overrides: Partial<CupDto> = {}): CupDto {
     championshipYear: 2026,
     sportLeagueId: 'sport-league-pga',
     sportLeagueName: 'PGA Tour',
-    cupDefinitionId: 'cup-definition-pga-season',
     nameKind: 'SEASON',
     properName: null,
     name: '2026 PGA Tour Season Cup',

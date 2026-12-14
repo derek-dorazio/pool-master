@@ -4808,8 +4808,6 @@ export interface components {
             refreshToken: string;
             /** @description Anti-CSRF token that must be echoed on state-changing browser requests. */
             csrfToken: string;
-            /** @description Access-token lifetime in seconds from the time it was issued. */
-            expiresIn: number;
         };
         /** @description Create-account payload for a new username/email/password user. */
         RegisterRequest: {
@@ -4923,8 +4921,6 @@ export interface components {
                 refreshToken: string;
                 /** @description Anti-CSRF token that must be echoed on state-changing browser requests. */
                 csrfToken: string;
-                /** @description Access-token lifetime in seconds from the time it was issued. */
-                expiresIn: number;
             };
         };
         /** @description Token refresh response carrying the rotated access, refresh and CSRF tokens. */
@@ -4935,8 +4931,6 @@ export interface components {
             refreshToken: string;
             /** @description Anti-CSRF token that must be echoed on state-changing browser requests. */
             csrfToken: string;
-            /** @description Access-token lifetime in seconds from the time it was issued. */
-            expiresIn: number;
         };
         /**
          * @description A system email template.
@@ -6141,8 +6135,6 @@ export interface components {
             id: string;
             /** Format: uuid */
             leagueId: string;
-            /** Format: uuid */
-            createdBy: string;
             /** @description Squad display name. */
             name: string;
             /**
@@ -6220,8 +6212,6 @@ export interface components {
                 id: string;
                 /** Format: uuid */
                 leagueId: string;
-                /** Format: uuid */
-                createdBy: string;
                 /** @description Squad display name. */
                 name: string;
                 /**
@@ -6299,8 +6289,6 @@ export interface components {
                 id: string;
                 /** Format: uuid */
                 leagueId: string;
-                /** Format: uuid */
-                createdBy: string;
                 /** @description Squad display name. */
                 name: string;
                 /**
@@ -7315,13 +7303,6 @@ export interface components {
              */
             expiresAt?: string | null;
             /**
-             * Format: date-time
-             * @description When the invitation was accepted, if applicable.
-             */
-            acceptedAt?: string | null;
-            /** @description User ID that accepted the invite, when known. */
-            acceptedBy?: string | null;
-            /**
              * @description Where the latest email of an email invite stands; null for a join link, which has no email, and for an email invite whose email is over 30 days old, once the outbox has deleted it.
              * @enum {string|null}
              */
@@ -7885,13 +7866,6 @@ export interface components {
                  */
                 expiresAt?: string | null;
                 /**
-                 * Format: date-time
-                 * @description When the invitation was accepted, if applicable.
-                 */
-                acceptedAt?: string | null;
-                /** @description User ID that accepted the invite, when known. */
-                acceptedBy?: string | null;
-                /**
                  * @description Where the latest email of an email invite stands; null for a join link, which has no email, and for an email invite whose email is over 30 days old, once the outbox has deleted it.
                  * @enum {string|null}
                  */
@@ -8015,13 +7989,6 @@ export interface components {
                  */
                 expiresAt?: string | null;
                 /**
-                 * Format: date-time
-                 * @description When the invitation was accepted, if applicable.
-                 */
-                acceptedAt?: string | null;
-                /** @description User ID that accepted the invite, when known. */
-                acceptedBy?: string | null;
-                /**
                  * @description Where the latest email of an email invite stands; null for a join link, which has no email, and for an email invite whose email is over 30 days old, once the outbox has deleted it.
                  * @enum {string|null}
                  */
@@ -8076,13 +8043,6 @@ export interface components {
                  * @description When the invite stops being valid, if it expires.
                  */
                 expiresAt?: string | null;
-                /**
-                 * Format: date-time
-                 * @description When the invitation was accepted, if applicable.
-                 */
-                acceptedAt?: string | null;
-                /** @description User ID that accepted the invite, when known. */
-                acceptedBy?: string | null;
                 /**
                  * @description Where the latest email of an email invite stands; null for a join link, which has no email, and for an email invite whose email is over 30 days old, once the outbox has deleted it.
                  * @enum {string|null}
@@ -8140,13 +8100,6 @@ export interface components {
                  * @description When the invite stops being valid, if it expires.
                  */
                 expiresAt?: string | null;
-                /**
-                 * Format: date-time
-                 * @description When the invitation was accepted, if applicable.
-                 */
-                acceptedAt?: string | null;
-                /** @description User ID that accepted the invite, when known. */
-                acceptedBy?: string | null;
                 /**
                  * @description Where the latest email of an email invite stands; null for a join link, which has no email, and for an email invite whose email is over 30 days old, once the outbox has deleted it.
                  * @enum {string|null}
@@ -8228,13 +8181,6 @@ export interface components {
              * @description Who sent it; null once that account is deleted.
              */
             invitedBy: string | null;
-            /** Format: uuid */
-            acceptedBy?: string | null;
-            /**
-             * Format: date-time
-             * @description ISO 8601 datetime string.
-             */
-            acceptedAt?: string | null;
             /**
              * Format: date-time
              * @description ISO 8601 datetime string.
@@ -8283,13 +8229,6 @@ export interface components {
                  * @description Who sent it; null once that account is deleted.
                  */
                 invitedBy: string | null;
-                /** Format: uuid */
-                acceptedBy?: string | null;
-                /**
-                 * Format: date-time
-                 * @description ISO 8601 datetime string.
-                 */
-                acceptedAt?: string | null;
                 /**
                  * Format: date-time
                  * @description ISO 8601 datetime string.
@@ -8338,13 +8277,6 @@ export interface components {
                  * @description Who sent it; null once that account is deleted.
                  */
                 invitedBy: string | null;
-                /** Format: uuid */
-                acceptedBy?: string | null;
-                /**
-                 * Format: date-time
-                 * @description ISO 8601 datetime string.
-                 */
-                acceptedAt?: string | null;
                 /**
                  * Format: date-time
                  * @description ISO 8601 datetime string.
@@ -8472,20 +8404,6 @@ export interface components {
         };
         /** @description The bounds of each scoring setting a commissioner may change (#2018), the same ones the API checks. */
         ContestScoringBoundsDto: {
-            /** @description The range of what an unplayed golf round scores against par. */
-            unplayedRoundToPar: {
-                /** @description The lowest value taken. */
-                min: number;
-                /** @description The highest value taken. */
-                max: number;
-            };
-            /** @description The range of how many finishing places score. */
-            finishPlaces: {
-                /** @description The lowest value taken. */
-                min: number;
-                /** @description The highest value taken. */
-                max: number;
-            };
             /** @description The range of what one finishing place scores. */
             placePoints: {
                 /** @description The lowest value taken. */
@@ -9810,8 +9728,8 @@ export interface components {
              * @enum {string}
              */
             status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-            /** @description Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings. */
-            externalIds: {
+            /** @description Deprecated (#2040): always empty. Optional since #3137 and removed by #3212 once #3137 has deployed (a stored leaderboard carries it). A participant's feed ids are its provider mappings. */
+            externalIds?: {
                 [key: string]: string;
             };
             /**
@@ -9872,8 +9790,8 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-                /** @description Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings. */
-                externalIds: {
+                /** @description Deprecated (#2040): always empty. Optional since #3137 and removed by #3212 once #3137 has deployed (a stored leaderboard carries it). A participant's feed ids are its provider mappings. */
+                externalIds?: {
                     [key: string]: string;
                 };
                 /**
@@ -9925,8 +9843,8 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-                /** @description Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings. */
-                externalIds: {
+                /** @description Deprecated (#2040): always empty. Optional since #3137 and removed by #3212 once #3137 has deployed (a stored leaderboard carries it). A participant's feed ids are its provider mappings. */
+                externalIds?: {
                     [key: string]: string;
                 };
                 /**
@@ -13775,8 +13693,6 @@ export interface components {
              * @enum {string}
              */
             readinessStatus: "NOT_RELEASED" | "PENDING_FIELD" | "CONTEST_ELIGIBLE" | "EVENT_STARTED";
-            /** @description Why the event is or is not contest-eligible right now: not released yet (DRAFT), no field loaded, or already started. */
-            readinessReasons: ("EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "EVENT_STARTED")[];
             /** @description Whether a contest can be created on the event right now: it is released, its field is loaded, and it has not started. */
             contestEligible: boolean;
             /** @description One row per contest type the event's sport league offers, in the order it offers them: whether that contest type can start a contest on the event now. Contest setup lists an event under a contest type only when its row is OPEN. */
@@ -14315,8 +14231,6 @@ export interface components {
                  * @enum {string}
                  */
                 readinessStatus: "NOT_RELEASED" | "PENDING_FIELD" | "CONTEST_ELIGIBLE" | "EVENT_STARTED";
-                /** @description Why the event is or is not contest-eligible right now: not released yet (DRAFT), no field loaded, or already started. */
-                readinessReasons: ("EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "EVENT_STARTED")[];
                 /** @description Whether a contest can be created on the event right now: it is released, its field is loaded, and it has not started. */
                 contestEligible: boolean;
                 /** @description One row per contest type the event's sport league offers, in the order it offers them: whether that contest type can start a contest on the event now. Contest setup lists an event under a contest type only when its row is OPEN. */
@@ -14838,8 +14752,6 @@ export interface components {
                  * @enum {string}
                  */
                 readinessStatus: "NOT_RELEASED" | "PENDING_FIELD" | "CONTEST_ELIGIBLE" | "EVENT_STARTED";
-                /** @description Why the event is or is not contest-eligible right now: not released yet (DRAFT), no field loaded, or already started. */
-                readinessReasons: ("EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "EVENT_STARTED")[];
                 /** @description Whether a contest can be created on the event right now: it is released, its field is loaded, and it has not started. */
                 contestEligible: boolean;
                 /** @description One row per contest type the event's sport league offers, in the order it offers them: whether that contest type can start a contest on the event now. Contest setup lists an event under a contest type only when its row is OPEN. */
@@ -15744,8 +15656,8 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-                /** @description Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings. */
-                externalIds: {
+                /** @description Deprecated (#2040): always empty. Optional since #3137 and removed by #3212 once #3137 has deployed (a stored leaderboard carries it). A participant's feed ids are its provider mappings. */
+                externalIds?: {
                     [key: string]: string;
                 };
                 /**
@@ -15914,8 +15826,8 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-                    /** @description Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings. */
-                    externalIds: {
+                    /** @description Deprecated (#2040): always empty. Optional since #3137 and removed by #3212 once #3137 has deployed (a stored leaderboard carries it). A participant's feed ids are its provider mappings. */
+                    externalIds?: {
                         [key: string]: string;
                     };
                     /**
@@ -16118,8 +16030,8 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-                    /** @description Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings. */
-                    externalIds: {
+                    /** @description Deprecated (#2040): always empty. Optional since #3137 and removed by #3212 once #3137 has deployed (a stored leaderboard carries it). A participant's feed ids are its provider mappings. */
+                    externalIds?: {
                         [key: string]: string;
                     };
                     /**
@@ -17358,69 +17270,6 @@ export interface components {
              * @enum {string}
              */
             opening: "OPEN" | "NOT_YET";
-            /**
-             * @description Why it is NOT_YET (EVENT_NOT_RELEASED or FIELD_NOT_LOADED); null when OPEN.
-             * @enum {string|null}
-             */
-            openingReason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "PICKS_NOT_TIERED" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
-            /** @description The template's scoring, which a contest made from the offering starts with (#2018). */
-            defaultScoring: ({
-                /** @enum {string} */
-                scoringDefinition: "STROKES_TO_PAR_TOTAL";
-                /** @description To-par total settings: what an unplayed round scores against par. */
-                settings: {
-                    /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
-                    unplayedRoundToPar: number;
-                };
-            } | {
-                /** @enum {string} */
-                scoringDefinition: "FINISH_POSITION_POINTS";
-                /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
-                settings: {
-                    /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
-                    places: {
-                        /** @description The finishing place, 1 the winner. */
-                        place: number;
-                        /** @description What that place scores. */
-                        points: number;
-                    }[];
-                    /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
-                    didNotFinishPoints: number;
-                };
-            } | {
-                /** @enum {string} */
-                scoringDefinition: "KNOCKOUT_ROUND_POINTS";
-                /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
-                settings: {
-                    /** @description What a win in the contest's first covered round scores. */
-                    pointsPerWin: number;
-                    /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
-                    roundMultiplier: number;
-                    /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
-                    upsetBonusPerSeed: number;
-                };
-            } | {
-                /** @enum {string} */
-                scoringDefinition: "COMPOSITE_TOTAL";
-                /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
-                settings: Record<string, never>;
-            }) | {
-                /** @enum {string} */
-                scoringDefinition: "CORRECT_PICK";
-                /** @description A pick'em's settings; null for a survivor, which scores survival, not points. */
-                settings: {
-                    /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
-                    pointsPerWin: number;
-                    /**
-                     * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
-                     * @enum {string}
-                     */
-                    pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
-                } | null;
-            } | {
-                /** @enum {string} */
-                scoringDefinition: "SQUARES_PERIOD_WIN";
-            };
             /** @description The teams seated in its covered slots' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round. */
             teams: {
                 /**
@@ -17487,69 +17336,6 @@ export interface components {
                  * @enum {string}
                  */
                 opening: "OPEN" | "NOT_YET";
-                /**
-                 * @description Why it is NOT_YET (EVENT_NOT_RELEASED or FIELD_NOT_LOADED); null when OPEN.
-                 * @enum {string|null}
-                 */
-                openingReason: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "PICKS_NOT_TIERED" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
-                /** @description The template's scoring, which a contest made from the offering starts with (#2018). */
-                defaultScoring: ({
-                    /** @enum {string} */
-                    scoringDefinition: "STROKES_TO_PAR_TOTAL";
-                    /** @description To-par total settings: what an unplayed round scores against par. */
-                    settings: {
-                        /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
-                        unplayedRoundToPar: number;
-                    };
-                } | {
-                    /** @enum {string} */
-                    scoringDefinition: "FINISH_POSITION_POINTS";
-                    /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
-                    settings: {
-                        /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
-                        places: {
-                            /** @description The finishing place, 1 the winner. */
-                            place: number;
-                            /** @description What that place scores. */
-                            points: number;
-                        }[];
-                        /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
-                        didNotFinishPoints: number;
-                    };
-                } | {
-                    /** @enum {string} */
-                    scoringDefinition: "KNOCKOUT_ROUND_POINTS";
-                    /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
-                    settings: {
-                        /** @description What a win in the contest's first covered round scores. */
-                        pointsPerWin: number;
-                        /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
-                        roundMultiplier: number;
-                        /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
-                        upsetBonusPerSeed: number;
-                    };
-                } | {
-                    /** @enum {string} */
-                    scoringDefinition: "COMPOSITE_TOTAL";
-                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
-                    settings: Record<string, never>;
-                }) | {
-                    /** @enum {string} */
-                    scoringDefinition: "CORRECT_PICK";
-                    /** @description A pick'em's settings; null for a survivor, which scores survival, not points. */
-                    settings: {
-                        /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
-                        pointsPerWin: number;
-                        /**
-                         * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
-                         * @enum {string}
-                         */
-                        pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
-                    } | null;
-                } | {
-                    /** @enum {string} */
-                    scoringDefinition: "SQUARES_PERIOD_WIN";
-                };
                 /** @description The teams seated in its covered slots' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round. */
                 teams: {
                     /**
@@ -17869,20 +17655,6 @@ export interface components {
             };
             /** @description The bounds of each scoring setting the commissioner may set on the contest (#2018). */
             scoringBounds: {
-                /** @description The range of what an unplayed golf round scores against par. */
-                unplayedRoundToPar: {
-                    /** @description The lowest value taken. */
-                    min: number;
-                    /** @description The highest value taken. */
-                    max: number;
-                };
-                /** @description The range of how many finishing places score. */
-                finishPlaces: {
-                    /** @description The lowest value taken. */
-                    min: number;
-                    /** @description The highest value taken. */
-                    max: number;
-                };
                 /** @description The range of what one finishing place scores. */
                 placePoints: {
                     /** @description The lowest value taken. */
@@ -17978,15 +17750,8 @@ export interface components {
             slotKind: "WEEK" | "PLAY_IN" | "ROUND_OF_64" | "ROUND_OF_32" | "ROUND_OF_16" | "QUARTERFINAL" | "SEMIFINAL" | "THIRD_PLACE" | "FINAL" | "TOURNAMENT";
             /** @description For a WEEK slot, its week; null otherwise. */
             weekNumber: number | null;
-            /**
-             * Format: uuid
-             * @description The competition the slot is in (#2153); a template's slots all sit in one.
-             */
-            sportLeagueCompetitionId: string;
             /** @description That competition's code, such as REGULAR or CFP; nothing parses it. */
             competitionCode: string;
-            /** @description That competition's place in its phase. */
-            competitionOrderIndex: number;
             /**
              * @description Its phase's kind: PRESEASON, REGULAR, POSTSEASON_CONFERENCE or POSTSEASON.
              * @enum {string}
@@ -18033,15 +17798,8 @@ export interface components {
                 slotKind: "WEEK" | "PLAY_IN" | "ROUND_OF_64" | "ROUND_OF_32" | "ROUND_OF_16" | "QUARTERFINAL" | "SEMIFINAL" | "THIRD_PLACE" | "FINAL" | "TOURNAMENT";
                 /** @description For a WEEK slot, its week; null otherwise. */
                 weekNumber: number | null;
-                /**
-                 * Format: uuid
-                 * @description The competition the slot is in (#2153); a template's slots all sit in one.
-                 */
-                sportLeagueCompetitionId: string;
                 /** @description That competition's code, such as REGULAR or CFP; nothing parses it. */
                 competitionCode: string;
-                /** @description That competition's place in its phase. */
-                competitionOrderIndex: number;
                 /**
                  * @description Its phase's kind: PRESEASON, REGULAR, POSTSEASON_CONFERENCE or POSTSEASON.
                  * @enum {string}
@@ -18223,20 +17981,6 @@ export interface components {
             };
             /** @description The bounds of each scoring setting a contest from the template may set (#2018). */
             scoringBounds: {
-                /** @description The range of what an unplayed golf round scores against par. */
-                unplayedRoundToPar: {
-                    /** @description The lowest value taken. */
-                    min: number;
-                    /** @description The highest value taken. */
-                    max: number;
-                };
-                /** @description The range of how many finishing places score. */
-                finishPlaces: {
-                    /** @description The lowest value taken. */
-                    min: number;
-                    /** @description The highest value taken. */
-                    max: number;
-                };
                 /** @description The range of what one finishing place scores. */
                 placePoints: {
                     /** @description The lowest value taken. */
@@ -18512,20 +18256,6 @@ export interface components {
                 };
                 /** @description The bounds of each scoring setting the commissioner may set on the contest (#2018). */
                 scoringBounds: {
-                    /** @description The range of what an unplayed golf round scores against par. */
-                    unplayedRoundToPar: {
-                        /** @description The lowest value taken. */
-                        min: number;
-                        /** @description The highest value taken. */
-                        max: number;
-                    };
-                    /** @description The range of how many finishing places score. */
-                    finishPlaces: {
-                        /** @description The lowest value taken. */
-                        min: number;
-                        /** @description The highest value taken. */
-                        max: number;
-                    };
                     /** @description The range of what one finishing place scores. */
                     placePoints: {
                         /** @description The lowest value taken. */
@@ -18652,15 +18382,8 @@ export interface components {
                     slotKind: "WEEK" | "PLAY_IN" | "ROUND_OF_64" | "ROUND_OF_32" | "ROUND_OF_16" | "QUARTERFINAL" | "SEMIFINAL" | "THIRD_PLACE" | "FINAL" | "TOURNAMENT";
                     /** @description For a WEEK slot, its week; null otherwise. */
                     weekNumber: number | null;
-                    /**
-                     * Format: uuid
-                     * @description The competition the slot is in (#2153); a template's slots all sit in one.
-                     */
-                    sportLeagueCompetitionId: string;
                     /** @description That competition's code, such as REGULAR or CFP; nothing parses it. */
                     competitionCode: string;
-                    /** @description That competition's place in its phase. */
-                    competitionOrderIndex: number;
                     /**
                      * @description Its phase's kind: PRESEASON, REGULAR, POSTSEASON_CONFERENCE or POSTSEASON.
                      * @enum {string}
@@ -18842,20 +18565,6 @@ export interface components {
                 };
                 /** @description The bounds of each scoring setting a contest from the template may set (#2018). */
                 scoringBounds: {
-                    /** @description The range of what an unplayed golf round scores against par. */
-                    unplayedRoundToPar: {
-                        /** @description The lowest value taken. */
-                        min: number;
-                        /** @description The highest value taken. */
-                        max: number;
-                    };
-                    /** @description The range of how many finishing places score. */
-                    finishPlaces: {
-                        /** @description The lowest value taken. */
-                        min: number;
-                        /** @description The highest value taken. */
-                        max: number;
-                    };
                     /** @description The range of what one finishing place scores. */
                     placePoints: {
                         /** @description The lowest value taken. */
@@ -19474,15 +19183,8 @@ export interface components {
                     slotKind: "WEEK" | "PLAY_IN" | "ROUND_OF_64" | "ROUND_OF_32" | "ROUND_OF_16" | "QUARTERFINAL" | "SEMIFINAL" | "THIRD_PLACE" | "FINAL" | "TOURNAMENT";
                     /** @description For a WEEK slot, its week; null otherwise. */
                     weekNumber: number | null;
-                    /**
-                     * Format: uuid
-                     * @description The competition the slot is in (#2153); a template's slots all sit in one.
-                     */
-                    sportLeagueCompetitionId: string;
                     /** @description That competition's code, such as REGULAR or CFP; nothing parses it. */
                     competitionCode: string;
-                    /** @description That competition's place in its phase. */
-                    competitionOrderIndex: number;
                     /**
                      * @description Its phase's kind: PRESEASON, REGULAR, POSTSEASON_CONFERENCE or POSTSEASON.
                      * @enum {string}
@@ -19664,20 +19366,6 @@ export interface components {
                 };
                 /** @description The bounds of each scoring setting a contest from the template may set (#2018). */
                 scoringBounds: {
-                    /** @description The range of what an unplayed golf round scores against par. */
-                    unplayedRoundToPar: {
-                        /** @description The lowest value taken. */
-                        min: number;
-                        /** @description The highest value taken. */
-                        max: number;
-                    };
-                    /** @description The range of how many finishing places score. */
-                    finishPlaces: {
-                        /** @description The lowest value taken. */
-                        min: number;
-                        /** @description The highest value taken. */
-                        max: number;
-                    };
                     /** @description The range of what one finishing place scores. */
                     placePoints: {
                         /** @description The lowest value taken. */
@@ -20382,8 +20070,6 @@ export interface components {
             entrySlotId: string;
             /** @description The competition the slot is in, such as REGULAR or CFP; nothing parses it. */
             competitionCode: string;
-            /** @description That competition's name, such as "Bowls", when it has one. */
-            competitionName: string | null;
             /**
              * Format: date-time
              * @description When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.
@@ -20406,18 +20092,13 @@ export interface components {
              * @enum {string}
              */
             status: "DRAFT" | "SUBMITTED";
-            /**
-             * Format: date-time
-             * @description When the slot's picks were submitted; null while a draft.
-             */
-            submittedAt: string | null;
         };
         /** @description An entry's result in one event of its contest (#713): one week's score, one major's. */
         ContestEntryEventResultDto: {
             /** @description The event. */
             sportEventId: string;
-            /** @description The entry's score in the event: the sum of its counting picks' contest scores there, or, for an event it missed, a missed lineup's score (golf: 80 strokes a round for each counted pick). Null until a pick is scored. */
-            totalScore: number | null;
+            /** @description Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The entry's score in the event: the sum of its counting picks' contest scores there, or, for an event it missed, a missed lineup's score (golf: 80 strokes a round for each counted pick). Null until a pick is scored. */
+            totalScore?: number | null;
             /** @description totalScore as the leaderboard's scoring definition shows it ("+3" to par, "25" points). Null until a pick is scored. */
             totalScoreText: string | null;
             /** @description The entry's rank in the event, 1 best; null while unscored. Once the event is settled, an entry that missed it ranks too, scored as a missed lineup (#714). */
@@ -20548,8 +20229,6 @@ export interface components {
                 entrySlotId: string;
                 /** @description The competition the slot is in, such as REGULAR or CFP; nothing parses it. */
                 competitionCode: string;
-                /** @description That competition's name, such as "Bowls", when it has one. */
-                competitionName: string | null;
                 /**
                  * Format: date-time
                  * @description When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.
@@ -20647,7 +20326,6 @@ export interface components {
             contestId: string;
             squadId: string;
             squadName: string;
-            entryNumber: number;
             name: string;
             /** @description The entry's status on each covered slot it has a row for, in the contest's slot order (#2016). */
             slots: {
@@ -20661,11 +20339,6 @@ export interface components {
                  * @enum {string}
                  */
                 status: "DRAFT" | "SUBMITTED";
-                /**
-                 * Format: date-time
-                 * @description When the slot's picks were submitted; null while a draft.
-                 */
-                submittedAt: string | null;
             }[];
             /** @description A roster contest entry's tiebreaker, kept on its one slot row (#2016); null until given, and in every other contest, whose tiebreaker is guessed with its game picks. */
             tiebreakerValue?: number | null;
@@ -20689,7 +20362,6 @@ export interface components {
                 sportEventId: string;
                 participantId: string;
                 participantName: string;
-                participantStatus?: string | null;
                 /**
                  * Format: date-time
                  * @description When the participant was added to the contest entry.
@@ -20705,7 +20377,6 @@ export interface components {
             sportEventId: string;
             participantId: string;
             participantName: string;
-            participantStatus?: string | null;
             /**
              * Format: date-time
              * @description When the participant was added to the contest entry.
@@ -20736,8 +20407,8 @@ export interface components {
             pickedAt: string;
             /** @description Deprecated, always null: picks have no slot column (#632, #2042). Kept because a stored leaderboard is served by tasks on older code during a rolling deploy, and a board format may only add fields (rules/service-rules.md, Response Rules). */
             slot: number | null;
-            /** @description Whether this pick currently counts toward the entry's total under the counting rule. */
-            isCounting: boolean;
+            /** @description Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). Whether this pick currently counts toward the entry's total under the counting rule. */
+            isCounting?: boolean;
             /** @description Whether this scored pick is currently dropped because better picks fill the counting places. */
             isDropped: boolean;
             /** @description Present for a golf contest; null otherwise. */
@@ -20829,8 +20500,8 @@ export interface components {
             entryId: string;
             /** @description Entry display name. */
             entryName: string;
-            /** @description Entry number, for squads allowed several entries. */
-            entryNumber: number;
+            /** @description Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). Entry number, for squads allowed several entries. */
+            entryNumber?: number;
             /** @description Squad identifier. */
             squadId: string;
             /** @description Squad display name. */
@@ -20841,20 +20512,20 @@ export interface components {
             tied: boolean;
             /** @description Position as shown, "T" prefixed for a tie. */
             displayPosition: string | null;
-            /** @description How many picks count toward the shown event's score under the counting rule: its N. */
-            countingPickLimit: number;
-            /** @description How many of the entry's picks in the shown event currently have an event standing. */
-            scoredPickCount: number;
-            /** @description The entry's contest total, in the unit of the response's scoring definition (a golf to-par total, a race's points): the sum of its scores in the events it submitted (#713). In a one-event contest, that event's score. Null until a pick is scored. */
-            totalScore: number | null;
+            /** @description Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). How many picks count toward the shown event's score under the counting rule: its N. */
+            countingPickLimit?: number;
+            /** @description Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). How many of the entry's picks in the shown event currently have an event standing. */
+            scoredPickCount?: number;
+            /** @description Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The entry's contest total, in the unit of the response's scoring definition (a golf to-par total, a race's points): the sum of its scores in the events it submitted (#713). In a one-event contest, that event's score. Null until a pick is scored. */
+            totalScore?: number | null;
             /** @description totalScore as the leaderboard's scoring definition shows it ("+3" to par, "25" points). Null until a pick is scored. */
             totalScoreText: string | null;
             /** @description The entry's score and place in each event it submitted whose picks are revealed, in the contest's event order. */
             events: {
                 /** @description The event. */
                 sportEventId: string;
-                /** @description The entry's score in the event: the sum of its counting picks' contest scores there, or, for an event it missed, a missed lineup's score (golf: 80 strokes a round for each counted pick). Null until a pick is scored. */
-                totalScore: number | null;
+                /** @description Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The entry's score in the event: the sum of its counting picks' contest scores there, or, for an event it missed, a missed lineup's score (golf: 80 strokes a round for each counted pick). Null until a pick is scored. */
+                totalScore?: number | null;
                 /** @description totalScore as the leaderboard's scoring definition shows it ("+3" to par, "25" points). Null until a pick is scored. */
                 totalScoreText: string | null;
                 /** @description The entry's rank in the event, 1 best; null while unscored. Once the event is settled, an entry that missed it ranks too, scored as a missed lineup (#714). */
@@ -20875,8 +20546,8 @@ export interface components {
                 pickedAt: string;
                 /** @description Deprecated, always null: picks have no slot column (#632, #2042). Kept because a stored leaderboard is served by tasks on older code during a rolling deploy, and a board format may only add fields (rules/service-rules.md, Response Rules). */
                 slot: number | null;
-                /** @description Whether this pick currently counts toward the entry's total under the counting rule. */
-                isCounting: boolean;
+                /** @description Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). Whether this pick currently counts toward the entry's total under the counting rule. */
+                isCounting?: boolean;
                 /** @description Whether this scored pick is currently dropped because better picks fill the counting places. */
                 isDropped: boolean;
                 /** @description Present for a golf contest; null otherwise. */
@@ -21006,8 +20677,8 @@ export interface components {
              * @enum {string}
              */
             scoringDefinitionId: "STROKES_TO_PAR_TOTAL" | "FINISH_POSITION_POINTS" | "KNOCKOUT_ROUND_POINTS" | "COMPOSITE_TOTAL";
-            /** @description A score of 0 as the scoring definition shows it ("E" to par, "0" points): what a live board shows for every entry while none has a score yet. */
-            levelScoreText: string;
+            /** @description Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). A score of 0 as the scoring definition shows it ("E" to par, "0" points): what a live board shows for every entry while none has a score yet. */
+            levelScoreText?: string;
             /** @description Whether the board stands level (#1768, #2632): the contest is live and no entry has a score yet, so every entry holds 1st together ("T1"; "1" alone) and its total reads `levelScoreText`. False otherwise, a final board with nothing scored included, whose entries stay unplaced. */
             standsLevel: boolean;
             /** @description How an entry's picks combine into its total. */
@@ -21024,8 +20695,8 @@ export interface components {
             };
             /** @description Whether the contest scores an upset bonus (#1748): a knockout contest whose bonus rule is on, so a client shows each pick's bonus in its own column even before any team has earned one. False for every other contest. */
             upsetBonus: boolean;
-            /** @description What each round a golfer did not play adds to their contest score, in strokes over par: the contest's setting, so a client states it in its footnote and shows an unplayed round as this to-par. Null for a contest not scored by golf's to-par total. */
-            unplayedRoundToPar: number | null;
+            /** @description Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). What each round a golfer did not play adds to their contest score, in strokes over par: the contest's setting, so a client states it in its footnote and shows an unplayed round as this to-par. Null for a contest not scored by golf's to-par total. */
+            unplayedRoundToPar?: number | null;
             /** @description unplayedRoundToPar as golf's to-par scoring shows it ("+8"). Null when unplayedRoundToPar is. */
             unplayedRoundToParText: string | null;
             /** @description The round the shown event's field is on, for the leaderboard header. Null before a single round is scored, and for an event scored by match or by finish, which has no rounds. */
@@ -21092,8 +20763,8 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-                    /** @description Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings. */
-                    externalIds: {
+                    /** @description Deprecated (#2040): always empty. Optional since #3137 and removed by #3212 once #3137 has deployed (a stored leaderboard carries it). A participant's feed ids are its provider mappings. */
+                    externalIds?: {
                         [key: string]: string;
                     };
                     /**
@@ -21211,8 +20882,8 @@ export interface components {
                 entryId: string;
                 /** @description Entry display name. */
                 entryName: string;
-                /** @description Entry number, for squads allowed several entries. */
-                entryNumber: number;
+                /** @description Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). Entry number, for squads allowed several entries. */
+                entryNumber?: number;
                 /** @description Squad identifier. */
                 squadId: string;
                 /** @description Squad display name. */
@@ -21223,20 +20894,20 @@ export interface components {
                 tied: boolean;
                 /** @description Position as shown, "T" prefixed for a tie. */
                 displayPosition: string | null;
-                /** @description How many picks count toward the shown event's score under the counting rule: its N. */
-                countingPickLimit: number;
-                /** @description How many of the entry's picks in the shown event currently have an event standing. */
-                scoredPickCount: number;
-                /** @description The entry's contest total, in the unit of the response's scoring definition (a golf to-par total, a race's points): the sum of its scores in the events it submitted (#713). In a one-event contest, that event's score. Null until a pick is scored. */
-                totalScore: number | null;
+                /** @description Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). How many picks count toward the shown event's score under the counting rule: its N. */
+                countingPickLimit?: number;
+                /** @description Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). How many of the entry's picks in the shown event currently have an event standing. */
+                scoredPickCount?: number;
+                /** @description Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The entry's contest total, in the unit of the response's scoring definition (a golf to-par total, a race's points): the sum of its scores in the events it submitted (#713). In a one-event contest, that event's score. Null until a pick is scored. */
+                totalScore?: number | null;
                 /** @description totalScore as the leaderboard's scoring definition shows it ("+3" to par, "25" points). Null until a pick is scored. */
                 totalScoreText: string | null;
                 /** @description The entry's score and place in each event it submitted whose picks are revealed, in the contest's event order. */
                 events: {
                     /** @description The event. */
                     sportEventId: string;
-                    /** @description The entry's score in the event: the sum of its counting picks' contest scores there, or, for an event it missed, a missed lineup's score (golf: 80 strokes a round for each counted pick). Null until a pick is scored. */
-                    totalScore: number | null;
+                    /** @description Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The entry's score in the event: the sum of its counting picks' contest scores there, or, for an event it missed, a missed lineup's score (golf: 80 strokes a round for each counted pick). Null until a pick is scored. */
+                    totalScore?: number | null;
                     /** @description totalScore as the leaderboard's scoring definition shows it ("+3" to par, "25" points). Null until a pick is scored. */
                     totalScoreText: string | null;
                     /** @description The entry's rank in the event, 1 best; null while unscored. Once the event is settled, an entry that missed it ranks too, scored as a missed lineup (#714). */
@@ -21257,8 +20928,8 @@ export interface components {
                     pickedAt: string;
                     /** @description Deprecated, always null: picks have no slot column (#632, #2042). Kept because a stored leaderboard is served by tasks on older code during a rolling deploy, and a board format may only add fields (rules/service-rules.md, Response Rules). */
                     slot: number | null;
-                    /** @description Whether this pick currently counts toward the entry's total under the counting rule. */
-                    isCounting: boolean;
+                    /** @description Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). Whether this pick currently counts toward the entry's total under the counting rule. */
+                    isCounting?: boolean;
                     /** @description Whether this scored pick is currently dropped because better picks fill the counting places. */
                     isDropped: boolean;
                     /** @description Present for a golf contest; null otherwise. */
@@ -21468,8 +21139,6 @@ export interface components {
                     entrySlotId: string;
                     /** @description The competition the slot is in, such as REGULAR or CFP; nothing parses it. */
                     competitionCode: string;
-                    /** @description That competition's name, such as "Bowls", when it has one. */
-                    competitionName: string | null;
                     /**
                      * Format: date-time
                      * @description When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.
@@ -21667,8 +21336,6 @@ export interface components {
                     entrySlotId: string;
                     /** @description The competition the slot is in, such as REGULAR or CFP; nothing parses it. */
                     competitionCode: string;
-                    /** @description That competition's name, such as "Bowls", when it has one. */
-                    competitionName: string | null;
                     /**
                      * Format: date-time
                      * @description When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.
@@ -21769,7 +21436,6 @@ export interface components {
                 contestId: string;
                 squadId: string;
                 squadName: string;
-                entryNumber: number;
                 name: string;
                 /** @description The entry's status on each covered slot it has a row for, in the contest's slot order (#2016). */
                 slots: {
@@ -21783,11 +21449,6 @@ export interface components {
                      * @enum {string}
                      */
                     status: "DRAFT" | "SUBMITTED";
-                    /**
-                     * Format: date-time
-                     * @description When the slot's picks were submitted; null while a draft.
-                     */
-                    submittedAt: string | null;
                 }[];
                 /** @description A roster contest entry's tiebreaker, kept on its one slot row (#2016); null until given, and in every other contest, whose tiebreaker is guessed with its game picks. */
                 tiebreakerValue?: number | null;
@@ -21811,7 +21472,6 @@ export interface components {
                     sportEventId: string;
                     participantId: string;
                     participantName: string;
-                    participantStatus?: string | null;
                     /**
                      * Format: date-time
                      * @description When the participant was added to the contest entry.
@@ -21824,15 +21484,12 @@ export interface components {
         ContestEntryDetailResponse: {
             /** @description Contest that owns the entry. */
             contestId: string;
-            /** @description Whether any of the contest's events has its picks visible to non-owners: once the contest is live and that event has started, or once a random draw has dealt. */
-            picksRevealed: boolean;
             /** @description A contest entry: the one shape every entry read and write returns (#248 collapsed the summary and detail variants, which differed by `participants`). */
             entry: {
                 id: string;
                 contestId: string;
                 squadId: string;
                 squadName: string;
-                entryNumber: number;
                 name: string;
                 /** @description The entry's status on each covered slot it has a row for, in the contest's slot order (#2016). */
                 slots: {
@@ -21846,11 +21503,6 @@ export interface components {
                      * @enum {string}
                      */
                     status: "DRAFT" | "SUBMITTED";
-                    /**
-                     * Format: date-time
-                     * @description When the slot's picks were submitted; null while a draft.
-                     */
-                    submittedAt: string | null;
                 }[];
                 /** @description A roster contest entry's tiebreaker, kept on its one slot row (#2016); null until given, and in every other contest, whose tiebreaker is guessed with its game picks. */
                 tiebreakerValue?: number | null;
@@ -21874,7 +21526,6 @@ export interface components {
                     sportEventId: string;
                     participantId: string;
                     participantName: string;
-                    participantStatus?: string | null;
                     /**
                      * Format: date-time
                      * @description When the participant was added to the contest entry.
@@ -21904,7 +21555,6 @@ export interface components {
                 contestId: string;
                 squadId: string;
                 squadName: string;
-                entryNumber: number;
                 name: string;
                 /** @description The entry's status on each covered slot it has a row for, in the contest's slot order (#2016). */
                 slots: {
@@ -21918,11 +21568,6 @@ export interface components {
                      * @enum {string}
                      */
                     status: "DRAFT" | "SUBMITTED";
-                    /**
-                     * Format: date-time
-                     * @description When the slot's picks were submitted; null while a draft.
-                     */
-                    submittedAt: string | null;
                 }[];
                 /** @description A roster contest entry's tiebreaker, kept on its one slot row (#2016); null until given, and in every other contest, whose tiebreaker is guessed with its game picks. */
                 tiebreakerValue?: number | null;
@@ -21946,7 +21591,6 @@ export interface components {
                     sportEventId: string;
                     participantId: string;
                     participantName: string;
-                    participantStatus?: string | null;
                     /**
                      * Format: date-time
                      * @description When the participant was added to the contest entry.
@@ -21974,15 +21618,12 @@ export interface components {
             contestId: string;
             /** @description Total number of entries in the contest. */
             total: number;
-            /** @description Whether any of the contest's events has its picks visible to non-owners: once the contest is live and that event has started, or once a random draw has dealt. */
-            picksRevealed: boolean;
             /** @description Entries for the contest, the requester's own squad's first. Each entry lists participants[]: all of them for the requester's own entries, and only the revealed events' picks for everyone else's. The requester's entry ids alone are `myEntryIds` on `getContest`. */
             entries: {
                 id: string;
                 contestId: string;
                 squadId: string;
                 squadName: string;
-                entryNumber: number;
                 name: string;
                 /** @description The entry's status on each covered slot it has a row for, in the contest's slot order (#2016). */
                 slots: {
@@ -21996,11 +21637,6 @@ export interface components {
                      * @enum {string}
                      */
                     status: "DRAFT" | "SUBMITTED";
-                    /**
-                     * Format: date-time
-                     * @description When the slot's picks were submitted; null while a draft.
-                     */
-                    submittedAt: string | null;
                 }[];
                 /** @description A roster contest entry's tiebreaker, kept on its one slot row (#2016); null until given, and in every other contest, whose tiebreaker is guessed with its game picks. */
                 tiebreakerValue?: number | null;
@@ -22024,7 +21660,6 @@ export interface components {
                     sportEventId: string;
                     participantId: string;
                     participantName: string;
-                    participantStatus?: string | null;
                     /**
                      * Format: date-time
                      * @description When the participant was added to the contest entry.
@@ -22123,7 +21758,6 @@ export interface components {
                  */
                 pickedAt: string;
             }[];
-            availableParticipantIds: string[];
             selectedEntryId?: string | null;
             /** @description Whether the entry asked for (`entryId`) is one whose picks the viewer may not see in this event (#3133): another team's, while the event's picks are still hidden, or no entry of the contest. The room then answers the viewer's own entry (`selectedEntryId`) instead. False when no entry is asked for. A client shows the asked entry's picks as hidden on this answer alone, never by comparing `selectedEntryId` with the entry it asked for. */
             askedEntryHidden: boolean;
@@ -22625,8 +22259,6 @@ export interface components {
              * @enum {string}
              */
             status: "DRAFT" | "SUBMITTED";
-            /** Format: date-time */
-            submittedAt: string | null;
             /** @description A bracket that starts after the event's opening round (a second-chance bracket, #721): its first round, whose first game closes the picks; that round's games are in `games`. Null for a bracket that starts with the event, whose picks close at the event's start, and in a pick'em or survivor pool (#3076). A client words the close from this and works out no round of its own. */
             picksCloseInRound: number | null;
             /** @description Whether the caller is on the entry's team, and so sees every pick on it. */
@@ -22906,8 +22538,6 @@ export interface components {
                     isSelected?: boolean;
                 }[];
             }[];
-            /** @description The field rows that can be picked: every row not withdrawn. */
-            availableParticipantIds: string[];
             /** @description How many of the trial picks are in the event's field. */
             pickCount: number;
             /** @description Whether the trial picks make a lineup an entry could submit: the full roster, each tier's picks, and in a budget setup within the salary cap. */
@@ -29069,8 +28699,6 @@ export interface components {
             squadId: string;
             /** @description How many boxes the entry holds. */
             boxCount: number;
-            /** @description How many scoring moments its boxes won so far. */
-            periodsWon: number;
             /** @description Its settled place, "T1" when shared; null until the contest is Final. */
             displayPosition: string | null;
         };
@@ -29345,8 +28973,6 @@ export interface components {
                 squadId: string;
                 /** @description How many boxes the entry holds. */
                 boxCount: number;
-                /** @description How many scoring moments its boxes won so far. */
-                periodsWon: number;
                 /** @description Its settled place, "T1" when shared; null until the contest is Final. */
                 displayPosition: string | null;
             }[];
@@ -29457,11 +29083,6 @@ export interface components {
             sportLeagueId: string;
             /** @description The sports league, such as "PGA TOUR". */
             sportLeagueName: string;
-            /**
-             * Format: uuid
-             * @description Which of the sports league's cups it is.
-             */
-            cupDefinitionId: string;
             /**
              * @description What the cup is called: its display strings (`cupName.<KIND>`) are its name, its one line and its (?) text. NAMED fills `{{name}}` from `properName`.
              * @enum {string}
@@ -29589,11 +29210,6 @@ export interface components {
                 sportLeagueId: string;
                 /** @description The sports league, such as "PGA TOUR". */
                 sportLeagueName: string;
-                /**
-                 * Format: uuid
-                 * @description Which of the sports league's cups it is.
-                 */
-                cupDefinitionId: string;
                 /**
                  * @description What the cup is called: its display strings (`cupName.<KIND>`) are its name, its one line and its (?) text. NAMED fills `{{name}}` from `properName`.
                  * @enum {string}
@@ -30550,15 +30166,8 @@ export interface components {
                     slotKind: "WEEK" | "PLAY_IN" | "ROUND_OF_64" | "ROUND_OF_32" | "ROUND_OF_16" | "QUARTERFINAL" | "SEMIFINAL" | "THIRD_PLACE" | "FINAL" | "TOURNAMENT";
                     /** @description For a WEEK slot, its week; null otherwise. */
                     weekNumber: number | null;
-                    /**
-                     * Format: uuid
-                     * @description The competition the slot is in (#2153); a template's slots all sit in one.
-                     */
-                    sportLeagueCompetitionId: string;
                     /** @description That competition's code, such as REGULAR or CFP; nothing parses it. */
                     competitionCode: string;
-                    /** @description That competition's place in its phase. */
-                    competitionOrderIndex: number;
                     /**
                      * @description Its phase's kind: PRESEASON, REGULAR, POSTSEASON_CONFERENCE or POSTSEASON.
                      * @enum {string}
@@ -30740,20 +30349,6 @@ export interface components {
                 };
                 /** @description The bounds of each scoring setting a contest from the template may set (#2018). */
                 scoringBounds: {
-                    /** @description The range of what an unplayed golf round scores against par. */
-                    unplayedRoundToPar: {
-                        /** @description The lowest value taken. */
-                        min: number;
-                        /** @description The highest value taken. */
-                        max: number;
-                    };
-                    /** @description The range of how many finishing places score. */
-                    finishPlaces: {
-                        /** @description The lowest value taken. */
-                        min: number;
-                        /** @description The highest value taken. */
-                        max: number;
-                    };
                     /** @description The range of what one finishing place scores. */
                     placePoints: {
                         /** @description The lowest value taken. */
@@ -30812,11 +30407,6 @@ export interface components {
              * @enum {string}
              */
             state: "OPEN" | "NOT_YET";
-            /**
-             * @description What a NOT_YET offer waits for: EVENT_NOT_RELEASED, FIELD_NOT_LOADED or BRACKET_NOT_SET. Null when OPEN.
-             * @enum {string|null}
-             */
-            waitingFor: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "PICKS_NOT_TIERED" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
             /** @description The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest. */
             nextSlot: {
                 /**
@@ -30924,11 +30514,6 @@ export interface components {
             sportLeagueId: string;
             /** @description The sport league as screens away from its sport's own pages name it, such as "NFL". */
             sportLeagueName: string;
-            /**
-             * Format: uuid
-             * @description The slot definition the page shows (#2010, #2050), such as the NFL's conference championships: each Season has a slot of it, and every offer is shown with the next one not yet over.
-             */
-            sportLeagueCompetitionSlotId: string;
             /** @description The page's ways to play in order, each with its next slot. Offers with no slot left to take the contest are left out, so an active page can have none: it is between seasons. */
             offers: {
                 /** Format: uuid */
@@ -30968,15 +30553,8 @@ export interface components {
                         slotKind: "WEEK" | "PLAY_IN" | "ROUND_OF_64" | "ROUND_OF_32" | "ROUND_OF_16" | "QUARTERFINAL" | "SEMIFINAL" | "THIRD_PLACE" | "FINAL" | "TOURNAMENT";
                         /** @description For a WEEK slot, its week; null otherwise. */
                         weekNumber: number | null;
-                        /**
-                         * Format: uuid
-                         * @description The competition the slot is in (#2153); a template's slots all sit in one.
-                         */
-                        sportLeagueCompetitionId: string;
                         /** @description That competition's code, such as REGULAR or CFP; nothing parses it. */
                         competitionCode: string;
-                        /** @description That competition's place in its phase. */
-                        competitionOrderIndex: number;
                         /**
                          * @description Its phase's kind: PRESEASON, REGULAR, POSTSEASON_CONFERENCE or POSTSEASON.
                          * @enum {string}
@@ -31158,20 +30736,6 @@ export interface components {
                     };
                     /** @description The bounds of each scoring setting a contest from the template may set (#2018). */
                     scoringBounds: {
-                        /** @description The range of what an unplayed golf round scores against par. */
-                        unplayedRoundToPar: {
-                            /** @description The lowest value taken. */
-                            min: number;
-                            /** @description The highest value taken. */
-                            max: number;
-                        };
-                        /** @description The range of how many finishing places score. */
-                        finishPlaces: {
-                            /** @description The lowest value taken. */
-                            min: number;
-                            /** @description The highest value taken. */
-                            max: number;
-                        };
                         /** @description The range of what one finishing place scores. */
                         placePoints: {
                             /** @description The lowest value taken. */
@@ -31230,11 +30794,6 @@ export interface components {
                  * @enum {string}
                  */
                 state: "OPEN" | "NOT_YET";
-                /**
-                 * @description What a NOT_YET offer waits for: EVENT_NOT_RELEASED, FIELD_NOT_LOADED or BRACKET_NOT_SET. Null when OPEN.
-                 * @enum {string|null}
-                 */
-                waitingFor: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "PICKS_NOT_TIERED" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
                 /** @description The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest. */
                 nextSlot: {
                     /**
@@ -31345,11 +30904,6 @@ export interface components {
                 sportLeagueId: string;
                 /** @description The sport league as screens away from its sport's own pages name it, such as "NFL". */
                 sportLeagueName: string;
-                /**
-                 * Format: uuid
-                 * @description The slot definition the page shows (#2010, #2050), such as the NFL's conference championships: each Season has a slot of it, and every offer is shown with the next one not yet over.
-                 */
-                sportLeagueCompetitionSlotId: string;
                 /** @description The page's ways to play in order, each with its next slot. Offers with no slot left to take the contest are left out, so an active page can have none: it is between seasons. */
                 offers: {
                     /** Format: uuid */
@@ -31389,15 +30943,8 @@ export interface components {
                             slotKind: "WEEK" | "PLAY_IN" | "ROUND_OF_64" | "ROUND_OF_32" | "ROUND_OF_16" | "QUARTERFINAL" | "SEMIFINAL" | "THIRD_PLACE" | "FINAL" | "TOURNAMENT";
                             /** @description For a WEEK slot, its week; null otherwise. */
                             weekNumber: number | null;
-                            /**
-                             * Format: uuid
-                             * @description The competition the slot is in (#2153); a template's slots all sit in one.
-                             */
-                            sportLeagueCompetitionId: string;
                             /** @description That competition's code, such as REGULAR or CFP; nothing parses it. */
                             competitionCode: string;
-                            /** @description That competition's place in its phase. */
-                            competitionOrderIndex: number;
                             /**
                              * @description Its phase's kind: PRESEASON, REGULAR, POSTSEASON_CONFERENCE or POSTSEASON.
                              * @enum {string}
@@ -31579,20 +31126,6 @@ export interface components {
                         };
                         /** @description The bounds of each scoring setting a contest from the template may set (#2018). */
                         scoringBounds: {
-                            /** @description The range of what an unplayed golf round scores against par. */
-                            unplayedRoundToPar: {
-                                /** @description The lowest value taken. */
-                                min: number;
-                                /** @description The highest value taken. */
-                                max: number;
-                            };
-                            /** @description The range of how many finishing places score. */
-                            finishPlaces: {
-                                /** @description The lowest value taken. */
-                                min: number;
-                                /** @description The highest value taken. */
-                                max: number;
-                            };
                             /** @description The range of what one finishing place scores. */
                             placePoints: {
                                 /** @description The lowest value taken. */
@@ -31651,11 +31184,6 @@ export interface components {
                      * @enum {string}
                      */
                     state: "OPEN" | "NOT_YET";
-                    /**
-                     * @description What a NOT_YET offer waits for: EVENT_NOT_RELEASED, FIELD_NOT_LOADED or BRACKET_NOT_SET. Null when OPEN.
-                     * @enum {string|null}
-                     */
-                    waitingFor: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "PICKS_NOT_TIERED" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
                     /** @description The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest. */
                     nextSlot: {
                         /**
@@ -31782,11 +31310,6 @@ export interface components {
                 sportLeagueId: string;
                 /** @description The sport league as screens away from its sport's own pages name it, such as "NFL". */
                 sportLeagueName: string;
-                /**
-                 * Format: uuid
-                 * @description The slot definition the page shows (#2010, #2050), such as the NFL's conference championships: each Season has a slot of it, and every offer is shown with the next one not yet over.
-                 */
-                sportLeagueCompetitionSlotId: string;
                 /** @description The page's ways to play in order, each with its next slot. Offers with no slot left to take the contest are left out, so an active page can have none: it is between seasons. */
                 offers: {
                     /** Format: uuid */
@@ -31826,15 +31349,8 @@ export interface components {
                             slotKind: "WEEK" | "PLAY_IN" | "ROUND_OF_64" | "ROUND_OF_32" | "ROUND_OF_16" | "QUARTERFINAL" | "SEMIFINAL" | "THIRD_PLACE" | "FINAL" | "TOURNAMENT";
                             /** @description For a WEEK slot, its week; null otherwise. */
                             weekNumber: number | null;
-                            /**
-                             * Format: uuid
-                             * @description The competition the slot is in (#2153); a template's slots all sit in one.
-                             */
-                            sportLeagueCompetitionId: string;
                             /** @description That competition's code, such as REGULAR or CFP; nothing parses it. */
                             competitionCode: string;
-                            /** @description That competition's place in its phase. */
-                            competitionOrderIndex: number;
                             /**
                              * @description Its phase's kind: PRESEASON, REGULAR, POSTSEASON_CONFERENCE or POSTSEASON.
                              * @enum {string}
@@ -32016,20 +31532,6 @@ export interface components {
                         };
                         /** @description The bounds of each scoring setting a contest from the template may set (#2018). */
                         scoringBounds: {
-                            /** @description The range of what an unplayed golf round scores against par. */
-                            unplayedRoundToPar: {
-                                /** @description The lowest value taken. */
-                                min: number;
-                                /** @description The highest value taken. */
-                                max: number;
-                            };
-                            /** @description The range of how many finishing places score. */
-                            finishPlaces: {
-                                /** @description The lowest value taken. */
-                                min: number;
-                                /** @description The highest value taken. */
-                                max: number;
-                            };
                             /** @description The range of what one finishing place scores. */
                             placePoints: {
                                 /** @description The lowest value taken. */
@@ -32088,11 +31590,6 @@ export interface components {
                      * @enum {string}
                      */
                     state: "OPEN" | "NOT_YET";
-                    /**
-                     * @description What a NOT_YET offer waits for: EVENT_NOT_RELEASED, FIELD_NOT_LOADED or BRACKET_NOT_SET. Null when OPEN.
-                     * @enum {string|null}
-                     */
-                    waitingFor: "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "BRACKET_NOT_SET" | "PICKS_NOT_TIERED" | "EVENT_STARTED" | "NO_GAME_LEFT" | null;
                     /** @description The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest. */
                     nextSlot: {
                         /**
@@ -33595,8 +33092,6 @@ export interface components {
             seasonName: string;
             /** @description The Season's championship year, which orders the plates. */
             year: number;
-            /** @description The Season's contests on the trophy, usually one; the one completed last first. */
-            contestIds: string[];
             /** @description Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed. */
             winners: {
                 /** Format: uuid */
@@ -33621,8 +33116,6 @@ export interface components {
             slotDefinitionIds: string[];
             /** @description The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as "Masters Tiered: 1 golfer per tier", so two setups on one slot never share a name. */
             name: string;
-            /** @description The contest setup's name, the end of the trophy's name. */
-            templateName: string;
             sportLeagueName: string;
             /** @enum {string} */
             contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
@@ -33637,8 +33130,6 @@ export interface components {
                 seasonName: string;
                 /** @description The Season's championship year, which orders the plates. */
                 year: number;
-                /** @description The Season's contests on the trophy, usually one; the one completed last first. */
-                contestIds: string[];
                 /** @description Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed. */
                 winners: {
                     /** Format: uuid */
@@ -33666,8 +33157,6 @@ export interface components {
                 slotDefinitionIds: string[];
                 /** @description The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as "Masters Tiered: 1 golfer per tier", so two setups on one slot never share a name. */
                 name: string;
-                /** @description The contest setup's name, the end of the trophy's name. */
-                templateName: string;
                 sportLeagueName: string;
                 /** @enum {string} */
                 contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
@@ -33682,8 +33171,6 @@ export interface components {
                     seasonName: string;
                     /** @description The Season's championship year, which orders the plates. */
                     year: number;
-                    /** @description The Season's contests on the trophy, usually one; the one completed last first. */
-                    contestIds: string[];
                     /** @description Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed. */
                     winners: {
                         /** Format: uuid */

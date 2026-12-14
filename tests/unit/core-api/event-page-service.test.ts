@@ -216,10 +216,10 @@ describe('EventPageService', () => {
 
     const view = await service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' });
 
-    expect(view.offers.map((each) => [each.offer.id, each.nextSlot.sportEventId, each.state, each.waitingFor])).toEqual([
-      ['tiered', 'cw-2027', EventPageOfferState.NOT_YET, ContestOpeningReason.EVENT_NOT_RELEASED],
-      ['bracket', 'cw-2027', EventPageOfferState.OPEN, null],
-      ['squares', 'cw-2027', EventPageOfferState.OPEN, null],
+    expect(view.offers.map((each) => [each.offer.id, each.nextSlot.sportEventId, each.state])).toEqual([
+      ['tiered', 'cw-2027', EventPageOfferState.NOT_YET],
+      ['bracket', 'cw-2027', EventPageOfferState.OPEN],
+      ['squares', 'cw-2027', EventPageOfferState.OPEN],
     ]);
   });
 

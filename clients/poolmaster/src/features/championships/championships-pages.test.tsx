@@ -518,13 +518,12 @@ describe('Championships › Trophy case', () => {
       templateId: '11111111-1111-4111-8111-111111111111',
       slotDefinitionIds: ['33333333-3333-4333-8333-333333333333'],
       name: 'Super Bowl Squares',
-      templateName: 'Squares',
       sportLeagueName: 'NFL',
       contestType: 'SQUARES',
       plates: [
-        { seasonId: 'season-2026', seasonName: '2026-27', year: 2026, contestIds: ['bowl-2026'], winners: [casey, birdies] },
-        { seasonId: 'season-2025', seasonName: '2025-26', year: 2025, contestIds: ['bowl-2025'], winners: [] },
-        { seasonId: 'season-2024', seasonName: '2024-25', year: 2024, contestIds: ['bowl-2024'], winners: [birdies] },
+        { seasonId: 'season-2026', seasonName: '2026-27', year: 2026, winners: [casey, birdies] },
+        { seasonId: 'season-2025', seasonName: '2025-26', year: 2025, winners: [] },
+        { seasonId: 'season-2024', seasonName: '2024-25', year: 2024, winners: [birdies] },
       ],
     }] }));
 
@@ -544,12 +543,11 @@ describe('Championships › Trophy case', () => {
       templateId,
       slotDefinitionIds: [],
       name: 'US Open Bracket',
-      templateName: 'Draw bracket',
       sportLeagueName,
       contestType: 'BRACKET',
       plates: [
-        { seasonId: `${sportLeagueName}-2026`, seasonName: '2026', year: 2026, contestIds: [], winners: [] },
-        { seasonId: `${sportLeagueName}-2025`, seasonName: '2025', year: 2025, contestIds: [], winners: [] },
+        { seasonId: `${sportLeagueName}-2026`, seasonName: '2026', year: 2026, winners: [] },
+        { seasonId: `${sportLeagueName}-2025`, seasonName: '2025', year: 2025, winners: [] },
       ],
     } as const);
     listPerpetualTrophiesMock.mockResolvedValue(apiSuccess({ trophies: [
@@ -569,12 +567,11 @@ describe('Championships › Trophy case', () => {
       templateId: '11111111-1111-4111-8111-111111111111',
       slotDefinitionIds: ['33333333-3333-4333-8333-333333333333'],
       name: 'Masters Tiered',
-      templateName: 'Tiered majors pool',
       sportLeagueName: 'PGA Tour',
       contestType: 'TIERED',
       plates: [
-        { seasonId: 'season-2025', seasonName: '2025', year: 2025, contestIds: ['masters-2025'], winners: [] },
-        { seasonId: 'season-2024', seasonName: '2024', year: 2024, contestIds: ['masters-2024'], winners: [] },
+        { seasonId: 'season-2025', seasonName: '2025', year: 2025, winners: [] },
+        { seasonId: 'season-2024', seasonName: '2024', year: 2024, winners: [] },
       ],
     }] }));
 

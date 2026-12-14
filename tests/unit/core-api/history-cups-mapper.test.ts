@@ -185,7 +185,6 @@ describe('cup mappers', () => {
 
     expect(dto).toMatchObject({
       id: 'cup-pga',
-      cupDefinitionId: 'pga-season',
       nameKind: CupName.SEASON,
       properName: null,
       name: '2026 PGA Tour Season Cup',
@@ -464,12 +463,11 @@ describe('history mappers', () => {
       templateId: trophy.templateId,
       slotDefinitionIds: trophy.slotDefinitionIds,
       name: trophy.name,
-      templateName: trophy.templateName,
       sportLeagueName: trophy.sportLeagueName,
       contestType: trophy.contestType,
       plates: [
-        { seasonId: 's-2026', seasonName: '2026', year: 2026, contestIds: ['masters-2026'], winners: [{ squadId: 'squad-eagles', squadName: 'Eagles', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }] },
-        { seasonId: 's-2025', seasonName: '2025', year: 2025, contestIds: ['masters-2025'], winners: [] },
+        { seasonId: 's-2026', seasonName: '2026', year: 2026, winners: [{ squadId: 'squad-eagles', squadName: 'Eagles', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }] },
+        { seasonId: 's-2025', seasonName: '2025', year: 2025, winners: [] },
       ],
     });
   });

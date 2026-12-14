@@ -186,7 +186,7 @@ function contestFixture(overrides: Record<string, unknown> = {}) {
 /** A listed entry's status in each contest event: a draft in the one event unless told otherwise. */
 /** The entry's row on the event's entry slot (#2016). */
 function entryEvents(status: 'DRAFT' | 'SUBMITTED' = 'DRAFT', sportEventId = 'event-1') {
-  return [{ contestSeasonSlotId: entrySlotIdOf(sportEventId), status, submittedAt: status === 'SUBMITTED' ? '2026-04-16T00:00:00.000Z' : null }];
+  return [{ contestSeasonSlotId: entrySlotIdOf(sportEventId), status }];
 }
 
 function primeCommonMocks(overrides?: {
@@ -225,7 +225,6 @@ function primeCommonMocks(overrides?: {
   getContestEntryMock.mockResolvedValue({
     data: {
       contestId: 'contest-1',
-      picksRevealed: false,
       entry: {
         id: 'entry-1',
         contestId: 'contest-1',
@@ -268,9 +267,6 @@ function buildSelectionState(selectionGroups: SelectionGroup[]) {
     tiebreaker: { kind: 'WINNING_SCORE_TO_PAR', min: -30, max: 10 },
     selectionGroups,
     pickHistories: [],
-    availableParticipantIds: selectionGroups.flatMap((group) =>
-      group.participants.map((participant) => participant.sportEventParticipantId),
-    ),
     isComplete: selectedPicks >= totalPicks,
   };
 }
@@ -426,7 +422,6 @@ describe('ContestEntryPage', () => {
           },
         ],
         pickHistories: [],
-        availableParticipantIds: ['sep-1', 'sep-2'],
         isComplete: Array.from(selectedParticipantIdsByTier.values()).every((ids) => ids.length > 0),
       },
     }));
@@ -703,7 +698,6 @@ describe('ContestEntryPage', () => {
           },
         ],
         pickHistories: [],
-        availableParticipantIds: [],
         isComplete: true,
       },
     });
@@ -1196,7 +1190,6 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     getContestEntryMock.mockResolvedValue({
       data: {
         contestId: 'contest-1',
-        picksRevealed: false,
         entry: {
           id: 'entry-1',
           contestId: 'contest-1',
@@ -1796,7 +1789,6 @@ describe('ContestEntryPage — a contest of two events', () => {
     getContestEntryMock.mockResolvedValue({
       data: {
         contestId: 'contest-1',
-        picksRevealed: false,
         entry: {
         id: 'entry-1',
         contestId: 'contest-1',

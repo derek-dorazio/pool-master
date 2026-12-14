@@ -129,7 +129,6 @@ describe('SDK Functional: Leagues', () => {
     });
 
     expect(commissionerSquads.data?.squads).toHaveLength(1);
-    expect(commissionerSquads.data?.squads[0]?.createdBy).toBe(commissioner.userId);
     expect(commissionerSquads.data?.squads[0]?.memberCount).toBe(1);
     expect(commissionerSquads.data?.squads[0]?.name).toBe(
       `${commissioner.firstName} ${commissioner.lastName}`,

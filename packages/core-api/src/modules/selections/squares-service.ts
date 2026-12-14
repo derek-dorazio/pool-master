@@ -125,7 +125,6 @@ export interface SquaresBoardEntry {
   /** The team the entry belongs to, which the entry's (i) peek reads on demand (#1564). */
   squadId: string;
   boxCount: number;
-  periodsWon: number;
   displayPosition: string | null;
 }
 
@@ -391,7 +390,6 @@ export class SquaresService {
       entryName: entry.name,
       squadId: entry.squadId,
       boxCount: squares.filter((square) => square.contestEntryId === entry.id).length,
-      periodsWon: winners.filter((winner) => winner.contestEntryId === entry.id).length,
       displayPosition: positionOf.get(entry.id)?.displayPosition ?? null,
       position: positionOf.get(entry.id)?.position ?? Number.MAX_SAFE_INTEGER,
     }));

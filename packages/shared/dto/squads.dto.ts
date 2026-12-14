@@ -73,7 +73,6 @@ export type SquadOwnerDto = z.infer<typeof SquadOwnerDtoSchema>;
 export const SquadDtoSchema = z.object({
   id: z.uuid(),
   leagueId: z.uuid(),
-  createdBy: z.uuid(),
   name: z.string().describe('Squad display name.'),
   iconKey: z.enum(TeamIconKeyValues).describe('Selected built-in team icon key from the curated PoolMaster team icon catalog.'),
   isActive: z

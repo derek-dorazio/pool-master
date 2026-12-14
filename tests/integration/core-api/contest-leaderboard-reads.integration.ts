@@ -766,8 +766,8 @@ describe('Contest leaderboard snapshots (#1435)', () => {
       expect((await poll(contest.id, viewerHeaders)).statusCode).toBe(200);
       const [row] = await snapshotRows(contest.id);
       const stored = expectDefined(row).board as { board: { entries: Record<string, unknown>[] } };
-      // As a board written before a deploy that added `totalScore` to each entry would be stored.
-      const withoutField = { ...stored, board: { ...stored.board, entries: stored.board.entries.map(({ totalScore: _dropped, ...entry }) => entry) } };
+      // As a board written before a deploy that added `totalScoreText` to each entry would be stored.
+      const withoutField = { ...stored, board: { ...stored.board, entries: stored.board.entries.map(({ totalScoreText: _dropped, ...entry }) => entry) } };
       // poolmaster-allow-computed-write: stands in for a board an earlier deploy stored
       const storeOldBoard = (boardFormat: number) => getPrisma().contestLeaderboardSnapshot.updateMany({ where: { contestId: contest.id }, data: { boardFormat, board: withoutField as Prisma.InputJsonValue } });
 
@@ -780,7 +780,7 @@ describe('Contest leaderboard snapshots (#1435)', () => {
       const read = await poll(contest.id, viewerHeaders);
 
       expect(read.statusCode).toBe(200);
-      expect(read.json<{ entries: { totalScore: number }[] }>().entries.map((entry) => entry.totalScore)).toEqual([-8]);
+      expect(read.json<{ entries: { totalScoreText: string }[] }>().entries.map((entry) => entry.totalScoreText)).toEqual(['-8']);
       expect(await snapshotRows(contest.id)).toMatchObject([{ boardFormat: LEADERBOARD_BOARD_FORMAT }]);
     });
 

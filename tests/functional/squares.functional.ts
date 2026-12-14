@@ -261,8 +261,8 @@ describe('SDK Functional: Super Bowl squares', () => {
     const settled = expectMatchesSchema(SquaresBoardResponseSchema, (await getSquaresBoard({ client: alice.client, path: { contestId } })).data);
     expect(settled.winners.map((winner) => [winner.periodNumber, winner.contestEntryId, winner.entryName !== null]))
       .toEqual([[1, aliceEntry, true], [2, bobEntry, true], [3, null, false], [4, aliceEntry, true]]);
-    expect(settled.entries.map((entry) => [entry.contestEntryId, entry.boxCount, entry.periodsWon, entry.displayPosition]))
-      .toEqual([[aliceEntry, 10, 2, '1'], [bobEntry, 9, 1, '2']]);
+    expect(settled.entries.map((entry) => [entry.contestEntryId, entry.boxCount, entry.displayPosition]))
+      .toEqual([[aliceEntry, 10, '1'], [bobEntry, 9, '2']]);
   });
 });
 
@@ -363,7 +363,7 @@ describe('SDK Functional: squares on each league\'s final, scored at the end of 
       const settled = expectMatchesSchema(SquaresBoardResponseSchema, (await getSquaresBoard({ client: member.client, path: { contestId } })).data);
       expect(settled.winners.map((winner) => [winner.periodNumber, winner.rowIndex, winner.contestEntryId]))
         .toEqual(Array.from({ length: count }, (_, index) => [index + 1, 0, topRow]));
-      expect(settled.entries.map((entry) => [entry.contestEntryId, entry.periodsWon, entry.displayPosition])).toEqual([[topRow, count, '1'], [leftColumn, 0, '2']]);
+      expect(settled.entries.map((entry) => [entry.contestEntryId, entry.displayPosition])).toEqual([[topRow, '1'], [leftColumn, '2']]);
     },
     120_000,
   );

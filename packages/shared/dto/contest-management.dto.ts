@@ -261,9 +261,7 @@ const ContestTemplateSlotDtoSchema = z.object({
   name: z.string().nullable().describe('The league\'s proper name for the slot, such as "Super Bowl"; null: screens use the word for its kind.'),
   slotKind: z.enum(SlotKind).describe('What kind of slot it is: a WEEK of games, a postseason ROUND, a TOURNAMENT of its own, a PLAY_IN.'),
   weekNumber: z.number().int().nullable().describe('For a WEEK slot, its week; null otherwise.'),
-  sportLeagueCompetitionId: z.uuid().describe('The competition the slot is in (#2153); a template\'s slots all sit in one.'),
   competitionCode: z.string().describe('That competition\'s code, such as REGULAR or CFP; nothing parses it.'),
-  competitionOrderIndex: z.number().int().min(1).describe('That competition\'s place in its phase.'),
   phase: z.enum(LeaguePhase).describe('Its phase\'s kind: PRESEASON, REGULAR, POSTSEASON_CONFERENCE or POSTSEASON.'),
   matchFormat: z.enum(MatchFormat).describe('How the slot\'s games are contested: HEAD_TO_HEAD or FIELD.'),
 }).describe('One slot definition a contest template covers (#2010), with the facts screens show.');
@@ -426,8 +424,6 @@ const ContestOfferingDtoSchema = z.object({
   startsAt: z.iso.datetime().nullable().describe('The covered slots\' earliest start; null until one has its games.'),
   endsAt: z.iso.datetime().nullable().describe('The covered slots\' latest end; null until one has its games.'),
   opening: z.enum([ContestOpening.OPEN, ContestOpening.NOT_YET]).describe('OPEN: a contest of the offering can be created now. NOT_YET: its event is not released or its field is not loaded. An offering that can no longer open is left out.'),
-  openingReason: z.enum(ContestOpeningReason).nullable().describe('Why it is NOT_YET (EVENT_NOT_RELEASED or FIELD_NOT_LOADED); null when OPEN.'),
-  defaultScoring: ContestScoringDtoSchema.describe('The template\'s scoring, which a contest made from the offering starts with (#2018).'),
   teams: z.array(ContestOfferingTeamDtoSchema).describe('The teams seated in its covered slots\' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round.'),
 }).describe('A template plus the Season slots a contest made from it would cover now (#2020). Computed on each read, never stored.');
 export type ContestOfferingDto = z.infer<typeof ContestOfferingDtoSchema>;

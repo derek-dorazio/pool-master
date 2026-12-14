@@ -34,7 +34,6 @@ export function toCupDto(view: CupView): CupDto {
     championshipYear: view.cup.championshipYear,
     sportLeagueId: view.cup.sportLeagueId,
     sportLeagueName: view.sportLeagueName,
-    cupDefinitionId: view.cup.cupDefinitionId,
     nameKind: view.definition.nameKind,
     properName: view.definition.properName,
     name: cupName(view),

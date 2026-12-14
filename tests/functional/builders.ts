@@ -40,7 +40,6 @@ export interface RegisteredUserContext {
       accessToken: string;
       refreshToken: string;
       csrfToken: string;
-      expiresIn: number;
     };
     user: {
       id: string;
@@ -56,7 +55,6 @@ export interface RegisteredUserContext {
       accessToken: string;
       refreshToken: string;
       csrfToken: string;
-      expiresIn: number;
     };
     user: {
       id: string;

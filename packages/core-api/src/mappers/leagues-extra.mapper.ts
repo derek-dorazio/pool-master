@@ -53,8 +53,6 @@ export function mapLeagueInvitationToDto(
     currentUses: invitation.currentUses,
     invitedBy: invitation.invitedBy,
     expiresAt: invitation.expiresAt?.toISOString() ?? null,
-    acceptedAt: invitation.acceptedAt?.toISOString() ?? null,
-    acceptedBy: invitation.acceptedBy ?? null,
     emailStatus: emailState?.status ?? null,
     emailSkipReason: emailState?.skipReason ?? null,
     createdAt: invitation.createdAt.toISOString(),

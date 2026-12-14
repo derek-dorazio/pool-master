@@ -52,7 +52,6 @@ type LeagueSquadFixture = Pick<
   SquadDto,
   | 'id'
   | 'leagueId'
-  | 'createdBy'
   | 'name'
   | 'iconKey'
   | 'isActive'
@@ -164,7 +163,6 @@ const baseSquadMember: LeagueSquadMemberFixture = {
 const baseLeagueSquad: LeagueSquadFixture = {
   id: 'team-1',
   leagueId: 'league-1',
-  createdBy: 'user-1',
   name: 'Casey Crushers',
   iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
   isActive: true,

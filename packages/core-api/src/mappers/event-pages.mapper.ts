@@ -10,7 +10,6 @@ export function toEventPageOfferDto(view: EventPageOfferView): EventPageOfferDto
     sortOrder: view.offer.sortOrder,
     isPrimary: view.offer.isPrimary,
     state: view.state,
-    waitingFor: view.waitingFor,
     nextSlot: {
       seasonSlotId: view.nextSlot.seasonSlotId,
       sportEventId: view.nextSlot.sportEventId,
@@ -48,7 +47,6 @@ export function toEventPageDto(view: EventPageView): EventPageDto {
     redirectTo: view.page.redirectTo === null ? null : toAddressDto(view.page.redirectTo),
     sportLeagueId: view.page.sportLeagueId,
     sportLeagueName: view.page.sportLeagueName,
-    sportLeagueCompetitionSlotId: view.page.sportLeagueCompetitionSlotId,
     offers: view.offers.map(toEventPageOfferDto),
   };
 }

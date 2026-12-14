@@ -154,8 +154,6 @@ describe('offeringsOf', () => {
       startsAt: new Date('2026-12-08T18:00:00.000Z'),
       endsAt: new Date('2026-12-09T03:00:00.000Z'),
       opening: ContestOpening.OPEN,
-      openingReason: null,
-      defaultScoring: PICK_EM_SCORING,
     });
   });
 
@@ -333,13 +331,15 @@ describe('an offering on the wire', () => {
     endsAt: new Date('2026-12-14T04:00:00.000Z'),
     opening: ContestOpening.OPEN,
     openingReason: null,
-    defaultScoring: PICK_EM_SCORING,
     teams: [{ participantId: 'team-kc', name: 'Chiefs' }],
   } as const;
 
-  it('sends its dates as ISO strings and every other fact as offeringsOf computed it', () => {
-    expect(toContestOfferingDto({ ...offering, seasonSlotIds: [...offering.seasonSlotIds], teams: [...offering.teams] })).toEqual({
+  it('sends its dates as ISO strings and every other fact as offeringsOf computed it, but not why it is not open yet, which only the commissioner notice reads', () => {
+    const dto = toContestOfferingDto({ ...offering, seasonSlotIds: [...offering.seasonSlotIds], teams: [...offering.teams] });
+    expect(dto).not.toHaveProperty('openingReason');
+    expect(dto).toEqual({
       ...offering,
+      openingReason: undefined,
       startsAt: '2026-12-06T18:00:00.000Z',
       endsAt: '2026-12-14T04:00:00.000Z',
     });

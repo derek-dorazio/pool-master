@@ -108,7 +108,7 @@ function entry(contestId: string, squadId: string, status: 'DRAFT' | 'SUBMITTED'
     squadName: squadId,
     entryNumber: 1,
     name: `${squadId} entry`,
-    slots: [{ contestSeasonSlotId: `contest-slot-event-${contestId}`, status, submittedAt: status === 'SUBMITTED' ? '2026-04-02T00:00:00.000Z' : null }],
+    slots: [{ contestSeasonSlotId: `contest-slot-event-${contestId}`, status }],
     picksCount: 6,
     createdAt: '2026-04-01T00:00:00.000Z',
     updatedAt: '2026-04-01T00:00:00.000Z',

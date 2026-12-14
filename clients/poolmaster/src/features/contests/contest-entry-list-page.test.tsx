@@ -173,7 +173,6 @@ function buildEntry(overrides: Partial<{
     slots: [{
       contestSeasonSlotId: 'contest-slot-event-1',
       status: overrides.status ?? 'SUBMITTED',
-      submittedAt: (overrides.status ?? 'SUBMITTED') === 'SUBMITTED' ? '2026-04-15T00:00:00.000Z' : null,
     }],
     tiebreakerValue: null,
     picksCount: overrides.picksCount ?? 0,
@@ -185,7 +184,6 @@ function buildEntry(overrides: Partial<{
 
 function primeMocks(opts?: {
   contestStatus?: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
-  picksRevealed?: boolean;
   entries?: ReturnType<typeof buildEntry>[];
   myTeamId?: string;
   role?: 'MEMBER' | 'COMMISSIONER';
@@ -218,8 +216,7 @@ function primeMocks(opts?: {
   salaryCap?: number;
 }) {
   const contestStatus = opts?.contestStatus ?? 'OPEN';
-  const picksRevealed = opts?.picksRevealed ?? (contestStatus !== 'OPEN' && contestStatus !== 'DRAFT');
-  const entries = opts?.entries ?? [];
+    const entries = opts?.entries ?? [];
   const myTeamId = opts?.myTeamId ?? 'squad-1';
   const myEntries = entries.filter((entry) => entry.squadId === myTeamId);
 
@@ -305,7 +302,6 @@ function primeMocks(opts?: {
     data: {
       contestId: 'contest-1',
       total: entries.length,
-      picksRevealed,
       entries,
     },
   });
