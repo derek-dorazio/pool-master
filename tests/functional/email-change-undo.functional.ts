@@ -51,17 +51,17 @@ describe('SDK Functional: undoing an email change (#903 A5)', () => {
     expect(mail.text).toContain(`was changed to ${newEmail} on`);
     expect(await sentMailWithSubject(newEmail, CHANGED_SUBJECT)).toHaveLength(0);
 
-    const undone = await undoEmailChange({ client: getSdkClient(), body: { token: undoTokenIn(mail) } });
+    const undone = await undoEmailChange({ throwOnError: false, client: getSdkClient(), body: { token: undoTokenIn(mail) } });
     expect(undone.response?.status).toBe(200);
     expect(SuccessResponseSchema.safeParse(undone.data).success).toBe(true);
 
     expectFunctionalError(
-      await refreshToken({ client: createCookieSessionClient(user.login.tokens) }),
+      await refreshToken({ throwOnError: false, client: createCookieSessionClient(user.login.tokens) }),
       { status: 401, code: 'INVALID_REFRESH_TOKEN' },
     );
     // Whoever changed the address knew this password, so the undo replaced it.
     expectFunctionalError(
-      await loginUser({ client: getSdkClient(), body: { identifier: user.email, password: 'Original-Pass1' } }),
+      await loginUser({ throwOnError: false, client: getSdkClient(), body: { identifier: user.email, password: 'Original-Pass1' } }),
       { status: 401, code: 'INVALID_CREDENTIALS' },
     );
     await requestPasswordReset({ client: getSdkClient(), body: { identifier: user.email } });
@@ -79,7 +79,7 @@ describe('SDK Functional: undoing an email change (#903 A5)', () => {
     await undoEmailChange({ client: getSdkClient(), body: { token } });
 
     expectFunctionalError(
-      await undoEmailChange({ client: getSdkClient(), body: { token } }),
+      await undoEmailChange({ throwOnError: false, client: getSdkClient(), body: { token } }),
       { status: 400, code: 'EMAIL_CHANGE_UNDO_LINK_INVALID' },
     );
   });

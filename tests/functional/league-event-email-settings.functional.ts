@@ -40,6 +40,7 @@ describe('SDK Functional: league favorite sports and event email settings (#851,
     expect(none).toEqual({ favoriteSportLeagueIds: [], preferredSport: null });
 
     const saved = await updateLeagueEventEmailSettings({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: { favoriteSportLeagueIds: [last.id, first.id, last.id], eventEmailDelivery: EventEmailDelivery.WEEKLY_DIGEST },
@@ -55,6 +56,7 @@ describe('SDK Functional: league favorite sports and event email settings (#851,
     expect(favorites).toEqual({ favoriteSportLeagueIds: [first.id, last.id], preferredSport: first.sport });
 
     const unknown = await updateLeagueEventEmailSettings({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: { favoriteSportLeagueIds: [randomUUID()], eventEmailDelivery: EventEmailDelivery.PER_EVENT },
@@ -63,12 +65,13 @@ describe('SDK Functional: league favorite sports and event email settings (#851,
     expect(unknown.error?.error.code).toBe('SPORT_LEAGUE_NOT_FOUND');
 
     const byMember = await updateLeagueEventEmailSettings({
+      throwOnError: false,
       client: member.client,
       path: { id: league.id },
       body: { favoriteSportLeagueIds: [], eventEmailDelivery: EventEmailDelivery.PER_EVENT },
     });
     expect(byMember.response?.status).toBe(403);
-    expect((await getLeagueFavoriteSportLeagues({ client: member.client, path: { id: league.id } })).response?.status).toBe(403);
+    expect((await getLeagueFavoriteSportLeagues({ throwOnError: false, client: member.client, path: { id: league.id } })).response?.status).toBe(403);
     expect(await getFunctionalPrisma().leagueFavoriteSportLeague.count({ where: { leagueId: league.id } })).toBe(2);
   });
 });

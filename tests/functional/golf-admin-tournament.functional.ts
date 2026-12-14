@@ -150,6 +150,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     const players: Array<{ id: string; rank: number }> = [];
     for (let i = 0; i < 20; i += 1) {
       const p = await createParticipant({
+        throwOnError: false,
         client: c,
         body: { sportLeagueId, participantType: 'INDIVIDUAL', name: `${RUN} Player ${i}`, shortName: `P${i}`, nationality: 'USA' },
       });
@@ -160,6 +161,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     }
 
     const rosterApply = await updateSportLeagueParticipantRankings({
+      throwOnError: false,
       client: c,
       path: { sportLeagueId },
       body: { rankings: players.map((p) => ({ participantId: p.id, ranking: p.rank })) },
@@ -194,7 +196,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     expect(expectDefined(defaultTiers.data).tiers.length).toBe(6);
 
     // --- The field: the tour's 20 golfers, ranked and seeded in the grid ------------
-    const fieldAdd = await addEventParticipants({ client: c, path: { eventId }, body: { participantIds: players.map((p) => p.id) } });
+    const fieldAdd = await addEventParticipants({ throwOnError: false, client: c, path: { eventId }, body: { participantIds: players.map((p) => p.id) } });
     expect(fieldAdd.response?.status).toBe(200);
     expect(expectDefined(fieldAdd.data).added).toBe(20);
     // Each row's distinct values cost a write of their own, so the 20 rows go up in two saves of
@@ -203,7 +205,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     const fieldRowOf = (participantId: string) => expectDefined(added.find((e) => e.participantId === participantId)).id;
     const seedRows = players.map((p, index) => ({ sportEventParticipantId: fieldRowOf(p.id), ranking: p.rank, seedNumber: index + 1 }));
     for (const participants of [seedRows.slice(0, 10), seedRows.slice(10)]) {
-      const seeding = await updateEventParticipants({ client: c, path: { eventId }, body: { participants } });
+      const seeding = await updateEventParticipants({ throwOnError: false, client: c, path: { eventId }, body: { participants } });
       expect(seeding.response?.status).toBe(200);
     }
 
@@ -215,6 +217,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
 
     // --- Withdraw two golfers ---------------------------------------------------
     const wd = await updateEventParticipants({
+      throwOnError: false,
       client: c,
       path: { eventId },
       body: {
@@ -236,7 +239,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     });
     const guestId = expectDefined(guest.data).participant.id;
     created.participantIds.add(guestId);
-    const bulkAdd = await addEventParticipants({ client: c, path: { eventId }, body: { participantIds: [guestId] } });
+    const bulkAdd = await addEventParticipants({ throwOnError: false, client: c, path: { eventId }, body: { participantIds: [guestId] } });
     expect(bulkAdd.response?.status).toBe(200);
     expect(expectDefined(bulkAdd.data).added).toBe(1);
 
@@ -258,6 +261,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     const oversizedTarget = expectDefined(field.data).participants[5];
     expectFunctionalError(
       await updateEventParticipants({
+        throwOnError: false,
         client: c,
         path: { eventId },
         body: { participants: [{ sportEventParticipantId: oversizedTarget.id, ranking: oversized }] },
@@ -278,6 +282,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
 
     // --- Reshape to 4 tiers, then auto-assign in the field's order ---------------
     const fourTiers = await replaceEventSlotTiers({
+      throwOnError: false,
       client: c,
       path: await tierSetSlotPath(c, eventId),
       body: {
@@ -288,7 +293,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     expect(fourTiers.response?.status).toBe(200);
     const tierKeyById = new Map(expectDefined(fourTiers.data).tiers.map((tier) => [tier.id, tier.tierKey]));
 
-    const autoTiers = await autoAssignEventSlotTiers({ client: c, path: await tierSetSlotPath(c, eventId), body: { tierSize: 6 } });
+    const autoTiers = await autoAssignEventSlotTiers({ throwOnError: false, client: c, path: await tierSetSlotPath(c, eventId), body: { tierSize: 6 } });
     expect(autoTiers.response?.status).toBe(200);
     // The guest golfer is tiered alongside everyone else (tiering ignores affiliation).
     const guestAfterTiering = expectDefined(expectDefined(autoTiers.data).participants.find((e) => e.participantId === guestId));
@@ -296,7 +301,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
 
     // --- Auto-assign prices; tier placement must be untouched ------------------
     const tierKeyBySep = new Map(expectDefined(autoTiers.data).participants.map((e) => [e.id, tierKeyById.get(e.valuation?.sportEventTierId ?? '')]));
-    const prices = await autoAssignEventSlotPrices({ client: c, path: await tierSetSlotPath(c, eventId), body: await standardPricingFor(c) });
+    const prices = await autoAssignEventSlotPrices({ throwOnError: false, client: c, path: await tierSetSlotPath(c, eventId), body: await standardPricingFor(c) });
     expect(prices.response?.status).toBe(200);
     let pricedCount = 0;
     expectDefined(prices.data).participants.forEach((e) => {
@@ -317,6 +322,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     const placed = expectDefined(prices.data).participants.filter((e) => e.valuation?.sportEventTierId);
     const mover = expectDefined(placed.find((e) => tierKeyById.get(expectDefined(expectDefined(e.valuation).sportEventTierId)) === 'tier-1'));
     const replaced = await replaceEventSlotTierAssignments({
+      throwOnError: false,
       client: c,
       path: await tierSetSlotPath(c, eventId),
       body: {
@@ -333,11 +339,11 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     // The generic status move is gone (#2013): an event moves with its slots, so the route answers 404.
     const gone = await c.post({ url: '/api/v1/events/{eventId}/transition', path: { eventId }, body: { toStatus: 'SCHEDULED' }, headers: { 'Content-Type': 'application/json' } });
     expect(gone.response?.status).toBe(404);
-    const released = await releaseEvent({ client: c, path: { eventId } });
+    const released = await releaseEvent({ throwOnError: false, client: c, path: { eventId } });
     expect(released.response?.status).toBe(200);
     expect(expectDefined(released.data).event.status).toBe('SCHEDULED');
     expectFunctionalError(
-      await autoAssignEventSlotTiers({ client: c, path: await tierSetSlotPath(c, eventId), body: { tierSize: 6 } }),
+      await autoAssignEventSlotTiers({ throwOnError: false, client: c, path: await tierSetSlotPath(c, eventId), body: { tierSize: 6 } }),
       { status: 409, code: 'SPORT_EVENT_TIERS_LOCKED' },
     );
 
@@ -354,17 +360,18 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
       thru: 18,
       status: 'FINISHED' as const,
     }));
-    const preview = await previewEventGolfRoundScores({ client: c, path: { eventId, roundNumber: 1 }, body: { rows: scoreRows } });
+    const preview = await previewEventGolfRoundScores({ throwOnError: false, client: c, path: { eventId, roundNumber: 1 }, body: { rows: scoreRows } });
     expect(preview.response?.status).toBe(200);
     expect(expectMatchesSchema(GolfRoundScorePreviewResponseSchema, preview.data).rollup.unresolved).toBe(0);
 
-    const applyScores = await applyEventGolfRoundScores({ client: c, path: { eventId, roundNumber: 1 }, body: { rows: scoreRows } });
+    const applyScores = await applyEventGolfRoundScores({ throwOnError: false, client: c, path: { eventId, roundNumber: 1 }, body: { rows: scoreRows } });
     expect(applyScores.response?.status).toBe(200);
     const scored = expectDefined(expectDefined(applyScores.data).participants.find((e) => e.id === expectDefined(field.data).participants[0].id));
     expect(scored.rounds[0].golf).toMatchObject({ strokes: 70, scoreToPar: -1 });
     expect(scored.standing?.golf).toMatchObject({ eventScoreToPar: -1 });
 
     const correction = await updateEventParticipantGolfRoundScore({
+      throwOnError: false,
       client: c,
       path: { eventId, roundNumber: 1, sportEventParticipantId: expectDefined(field.data).participants[0].id },
       body: { strokes: 65, status: 'FINISHED' },
@@ -379,10 +386,10 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
 
     // --- Re-settle (18.B): Settle again is gone; a completed slot is settled again from its findings ---
     const slot = expectDefined(expectDefined(toDone.data).event.slots[0]);
-    const resettlePreview = await previewEventSlotResettle({ client: c, path: { eventId, seasonSlotId: slot.id } });
+    const resettlePreview = await previewEventSlotResettle({ throwOnError: false, client: c, path: { eventId, seasonSlotId: slot.id } });
     expect(resettlePreview.response?.status).toBe(200);
     const resettleSentAt = new Date();
-    const resettle = await resettleEventSlot({ client: c, path: { eventId, seasonSlotId: slot.id } });
+    const resettle = await resettleEventSlot({ throwOnError: false, client: c, path: { eventId, seasonSlotId: slot.id } });
     expect(resettle.response?.status).toBe(200);
     expect(expectDefined(resettle.data)).toEqual(expectDefined(resettlePreview.data));
     const queued = await getFunctionalPrisma().backgroundJob.findMany({
@@ -403,23 +410,25 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     const deny = { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' };
 
     // Deliberately malformed ids and bodies: the refusal must not depend on — or reveal — the input's shape.
-    expectFunctionalError(await updateSportLeague({ client: c, path: { sportLeagueId: 'x' }, body: { name: 'x' } }), deny);
-    expectFunctionalError(await resettleEventSlot({ client: c, path: { eventId: 'x', seasonSlotId: 'x' } }), deny);
-    expectFunctionalError(await addEventParticipants({ client: c, path: { eventId: 'x' }, body: { participantIds: [] } }), deny);
-    expectFunctionalError(await autoAssignEventSlotTiers({ client: c, path: { eventId: 'x', seasonSlotId: 'x' }, body: {} }), deny);
-    expectFunctionalError(await autoAssignEventSlotPrices({ client: c, path: { eventId: 'x', seasonSlotId: 'x' }, body: standardSlotPricing(randomUUID()) }), deny);
-    expectFunctionalError(await replaceEventSlotTierAssignments({ client: c, path: { eventId: 'x', seasonSlotId: 'x' }, body: { assignments: [] } }), deny);
-    expectFunctionalError(await applyEventGolfRoundScores({ client: c, path: { eventId: 'x', roundNumber: 1 }, body: { rows: [] } }), deny);
-    expectFunctionalError(await updateEventParticipantGolfRoundScore({ client: c, path: { eventId: 'x', roundNumber: 1, sportEventParticipantId: 'x' }, body: { strokes: 70 } }), deny);
+    expectFunctionalError(await updateSportLeague({ throwOnError: false, client: c, path: { sportLeagueId: 'x' }, body: { name: 'x' } }), deny);
+    expectFunctionalError(await resettleEventSlot({ throwOnError: false, client: c, path: { eventId: 'x', seasonSlotId: 'x' } }), deny);
+    expectFunctionalError(await addEventParticipants({ throwOnError: false, client: c, path: { eventId: 'x' }, body: { participantIds: [] } }), deny);
+    expectFunctionalError(await autoAssignEventSlotTiers({ throwOnError: false, client: c, path: { eventId: 'x', seasonSlotId: 'x' }, body: {} }), deny);
+    expectFunctionalError(await autoAssignEventSlotPrices({ throwOnError: false, client: c, path: { eventId: 'x', seasonSlotId: 'x' }, body: standardSlotPricing(randomUUID()) }), deny);
+    expectFunctionalError(await replaceEventSlotTierAssignments({ throwOnError: false, client: c, path: { eventId: 'x', seasonSlotId: 'x' }, body: { assignments: [] } }), deny);
+    expectFunctionalError(await applyEventGolfRoundScores({ throwOnError: false, client: c, path: { eventId: 'x', roundNumber: 1 }, body: { rows: [] } }), deny);
+    expectFunctionalError(await updateEventParticipantGolfRoundScore({ throwOnError: false, client: c, path: { eventId: 'x', roundNumber: 1, sportEventParticipantId: 'x' }, body: { strokes: 70 } }), deny);
     expectFunctionalError(await createEvent({
+      throwOnError: false,
       client: c,
       body: { seasonSlotIds: [ANY_UUID], name: 'x' },
     }), deny);
     expectFunctionalError(await createTestSlot({
+      throwOnError: false,
       client: c,
       path: { sportLeagueId: ANY_UUID },
       body: { slotDefinitionId: ANY_UUID, label: 'x', startsAt: '2030-01-01T00:00:00.000Z' },
     }), deny);
-    expectFunctionalError(await createParticipant({ client: c, body: { sportLeagueId: ANY_UUID, participantType: 'INDIVIDUAL', name: `denied-${RUN}` } }), deny);
+    expectFunctionalError(await createParticipant({ throwOnError: false, client: c, body: { sportLeagueId: ANY_UUID, participantType: 'INDIVIDUAL', name: `denied-${RUN}` } }), deny);
   });
 });

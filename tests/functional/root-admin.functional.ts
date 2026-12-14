@@ -58,6 +58,7 @@ describe('SDK Functional: Root Admin', () => {
     });
 
     const response = await listCustomerUsers({
+      throwOnError: false,
       client: user.client,
     });
 
@@ -67,6 +68,7 @@ describe('SDK Functional: Root Admin', () => {
     });
 
     const providerResponse = await getProviderSyncRun({
+      throwOnError: false,
       client: user.client,
       path: { syncRunId: randomUUID() },
     });
@@ -77,6 +79,7 @@ describe('SDK Functional: Root Admin', () => {
     });
 
     const leagueResponse = await listCustomerLeagues({
+      throwOnError: false,
       client: user.client,
     });
 
@@ -86,6 +89,7 @@ describe('SDK Functional: Root Admin', () => {
     });
 
     const prepareSyncResponse = await submitEventSync({
+      throwOnError: false,
       client: user.client,
       path: { eventId: randomUUID() },
       body: { kinds: ['SCORES'] },
@@ -97,6 +101,7 @@ describe('SDK Functional: Root Admin', () => {
     });
 
     const roleResponse = await updateUserProfile({
+      throwOnError: false,
       client: user.client,
       path: {
         userId: user.userId,
@@ -145,6 +150,7 @@ describe('SDK Functional: Root Admin', () => {
     await promoteToRootAdmin(user);
 
     const response = await getUser({
+      throwOnError: false,
       client: user.client,
       path: {
         userId: '00000000-0000-0000-0000-000000000000',
@@ -243,6 +249,7 @@ describe('SDK Functional: Root Admin', () => {
     // #2415 — a root admin sets another account's status: suspended refuses its sign-in, and
     // back to Active restores it.
     const suspendResponse = await setUserStatus({
+      throwOnError: false,
       client: rootAdmin.client,
       path: { userId: targetUser.userId },
       body: { status: 'SUSPENDED' },
@@ -250,12 +257,14 @@ describe('SDK Functional: Root Admin', () => {
     expect(suspendResponse.response?.status).toBe(200);
     expect(suspendResponse.data?.user.status).toBe('SUSPENDED');
     const suspendedLogin = await loginUser({
+      throwOnError: false,
       client: getSdkClient(),
       body: { identifier: targetUser.username, password: 'OriginalPass123!' },
     });
     expect(suspendedLogin.response?.status).toBe(403);
 
     const activeResponse = await setUserStatus({
+      throwOnError: false,
       client: rootAdmin.client,
       path: { userId: targetUser.userId },
       body: { status: 'ACTIVE' },
@@ -338,6 +347,7 @@ describe('SDK Functional: Root Admin', () => {
 
     // Opening the run reads its outcome and its detailed diagnostics (#1174).
     const runResponse = await getProviderSyncRun({
+      throwOnError: false,
       client: user.client,
       path: { syncRunId: completedRunId },
     });
@@ -463,6 +473,7 @@ describe('SDK Functional: Root Admin', () => {
     });
     expect(plainListResponse.data?.templates.map((entry) => entry.id)).toContain(template.id);
     const plainUpdateResponse = await updateContestConfigTemplate({
+      throwOnError: false,
       client: plainUser.client,
       path: {
         templateId: template.id,
@@ -524,13 +535,13 @@ describe('SDK Functional: Root Admin', () => {
 
     const bracket = await templateOf('nfl-bracket-doubling');
     expectFunctionalError(
-      await updateContestConfigTemplate({ client: user.client, path: { templateId: bracket.id }, body: { slotDefinitionIds: [week.id] } }),
+      await updateContestConfigTemplate({ throwOnError: false, client: user.client, path: { templateId: bracket.id }, body: { slotDefinitionIds: [week.id] } }),
       { status: 422, code: 'CONTEST_CONFIG_TEMPLATE_BRACKET_OUTSIDE_KNOCKOUT' },
     );
     const tiered = await templateOf('nfl-tiered-pick-3');
     expectFunctionalError(
       // A regular-season week and the Super Bowl sit in two competitions, which no contest crosses.
-      await updateContestConfigTemplate({ client: user.client, path: { templateId: tiered.id }, body: { slotDefinitionIds: [week.id, final.id] } }),
+      await updateContestConfigTemplate({ throwOnError: false, client: user.client, path: { templateId: tiered.id }, body: { slotDefinitionIds: [week.id, final.id] } }),
       { status: 422, code: 'CONTEST_CONFIG_TEMPLATE_SPANS_COMPETITIONS' },
     );
 

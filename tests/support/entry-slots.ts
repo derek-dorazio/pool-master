@@ -30,7 +30,7 @@ export async function entrySlotPath(client: Client, contestId: string, entryId: 
 
 /** The event's entry slot, read from the contest as the client sees it (#2016). */
 export async function readEntrySlotId(client: Client, contestId: string, sportEventId: string): Promise<string> {
-  const read = await getContest({ client, path: { contestId } });
+  const read = await getContest({ throwOnError: false, client, path: { contestId } });
   const { contest } = expectDefined(read.data, `contest ${contestId} (${JSON.stringify(read.error)})`);
   return entrySlotIdOf(contest, sportEventId);
 }

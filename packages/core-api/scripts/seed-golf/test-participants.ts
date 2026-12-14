@@ -180,7 +180,7 @@ class ParticipantLoader {
       this.report({ sportLeague: sportLeagueName, subject, action, name: rowName, detail });
     };
 
-    const found = await getLeagueByCode({ client, path: { leagueCode: code } });
+    const found = await getLeagueByCode({ throwOnError: false, client, path: { leagueCode: code } });
     let leagueId = found.data?.league.id ?? null;
     const status = found.response?.status;
     if (leagueId === null && status !== 404) {
@@ -282,7 +282,7 @@ class ParticipantLoader {
    * before its first round to decide its field (#2696). A later run opens it then.
    */
   private async open(client: Client, leagueId: string, contestId: string, contestName: string): Promise<boolean> {
-    const result = await openContest({ client, path: { id: leagueId, contestId } });
+    const result = await openContest({ throwOnError: false, client, path: { id: leagueId, contestId } });
     if (result.error !== undefined && openWaitsForField(result.error)) return false;
     await must(Promise.resolve(result), `Open ${contestName}`);
     return true;

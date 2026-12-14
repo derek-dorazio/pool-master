@@ -64,8 +64,8 @@ describe('SDK Functional: rating profiles, a sport league\'s pick of one, and Re
     const historyMissing = await database.providerSyncFinding.create({ data: { ...seen, kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, participantId: team.id } });
     const unmapped = await database.providerSyncFinding.create({ data: { ...seen, kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, providerValue: 'player-1' } });
 
-    const rerun = await rerunProviderSyncFindingRatings({ client: c, path: { findingId: historyMissing.id } });
-    const refused = await rerunProviderSyncFindingRatings({ client: c, path: { findingId: unmapped.id } });
+    const rerun = await rerunProviderSyncFindingRatings({ throwOnError: false, client: c, path: { findingId: historyMissing.id } });
+    const refused = await rerunProviderSyncFindingRatings({ throwOnError: false, client: c, path: { findingId: unmapped.id } });
 
     expect(rerun.response?.status).toBe(200);
     expect(expectMatchesSchema(ProviderSyncFindingResponseSchema, rerun.data).finding).toMatchObject({ participant: team, seasonSlot: null, providerValue: null });
@@ -78,6 +78,6 @@ describe('SDK Functional: rating profiles, a sport league\'s pick of one, and Re
   it('refuses the rating profile list to a member who is not a root admin with 403 ROOT_ADMIN_ACCESS_REQUIRED', async () => {
     const member = await buildRegisteredUser({ displayName: 'Rating Member' });
 
-    expectFunctionalError(await listPlatformRatingProfiles({ client: member.client }), { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
+    expectFunctionalError(await listPlatformRatingProfiles({ throwOnError: false, client: member.client }), { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
   });
 });

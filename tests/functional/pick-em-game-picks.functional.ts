@@ -137,12 +137,13 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
       path: { eventId },
       body: { rows: TEAMS.map((name, index) => ({ playerName: `${name} ${RUN}`, seedNumber: index + 1 })) },
     })).response?.status).toBe(200);
-    expect((await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
-    expect((await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
     const rowOf = (name: string) => expectDefined(field.find((row) => row.participant.name === `${name} ${RUN}`), name).id;
 
     const loaded = await loadEventBracket({
+      throwOnError: false,
       client: a,
       path: { eventId },
       body: {
@@ -177,10 +178,10 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
     };
     // A ranked pick'em (#2165) only where the league's feed sends a weekly poll: this league has none.
     expectFunctionalError(
-      await createContest({ client: commissioner.client, path: { id: league.id }, body: { ...contestBody, configuration: { ...contestBody.configuration, rankedTopN: 25 } } }),
+      await createContest({ throwOnError: false, client: commissioner.client, path: { id: league.id }, body: { ...contestBody, configuration: { ...contestBody.configuration, rankedTopN: 25 } } }),
       { status: 422, code: 'PICK_EM_RANKED_TOP_N_UNAVAILABLE' },
     );
-    const contest = await createContest({ client: commissioner.client, path: { id: league.id }, body: contestBody });
+    const contest = await createContest({ throwOnError: false, client: commissioner.client, path: { id: league.id }, body: contestBody });
     expect(contest.response?.status).toBe(201);
     const contestId = expectDefined(contest.data).contest.id;
     expect(expectDefined(contest.data).contest.contestFormat).toBe(ContestFormat.PREDICTION);
@@ -200,28 +201,28 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
     expect(empty.games.map((game) => game.matchNumber)).toEqual([1, 2]);
     // There are no tie picks (#2016): a pick names its team (or in a bracket a fed seat), and one naming neither is refused as a validation error.
     expectFunctionalError(
-      await saveGamePicks({ client: commissioner.client, path: week, body: { picks: [{ sportEventRoundMatchId: game1.id, sportEventParticipantId: null, confidence: 1 }] } }),
+      await saveGamePicks({ throwOnError: false, client: commissioner.client, path: week, body: { picks: [{ sportEventRoundMatchId: game1.id, sportEventParticipantId: null, confidence: 1 }] } }),
       { status: 400, code: 'FST_ERR_VALIDATION' },
     );
 
     // --- Picking and submitting before the first kickoff ---------------------------------------
     expectFunctionalError(
-      await saveGamePicks({ client: member.client, path: week, body: { picks: [pick(game1, 'home', 1)] } }),
+      await saveGamePicks({ throwOnError: false, client: member.client, path: week, body: { picks: [pick(game1, 'home', 1)] } }),
       { status: 403, code: 'ENTRY_ACCESS_DENIED' },
     );
     expectFunctionalError(
-      await saveGamePicks({ client: commissioner.client, path: week, body: { picks: [pick(game1, 'home', 3)] } }),
+      await saveGamePicks({ throwOnError: false, client: commissioner.client, path: week, body: { picks: [pick(game1, 'home', 3)] } }),
       { status: 409, code: 'PREDICTION_CONFIDENCE_INVALID' },
     );
     expect((await saveGamePicks({ client: commissioner.client, path: week, body: { picks: [pick(game1, 'home', 2)] } })).data?.pickedCount).toBe(1);
-    expectFunctionalError(await submitGamePicks({ client: commissioner.client, path: week }), { status: 409, code: 'PREDICTION_WEEK_INCOMPLETE' });
+    expectFunctionalError(await submitGamePicks({ throwOnError: false, client: commissioner.client, path: week }), { status: 409, code: 'PREDICTION_WEEK_INCOMPLETE' });
 
     expect((await saveGamePicks({ client: commissioner.client, path: week, body: { picks: [pick(game2, 'away', 2)] } })).data?.canSubmit).toBe(false);
-    expectFunctionalError(await submitGamePicks({ client: commissioner.client, path: week }), { status: 409, code: 'PREDICTION_CONFIDENCE_INVALID' });
+    expectFunctionalError(await submitGamePicks({ throwOnError: false, client: commissioner.client, path: week }), { status: 409, code: 'PREDICTION_CONFIDENCE_INVALID' });
 
     // Each value once, but no tiebreaker yet: still not submittable.
     expect((await saveGamePicks({ client: commissioner.client, path: week, body: { picks: [pick(game2, 'away', 1)] } })).data?.canSubmit).toBe(false);
-    expectFunctionalError(await submitGamePicks({ client: commissioner.client, path: week }), { status: 409, code: 'PREDICTION_TIEBREAKER_MISSING' });
+    expectFunctionalError(await submitGamePicks({ throwOnError: false, client: commissioner.client, path: week }), { status: 409, code: 'PREDICTION_TIEBREAKER_MISSING' });
     // The tiebreaker is the week's last game by kickoff, the second game: its total points.
     const withTiebreaker = expectDefined((await saveGamePicks({ client: commissioner.client, path: week, body: { picks: [], tiebreakerValue: 141 } })).data);
     expect([withTiebreaker.tiebreakerMatchId, withTiebreaker.tiebreakerValue, withTiebreaker.canSubmit]).toEqual([game2.id, 141, true]);
@@ -251,7 +252,7 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
     ]);
 
     expectFunctionalError(
-      await saveGamePicks({ client: commissioner.client, path: week, body: { picks: [pick(game1, 'away', 2)] } }),
+      await saveGamePicks({ throwOnError: false, client: commissioner.client, path: week, body: { picks: [pick(game1, 'away', 2)] } }),
       { status: 409, code: 'PREDICTION_GAME_STARTED' },
     );
     const swapped = expectDefined((await saveGamePicks({ client: commissioner.client, path: week, body: { picks: [pick(game2, 'home', 1)] } })).data);
@@ -260,7 +261,7 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
 
     // The member's team was still in draft at the first kickoff: its week no longer counts or changes.
     expectFunctionalError(
-      await saveGamePicks({ client: member.client, path: { ...week, entryId: memberEntryId }, body: { picks: [pick(game2, 'home', 1)] } }),
+      await saveGamePicks({ throwOnError: false, client: member.client, path: { ...week, entryId: memberEntryId }, body: { picks: [pick(game2, 'home', 1)] } }),
       { status: 409, code: 'CONTEST_ENTRY_LOCKED' },
     );
   });

@@ -31,7 +31,7 @@ describe('SDK Functional: scoring profiles and a sport league\'s pick of one', (
     const { id: sportLeagueId } = await insertTestSportLeague(getFunctionalPrisma(), { sport: Sport.BASKETBALL, name: `Hoops ${RUN}` });
     sportLeagueIds.push(sportLeagueId);
 
-    const named = await updateSportLeague({ client: c, path: { sportLeagueId }, body: { platformScoringProfileId: tripleThreat.id } });
+    const named = await updateSportLeague({ throwOnError: false, client: c, path: { sportLeagueId }, body: { platformScoringProfileId: tripleThreat.id } });
     const readBack = await getSportLeague({ client: c, path: { sportLeagueId } });
     const cleared = await updateSportLeague({ client: c, path: { sportLeagueId }, body: { platformScoringProfileId: null } });
 
@@ -48,6 +48,6 @@ describe('SDK Functional: scoring profiles and a sport league\'s pick of one', (
   it('refuses the scoring profile list to a member who is not a root admin with 403 ROOT_ADMIN_ACCESS_REQUIRED', async () => {
     const member = await buildRegisteredUser({ displayName: 'Scoring Member' });
 
-    expectFunctionalError(await listPlatformScoringProfiles({ client: member.client }), { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
+    expectFunctionalError(await listPlatformScoringProfiles({ throwOnError: false, client: member.client }), { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
   });
 });

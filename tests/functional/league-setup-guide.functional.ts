@@ -31,7 +31,7 @@ describe('SDK Functional: league setup guide (#2705)', () => {
   it('shows a new league\'s commissioner five steps, marks invite, favorites, championships and settings done as they happen, counts a joined member, and hides the guide once dismissed, refusing a plain member', async () => {
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Guide Starter', leagueName: `First Run ${RUN}` });
 
-    const fresh = await getLeagueSetupGuide({ client: commissioner.client, path: { id: league.id } });
+    const fresh = await getLeagueSetupGuide({ throwOnError: false, client: commissioner.client, path: { id: league.id } });
     expect(fresh.response?.status).toBe(200);
     const freshGuide = LeagueSetupGuideResponseSchema.parse(expectDefined(fresh.data)).guide;
     expect(freshGuide.isShown).toBe(true);
@@ -52,7 +52,7 @@ describe('SDK Functional: league setup guide (#2705)', () => {
     const favored = LeagueSetupGuideResponseSchema.parse(expectDefined((await getLeagueSetupGuide({ client: commissioner.client, path: { id: league.id } })).data)).guide;
     expect(favored.steps[1]).toEqual({ step: LeagueSetupStep.CHOOSE_FAVORITES, isDone: true, doneBy: LeagueSetupStepDoneBy.FAVORITES_CHOSEN, count: 1 });
 
-    const switched = await updateLeagueFeatureSwitches({ client: commissioner.client, path: { id: league.id }, body: { championshipSwitch: 'ON', cupsSwitch: 'OFF' } });
+    const switched = await updateLeagueFeatureSwitches({ throwOnError: false, client: commissioner.client, path: { id: league.id }, body: { championshipSwitch: 'ON', cupsSwitch: 'OFF' } });
     expect(switched.response?.status).toBe(200);
     const switchedLeague = LeagueResponseSchema.parse(expectDefined(switched.data)).league;
     expect(switchedLeague).toMatchObject({ championshipSwitch: 'ON', cupsSwitch: 'OFF' });
@@ -62,7 +62,7 @@ describe('SDK Functional: league setup guide (#2705)', () => {
     const link = await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: { maxUses: 1 } });
     await acceptInvitation({ client: member.client, body: { inviteCode: expectDefined(link.data).invitation.inviteCode } });
 
-    const confirmed = await confirmLeagueSetupSettings({ client: commissioner.client, path: { id: league.id } });
+    const confirmed = await confirmLeagueSetupSettings({ throwOnError: false, client: commissioner.client, path: { id: league.id } });
     expect(confirmed.response?.status).toBe(200);
     const confirmedGuide = LeagueSetupGuideResponseSchema.parse(expectDefined(confirmed.data)).guide;
     expect(confirmedGuide.steps.slice(0, 4)).toEqual([
@@ -73,11 +73,11 @@ describe('SDK Functional: league setup guide (#2705)', () => {
     ]);
     expect(confirmedGuide.isShown).toBe(true);
 
-    const byMember = await dismissLeagueSetupGuide({ client: member.client, path: { id: league.id } });
+    const byMember = await dismissLeagueSetupGuide({ throwOnError: false, client: member.client, path: { id: league.id } });
     expect(byMember.response?.status).toBe(403);
-    expect((await getLeagueSetupGuide({ client: member.client, path: { id: league.id } })).response?.status).toBe(403);
+    expect((await getLeagueSetupGuide({ throwOnError: false, client: member.client, path: { id: league.id } })).response?.status).toBe(403);
 
-    const dismissed = await dismissLeagueSetupGuide({ client: commissioner.client, path: { id: league.id } });
+    const dismissed = await dismissLeagueSetupGuide({ throwOnError: false, client: commissioner.client, path: { id: league.id } });
     expect(dismissed.response?.status).toBe(200);
     expect(LeagueSetupGuideResponseSchema.parse(expectDefined(dismissed.data)).guide.isShown).toBe(false);
   });

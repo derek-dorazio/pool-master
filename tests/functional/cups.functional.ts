@@ -199,7 +199,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
         for (const runner of lineup) {
           await selectContestPick({ client, path: { contestId, entryId, sportEventParticipantId: fieldRowOf(runner) } });
         }
-        expect((await submitContestEntry({ client, path: await entrySlotPath(client, contestId, entryId, eventId) })).response?.status).toBe(200);
+        expect((await submitContestEntry({ throwOnError: false, client, path: await entrySlotPath(client, contestId, entryId, eventId) })).response?.status).toBe(200);
       }
     };
 
@@ -211,7 +211,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
         finishPosition: expectDefined(finish[runner]),
         startPosition: null,
       })));
-      expect((await applyEventRaceResults({ client: a, path: { eventId }, body: { isOfficial: true, rows } })).response?.status).toBe(200);
+      expect((await applyEventRaceResults({ throwOnError: false, client: a, path: { eventId }, body: { isOfficial: true, rows } })).response?.status).toBe(200);
     };
 
     /** A contest on the race, both squads entered, settled on `finish` (runner to place). */
@@ -310,6 +310,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     ]);
     // A cup the league does not have answers CUP_NOT_FOUND rather than an empty breakdown.
     const noCup = await getCupSquadPoints({
+      throwOnError: false,
       client: member.client,
       path: { id: league.id, cupId: randomUUID(), squadId: memberSquadId },
     });
@@ -349,10 +350,10 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       [harbourContest, { place: 1, tied: false, displayPlace: '1', points: 1000 }],
     ]);
     expect((await yearContests({ squadId: memberSquadId, place: 1 })).map((row) => row.contestId)).toEqual([harbourContest]);
-    const placeAlone = await listContestResults({ client: member.client, path: { id: league.id }, query: { year, place: 1 } });
+    const placeAlone = await listContestResults({ throwOnError: false, client: member.client, path: { id: league.id }, query: { year, place: 1 } });
     expect(placeAlone.response?.status).toBe(400);
     expect(placeAlone.error?.error.code).toBe('SQUAD_ID_REQUIRED');
-    const strangerSquad = await listContestResults({ client: member.client, path: { id: league.id }, query: { year, squadId: randomUUID() } });
+    const strangerSquad = await listContestResults({ throwOnError: false, client: member.client, path: { id: league.id }, query: { year, squadId: randomUUID() } });
     expect(strangerSquad.response?.status).toBe(404);
     expect(strangerSquad.error?.error.code).toBe('SQUAD_NOT_FOUND');
     // My team's Past contests (#3135): the latest few the team entered, newest first, and All a year
@@ -441,7 +442,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       ['2', 200, CupTrophy.RUNNER_UP, null],
     ]);
     // A crowned cup's standings are final, so it has no projection.
-    const crownedProjection = await getCupProjection({ client: member.client, path: { id: league.id, cupId } });
+    const crownedProjection = await getCupProjection({ throwOnError: false, client: member.client, path: { id: league.id, cupId } });
     expect(crownedProjection.response?.status).toBe(409);
     expect(crownedProjection.error?.error.code).toBe('CUP_CROWNED');
 
@@ -537,7 +538,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       [TrophyKind.CHAMPIONSHIP, SEASON, CupTrophy.CHAMPION, `${SEASON} Harriers Shield`],
       [TrophyKind.CUP, SEASON, CupTrophy.CHAMPION, `${SEASON} World Marathon Majors (men) Season Cup`],
     ]);
-    const unknownSquad = await getSquadYear({ client: member.client, path: { id: league.id, squadId: randomUUID() }, query: { year } });
+    const unknownSquad = await getSquadYear({ throwOnError: false, client: member.client, path: { id: league.id, squadId: randomUUID() }, query: { year } });
     expect(unknownSquad.response?.status).toBe(404);
     expect(unknownSquad.error?.error.code).toBe('SQUAD_NOT_FOUND');
 
@@ -590,7 +591,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       hallOfLameVisible: true,
     });
     const update = (client: typeof member.client, leagueId: string, points: Parameters<typeof body>[0]) =>
-      updateLeagueCupSettings({ client, path: { id: leagueId }, body: body(points) });
+      updateLeagueCupSettings({ throwOnError: false, client, path: { id: leagueId }, body: body(points) });
 
     expect((await update(member.client, league.id, { platformPointsProfileId: TOP_TEN_PROFILE.id })).response?.status).toBe(403);
     const empty = await update(commissioner.client, league.id, { customPoints: [] });
