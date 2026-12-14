@@ -603,7 +603,6 @@ export class SquadOwnerInvitationService {
         leagueId,
         userId,
         role: LeagueRole.MEMBER,
-        status: LeagueMembershipStatus.ACTIVE,
         joinedAt: now,
       });
 
@@ -623,7 +622,6 @@ export class SquadOwnerInvitationService {
         squadId,
         leagueId,
         userId,
-        status: SquadMembershipStatus.ACTIVE,
         joinedAt: now,
       });
     }

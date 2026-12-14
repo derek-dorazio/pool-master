@@ -19,7 +19,7 @@ import type {
   LeagueMembership,
   PointsProfilePlace,
 } from '@poolmaster/shared/domain';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, customPointsProblem, LeagueIconKey, LeagueMembershipStatus, LeagueRole, PlanFeature } from '@poolmaster/shared/domain';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES, customPointsProblem, LeagueIconKey, LeagueRole, PlanFeature } from '@poolmaster/shared/domain';
 import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
 import { deleteContestConfigurations, lockContestRows } from '../../adapters';
 import { ensureDefaultSquadForLeagueMember } from '../squads/default-squad';
@@ -163,7 +163,6 @@ export class LeagueService {
         leagueId: league.id,
         userId: input.createdBy,
         role: LeagueRole.COMMISSIONER,
-        status: LeagueMembershipStatus.ACTIVE,
         joinedAt: now,
       });
       await ensureDefaultSquadForLeagueMember({

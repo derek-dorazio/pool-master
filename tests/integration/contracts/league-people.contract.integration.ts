@@ -43,6 +43,7 @@ import { inMemoryLeagueWorld } from '../../support/in-memory-league-world';
 import { takenKeyOf, UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
+import { expectDefined } from '../../support/expect-defined';
 
 export interface LeaguePeople {
   users: UserRepository;
@@ -76,7 +77,6 @@ function user(w: LeaguePeople, name: Partial<Pick<User, 'firstName' | 'lastName'
     username: `contract-${suffix}`,
     firstName: 'Contract',
     lastName: `Person ${suffix}`,
-    status: 'ACTIVE',
     ...name,
   });
 }
@@ -93,33 +93,44 @@ function league(w: LeaguePeople, overrides: Partial<Pick<League, 'name' | 'isAct
   });
 }
 
-function join(w: LeaguePeople, inLeague: League, who: User, overrides: Partial<Pick<LeagueMembership, 'role' | 'status' | 'joinedAt'>> = {}): Promise<LeagueMembership> {
-  return w.memberships.create({ leagueId: inLeague.id, userId: who.id, role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE, joinedAt: JOINED, ...overrides });
+/** Joins the member ACTIVE, as every membership is created; `status: INACTIVE` then removes them through the repository's own move. */
+async function join(w: LeaguePeople, inLeague: League, who: User, { status, ...overrides }: Partial<Pick<LeagueMembership, 'role' | 'status' | 'joinedAt'>> = {}): Promise<LeagueMembership> {
+  const created = await w.memberships.create({ leagueId: inLeague.id, userId: who.id, role: LeagueRole.MEMBER, joinedAt: JOINED, ...overrides });
+  return status === LeagueMembershipStatus.INACTIVE ? expectDefined(await w.memberships.inactivate(created.id), 'removed membership') : created;
 }
 
 function squad(w: LeaguePeople, inLeague: League, owner: User, overrides: Partial<Pick<Squad, 'name' | 'isActive'>> = {}): Promise<Squad> {
   return w.squads.create({ leagueId: inLeague.id, createdBy: owner.id, name: `Squad ${tag()}`, iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD, isActive: true, ...overrides });
 }
 
-function seat(w: LeaguePeople, onSquad: Squad, who: User, overrides: { status?: SquadMembershipStatus; joinedAt?: Date } = {}) {
-  return w.squadMemberships.create({ squadId: onSquad.id, leagueId: onSquad.leagueId, userId: who.id, status: SquadMembershipStatus.ACTIVE, joinedAt: JOINED, ...overrides });
+/** Seats the owner ACTIVE, as every seat is created; `status: INACTIVE` then ends it through the repository's own move. */
+async function seat(w: LeaguePeople, onSquad: Squad, who: User, { status, ...overrides }: { status?: SquadMembershipStatus; joinedAt?: Date } = {}) {
+  const created = await w.squadMemberships.create({ squadId: onSquad.id, leagueId: onSquad.leagueId, userId: who.id, joinedAt: JOINED, ...overrides });
+  return status === SquadMembershipStatus.INACTIVE ? expectDefined(await w.squadMemberships.inactivate(created.id), 'ended seat') : created;
 }
 
-function leagueInvite(w: LeaguePeople, inLeague: League, overrides: { email?: string; status?: InvitationStatus; maxUses?: number; currentUses?: number } = {}) {
-  return w.leagueInvitations.create({
+/** Creates the invitation PENDING; `status: ACCEPTED` then takes its one use through the repository, and REVOKED revokes it. */
+async function leagueInvite(w: LeaguePeople, inLeague: League, { status, ...overrides }: { email?: string; status?: InvitationStatus; maxUses?: number; currentUses?: number } = {}) {
+  const created = await w.leagueInvitations.create({
     leagueId: inLeague.id,
     inviteCode: `CTI${tag().toUpperCase()}`,
     inviteType: overrides.email === undefined ? InviteType.LINK : InviteType.EMAIL,
-    status: InvitationStatus.PENDING,
     maxUses: 1,
     currentUses: 0,
     invitedBy: null,
     ...overrides,
   });
+  if (status === InvitationStatus.ACCEPTED) return expectDefined(await w.leagueInvitations.recordUse(created, null), 'accepted invitation');
+  if (status === InvitationStatus.REVOKED) return expectDefined(await w.leagueInvitations.revokePending(created.id), 'revoked invitation');
+  return created;
 }
 
-function ownerInvite(w: LeaguePeople, onSquad: Squad, email: string, status: SquadOwnerInvitationStatus = SquadOwnerInvitationStatus.PENDING) {
-  return w.ownerInvitations.create({ leagueId: onSquad.leagueId, squadId: onSquad.id, email, inviteCode: `CTO${tag().toUpperCase()}`, status, invitedBy: null });
+async function ownerInvite(w: LeaguePeople, onSquad: Squad, email: string, status: SquadOwnerInvitationStatus = SquadOwnerInvitationStatus.PENDING) {
+  // An invitation is created PENDING or ACCEPTED; a revoked one is made by revoking a pending one.
+  const createdIn = status === SquadOwnerInvitationStatus.ACCEPTED ? status : SquadOwnerInvitationStatus.PENDING;
+  const created = await w.ownerInvitations.create({ leagueId: onSquad.leagueId, squadId: onSquad.id, email, inviteCode: `CTO${tag().toUpperCase()}`, status: createdIn, invitedBy: null });
+  if (status === SquadOwnerInvitationStatus.REVOKED) return expectDefined(await w.ownerInvitations.revokePending(created.id), 'revoked owner invitation');
+  return created;
 }
 
 const ids = (rows: ReadonlyArray<{ id: string }>) => rows.map((row) => row.id);
@@ -468,7 +479,7 @@ describeRepositoryContract<LeaguePeople>(
     });
 
     describe('LeagueMembershipRepository.inactivate', () => {
-      it('[leaves-others] ends that active membership only (PrismaLeagueMembershipRepository.movedFrom), and answers null for one already inactive', async () => {
+      it('[leaves-others] ends that active membership only (PrismaLeagueMembershipRepository.moveStatus), and answers null for one already inactive', async () => {
         const w = world();
         const home = await league(w);
         const mine = await join(w, home, await user(w));
@@ -700,7 +711,7 @@ describeRepositoryContract<LeaguePeople>(
     });
 
     describe('SquadMembershipRepository.inactivate', () => {
-      it('[leaves-others] ends that active seat only (PrismaSquadMembershipRepository.movedFrom), and answers null for a seat already inactive', async () => {
+      it('[leaves-others] ends that active seat only (PrismaSquadMembershipRepository.moveStatus), and answers null for a seat already inactive', async () => {
         const w = world();
         const home = await league(w);
         const mine = await squad(w, home, await user(w));
@@ -758,8 +769,9 @@ describeRepositoryContract<LeaguePeople>(
         const w = world();
         const home = await league(w);
         const asked = `asked-${tag()}@integration.test`;
-        const pending = await leagueInvite(w, home, { email: asked });
+        // The used one first: one address holds one pending invitation at a time.
         await leagueInvite(w, home, { email: asked, status: InvitationStatus.ACCEPTED });
+        const pending = await leagueInvite(w, home, { email: asked });
         await leagueInvite(w, home, { email: `other-${tag()}@integration.test` });
         await leagueInvite(w, await league(w), { email: asked });
         await leagueInvite(w, home);
@@ -768,7 +780,7 @@ describeRepositoryContract<LeaguePeople>(
     });
 
     describe('LeagueInvitationRepository.revokePending', () => {
-      it('[leaves-others] revokes a pending invitation (PrismaLeagueInvitationRepository.movePending), answers null for one no longer pending, and leaves the others', async () => {
+      it('[leaves-others] revokes a pending invitation (PrismaLeagueInvitationRepository.moveStatus), answers null for one no longer pending, and leaves the others', async () => {
         const w = world();
         const home = await league(w);
         const mine = await leagueInvite(w, home);

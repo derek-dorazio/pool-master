@@ -37,6 +37,7 @@ function createMembershipRepo(
   return fakeLeagueMembershipRepo({
     create: mockFn<LeagueMembershipRepository['create']>(async (input) => ({
       ...input,
+      status: LeagueMembershipStatus.ACTIVE,
       id: 'membership-new',
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -80,6 +81,7 @@ function createSquadMembershipRepo(
   return fakeSquadMembershipRepo({
     create: mockFn<SquadMembershipRepository['create']>(async (input) => ({
       ...input,
+      status: SquadMembershipStatus.ACTIVE,
       id: 'squad-membership-new',
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -251,12 +253,10 @@ describe('SquadOwnerInvitationService', () => {
       leagueId: 'league-1',
       userId: 'user-9',
       role: LeagueRole.MEMBER,
-      status: LeagueMembershipStatus.ACTIVE,
     }));
     expect(squadMembershipRepo.create).toHaveBeenCalledWith(expect.objectContaining({
       squadId: 'squad-1',
       userId: 'user-9',
-      status: SquadMembershipStatus.ACTIVE,
     }));
     // Written once, already accepted: never written pending and then updated.
     expect(invitationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
