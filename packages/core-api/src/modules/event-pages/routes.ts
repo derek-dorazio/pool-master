@@ -10,12 +10,10 @@ import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 // Registers the named components these routes $ref (#192).
 import '@poolmaster/shared/dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { getAppPrisma } from '../../core/prisma-context';
 import { readPublicReadCacheTtlMs } from '../../core/public-cache';
 import { ReadCache } from '../../core/read-cache';
 import { createEventPageHandlers } from './handler';
-import type { EventPageView } from './service';
-import { createEventPageService } from './wiring';
+import type { EventPageService, EventPageView } from './service';
 import { AccessRole, PublicReason } from '../../plugins/route-access';
 
 const TAGS = ['Event pages'];
@@ -42,12 +40,16 @@ const SPORT_ADDRESS_PARAMS = {
 
 const PAGE_READ = 'Active or retired: a retired page has no offers and names the page its URL redirects to, if any. Each offer carries its slot definition\'s next Season slot that can still take the contest (the one under way, else the soonest upcoming), with the event that owns it, and whether Create contest would take it now (OPEN) or later (NOT_YET); an offer with no such slot is left out.';
 
-export function eventPagesModule(fastify: FastifyInstance): void {
+export interface EventPagesModuleOptions {
+  eventPages: EventPageService;
+}
+
+export function eventPagesModule(fastify: FastifyInstance, opts: EventPagesModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
   // No write reaches these caches: the pages are seeded by migration, and an offer's next slot and
   // whether it opens follow the events, so each task's copy is at most one TTL old (#1181).
   const ttlMs = readPublicReadCacheTtlMs(process.env);
-  const handlers = createEventPageHandlers(createEventPageService(getAppPrisma(fastify), fastify.log), {
+  const handlers = createEventPageHandlers(opts.eventPages, {
     lists: new ReadCache<EventPageView[]>(ttlMs),
     pages: new ReadCache<EventPageView>(ttlMs),
   }, systemClock);

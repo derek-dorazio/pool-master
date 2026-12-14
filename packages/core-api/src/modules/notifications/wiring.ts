@@ -33,11 +33,10 @@ import { PrismaSportLeagueSeasonRepository } from '../../adapters/prisma-sport-l
 import { PrismaSlotTiebreakerRepository } from '../../adapters/prisma-slot-tiebreaker-repository';
 import { createContestService } from '../contests/wiring';
 import { createContestOfferingsReader } from '../contest-management/wiring';
-import { createEventPageService } from '../event-pages/wiring';
 import type { EmailService } from '../email';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import { createEventFieldReader, createSportEventTierService } from '../events/wiring';
-import { CommissionerNotices } from './commissioner-notices';
+import { CommissionerNotices, type CommissionerNoticeDeps } from './commissioner-notices';
 import { ContestExpandedNotices } from './contest-expanded-notices';
 import { ContestEmailJobs } from './contest-email-jobs';
 import { ContestNotices } from './contest-notices';
@@ -128,6 +127,8 @@ export function createCommissionerNotices(prisma: PrismaClient, options: {
   readConfig: () => EmailConfig;
   appBaseUrl: string;
   logger: FastifyBaseLogger;
+  /** The event pages an event's notice links to: the app's one event page service. */
+  eventPages: CommissionerNoticeDeps['eventPages'];
 }): CommissionerNotices {
   return new CommissionerNotices({
     sportEvents: new PrismaSportEventRepository(prisma),
@@ -140,7 +141,6 @@ export function createCommissionerNotices(prisma: PrismaClient, options: {
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
     users: new PrismaUserRepository(prisma),
-    eventPages: createEventPageService(prisma, options.logger),
     standings: new PrismaContestEntryStandingRepository(prisma),
     ...options,
   });

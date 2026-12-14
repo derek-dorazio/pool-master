@@ -26,12 +26,16 @@ import {
 import { PrismaSportLeagueSeasonRepository } from '../../adapters/prisma-sport-league-season-repository';
 import { PrismaBracketSeatRepository } from '../../adapters/prisma-bracket-seat-repository';
 import { createSportEventTierService } from '../events/wiring';
-import { createCupService } from '../cups/wiring';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import type { ContestOpeningReader } from './contest-opening';
 import { createBatchedContestOpeningReader, createContestSportEventReader } from './contest-sport-event-reader';
 import { ContestOfferingsReader } from './offerings-reader';
-import { ContestManagementService } from './service';
+import { ContestManagementService, type ContestManagementServiceDeps } from './service';
+
+/** The cups a new contest is counted in (#841, #2036): the app's one cup service, handed in by the composition root. */
+export interface CupsForContestsOptions {
+  cups: ContestManagementServiceDeps['cups'];
+}
 
 export function createContestManagementService(
   prisma: PrismaClient,
@@ -42,7 +46,7 @@ export function createContestManagementService(
     domainEvents: Pick<DomainEvents, 'collect' | 'collectEach'>;
     /** Who is told a contest has opened (#845); without it, nobody is. */
     contestOpened?: ContestOpenedNotice;
-  },
+  } & CupsForContestsOptions,
 ): ContestManagementService {
   const sportEventTierService = createSportEventTierService(prisma, logger);
   return new ContestManagementService({
@@ -63,7 +67,7 @@ export function createContestManagementService(
       rounds: new PrismaSportEventRoundRepository(prisma),
       seats: new PrismaBracketSeatRepository(prisma),
     }),
-    cups: createCupService(prisma, logger, planEntitlements),
+    cups: options.cups,
     planEntitlements,
     championshipYears: new PrismaLeagueChampionshipYearRepository(prisma),
     clutchCardOffering: new PrismaClutchCardOfferingReader(prisma),

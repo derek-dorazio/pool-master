@@ -2,7 +2,6 @@
  * Cups module (#841, #2036) — a league's cups, under /api/v1/leagues/:id/cups. Members of the
  * league read them (root admins bypass); cups crown on their own, by job, so no route crowns one.
  */
-import { leagueMembershipCache } from '../../core/wiring';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { PlanFeature } from '@poolmaster/shared/domain';
 import type { ListCupsQuery } from '@poolmaster/shared/dto';
@@ -10,24 +9,29 @@ import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 // Registers the named components these routes $ref (#192).
 import '@poolmaster/shared/dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { getAppPrisma } from '../../core/prisma-context';
-import { PrismaCupRepository, PrismaLeagueMembershipRepository } from '../../adapters';
+import type { CupRepository, LeagueMembershipRepository } from '@poolmaster/shared/db';
 import { leagueFromPath, leagueScope } from '../leagues/permissions';
 import { describePlanFeatureGate, requirePlanFeatures } from '../plans/plan-feature-gate';
 import type { YearGatedModuleOptions } from '../plans/routes';
 import { createCupHandlers } from './handler';
-import { createCupService } from './wiring';
+import type { CupService } from './service';
 import { AccessRole } from '../../plugins/route-access';
 
 const MEMBERS_ONLY = 'Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.';
 
-export function cupsModule(fastify: FastifyInstance, opts: YearGatedModuleOptions): void {
+export interface CupsModuleOptions extends YearGatedModuleOptions {
+  cupService: CupService;
+  /** The cup a route's path names, for the year its plan gate reads. */
+  cups: Pick<CupRepository, 'findById'>;
+  /** Who is a member of the league in the path: the routes' access scope. */
+  leagueMemberships: LeagueMembershipRepository;
+}
+
+export function cupsModule(fastify: FastifyInstance, opts: CupsModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const prisma = getAppPrisma(fastify);
-  const membershipRepo = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
-  const membersLeague = leagueScope(membershipRepo, leagueFromPath);
-  const cups = new PrismaCupRepository(prisma);
+  const membersLeague = leagueScope(opts.leagueMemberships, leagueFromPath);
+  const { cups } = opts;
   // A cup read by id is a read of its Season's year: a closed one needs PAST_YEARS (#961). A cup
   // that is not there reads no year, and the handler answers 404.
   const withStandings = requirePlanFeatures(opts.planEntitlements, [PlanFeature.CUP_STANDINGS], {
@@ -36,7 +40,7 @@ export function cupsModule(fastify: FastifyInstance, opts: YearGatedModuleOption
       closedYears: opts.closedYears,
     },
   });
-  const handlers = createCupHandlers(createCupService(prisma, fastify.log, opts.planEntitlements));
+  const handlers = createCupHandlers(opts.cupService);
 
   fastify.get('/', {
     schema: {

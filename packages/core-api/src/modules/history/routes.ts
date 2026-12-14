@@ -2,7 +2,6 @@
  * History module (#837) — what happened in a league's past, under /api/v1/leagues/:id/history.
  * Members of the league read it (root admins bypass).
  */
-import { leagueMembershipCache } from '../../core/wiring';
 import type { FastifyInstance } from 'fastify';
 import { PlanFeature } from '@poolmaster/shared/domain';
 import type { GetSquadYearQuery } from '@poolmaster/shared/dto';
@@ -10,25 +9,27 @@ import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 // Registers the named components these routes $ref (#192).
 import '@poolmaster/shared/dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { getAppPrisma } from '../../core/prisma-context';
-import { PrismaLeagueMembershipRepository } from '../../adapters';
+import type { LeagueMembershipRepository } from '@poolmaster/shared/db';
 import { leagueFromPath, leagueScope } from '../leagues/permissions';
 import { createHistoryHandlers } from './handler';
-import { createHistoryService } from './wiring';
+import type { HistoryService } from './service';
 import { describePlanFeatureGate, requirePlanFeatures } from '../plans/plan-feature-gate';
 import type { YearGatedModuleOptions } from '../plans/routes';
 import { AccessRole } from '../../plugins/route-access';
 
 const MEMBERS_ONLY = 'Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.';
 
-export function historyModule(fastify: FastifyInstance, opts: YearGatedModuleOptions): void {
+export interface HistoryModuleOptions extends YearGatedModuleOptions {
+  history: HistoryService;
+  /** Who is a member of the league in the path: the routes' access scope. */
+  leagueMemberships: LeagueMembershipRepository;
+}
+
+export function historyModule(fastify: FastifyInstance, opts: HistoryModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const prisma = getAppPrisma(fastify);
-  const memberships = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
-  const membersLeague = leagueScope(memberships, leagueFromPath);
-  const history = createHistoryService(prisma, fastify.log, opts.planEntitlements);
-  const handlers = createHistoryHandlers(history, opts.planEntitlements);
+  const membersLeague = leagueScope(opts.leagueMemberships, leagueFromPath);
+  const handlers = createHistoryHandlers(opts.history, opts.planEntitlements);
   const inPlan = (...features: PlanFeature[]) => requirePlanFeatures(opts.planEntitlements, features);
 
   fastify.get('/summary', {
