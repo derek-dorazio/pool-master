@@ -36,6 +36,7 @@ import { gameKickoffOf, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type 
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
+import { resolveNextSeasonMissingIn } from './prisma-provider-sync-finding-repository';
 import { createSeasonSlot, createSeasonSlots, updateSeasonSlot, updateSeasonSlotsWhere } from './season-slot-status';
 import { createSeasonCompetitions, createSeasonPhases, updateSeasonCompetitionsWhere } from './season-competition-status';
 import { updateGamesWhere } from './match-status';
@@ -249,6 +250,8 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         if (input.currentSeasonId !== undefined) {
           await tx.sportLeague.update({ where: { id: sportLeagueId }, data: { currentSeasonId: input.currentSeasonId }, select: { id: true } });
         }
+        // The league has its next Season: its NEXT_SEASON_MISSING finding resolves with the write (#3303).
+        await resolveNextSeasonMissingIn(tx, sportLeagueId, input.createdAt);
         if (jobs.length > 0) await backgroundJobsInsert(tx, jobs);
       }));
     } catch (error) {

@@ -2154,10 +2154,16 @@
             "minimum": 0,
             "maximum": 60,
             "description": "How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60."
+          },
+          "nextSeasonLeadDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365,
+            "description": "How many days before a sport league's current Season ends, with no Season after it, the NEXT_SEASON_MISSING finding asks for the next one (#3303). One value for every league, fed or pushed. 1 to 365."
           }
         },
         "additionalProperties": false,
-        "description": "Partial ingestion schedule update: only the sync kinds, states and properties it names, and the Season lead when given, change."
+        "description": "Partial ingestion schedule update: only the sync kinds, states and properties it names, and each lead when given, change."
       },
       "IngestionScheduleConfig": {
         "type": "object",
@@ -2477,6 +2483,12 @@
             "minimum": 0,
             "maximum": 60,
             "description": "How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60."
+          },
+          "nextSeasonLeadDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365,
+            "description": "How many days before a sport league's current Season ends, with no Season after it, the NEXT_SEASON_MISSING finding asks for the next one (#3303). One value for every league, fed or pushed. 1 to 365."
           }
         },
         "required": [
@@ -2485,10 +2497,11 @@
           "SCORES",
           "ROSTER",
           "BOX_SCORES",
-          "seasonLeadDays"
+          "seasonLeadDays",
+          "nextSeasonLeadDays"
         ],
         "additionalProperties": false,
-        "description": "Feed-aware ingestion scheduling configuration, one schedule for every sport league: each sync kind's policy, and how long before a Season starts its league goes in season."
+        "description": "Feed-aware ingestion scheduling configuration, one schedule for every sport league: each sync kind's policy, and how long before a Season starts its league goes in season, and how long before a Season ends its next one is asked for."
       },
       "IngestionSyncSchedule": {
         "type": "object",
@@ -2936,6 +2949,12 @@
             "minimum": 0,
             "maximum": 60,
             "description": "How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60."
+          },
+          "nextSeasonLeadDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365,
+            "description": "How many days before a sport league's current Season ends, with no Season after it, the NEXT_SEASON_MISSING finding asks for the next one (#3303). One value for every league, fed or pushed. 1 to 365."
           }
         },
         "required": [
@@ -2944,10 +2963,11 @@
           "SCORES",
           "ROSTER",
           "BOX_SCORES",
-          "seasonLeadDays"
+          "seasonLeadDays",
+          "nextSeasonLeadDays"
         ],
         "additionalProperties": false,
-        "description": "The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch; and the Season lead."
+        "description": "The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch; the Season lead, and the next-Season lead."
       },
       "PlanCapsDto": {
         "type": "object",
@@ -58227,6 +58247,12 @@
                     "minimum": 0,
                     "maximum": 60,
                     "description": "How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60."
+                  },
+                  "nextSeasonLeadDays": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 365,
+                    "description": "How many days before a sport league's current Season ends, with no Season after it, the NEXT_SEASON_MISSING finding asks for the next one (#3303). One value for every league, fed or pushed. 1 to 365."
                   }
                 },
                 "required": [
@@ -58235,7 +58261,8 @@
                   "SCORES",
                   "ROSTER",
                   "BOX_SCORES",
-                  "seasonLeadDays"
+                  "seasonLeadDays",
+                  "nextSeasonLeadDays"
                 ],
                 "additionalProperties": false,
                 "description": "The value in use."
@@ -58558,6 +58585,12 @@
                     "minimum": 0,
                     "maximum": 60,
                     "description": "How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60."
+                  },
+                  "nextSeasonLeadDays": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 365,
+                    "description": "How many days before a sport league's current Season ends, with no Season after it, the NEXT_SEASON_MISSING finding asks for the next one (#3303). One value for every league, fed or pushed. 1 to 365."
                   }
                 },
                 "required": [
@@ -58566,7 +58599,8 @@
                   "SCORES",
                   "ROSTER",
                   "BOX_SCORES",
-                  "seasonLeadDays"
+                  "seasonLeadDays",
+                  "nextSeasonLeadDays"
                 ],
                 "additionalProperties": false,
                 "description": "The value in use when none is stored."
@@ -60733,6 +60767,12 @@
                           "minimum": 0,
                           "maximum": 60,
                           "description": "How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60."
+                        },
+                        "nextSeasonLeadDays": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 365,
+                          "description": "How many days before a sport league's current Season ends, with no Season after it, the NEXT_SEASON_MISSING finding asks for the next one (#3303). One value for every league, fed or pushed. 1 to 365."
                         }
                       },
                       "required": [
@@ -60741,7 +60781,8 @@
                         "SCORES",
                         "ROSTER",
                         "BOX_SCORES",
-                        "seasonLeadDays"
+                        "seasonLeadDays",
+                        "nextSeasonLeadDays"
                       ],
                       "additionalProperties": false,
                       "description": "The value in use."
@@ -61064,6 +61105,12 @@
                           "minimum": 0,
                           "maximum": 60,
                           "description": "How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60."
+                        },
+                        "nextSeasonLeadDays": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 365,
+                          "description": "How many days before a sport league's current Season ends, with no Season after it, the NEXT_SEASON_MISSING finding asks for the next one (#3303). One value for every league, fed or pushed. 1 to 365."
                         }
                       },
                       "required": [
@@ -61072,7 +61119,8 @@
                         "SCORES",
                         "ROSTER",
                         "BOX_SCORES",
-                        "seasonLeadDays"
+                        "seasonLeadDays",
+                        "nextSeasonLeadDays"
                       ],
                       "additionalProperties": false,
                       "description": "The value in use when none is stored."
@@ -63196,6 +63244,12 @@
                     "minimum": 0,
                     "maximum": 60,
                     "description": "How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60."
+                  },
+                  "nextSeasonLeadDays": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 365,
+                    "description": "How many days before a sport league's current Season ends, with no Season after it, the NEXT_SEASON_MISSING finding asks for the next one (#3303). One value for every league, fed or pushed. 1 to 365."
                   }
                 },
                 "required": [
@@ -63204,7 +63258,8 @@
                   "SCORES",
                   "ROSTER",
                   "BOX_SCORES",
-                  "seasonLeadDays"
+                  "seasonLeadDays",
+                  "nextSeasonLeadDays"
                 ],
                 "additionalProperties": false,
                 "description": "The whole new value."
@@ -64447,6 +64502,12 @@
                     "minimum": 0,
                     "maximum": 60,
                     "description": "How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60."
+                  },
+                  "nextSeasonLeadDays": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 365,
+                    "description": "How many days before a sport league's current Season ends, with no Season after it, the NEXT_SEASON_MISSING finding asks for the next one (#3303). One value for every league, fed or pushed. 1 to 365."
                   }
                 },
                 "required": [
@@ -64455,7 +64516,8 @@
                   "SCORES",
                   "ROSTER",
                   "BOX_SCORES",
-                  "seasonLeadDays"
+                  "seasonLeadDays",
+                  "nextSeasonLeadDays"
                 ],
                 "additionalProperties": false
               },
@@ -64777,6 +64839,12 @@
                     "minimum": 0,
                     "maximum": 60,
                     "description": "How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60."
+                  },
+                  "nextSeasonLeadDays": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 365,
+                    "description": "How many days before a sport league's current Season ends, with no Season after it, the NEXT_SEASON_MISSING finding asks for the next one (#3303). One value for every league, fed or pushed. 1 to 365."
                   }
                 },
                 "required": [
@@ -64785,7 +64853,8 @@
                   "SCORES",
                   "ROSTER",
                   "BOX_SCORES",
-                  "seasonLeadDays"
+                  "seasonLeadDays",
+                  "nextSeasonLeadDays"
                 ],
                 "additionalProperties": false,
                 "description": "The value the save stored."
@@ -66897,6 +66966,12 @@
                           "minimum": 0,
                           "maximum": 60,
                           "description": "How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60."
+                        },
+                        "nextSeasonLeadDays": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 365,
+                          "description": "How many days before a sport league's current Season ends, with no Season after it, the NEXT_SEASON_MISSING finding asks for the next one (#3303). One value for every league, fed or pushed. 1 to 365."
                         }
                       },
                       "required": [
@@ -66905,7 +66980,8 @@
                         "SCORES",
                         "ROSTER",
                         "BOX_SCORES",
-                        "seasonLeadDays"
+                        "seasonLeadDays",
+                        "nextSeasonLeadDays"
                       ],
                       "additionalProperties": false
                     },
@@ -67227,6 +67303,12 @@
                           "minimum": 0,
                           "maximum": 60,
                           "description": "How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60."
+                        },
+                        "nextSeasonLeadDays": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 365,
+                          "description": "How many days before a sport league's current Season ends, with no Season after it, the NEXT_SEASON_MISSING finding asks for the next one (#3303). One value for every league, fed or pushed. 1 to 365."
                         }
                       },
                       "required": [
@@ -67235,7 +67317,8 @@
                         "SCORES",
                         "ROSTER",
                         "BOX_SCORES",
-                        "seasonLeadDays"
+                        "seasonLeadDays",
+                        "nextSeasonLeadDays"
                       ],
                       "additionalProperties": false,
                       "description": "The value the save stored."
@@ -71522,6 +71605,8 @@
               "GAME_KICKOFF_MISSING",
               "SLOT_GAMES_NOT_PLACED_AT_START",
               "GAME_NOT_STARTED_AT_KICKOFF",
+              "SLOT_NOT_SETTLED",
+              "NEXT_SEASON_MISSING",
               "PERIOD_SCORES_DISAGREE",
               "CUP_CHANGED_AFTER_CROWNING",
               "CUP_WAITING_ON_CONTEST",
@@ -72206,6 +72291,8 @@
                     "GAME_KICKOFF_MISSING",
                     "SLOT_GAMES_NOT_PLACED_AT_START",
                     "GAME_NOT_STARTED_AT_KICKOFF",
+                    "SLOT_NOT_SETTLED",
+                    "NEXT_SEASON_MISSING",
                     "PERIOD_SCORES_DISAGREE",
                     "CUP_CHANGED_AFTER_CROWNING",
                     "CUP_WAITING_ON_CONTEST",
@@ -72743,6 +72830,8 @@
                   "GAME_KICKOFF_MISSING",
                   "SLOT_GAMES_NOT_PLACED_AT_START",
                   "GAME_NOT_STARTED_AT_KICKOFF",
+                  "SLOT_NOT_SETTLED",
+                  "NEXT_SEASON_MISSING",
                   "PERIOD_SCORES_DISAGREE",
                   "CUP_CHANGED_AFTER_CROWNING",
                   "CUP_WAITING_ON_CONTEST",
@@ -73497,6 +73586,8 @@
                     "GAME_KICKOFF_MISSING",
                     "SLOT_GAMES_NOT_PLACED_AT_START",
                     "GAME_NOT_STARTED_AT_KICKOFF",
+                    "SLOT_NOT_SETTLED",
+                    "NEXT_SEASON_MISSING",
                     "PERIOD_SCORES_DISAGREE",
                     "CUP_CHANGED_AFTER_CROWNING",
                     "CUP_WAITING_ON_CONTEST",
@@ -74140,6 +74231,8 @@
                         "GAME_KICKOFF_MISSING",
                         "SLOT_GAMES_NOT_PLACED_AT_START",
                         "GAME_NOT_STARTED_AT_KICKOFF",
+                        "SLOT_NOT_SETTLED",
+                        "NEXT_SEASON_MISSING",
                         "PERIOD_SCORES_DISAGREE",
                         "CUP_CHANGED_AFTER_CROWNING",
                         "CUP_WAITING_ON_CONTEST",
@@ -98194,6 +98287,8 @@
                           "GAME_KICKOFF_MISSING",
                           "SLOT_GAMES_NOT_PLACED_AT_START",
                           "GAME_NOT_STARTED_AT_KICKOFF",
+                          "SLOT_NOT_SETTLED",
+                          "NEXT_SEASON_MISSING",
                           "PERIOD_SCORES_DISAGREE",
                           "CUP_CHANGED_AFTER_CROWNING",
                           "CUP_WAITING_ON_CONTEST",
@@ -98409,6 +98504,8 @@
                                 "GAME_KICKOFF_MISSING",
                                 "SLOT_GAMES_NOT_PLACED_AT_START",
                                 "GAME_NOT_STARTED_AT_KICKOFF",
+                                "SLOT_NOT_SETTLED",
+                                "NEXT_SEASON_MISSING",
                                 "PERIOD_SCORES_DISAGREE",
                                 "CUP_CHANGED_AFTER_CROWNING",
                                 "CUP_WAITING_ON_CONTEST",
@@ -119135,7 +119232,7 @@
         },
         "responses": {
           "200": {
-            "description": "The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch; and the Season lead.",
+            "description": "The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch; the Season lead, and the next-Season lead.",
             "content": {
               "application/json": {
                 "schema": {
@@ -119202,7 +119299,7 @@
         },
         "responses": {
           "200": {
-            "description": "The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch; and the Season lead.",
+            "description": "The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch; the Season lead, and the next-Season lead.",
             "content": {
               "application/json": {
                 "schema": {

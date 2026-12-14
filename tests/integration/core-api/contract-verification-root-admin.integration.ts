@@ -721,6 +721,20 @@ describe('Contract verification (root admin)', () => {
     expect([(await leadOnly(61)).statusCode, (await leadOnly(-1)).statusCode]).toEqual([400, 400]);
     expect((await leadOnly(14)).statusCode).toBe(200);
 
+    // The next-Season lead (#3303): one platform value, saved alone, refused outside 1 to 365 days.
+    expect(read.nextSeasonLeadDays).toBe(60);
+    const nextLeadOnly = (nextSeasonLeadDays: number) => getApp().inject({
+      method: 'PUT',
+      url: '/api/v1/platform/ingestion-schedule',
+      headers: rootAdmin.headers,
+      payload: { nextSeasonLeadDays },
+    });
+    const nextLeadRes = await nextLeadOnly(90);
+    expect(nextLeadRes.statusCode).toBe(200);
+    expect(nextLeadRes.json<IngestionSchedule>()).toEqual(expect.objectContaining({ nextSeasonLeadDays: 90, seasonLeadDays: 14 }));
+    expect([(await nextLeadOnly(0)).statusCode, (await nextLeadOnly(366)).statusCode]).toEqual([400, 400]);
+    expect((await nextLeadOnly(60)).statusCode).toBe(200);
+
     const templateListRes = await getApp().inject({
       method: 'GET',
       url: '/api/v1/contest-config-templates/?active=true',
