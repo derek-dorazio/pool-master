@@ -637,7 +637,9 @@ administration area (root admin included), reusing the same shared components.
     button is named for what its form changes ("Change tiebreaker game",
     "Correct seed and rank"), never a bare "Edit": `DetailEditModal` requires
     `editLabel`. Every Manage page explains itself the same way, with the (?)
-    after its title (`ManagePageHeader`, which requires `help`); grid columns
+    after its title: every Manage page uses `ManagePageHeader`, which requires
+    `help`, never a plain `PageHeader` with a hand-placed `HelpTip`. The type
+    holds the (?) once a page uses it; review holds that every page does. Grid columns
     keep their (i), and a page title names its own tab, never its parent
     menu's. On a grid with an Issues column, Issues comes straight after the
     name, and the name column is pinned so the reference columns are the ones

@@ -13,8 +13,9 @@ type ManagePageHeaderProps = HeaderProps & {
 
 /**
  * A Manage page's header: the shared `PageHeader` with the page's (?) right after its title
- * (rules/ux-rules.md §12 item 14). Every Manage page explains itself the same way, so `help` is
- * required: a page cannot be built without its (?). Grid columns keep their own (i).
+ * (rules/ux-rules.md §12 item 14). Every Manage page uses it, never a plain `PageHeader`, so
+ * every page explains itself the same way: `help` is required here, and review holds that each
+ * Manage page uses this header. Grid columns keep their own (i).
  */
 export function ManagePageHeader({ help, helpLabel, ...header }: ManagePageHeaderProps) {
   const helpTestId = header.testId === undefined ? 'root-admin-page-help' : `${header.testId}-help`;
