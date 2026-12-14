@@ -211,26 +211,14 @@ describe('league membership and invitation mappers', () => {
     });
   });
 
-  it('names the newest join link still usable as the one to share, passing over an expired newer one and keeping the list newest first', () => {
-    const now = new Date('2026-02-01T00:00:00.000Z');
-    const expiredLink: LeagueInvitation = { ...joinLink, id: 'link-expired', inviteCode: 'EXPIRED1', expiresAt: new Date('2026-01-20T00:00:00.000Z'), createdAt: new Date('2026-01-15T00:00:00.000Z') };
-    const emailInvite: LeagueInvitation = { ...joinLink, id: 'email-1', inviteCode: 'EMAIL1', inviteType: InviteType.EMAIL, email: 'sam@example.test', createdAt: new Date('2026-01-10T00:00:00.000Z') };
-    const workingLink: LeagueInvitation = { ...joinLink, id: 'link-working', inviteCode: 'WORKS1', createdAt: new Date('2026-01-05T00:00:00.000Z') };
-    const olderLink: LeagueInvitation = { ...joinLink, id: 'link-older', inviteCode: 'OLDER1', createdAt: new Date('2026-01-01T00:00:00.000Z') };
+  it('lists the invitations as read with each state as of the read, and passes the join link the service named', () => {
+    const asOf = new Date('2026-02-01T00:00:00.000Z');
+    const expired: LeagueInvitation = { ...joinLink, id: 'link-expired', expiresAt: new Date('2026-01-20T00:00:00.000Z') };
 
-    const response = mapLeagueInvitationListToDto(
-      [expiredLink, emailInvite, workingLink, olderLink].map((invitation) => ({ invitation, emailState: null })),
-      now,
-    );
+    const response = mapLeagueInvitationListToDto({ invitations: [{ invitation: expired, emailState: null }, { invitation: joinLink, emailState: null }], joinLinkId: joinLink.id, asOf });
 
-    expect(response.joinLinkId).toBe('link-working');
-    expect(response.invitations.map((invitation) => invitation.id)).toEqual(['link-expired', 'email-1', 'link-working', 'link-older']);
-  });
-
-  it('names no join link to share when the league has no usable one', () => {
-    const emailInvite: LeagueInvitation = { ...joinLink, id: 'email-1', inviteType: InviteType.EMAIL, email: 'sam@example.test' };
-
-    expect(mapLeagueInvitationListToDto([{ invitation: emailInvite, emailState: null }], new Date()).joinLinkId).toBeNull();
+    expect(response.invitations.map((invitation) => [invitation.id, invitation.status])).toEqual([['link-expired', 'EXPIRED'], [joinLink.id, 'PENDING']]);
+    expect(response.joinLinkId).toBe(joinLink.id);
   });
 });
 

@@ -1,6 +1,6 @@
 import type { EmailMessageState } from '@poolmaster/shared/db';
 import type { LeagueInvitation, LeagueMembership, User } from '@poolmaster/shared/domain';
-import { InvitationState, InviteType, invitationStateOf } from '@poolmaster/shared/domain';
+import { invitationStateOf } from '@poolmaster/shared/domain';
 import type { LeagueInvitationDto, LeagueMembershipDto, ListLeagueInvitationsResponse } from '@poolmaster/shared/dto';
 import { toMemberUserDto } from './users.mapper';
 
@@ -63,15 +63,16 @@ export function mapLeagueInvitationToDto(
 }
 
 /**
- * A league's outstanding invitations → the list response, newest first as read, with the join
- * link the Invite people card shows (#3140): the newest join link still usable. Older ones keep
- * working until they are cancelled, and are listed with the rest.
+ * A league's outstanding invitations → the list response: newest first as read, each with its
+ * state as of the read, and the join link the service named to share (#3140).
  */
-export function mapLeagueInvitationListToDto(
-  outstanding: readonly { invitation: LeagueInvitation; emailState: EmailMessageState | null }[],
-  now: Date,
-): ListLeagueInvitationsResponse {
-  const invitations = outstanding.map(({ invitation, emailState }) => mapLeagueInvitationToDto(invitation, emailState, now));
-  const joinLink = invitations.find((invitation) => invitation.inviteType === InviteType.LINK && invitation.status === InvitationState.PENDING);
-  return { invitations, joinLinkId: joinLink?.id ?? null };
+export function mapLeagueInvitationListToDto(outstanding: {
+  invitations: readonly { invitation: LeagueInvitation; emailState: EmailMessageState | null }[];
+  joinLinkId: string | null;
+  asOf: Date;
+}): ListLeagueInvitationsResponse {
+  return {
+    invitations: outstanding.invitations.map(({ invitation, emailState }) => mapLeagueInvitationToDto(invitation, emailState, outstanding.asOf)),
+    joinLinkId: outstanding.joinLinkId,
+  };
 }

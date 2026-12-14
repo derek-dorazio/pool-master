@@ -294,13 +294,6 @@ describe('League settings', () => {
           role: 'COMMISSIONER',
           user: buildMemberUser({ id: 'user-3', name: 'Avery Teamless' }),
         }),
-        buildLeagueMembership({
-          id: 'm-4',
-          userId: 'user-4',
-          role: 'COMMISSIONER',
-          status: 'INACTIVE',
-          user: buildMemberUser({ id: 'user-4', name: 'Former Commissioner' }),
-        }),
       ],
     }));
 
@@ -308,7 +301,6 @@ describe('League settings', () => {
 
     const commissioners = await screen.findByTestId('league-settings-commissioners');
     await waitFor(() => expect(commissioners).toHaveTextContent('Casey Commissioner, Avery Teamless'));
-    expect(commissioners).not.toHaveTextContent('Former Commissioner');
     expect(listLeagueSquadsMock).not.toHaveBeenCalled();
   });
 

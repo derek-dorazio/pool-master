@@ -102,13 +102,12 @@ export function createInvitationHandlers(
       action: 'leagueInvitationRoute.list.enter',
       data: { leagueId: request.params.id, userId: request.authUser?.userId ?? null },
     }, 'Handling list league invitations request');
-    const invitations = await invitationService.listOutstandingInvitations(request.params.id);
-    const at = now();
+    const outstanding = await invitationService.listOutstandingInvitations(request.params.id);
     logger.info({
       action: 'leagueInvitationRoute.list.success',
-      data: { leagueId: request.params.id, invitationCount: invitations.length },
+      data: { leagueId: request.params.id, invitationCount: outstanding.invitations.length },
     }, 'Listed league invitations');
-    return reply.send(mapLeagueInvitationListToDto(invitations, at));
+    return reply.send(mapLeagueInvitationListToDto(outstanding));
   }
 
   async function resendInvitation(
