@@ -114249,7 +114249,6 @@
             "description": "The page's stored URL segment, unique site-wide, such as championship-weekend."
           }
         ],
-        "deprecated": true,
         "security": [],
         "x-roles": [
           "PUBLIC"

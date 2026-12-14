@@ -17,8 +17,7 @@ declare module 'fastify' {
  * Callback style on purpose, as in request-read-memo: `runWithQueryUsage(usage, done)` makes
  * every later hook and the handler run inside the request's scope.
  */
-// eslint-disable-next-line @typescript-eslint/require-await -- registered like the other plugins.
-async function requestQueryUsagePlugin(fastify: FastifyInstance): Promise<void> {
+function requestQueryUsagePlugin(fastify: FastifyInstance): void {
   fastify.decorateRequest('queryUsage', undefined);
 
   fastify.addHook('onRequest', (request, _reply, done) => {

@@ -24,6 +24,7 @@ export { DataGrid, type DataGridDetailRow, type DataGridRowTone, type DataGridVi
 export {
   isSpanToNow,
   type DataGridColumnOptions,
+  type DataGridColumns,
   type DataGridColumnType,
   type DataGridFilter,
   type DataGridOption,

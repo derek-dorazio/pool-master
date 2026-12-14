@@ -184,9 +184,10 @@ describe("pool-master-pjr.4: shared mutation action workflow", () => {
 
   it("treats a thrown non-Error as a failure, building the error toast from it, or showing none when the builder gives none", async () => {
     const onError = vi.fn();
+    // Whatever an action rejects with arrives as unknown; this one is a bare string.
+    const timedOut: unknown = "timed out";
     renderWorkflow({
-      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the case under test: an action that rejects with a bare string.
-      action: () => Promise.reject("timed out"),
+      action: () => Promise.reject(timedOut),
       errorToast: (error, variables) => ({ title: `${error.message} (${String(variables)})`, tone: "danger" }),
       onError,
     });

@@ -206,9 +206,8 @@ describe('pool-master-rop.23: JoinLeaguePage generated DTO fixtures', () => {
     });
     expectNoCallBesideTheJoin();
     expect(mockLogger.info).toHaveBeenCalledWith(
-      expect.objectContaining({
+      expect.objectContaining<Record<string, unknown>>({
         action: 'leagueInvite.accept.succeeded',
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- Vitest asymmetric-matcher sentinel, typed any by design.
         data: expect.objectContaining({
           leagueCode: 'BIGDAWGS',
         }),
