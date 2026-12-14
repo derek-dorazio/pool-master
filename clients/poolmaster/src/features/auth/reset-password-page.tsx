@@ -7,14 +7,20 @@ import { confirmPasswordReset } from "@/lib/api";
 import { extractErrorMessage, hasErrorCode, throwApiError } from "@/lib/errors";
 import { getLogger } from "@/lib/logger";
 import { useInvalidatingMutation } from "@/lib/mutation-hooks";
+import { requestMaxLength, requestMinLength } from "@/features/shared/ui/request-bounds";
 import { FormField, FormPage, LinkButton, PasswordInput, StatusPage } from "@/features/shared/ui";
 import { useAuth } from "./auth-context";
 import { FORGOT_PASSWORD_PATH } from "./auth-paths";
 import { useLinkToken } from "./use-link-token";
 
+const NEW_PASSWORD_MIN = requestMinLength(PasswordResetConfirmRequestSchema.shape.newPassword);
+const NEW_PASSWORD_MAX = requestMaxLength(PasswordResetConfirmRequestSchema.shape.newPassword);
+
 const resetPasswordFormSchema = PasswordResetConfirmRequestSchema.omit({ token: true })
   .extend({
-    newPassword: z.string().min(8, { error: () => displayString('page.auth.resetAtLeast8') }).max(128, { error: () => displayString('page.auth.resetAtMost128') }),
+    newPassword: z.string()
+      .min(NEW_PASSWORD_MIN, { error: () => displayString('page.auth.resetTooShort', { min: String(NEW_PASSWORD_MIN) }) })
+      .max(NEW_PASSWORD_MAX, { error: () => displayString('page.auth.resetTooLong', { max: String(NEW_PASSWORD_MAX) }) }),
     confirmNewPassword: z.string().min(1, { error: () => displayString('page.auth.resetConfirmNew') }),
   })
   .refine((values) => values.newPassword === values.confirmNewPassword, {

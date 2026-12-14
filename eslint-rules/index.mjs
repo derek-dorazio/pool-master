@@ -22,6 +22,7 @@ import noBareUiControls from './no-bare-ui-controls.mjs';
 import noButtonRowOverride from './no-button-row-override.mjs';
 import noButtonStyleOverride from './no-button-style-override.mjs';
 import noInlinePageText from './no-inline-page-text.mjs';
+import noLiteralFormBounds from './no-literal-form-bounds.mjs';
 import noPanelCorner from './no-panel-corner.mjs';
 import noRawModal from './no-raw-modal.mjs';
 import noDisabledTests from './no-disabled-tests.mjs';
@@ -73,6 +74,7 @@ export default {
     'no-find-first-by-unique-key': noFindFirstByUniqueKey,
     'no-env-fallbacks': noEnvFallbacks,
     'no-inline-display-format': noInlineDisplayFormat,
+    'no-literal-form-bounds': noLiteralFormBounds,
     'no-inline-query-keys': noInlineQueryKeys,
     'no-parallel-api-types': noParallelApiTypes,
     'no-widened-enum-fields': noWidenedEnumFields,
