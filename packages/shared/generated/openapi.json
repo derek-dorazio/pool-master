@@ -17538,17 +17538,6 @@
         "additionalProperties": false,
         "description": "Filters for the sport-league list."
       },
-      "SportLeagueParticipantListQuery": {
-        "type": "object",
-        "properties": {
-          "testData": {
-            "description": "True lists only the league's test participants, the ones a test event's field takes; false or omitted lists its roster, which holds no test participant.",
-            "type": "boolean"
-          }
-        },
-        "additionalProperties": false,
-        "description": "Which of a sport league's participants to list."
-      },
       "SportLeagueListResponse": {
         "type": "object",
         "properties": {
@@ -84762,10 +84751,6 @@
               "TENNIS"
             ]
           },
-          "upcoming": {
-            "description": "true: only the pages with a slot coming, the one their primary offer shows (with `contestType`, their soonest offer of that type), soonest first (#1202). Omitted or false: every active page, by sport then display order.",
-            "type": "boolean"
-          },
           "contestType": {
             "description": "Only offers of this contest type, and only the pages left with one (#2507): the Clutch Card page's calendar asks for CLUTCH_CARD. Omitted: every offer.",
             "type": "string",
@@ -86160,14 +86145,14 @@
               "additionalProperties": false,
               "description": "A public event page, such as Championship Weekend: a curated grouping of contest setups on the slots a fan would call one event."
             },
-            "description": "The active pages, by sport then display order, or soonest first when only the upcoming ones are asked for. A page between seasons has no offers."
+            "description": "The active pages with a slot coming, the one their primary offer shows (with `contestType`, their soonest offer of that type), soonest first (#1202). A page between seasons has no offers, so it is not listed."
           }
         },
         "required": [
           "eventPages"
         ],
         "additionalProperties": false,
-        "description": "The active event pages."
+        "description": "The active event pages with a slot coming."
       },
       "ListContestResultsQuery": {
         "type": "object",
@@ -107018,7 +107003,7 @@
         "tags": [
           "Events"
         ],
-        "description": "One Season's events, earliest start first, that can run `kind` now: the rule a sync request is checked against (422 EVENT_SYNC_KIND_UNAVAILABLE otherwise), so the Run event sync page offers exactly these. A test event runs no sync. Each event carries its root admin adminCounts. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
+        "description": "One Season's events, earliest start first, that can run `kind` now: the rule a sync request is checked against (422 EVENT_SYNC_KIND_UNAVAILABLE otherwise), so the Run event sync page offers exactly these. A test event runs no sync. Each event carries its root admin adminCounts. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
         "parameters": [
           {
             "schema": {
@@ -107043,6 +107028,9 @@
             "required": true,
             "description": "The sync the events can run now."
           }
+        ],
+        "x-roles": [
+          "ROOT_ADMIN"
         ],
         "responses": {
           "200": {
@@ -108070,7 +108058,7 @@
         "tags": [
           "Events"
         ],
-        "description": "Its sport league's active participants not on the field yet, best rank first: for a test event only the league's test participants, the only ones its field takes, else the roster. 404 EVENT_NOT_FOUND. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
+        "description": "Its sport league's active participants not on the field yet, best rank first: for a test event only the league's test participants, the only ones its field takes, else the roster. 404 EVENT_NOT_FOUND. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
         "parameters": [
           {
             "schema": {
@@ -108081,6 +108069,9 @@
             "name": "eventId",
             "required": true
           }
+        ],
+        "x-roles": [
+          "ROOT_ADMIN"
         ],
         "responses": {
           "200": {
@@ -113942,17 +113933,8 @@
         "tags": [
           "Sport leagues"
         ],
-        "description": "Who competes in the sport league (#1853), best rank first, unranked last, then by name. Never paged. A test participant is on no roster; testData=true lists only the test participants, which a test event's field takes (#2096). Who may call: SIGNED_IN.",
+        "description": "Who competes in the sport league (#1853), best rank first, unranked last, then by name. Never paged. A test participant is on no roster: listSportLeagueTestParticipants lists those. Who may call: SIGNED_IN.",
         "parameters": [
-          {
-            "schema": {
-              "type": "boolean"
-            },
-            "in": "query",
-            "name": "testData",
-            "required": false,
-            "description": "True lists only the league's test participants, the ones a test event's field takes; false or omitted lists its roster, which holds no test participant."
-          },
           {
             "schema": {
               "type": "string",
@@ -113988,6 +113970,82 @@
             }
           },
           "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sport-leagues/{sportLeagueId}/test-participants": {
+      "get": {
+        "operationId": "listSportLeagueTestParticipants",
+        "summary": "List a sport league's test participants",
+        "tags": [
+          "Sport leagues"
+        ],
+        "description": "The sport league's test participants, the only ones a test event's field takes (#2096), in roster order. Never paged. None of them is on the roster (listSportLeagueParticipants). Root admin only: only a root admin adds to a test event's field. Who may call: ROOT_ADMIN. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "sportLeagueId",
+            "required": true
+          }
+        ],
+        "x-roles": [
+          "ROOT_ADMIN"
+        ],
+        "responses": {
+          "200": {
+            "description": "Participant-list response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParticipantListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
             "description": "Standard API error envelope.",
             "content": {
               "application/json": {
@@ -114822,7 +114880,7 @@
         "tags": [
           "Event pages"
         ],
-        "description": "The active event pages, of one sport or every sport, each with its offers and their next Season slots; with `upcoming=true`, only the pages with a slot coming, soonest first, for How to Play's and the welcome page's Coming up row. Public: no session is needed, and it holds nothing about any league or user. Who may call: PUBLIC.",
+        "description": "The active event pages with a slot coming, of one sport or every sport, soonest first, each with its offers and their next Season slots: How to Play's and the welcome page's Coming up row, an event page's next up and the Clutch Card calendar. Public: no session is needed, and it holds nothing about any league or user. Who may call: PUBLIC.",
         "parameters": [
           {
             "schema": {
@@ -114845,15 +114903,6 @@
             "name": "sport",
             "required": false,
             "description": "Only this sport's pages. Omitted: every sport's."
-          },
-          {
-            "schema": {
-              "type": "boolean"
-            },
-            "in": "query",
-            "name": "upcoming",
-            "required": false,
-            "description": "true: only the pages with a slot coming, the one their primary offer shows (with `contestType`, their soonest offer of that type), soonest first (#1202). Omitted or false: every active page, by sport then display order."
           },
           {
             "schema": {
@@ -114881,7 +114930,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The active event pages.",
+            "description": "The active event pages with a slot coming.",
             "content": {
               "application/json": {
                 "schema": {

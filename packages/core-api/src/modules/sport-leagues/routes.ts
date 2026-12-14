@@ -387,7 +387,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
   });
 
   fastify.get('/:sportLeagueId/test-participants', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: TAGS,
       summary: 'List a sport league\'s test participants',

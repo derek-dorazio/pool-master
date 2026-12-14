@@ -164,7 +164,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   });
 
   fastify.get('/syncable', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: TAGS,
       summary: 'List the events of a Season that can run a sync now',
@@ -348,7 +348,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   });
 
   fastify.get('/:eventId/field-candidates', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: TAGS,
       summary: 'List who can be added to a sport event\'s field',

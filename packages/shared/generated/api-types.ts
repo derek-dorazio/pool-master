@@ -2080,7 +2080,7 @@ export interface paths {
         };
         /**
          * List the events of a Season that can run a sync now
-         * @description One Season's events, earliest start first, that can run `kind` now: the rule a sync request is checked against (422 EVENT_SYNC_KIND_UNAVAILABLE otherwise), so the Run event sync page offers exactly these. A test event runs no sync. Each event carries its root admin adminCounts. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+         * @description One Season's events, earliest start first, that can run `kind` now: the rule a sync request is checked against (422 EVENT_SYNC_KIND_UNAVAILABLE otherwise), so the Run event sync page offers exactly these. A test event runs no sync. Each event carries its root admin adminCounts. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listSyncableEvents"];
         put?: never;
@@ -2260,7 +2260,7 @@ export interface paths {
         };
         /**
          * List who can be added to a sport event's field
-         * @description Its sport league's active participants not on the field yet, best rank first: for a test event only the league's test participants, the only ones its field takes, else the roster. 404 EVENT_NOT_FOUND. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+         * @description Its sport league's active participants not on the field yet, best rank first: for a test event only the league's test participants, the only ones its field takes, else the roster. 404 EVENT_NOT_FOUND. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listEventFieldCandidates"];
         put?: never;
@@ -3329,9 +3329,29 @@ export interface paths {
         };
         /**
          * List a sport league's participants
-         * @description Who competes in the sport league (#1853), best rank first, unranked last, then by name. Never paged. A test participant is on no roster; testData=true lists only the test participants, which a test event's field takes (#2096). Who may call: SIGNED_IN.
+         * @description Who competes in the sport league (#1853), best rank first, unranked last, then by name. Never paged. A test participant is on no roster: listSportLeagueTestParticipants lists those. Who may call: SIGNED_IN.
          */
         get: operations["listSportLeagueParticipants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sport-leagues/{sportLeagueId}/test-participants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a sport league's test participants
+         * @description The sport league's test participants, the only ones a test event's field takes (#2096), in roster order. Never paged. None of them is on the roster (listSportLeagueParticipants). Root admin only: only a root admin adds to a test event's field. Who may call: ROOT_ADMIN. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+         */
+        get: operations["listSportLeagueTestParticipants"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3557,7 +3577,7 @@ export interface paths {
         };
         /**
          * List event pages
-         * @description The active event pages, of one sport or every sport, each with its offers and their next Season slots; with `upcoming=true`, only the pages with a slot coming, soonest first, for How to Play's and the welcome page's Coming up row. Public: no session is needed, and it holds nothing about any league or user. Who may call: PUBLIC.
+         * @description The active event pages with a slot coming, of one sport or every sport, soonest first, each with its offers and their next Season slots: How to Play's and the welcome page's Coming up row, an event page's next up and the Clutch Card calendar. Public: no session is needed, and it holds nothing about any league or user. Who may call: PUBLIC.
          */
         get: operations["listEventPages"];
         put?: never;
@@ -10205,11 +10225,6 @@ export interface components {
              * @enum {string}
              */
             sport?: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
-        };
-        /** @description Which of a sport league's participants to list. */
-        SportLeagueParticipantListQuery: {
-            /** @description True lists only the league's test participants, the ones a test event's field takes; false or omitted lists its roster, which holds no test participant. */
-            testData?: boolean;
         };
         /** @description Sport leagues matching the filters. */
         SportLeagueListResponse: {
@@ -31733,17 +31748,15 @@ export interface components {
              * @enum {string}
              */
             sport?: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
-            /** @description true: only the pages with a slot coming, the one their primary offer shows (with `contestType`, their soonest offer of that type), soonest first (#1202). Omitted or false: every active page, by sport then display order. */
-            upcoming?: boolean;
             /**
              * @description Only offers of this contest type, and only the pages left with one (#2507): the Clutch Card page's calendar asks for CLUTCH_CARD. Omitted: every offer.
              * @enum {string}
              */
             contestType?: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
         };
-        /** @description The active event pages. */
+        /** @description The active event pages with a slot coming. */
         EventPageListResponse: {
-            /** @description The active pages, by sport then display order, or soonest first when only the upcoming ones are asked for. A page between seasons has no offers. */
+            /** @description The active pages with a slot coming, the one their primary offer shows (with `contestType`, their soonest offer of that type), soonest first (#1202). A page between seasons has no offers, so it is not listed. */
             eventPages: {
                 /** Format: uuid */
                 id: string;
@@ -46532,10 +46545,7 @@ export interface operations {
     };
     listSportLeagueParticipants: {
         parameters: {
-            query?: {
-                /** @description True lists only the league's test participants, the ones a test event's field takes; false or omitted lists its roster, which holds no test participant. */
-                testData?: boolean;
-            };
+            query?: never;
             header?: never;
             path: {
                 sportLeagueId: string;
@@ -46564,6 +46574,64 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listSportLeagueTestParticipants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sportLeagueId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Participant-list response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParticipantListResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -47255,8 +47323,6 @@ export interface operations {
             query?: {
                 /** @description Only this sport's pages. Omitted: every sport's. */
                 sport?: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
-                /** @description true: only the pages with a slot coming, the one their primary offer shows (with `contestType`, their soonest offer of that type), soonest first (#1202). Omitted or false: every active page, by sport then display order. */
-                upcoming?: boolean;
                 /** @description Only offers of this contest type, and only the pages left with one (#2507): the Clutch Card page's calendar asks for CLUTCH_CARD. Omitted: every offer. */
                 contestType?: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
             };
@@ -47266,7 +47332,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The active event pages. */
+            /** @description The active event pages with a slot coming. */
             200: {
                 headers: {
                     [name: string]: unknown;
