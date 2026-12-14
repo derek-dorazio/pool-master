@@ -1230,4 +1230,19 @@ describe('MatchResultService on matches missing a Game or a side (#2046)', () =>
 
     expect(gameStandings([match], AS_OF).map((row) => [row.sportEventParticipantId, row.status])).toEqual([['home-team', ParticipantStandingStatus.ACTIVE]]);
   });
+
+  it('keeps a team ACTIVE in a week until every game it plays is played or cancelled, with one standing row for it (#3265)', () => {
+    const played = legacyMatch({ id: 'm1', matchNumber: 1, homeSportEventParticipantId: 'busy', awaySportEventParticipantId: 'rested', status: MatchStatus.COMPLETED });
+    const cancelled = legacyMatch({ id: 'm2', matchNumber: 2, homeSportEventParticipantId: 'other', awaySportEventParticipantId: 'busy', status: MatchStatus.CANCELLED });
+    const toPlay = legacyMatch({ id: 'm3', matchNumber: 3, homeSportEventParticipantId: 'busy', awaySportEventParticipantId: 'other', status: MatchStatus.SCHEDULED });
+    const statuses = (matches: ReturnType<typeof legacyMatch>[]) => gameStandings(matches, AS_OF).map((row) => [row.sportEventParticipantId, row.status]).sort(([left], [right]) => left.localeCompare(right));
+
+    // One row per team: a row per game would leave the busy team's standing to whichever is written last.
+    expect(statuses([toPlay, played, cancelled])).toEqual([
+      ['busy', ParticipantStandingStatus.ACTIVE], ['other', ParticipantStandingStatus.ACTIVE], ['rested', ParticipantStandingStatus.COMPLETE],
+    ]);
+    expect(statuses([played, cancelled])).toEqual([
+      ['busy', ParticipantStandingStatus.COMPLETE], ['other', ParticipantStandingStatus.COMPLETE], ['rested', ParticipantStandingStatus.COMPLETE],
+    ]);
+  });
 });

@@ -29,6 +29,7 @@ import type {
   SportEventRoundMatchGameRepository,
   SportEventRoundMatchRepository,
   SportEventRoundMatchWrite,
+  FeedBracketWrite,
   SportEventRepository,
   SportLeagueSeasonRepository,
   SportEventRoundRepository,
@@ -1249,6 +1250,11 @@ export class InMemorySportEvents {
         return { ...side, sportEventParticipantId: team.sportEventParticipantId, teamSetAt };
       });
     };
+    // A feed's write gives each Game 1 its provider id with the match (#3265), as the Prisma adapter does.
+    const mapGameOnes = (write: readonly SportEventRoundMatchWrite[] | FeedBracketWrite) => {
+      if (!('providerCode' in write)) return;
+      this.gameMappings.push(...write.matches.flatMap((match) => (match.gameOneExternalId === null ? [] : [{ sportEventRoundMatchGameId: `${match.id}-g1`, providerCode: write.providerCode, externalId: match.gameOneExternalId }])));
+    };
     const matchRowsOf = (sportEventId: string, matches: readonly SportEventRoundMatchWrite[]) => {
         const roundsByNumber = new Map(this.roundRows.filter((round) => round.sportEventId === sportEventId).map((round) => [round.roundNumber, round]));
         const roundOf = (roundNumber: number) => {
@@ -1284,17 +1290,19 @@ export class InMemorySportEvents {
       findBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
       findBySportEvents,
       findEventSeedGroups: async (sportEventId) => (this.eventSeedGroups.get(sportEventId) ?? []).map(({ id, code }) => ({ id, code })),
-      replaceBracket: async (sportEventId, matches, jobs) => {
+      replaceBracket: async (sportEventId, write, jobs) => {
         this.backgroundJobs.push(...(jobs ?? []));
-        const added = matchRowsOf(sportEventId, matches);
+        const added = matchRowsOf(sportEventId, 'providerCode' in write ? write.matches : write);
         // As the Prisma adapter does: the event's Games go with its matches.
         const goneGames = new Set(this.gameRows.filter((game) => game.sportEventId === sportEventId).map((game) => game.id));
         this.gameMappings = this.gameMappings.filter((mapping) => !goneGames.has(mapping.sportEventRoundMatchGameId));
         this.matchRows = [...this.matchRows.filter((row) => row.sportEventId !== sportEventId), ...added];
+        mapGameOnes(write);
       },
-      addMatches: async (sportEventId, matches, jobs) => {
+      addMatches: async (sportEventId, write, jobs) => {
         this.backgroundJobs.push(...(jobs ?? []));
-        this.matchRows = [...this.matchRows, ...matchRowsOf(sportEventId, matches)];
+        this.matchRows = [...this.matchRows, ...matchRowsOf(sportEventId, 'providerCode' in write ? write.matches : write)];
+        mapGameOnes(write);
       },
       applyStatuses: unexercised('SportEventRoundMatchRepository.applyStatuses'),
       placeSides: async (matches, _at, jobs) => {

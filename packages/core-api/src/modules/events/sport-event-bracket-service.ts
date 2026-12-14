@@ -28,6 +28,7 @@ import type {
   SportEventRoundMatchPatch,
   SportEventRoundMatchRepository,
   SportEventRoundMatchWrite,
+  FeedMatchWrite,
   SportEventParticipantRepository,
   SportEventRepository,
   SportEventRoundRepository,
@@ -48,6 +49,7 @@ import {
   sideParticipantId,
   finalRoundNumbers,
   playsKnockoutRounds,
+  type ProviderCode,
   SlotPairing,
   type SportEvent,
   type SportEventParticipant,
@@ -101,6 +103,18 @@ export interface BracketMatchInput extends MatchPlace {
   loserAdvancesTo?: BracketAdvance | null;
   /** The seed group of the event's competition the match is played inside; omitted or null for none. */
   seedGroupId?: string | null;
+}
+
+/** A match the sync makes from a feed game (#3265): the provider id of its Game 1, or null when another event's Game holds it (a moved game). */
+export type FeedBracketMatchInput = BracketMatchInput & { gameOneExternalId: string | null };
+
+/**
+ * A load from a feed (#3265): the provider whose ids its Game 1s are written with, and its matches.
+ * An admin's load (`loadTestBracket`) is a plain list of `BracketMatchInput`, which carries no id.
+ */
+export interface FeedBracketLoad {
+  providerCode: ProviderCode;
+  matches: readonly FeedBracketMatchInput[];
 }
 
 /** A test bracket's match as a root admin loads it: its seed group by code, which the load resolves. */
@@ -176,20 +190,24 @@ export function formsNoBracket<M extends { roundNumber: number }>(matches: reado
 }
 
 /**
- * Whether a round's stored matches are a round of games a later game can join (#2241): the event
- * plays a knockout round (a tournament: its group matchdays come before its knockout rounds), and
- * the round holds matches, each with both teams, none sending its winner or loser on and none fed
- * by another match. A tournament's group matchday is one, its games arriving as the feed places
- * them; a bracket's round, whose matches are linked or wait for their teams, never is; nor is a
- * week event's one round (an NFL week, a league matchweek), whose released games are fixed, so a
- * game the feed adds later is logged rather than joined.
+ * Whether a round's stored matches are a round of games a later game can join (#2241): the round
+ * holds matches, each with both teams, none sending its winner or loser on and none fed by another
+ * match, and either the event plays a knockout round (a tournament: its group matchdays come before
+ * its knockout rounds, their games arriving as the feed places them) or the event is a draft and
+ * the round is a round of games (a week whose games are played already, #3265, which takes a game
+ * the feed adds rather than being reloaded). A bracket's round, whose matches are linked or wait
+ * for their teams, never is; nor is a released week event's one round (an NFL week, a league
+ * matchweek), whose games are fixed, so a game the feed adds later is logged rather than joined.
  */
 export function roundTakesMoreGames(
   stored: readonly SportEventRoundMatch[],
   roundNumber: number,
-  rounds: ReadonlyArray<Pick<SportEventRound, 'slot'>>,
+  rounds: ReadonlyArray<Pick<SportEventRound, 'slot' | 'roundNumber'>>,
+  eventStatus: SportEventStatus,
 ): boolean {
-  if (!rounds.some((round) => playsKnockoutRounds(round.slot.slotKind))) return false;
+  const draftRoundOfGames = eventStatus === SportEventStatus.DRAFT
+    && rounds.some((round) => round.roundNumber === roundNumber && !playsKnockoutRounds(round.slot.slotKind));
+  if (!draftRoundOfGames && !rounds.some((round) => playsKnockoutRounds(round.slot.slotKind))) return false;
   const round = stored.filter((match) => match.roundNumber === roundNumber);
   const ids = new Set(round.map((match) => match.id));
   const fed = stored.some((match) => (match.advancesToMatchId !== null && ids.has(match.advancesToMatchId))
@@ -219,10 +237,11 @@ export function findBracketProblems(
     fieldIds: ReadonlySet<string>;
     reseeds?: boolean;
     /**
-     * The rounds played in a slot that plays no knockout round (`playsKnockoutRounds`, #2241): a
-     * tournament's group matchday, whose winners advance nowhere, since a team plays on after a
-     * loss, and a team is named once in each of them as well as once in the knockout. Empty unless
-     * given.
+     * The rounds of games: those played in a slot that plays no knockout round
+     * (`playsKnockoutRounds`, #2241), a calendar week or a tournament's group matchday. Their
+     * winners advance nowhere, since a team plays on after a loss, and a team may play any number
+     * of their games and meet another more than once (#3265); only one team on both sides of one
+     * game is refused. Empty unless given.
      */
     nonKnockoutRounds?: ReadonlySet<number>;
   },
@@ -236,16 +255,9 @@ export function findBracketProblems(
     byPlace.set(match, match);
   }
 
-  // A team is named once in the knockout, and once in each group round it plays on through (#2241):
-  // the sides named so far, by round for a group round and together for the knockout's.
+  // A team is named once across the knockout's rounds. A round of games limits nothing about how
+  // often a team plays (#3265): there a team is refused only on both sides of one game.
   const knockoutSideOwners = new Map<string, string>();
-  const groupSideOwners = new Map<number, Map<string, string>>();
-  const sideOwnersOf = (roundNumber: number): Map<string, string> => {
-    if (context.nonKnockoutRounds?.has(roundNumber) !== true) return knockoutSideOwners;
-    const owners = groupSideOwners.get(roundNumber) ?? new Map<string, string>();
-    groupSideOwners.set(roundNumber, owners);
-    return owners;
-  };
   const fedSides = new Set<string>();
   for (const match of matches) {
     if (!context.roundNumbers.has(match.roundNumber)) {
@@ -254,7 +266,7 @@ export function findBracketProblems(
     if (!homeAwayFitsSite(match)) {
       problems.push(`${describeMatchPlace(match)} ${match.isNeutralSite ? 'is at a neutral site, so neither side is home or away' : 'needs one home side and one away side'}`);
     }
-    const sideOwners = sideOwnersOf(match.roundNumber);
+    const sideOwners = context.nonKnockoutRounds?.has(match.roundNumber) === true ? new Map<string, string>() : knockoutSideOwners;
     for (const sideNumber of SIDE_NUMBERS) {
       const sportEventParticipantId = inputSideOf(match, sideNumber);
       if (sportEventParticipantId === null) continue;
@@ -397,10 +409,13 @@ export class SportEventBracketService {
   }
 
   /**
-   * Replaces the event's bracket with `matches`, all or none. 409 SPORT_EVENT_BRACKET_LOCKED once
-   * the event is released; 422 BRACKET_INVALID with every problem found when its shape is wrong.
+   * Replaces the event's bracket with `matches`, all or none: an admin's list, or a feed's load,
+   * whose Game 1s are written holding their games' provider ids (#3265). 409
+   * SPORT_EVENT_BRACKET_LOCKED once the event is released; 422 BRACKET_INVALID with every problem
+   * found when its shape is wrong.
    */
-  async loadBracket(sportEventId: string, matches: readonly BracketMatchInput[]): Promise<SportEventRoundMatch[]> {
+  async loadBracket(sportEventId: string, load: readonly BracketMatchInput[] | FeedBracketLoad): Promise<SportEventRoundMatch[]> {
+    const matches = 'providerCode' in load ? load.matches : load;
     const event = await this.requireBracketEvent(sportEventId);
     this.assertPairingsEditable(event);
     const [rounds, field] = await Promise.all([
@@ -412,18 +427,18 @@ export class SportEventBracketService {
       finalRoundNumbers: finalRoundsOfInput(matches, rounds),
       fieldIds: new Set(field.map((entry) => entry.id)),
       reseeds: reseedsOf(rounds),
-      nonKnockoutRounds: new Set(rounds.filter((round) => !playsKnockoutRounds(round.slot.slotKind)).map((round) => round.roundNumber)),
+      nonKnockoutRounds: roundsOfGames(rounds),
     });
     if (problems.length > 0) {
       this.deps.logger?.warn({ sportEventId, matches: matches.length, problems }, 'Refused a bracket with problems');
       throw new SportEventError(`The bracket cannot be loaded: ${problems.join('; ')}.`, 'BRACKET_INVALID', 422);
     }
 
-    const writes = this.matchWrites(matches);
+    const writes = this.bracketWrite(load);
     const rebuild = await this.gamesWrite(sportEventId);
     await this.deps.matches.replaceBracket(sportEventId, writes, rebuild.jobs);
     rebuild.queued();
-    this.deps.logger?.info({ sportEventId, matches: writes.length }, 'Loaded bracket');
+    this.deps.logger?.info({ sportEventId, matches: matches.length }, 'Loaded bracket');
     return this.deps.matches.findBySportEvent(sportEventId);
   }
 
@@ -431,14 +446,17 @@ export class SportEventBracketService {
    * Adds matches to the bracket (#2241), all or none, leaving every stored match as it is: a
    * tournament's group matchdays and knockout rounds as its feed places their games, and a game the
    * feed places later in a round of games already written (`roundTakesMoreGames`). It may run after
-   * release, since a new match has no pick to change. 422 BRACKET_INVALID for a match in a round
-   * holding a bracket's matches, one in a stored match's place, one sending a winner or loser on
-   * into a round of games, one naming a team that already plays a stored match of its round, and
-   * each problem `findBracketProblems` finds in a round's new matches (a team named twice in one
-   * round, one off the field); a team plays once in each round, so the rounds are checked one by one.
+   * release, since a new match has no pick to change. A feed's Game 1s are written holding their
+   * games' provider ids (#3265). 422 BRACKET_INVALID for a match in a round holding a bracket's
+   * matches, one in a stored match's place, one sending a winner or loser on into a round of games,
+   * one naming a team that already plays a stored match of its knockout round, and each problem
+   * `findBracketProblems` finds in a round's new matches (a team named twice in a knockout round,
+   * one on both sides of a game, one off the field), round by round. A round of games limits
+   * nothing about how often a team plays in it.
    */
-  async addRoundMatches(sportEventId: string, matches: readonly BracketMatchInput[]): Promise<SportEventRoundMatch[]> {
-    await this.requireBracketEvent(sportEventId);
+  async addRoundMatches(sportEventId: string, load: readonly BracketMatchInput[] | FeedBracketLoad): Promise<SportEventRoundMatch[]> {
+    const matches = 'providerCode' in load ? load.matches : load;
+    const event = await this.requireBracketEvent(sportEventId);
     const [rounds, field, stored] = await Promise.all([
       this.deps.rounds.findBySportEvent(sportEventId),
       this.deps.field.findBySportEvent(sportEventId),
@@ -446,18 +464,21 @@ export class SportEventBracketService {
     ]);
     const storedRounds = new Set(stored.map((match) => match.roundNumber));
     const storedPlaces = new MatchPlaceMap(stored.map((match) => [match, match] as const));
+    const nonKnockoutRounds = roundsOfGames(rounds);
     const context = {
       roundNumbers: new Set(rounds.map((round) => round.roundNumber)),
       finalRoundNumbers: null,
       fieldIds: new Set(field.map((entry) => entry.id)),
       reseeds: reseedsOf(rounds),
+      nonKnockoutRounds,
     };
     const roundNumbers = [...new Set(matches.map((match) => match.roundNumber))].sort((left, right) => left - right);
     const problems = roundNumbers.flatMap((roundNumber) => {
       const added = matches.filter((match) => match.roundNumber === roundNumber);
       if (!storedRounds.has(roundNumber)) return findBracketProblems(added, context);
-      if (!roundTakesMoreGames(stored, roundNumber, rounds)) return [`round ${roundNumber} already holds a bracket's matches`];
-      const playing = new Set(stored.filter((match) => match.roundNumber === roundNumber).flatMap(matchParticipantIds));
+      if (!roundTakesMoreGames(stored, roundNumber, rounds, event.status)) return [`round ${roundNumber} already holds a bracket's matches`];
+      // A knockout round names a team once (#2241); a round of games names it as often as it plays (#3265).
+      const playing = new Set(nonKnockoutRounds.has(roundNumber) ? [] : stored.filter((match) => match.roundNumber === roundNumber).flatMap(matchParticipantIds));
       return [
         ...added.flatMap((match) => [
           ...(storedPlaces.has(match) ? [`${describeMatchPlace(match)} already holds a match`] : []),
@@ -472,20 +493,29 @@ export class SportEventBracketService {
       this.deps.logger?.warn({ sportEventId, matches: matches.length, problems }, 'Refused new rounds with problems');
       throw new SportEventError(`The rounds cannot be added: ${problems.join('; ')}.`, 'BRACKET_INVALID', 422);
     }
-    const writes = this.matchWrites(matches);
+    const writes = this.bracketWrite(load);
     const rebuild = await this.gamesWrite(sportEventId);
     await this.deps.matches.addMatches(sportEventId, writes, rebuild.jobs);
     rebuild.queued();
-    this.deps.logger?.info({ sportEventId, rounds: roundNumbers, matches: writes.length }, 'Added rounds to the bracket');
+    this.deps.logger?.info({ sportEventId, rounds: roundNumbers, matches: matches.length }, 'Added rounds to the bracket');
     return this.deps.matches.findBySportEvent(sportEventId);
   }
 
-  /** The rows of matches about to be written, each with a new id and its links to the others' ids. */
-  private matchWrites(matches: readonly BracketMatchInput[]): SportEventRoundMatchWrite[] {
+  /** A load as the repository writes it: an admin's matches, or a feed's with each Game 1's provider id (#3265). */
+  private bracketWrite(load: readonly BracketMatchInput[] | FeedBracketLoad): readonly SportEventRoundMatchWrite[] | { providerCode: ProviderCode; matches: FeedMatchWrite[] } {
+    if (!('providerCode' in load)) return this.matchWrites(load).map(({ write }) => write);
+    return { providerCode: load.providerCode, matches: this.matchWrites(load.matches).map(({ input, write }) => ({ ...write, gameOneExternalId: input.gameOneExternalId })) };
+  }
+
+  /**
+   * The rows of matches about to be written, each with a new id and its links to the others' ids,
+   * beside the input it was made from (so a feed match's Game 1 provider id joins its own row).
+   */
+  private matchWrites<Input extends BracketMatchInput>(matches: readonly Input[]): Array<{ input: Input; write: SportEventRoundMatchWrite }> {
     const newId = this.deps.newId ?? randomUUID;
     const now = this.deps.now();
     const idByPlace = new MatchPlaceMap(matches.map((match) => [match, newId()] as const));
-    return matches.map((match) => ({
+    return matches.map((match) => ({ input: match, write: {
       id: idByPlace.get(match) as string,
       roundNumber: match.roundNumber,
       matchNumber: match.matchNumber,
@@ -498,7 +528,7 @@ export class SportEventBracketService {
       advancesToSideNumber: match.advancesTo ? match.advancesTo.sideNumber : null,
       loserAdvancesToMatchId: match.loserAdvancesTo ? idByPlace.get(match.loserAdvancesTo) as string : null,
       loserAdvancesToSideNumber: match.loserAdvancesTo ? match.loserAdvancesTo.sideNumber : null,
-    }));
+    } }));
   }
 
   /**
@@ -798,6 +828,11 @@ function finalRoundsOfInput(matches: readonly BracketMatchInput[], rounds: reado
     const slot = slotOf.get(match.roundNumber);
     return slot === undefined ? [] : [{ roundNumber: match.roundNumber, slot, advances: match.advancesTo !== null }];
   }));
+}
+
+/** The event's rounds of games (#2241, #3265): those played in a slot that plays no knockout round. */
+function roundsOfGames(rounds: ReadonlyArray<Pick<SportEventRound, 'roundNumber' | 'slot'>>): ReadonlySet<number> {
+  return new Set(rounds.filter((round) => !playsKnockoutRounds(round.slot.slotKind)).map((round) => round.roundNumber));
 }
 
 /** Whether a bracket reseeds: its rounds' slots are paired by reseeding rather than fixed links (#2006). */
