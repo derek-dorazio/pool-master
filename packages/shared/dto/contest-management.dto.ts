@@ -304,7 +304,7 @@ export type ListContestConfigTemplatesQuery = z.infer<
 >;
 
 export const ContestConfigTemplateListResponseSchema = z.object({
-  templates: z.array(ContestConfigTemplateDtoSchema),
+  templates: z.array(ContestConfigTemplateDtoSchema).describe('In the catalog order: the platform\'s sport league order (by sport, then each league\'s place among its sport\'s, then name), then each league\'s defaults first, then by sort order, name and key. A league\'s formats come in the order of SportLeagueDto.contestTypes, each led by its default. A client keeps this order.'),
 }).describe('Available seeded contest templates for commissioner create flow.');
 export type ContestConfigTemplateListResponse = z.infer<
   typeof ContestConfigTemplateListResponseSchema
