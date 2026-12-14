@@ -709,7 +709,8 @@ export class SportEventService {
     const written = await this.createEditions(sportLeague, editions);
     // A new event's lock job is written with the event, before its slots' first dates: a worker can
     // run it in between and find no start. Its dated slots raise the reschedule with their dates, so
-    // the job runs again once they are written, as for any other event's (#3078).
+    // the job runs again once they are written, as for any other event's (#3078). Writing the event
+    // and its slots' dates in one write (#3111) is the root fix, and makes this reschedule unneeded.
     const datedSlotIds = new Set(slotDates.map((dated) => dated.seasonSlotId));
     written.forEach(({ event }, index) => {
       if ((editionSlotIds[index] ?? []).some((seasonSlotId) => datedSlotIds.has(seasonSlotId))) rescheduledEvents.add(event.id);
