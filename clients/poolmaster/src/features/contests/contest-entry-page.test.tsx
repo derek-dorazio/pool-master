@@ -1503,7 +1503,7 @@ describe('ContestEntryPage — a budget entry (#93)', () => {
     expect(screen.queryByText('This contest can\'t be entered here.')).not.toBeInTheDocument();
   });
 
-  it('adds a golfer that takes the entry over the cap, then turns the spend red and keeps Submit disabled with the reason', async () => {
+  it('adds a golfer that takes the entry over the cap, keeps the server\'s spend until it answers, then turns the spend red and keeps Submit disabled with the reason', async () => {
     primeBudgetMocks(['sep-2']);
     const deferred = createDeferred<unknown>();
     selectContestPickMock.mockReturnValue(deferred.promise);
@@ -1512,15 +1512,16 @@ describe('ContestEntryPage — a budget entry (#93)', () => {
 
     fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-1'));
 
-    // Before the server answers, the spend already counts Scheffler.
-    expect(await screen.findByTestId('contest-entry-over-budget')).toBeInTheDocument();
-    expect(screen.getByTestId('contest-entry-budget-remaining')).toHaveTextContent('$1,000 over the cap');
-    expect(selectContestPickMock).toHaveBeenCalledWith(pickPath('sep-1'));
+    // Before the server answers, the spend is still the server's last summary: the web does not re-count it.
+    await waitFor(() => expect(selectContestPickMock).toHaveBeenCalledWith(pickPath('sep-1')));
+    expect(screen.queryByTestId('contest-entry-over-budget')).not.toBeInTheDocument();
 
     await act(async () => {
       deferred.resolve(pickAnswer(['sep-2', 'sep-1'], { lineupSummary: budgetState(['sep-2', 'sep-1']).lineupSummary }));
       await deferred.promise;
     });
+    expect(await screen.findByTestId('contest-entry-over-budget')).toBeInTheDocument();
+    expect(screen.getByTestId('contest-entry-budget-remaining')).toHaveTextContent('$1,000 over the cap');
     fireEvent.change(screen.getByTestId('contest-entry-tiebreaker-select'), { target: { value: '-12' } });
 
     expect(screen.getByTestId('contest-entry-finish-status')).toHaveTextContent(

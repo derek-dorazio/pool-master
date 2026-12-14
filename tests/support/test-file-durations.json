@@ -233,7 +233,7 @@
     "tests/integration/core-api/request-read-memo.integration.ts": 15.1,
     "tests/integration/core-api/request-read-once.integration.ts": 23.5,
     "tests/integration/core-api/reset-test-database.integration.ts": 4.5,
-    "tests/integration/core-api/root-admin-rate-limit.integration.ts": 14.6,
+    "tests/integration/core-api/request-limit.integration.ts": 14.6,
     "tests/integration/core-api/root-admin-route-query-scaling.integration.ts": 35.3,
     "tests/integration/core-api/roster-pick-crud.integration.ts": 16.7,
     "tests/integration/core-api/roster-rows.integration.ts": 12.4,

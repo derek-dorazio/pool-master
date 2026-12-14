@@ -21,9 +21,10 @@ import { randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import type { UserRepository } from '@poolmaster/shared/db';
-import { AuthProvider, isKnownLocale, isKnownTimeZone, isSuspendedAccount, UserStatus, type User } from '@poolmaster/shared/domain';
+import { AuthProvider, isKnownLocale, isKnownTimeZone, isSuspendedAccount, type UserStatus, type User } from '@poolmaster/shared/domain';
 import { readJwtSecret } from '../../core/config';
 import { lockMemberRow } from '../../adapters';
+import { afterRollback } from '../../core/unit-of-work';
 import { hashRefreshToken } from './refresh-token-hash';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
@@ -130,7 +131,6 @@ export class AuthService {
       username: normalizedUsername,
       firstName,
       lastName,
-      status: UserStatus.ACTIVE,
       isRootAdmin: false,
       authProvider: AuthProvider.EMAIL,
       ...(preferences.timezone !== undefined && { timezone: preferences.timezone }),
@@ -229,22 +229,22 @@ export class AuthService {
       // A token a refresh replaced has come back after the two-tab grace window: someone holds a
       // copy of it. Whoever refreshed first may be the thief, so the whole session ends (#1229).
       // Behind the member's lock, so a rotation in flight commits its new token first and the
-      // revoke sees it (#1264).
-      const ended = await this.prisma.$transaction(async (tx) => {
-        await lockMemberRow(tx, stored.userId);
-        return tx.refreshToken.updateMany({
-          where: { userId: stored.userId, sessionId: stored.sessionId, revokedAt: null },
-          data: { revokedAt: now },
+      // revoke sees it (#1264). The refusal below rolls the request's unit of work back, so the
+      // revoke is the one write it keeps: it runs after that rollback, in a unit of its own (#3237).
+      const { userId, sessionId } = stored;
+      await afterRollback(async () => {
+        const ended = await this.prisma.$transaction(async (tx) => {
+          await lockMemberRow(tx, userId);
+          return tx.refreshToken.updateMany({
+            where: { userId, sessionId, revokedAt: null },
+            data: { revokedAt: now },
+          });
         });
+        this.logger?.warn({
+          action: 'authService.refresh.reuseDetected',
+          data: { userId, sessionId, revokedCount: ended.count },
+        }, 'Ended a session because a rotated refresh token was used again');
       });
-      this.logger?.warn({
-        action: 'authService.refresh.reuseDetected',
-        data: {
-          userId: stored.userId,
-          sessionId: stored.sessionId,
-          revokedCount: ended.count,
-        },
-      }, 'Ended a session because a rotated refresh token was used again');
       throw new AuthError('Invalid or expired refresh token', 'INVALID_REFRESH_TOKEN');
     }
 

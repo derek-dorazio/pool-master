@@ -88,8 +88,38 @@ export interface DeliveryVerifier {
   verify(request: FastifyRequest, reply: FastifyReply): Promise<void>;
 }
 
-/** Who may call a route: the roles, and for a league, team or account role the scope it is checked in. */
-export type RouteAccess =
+/** Requests one caller may make to one route in a minute (#3227, `request-limit.ts`). */
+export interface RequestLimit {
+  readonly perMinute: number;
+}
+
+/**
+ * Requests one caller may make to one route in a minute, by role. Set from measured honest traffic
+ * (12-14): a member's busiest page reads each route once or twice and polls a live board every 15
+ * seconds; the functional suite, every worker calling from 127.0.0.1, sends about 55 sign-ins and
+ * sign-ups a minute per worker; the Load test data run sends about 300 a minute to its busiest
+ * root admin route, and its CLI waits out a 429. Each number leaves at least twice the busiest.
+ */
+export const REQUEST_LIMITS: { readonly [Role in AccessRole]: RequestLimit } = {
+  [AccessRole.PUBLIC]: { perMinute: 600 },
+  [AccessRole.INVITE_HOLDER]: { perMinute: 120 },
+  [AccessRole.WEBHOOK_SIGNED]: { perMinute: 1200 },
+  [AccessRole.SIGNED_IN]: { perMinute: 300 },
+  [AccessRole.LEAGUE_MEMBER]: { perMinute: 300 },
+  [AccessRole.COMMISSIONER]: { perMinute: 300 },
+  [AccessRole.SQUAD_ACTOR]: { perMinute: 300 },
+  [AccessRole.ACCOUNT_OWNER]: { perMinute: 300 },
+  [AccessRole.ROOT_ADMIN]: { perMinute: 600 },
+};
+
+/**
+ * Who may call a route: the roles, and for a league, team or account role the scope it is checked
+ * in. `limit` tightens the route's request limit below its role's (#3227); it can never loosen it.
+ */
+export type RouteAccess = RouteRoles & { readonly limit?: RequestLimit };
+
+/** The roles a route admits, with what each needs. */
+type RouteRoles =
   | { readonly roles: readonly [AccessRole.PUBLIC]; readonly reason: PublicReason }
   | { readonly roles: readonly [AccessRole.INVITE_HOLDER] }
   | { readonly roles: readonly [AccessRole.WEBHOOK_SIGNED]; readonly verify: DeliveryVerifier }

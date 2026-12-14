@@ -35,7 +35,8 @@ import { versionModule } from '../../packages/core-api/src/modules/version/route
 import { VersionService } from '../../packages/core-api/src/modules/version/service';
 import { readVersionInfo } from '../../packages/core-api/src/core/version-info';
 import { readAppEnv } from '../../packages/core-api/src/core/config';
-import { rootAdminRateLimitPlugin } from '../../packages/core-api/src/plugins/root-admin-rate-limit';
+import { requestLimitPlugin } from '../../packages/core-api/src/plugins/request-limit';
+import { schemaComponentsPlugin } from '../../packages/core-api/src/plugins/schema-components';
 import { idPathParametersPlugin } from '../../packages/core-api/src/plugins/id-path-parameters';
 import { etagPlugin } from '../../packages/core-api/src/plugins/etag-support';
 import { requestReadMemo } from '../../packages/core-api/src/plugins/request-read-memo';
@@ -717,14 +718,16 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   testApp.register(unitOfWorkRoutes, { prisma });
   // Before every route, as in index.ts: each id in a route path is a UUID (#2863).
   testApp.register(idPathParametersPlugin);
+  // The shared DTO components on the root, as in index.ts, before any route refers to them.
+  testApp.register(schemaComponentsPlugin);
   testApp.register(authGuard);
+  testApp.register(requestLimitPlugin);
   testApp.register(healthPlugin);
   // Both version routes, as in index.ts, so every route the spec documents is served (#3161).
   const versionService = new VersionService(readVersionInfo(), readAppEnv(), process.version);
   testApp.register(versionModule, { prefix: '/version', operationId: 'getRootVersion', versionService });
   testApp.register(versionModule, { prefix: '/api/v1/version', operationId: 'getVersion', versionService });
   testApp.register(etagPlugin, { now: () => new Date() });
-  testApp.register(rootAdminRateLimitPlugin);
   testApp.setErrorHandler(globalErrorHandler);
 
   // The ingestion, platform and mail services index.ts builds, without the background scheduler.

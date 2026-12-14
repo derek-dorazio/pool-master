@@ -25,9 +25,11 @@ import bcrypt from 'bcryptjs';
 import type { FastifyBaseLogger } from 'fastify';
 import type { UserRepository } from '@poolmaster/shared/db';
 import {
+  declaredStatusMove,
   isActiveAccount,
   isKnownLocale,
   isKnownTimeZone,
+  USER_STATUS_MOVES,
   userStatusMoveAllowed,
   UserStatus,
   type ColorScheme,
@@ -36,7 +38,7 @@ import {
   type User,
 } from '@poolmaster/shared/domain';
 import { UserOperationError } from './user-errors';
-import { lockMemberRow } from '../../adapters';
+import { lockMemberRow, moveUserStatus } from '../../adapters';
 import type { PasswordChangedNotifier } from '../auth/password-changed-notifier';
 import type { EmailChangeUndoService } from '../auth/email-change-undo-service';
 import type { PasswordResetService } from '../auth/password-reset-service';
@@ -321,8 +323,11 @@ export class UserService {
         403,
       );
     }
+    // Any two statuses are a declared move (`USER_STATUS_MOVES`), and the same status returned above.
+    const move = declaredStatusMove(USER_STATUS_MOVES, user.status, status);
+    if (move === null) throw new Error(`USER_STATUS_MOVES declares no move from ${user.status} to ${status}.`);
     const updated = isActiveAccount({ status })
-      ? await this.users.moveStatus(user.id, user.status, status)
+      ? await this.users.moveStatus(user.id, move)
       // One transaction, so the account is never out of ACTIVE with live refresh tokens.
       : await this.rejectingLastRootAdmin('setStatus', user.id, () => forgettingReads(ReadMemoKey.user, () => this.prisma.$transaction(async (tx) => {
         // Leaving ACTIVE, an account must not take the platform's last active root admin with it.
@@ -334,8 +339,7 @@ export class UserService {
         // token first and is revoked with the rest (#1264). The status update would take the same
         // row lock; taking it first says so, and keeps the order if the update ever moves.
         await lockMemberRow(tx, user.id);
-        const { count } = await tx.user.updateMany({ where: { id: user.id, status: user.status }, data: { status } });
-        if (count === 0) return null;
+        if (await moveUserStatus(tx, user.id, move) === null) return null;
         await revokeUserSessions(tx, user.id, this.now(), keepRefreshToken);
         return user.id;
       }))).then((movedId) => (movedId === null ? null : this.requireUser(movedId)));

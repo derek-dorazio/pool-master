@@ -292,19 +292,28 @@ late.
   `ROOT_ADMIN_SESSION_REQUIRED` and `ROOT_ADMIN_SESSION_INVALID` are unchanged, which matters
   because `clients/poolmaster/src/lib/api.ts` treats both as refresh-triggering.
 
-### Every root admin route is rate limited per address
+### Every route has a request limit, set by who may call it
 
-**#1834, #1858.** A route whose `access` is `ROOT_ADMIN` alone (#3161) takes 600 requests a minute from one address, counted per
-route and per process; more answer 429 `ROOT_ADMIN_RATE_LIMITED`. One plugin
-(`plugins/root-admin-rate-limit.ts`, `@fastify/rate-limit`) is registered at the root, before every
-module, and marks each such route as it is declared, adding the 429 and its sentence to the route's
-OpenAPI entry; no module registers a limiter of its own. A route may set a tighter
-`config.rateLimit` of its own: Activity's Run again takes 20 a minute. The users routes only a root
-admin may call (`resetUserPassword`, `setUserStatus`) take the guard as well as
-their service's own check, so the limit reaches them. `root-admin-rate-limit.integration.ts` walks
-every operation and fails on a root admin route without the limit. The limit is set by the busiest
-honest caller, the Load test data run (about 300 a minute on its busiest route), and the Load CLI
-waits out a 429 by its Retry-After rather than failing part way.
+**#1834, #1858, #3227.** One plugin (`plugins/request-limit.ts`, `@fastify/rate-limit`) is
+registered at the root, right after the auth guard and before every module. As each route registers
+it reads the route's declared `access` (#3161) and gives the route the limit of its role from one
+typed table, `REQUEST_LIMITS` (a new `AccessRole` does not compile without a limit); a route of
+several roles takes the tightest. A route may declare a tighter limit with its access
+(`access.limit`; Activity's Run again takes 20 a minute). A looser one stops the app from starting,
+no route opts out (webhooks included), and no module registers a limiter of its own.
+
+A role that needs a session counts per user id, after the guard admits the session, so an office
+pool behind one address is many callers. `PUBLIC`, `INVITE_HOLDER` and `WEBHOOK_SIGNED` count per
+address. Every route counts on its own. More than the limit in a minute answers 429 `RATE_LIMITED`
+with `Retry-After`, and the web's one error interceptor shows its display string on any screen. Each
+operation's OpenAPI entry carries the 429, a sentence with the number, and
+`x-rate-limit: { perMinute, per: user | address }`; the route table integration test fails on a
+route without one, or with one looser than its role's. The count is per process, so the real ceiling
+is the number times the running core-api tasks. The numbers are set from measured honest traffic
+with room above it: the Load test data run (about 300 a minute on its busiest root admin route,
+whose CLI waits out a 429 by its Retry-After), the functional suite (about 55 sign-ins a minute per
+worker from one address) and a member's busiest page. The sign-in, sign-up and password-reset limits
+stay apart: they count tries at a credential, which is a different rule.
 
 ---
 
@@ -1074,7 +1083,7 @@ curated grouping: the page names one slot definition of one sport league (#2010,
 `EventPageOffer` rows carry only the page and a contest template of that league (the template
 holds the coverage), with a sort order and one
 primary offer, whose edition heads the page (at most one per page, by a partial unique index). The URL segment is
-unique site-wide (#2414), stored and checked by the table against `isUrlSegment` (#2042). Its address is
+unique site-wide (#2414), stored and checked by the table against `URL_SEGMENT_PATTERN` (#2042). Its address is
 `/play/<the sport's urlSegment>/<its sport league's urlSegment>/<its urlSegment>` (#2466): the page's sport is its sport league's, and both
 segments are read through the page's sport league; the API returns the whole `path`. The address from before #2466,
 `/play/<sport>/<page>`, still finds the page by its unique segment (`getEventPageAtSportAddress`), and the web app moves to its `path`. Migration-seeded reference data like the
