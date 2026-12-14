@@ -39,8 +39,8 @@ describe('SDK Functional: the provider leagues a sport league may sync from', ()
     const sports = await database.providerLeague.findMany({ where: { id: { in: listed.providerLeagues.map((each) => each.providerLeagueId) } }, select: { sport: { select: { sport: true } } } });
     expect(new Set(sports.map((row) => row.sport.sport))).toEqual(new Set([Sport.FOOTBALL]));
 
-    expectFunctionalError(await listSyncableProviderLeagues({ client: admin.client, path: { sportLeagueId: randomUUID() } }), { status: 404, code: 'SPORT_LEAGUE_NOT_FOUND' });
-    expectFunctionalError(await listSyncableProviderLeagues({ client: member.client, path: { sportLeagueId: league.id } }), { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
+    expectFunctionalError(await listSyncableProviderLeagues({ throwOnError: false, client: admin.client, path: { sportLeagueId: randomUUID() } }), { status: 404, code: 'SPORT_LEAGUE_NOT_FOUND' });
+    expectFunctionalError(await listSyncableProviderLeagues({ throwOnError: false, client: member.client, path: { sportLeagueId: league.id } }), { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
   });
 
   it('marks as a re-map target only the provider league a synced league is also mapped to, never the one it syncs from or one it has no mapping to (#2032)', async () => {

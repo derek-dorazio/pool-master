@@ -17,8 +17,7 @@ import {
   integrationBackgroundJobs,
   setupIntegrationTests,
   teardownIntegrationTests,
-  integrationSyncFindings,
-} from '../helpers';
+  integrationSyncFindings, integrationAdapters } from '../helpers';
 import { seedEventWithField, seedLeagueWithTeams } from '../list-route-seeds';
 import { expectSameStatementCount } from '../query-scaling';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
@@ -61,7 +60,7 @@ function jobsOf(type: BackgroundJobType, contestIds: readonly string[]) {
 
 function lifecycle() {
   const { queue } = integrationBackgroundJobs();
-  return createEventLifecycleService(getAppPrisma(), { now: () => new Date(), domainEvents: testDomainEvents({ queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(), goLiveJobs: queue });
+  return createEventLifecycleService(integrationAdapters(), { now: () => new Date(), domainEvents: testDomainEvents({ queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(), goLiveJobs: queue });
 }
 
 describe('ContestLifecycle through the event lifecycle', () => {

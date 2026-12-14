@@ -171,6 +171,7 @@ describe('SDK Functional: bowl games (#2154)', () => {
     const pickEmTemplate = template('bowls-pick-em-straight-up');
     expect(pickEmTemplate.isDefault).toBe(true);
     const pickEm = await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: { name: `Bowl Pick'em ${RUN}`, sportEventIds: [event.id], contestType: ContestType.PICK_EM, templateId: pickEmTemplate.id },
@@ -197,10 +198,11 @@ describe('SDK Functional: bowl games (#2154)', () => {
       },
     });
     expect(saved.data?.canSubmit).toBe(true);
-    expect((await submitGamePicks({ client: member.client, path: week })).response?.status).toBe(200);
+    expect((await submitGamePicks({ throwOnError: false, client: member.client, path: week })).response?.status).toBe(200);
 
     // --- Squares on one bowl game --------------------------------------------------------------------
     const squares = await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: {
@@ -217,6 +219,7 @@ describe('SDK Functional: bowl games (#2154)', () => {
     const sweepstakesTemplate = template('bowls-random-draw-straight-up');
     expect(sweepstakesTemplate.isDefault).toBe(false);
     const sweepstakes = await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: { name: `Bowl Sweepstakes ${RUN}`, sportEventIds: [event.id], contestType: ContestType.RANDOM_DRAW, templateId: sweepstakesTemplate.id },
@@ -239,7 +242,7 @@ describe('SDK Functional: bowl games (#2154)', () => {
     await getFunctionalPrisma().sportEventRoundMatch.updateMany({ where: { sportEventId: event.id }, data: { scheduledDate: kickedOff, scheduledDatePrecision: StartPrecision.DATE_TIME } });
     expect((await setEventSlotsStatus(a, event.id, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
     for (const [index, bowl] of BOWLS.entries()) {
-      const recorded = await recordEventMatchResult({ client: a, path: { eventId: event.id, roundNumber: 1, matchNumber: index + 1 }, body: resultBody({ winnerSide: MatchSide.AWAY, homeScore: bowl.homeScore, awayScore: bowl.awayScore }) });
+      const recorded = await recordEventMatchResult({ throwOnError: false, client: a, path: { eventId: event.id, roundNumber: 1, matchNumber: index + 1 }, body: resultBody({ winnerSide: MatchSide.AWAY, homeScore: bowl.homeScore, awayScore: bowl.awayScore }) });
       expect([recorded.error, recorded.response?.status]).toEqual([undefined, 200]);
     }
     expect((await setEventSlotsStatus(a, event.id, 'COMPLETED')).data?.event.status).toBe('COMPLETED');

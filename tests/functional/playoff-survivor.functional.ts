@@ -110,6 +110,7 @@ describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', (
     };
     const players = { alice: commissioner, bob: await join('Playoff Survivor Bob'), cara: await join('Playoff Survivor Cara'), dan: await join('Playoff Survivor Dan') };
     const contest = await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: {
@@ -134,7 +135,7 @@ describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', (
       contestId, entryId: entries[name], contestSeasonSlotId: expectDefined(coveredSlots[roundNumber - 1], `round ${String(roundNumber)}'s covered slot`).entrySlotId,
     });
     const save = async (name: keyof typeof players, roundNumber: number, key: string) =>
-      saveGamePicks({ client: players[name].client, path: path(name, roundNumber), body: { picks: [await pickOf(roundNumber, key)] } });
+      saveGamePicks({ throwOnError: false, client: players[name].client, path: path(name, roundNumber), body: { picks: [await pickOf(roundNumber, key)] } });
     /** A round's pick saved and submitted. */
     const pickRound = async (name: keyof typeof players, roundNumber: number, key: string) => {
       expect((await save(name, roundNumber, key)).error).toBeUndefined();
@@ -156,10 +157,10 @@ describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', (
     const placeRound = async (roundNumber: number) => placeSeedRound(a, eventId, played, roundNumber);
 
     // --- Wild Card weekend: one pick each, each round submitted on its own -------------------------
-    expectFunctionalError(await submitGamePicks({ client: players.alice.client, path: path('alice', 1) }), { status: 409, code: 'PREDICTION_ONE_PICK_REQUIRED' });
+    expectFunctionalError(await submitGamePicks({ throwOnError: false, client: players.alice.client, path: path('alice', 1) }), { status: 409, code: 'PREDICTION_ONE_PICK_REQUIRED' });
     // A 1 seed is on a bye: it has no Wild Card game to pick.
     expectFunctionalError(
-      await saveGamePicks({ client: players.alice.client, path: path('alice', 1), body: { picks: [{ ...(await pickOf(1, 'nfl-buffalo-bills')), sportEventParticipantId: rowOf('nfl-denver-broncos') }] } }),
+      await saveGamePicks({ throwOnError: false, client: players.alice.client, path: path('alice', 1), body: { picks: [{ ...(await pickOf(1, 'nfl-buffalo-bills')), sportEventParticipantId: rowOf('nfl-denver-broncos') }] } }),
       { status: 400, code: 'PREDICTION_TEAM_NOT_IN_GAME' },
     );
     for (const [name, key] of [['alice', 'nfl-buffalo-bills'], ['bob', 'nfl-los-angeles-chargers'], ['cara', 'nfl-los-angeles-rams'], ['dan', 'nfl-san-francisco-49ers']] as const) {

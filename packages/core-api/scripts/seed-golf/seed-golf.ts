@@ -807,7 +807,7 @@ class Loader {
     const plan = this.fieldChanges(league, event, participantIds, storedField, seatSlots.length > 0);
     const picked: StoredFieldRow[] = [];
     for (const row of plan.removed) {
-      const result = await removeEventParticipant({ client, path: { eventId, sportEventParticipantId: row.id } });
+      const result = await removeEventParticipant({ throwOnError: false, client, path: { eventId, sportEventParticipantId: row.id } });
       if (result.error?.error.code === 'EVENT_PARTICIPANT_HAS_PICKS') {
         picked.push(row);
       } else if (result.error !== undefined || !result.response?.ok) {
@@ -1284,7 +1284,7 @@ export async function selectTestSeedEventsOnSite(
 async function setTestSlots(client: Client, stored: Pick<SportEventDto, 'id' | 'name'>, toStatus: typeof SportEventStatus.IN_PROGRESS | typeof SportEventStatus.COMPLETED) {
   const { event } = await must(getEvent({ client, path: { eventId: stored.id } }), `Read ${stored.name}`);
   for (const slot of testSlotsToSet(event.slots, toStatus)) {
-    const { error } = await setEventSlotStatus({ client, path: { eventId: event.id, seasonSlotId: slot.id }, body: { toStatus } });
+    const { error } = await setEventSlotStatus({ throwOnError: false, client, path: { eventId: event.id, seasonSlotId: slot.id }, body: { toStatus } });
     if (error !== undefined) return error;
   }
   return undefined;

@@ -72,8 +72,8 @@ async function race(client: Client, sportLeagueId: string, driverIds: readonly s
     body: { rows: DRIVERS.map((driver, index) => ({ playerName: `${driver} ${RUN}`, ranking: index + 1 })) },
   });
   expect(upload.response?.status).toBe(200);
-  expect((await autoAssignEventSlotTiers({ client, path: await tierSetSlotPath(client, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
-  expect((await autoAssignEventSlotPrices({ client, path: await tierSetSlotPath(client, eventId), body: await standardPricingFor(client) })).response?.status).toBe(200);
+  expect((await autoAssignEventSlotTiers({ throwOnError: false, client, path: await tierSetSlotPath(client, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
+  expect((await autoAssignEventSlotPrices({ throwOnError: false, client, path: await tierSetSlotPath(client, eventId), body: await standardPricingFor(client) })).response?.status).toBe(200);
   expect((await releaseEvent({ client, path: { eventId } })).data?.event.status).toBe('SCHEDULED');
   return eventId;
 }
@@ -97,7 +97,7 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
 
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Offer Chief', leagueName: `Offer Row ${RUN}` });
     const c = commissioner.client;
-    const listed = await listContestOfferings({ client: c, path: { id: league.id } });
+    const listed = await listContestOfferings({ throwOnError: false, client: c, path: { id: league.id } });
     expect(listed.response?.status).toBe(200);
     const { offerings, events } = expectMatchesSchema(ContestOfferingListResponseSchema, listed.data);
 
@@ -128,6 +128,7 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
     const beforeBody = expectMatchesSchema(ContestOfferingAtSlotResponseSchema, before.data);
     expect(beforeBody).toEqual({ existingContestId: null });
     const made = await createContest({
+      throwOnError: false,
       client: c,
       path: { id: league.id },
       body: {

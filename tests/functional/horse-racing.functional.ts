@@ -135,8 +135,8 @@ describe('SDK Functional: Horse racing Win/Place/Show', () => {
       path: { eventId },
       body: { participants: field.map((row, index) => ({ sportEventParticipantId: row.id, oddsToWin: 2 + index * 3 })) },
     });
-    expect((await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId), body: {} })).response?.status).toBe(200);
-    expect((await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: {} })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
     expect((await releaseEvent({ client: a, path: { eventId } })).data?.event.status).toBe('SCHEDULED');
 
     // --- A Win/Place/Show contest from the sport's template, entered and drawn ------------------
@@ -147,6 +147,7 @@ describe('SDK Functional: Horse racing Win/Place/Show', () => {
 
     // A contest is made from a contest type (#2014): sent no template, it is refused before its rules are read.
     expectFunctionalError(await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: {
@@ -164,6 +165,7 @@ describe('SDK Functional: Horse racing Win/Place/Show', () => {
       .filter((template) => template.contestFormat === ContestFormat.ROSTER);
     const drawTemplate = expectDefined(templates.find((template) => template.contestType === ContestType.RANDOM_DRAW), 'the random-draw template');
     const contest = await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: {
@@ -178,7 +180,7 @@ describe('SDK Functional: Horse racing Win/Place/Show', () => {
     expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
     const commissionerEntryId = expectDefined((await enterContest({ client: commissioner.client, path: { contestId } })).data).entry.id;
     const memberEntryId = expectDefined((await enterContest({ client: member.client, path: { contestId } })).data).entry.id;
-    expect((await runContestDraw({ client: commissioner.client, path: { contestId } })).response?.status).toBe(200);
+    expect((await runContestDraw({ throwOnError: false, client: commissioner.client, path: { contestId } })).response?.status).toBe(200);
     const picks = expectDefined((await getSelectionState({ client: commissioner.client, path: { contestId }, query: { entryId: commissionerEntryId } })).data).pickHistories;
     const horseOfEntry = new Map(picks.map((pick) => [pick.entryId, expectDefined(horseByFieldRow.get(expectDefined(pick.participantId)))]));
     expect(horseOfEntry.size).toBe(2);
@@ -199,17 +201,17 @@ describe('SDK Functional: Horse racing Win/Place/Show', () => {
 
     // Official needs every active runner: an official result missing one is refused, writing nothing.
     expectFunctionalError(
-      await applyEventRaceResults({ client: a, path: { eventId }, body: { isOfficial: true, rows: rows.slice(0, 3) } }),
+      await applyEventRaceResults({ throwOnError: false, client: a, path: { eventId }, body: { isOfficial: true, rows: rows.slice(0, 3) } }),
       { status: 422, code: 'RACE_RESULT_FIELD_INCOMPLETE' },
     );
 
-    const provisional = await applyEventRaceResults({ client: a, path: { eventId }, body: { isOfficial: false, rows } });
+    const provisional = await applyEventRaceResults({ throwOnError: false, client: a, path: { eventId }, body: { isOfficial: false, rows } });
     expect(provisional.response?.status).toBe(200);
     expect(expectDefined(provisional.data).participants.map((row) => row.race?.isOfficial)).toEqual([false, false, false, false]);
     const provisionalBoard = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data);
     expect(provisionalBoard.entries.map((entry) => entry.totalScore)).toEqual([null, null]);
 
-    const official = await applyEventRaceResults({ client: a, path: { eventId }, body: { isOfficial: true, rows } });
+    const official = await applyEventRaceResults({ throwOnError: false, client: a, path: { eventId }, body: { isOfficial: true, rows } });
     expect(official.response?.status).toBe(200);
     const officialField = expectDefined(official.data).participants;
     expect(Object.fromEntries(officialField.map((row) => [horseByFieldRow.get(row.id), row.standing?.displayPosition ?? null]))).toEqual({

@@ -67,7 +67,7 @@ describe('SDK Functional: linking a tournament name to an existing slot', () => 
 
     const choices = await listProviderSyncFindingSlotChoices({ client: admin.client, path: { findingId } });
     const linked = await linkProviderSyncFindingSlot({ client: admin.client, path: { findingId }, body: { slotDefinitionId } });
-    const again = await linkProviderSyncFindingSlot({ client: admin.client, path: { findingId }, body: { slotDefinitionId } });
+    const again = await linkProviderSyncFindingSlot({ throwOnError: false, client: admin.client, path: { findingId }, body: { slotDefinitionId } });
 
     expect(choices.data?.slots).toEqual([expect.objectContaining({ slotDefinitionId, slotKind: 'TOURNAMENT', patterns: ['the memorial tournament'] })]);
     expect(linked.data?.finding).toMatchObject({ id: findingId, status: ProviderSyncFindingStatus.RESOLVED, actions: [ProviderSyncFindingAction.REOPEN] });
@@ -85,8 +85,8 @@ describe('SDK Functional: linking a tournament name to an existing slot', () => 
     const member = await buildRegisteredUser({ displayName: 'Slot Link Member' });
     const { slotDefinitionId, findingId } = await unmatchedTournament();
 
-    const unknown = await linkProviderSyncFindingSlot({ client: admin.client, path: { findingId }, body: { slotDefinitionId: randomUUID() } });
-    const refused = await linkProviderSyncFindingSlot({ client: member.client, path: { findingId }, body: { slotDefinitionId } });
+    const unknown = await linkProviderSyncFindingSlot({ throwOnError: false, client: admin.client, path: { findingId }, body: { slotDefinitionId: randomUUID() } });
+    const refused = await linkProviderSyncFindingSlot({ throwOnError: false, client: member.client, path: { findingId }, body: { slotDefinitionId } });
 
     expectFunctionalError(unknown, { status: 404, code: 'SLOT_DEFINITION_NOT_FOUND' });
     expectFunctionalError(refused, { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });

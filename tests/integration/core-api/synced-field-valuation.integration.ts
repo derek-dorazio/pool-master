@@ -8,9 +8,8 @@ import type { ProviderGameSlateOutcome } from '../../../packages/core-api/src/mo
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
-import { createSportEventTierService } from '../../../packages/core-api/src/modules/events/wiring';
 import { SyncedFieldValuationService } from '../../../packages/core-api/src/modules/events/synced-field-valuation';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationTiers } from '../helpers';
 import { seedEventWithField } from '../list-route-seeds';
 import { mapEventToProvider } from '../../support/event-edition';
 import { expectSameStatementCount } from '../query-scaling';
@@ -33,7 +32,7 @@ beforeEach(() => cleanupTestData());
 function valuationService() {
   return new SyncedFieldValuationService({
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
-    tiers: createSportEventTierService(getAppPrisma()),
+    tiers: integrationTiers(),
   });
 }
 

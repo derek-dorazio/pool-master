@@ -19,6 +19,7 @@ import {
   getFunctionalPrisma,
 } from './setup';
 import { randomUUID } from 'node:crypto';
+import { expectDefined } from '../support/expect-defined';
 import { SelectionPickResponseSchema } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { freshEventEdition } from '../support/event-edition';
@@ -467,6 +468,7 @@ describe('SDK Functional: Roster Selection', () => {
     const fixture = await seedRoomGuardFixture();
 
     const wrongEntryResponse = await selectContestPick({
+      throwOnError: false,
       client: fixture.challenger.client,
       path: {
         contestId: fixture.contestId,
@@ -481,6 +483,7 @@ describe('SDK Functional: Roster Selection', () => {
     });
 
     const wrongEntryUnselect = await unselectContestPick({
+      throwOnError: false,
       client: fixture.challenger.client,
       path: {
         contestId: fixture.contestId,
@@ -495,6 +498,7 @@ describe('SDK Functional: Roster Selection', () => {
     });
 
     const missingStateResponse = await getSelectionState({
+      throwOnError: false,
       client: fixture.commissioner.client,
       path: {
         contestId: randomUUID(),
@@ -593,6 +597,7 @@ describe('SDK Functional: Roster Selection', () => {
     });
 
     const submitted = await submitContestEntry({
+      throwOnError: false,
       client: fixture.commissioner.client,
       path: await entrySlotPath(fixture.commissioner.client, fixture.contestId, fixture.commissionerEntryId, fixture.sportEventId),
     });
@@ -623,6 +628,7 @@ describe('SDK Functional: Roster Selection', () => {
       path: { contestId: fixture.contestId, entryId: fixture.commissionerEntryId, sportEventParticipantId },
     });
     const submit = async () => submitContestEntry({
+      throwOnError: false,
       client: fixture.commissioner.client,
       path: await entrySlotPath(fixture.commissioner.client, fixture.contestId, fixture.commissionerEntryId, fixture.sportEventId),
     });
@@ -653,6 +659,7 @@ describe('SDK Functional: Roster Selection', () => {
   it('lets only one of two simultaneous selections onto a one-golfer roster, refusing the other as complete', async () => {
     const fixture = await seedBudgetPickFixture({ rosterSize: 1 });
     const pickFor = (sportEventParticipantId: string) => selectContestPick({
+      throwOnError: false,
       client: fixture.commissioner.client,
       path: { contestId: fixture.contestId, entryId: fixture.commissionerEntryId, sportEventParticipantId },
     });
@@ -660,7 +667,7 @@ describe('SDK Functional: Roster Selection', () => {
     const answers = await Promise.all([pickFor(fixture.firstEventParticipantId), pickFor(fixture.secondEventParticipantId)]);
 
     expect(answers.map((answer) => answer.response?.status).sort((a, b) => (a ?? 0) - (b ?? 0))).toEqual([200, 400]);
-    expectFunctionalError(answers.find((answer) => answer.response?.status === 400) ?? {}, { status: 400, code: 'ENTRY_COMPLETE' });
+    expectFunctionalError(expectDefined(answers.find((answer) => answer.response?.status === 400), 'the refused selection'), { status: 400, code: 'ENTRY_COMPLETE' });
     const rows = await getFunctionalPrisma().contestEntryPick.findMany({ where: { entryId: fixture.commissionerEntryId } });
     expect(rows).toHaveLength(1);
   });
@@ -828,6 +835,7 @@ describe('SDK Functional: Roster Selection', () => {
     const [firstId, secondId, thirdId] = event.tierFieldRowIds[0];
 
     const created = await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: {
@@ -841,7 +849,7 @@ describe('SDK Functional: Roster Selection', () => {
     expect(created.response?.status).toBe(201);
     const contestId = created.data?.contest.id as string;
 
-    const opened = await openContest({ client: commissioner.client, path: { id: league.id, contestId } });
+    const opened = await openContest({ throwOnError: false, client: commissioner.client, path: { id: league.id, contestId } });
     expect(opened.response?.status).toBe(200);
     const entered = await enterContest({ client: commissioner.client, path: { contestId } });
     const entryId = entered.data?.entry.id as string;
