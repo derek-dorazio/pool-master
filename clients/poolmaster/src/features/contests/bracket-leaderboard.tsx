@@ -55,7 +55,7 @@ function bracketColumns({
     leading: (row) => (
       <Button
         aria-label={displayString('page.contests.boardViewBracketFor', { entry: row.entryName })}
-        className="-my-2"
+        placement={{ inLine: "md" }}
         data-testid={`${TEST_ID}-open-${row.entryId}`}
         onClick={() => onOpen(row)}
         size="xs"

@@ -2,7 +2,7 @@
  * #1562 — a section is a `SectionCard`, never a `Tile` with its own heading
  * (rules/ux-rules.md §12 item 13, *One section look*).
  *
- * This check finds every `Tile` in web app source outside `features/shared/ui` whose content
+ * This check finds every `Tile` or `PanelCard` (#3163) in web app source outside `features/shared/ui` whose content
  * holds a title: a `Heading`, an `Eyebrow`, a `SectionTitle` or an `<h1>`–`<h6>`, short of a
  * `Tile` nested inside it. It compares each file's count with `scripts/titled-tile-baseline.json`, the titled tiles
  * member and event pages still hold until their own cleanup tickets reach them. Billing and site
@@ -22,6 +22,8 @@ import { compareWithBaseline, isCheckedSource, ratchetBaseline } from './check-t
 
 export const BASELINE_FILE = 'scripts/titled-tile-baseline.json';
 const TITLE_TAG = /^(Heading|Eyebrow|SectionTitle|h[1-6])$/;
+/** A tile: `PanelCard` is a `Tile` with the panel corner. */
+const TILE_TAG = /^(Tile|PanelCard)$/;
 
 /** How many `Tile`s in a source file hold their own title. */
 export function countTitledTiles(text, fileName = 'page.tsx') {
@@ -38,7 +40,7 @@ export function countTitledTiles(text, fileName = 'page.tsx') {
     const visit = (child) => {
       if (found) return;
       const name = tagName(child);
-      if (name === 'Tile') return;
+      if (name && TILE_TAG.test(name)) return;
       if (name && TITLE_TAG.test(name)) {
         found = true;
         return;
@@ -49,7 +51,7 @@ export function countTitledTiles(text, fileName = 'page.tsx') {
     return found;
   };
   const walk = (node) => {
-    if (ts.isJsxElement(node) && tagName(node) === 'Tile' && holdsTitle(node)) count += 1;
+    if (ts.isJsxElement(node) && TILE_TAG.test(tagName(node) ?? '') && holdsTitle(node)) count += 1;
     ts.forEachChild(node, walk);
   };
   walk(source);

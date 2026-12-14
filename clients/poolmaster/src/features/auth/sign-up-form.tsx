@@ -234,7 +234,7 @@ export function SignUpForm({
         />
       </FormField>
 
-      <Button className="w-full" data-testid="sign-up-submit" disabled={mutation.isPending} type="submit">
+      <Button placement={{ width: "full" }} data-testid="sign-up-submit" disabled={mutation.isPending} type="submit">
         {mutation.isPending ? pendingLabel : submitLabel}
       </Button>
     </form>

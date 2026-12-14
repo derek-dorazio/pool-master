@@ -1,4 +1,5 @@
 import { displayString } from '@poolmaster/shared/display-strings';
+import type { ReactNode } from "react";
 import { formatParticipantStatusLabel, type Sport, type SportNoun } from "@poolmaster/shared/domain";
 import { selectionParticipantLabel, unavailableParticipantLabel } from "./contest-sport";
 import { ParticipantLine } from "./participant-line";
@@ -8,7 +9,6 @@ import {
   Button,
   Checkbox,
   Chip,
-  cn,
   FormField,
   ExpandableRow,
   SectionCard,
@@ -106,26 +106,13 @@ export function SelectionParticipantCard({
   }
 
   return (
-    <Button
-      className={cn(
-        "items-start gap-3 px-4 py-3",
-        isSelected
-          ? "border-primary bg-primary/5 hover:bg-primary/5"
-          : "hover:border-foreground/30",
-      )}
-      data-testid={`contest-entry-participant-${participant.sportEventParticipantId}`}
-      disabled={isDisabled}
-      layout="row"
-      onClick={() => onSelect(participant)}
-      variant="secondary"
+    <ParticipantChoiceRow
+      actionLabel={actionLabel}
+      isDisabled={isDisabled}
+      isSelected={isSelected}
+      onSelect={onSelect}
+      participant={participant}
     >
-      <Checkbox
-        aria-label={actionLabel}
-        checked={isSelected}
-        className="mt-1"
-        readOnly
-        tabIndex={-1}
-      />
       <div className="min-w-0 flex-1">
         {/* Wraps so that on a phone the badge drops under the name instead of squeezing it. */}
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
@@ -147,6 +134,40 @@ export function SelectionParticipantCard({
           ))}
         </div>
       </div>
+    </ParticipantChoiceRow>
+  );
+}
+
+/**
+ * One participant in a list the person picks from: a choice row with its check box, which says
+ * what tapping it does (`actionLabel`). The row's body is the caller's.
+ */
+export function ParticipantChoiceRow({
+  actionLabel,
+  children,
+  isDisabled,
+  isSelected,
+  onSelect,
+  participant,
+}: {
+  actionLabel: string;
+  children: ReactNode;
+  isDisabled: boolean;
+  isSelected: boolean;
+  onSelect: (participant: SelectionParticipant) => void;
+  participant: SelectionParticipant;
+}) {
+  return (
+    <Button
+      data-testid={`contest-entry-participant-${participant.sportEventParticipantId}`}
+      disabled={isDisabled}
+      isSelected={isSelected}
+      layout="row"
+      onClick={() => onSelect(participant)}
+      variant="choice"
+    >
+      <Checkbox aria-label={actionLabel} checked={isSelected} readOnly tabIndex={-1} />
+      {children}
     </Button>
   );
 }

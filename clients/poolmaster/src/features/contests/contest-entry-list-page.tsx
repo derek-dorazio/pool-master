@@ -148,7 +148,7 @@ function EntryRow({
               <Button
                 aria-label={displayString('page.contests.listEditBracketOf', { name: entry.name })}
                 asChild
-                className="-my-2 mr-1"
+                placement={{ inLine: "md", spaceAfter: true }}
                 data-action="edit-picks"
                 data-testid={`contest-board-edit-entry-${entry.id}`}
                 size="xs"
