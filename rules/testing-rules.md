@@ -260,6 +260,11 @@ type-aware rules hold `tests/**` to this.
 - **A partial Prisma double** stays an uncast object literal, so the test reads its delegates
   as `jest.Mock`s rather than `any`, and crosses into `PrismaClient` once at the constructor through
   `asPrismaClient` in `tests/support/prisma-double.ts`.
+- **A spy that calls through to the real method** on a prototype reads the method first with
+  `callThrough(Class.prototype, 'method')` from `tests/support/call-through.ts`, then calls
+  `method(this, ...args)` inside `mockImplementation`. The method keeps its own parameters and
+  result, and never runs without its instance; `jest/unbound-method` refuses the bare
+  `const m = Class.prototype.method` it replaces.
 - **A logger** is `fakeLogger()` from `tests/support/fake-logger.ts`: a whole
   `FastifyBaseLogger` of `jest.fn()`s, not a local literal of the methods the test expects.
 - **A sport-data provider** is `fakeSportDataProvider(overrides)`, and a `ProviderRegistry`
