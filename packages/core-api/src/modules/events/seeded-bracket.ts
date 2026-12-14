@@ -6,7 +6,7 @@
  * published format.
  */
 
-import type { BracketSeatTeam, EventBracketSeats, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
+import type { BracketSeatTeam, EventBracketSeats, SeasonSeatTeam, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import { bracketFromSeats, HomeAway, PlayInLinkTargetKind, reseededByes, type BracketSeat, type BracketShapeProblem } from '@poolmaster/shared/domain';
 import type { ReseedBye } from './bracket-reseed';
@@ -37,6 +37,26 @@ function groupMembership(data: Pick<SeasonSlotBracketSeats, 'seedGroups' | 'team
     if (!conferenceOf.has(participantId)) return false;
     return conference === null || conferenceOf.get(participantId) === conference;
   };
+}
+
+/**
+ * The teams each of a Season slot's seats can take now (#3295), by seat id, in the Season teams'
+ * order: those of the seat's group (any Season team for a league-wide group, a seat with no seed
+ * line or a seat whose group the Season sets) that hold none of the competition's other seats this
+ * Season, and the team the seat holds itself. A seat a play-in link fills takes none (its team
+ * arrives by the link). The same rule `seasonSeatChangeProblem` holds a write to, so every choice
+ * offered can be saved.
+ */
+export function seatChoicesOf(data: SeasonSlotBracketSeats): Map<string, SeasonSeatTeam[]> {
+  const inGroup = groupMembership(data);
+  const fed = new Set(data.playInLinks.flatMap((link) => (link.target.kind === PlayInLinkTargetKind.SEAT ? [link.target.seatId] : [])));
+  const held = new Set(data.seats.flatMap((seat) => (seat.participantId === null ? [] : [seat.participantId])));
+  return new Map(data.seats.filter((seat) => seat.slotId === data.seasonSlotId).map((seat) => {
+    if (fed.has(seat.seatId)) return [seat.seatId, []];
+    const group = data.seasonGroupSeatIds.has(seat.seatId) ? null : seat.seedGroupId;
+    return [seat.seatId, data.teams.filter((team) => inGroup(group, team.participantId)
+      && (team.participantId === seat.participantId || !held.has(team.participantId)))];
+  }));
 }
 
 /** Why a root admin's seat changes cannot be written: its code and its words. */

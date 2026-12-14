@@ -14,10 +14,10 @@ describe('toSeasonSlotBracketSeatsDto', () => {
       groups: [{ id: 'west', code: 'WEST', name: 'West', conferenceId: 'conf-west', namedPerSeason: false, seasonName: null }],
       teams: [{ participantId: 'team-a', name: 'A' }, { participantId: 'team-b', name: 'B' }],
       seats: [
-        { id: 'seat-1', seedGroupId: 'west', groupSetPerSeason: false, seed: 1, matchNumber: 1, startingSideNumber: 1, participantId: 'team-a' },
-        { id: 'seat-2', seedGroupId: 'west', groupSetPerSeason: false, seed: 2, matchNumber: null, startingSideNumber: null, participantId: null },
+        { id: 'seat-1', seedGroupId: 'west', groupSetPerSeason: false, seed: 1, matchNumber: 1, startingSideNumber: 1, participantId: 'team-a', choices: [{ participantId: 'team-a', name: 'A' }, { participantId: 'team-b', name: 'B' }] },
+        { id: 'seat-2', seedGroupId: 'west', groupSetPerSeason: false, seed: 2, matchNumber: null, startingSideNumber: null, participantId: null, choices: [{ participantId: 'team-b', name: 'B' }] },
         // A third's seat whose group the Season sets, not set yet (10h.3a).
-        { id: 'seat-3', seedGroupId: null, groupSetPerSeason: true, seed: 3, matchNumber: 2, startingSideNumber: 2, participantId: null },
+        { id: 'seat-3', seedGroupId: null, groupSetPerSeason: true, seed: 3, matchNumber: 2, startingSideNumber: 2, participantId: null, choices: [] },
       ],
       playInLinks: [],
       providerSeeds: ProviderPlayoffSeeds.SENT,

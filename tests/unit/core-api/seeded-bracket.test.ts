@@ -5,8 +5,8 @@
  */
 import { expect } from '@jest/globals';
 import type { EventBracketSeats, EventSeedGroup, SeasonSeedGroup, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
-import { CompetitionFieldSource, HomeAway, ProviderPlayoffSeeds, SlotKind, SlotPairing, type BracketSeat } from '@poolmaster/shared/domain';
-import { providerSeedChanges, seasonSeatChangeProblem, seededBracketOf, withSeatGroups } from '../../../packages/core-api/src/modules/events/seeded-bracket';
+import { CompetitionFieldSource, HomeAway, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotKind, SlotPairing, type BracketSeat } from '@poolmaster/shared/domain';
+import { providerSeedChanges, seasonSeatChangeProblem, seatChoicesOf, seededBracketOf, withSeatGroups } from '../../../packages/core-api/src/modules/events/seeded-bracket';
 
 /** When the seats' teams were set: Selection Sunday. */
 const SEATED_AT = new Date('2025-12-07T17:00:00Z');
@@ -142,6 +142,27 @@ describe('a root admin\'s Season seats (#2182, #2053)', () => {
     const held = season([seat('SF', 'EAST', 1, 1, 1, 'bos'), seat('SF', 'EAST', 2, 1, 2, 'nyk'), seat('SF', 'WEST', 1, 2, 1), seat('SF', 'WEST', 2, 2, 2)]);
     expect(seasonSeatChangeProblem(held, [{ seatId: 'SF-EAST-2', participantId: 'bos', seedGroupId: null }])?.code).toBe('BRACKET_SEAT_TEAM_TAKEN');
     expect(seasonSeatChangeProblem(held, [{ seatId: 'SF-EAST-1', participantId: 'nyk', seedGroupId: null }, { seatId: 'SF-EAST-2', participantId: 'bos', seedGroupId: null }])).toBeNull();
+  });
+
+  /** Each of the slot's seats with the ids of the teams it offers. */
+  const offered = (data: SeasonSlotBracketSeats): [string, string[]][] => [...seatChoicesOf(data)].map(([seatId, teams]) => [seatId, teams.map((team) => team.participantId)]);
+
+  it('offers each seat its conference\'s Season teams that hold no other seat of the competition, and the team it holds itself (#3295)', () => {
+    // Boston holds the east 1 seat; Denver holds a seat of the final, another slot of the competition.
+    const data = season([seat('SF', 'EAST', 1, 1, 1, 'bos'), seat('SF', 'EAST', 2, 1, 2), seat('SF', 'WEST', 1, 2, 1), seat('SF', 'WEST', 2, 2, 2), seat('F', 'WEST', 3, 1, 1, 'den')]);
+    expect(offered(data)).toEqual([['SF-EAST-1', ['bos', 'nyk']], ['SF-EAST-2', ['nyk']], ['SF-WEST-1', ['okc']], ['SF-WEST-2', ['okc']]]);
+    // Every choice offered is one the write takes.
+    for (const [seatId, teams] of offered(data)) {
+      for (const participantId of teams) expect(seasonSeatChangeProblem(data, [{ seatId, participantId, seedGroupId: null }])).toBeNull();
+    }
+  });
+
+  it('offers a seat whose group the Season sets any free Season team, whatever group it holds now, and a seat a play-in link fills none', () => {
+    const data = {
+      ...season([seat('SF', 'EAST', 1, 1, 1), seat('SF', 'EAST', 2, 1, 2), seat('SF', 'WEST', 1, 2, 1, 'okc')], playoff().seedGroups, new Set(['SF-EAST-2'])),
+      playInLinks: [{ slotId: 'PI', matchNumber: 1, outcome: PlayInOutcome.WINNER, target: { kind: PlayInLinkTargetKind.SEAT, seatId: 'SF-EAST-1' } }],
+    } satisfies SeasonSlotBracketSeats;
+    expect(offered(data)).toEqual([['SF-EAST-1', []], ['SF-EAST-2', ['bos', 'nyk', 'den']], ['SF-WEST-1', ['okc', 'den']]]);
   });
 });
 

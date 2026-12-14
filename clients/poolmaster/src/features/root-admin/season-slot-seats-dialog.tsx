@@ -19,7 +19,8 @@ const logger = getLogger().child({ feature: 'root-admin-season-slot-seats' });
  * postseason's event exists, they let the sync place its first round; once the event exists, its
  * bracket follows on its next field sync. A region named afresh each Season (March Madness's) takes
  * its name here too, and can be corrected even after release (10h.2f). A seat whose group the
- * Season sets (a World Cup third's) takes its group beside its team (10h.3a).
+ * Season sets (a World Cup third's) takes its group beside its team (10h.3a). Each seat offers the
+ * teams the API answers it can take (#3295): its group's, less those placed on another seat.
  */
 export function SeasonSlotSeatsDialog({
   invalidates,
@@ -126,7 +127,7 @@ export function SeasonSlotSeatsDialog({
               )}
               <Select data-testid={`${testId}-seat-${seat.id}`} disabled={!seats.editable} {...form.register(seat.id)}>
                 <option value="">Empty</option>
-                {seats.teams.map((team) => <option key={team.participantId} value={team.participantId}>{team.name}</option>)}
+                {seat.choices.map((team) => <option key={team.participantId} value={team.participantId}>{team.name}</option>)}
               </Select>
             </div>
           </FormField>
