@@ -2,6 +2,7 @@ import { updateSportLeague, type UpdateSportLeagueData } from '@/lib/api';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
+import { sportLeagueListReads } from '@/features/contest-types/use-sport-leagues-query';
 
 const logger = getLogger().child({ feature: 'root-admin-sport-league' });
 
@@ -11,13 +12,15 @@ const logger = getLogger().child({ feature: 'root-admin-sport-league' });
  * dialogs read, and each profile's "Used by" count, which a league naming
  * another profile changes (#1849).
  */
-export const SPORT_LEAGUE_WRITE_INVALIDATES = [
-  QueryKeys.rootAdmin.manageSport.leagues,
-  QueryKeys.sportLeagues.all,
-  QueryKeys.sportLeagues.list(),
-  QueryKeys.rootAdmin.platformTierProfiles,
-  QueryKeys.rootAdmin.platformPricingProfiles,
-] as const;
+export function sportLeagueWriteInvalidates() {
+  return [
+    QueryKeys.rootAdmin.manageSport.leagues,
+    QueryKeys.sportLeagues.all,
+    ...sportLeagueListReads(),
+    QueryKeys.rootAdmin.platformTierProfiles,
+    QueryKeys.rootAdmin.platformPricingProfiles,
+  ];
+}
 
 /**
  * A change to one sport league (its details, whether it is active, its current year): `toBody`
@@ -42,7 +45,7 @@ export function useUpdateSportLeague<Variables = void>({
       const response = await updateSportLeague({ path: { sportLeagueId }, body: toBody(variables) });
       return response.data.sportLeague;
     },
-    invalidates: SPORT_LEAGUE_WRITE_INVALIDATES,
+    invalidates: sportLeagueWriteInvalidates(),
     onSuccess,
     onError: (error) => {
       logger.warn({ action: failedAction, data: { sportLeagueId }, err: error }, refusedMessage);
