@@ -15,6 +15,7 @@ import type { AcceptInvitationRequest } from '@poolmaster/shared/dto';
 import { SquadOperationError } from '../squads/errors';
 import type { LeagueInvitation } from '@poolmaster/shared/domain';
 import {
+  mapLeagueInvitationListToDto,
   mapLeagueInvitationToDto,
   mapLeagueMembershipToDto,
 } from '../../mappers/leagues-extra.mapper';
@@ -107,9 +108,7 @@ export function createInvitationHandlers(
       action: 'leagueInvitationRoute.list.success',
       data: { leagueId: request.params.id, invitationCount: invitations.length },
     }, 'Listed league invitations');
-    return reply.send({
-      invitations: invitations.map(({ invitation, emailState }) => mapLeagueInvitationToDto(invitation, emailState, at)),
-    });
+    return reply.send(mapLeagueInvitationListToDto(invitations, at));
   }
 
   async function resendInvitation(

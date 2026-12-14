@@ -1,10 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { InviteType } from '@poolmaster/shared/domain';
-import { useMemo } from 'react';
-import { listLeagueInvitations, type LeagueInvitationDto, type LeagueMembershipDto } from '@/lib/api';
+import { listLeagueInvitations, type LeagueMembershipDto, type ListLeagueInvitationsResponse } from '@/lib/api';
 import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
-import { isExpiredInvitation } from './invites-page-helpers';
 import { InvitesPageInvitePeopleSection } from './invites-page-invite-people-section';
 import { InvitesPageWaitingInvitesSection } from './invites-page-waiting-invites-section';
 
@@ -31,27 +28,21 @@ export function LeagueInvitations({ isInactiveLeague, leagueId, membersByUserId 
 
   const invitationsQuery = useQuery({
     queryKey: invitationsKey,
-    queryFn: async (): Promise<LeagueInvitationDto[]> => {
+    queryFn: async (): Promise<ListLeagueInvitationsResponse> => {
       const response = await listLeagueInvitations({ path: { id: leagueId } });
       if (!response.data?.invitations) {
         throwApiError(response.error, 'League invitation list response is missing data.');
       }
-      return response.data.invitations;
+      return response.data;
     },
     enabled: Boolean(leagueId),
     retry: false,
   });
 
-  const invitations = invitationsQuery.data;
-
-  // The join link is the newest one still usable; older ones keep working until cancelled below.
-  const joinLink = useMemo(
-    () => (invitations ?? [])
-      .filter((invitation) => invitation.inviteType === InviteType.LINK && !isExpiredInvitation(invitation))
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .at(0),
-    [invitations],
-  );
+  // The invitations arrive newest first, and the API names the join link to share (#3140).
+  const invitations = invitationsQuery.data?.invitations;
+  const joinLinkId = invitationsQuery.data?.joinLinkId ?? null;
+  const joinLink = invitations?.find((invitation) => invitation.id === joinLinkId);
 
   return (
     <div className="space-y-8" data-testid="league-invitations">

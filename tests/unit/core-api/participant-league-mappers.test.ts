@@ -7,7 +7,7 @@ import type { LeagueInvitation, SportEventParticipant } from '@poolmaster/shared
 import { EmailMessageStatus, EmailSkipReason, InvitationStatus, InviteType } from '@poolmaster/shared/domain';
 import { buildInvitation, buildMembership, buildParticipant, buildUser } from '../../factories';
 import { mapContestEntryPickRowToDomain, type ContestEntryPickRow } from '../../../packages/core-api/src/mappers/contest-entry-picks.mapper';
-import { mapLeagueInvitationToDto, mapLeagueMembershipToDto } from '../../../packages/core-api/src/mappers/leagues-extra.mapper';
+import { mapLeagueInvitationListToDto, mapLeagueInvitationToDto, mapLeagueMembershipToDto } from '../../../packages/core-api/src/mappers/leagues-extra.mapper';
 import {
   mapParticipantProviderMappingToDto,
   mapParticipantToDto,
@@ -209,6 +209,28 @@ describe('league membership and invitation mappers', () => {
       emailStatus: 'SKIPPED',
       emailSkipReason: 'OPTED_OUT',
     });
+  });
+
+  it('names the newest join link still usable as the one to share, passing over an expired newer one and keeping the list newest first', () => {
+    const now = new Date('2026-02-01T00:00:00.000Z');
+    const expiredLink: LeagueInvitation = { ...joinLink, id: 'link-expired', inviteCode: 'EXPIRED1', expiresAt: new Date('2026-01-20T00:00:00.000Z'), createdAt: new Date('2026-01-15T00:00:00.000Z') };
+    const emailInvite: LeagueInvitation = { ...joinLink, id: 'email-1', inviteCode: 'EMAIL1', inviteType: InviteType.EMAIL, email: 'sam@example.test', createdAt: new Date('2026-01-10T00:00:00.000Z') };
+    const workingLink: LeagueInvitation = { ...joinLink, id: 'link-working', inviteCode: 'WORKS1', createdAt: new Date('2026-01-05T00:00:00.000Z') };
+    const olderLink: LeagueInvitation = { ...joinLink, id: 'link-older', inviteCode: 'OLDER1', createdAt: new Date('2026-01-01T00:00:00.000Z') };
+
+    const response = mapLeagueInvitationListToDto(
+      [expiredLink, emailInvite, workingLink, olderLink].map((invitation) => ({ invitation, emailState: null })),
+      now,
+    );
+
+    expect(response.joinLinkId).toBe('link-working');
+    expect(response.invitations.map((invitation) => invitation.id)).toEqual(['link-expired', 'email-1', 'link-working', 'link-older']);
+  });
+
+  it('names no join link to share when the league has no usable one', () => {
+    const emailInvite: LeagueInvitation = { ...joinLink, id: 'email-1', inviteType: InviteType.EMAIL, email: 'sam@example.test' };
+
+    expect(mapLeagueInvitationListToDto([{ invitation: emailInvite, emailState: null }], new Date()).joinLinkId).toBeNull();
   });
 });
 

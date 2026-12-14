@@ -76,14 +76,12 @@ export interface EventEmailSport {
 }
 
 /**
- * The active sport leagues a league can hear about, in groups by sport in the sports' display
- * order the API sends (`sportDisplayOrder`), each group's by name. Within its sport's group a
- * sport league goes by its own name.
+ * The active sport leagues a league can hear about, in groups by sport. The API lists sport leagues
+ * in the platform's order (by sport, then each league's place), so the groups and their leagues keep
+ * it (#3140). Within its sport's group a sport league goes by its own name.
  */
 export function groupEventEmailSportLeagues(sportLeagues: readonly SportLeagueDto[]): EventEmailSport[] {
-  const active = sportLeagues
-    .filter((sportLeague) => sportLeague.isActive)
-    .sort((left, right) => left.sportDisplayOrder - right.sportDisplayOrder || left.name.localeCompare(right.name));
+  const active = sportLeagues.filter((sportLeague) => sportLeague.isActive);
   const groups = new Map<Sport, EventEmailSport>();
   for (const sportLeague of active) {
     const group = groups.get(sportLeague.sport) ?? { sport: sportLeague.sport, name: enumLabel('Sport', sportLeague.sport), sportLeagues: [] };

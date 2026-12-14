@@ -78,13 +78,11 @@ export function LeagueSettingsPage() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // A commissioner is a membership role, and the membership carries the member (#1202).
-  const commissionerNames = useMemo(() => {
-    const names = (members ?? [])
-      .filter((member) => member.status === LeagueMembershipStatus.ACTIVE && member.role === LeagueRole.COMMISSIONER)
-      .map((member) => member.user.name);
-    return [...new Set(names)].sort((left, right) => left.localeCompare(right));
-  }, [members]);
+  // A commissioner is a membership role, and the membership carries the member (#1202). They are
+  // named in the order the API lists members, the order they joined (#3140).
+  const commissionerNames = useMemo(() => (members ?? [])
+    .filter((member) => member.status === LeagueMembershipStatus.ACTIVE && member.role === LeagueRole.COMMISSIONER)
+    .map((member) => member.user.name), [members]);
 
   // A locked section names the lowest plan that unlocks it, holding a loading line until the
   // plans arrive so it never changes its mind. If they can't be read, or no plan has it, it says

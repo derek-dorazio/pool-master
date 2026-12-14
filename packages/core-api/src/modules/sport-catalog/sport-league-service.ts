@@ -58,6 +58,20 @@ export interface SportLeagueSummary extends SportLeague {
   contestTypes: ContestType[];
 }
 
+/**
+ * The platform's sport league order, wherever sport leagues are listed together: by their sport's
+ * display order, then the league's own display order within its sport (unordered ones after), then
+ * by name (#3140).
+ */
+function compareSportLeagues(
+  left: Pick<SportLeagueSummary, 'sportDisplayOrder' | 'displayOrder' | 'name'>,
+  right: Pick<SportLeagueSummary, 'sportDisplayOrder' | 'displayOrder' | 'name'>,
+): number {
+  return left.sportDisplayOrder - right.sportDisplayOrder
+    || (left.displayOrder ?? Number.MAX_SAFE_INTEGER) - (right.displayOrder ?? Number.MAX_SAFE_INTEGER)
+    || left.name.localeCompare(right.name);
+}
+
 /** The contest types a sport offers (#2020): every type any of its active sport leagues offers. */
 export interface SportContestTypes {
   sport: Sport;
@@ -73,9 +87,7 @@ export interface SportContestTypes {
  * none, or are all switched off, has an empty list; a sport is offered while any of its leagues is on.
  */
 export function sportContestTypesOf(sportLeagues: readonly SportLeagueSummary[]): SportContestTypes[] {
-  const leagues = [...sportLeagues].sort((left, right) => left.sportDisplayOrder - right.sportDisplayOrder
-    || (left.displayOrder ?? Number.MAX_SAFE_INTEGER) - (right.displayOrder ?? Number.MAX_SAFE_INTEGER)
-    || left.name.localeCompare(right.name));
+  const leagues = [...sportLeagues].sort(compareSportLeagues);
   const bySport = new Map<Sport, { contestTypes: Set<ContestType>; isOffered: boolean }>();
   for (const sportLeague of leagues) {
     const offer = bySport.get(sportLeague.sport) ?? { contestTypes: new Set<ContestType>(), isOffered: false };
@@ -150,10 +162,14 @@ export interface SportLeagueProfileIds {
 export class SportLeagueService {
   constructor(private readonly deps: SportLeagueServiceDeps) {}
 
-  /** Every sport league, or one sport's; the one list that takes a sport (#203 stage 2, decision 5). */
+  /**
+   * Every sport league, or one sport's; the one list that takes a sport (#203 stage 2, decision 5).
+   * In the platform's sport league order (`compareSportLeagues`), so no client re-sorts it (#3140).
+   */
   async listSportLeagues(filters: { sport?: Sport } = {}): Promise<SportLeagueSummary[]> {
     const sportId = filters.sport ? (await requireSport(this.deps.sports, filters.sport)).id : undefined;
-    return this.summarize(await this.deps.sportLeagues.findAll({ sportId }));
+    const summaries = await this.summarize(await this.deps.sportLeagues.findAll({ sportId }));
+    return summaries.sort(compareSportLeagues);
   }
 
   async getSportLeague(sportLeagueId: string): Promise<SportLeagueSummary | null> {
