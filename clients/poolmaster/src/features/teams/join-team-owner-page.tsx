@@ -25,6 +25,8 @@ import {
 } from '@/features/leagues/league-routing';
 import { useTeamOwnerInvitationPreviewQuery } from './use-team-owner-invitation-preview-query';
 import { QueryKeys } from '@/lib/query-keys';
+import { teamReads } from './use-league-squads-query';
+import { teamOwnerInvitationReads } from './use-team-owner-invitations-query';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { ApiError, extractErrorMessage, hasErrorCode } from '@/lib/errors';
 
@@ -122,9 +124,11 @@ export function JoinTeamOwnerPage() {
         void navigate(buildLeagueTeamPath(leagueCode));
       }
     },
-    invalidates: [
+    // The invitee joins the invitation's league and its team, and the invitation is accepted.
+    invalidates: (invitation) => [
       QueryKeys.leagues.list,
-      QueryKeys.leagueTeams.all,
+      ...teamReads(invitation.leagueId),
+      ...teamOwnerInvitationReads(invitation.leagueId),
     ],
     onError: (error) => {
       const payload = {

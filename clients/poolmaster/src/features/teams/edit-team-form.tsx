@@ -9,6 +9,7 @@ import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { TeamFormFields } from './team-form-fields';
 import { teamFormSchema, type TeamFormValues } from './team-form-schema';
+import { teamReads } from './use-league-squads-query';
 
 /**
  * Edit team: name and icon together, saved in one request. Mount it with `key={team.id}` so the
@@ -48,7 +49,7 @@ export function EditTeamForm({
       void navigate(returnTo);
     },
     // The league context carries the viewer's team name, which the league menu shows.
-    invalidates: [QueryKeys.leagueTeams.byLeague(leagueId), QueryKeys.leagues.detail(leagueCode)],
+    invalidates: [...teamReads(leagueId), QueryKeys.leagues.detail(leagueCode)],
   });
 
   return (

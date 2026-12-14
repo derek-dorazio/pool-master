@@ -15,6 +15,8 @@ import { QueryKeys } from '@/lib/query-keys';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { extractErrorMessage } from '@/lib/errors';
 import type { TeamMember } from './my-team-shared';
+import { teamReads } from './use-league-squads-query';
+import { teamOwnerInvitationReads } from './use-team-owner-invitations-query';
 
 type ActiveAction = 'promote' | 'demote' | 'remove' | null;
 
@@ -52,9 +54,9 @@ export function TeamOwnerActionMenu({
     QueryKeys.leagues.detail(leagueCode),
     QueryKeys.leagues.list,
     QueryKeys.leagues.members(leagueId),
-    QueryKeys.leagueTeams.byLeague(leagueId),
-    QueryKeys.leagueTeamOwnerInvitations.byLeague(leagueId),
-  ] as const;
+    ...teamReads(leagueId),
+    ...teamOwnerInvitationReads(leagueId),
+  ];
 
   const changeRoleMutation = useInvalidatingMutation({
     mutationFn: async (nextRole: LeagueRole) => {

@@ -146,8 +146,9 @@ export function SignUpForm({
       );
       onRegistered(user);
     },
-    // A co-owner invitation joins a league and a team in the same request.
-    invalidates: [QueryKeys.leagues.list, QueryKeys.leagueTeams.all],
+    // A co-owner invitation joins a league and a team in the same request. Nothing read before
+    // sign-up holds that league's teams (they need a session), so only the leagues list goes stale.
+    invalidates: [QueryKeys.leagues.list],
     onError: (error) => {
       const payload = { action: "auth.register.failed", data: { hasTeamInvitation: !asksForEmail }, err: error };
       if (error instanceof ApiError) {

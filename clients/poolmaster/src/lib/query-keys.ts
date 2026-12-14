@@ -139,24 +139,9 @@ export const QueryKeys = {
   leagueSetupGuide: {
     byLeague: (leagueId: QueryKeyId) => ['poolmaster', 'league-setup-guide', leagueId] as const,
   },
-  leagueTeams: {
-    all: ['poolmaster', 'league-teams'] as const,
-    byLeague: (leagueId: QueryKeyId) => ['poolmaster', 'league-teams', leagueId] as const,
-    /** One team (#1165). Under `byLeague`, so a write that refreshes the list refreshes it too. */
-    detail: (leagueId: QueryKeyId, squadId: QueryKeyId) => ['poolmaster', 'league-teams', leagueId, squadId] as const,
-  },
-  leagueInvitations: {
-    byLeague: (leagueId: QueryKeyId) => ['poolmaster', 'league-invitations', leagueId] as const,
-  },
-  leagueTeamOwnerInvitations: {
-    byLeague: (leagueId: QueryKeyId) =>
-      ['poolmaster', 'league-team-owner-invitations', leagueId] as const,
-  },
   invitations: {
     leaguePreview: (inviteCode: QueryKeyId) =>
       ['poolmaster', 'invitation-preview', inviteCode] as const,
-    teamOwnerPreview: (inviteCode: QueryKeyId) =>
-      ['poolmaster', 'team-owner-invitation-preview', inviteCode] as const,
   },
   rootAdmin: {
     eventSyncEvents: (sportLeagueSeasonId: QueryKeyId, kind: EventSyncKind) =>
