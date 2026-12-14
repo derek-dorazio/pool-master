@@ -47,8 +47,9 @@ jobs:
     name: ${{ matrix.row }}
     needs: rows
     runs-on: ubuntu-latest
-    # The longest row takes about 6 minutes; see tests/season/README.md.
-    timeout-minutes: 45
+    # The longest row takes about 6 minutes, and a series row near the end of a calendar week waits
+    # up to 45 minutes for the next one; see tests/season/README.md.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
