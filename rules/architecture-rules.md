@@ -133,10 +133,26 @@ Provider, adapter, and integration factories are production architecture.
 
 Rules:
 
-- **A provider is a real feed.** Production source holds no mock or simulated provider in
-  any environment: no mock adapter wired into the registry, no branch that reads a mock
-  provider's state, and no admin tool that simulates a live feed (Derek, 2026-11-23). QA and
-  local development sync from the same real providers production does.
+- **A provider supplies real data, and nothing simulates one.** Production source holds no
+  mock or simulated provider in any environment: no adapter that makes data up, no branch that
+  reads a provider's kind or state, and no admin tool that simulates a live feed (Derek,
+  2026-11-23).
+- **A provider is a licensed feed or the push provider** (Derek, 2026-12-14). The push provider
+  is an ordinary adapter behind `SportDataProvider` whose reads return documents a root admin
+  loaded through one route of the API, in the normalized shape every adapter already returns.
+  The same sync jobs read it, so a loaded league gets the same writers, findings, runs, events
+  and audit as a fed one, and no code may tell the two apart. It is chosen only by a
+  model row, with no default and no fallback. It is never all or nothing: a later provider may
+  take some leagues or some kinds of data, so a league is to select one provider per sync kind
+  (events, field, scores, roster, box scores), with no priority order and no merging of two
+  providers' values. Selection per sync kind is decided and not yet built; today a league
+  selects one provider. Its provider rows are named
+  for who stands behind the data (data we curate from published sources; test data), never for
+  a sport or a kind of data. **Production holds no test data of any kind** (Derek,
+  2026-12-14): test data lives only on QA and test environments. The test data provider's row
+  is not seeded in production, and the API is to refuse there both a load for it and the
+  creation of a test slot (decided, not yet built). This is what the mock provider was not: it
+  takes real data from a person, generates nothing, and the core knows nothing about it.
 - **Replays of a feed live in test code.** Recorded provider payloads, fake provider servers
   and fixture catalogs are test infrastructure under `tests/` (`rules/testing-rules.md` §1B
   *Forbidden Application-Code Patterns*), injected by the test, never selected through
@@ -405,9 +421,8 @@ authoring and admin result entry are the fallback for leagues no provider covers
 correcting a feed. What the model means by this is
 [`domain-model-concepts.md`](domain-model-concepts.md) §1 *The sync owns a synced league's
 events* and §1 *Seasons, phases and slots*.
-That fallback describes today's code only: a league with no feed is off, and a feed's mistake
-is corrected by the feed and applied with Re-settle, never by admin result entry
-(`domain-model-concepts.md` §4 *Not in the model*): events sit in a Season and cover slots,
+A league with no provider is off, and a single wrong or missing value is filled or corrected
+by a root admin as an override that the sync holds (`domain-model-conventions-rules.md` §17 *A fed value and an admin's override*): events sit in a Season and cover slots,
 and their status bubbles up from the feed's Games. This section describes today's code, and is
 rewritten by the slices of #1917 as they land.
 
@@ -450,11 +465,13 @@ Building toward the sync owning a synced league's events:
   result, released or held. The manual "Release for contests" stays, refused by the same checks
   less those each check marks as holding only the automatic release (`holds`: rounds, provider
   links, contest setups) and the warnings that hold nothing (missing seeds before the window).
-- **On a synced event the provider wins.** A field the provider feeds for the event itself
-  (name, dates, venue, participants, games) is overwritten by the next sync, an admin's edit
-  included. There is no admin-correction marker for event details (Derek, 2026-11-13, choosing
-  provider-wins over a kept admin correction). Results are not covered: an admin's game result
-  still stands over a provider final (#1531).
+- **On a synced event the provider writes, and an admin's override holds one value.** A field
+  the provider feeds for the event itself (name, dates, venue, participants, games) is written
+  by every sync. A root admin who needs a different value makes an override, and the sync holds
+  it and flags a disagreement instead of overwriting it or being blocked
+  (`domain-model-conventions-rules.md` §17 *A fed value and an admin's override*;
+  Derek, 2026-12-14, replacing provider-wins-always of 2026-11-13). Until a fact's slice of
+  that rule lands, the sync still overwrites an admin's edit of it.
 - Build it on the one adapter path (each read names its league by its feed scope, a schedule is
   read by Season), `match_keyword` and the shared writers. The
   retired `EVENTSCHEDULE`, `EVENTRESULTS` and rankings feeds and the provider-owned `FULL` scope
@@ -993,8 +1010,10 @@ code defaults that may depend on the environment) and added to `SETTINGS_GROUPS`
   admin, so every rule the Manage screens apply applies to it too and nothing writes the
   database behind the service.
 - **Every file is test data** (#1850). Real events, fields and results come only from a
-  provider's sync; a league no sync covers stays off. No file loads real data, so there is no
-  real-data path in the loader to keep correct.
+  provider's sync; a league no provider covers stays off. No file loads real data, so there is
+  no real-data path in the loader to keep correct. Real data for a league with no licensed feed
+  is a document loaded through the push provider (§2 *Provider and Adapter Registry
+  Discipline*), never a file this loader writes.
 - **Every sport league goes through the same pipeline**: the *Fetch sport sources* workflow
   gathers last season's source pages, a test data file is written from them, and the one *Load
   test data* workflow applies it. A league never gets its own loader or its own workflow.
