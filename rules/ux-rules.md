@@ -656,6 +656,26 @@ administration area (root admin included), reusing the same shared components.
     the feed never sends, such as a participant's short name, or a value the
     platform sets (tier and price). The golf-round and race-order panels an
     unsynced event still shows leave with #2008.
+17. **A root admin confirm says what will happen.** Before an action that changes
+    state for others, the `ConfirmDialog` shows the consequence the API sends
+    (`service-rules.md` §4 *An admin action answers its consequence before it is
+    taken*), one sentence per action family worded from display strings: "3
+    contests go live and 41 members are emailed", never "This will change the
+    status". A consequence that depends on what the admin entered is fetched from
+    its preview when they reach the confirm step. The screen counts nothing and
+    adds no clause of its own; a fact the sentence needs and the answer lacks is
+    asked of the API. An action with no consequence yet keeps its current text
+    until its family gains one.
+18. **Where a value came from has three words.** The API sends three codes per
+    value and the screen words each from display strings: its source
+    (`FactSource`: FEED is **Feed**, SYSTEM is **Worked out**, ADMIN is
+    **Admin**), the kind of an admin value (FILL is **Fill**, CORRECTION is
+    **Correction**), and the override's status (a kept override shows **Kept**, a
+    badge of its own). A screen never folds two codes into one word, and never
+    invents another source word: "Set by: Auto", "Status set: By its games" and
+    "Chosen: By the rule" give way to these words as each screen gets the shared
+    override control. "Release: Auto / Manual" is a setting, not a source, and
+    stays.
 
 ## 13. Event Pages
 
