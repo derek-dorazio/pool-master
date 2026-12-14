@@ -72,7 +72,8 @@ export function isFinalGame(game: Pick<BracketGame, 'isFinal'>): boolean {
 
 /** The bracket's games by round and region, in the order the bracket lists them, each round named by its slot. */
 export function buildBracketRounds(games: readonly BracketGame[]): BracketRound[] {
-  const ordered = [...games].sort((left, right) => left.roundNumber - right.roundNumber || left.matchNumber - right.matchNumber);
+  // The API sends a bracket's games in bracket order, round then match (#3140).
+  const ordered = games;
   const nameOfRound = roundLabels(ordered);
   const rounds = new Map<number, BracketRound>();
   for (const game of ordered) {

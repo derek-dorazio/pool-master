@@ -314,6 +314,7 @@ export const ContestLeaderboardResponseSchema = z.object({
     roundNumber: z.number().int().min(1).describe('The round the shown event\'s field is on: the highest round any participant is still playing, else the highest any has finished.'),
     isComplete: z.boolean().describe('Whether that round has finished: no participant is still playing it.'),
   }).nullable().describe('The round the shown event\'s field is on, for the leaderboard header. Null before a single round is scored, and for an event scored by match or by finish, which has no rounds.'),
+  roundNumbers: z.array(z.number().int()).describe('The rounds the board shows a column for, in round order (#3140): every round a field row has, and each round a withdrawn golfer\'s pick counts as unplayed. A client draws these columns and never works them out from the field.'),
   participants: z.array(SportEventParticipantDtoSchema).describe('The shown event\'s field, as the event publishes it: in seed order, unseeded last. Picks point into it by sportEventParticipantId.'),
   entries: z.array(ContestEntryStandingDtoSchema).describe('Contest entries that submitted at least one revealed event, best total first.'),
   asOf: z.iso.datetime().nullable().describe('Latest standing timestamp the leaderboard reflects, or null when there is none.'),

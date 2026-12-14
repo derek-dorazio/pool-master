@@ -71,7 +71,8 @@ function ContestTiersSection({
   tiers: EffectiveTierDto[];
   title: string;
 }) {
-  const sortedTiers = [...tiers].sort((left, right) => left.tierNumber - right.tierNumber);
+  // The API sends the tiers Tier 1 first (#3140).
+  const sortedTiers = tiers;
 
   return (
     <SectionCard

@@ -1258,6 +1258,7 @@ export class PredictionService {
 
     const status = contestEntrySlotStatus(entry, context.entrySlotId);
     // A ranked pick'em shows the whole week, each game marked in or out of its slate (#2165).
+    // In the order the screen lists them (#3140): the engine's, by place or by kickoff.
     const viewGames = weekGames.map((match): GamePickGame => {
       const revealed = areMatchPicksRevealed(engine.pickWindow, contest, window, match, now);
       const shown = ownEntry || revealed;
@@ -1272,7 +1273,7 @@ export class PredictionService {
           ? context.season.outcomeOfSlot.get(context.season.slotOfGame.get(match.id) ?? '') ?? null
           : null,
       };
-    });
+    }).sort(engine.compareGames);
     const everyPickShown = viewGames.every((game) => ownEntry || game.revealed);
     const canSubmit = ownEntry
       && status === ContestEntryStatus.DRAFT
@@ -1384,10 +1385,11 @@ export class PredictionService {
       // A setup has no entry yet, so no voided pick keeps a value.
       confidenceValues: engine.confidenceValues({ configuration: rules, confidenceCount: setup.confidenceGames.length, heldConfidences: [] }),
       tiebreakerMatchId: setup.tiebreakerGame?.id ?? null,
+      // In the order the pick screen lists them (#3140), as an entry's week is.
       games: weekGames.map((match) => ({
         ...gameRow(setup, OPENED_CONTEST, teams, match, resolved.sides.get(match.id), now),
         pick: pickByMatchId.get(match.id) ?? null,
-      })),
+      })).sort(engine.compareGames),
     };
   }
 

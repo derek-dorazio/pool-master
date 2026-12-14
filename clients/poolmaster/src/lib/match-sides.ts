@@ -58,7 +58,8 @@ export interface BilledSides<Side> {
  * first, and the two are joined by "vs".
  */
 function billInOrder<Side extends { sideNumber: number }>(sides: readonly Side[], homeAway: (side: Side) => HomeAway): BilledSides<Side> {
-  const ordered = [...sides].sort((left, right) => left.sideNumber - right.sideNumber);
+  // The API sends sides side 1 first.
+  const ordered = sides;
   const first = ordered.find((side) => homeAway(side) === HomeAway.AWAY) ?? ordered[0];
   return {
     first,

@@ -82,6 +82,8 @@ const SHAPE_HASH_BY_FORMAT: Readonly<Record<number, string>> = {
   36: '8e2a4e7cfc7f2903bca2dc5af4041dab0b99b511b431ccc894180e21a579c940',
   // #3140: a knockout pick carries its games, the round it went out in and its next game, so the web never scans the bracket.
   37: 'b4104126d741153b596f6c28fb8529513fb7fcaf4f0dd98e46a7db95c0096dd1',
+  // #3140: a contest board names the round columns it shows (roundNumbers), in round order.
+  38: '4991a5ec0dedd4e6c2beb95eb3359c71d1d1577d1c6896b1c483f7a6f8bd8d5c',
 };
 
 const LEADERBOARD_RESPONSES = ['ContestLeaderboardResponse', 'BracketLeaderboardResponse', 'PickEmLeaderboardResponse', 'SurvivorLeaderboardResponse'];
