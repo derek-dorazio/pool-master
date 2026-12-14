@@ -11,11 +11,12 @@ import '@poolmaster/shared/dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import { getAppPrisma } from '../../core/prisma-context';
 import { PrismaLeagueMembershipRepository } from '../../adapters';
-import { leagueFromPath, requireMemberOfLeague } from '../leagues/permissions';
+import { leagueFromPath, leagueScope } from '../leagues/permissions';
 import { describePlanFeatureGate, requirePlanFeatures } from '../plans/plan-feature-gate';
 import type { YearGatedModuleOptions } from '../plans/routes';
 import { createChampionshipHandlers } from './handler';
 import { createChampionshipCalendarService, createChampionshipService } from './wiring';
+import { AccessRole } from '../../plugins/route-access';
 
 const MEMBERS_ONLY = 'Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.';
 
@@ -32,7 +33,7 @@ export function championshipModule(fastify: FastifyInstance, opts: YearGatedModu
   void fastify.register(schemaComponentsPlugin);
 
   const prisma = getAppPrisma(fastify);
-  const membersOnly = requireMemberOfLeague(new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache), leagueFromPath);
+  const membersLeague = leagueScope(new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache), leagueFromPath);
   const handlers = createChampionshipHandlers(createChampionshipService(prisma, fastify.log), createChampionshipCalendarService(prisma, fastify.log));
 
   fastify.get('/', {
@@ -47,7 +48,8 @@ export function championshipModule(fastify: FastifyInstance, opts: YearGatedModu
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [membersOnly, requirePlanFeatures(opts.planEntitlements, [PlanFeature.CHAMPIONSHIP, PlanFeature.PAST_YEARS])],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
+    preHandler: requirePlanFeatures(opts.planEntitlements, [PlanFeature.CHAMPIONSHIP, PlanFeature.PAST_YEARS]),
     handler: handlers.listChampionshipYears,
   });
 
@@ -68,7 +70,7 @@ export function championshipModule(fastify: FastifyInstance, opts: YearGatedModu
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [membersOnly],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
     handler: handlers.getChampionshipCalendar,
   });
 
@@ -98,7 +100,7 @@ export function championshipModule(fastify: FastifyInstance, opts: YearGatedModu
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [membersOnly],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
     handler: handlers.listChampionshipProfiles,
   });
 
@@ -117,9 +119,10 @@ export function championshipModule(fastify: FastifyInstance, opts: YearGatedModu
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [membersOnly, requirePlanFeatures(opts.planEntitlements, [PlanFeature.CHAMPIONSHIP], {
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
+    preHandler: requirePlanFeatures(opts.planEntitlements, [PlanFeature.CHAMPIONSHIP], {
       year: { yearOf: (request) => (request.params as { year: number }).year, closedYears: opts.closedYears },
-    })],
+    }),
     handler: handlers.getChampionship,
   });
 }
