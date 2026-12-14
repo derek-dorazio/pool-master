@@ -20646,6 +20646,38 @@ export interface components {
                 upsetBonusPoints: number;
                 /** @description False once the team has lost a match. */
                 isAlive: boolean;
+                /** @description The round of the knockout match the team lost (#3140); null while it is in, and for a team out without losing one (withdrawn, or left out of the knockout by a group stage). A client says which round a team went out in from this alone. */
+                outInRoundNumber: number | null;
+                /** @description Every completed match of the team's, group matchdays included, in round then match order (#3140). A client lists these as the team's results and never reads them off the bracket. */
+                games: {
+                    /** @description The round the match was played in; the board's round names name it. */
+                    roundNumber: number;
+                    /** @description The field row (`sportEventParticipantId`, as `participants[].id`) the team played; null where the other side was never filled, as in a walkover. */
+                    opponentId: string | null;
+                    /**
+                     * @description How the match went for the team: WON, LOST, or TIED for a group matchday that ended level.
+                     * @enum {string}
+                     */
+                    outcome: "WON" | "LOST" | "TIED";
+                    /** @description The team's score in the match; null for a match with no score, such as a walkover. */
+                    score: number | null;
+                    /** @description The opponent's score in the match; null as `score` is. */
+                    opponentScore: number | null;
+                }[];
+                /** @description While the team is in, its next match (#3140); null once it is out or has no match left. */
+                nextGame: {
+                    /** @description The round the match is in. */
+                    roundNumber: number;
+                    /** @description The field row the team plays; null until the other side is decided. */
+                    opponentId: string | null;
+                    /**
+                     * Format: date-time
+                     * @description The match's scheduled start; null until one is set.
+                     */
+                    startsAt: string | null;
+                    /** @description Whether the match is under way now. */
+                    inProgress: boolean;
+                } | null;
             } | null;
             /** @description Present for a contest scored by composite total (a Clutch Card); null otherwise. */
             composite: {
@@ -20753,6 +20785,38 @@ export interface components {
                     upsetBonusPoints: number;
                     /** @description False once the team has lost a match. */
                     isAlive: boolean;
+                    /** @description The round of the knockout match the team lost (#3140); null while it is in, and for a team out without losing one (withdrawn, or left out of the knockout by a group stage). A client says which round a team went out in from this alone. */
+                    outInRoundNumber: number | null;
+                    /** @description Every completed match of the team's, group matchdays included, in round then match order (#3140). A client lists these as the team's results and never reads them off the bracket. */
+                    games: {
+                        /** @description The round the match was played in; the board's round names name it. */
+                        roundNumber: number;
+                        /** @description The field row (`sportEventParticipantId`, as `participants[].id`) the team played; null where the other side was never filled, as in a walkover. */
+                        opponentId: string | null;
+                        /**
+                         * @description How the match went for the team: WON, LOST, or TIED for a group matchday that ended level.
+                         * @enum {string}
+                         */
+                        outcome: "WON" | "LOST" | "TIED";
+                        /** @description The team's score in the match; null for a match with no score, such as a walkover. */
+                        score: number | null;
+                        /** @description The opponent's score in the match; null as `score` is. */
+                        opponentScore: number | null;
+                    }[];
+                    /** @description While the team is in, its next match (#3140); null once it is out or has no match left. */
+                    nextGame: {
+                        /** @description The round the match is in. */
+                        roundNumber: number;
+                        /** @description The field row the team plays; null until the other side is decided. */
+                        opponentId: string | null;
+                        /**
+                         * Format: date-time
+                         * @description The match's scheduled start; null until one is set.
+                         */
+                        startsAt: string | null;
+                        /** @description Whether the match is under way now. */
+                        inProgress: boolean;
+                    } | null;
                 } | null;
                 /** @description Present for a contest scored by composite total (a Clutch Card); null otherwise. */
                 composite: {
@@ -21101,6 +21165,38 @@ export interface components {
                         upsetBonusPoints: number;
                         /** @description False once the team has lost a match. */
                         isAlive: boolean;
+                        /** @description The round of the knockout match the team lost (#3140); null while it is in, and for a team out without losing one (withdrawn, or left out of the knockout by a group stage). A client says which round a team went out in from this alone. */
+                        outInRoundNumber: number | null;
+                        /** @description Every completed match of the team's, group matchdays included, in round then match order (#3140). A client lists these as the team's results and never reads them off the bracket. */
+                        games: {
+                            /** @description The round the match was played in; the board's round names name it. */
+                            roundNumber: number;
+                            /** @description The field row (`sportEventParticipantId`, as `participants[].id`) the team played; null where the other side was never filled, as in a walkover. */
+                            opponentId: string | null;
+                            /**
+                             * @description How the match went for the team: WON, LOST, or TIED for a group matchday that ended level.
+                             * @enum {string}
+                             */
+                            outcome: "WON" | "LOST" | "TIED";
+                            /** @description The team's score in the match; null for a match with no score, such as a walkover. */
+                            score: number | null;
+                            /** @description The opponent's score in the match; null as `score` is. */
+                            opponentScore: number | null;
+                        }[];
+                        /** @description While the team is in, its next match (#3140); null once it is out or has no match left. */
+                        nextGame: {
+                            /** @description The round the match is in. */
+                            roundNumber: number;
+                            /** @description The field row the team plays; null until the other side is decided. */
+                            opponentId: string | null;
+                            /**
+                             * Format: date-time
+                             * @description The match's scheduled start; null until one is set.
+                             */
+                            startsAt: string | null;
+                            /** @description Whether the match is under way now. */
+                            inProgress: boolean;
+                        } | null;
                     } | null;
                     /** @description Present for a contest scored by composite total (a Clutch Card); null otherwise. */
                     composite: {

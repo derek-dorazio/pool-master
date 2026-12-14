@@ -242,6 +242,16 @@ describe('SDK Functional: Basketball knockout scoring', () => {
         .map((entry) => [entry.entryId, entry.totalScore]),
     );
     expect(await totalsOf()).toEqual({ [entryId]: 15 });
+    // Both finalists' picks name the final as their next game; the first-round losers have none.
+    const nextGames = Object.fromEntries(
+      expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data).entries
+        .flatMap((entry) => entry.picks)
+        .map((pick) => {
+          const next = expectDefined(pick.knockout).nextGame;
+          return [nameOf(pick.sportEventParticipantId), next === null ? null : { round: next.roundNumber, opponent: nameOf(expectDefined(next.opponentId)) }];
+        }),
+    );
+    expect(nextGames).toEqual({ Duke: { round: 2, opponent: 'Vermont' }, Vermont: { round: 2, opponent: 'Duke' }, Houston: null, Texas: null });
 
     // Vermont beats Duke in the final: 2 + (15 - 1) = 16 more.
     await recordEventMatchResult({ client: a, path: { eventId, roundNumber: 2, matchNumber: 1 }, body: resultBody({ winnerSide: MatchSide.AWAY, homeScore: 70, awayScore: 72 }) });
@@ -249,12 +259,31 @@ describe('SDK Functional: Basketball knockout scoring', () => {
     expect(board.scoringDefinitionId).toBe('KNOCKOUT_ROUND_POINTS');
     // The contest has its upset bonus on, so a member's board knows to show the Upset column.
     expect(board.upsetBonus).toBe(true);
-    const picks = Object.fromEntries(board.entries.flatMap((entry) => entry.picks).map((pick) => [nameOf(pick.sportEventParticipantId), pick.knockout]));
+    // Each pick carries its own games, the round it went out in and its next game, from the API.
+    const picks = Object.fromEntries(board.entries.flatMap((entry) => entry.picks).map((pick) => {
+      const knockout = expectDefined(pick.knockout);
+      return [nameOf(pick.sportEventParticipantId), {
+        ...knockout,
+        games: knockout.games.map((game) => ({ round: game.roundNumber, opponent: nameOf(expectDefined(game.opponentId)), outcome: game.outcome, score: game.score, opponentScore: game.opponentScore })),
+      }];
+    }));
     expect(picks).toEqual({
-      Duke: { points: 1, pointsText: '1', wins: 1, upsetBonusPoints: 0, isAlive: false },
-      Vermont: { points: 30, pointsText: '30', wins: 2, upsetBonusPoints: 27, isAlive: true },
-      Houston: { points: 0, pointsText: '0', wins: 0, upsetBonusPoints: 0, isAlive: false },
-      Texas: { points: 0, pointsText: '0', wins: 0, upsetBonusPoints: 0, isAlive: false },
+      Duke: {
+        points: 1, pointsText: '1', wins: 1, upsetBonusPoints: 0, isAlive: false, outInRoundNumber: 2, nextGame: null,
+        games: [{ round: 1, opponent: 'Texas', outcome: 'WON', score: 82, opponentScore: 60 }, { round: 2, opponent: 'Vermont', outcome: 'LOST', score: 70, opponentScore: 72 }],
+      },
+      Vermont: {
+        points: 30, pointsText: '30', wins: 2, upsetBonusPoints: 27, isAlive: true, outInRoundNumber: null, nextGame: null,
+        games: [{ round: 1, opponent: 'Houston', outcome: 'WON', score: 71, opponentScore: 66 }, { round: 2, opponent: 'Duke', outcome: 'WON', score: 72, opponentScore: 70 }],
+      },
+      Houston: {
+        points: 0, pointsText: '0', wins: 0, upsetBonusPoints: 0, isAlive: false, outInRoundNumber: 1, nextGame: null,
+        games: [{ round: 1, opponent: 'Vermont', outcome: 'LOST', score: 66, opponentScore: 71 }],
+      },
+      Texas: {
+        points: 0, pointsText: '0', wins: 0, upsetBonusPoints: 0, isAlive: false, outInRoundNumber: 1, nextGame: null,
+        games: [{ round: 1, opponent: 'Duke', outcome: 'LOST', score: 60, opponentScore: 82 }],
+      },
     });
     const champion = expectDefined(board.participants.find((row) => row.id === rowOf('Vermont')));
     expect(champion.standing).toMatchObject({ position: 1, status: 'COMPLETE' });

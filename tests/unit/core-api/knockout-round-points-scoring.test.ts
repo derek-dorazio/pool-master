@@ -1,3 +1,4 @@
+import { expectDefined } from '../../support/expect-defined';
 import { homeAwayOf, legacyMatch, MatchSide } from '../../support/match-sides';
 import { sportPlay } from '../../support/sport-play';
 import {
@@ -13,6 +14,7 @@ import {
   type SportEventRoundMatch,
   type SportEventRoundSlot,
 } from '@poolmaster/shared/domain';
+import { participantScoreDetailFor } from '../../../packages/core-api/src/modules/contests/contest-leaderboard-calculator';
 import { getScoringFamilyModule } from '../../../packages/core-api/src/modules/scoring-families';
 import { upsetBonusFor } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/score-team';
 import type { FieldScoringEvent } from '../../../packages/core-api/src/modules/scoring-families/scoring-family-module';
@@ -47,6 +49,8 @@ interface MatchInput {
   advancesTo?: number;
   /** The round's slot, when not the bracket's own round of that number (a group matchday). */
   slot?: SportEventRoundSlot;
+  /** The match's status where its winner does not say it: a level matchday, one under way, a cancelled one. */
+  status?: MatchStatus;
 }
 
 /** The field of teams, each row carrying the bracket matches it is in, as the field read attaches them. */
@@ -73,7 +77,7 @@ function bracketField(teams: TeamInput[], matchInputs: MatchInput[]): SportEvent
     awaySportEventParticipantId: idOf(input.away),
     isNeutralSite: true,
     scheduledDate: null,
-    status: input.winner === undefined ? MatchStatus.SCHEDULED : MatchStatus.COMPLETED,
+    status: input.status ?? (input.winner === undefined ? MatchStatus.SCHEDULED : MatchStatus.COMPLETED),
     winnerSide: input.winner ?? null,
     homeScore: null,
     awayScore: null,
@@ -219,6 +223,47 @@ describe('knockout round points — only the rounds the contest covers count', (
       Iowa: { wins: 0, isAlive: false },
       Utah: { wins: 0, isAlive: false },
     });
+  });
+
+  it('lists each team\'s decided games in round order with its opponent and result, and the round a loser went out in', () => {
+    const field = bracketField(PLAY_IN_FIELD, PLAY_IN_BRACKET);
+    const nameOf = (id: string | null) => field.find((row) => row.entry.id === id)?.participant.name ?? null;
+    const records = Object.fromEntries(family.scoreField(field, TOURNAMENT, knockout(), coveringRounds(field, [2, 3]))
+      .map((row) => [row.name, row.detail]));
+    const gamesOf = (name: string) => {
+      const detail = participantScoreDetailFor(ScoringFamily.HEAD_TO_HEAD, expectDefined(records[name]));
+      return detail.games.map((game) => ({ round: game.roundNumber, opponent: nameOf(game.opponentId), outcome: game.outcome }));
+    };
+
+    expect(gamesOf('Iowa')).toEqual([{ round: 1, opponent: 'Utah', outcome: 'WON' }, { round: 2, opponent: 'Duke', outcome: 'LOST' }]);
+    expect(gamesOf('Duke')).toEqual([{ round: 2, opponent: 'Iowa', outcome: 'WON' }, { round: 3, opponent: 'Houston', outcome: 'WON' }]);
+    expect(records).toMatchObject({
+      Iowa: { outInRoundNumber: 2, nextGame: null },
+      Utah: { outInRoundNumber: 1, nextGame: null },
+      Houston: { outInRoundNumber: 3 },
+      Duke: { outInRoundNumber: null, isAlive: true, nextGame: null },
+    });
+  });
+
+  it('names a team\'s next game, its round and opponent, only while the team is alive', () => {
+    const field = bracketField(PLAY_IN_FIELD, [
+      PLAY_IN_BRACKET[0],
+      PLAY_IN_BRACKET[1],
+      PLAY_IN_BRACKET[2],
+      { matchNumber: 4, round: 3, home: 'Duke', away: 'Houston' },
+    ]);
+    const nameOf = (id: string | null) => field.find((row) => row.entry.id === id)?.participant.name ?? null;
+    const records = Object.fromEntries(family.scoreField(field, TOURNAMENT, knockout(), coveringRounds(field, [2, 3]))
+      .map((row) => [row.name, row.detail]));
+    const nextOf = (name: string) => {
+      const detail = participantScoreDetailFor(ScoringFamily.HEAD_TO_HEAD, expectDefined(records[name]));
+      return detail.nextGame === null ? null : { round: detail.nextGame.roundNumber, opponent: nameOf(detail.nextGame.opponentId), inProgress: detail.nextGame.inProgress };
+    };
+
+    expect(nextOf('Duke')).toEqual({ round: 3, opponent: 'Houston', inProgress: false });
+    expect(nextOf('Houston')).toEqual({ round: 3, opponent: 'Duke', inProgress: false });
+    expect(nextOf('Texas')).toBeNull();
+    expect(nextOf('Iowa')).toBeNull();
   });
 
   it('leaves every team unscored while only the play-in has a result', () => {
@@ -499,6 +544,59 @@ describe('knockout round points — a tournament with a group stage (#2241)', ()
       Denmark: { wins: 0, isAlive: false },
       Erie: { wins: 0, isAlive: false },
     });
+  });
+
+  /** The group stage's field with match 4 (Argentina v Chile, matchday 2) set to `status`, and only matchday 1 and match 4 able to have a result. */
+  function afterMatchdayOne(status: MatchStatus): SportEventParticipantView[] {
+    return groupStageField().map((row) => ({
+      ...row,
+      matches: row.matches.map((match) => {
+        if (match.matchNumber === 4) return { ...match, status };
+        return match.roundNumber === 1 ? match : { ...match, status: MatchStatus.SCHEDULED };
+      }),
+    }));
+  }
+  function knockoutRecordsOf(field: SportEventParticipantView[]) {
+    const nameOf = (id: string | null) => field.find((row) => row.entry.id === id)?.participant.name ?? null;
+    const records = Object.fromEntries(family.scoreField(field, TOURNAMENT, knockout(), everyRound(field))
+      .map((row) => [row.name, participantScoreDetailFor(ScoringFamily.HEAD_TO_HEAD, row.detail)]));
+    return { nameOf, records };
+  }
+
+  it('lists a group matchday that ended level as a tie, and keeps the team in with no next game left', () => {
+    const field = groupStageField().map((row) => ({ ...row, matches: row.matches.map((match) => (match.matchNumber === 4 ? { ...match, status: MatchStatus.COMPLETED } : match)) }));
+    const { nameOf, records } = knockoutRecordsOf(field);
+    const argentina = expectDefined(records['Argentina']);
+
+    expect(argentina.games.map((game) => [game.roundNumber, nameOf(game.opponentId), game.outcome])).toEqual([
+      [1, 'Brazil', 'LOST'],
+      [2, 'Chile', 'TIED'],
+      [3, 'Denmark', 'WON'],
+      [5, 'Chile', 'WON'],
+    ]);
+    expect([argentina.isAlive, argentina.outInRoundNumber, argentina.nextGame]).toEqual([true, null, null]);
+  });
+
+  it('names a team\'s earliest match still to play as its next game, though later rounds are scheduled too', () => {
+    const { nameOf, records } = knockoutRecordsOf(afterMatchdayOne(MatchStatus.SCHEDULED));
+    const next = expectDefined(expectDefined(records['Argentina']).nextGame);
+
+    expect([next.roundNumber, nameOf(next.opponentId), next.inProgress]).toEqual([2, 'Chile', false]);
+  });
+
+  it('names a match under way as the team\'s next game, playing now', () => {
+    const { nameOf, records } = knockoutRecordsOf(afterMatchdayOne(MatchStatus.IN_PROGRESS));
+    const next = expectDefined(expectDefined(records['Argentina']).nextGame);
+
+    expect([next.roundNumber, nameOf(next.opponentId), next.inProgress]).toEqual([2, 'Chile', true]);
+  });
+
+  it('skips a cancelled match, listing it neither as a result nor as the next game', () => {
+    const { nameOf, records } = knockoutRecordsOf(afterMatchdayOne(MatchStatus.CANCELLED));
+    const argentina = expectDefined(records['Argentina']);
+
+    expect(argentina.games.map((game) => game.roundNumber)).toEqual([1]);
+    expect([argentina.nextGame?.roundNumber, nameOf(argentina.nextGame?.opponentId ?? null)]).toEqual([3, 'Denmark']);
   });
 
   it('scores no team while only the group stage has results, as no knockout round is decided', () => {

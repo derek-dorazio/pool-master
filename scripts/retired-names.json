@@ -475,7 +475,8 @@
     "timeRescheduledEventGoLiveHandler": "epic #3074: #3078: timeMovedLocksGoLiveHandler: a moved start that matters moves a lock",
     "hasContestEventStarted": "epic #3017: #3129: the selection state's acceptsPicks, decided by the API at the covered slot",
     "isContestFull": "epic #3017: #3133: ContestDto.isFull, by contestHasEntryRoom",
-    "contestCapacityCount": "epic #3017: #3133: ContestDto.isFull, by contestHasEntryRoom"
+    "contestCapacityCount": "epic #3017: #3133: ContestDto.isFull, by contestHasEntryRoom",
+    "teamGames": "epic #3017: #3140: the knockout pick's games, outInRoundNumber and nextGame, decided by the API's knockout record"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -951,5 +952,6 @@
   "timeRescheduledEventGoLiveHandler": 0,
   "hasContestEventStarted": 0,
   "isContestFull": 0,
-  "contestCapacityCount": 0
+  "contestCapacityCount": 0,
+  "teamGames": 0
 }
