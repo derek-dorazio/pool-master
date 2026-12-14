@@ -7723,6 +7723,7 @@ export interface components {
         };
         /** @description League-members response. Each member is the membership edge with the user embedded. */
         LeagueMembersResponse: {
+            /** @description The league's active members in the order they joined, first member first; a client keeps this order. */
             members: {
                 /** @description Membership record identifier. */
                 id: string;
@@ -8061,6 +8062,8 @@ export interface components {
                  */
                 updatedAt: string;
             }[];
+            /** @description The join link to share: the newest join link still usable (status PENDING), one of `invitations`; null when the league has none. Older join links keep working until cancelled and are listed with the rest. */
+            joinLinkId: string | null;
         };
         /** @description Resent email-invitation response. */
         ResendLeagueInvitationResponse: {
@@ -10173,7 +10176,7 @@ export interface components {
         };
         /** @description Sport leagues matching the filters. */
         SportLeagueListResponse: {
-            /** @description Matching sport leagues, by name. */
+            /** @description Matching sport leagues in the platform's sport league order: by their sport's display order, then each league's place among its sport's leagues (unplaced ones after), then by name. A client keeps this order. */
             sportLeagues: {
                 /**
                  * Format: uuid
@@ -21507,6 +21510,7 @@ export interface components {
         };
         /** @description Contest-list response. */
         ContestListResponse: {
+            /** @description The current contests in the order every screen lists them: OPEN first, then ACTIVE, then DRAFT, each by startsAt, soonest first, with no start yet last. With `finishedYear`, the finished contests, newest finished first. A client filters this list and keeps its order. */
             contests: {
                 id: string;
                 name: string;

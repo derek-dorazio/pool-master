@@ -477,7 +477,9 @@
     "isContestFull": "epic #3017: #3133: ContestDto.isFull, by contestHasEntryRoom",
     "contestCapacityCount": "epic #3017: #3133: ContestDto.isFull, by contestHasEntryRoom",
     "teamGames": "epic #3017: #3140: the knockout pick's games, outInRoundNumber and nextGame, decided by the API's knockout record",
-    "resolveRoundNumbers": "epic #3017: #3140: ContestLeaderboardResponse.roundNumbers, the board's round columns from the API"
+    "resolveRoundNumbers": "epic #3017: #3140: ContestLeaderboardResponse.roundNumbers, the board's round columns from the API",
+    "orderCurrentContests": "epic #3017: #3140: listContests answers the current contests in the one order every screen lists them (inCurrentContestOrder)",
+    "compareContestRows": "epic #3017: #3140: the commissioner Contests table keeps listContests' order"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -955,5 +957,7 @@
   "isContestFull": 0,
   "contestCapacityCount": 0,
   "teamGames": 0,
-  "resolveRoundNumbers": 0
+  "resolveRoundNumbers": 0,
+  "orderCurrentContests": 0,
+  "compareContestRows": 0
 }

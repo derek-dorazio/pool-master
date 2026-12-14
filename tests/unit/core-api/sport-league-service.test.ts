@@ -136,7 +136,7 @@ function buildService(overrides: {
 describe('SportLeagueService — sport leagues', () => {
   it('lists the sport\'s sport leagues with their sport and their participant and event counts, zero where there are none', async () => {
     const { service } = buildService({
-      sportLeagues: { findAll: jest.fn().mockResolvedValue([sportLeague(), sportLeague({ id: 'sl-champions', name: 'Champions Tour', urlSegment: 'champions-tour' })]) },
+      sportLeagues: { findAll: jest.fn().mockResolvedValue([sportLeague({ displayOrder: 1 }), sportLeague({ id: 'sl-champions', name: 'Champions Tour', urlSegment: 'champions-tour', displayOrder: 2 })]) },
       participants: { countBySportLeagues: jest.fn().mockResolvedValue(new Map([['sl-pga', 144]])) },
       sportEvents: { countBySportLeagues: jest.fn().mockResolvedValue(new Map([['sl-pga', 3]])) },
     });
@@ -147,6 +147,25 @@ describe('SportLeagueService — sport leagues', () => {
       ['PGA Tour', Sport.GOLF, 144, 3],
       ['Champions Tour', Sport.GOLF, 0, 0],
     ]);
+  });
+
+  it('lists sport leagues in the platform\'s order, by sport, then each league\'s place, then unplaced ones by name, so no client re-sorts them', async () => {
+    const { service } = buildService({
+      sports: { findAll: jest.fn().mockResolvedValue([{ ...GOLF, displayOrder: 2 }, { ...BASKETBALL, displayOrder: 1 }]) },
+      sportLeagues: {
+        findAll: jest.fn().mockResolvedValue([
+          sportLeague({ id: 'sl-zeta', name: 'Zeta Tour', displayOrder: null }),
+          sportLeague({ id: 'sl-wnba', name: 'WNBA', sportId: BASKETBALL.id, displayOrder: 2 }),
+          sportLeague({ id: 'sl-alpha', name: 'Alpha Tour', displayOrder: null }),
+          sportLeague({ id: 'sl-pga', name: 'PGA Tour', displayOrder: 1 }),
+          sportLeague({ id: 'sl-nba', name: 'NBA', sportId: BASKETBALL.id, displayOrder: 1 }),
+        ]),
+      },
+    });
+
+    const result = await service.listSportLeagues();
+
+    expect(result.map((row) => row.id)).toEqual(['sl-nba', 'sl-wnba', 'sl-pga', 'sl-alpha', 'sl-zeta']);
   });
 
   it('fails as a fault (a 500) when the sport has no Sport row', async () => {

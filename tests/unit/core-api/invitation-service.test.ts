@@ -469,11 +469,41 @@ describe('InvitationService', () => {
 
       const listed = await service.listOutstandingInvitations('league-1');
 
-      expect(listed.map(({ invitation }) => invitation.id)).toEqual([
+      expect(listed.invitations.map(({ invitation }) => invitation.id)).toEqual([
         pendingEmail.id,
         pendingLink.id,
         expiredEmail.id,
       ]);
+    });
+  });
+
+  describe('listOutstandingInvitations: the join link to share (#3140)', () => {
+    const asOf = new Date('2026-02-01T00:00:00.000Z');
+    function listing(invitations: ReturnType<typeof buildInvitation>[]) {
+      return new InvitationService(invitationDeps({ now: () => asOf,
+        invitations: createMockInvitationRepo({ findOutstandingByLeague: jest.fn().mockResolvedValue(invitations) }),
+        memberships: createMockMembershipRepo(),
+        leagues: createMockLeagueRepo(),
+        users: fakeUserRepo(),
+        contests: NO_CONTESTS,
+        memberJoined: NOBODY_TOLD,
+      })).listOutstandingInvitations('league-1');
+    }
+
+    it('names the newest join link still usable, passing over an expired newer one and an email invite, as of the read', async () => {
+      const expiredLink = buildInvitation({ id: 'link-expired', inviteType: InviteType.LINK, email: undefined, expiresAt: new Date('2026-01-20T00:00:00.000Z') });
+      const email = buildInvitation({ id: 'email-1' });
+      const working = buildInvitation({ id: 'link-working', inviteType: InviteType.LINK, email: undefined, expiresAt: undefined });
+      const older = buildInvitation({ id: 'link-older', inviteType: InviteType.LINK, email: undefined, expiresAt: undefined });
+
+      const listed = await listing([expiredLink, email, working, older]);
+
+      expect(listed.joinLinkId).toBe('link-working');
+      expect(listed.asOf).toEqual(asOf);
+    });
+
+    it('names no join link when the league has no usable one', async () => {
+      expect((await listing([buildInvitation({ id: 'email-1' })])).joinLinkId).toBeNull();
     });
   });
 

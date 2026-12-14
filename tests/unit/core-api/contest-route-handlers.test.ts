@@ -5,8 +5,8 @@
  * error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import { ContestType, LeaguePlan, SportEventStatus } from '@poolmaster/shared/domain';
-import { LeaguePlanUsageResponseSchema } from '@poolmaster/shared/dto';
+import { ContestStatus, ContestType, LeaguePlan, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestListResponseSchema, LeaguePlanUsageResponseSchema } from '@poolmaster/shared/dto';
 import { ContestManagementService } from '../../../packages/core-api/src/modules/contest-management/service';
 import {
   createContestHandlers,
@@ -115,6 +115,28 @@ describe('contest read handlers', () => {
     expect(fake.findCurrentSlotIds).toHaveBeenCalledWith([contest]);
     expect(fake.findContestStarts).toHaveBeenCalledWith([contest], new Map([['event-1', masters]]));
     expect(fake.findLiveProgress).toHaveBeenCalledWith([contest]);
+  });
+
+  it('answers the current contests Open first, then Live, each by its start, so no client re-sorts them; a finished year keeps the order it was read in', async () => {
+    const live = buildContest({ id: 'live', leagueId: 'league-1', status: ContestStatus.ACTIVE });
+    const openLater = buildContest({ id: 'open-later', leagueId: 'league-1', status: ContestStatus.OPEN });
+    const openSoon = buildContest({ id: 'open-soon', leagueId: 'league-1', status: ContestStatus.OPEN });
+    const read = [live, openLater, openSoon];
+    const fake = contestService({
+      listByLeague: jest.fn((..._args: unknown[]) => Promise.resolve(read)),
+      findContestStarts: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([
+        ['live', new Date('2026-04-01T12:00:00.000Z')],
+        ['open-later', new Date('2026-05-20T12:00:00.000Z')],
+        ['open-soon', new Date('2026-05-01T12:00:00.000Z')],
+      ]))),
+    });
+    const idsOf = (body: unknown) => ContestListResponseSchema.parse(body).contests.map((listed) => listed.id);
+
+    const current = await callHandler(handlersOver(fake).listContests, stubRequest({ params: { id: 'league-1' }, query: {}, authUser: me }));
+    const finished = await callHandler(handlersOver(fake).listContests, stubRequest({ params: { id: 'league-1' }, query: { finishedYear: 2025 }, authUser: me }));
+
+    expect(idsOf(current.body)).toEqual(['open-soon', 'open-later', 'live']);
+    expect(idsOf(finished.body)).toEqual(['live', 'open-later', 'open-soon']);
   });
 
   it('lists the years a league finished contests in, and the caller\'s own entries in it', async () => {

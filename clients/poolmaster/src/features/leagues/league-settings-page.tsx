@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
-import { LeagueRole, LeagueMembershipStatus, PlanCap, PlanFeature } from '@poolmaster/shared/domain';
+import { LeagueRole, PlanCap, PlanFeature } from '@poolmaster/shared/domain';
 import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import {
   formatDateDisplay,
@@ -78,13 +78,11 @@ export function LeagueSettingsPage() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // A commissioner is a membership role, and the membership carries the member (#1202).
-  const commissionerNames = useMemo(() => {
-    const names = (members ?? [])
-      .filter((member) => member.status === LeagueMembershipStatus.ACTIVE && member.role === LeagueRole.COMMISSIONER)
-      .map((member) => member.user.name);
-    return [...new Set(names)].sort((left, right) => left.localeCompare(right));
-  }, [members]);
+  // A commissioner is a membership role, and the membership carries the member (#1202). The API
+  // lists active members only, in the order they joined, so they are named in it (#3140).
+  const commissionerNames = useMemo(() => (members ?? [])
+    .filter((member) => member.role === LeagueRole.COMMISSIONER)
+    .map((member) => member.user.name), [members]);
 
   // A locked section names the lowest plan that unlocks it, holding a loading line until the
   // plans arrive so it never changes its mind. If they can't be read, or no plan has it, it says
@@ -97,9 +95,8 @@ export function LeagueSettingsPage() {
     return plan ? displayString('page.leagues.settingsIncludedWith', { plan: enumLabel('LeaguePlan', plan) }) : displayString('page.leagues.settingsNotIncluded');
   };
 
-  const activeMemberCount = members
-    ? members.filter((member) => member.status === LeagueMembershipStatus.ACTIVE).length
-    : null;
+  // The API lists active members only.
+  const activeMemberCount = members ? members.length : null;
 
   // The guard above this page has already loaded the league context.
   if (!league) {

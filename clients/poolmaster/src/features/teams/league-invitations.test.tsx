@@ -102,7 +102,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
   });
 
   it('lists each pending invite with who sent it and a Pending badge, and offers Resend only on email invites while both get Copy and Cancel', async () => {
-    listLeagueInvitationsMock.mockResolvedValue({ data: { invitations: [emailInvite(), joinLink()] } });
+    listLeagueInvitationsMock.mockResolvedValue({ data: { joinLinkId: null, invitations: [emailInvite(), joinLink()] } });
 
     renderInvitations();
 
@@ -121,7 +121,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
   });
 
   it('marks a working join link Active, not Pending, since it waits on no one\'s answer and people keep joining with it', async () => {
-    listLeagueInvitationsMock.mockResolvedValue({ data: { invitations: [emailInvite(), joinLink()] } });
+    listLeagueInvitationsMock.mockResolvedValue({ data: { joinLinkId: null, invitations: [emailInvite(), joinLink()] } });
 
     renderInvitations();
 
@@ -143,6 +143,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
   it('says where each email invite\'s email stands, warns when it could not be sent, and says nothing on a join link', async () => {
     listLeagueInvitationsMock.mockResolvedValue({
       data: {
+        joinLinkId: null,
         invitations: [
           emailInvite({ id: 'sent-1', email: 'sent@gmail.com', emailStatus: 'SENT' }),
           emailInvite({ id: 'queued-1', email: 'queued@gmail.com', emailStatus: 'QUEUED' }),
@@ -165,6 +166,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
   it('says when an invite email was delivered, bounced or marked as spam, and shows a bounce as a problem', async () => {
     listLeagueInvitationsMock.mockResolvedValue({
       data: {
+        joinLinkId: null,
         invitations: [
           emailInvite({ id: 'delivered-1', email: 'delivered@gmail.com', emailStatus: 'DELIVERED' }),
           emailInvite({ id: 'bounced-1', email: 'bounced@gmail.com', emailStatus: 'BOUNCED' }),
@@ -185,6 +187,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
   it('says an invite email to a suppressed address can\'t be sent, without saying why, rather than the generic not-sent line', async () => {
     listLeagueInvitationsMock.mockResolvedValue({
       data: {
+        joinLinkId: null,
         invitations: [
           emailInvite({ id: 'suppressed-1', email: 'gone@gmail.com', emailStatus: 'SKIPPED', emailSkipReason: 'SUPPRESSED' }),
         ],
@@ -255,6 +258,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
   it('finds an invite by its email and hides the rest', async () => {
     listLeagueInvitationsMock.mockResolvedValue({
       data: {
+        joinLinkId: null,
         invitations: [
           emailInvite(),
           emailInvite({ id: 'email-2', inviteCode: 'email-code-2', email: 'rival@example.com' }),
@@ -276,7 +280,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
       inviteCode: `code-${String(index)}`,
       email: `friend${String(index)}@example.com`,
     }));
-    listLeagueInvitationsMock.mockResolvedValue({ data: { invitations: many } });
+    listLeagueInvitationsMock.mockResolvedValue({ data: { joinLinkId: null, invitations: many } });
 
     renderInvitations();
 
@@ -285,7 +289,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
   });
 
   it('resends an email invite and reloads the list, telling the commissioner the old link stopped working', async () => {
-    listLeagueInvitationsMock.mockResolvedValue({ data: { invitations: [emailInvite()] } });
+    listLeagueInvitationsMock.mockResolvedValue({ data: { joinLinkId: null, invitations: [emailInvite()] } });
     resendLeagueInvitationMock.mockResolvedValue({ data: { invitation: emailInvite({ inviteCode: 'new-code' }) } });
 
     renderInvitations();
@@ -302,8 +306,8 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
 
   it('cancels an invite by its code once the commissioner confirms, says so, and drops it from the list', async () => {
     listLeagueInvitationsMock
-      .mockResolvedValueOnce({ data: { invitations: [joinLink()] } })
-      .mockResolvedValue({ data: { invitations: [] } });
+      .mockResolvedValueOnce({ data: { joinLinkId: null, invitations: [joinLink()] } })
+      .mockResolvedValue({ data: { joinLinkId: null, invitations: [] } });
     revokeInviteLinkMock.mockResolvedValue({ data: { success: true } });
 
     renderInvitations();
@@ -321,7 +325,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
   });
 
   it('keeps the invite when the commissioner backs out of cancelling it', async () => {
-    listLeagueInvitationsMock.mockResolvedValue({ data: { invitations: [emailInvite()] } });
+    listLeagueInvitationsMock.mockResolvedValue({ data: { joinLinkId: null, invitations: [emailInvite()] } });
 
     renderInvitations();
     await chooseRowAction('email-1', 'cancel');
@@ -334,7 +338,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
   });
 
   it('shows the reason when a resend fails', async () => {
-    listLeagueInvitationsMock.mockResolvedValue({ data: { invitations: [emailInvite()] } });
+    listLeagueInvitationsMock.mockResolvedValue({ data: { joinLinkId: null, invitations: [emailInvite()] } });
     resendLeagueInvitationMock.mockResolvedValue({
       error: { error: { code: 'LEAGUE_INVITATION_NOT_RESENDABLE', message: 'Only an outstanding email invitation can be resent.' } },
       status: 409,
@@ -347,7 +351,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
   });
 
   it('reloads the list after a failed resend, since the server may already have replaced the invite code', async () => {
-    listLeagueInvitationsMock.mockResolvedValue({ data: { invitations: [emailInvite()] } });
+    listLeagueInvitationsMock.mockResolvedValue({ data: { joinLinkId: null, invitations: [emailInvite()] } });
     resendLeagueInvitationMock.mockResolvedValue({
       error: { error: { code: 'LEAGUE_INVITATION_NOT_RESENDABLE', message: 'Only an outstanding email invitation can be resent.' } },
       status: 409,
@@ -362,8 +366,8 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
 
   it('shows the reason and reloads the list when a cancel is refused because the invite was already settled', async () => {
     listLeagueInvitationsMock
-      .mockResolvedValueOnce({ data: { invitations: [emailInvite()] } })
-      .mockResolvedValue({ data: { invitations: [] } });
+      .mockResolvedValueOnce({ data: { joinLinkId: null, invitations: [emailInvite()] } })
+      .mockResolvedValue({ data: { joinLinkId: null, invitations: [] } });
     revokeInviteLinkMock.mockResolvedValue({
       error: { error: { code: 'LEAGUE_INVITATION_NOT_CANCELLABLE', message: 'Only an outstanding invitation can be cancelled.' } },
       status: 409,
@@ -377,7 +381,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
   });
 
   it('copies an email invite\'s link from its row, so the commissioner can share it by hand when no email goes out', async () => {
-    listLeagueInvitationsMock.mockResolvedValue({ data: { invitations: [emailInvite()] } });
+    listLeagueInvitationsMock.mockResolvedValue({ data: { joinLinkId: null, invitations: [emailInvite()] } });
     const writeTextMock = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText: writeTextMock } });
 
@@ -390,8 +394,8 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
 
   it('copies the new link after a resend replaces the invite code, not the one that stopped working', async () => {
     listLeagueInvitationsMock
-      .mockResolvedValueOnce({ data: { invitations: [emailInvite()] } })
-      .mockResolvedValue({ data: { invitations: [emailInvite({ inviteCode: 'new-code' })] } });
+      .mockResolvedValueOnce({ data: { joinLinkId: null, invitations: [emailInvite()] } })
+      .mockResolvedValue({ data: { joinLinkId: null, invitations: [emailInvite({ inviteCode: 'new-code' })] } });
     resendLeagueInvitationMock.mockResolvedValue({ data: { invitation: emailInvite({ inviteCode: 'new-code' }) } });
     const writeTextMock = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText: writeTextMock } });
@@ -405,7 +409,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
   });
 
   it('offers no Copy or second Resend while a resend is replacing the invite code, so the dying link cannot be copied', async () => {
-    listLeagueInvitationsMock.mockResolvedValue({ data: { invitations: [emailInvite()] } });
+    listLeagueInvitationsMock.mockResolvedValue({ data: { joinLinkId: null, invitations: [emailInvite()] } });
     resendLeagueInvitationMock.mockReturnValue(new Promise(() => undefined));
 
     renderInvitations();
@@ -416,7 +420,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
   });
 
   it('shows an invite\'s link for manual copy when the clipboard refuses the write', async () => {
-    listLeagueInvitationsMock.mockResolvedValue({ data: { invitations: [emailInvite()] } });
+    listLeagueInvitationsMock.mockResolvedValue({ data: { joinLinkId: null, invitations: [emailInvite()] } });
     Object.assign(navigator, { clipboard: { writeText: vi.fn().mockRejectedValue(new Error('Clipboard blocked')) } });
 
     renderInvitations();
@@ -429,7 +433,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
   });
 
   it('offers a copyable link on a join-link row too', async () => {
-    listLeagueInvitationsMock.mockResolvedValue({ data: { invitations: [joinLink()] } });
+    listLeagueInvitationsMock.mockResolvedValue({ data: { joinLinkId: null, invitations: [joinLink()] } });
     const writeTextMock = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText: writeTextMock } });
 
@@ -446,14 +450,14 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
 
     const error = await screen.findByTestId('league-invitations-error');
     expect(error).toHaveTextContent("We couldn't load pending invites right now.");
-    listLeagueInvitationsMock.mockResolvedValue({ data: { invitations: [emailInvite()] } });
+    listLeagueInvitationsMock.mockResolvedValue({ data: { joinLinkId: null, invitations: [emailInvite()] } });
     fireEvent.click(within(error).getByRole('button', { name: 'Retry' }));
 
     expect(await screen.findByTestId('league-invitation-email-1')).toBeInTheDocument();
   });
 
   it('disables inviting and offers no resend while the league is inactive, and says why, but still allows copying and cancelling', async () => {
-    listLeagueInvitationsMock.mockResolvedValue({ data: { invitations: [emailInvite()] } });
+    listLeagueInvitationsMock.mockResolvedValue({ data: { joinLinkId: null, invitations: [emailInvite()] } });
 
     renderInvitations({ isInactiveLeague: true });
 
@@ -473,14 +477,14 @@ describe('Commissioner tools › Invites: invite people', () => {
   });
 
   async function sendInviteTo(email: string) {
-    listLeagueInvitationsMock.mockResolvedValue({ data: { invitations: [] } });
+    listLeagueInvitationsMock.mockResolvedValue({ data: { joinLinkId: null, invitations: [] } });
     renderInvitations();
     fireEvent.change(await screen.findByRole('textbox', { name: 'Invite by email' }), { target: { value: email } });
     fireEvent.click(screen.getByRole('button', { name: 'Send invites' }));
   }
 
   it('shows the invite form on the page itself, with no dialog to open first', async () => {
-    listLeagueInvitationsMock.mockResolvedValue({ data: { invitations: [] } });
+    listLeagueInvitationsMock.mockResolvedValue({ data: { joinLinkId: null, invitations: [] } });
 
     renderInvitations();
 
@@ -588,8 +592,26 @@ describe('Commissioner tools › Invites: invite people', () => {
     expect(screen.getByRole('textbox', { name: 'Invite by email' })).toHaveValue('friend@example.com');
   });
 
+  it('shows the join link the API names to share, not an older working link listed before it', async () => {
+    listLeagueInvitationsMock.mockResolvedValue({
+      data: {
+        joinLinkId: 'link-new',
+        invitations: [
+          joinLink({ id: 'link-old', inviteCode: 'old-code' }),
+          joinLink({ id: 'link-new', inviteCode: 'new-code' }),
+        ],
+      },
+    });
+
+    renderInvitations();
+
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Join link' })).toHaveValue(`${window.location.origin}/invite/new-code`),
+    );
+  });
+
   it('shows the league\'s current join link from the list, with how many people have used it', async () => {
-    listLeagueInvitationsMock.mockResolvedValue({ data: { invitations: [emailInvite(), joinLink()] } });
+    listLeagueInvitationsMock.mockResolvedValue({ data: { joinLinkId: 'link-1', invitations: [emailInvite(), joinLink()] } });
 
     renderInvitations();
 
@@ -604,8 +626,8 @@ describe('Commissioner tools › Invites: invite people', () => {
 
   it('creates a join link, shows it in the field and copies it', async () => {
     listLeagueInvitationsMock
-      .mockResolvedValueOnce({ data: { invitations: [] } })
-      .mockResolvedValue({ data: { invitations: [joinLink({ inviteCode: 'invite-abc', currentUses: 0 })] } });
+      .mockResolvedValueOnce({ data: { joinLinkId: null, invitations: [] } })
+      .mockResolvedValue({ data: { joinLinkId: 'link-1', invitations: [joinLink({ inviteCode: 'invite-abc', currentUses: 0 })] } });
     generateInviteLinkMock.mockResolvedValue({ data: { invitation: joinLink({ inviteCode: 'invite-abc', currentUses: 0 }) } });
     const writeTextMock = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText: writeTextMock } });
@@ -622,7 +644,7 @@ describe('Commissioner tools › Invites: invite people', () => {
   });
 
   it('shows the server reason when a join link cannot be created and leaves the field empty', async () => {
-    listLeagueInvitationsMock.mockResolvedValue({ data: { invitations: [] } });
+    listLeagueInvitationsMock.mockResolvedValue({ data: { joinLinkId: null, invitations: [] } });
     generateInviteLinkMock.mockResolvedValue({
       error: { error: { code: 'LEAGUE_INACTIVE', message: 'This league is inactive and cannot create invite links.' } },
     });
@@ -637,7 +659,7 @@ describe('Commissioner tools › Invites: invite people', () => {
   it('says the copy failed and keeps the join link in its field for a manual copy when the clipboard refuses the write', async () => {
     const writeTextMock = vi.fn().mockRejectedValue(new Error('Clipboard blocked'));
     Object.assign(navigator, { clipboard: { writeText: writeTextMock } });
-    listLeagueInvitationsMock.mockResolvedValue({ data: { invitations: [joinLink({ inviteCode: 'invite-xyz' })] } });
+    listLeagueInvitationsMock.mockResolvedValue({ data: { joinLinkId: 'link-1', invitations: [joinLink({ inviteCode: 'invite-xyz' })] } });
 
     renderInvitations();
     await waitFor(() =>

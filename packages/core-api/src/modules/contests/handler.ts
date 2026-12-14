@@ -3,6 +3,7 @@
  */
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { inCurrentContestOrder } from './current-contest-order';
 import {
   CONTEST_CONFIGURATION_REQUIRED,
   CreateContestRequestSchema,
@@ -107,7 +108,9 @@ export function createContestHandlers(contestService: ContestService) {
       contestService.findCanEnter(contests, request.authUser?.userId, { allEntryCounts, entryCaps }, open),
     ]);
     const entriesOpen = new Set(open.map((contest) => contest.id));
-    return toContestListResponse(contests, { allEntryCounts, entryCaps, entryCounts, progress, currentSlotIds, openPickSlotIds, starts, canEnter, entriesOpen }, eventsById);
+    // Current contests go in the one order every screen lists them; finished ones come newest first as read.
+    const listed = finishedYear === undefined ? inCurrentContestOrder(contests, starts) : contests;
+    return toContestListResponse(listed, { allEntryCounts, entryCaps, entryCounts, progress, currentSlotIds, openPickSlotIds, starts, canEnter, entriesOpen }, eventsById);
   }
 
   async function listFinishedYears(

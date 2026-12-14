@@ -323,13 +323,14 @@ describe('League Home', () => {
     expect(await within(await screen.findByTestId('league-home-hero-open-1')).findByRole('link', { name: 'Finish your picks' })).toBeInTheDocument();
   });
 
-  it('draws at most three heroes, live first then open by soonest closing, and lists the rest under More contests', async () => {
+  it('draws at most three heroes, live first then open ones in the API\'s soonest-closing order, and lists the rest under More contests', async () => {
     primeMocks({
+      // In the API's order: open ones soonest closing first, then live ones.
       contests: [
-        contest('open-late', 'US Open Pick 6', 'OPEN'),
         contest('open-soon', 'RBC Heritage Tiers', 'OPEN'),
-        contest('live-1', 'Masters Pick 6', 'ACTIVE'),
         contest('open-mid', 'PGA Budget', 'OPEN'),
+        contest('open-late', 'US Open Pick 6', 'OPEN'),
+        contest('live-1', 'Masters Pick 6', 'ACTIVE'),
       ],
       eventStarts: { 'event-open-soon': '2026-04-12T12:00:00.000Z', 'event-open-mid': '2026-04-20T12:00:00.000Z', 'event-open-late': '2026-06-18T12:00:00.000Z' },
     });
@@ -662,7 +663,8 @@ describe('League Home', () => {
   });
 
   it('keeps a titled Contests card with one italic line when no contest is open or live, linking to no contests page', async () => {
-    primeMocks({ contests: [contest('done', 'Players Championship', 'COMPLETED')] });
+    // The current list never holds a final contest, so a league with only finished ones lists none.
+    primeMocks({ contests: [] });
 
     renderLeagueHome();
 

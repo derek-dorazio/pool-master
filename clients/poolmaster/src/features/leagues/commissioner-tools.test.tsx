@@ -138,7 +138,8 @@ const LPGA = sportLeagueFixture({ id: 'sl-lpga', name: 'LPGA Tour' });
 const CHAMPIONS = sportLeagueFixture({ id: 'sl-champions', name: 'Champions Tour', isActive: false });
 const NBA = sportLeagueFixture({ id: 'sl-nba', name: 'NBA', sport: 'BASKETBALL', sportId: 'sport-basketball' });
 const WNBA = sportLeagueFixture({ id: 'sl-wnba', name: 'WNBA', sport: 'BASKETBALL', sportId: 'sport-basketball' });
-const SPORT_LEAGUES = [NBA, PGA, WNBA, CHAMPIONS, LPGA];
+// In the platform's sport league order, as the API lists them: by sport, then each league's place.
+const SPORT_LEAGUES = [NBA, WNBA, PGA, LPGA, CHAMPIONS];
 
 function primeMocks({
   isActive = true,
@@ -282,7 +283,7 @@ describe('League settings', () => {
     expect(general.getByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/league/BIGDAWGS/admin?edit=general');
   });
 
-  it('names every active commissioner from the league memberships, team or no team, without reading the league\'s teams', async () => {
+  it('names every active commissioner from the league memberships in the order the API lists them, team or no team, without reading the league\'s teams', async () => {
     primeMocks();
     listLeagueMembersMock.mockResolvedValue(apiSuccess({
       members: [
@@ -293,21 +294,13 @@ describe('League settings', () => {
           role: 'COMMISSIONER',
           user: buildMemberUser({ id: 'user-3', name: 'Avery Teamless' }),
         }),
-        buildLeagueMembership({
-          id: 'm-4',
-          userId: 'user-4',
-          role: 'COMMISSIONER',
-          status: 'INACTIVE',
-          user: buildMemberUser({ id: 'user-4', name: 'Former Commissioner' }),
-        }),
       ],
     }));
 
     renderCommissionerTools();
 
     const commissioners = await screen.findByTestId('league-settings-commissioners');
-    await waitFor(() => expect(commissioners).toHaveTextContent('Avery Teamless, Casey Commissioner'));
-    expect(commissioners).not.toHaveTextContent('Former Commissioner');
+    await waitFor(() => expect(commissioners).toHaveTextContent('Casey Commissioner, Avery Teamless'));
     expect(listLeagueSquadsMock).not.toHaveBeenCalled();
   });
 
@@ -1475,7 +1468,7 @@ describe('Favorite sports and event emails', () => {
     expect(await screen.findByText('3 sport leagues')).toBeInTheDocument();
   });
 
-  it('lists the active sport leagues in groups by sport, in the sports\' display order the API sends (basketball before golf), each by name with a star pressed for a favorite and its sport\'s favorite count', async () => {
+  it('lists the active sport leagues in groups by sport, keeping the order the API lists them in (basketball before golf, PGA Tour before LPGA Tour), with a star pressed for a favorite and its sport\'s favorite count', async () => {
     primeMocks({ favorites: { favoriteSportLeagueIds: [NBA.id], preferredSport: 'BASKETBALL' } });
 
     renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
@@ -1484,7 +1477,7 @@ describe('Favorite sports and event emails', () => {
     const basketball = within(screen.getByTestId('edit-event-emails-sport-BASKETBALL'));
     expect(screen.getByTestId('edit-event-emails-sport-BASKETBALL').compareDocumentPosition(screen.getByTestId('edit-event-emails-sport-GOLF')))
       .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(screen.getByTestId('edit-event-emails-sport-GOLF')).toHaveTextContent(/^Golf\s*0 favorites\s*LPGA Tour\s*PGA Tour$/);
+    expect(screen.getByTestId('edit-event-emails-sport-GOLF')).toHaveTextContent(/^Golf\s*0 favorites\s*PGA Tour\s*LPGA Tour$/);
     expect(basketball.getByTestId('edit-event-emails-sport-BASKETBALL-count')).toHaveTextContent('1 favorite');
     expect(basketball.getByTestId(`edit-event-emails-row-${NBA.id}`)).toHaveAttribute('aria-current', 'true');
     expect(basketball.getByTestId(`edit-event-emails-row-${WNBA.id}`)).not.toHaveAttribute('aria-current');
