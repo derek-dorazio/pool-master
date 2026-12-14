@@ -31,15 +31,13 @@ import {
   createTestUser,
   drainBackgroundJobs,
   getApp,
-  getAppPrisma,
   getPrisma,
   integrationSettlementWiring,
   integrationSlotStatuses,
   setupIntegrationTests,
   teardownIntegrationTests,
   type TestUserResult,
-  withoutJsonBodyHeaders,
-} from '../helpers';
+  withoutJsonBodyHeaders, integrationAdapters } from '../helpers';
 import { createSlottedEvent } from '../../support/slotted-events';
 
 const YEAR = 2026;
@@ -206,7 +204,7 @@ async function openedCard(playoff: Playoff, startingSlotId = playoff.semifinalSe
   const { commissioner, leagueId } = await commissionerLeague();
   const rootAdmin = await createTestUser({ isRootAdmin: true });
   const app = getApp();
-  await createPlayerTierSetService(getAppPrisma(), integrationSettlementWiring()).buildDue(playoff.league.id, null);
+  await createPlayerTierSetService(integrationAdapters(), integrationSettlementWiring()).buildDue(playoff.league.id, null);
 
   const created = await createContest(commissioner, leagueId, {
     name: 'Clutch Card', sportEventIds: [playoff.event.id], contestType: ContestType.CLUTCH_CARD, templateId: playoff.templateId, startingSlotId,
@@ -419,7 +417,7 @@ describe('a Clutch Card through the API (#2030)', () => {
 
     const refused = await open();
     expect([refused.statusCode, errorCode(refused)]).toEqual([409, 'CONTEST_PICKS_NOT_TIERED']);
-    await createPlayerTierSetService(getAppPrisma(), integrationSettlementWiring()).buildDue(playoff.league.id, null);
+    await createPlayerTierSetService(integrationAdapters(), integrationSettlementWiring()).buildDue(playoff.league.id, null);
     expect((await open()).statusCode).toBe(200);
   });
 

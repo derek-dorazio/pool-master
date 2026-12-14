@@ -1,16 +1,12 @@
-import { leagueMembershipCache } from '../../core/wiring';
 import type { FastifyInstance } from 'fastify';
 // Registers the named components this module's routes $ref (#192).
 import '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { PrismaLeagueMembershipRepository } from '../../adapters';
-import { getAppPrisma } from '../../core/prisma-context';
-import { leagueFromPath, leagueScope } from '../leagues/permissions';
-import type { PlanModuleOptions } from '../plans/routes';
+import { leagueFromPath, leagueScope, type LeagueScopedModuleOptions } from '../leagues/permissions';
 import { createPickPreviewHandlers } from './preview-handler';
-import type { SelectionsModuleOptions } from './routes';
-import { createPredictionService, createSelectionService } from './wiring';
+import type { PredictionService } from './prediction-service';
+import type { SelectionService } from './service';
 import { AccessRole } from '../../plugins/route-access';
 
 const PREVIEW_WRITES_NOTHING = 'It writes nothing: no contest, entry or pick is created, and the trial picks are only read back.';
@@ -20,17 +16,17 @@ const PREVIEW_WRITES_NOTHING = 'It writes nothing: no contest, entry or pick is 
  * commissioners while they create or edit a contest. Both routes are POST because the setup and
  * the trial picks are a body; neither writes.
  */
-export function pickPreviewModule(fastify: FastifyInstance, opts: PlanModuleOptions & SelectionsModuleOptions): void {
+export interface PickPreviewModuleOptions extends LeagueScopedModuleOptions {
+  /** The app's one selection and prediction services: the preview only reads through them. */
+  selectionService: SelectionService;
+  predictionService: PredictionService;
+}
+
+export function pickPreviewModule(fastify: FastifyInstance, opts: PickPreviewModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const prisma = getAppPrisma(fastify);
-  const membershipRepo = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
-  const handlers = createPickPreviewHandlers(
-    createSelectionService(prisma, fastify.log, { planEntitlements: opts.planEntitlements, domainEvents: opts.domainEvents }),
-    // The preview only reads (previewGames), but it builds the same PredictionService, whose
-    // writes need the domain event map; passing the app's one keeps a single wiring.
-    createPredictionService(prisma, fastify.log, { domainEvents: opts.domainEvents }),
-  );
+  const membershipRepo = opts.leagueMemberships;
+  const handlers = createPickPreviewHandlers(opts.selectionService, opts.predictionService);
 
   fastify.post('/roster', {
     schema: {

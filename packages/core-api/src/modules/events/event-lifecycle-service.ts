@@ -39,7 +39,8 @@ import {
   SeasonSlotStatus,
   ContestType,
   SportEventStatus,
-  isDeclaredSportEventTransition,
+  declaredStatusMove,
+  SPORT_EVENT_STATUS_MOVES,
   hasSportEventStarted,
 } from '@poolmaster/shared/domain';
 import { ContestCutoffKind, contestCutoff, cutoffTiming, isSlotFieldDecided, slotWaitsForFeedingGames, type EventTiming } from '../contests/entry-window';
@@ -185,10 +186,13 @@ export class EventLifecycleService {
       );
       return { sportEvent: before, fromStatus, toStatus: input.toStatus };
     }
-    // Lifecycle invariants, not refusals: every caller moves only along a declared transition
-    // (the slot follower checks first and skips drafts) and only the release moves a draft, so
-    // breaking either is a fault in the caller (a 500).
-    if (fromStatus !== input.toStatus && !isDeclaredSportEventTransition(fromStatus, input.toStatus)) {
+    // A status moving to itself is no move: nothing is written and nothing follows.
+    if (fromStatus === input.toStatus) return { sportEvent: before, fromStatus, toStatus: input.toStatus };
+    // Lifecycle invariants, not refusals: every caller moves only along a declared move (the slot
+    // follower checks first and skips drafts) and only the release moves a draft, so breaking
+    // either is a fault in the caller (a 500).
+    const move = declaredStatusMove(SPORT_EVENT_STATUS_MOVES, fromStatus, input.toStatus);
+    if (move === null) {
       throw new Error(`Sport event ${input.sportEventId} cannot transition from ${fromStatus} to ${input.toStatus}`);
     }
     const isRelease = fromStatus === SportEventStatus.DRAFT && input.toStatus === SportEventStatus.SCHEDULED;
@@ -211,13 +215,13 @@ export class EventLifecycleService {
 
     // Written only while the event is still where it was read (#1159): of two callers making the
     // change at once, one writes it and runs the side effects below, and the other stops here.
-    const updated = await this.sportEvents.transitionStatus(input.sportEventId, {
-      from: fromStatus,
-      to: input.toStatus,
+    const moved = (await this.sportEvents.moveStatus([input.sportEventId], {
+      ...move,
       ...(endDate && { endDate }),
       ...(isRelease && input.release && { release: { releasedAt: now, autoReleaseCheck: input.release.autoReleaseCheck } }),
       ...(jobs.length > 0 && { jobs }),
-    });
+    })).at(0);
+    const updated = moved === undefined ? null : await this.sportEvents.findById(moved);
     if (!updated) {
       const current = await this.sportEvents.findById(input.sportEventId);
       if (!current) {

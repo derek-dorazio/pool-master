@@ -20,7 +20,7 @@ import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/i
 import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/head-to-head';
 import { expectDefined } from '../../support/expect-defined';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
-import { integrationLockTimes, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, holdingBackgroundJobs, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { integrationLockTimes, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, holdingBackgroundJobs, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters } from '../helpers';
 import { PrismaSlotStatusRepository } from '../../../packages/core-api/src/adapters/prisma-slot-status-repository';
 import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
 import { recordStatements, statementCounts } from '../statement-log';
@@ -249,7 +249,7 @@ async function publishResult(result: LiveScoreResult, scope: { sportEventId: str
     scope,
     {
       now: () => new Date(),
-      prisma: getAppPrisma(),
+      prisma: getAppPrisma(), ports: integrationAdapters(),
       providerId: PROVIDER,
       domainEvents,
       scoringFamilyForEvent: () => headToHeadScoringFamily,

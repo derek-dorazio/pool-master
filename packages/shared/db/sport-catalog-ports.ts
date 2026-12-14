@@ -15,6 +15,7 @@ import type {
   SeasonSlotStartTiming,
   SlotWindow,
   SeasonSlotStatus,
+  SportEventStatusMove,
   CompetitionFormat,
   AutoReleaseCheck,
   BackgroundJobRequest,
@@ -129,9 +130,10 @@ export interface ParticipantRanking {
 /**
  * The sport league is stored with the event, and its Season must be that league's (#2010). `providerRef` is the provider's id
  * for an event the sync creates (#2004): it is kept under its Season's league's selected provider
- * mapping, which must be that provider's. A test event has none.
+ * mapping, which must be that provider's. A test event has none. It names no status: an event is
+ * created in `SPORT_EVENT_INITIAL_STATUS` (#3160).
  */
-export type SportEventCreate = Omit<SportEvent, 'id' | 'sport' | 'sportUrlSegment' | 'createdAt' | 'updatedAt' | 'slotDefinitions' | 'championshipYear' | 'participantType' | 'scoringFamily' | 'providerMappings' | 'roundCount' | 'weekName'> & {
+export type SportEventCreate = Omit<SportEvent, 'id' | 'sport' | 'sportUrlSegment' | 'status' | 'createdAt' | 'updatedAt' | 'slotDefinitions' | 'championshipYear' | 'participantType' | 'scoringFamily' | 'providerMappings' | 'roundCount' | 'weekName'> & {
   providerRef?: ProviderEventRef;
   /** The Season slots it covers (#2004), in its own Season: a test event's test slot. */
   seasonSlotIds?: readonly string[];
@@ -150,9 +152,11 @@ export interface SportEventUpdate {
   autoLifecycleEnabled?: boolean;
 }
 
-export interface SportEventStatusTransition {
-  from: SportEvent['status'];
-  to: SportEvent['status'];
+/**
+ * The one write of a sport event's status (#3160): a declared move of `SPORT_EVENT_STATUS_MOVES`,
+ * with what is written beside it. Any undeclared move does not compile.
+ */
+export type SportEventStatusMoveWrite = SportEventStatusMove & {
   /** Written with the status, for an event that completes without an end date of its own. */
   endDate?: Date;
   /**
@@ -165,7 +169,7 @@ export interface SportEventStatusTransition {
    * job that settles the event's contests (#1448): a move that rolls back queues nothing.
    */
   jobs?: readonly BackgroundJobRequest[];
-}
+};
 
 export interface SportEventProviderSummary {
   activeEventCount: number;
@@ -339,11 +343,12 @@ export interface SportEventRepository {
    */
   update(id: string, updates: SportEventUpdate, options?: { jobs?: readonly BackgroundJobRequest[] }): Promise<SportEvent>;
   /**
-   * Moves the event to `to`, but only while it is still in `from`: a guarded single write, so of
-   * two callers making the same change at once exactly one wins (#1159). Returns the event as
-   * written, or null when its status had already moved on and nothing was written.
+   * The one write of a sport event's status (#3160): moves every one of `ids` still in one of the
+   * move's `from` statuses to its `to`, in one guarded write, so of two callers making the same
+   * change at once exactly one wins (#1159). Answers the ids this call moved. The move is a
+   * declared one of `SPORT_EVENT_STATUS_MOVES`; `EventLifecycleService` is its one caller.
    */
-  transitionStatus(id: string, transition: SportEventStatusTransition): Promise<SportEvent | null>;
+  moveStatus(ids: readonly string[], move: SportEventStatusMoveWrite): Promise<string[]>;
   /** Deletes the event with its rounds, tiers and field. Refuses nothing: the caller guards contests. */
   delete(id: string): Promise<void>;
   /**

@@ -22,7 +22,6 @@ import { PrismaParticipantProviderMappingRepository, PrismaParticipantRepository
 import { PrismaProviderRemapRepository } from '../../../packages/core-api/src/adapters/prisma-provider-remap-repository';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { PrismaSlotNamePatternRepository } from '../../../packages/core-api/src/adapters/prisma-slot-name-pattern-repository';
-import { buildSportLeagueService } from '../../../packages/core-api/src/modules/events/wiring';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { ProviderRemapService } from '../../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
 import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
@@ -39,7 +38,7 @@ import { deleteTestSportLeagues, testSlotId } from '../../support/test-slots';
 import { createMatchRow } from '../../support/match-rows';
 import { createRoundRows } from '../../support/sport-event-rows';
 import { expectDefined } from '../../support/expect-defined';
-import { cleanupTestData, createTestUser, getApp, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices } from '../helpers';
 import { expectSecondRunWritesNothing, FINDING_SEEN_AGAIN } from '../run-twice';
 import { recordStatements } from '../statement-log';
 
@@ -178,7 +177,7 @@ describe('Provider switch (#2032)', () => {
       providerValueName: null,
       reason: ProviderSyncFindingReason.POSITION_NOT_AT_TARGET,
     })]);
-    const settings = buildSportLeagueService(getPrisma(), undefined, await providerLookup());
+    const settings = integrationSportEventServices(getPrisma(), await providerLookup()).sportLeagues;
     await expect(settings.updateSportLeague(league.id, { syncProviderLeagueId: league.nextProviderLeagueId }))
       .rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
 
@@ -199,7 +198,7 @@ describe('Provider switch (#2032)', () => {
     const waived = await getPrisma().providerSyncFinding.findFirstOrThrow({ where: { sportLeagueId: league.id, providerValue: 'e-1' }, select: { id: true } });
     await getPrisma().providerSyncFinding.update({ where: { id: waived.id }, data: { status: ProviderSyncFindingStatus.WAIVED, waiveNote: 'Checked by hand' } });
 
-    const settings = buildSportLeagueService(getPrisma(), undefined, await providerLookup());
+    const settings = integrationSportEventServices(getPrisma(), await providerLookup()).sportLeagues;
     await expect(settings.updateSportLeague(league.id, { syncProviderLeagueId: league.nextProviderLeagueId }))
       .rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
     expect((await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { selectedProviderMappingId: true } })).selectedProviderMappingId).toBe(league.currentMappingId);
@@ -222,7 +221,7 @@ describe('Provider switch (#2032)', () => {
     const setUp = await createPickEmContestRow(getPrisma(), { sportLeagueId: league.id, sportLeagueSeasonId: league.seasonId, name: 'Bowl Week Top 10', status: ContestStatus.DRAFT, rankedTopN: 10 });
     await runRemapJob(league);
 
-    const settings = buildSportLeagueService(getPrisma(), undefined, await providerLookup());
+    const settings = integrationSportEventServices(getPrisma(), await providerLookup()).sportLeagues;
     const refusal = settings.updateSportLeague(league.id, { syncProviderLeagueId: league.nextProviderLeagueId });
     await expect(refusal).rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
     await expect(refusal).rejects.toThrow(/Bowl Week Top 10 \(top 10\), Top 25 Saturdays \(top 25\)/);
@@ -255,7 +254,7 @@ describe('Provider switch (#2032)', () => {
       providerValueName: null,
       reason: ProviderSyncFindingReason.SEASON_NOT_AT_TARGET,
     })]);
-    const settings = buildSportLeagueService(prisma, undefined, await providerLookup());
+    const settings = integrationSportEventServices(prisma, await providerLookup()).sportLeagues;
     await expect(settings.updateSportLeague(league.id, { syncProviderLeagueId: league.nextProviderLeagueId }))
       .rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
 

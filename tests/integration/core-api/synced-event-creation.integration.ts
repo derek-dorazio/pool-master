@@ -1,3 +1,4 @@
+import { ProviderSeasonScheduleReader } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -9,7 +10,7 @@ import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
 import { SyncTick } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
 import { mapSportEventToDto } from '../../../packages/core-api/src/mappers/sport-events.mapper';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices, endJobAnswer } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices, endJobAnswer, integrationAdapters, integrationEmailOutboxDeps, integrationTiers, integrationPlayerFieldRows } from '../helpers';
 import { heldHere } from '../../support/job-locks';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -98,9 +99,10 @@ function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: bool
   const findings = integrationSyncFindings(prisma, undefined, clock);
   // A moved start's members' notice is recorded, as the app's contest notices would queue it.
   const { sportEvents } = createSportEventServices(
-    prisma, undefined,
-    createEventLifecycleService(prisma, { now: () => new Date(), domainEvents: testDomainEvents({ queue: backgroundJobs.queue, sportEventChanged: notice }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: backgroundJobs.queue }),
+    integrationAdapters(prisma), undefined, integrationTiers(prisma),
+    createEventLifecycleService(integrationAdapters(prisma), { now: () => new Date(), domainEvents: testDomainEvents({ queue: backgroundJobs.queue, sportEventChanged: notice }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: backgroundJobs.queue }),
     testDomainEvents({ queue: backgroundJobs.queue }), integrationSyncFindings(prisma), () => emailConfig,
+    undefined, new ProviderSeasonScheduleReader(prisma), integrationPlayerFieldRows(testDomainEvents({ queue: backgroundJobs.queue }), prisma),
   );
   const leagueEventsSync = new LeagueEventsSync({
     sportLeagues: new PrismaSportLeagueRepository(prisma),
@@ -362,12 +364,13 @@ describe('Synced event creation', () => {
     // The app's change email notices, over a queue no runner works, so the email job stays waiting.
     const appPrisma = getAppPrisma();
     const { queue } = integrationBackgroundJobs(appPrisma);
-    const { email } = createEmailOutbox({ prisma: appPrisma, readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), planEntitlements: integrationPlanEntitlements(appPrisma), env: process.env, logger: fakeLogger() });
-    const notices = createContestNotices(appPrisma, { email, jobs: queue, appBaseUrl: 'https://app.example.test', logger: fakeLogger() });
+    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(appPrisma), readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), planEntitlements: integrationPlanEntitlements(appPrisma), env: process.env, logger: fakeLogger() });
+    const notices = createContestNotices(integrationAdapters(appPrisma), { tiers: integrationTiers(), email, jobs: queue, appBaseUrl: 'https://app.example.test', logger: fakeLogger() });
     const { sportEvents } = createSportEventServices(
-      appPrisma, undefined,
-      createEventLifecycleService(appPrisma, { now: () => new Date(), domainEvents: testDomainEvents({ queue, sportEventChanged: notices }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(appPrisma), goLiveJobs: queue }),
+      integrationAdapters(appPrisma), undefined, integrationTiers(appPrisma),
+      createEventLifecycleService(integrationAdapters(appPrisma), { now: () => new Date(), domainEvents: testDomainEvents({ queue, sportEventChanged: notices }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(appPrisma), goLiveJobs: queue }),
       testDomainEvents({ queue }), integrationSyncFindings(appPrisma), () => ({ rescheduleNoticeGapHours: 24 }),
+      undefined, new ProviderSeasonScheduleReader(appPrisma), integrationPlayerFieldRows(testDomainEvents({ queue }), appPrisma),
     );
     const prisma = getPrisma();
     const [event] = await prisma.sportEvent.findMany({ where: { sportLeagueId: synced.id }, orderBy: { startDate: 'asc' } });

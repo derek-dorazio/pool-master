@@ -2,7 +2,7 @@
  * The port for Season slot status (#2013): what the slot status refresh reads of each slot of an
  * event and its Matches, and its one guarded write.
  */
-import type { BackgroundJobRequest, MatchStatus, SeasonSlotStatus } from '../domain';
+import type { BackgroundJobRequest, MatchStatus, SeasonSlotStatus, SeasonSlotStatusMove } from '../domain';
 
 /** One slot of an event as its status is computed from it. */
 export interface SlotStatusState {
@@ -27,21 +27,21 @@ export interface SlotStatusSetBy {
   at: Date;
 }
 
+/** A declared move of a Season slot's status, with what rides along with it. */
+export type SeasonSlotStatusMoveWrite = SeasonSlotStatusMove & { setBy?: SlotStatusSetBy; startsNow?: Date };
+
 export interface SlotStatusRepository {
   /** Every slot of the event with its Matches' statuses; empty for an event that covers no slot. */
   findBySportEvent(sportEventId: string): Promise<SlotStatusState[]>;
   /**
-   * Moves one Season slot from `from` to `to` with the jobs that follow it, only while it is still
-   * `from`; answers whether it moved. A root admin's move records `setBy`; a move its Matches made
-   * clears whoever set it last. With `startsNow`, a test slot a root admin starts begins then
-   * (#3078): its posted start and its Games' kickoffs still ahead of it move to it, in the same
-   * write; a real slot's starts are the feed's and never move here.
+   * The one move of a Season slot's status the services make (#3160): a declared move of
+   * `SEASON_SLOT_STATUS_MOVES`, with the jobs that follow it, only while the slot is still in one of
+   * the move's `from` statuses; answers whether it moved. A root admin's move records `setBy`; a
+   * move its Matches made clears whoever set it last. With `startsNow`, a test slot a root admin
+   * starts begins then (#3078): its posted start and its Games' kickoffs still ahead of it move to
+   * it, in the same write; a real slot's starts are the feed's and never move here.
    */
-  transitionStatus(
-    seasonSlotId: string,
-    change: { from: SeasonSlotStatus; to: SeasonSlotStatus; setBy?: SlotStatusSetBy; startsNow?: Date },
-    jobs: readonly BackgroundJobRequest[],
-  ): Promise<boolean>;
+  moveStatus(seasonSlotId: string, move: SeasonSlotStatusMoveWrite, jobs: readonly BackgroundJobRequest[]): Promise<boolean>;
   /**
    * A real Season slot still SCHEDULED that no event plays and no contest covers (26.4c), with
    * what its cancellation names; null for any other. One read.

@@ -100,8 +100,7 @@ import {
   integrationEventSyncJobs,
   setupIntegrationTests,
   teardownIntegrationTests,
-  withoutJsonBodyHeaders, integrationSportEventServices, integrationEventLifecycle, integrationProviderSettings, integrationSyncFindings, integrationSeasonTeams, integrationSlotStatuses, integrationSlotResettles, integrationEmailConfig,
-} from '../helpers';
+  withoutJsonBodyHeaders, integrationSportEventServices, integrationProviderSettings, integrationSyncFindings, integrationSeasonTeams, integrationSlotStatuses, integrationSlotResettles, integrationEventsModuleServices, integrationParticipantService } from '../helpers';
 import type {
   ProviderParticipant,
   ProviderPayloadCapture,
@@ -361,7 +360,6 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     SYNC_LEAGUE_EVENTS: (payload, context) => leagueEventsSync.run(payload, context),
   });
 
-  app.decorate('prisma', prisma);
   app.setErrorHandler(globalErrorHandler);
   await app.register(authGuard);
   await app.register(rootAdminRateLimitPlugin);
@@ -389,20 +387,15 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     providerSettings: providerRows.settingsService,
   });
   await app.register(activityModule, { prefix: '/api/v1/activity', activity });
-  await app.register(participantsModule, { prefix: '/api/v1/participants', domainEvents: testDomainEvents({ queue: backgroundJobs.queue }) });
+  await app.register(participantsModule, { prefix: '/api/v1/participants', participantService: integrationParticipantService(prisma, testDomainEvents({ queue: backgroundJobs.queue })) });
   await app.register(eventsModule, {
     prefix: '/api/v1/events',
-    eventLifecycleService: integrationEventLifecycle(prisma),
     ingestionService,
-    providerRegistry: registry,
     cdn: new RecordingCdnInvalidator(),
-    domainEvents: testDomainEvents(),
-    webhookProviderIds: providerRows.webhookProviderIds,
+    ...integrationEventsModuleServices(prisma, { providerRegistry: registry, webhookProviderIds: providerRows.webhookProviderIds, domainEvents: testDomainEvents() }),
     slotTiebreakers: new SlotTiebreakerService({ now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(prisma), findings: integrationSyncFindings(prisma), domainEvents: testDomainEvents() }),
     slotStatuses: integrationSlotStatuses(prisma),
     slotResettles: integrationSlotResettles(prisma),
-    findings: integrationSyncFindings(prisma),
-    readEmailConfig: integrationEmailConfig,
   });
   await app.ready();
 

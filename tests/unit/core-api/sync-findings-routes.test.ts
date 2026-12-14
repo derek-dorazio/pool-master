@@ -11,7 +11,6 @@ import { globalErrorHandler } from '../../../packages/core-api/src/core/error-ha
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { syncFindingsModule } from '../../../packages/core-api/src/modules/ingestion/findings/routes';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
-import { asPrismaClient } from '../../support/prisma-double';
 import { stubInstance } from '../../support/stub-instance';
 import { buildTestFastify } from '../../support/test-fastify';
 
@@ -60,7 +59,6 @@ beforeEach(async () => {
   get.mockReset();
   changeStatus.mockReset();
   app = buildTestFastify();
-  app.decorate('prisma', asPrismaClient({}));
   app.setErrorHandler(globalErrorHandler);
   await app.register(authGuard);
   await app.register(syncFindingsModule, { syncFindings: stubInstance(ProviderSyncFindingService, { get, changeStatus }) });

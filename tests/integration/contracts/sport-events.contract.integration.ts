@@ -330,25 +330,26 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('SportEventRepository.transitionStatus', () => {
-      it('moves the event while it is in the status it moves from, and answers null once it has moved on', async () => {
+    describe('SportEventRepository.moveStatus', () => {
+      it('[leaves-others] moves the event while it is in a status the move starts from, answers its id, and answers none once it has moved on', async () => {
         const w = world();
         const league = await w.sportLeague();
         const event = await w.event(league, { startsAt: at(5), status: SportEventStatus.DRAFT });
         const other = await w.event(league, { startsAt: at(12), status: SportEventStatus.DRAFT });
-        const moved = await w.events.transitionStatus(event, { from: SportEventStatus.DRAFT, to: SportEventStatus.SCHEDULED, release: { releasedAt: NOW, autoReleaseCheck: null } });
-        expect(moved?.status).toBe(SportEventStatus.SCHEDULED);
-        expect(await w.events.transitionStatus(event, { from: SportEventStatus.DRAFT, to: SportEventStatus.SCHEDULED })).toBeNull();
+        const release = { from: [SportEventStatus.DRAFT], to: SportEventStatus.SCHEDULED } as const;
+        await expect(w.events.moveStatus([event], { ...release, release: { releasedAt: NOW, autoReleaseCheck: null } })).resolves.toEqual([event]);
+        expect((await w.events.findById(event))?.status).toBe(SportEventStatus.SCHEDULED);
+        await expect(w.events.moveStatus([event], release)).resolves.toEqual([]);
         expect((await w.events.findById(other))?.status).toBe(SportEventStatus.DRAFT);
-        expect(await w.events.transitionStatus(randomUUID(), { from: SportEventStatus.DRAFT, to: SportEventStatus.SCHEDULED })).toBeNull();
+        await expect(w.events.moveStatus([randomUUID()], release)).resolves.toEqual([]);
       });
 
       it('writes the end date given with the move', async () => {
         const w = world();
         const league = await w.sportLeague();
         const event = await w.event(league, { startsAt: at(-5), status: SportEventStatus.IN_PROGRESS });
-        const moved = await w.events.transitionStatus(event, { from: SportEventStatus.IN_PROGRESS, to: SportEventStatus.COMPLETED, endDate: at(-1) });
-        expect(moved?.endDate).toEqual(at(-1));
+        await w.events.moveStatus([event], { from: [SportEventStatus.IN_PROGRESS], to: SportEventStatus.COMPLETED, endDate: at(-1) });
+        expect((await w.events.findById(event))?.endDate).toEqual(at(-1));
       });
     });
 

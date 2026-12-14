@@ -46,7 +46,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { type CompetitionFormat, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { type CompetitionFormat, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -743,7 +743,7 @@ export class InMemorySportEvents {
         }
         this.backgroundJobs.push(...written.jobs);
         return inputs.map(({ seasonSlotIds, ...input }, index) => {
-          const event = this.addEvent({ ...input, id: written.ids[index] });
+          const event = this.addEvent({ ...input, status: SPORT_EVENT_INITIAL_STATUS, id: written.ids[index] });
           const slots = this.seasonSlots.filter((slot) => seasonSlotIds?.includes(slot.id));
           if (slots.length > 0) this.slotsByEvent.set(event.id, slots);
           // A week event stores no name (#2314): read back by its league and week, as the adapter's read does.
@@ -762,17 +762,19 @@ export class InMemorySportEvents {
         this.backgroundJobs.push(...(options?.jobs ?? []));
         return row;
       },
-      transitionStatus: async (id, transition) => {
-        const row = this.events.find((candidate) => candidate.id === id);
-        if (!row || row.status !== transition.from) return null;
-        row.status = transition.to;
-        if (transition.endDate) row.endDate = transition.endDate;
-        if (transition.release) {
-          if (transition.release.autoReleaseCheck === null) this.autoReleaseChecks.delete(id);
-          else this.autoReleaseChecks.set(id, transition.release.autoReleaseCheck);
+      // Guarded by the move's `from`, as the adapter is.
+      moveStatus: async (ids, move) => {
+        const moved = this.events.filter((row) => ids.includes(row.id) && (move.from as readonly string[]).includes(row.status));
+        for (const row of moved) {
+          row.status = move.to;
+          if (move.endDate) row.endDate = move.endDate;
+          if (move.release) {
+            if (move.release.autoReleaseCheck === null) this.autoReleaseChecks.delete(row.id);
+            else this.autoReleaseChecks.set(row.id, move.release.autoReleaseCheck);
+          }
         }
-        this.backgroundJobs.push(...(transition.jobs ?? []));
-        return row;
+        if (moved.length > 0) this.backgroundJobs.push(...(move.jobs ?? []));
+        return moved.map((row) => row.id);
       },
       deleteTestSlot: async () => { throw new Error('not used'); },
       delete: async (id) => {

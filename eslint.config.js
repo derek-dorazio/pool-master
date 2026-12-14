@@ -521,6 +521,10 @@ export default tseslint.config(
         owners: {
           CONTEST_STATUS_MOVES: { model: 'contest', column: 'status', file: 'packages/core-api/src/adapters/prisma-contest-repository.ts' },
           CONTEST_ENTRY_STATUS_MOVES: { model: 'contestEntrySlot', column: 'status', file: 'packages/core-api/src/adapters/contest-entry-slot-status.ts' },
+          SPORT_EVENT_STATUS_MOVES: { model: 'sportEvent', column: 'status', file: 'packages/core-api/src/adapters/prisma-sport-catalog-repositories.ts' },
+          SEASON_SLOT_STATUS_MOVES: { model: 'sportLeagueSeasonCompetitionSlot', column: 'status', file: 'packages/core-api/src/adapters/season-slot-status.ts' },
+          SEASON_COMPETITION_STATUS_MOVES: { model: ['sportLeagueSeasonCompetition', 'sportLeagueSeasonPhase'], column: 'status', file: 'packages/core-api/src/adapters/season-competition-status.ts' },
+          MATCH_STATUS_MOVES: { model: ['sportEventRoundMatch', 'sportEventRoundMatchGame'], column: 'status', file: 'packages/core-api/src/adapters/match-status.ts' },
         },
       }],
     },
