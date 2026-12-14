@@ -4,7 +4,6 @@ import { useCallback, useState } from 'react';
 import { BackgroundJobStatus } from '@poolmaster/shared/domain';
 import { isSpanToNow, type DataGridFilter } from '@/features/shared/ui';
 import { listActivity, type ActivityJobDto } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { plural } from '@/lib/plural';
 import { QueryKeys } from '@/lib/query-keys';
 
@@ -60,9 +59,6 @@ export function useActivity(scope: ActivityScope, { poll = true }: { poll?: bool
           ...(readWindow?.to ? { to: readWindow.to } : {}),
         },
       });
-      if (!response.data?.jobs) {
-        throwApiError(response.error, 'Activity response is missing data.');
-      }
       return response.data.jobs;
     },
     placeholderData: keepPreviousData,

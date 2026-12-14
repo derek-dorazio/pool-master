@@ -1,15 +1,10 @@
 import { useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { getContest, type ContestDto } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { contestRefetchInterval, refreshOnContestStatusChange } from './contest-status';
 
 async function fetchContest(contestId: string): Promise<ContestDto> {
   const response = await getContest({ path: { contestId } });
-
-  if (!response.data?.contest) {
-    throwApiError(response.error, 'Contest detail response is missing data.');
-  }
 
   return response.data.contest;
 }

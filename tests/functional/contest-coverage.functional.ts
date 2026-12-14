@@ -65,7 +65,7 @@ async function releasedRace(client: Client, sportLeagueId: string, driverIds: re
   expect(race.response?.status).toBe(201);
   const eventId = expectDefined(race.data).event.id;
   created.sportEventIds.add(eventId);
-  expect((await addEventParticipants({ client, path: { eventId }, body: { participantIds: [...driverIds] } })).data?.added).toBe(DRIVERS.length);
+  expect((await addEventParticipants({ client, path: { eventId }, body: { participantIds: [...driverIds] } })).data.added).toBe(DRIVERS.length);
   const upload = await setFieldRows({
     client,
     path: { eventId },
@@ -74,7 +74,7 @@ async function releasedRace(client: Client, sportLeagueId: string, driverIds: re
   expect(upload.response?.status).toBe(200);
   expect((await autoAssignEventSlotTiers({ throwOnError: false, client, path: await tierSetSlotPath(client, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
   expect((await autoAssignEventSlotPrices({ throwOnError: false, client, path: await tierSetSlotPath(client, eventId), body: await standardPricingFor(client) })).response?.status).toBe(200);
-  expect((await releaseEvent({ client, path: { eventId } })).data?.event.status).toBe('SCHEDULED');
+  expect((await releaseEvent({ client, path: { eventId } })).data.event.status).toBe('SCHEDULED');
   return eventId;
 }
 
@@ -125,7 +125,7 @@ describe('SDK Functional: a contest\'s event changes only in Set up', () => {
     expect(await coverageOf()).toEqual([rightRace]);
 
     // Once open, its coverage is fixed: a change is refused and the contest still covers the right race.
-    expect((await openContest({ client: c, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+    expect((await openContest({ client: c, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
     const refused = await setContestCoverage({ throwOnError: false, client: c, path: { id: league.id, contestId }, body: { sportEventIds: [wrongRace] } });
     expect(refused.response?.status).toBe(409);
     expect(refused.error).toMatchObject({ error: { code: CONTEST_EVENTS_LOCKED } });
@@ -166,7 +166,7 @@ describe('SDK Functional: a contest\'s event changes only in Set up', () => {
 
     expect(await windowOf()).toEqual({ isPickingOver: false, slots: [{ closesAt: raceLock, isOpen: false, isRevealed: false }] });
 
-    expect((await openContest({ client: c, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+    expect((await openContest({ client: c, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
     expect(await windowOf()).toEqual({ isPickingOver: false, slots: [{ closesAt: raceLock, isOpen: true, isRevealed: false }] });
   });
 });

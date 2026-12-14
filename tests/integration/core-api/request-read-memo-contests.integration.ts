@@ -1,4 +1,3 @@
-import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import { randomUUID } from 'node:crypto';
 import {
 
@@ -23,8 +22,7 @@ import {
   getAppPrisma,
   getPrisma,
   setupIntegrationTests,
-  teardownIntegrationTests,
-} from '../helpers';
+  teardownIntegrationTests, leagueMembershipCache } from '../helpers';
 import { contestTemplateId, createContestRow, writeFixtureConfiguration } from '../../support/contest-rows';
 import { freshEventEdition } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';

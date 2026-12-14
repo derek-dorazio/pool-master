@@ -220,7 +220,7 @@ describe('poolmaster API client correlation headers', () => {
 
       const response = await listLeagues();
 
-      expect(response.data?.leagues).toEqual([]);
+      expect(response.data.leagues).toEqual([]);
       expect(fetchSpy).toHaveBeenCalledTimes(3);
       expect(new URL(fetchCallUrl(fetchSpy.mock.calls[1]?.[0])).pathname).toBe('/api/v1/auth/refresh');
       expect(new URL(fetchCallUrl(fetchSpy.mock.calls[2]?.[0])).pathname).toBe('/api/v1/leagues/');
@@ -285,7 +285,7 @@ describe('poolmaster API client correlation headers', () => {
 
       const response = await listCustomerUsers();
 
-      expect(response.data?.users).toEqual([]);
+      expect(response.data.users).toEqual([]);
       expect(fetchSpy).toHaveBeenCalledTimes(3);
       expect(new URL(fetchCallUrl(fetchSpy.mock.calls[1]?.[0])).pathname).toBe('/api/v1/auth/refresh');
       expect(new URL(fetchCallUrl(fetchSpy.mock.calls[2]?.[0])).pathname).toBe('/api/v1/customers/users');
@@ -327,8 +327,101 @@ describe('poolmaster API client correlation headers', () => {
 
       const responses = await Promise.all([listLeagues(), listLeagues(), listLeagues()]);
 
-      expect(responses.map((response) => response.data?.leagues)).toEqual([[], [], []]);
+      expect(responses.map((response) => response.data.leagues)).toEqual([[], [], []]);
       expect(refreshCalls).toBe(1);
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('throws the refusal as an ApiError carrying the envelope code, so no call site reads an error field', async () => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ error: { code: 'CONTEST_FULL', message: 'Contest is full' } }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    ));
+
+    try {
+      const { listLeagues } = await import('./api');
+      const { ApiError } = await import('./errors');
+
+      const refusal = await listLeagues().catch((error: unknown) => error);
+
+      expect(refusal).toBeInstanceOf(ApiError);
+      expect(refusal).toMatchObject({ code: 'CONTEST_FULL' });
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('throws the unexpected-answer error for a 2xx with an empty body, with or without a Content-Length', async () => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response('', { status: 200, headers: { 'Content-Length': '0' } }))
+      .mockResolvedValueOnce(new Response('', { status: 200 })));
+
+    try {
+      const { listLeagues } = await import('./api');
+      const { ApiUnexpectedAnswerError } = await import('./errors');
+
+      await expect(listLeagues()).rejects.toBeInstanceOf(ApiUnexpectedAnswerError);
+      await expect(listLeagues()).rejects.toBeInstanceOf(ApiUnexpectedAnswerError);
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('accepts a 204 with no body as the answer of a call the API declares bodiless', async () => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 })));
+
+    try {
+      const { logoutUser, AUTH_LIFECYCLE } = await import('./api');
+
+      await expect(logoutUser({ meta: AUTH_LIFECYCLE })).resolves.toMatchObject({ data: {} });
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('does not refresh the session when an auth-lifecycle call such as login is refused with 401', async () => {
+    const fetchSpy = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ error: { code: 'AUTH_SESSION_REQUIRED', message: 'Bad credentials' } }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchSpy);
+
+    try {
+      const { loginUser, AUTH_LIFECYCLE } = await import('./api');
+
+      await expect(loginUser({ body: { identifier: 'a@example.com', password: 'wrong-password' }, meta: AUTH_LIFECYCLE }))
+        .rejects.toMatchObject({ code: 'AUTH_SESSION_REQUIRED' });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps the expired-session answer when the refresh itself is refused, and sends no retry', async () => {
+    const json = (body: unknown, status: number) =>
+      new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+    const fetchSpy = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(json({ error: { code: 'AUTH_ACCESS_TOKEN_INVALID', message: 'expired' } }, 401))
+      .mockResolvedValueOnce(json({ error: { code: 'INVALID_REFRESH_TOKEN', message: 'refused' } }, 401));
+    vi.stubGlobal('fetch', fetchSpy);
+
+    try {
+      const { listLeagues } = await import('./api');
+
+      await expect(listLeagues()).rejects.toMatchObject({ code: 'AUTH_ACCESS_TOKEN_INVALID' });
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(new URL(fetchCallUrl(fetchSpy.mock.calls[1]?.[0])).pathname).toBe('/api/v1/auth/refresh');
     } finally {
       vi.restoreAllMocks();
       vi.unstubAllGlobals();

@@ -36,6 +36,7 @@ describe('SDK Functional: the contest type is named contestType on the wire', ()
 
     const template = expectDefined(templates[0]);
     const oldName = await c.post({
+      throwOnError: false,
       url: '/api/v1/leagues/{id}/contests/',
       path: { id: league.id },
       body: { name: `Old name ${RUN}`, sportEventIds: [randomUUID()], selectionType: template.contestType, templateId: template.id },

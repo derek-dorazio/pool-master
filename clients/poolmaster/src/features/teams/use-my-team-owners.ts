@@ -6,7 +6,6 @@ import {
   replaceSquadOwner,
   revokeSquadOwnerInvitation,
 } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { showToast } from '@/features/shared/ui';
@@ -50,10 +49,6 @@ export function useMyTeamOwners({
         body: { email },
       });
 
-      if (!response.data?.invitation) {
-        throwApiError(response.error, 'Owner invitation response is missing data.');
-      }
-
       return response.data.invitation;
     },
     onSuccess: (_invitation, email) => {
@@ -76,10 +71,6 @@ export function useMyTeamOwners({
         body: { email },
       });
 
-      if (!response.data?.invitation) {
-        throwApiError(response.error, 'Replace owner response is missing data.');
-      }
-
       return response.data.invitation;
     },
     onSuccess: () => {
@@ -96,9 +87,6 @@ export function useMyTeamOwners({
         path: { id: leagueId, invitationId },
       });
 
-      if (!response.data?.invitation) {
-        throwApiError(response.error, 'Revoke owner invitation response is missing data.');
-      }
       return response.data.invitation;
     },
     invalidates: [QueryKeys.leagueTeamOwnerInvitations.byLeague(leagueId)],

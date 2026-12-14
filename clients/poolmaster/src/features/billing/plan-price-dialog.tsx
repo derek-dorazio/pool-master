@@ -56,7 +56,6 @@ export function PlanPriceDialog({
   const settings = useSettingsGroupForm<BillingSettingsGroup, PlanPriceForm>({
     group,
     resolver: zodResolver(planPriceFormSchema(locale)),
-    subject: displayString('page.billing.paymentsPaymentsSettings'),
     toForm,
     toValue: (values) => withPlanPrices(group.value, row.plan, values),
   });

@@ -16,7 +16,7 @@ import {
   showToast,
   toDateTimeLocalValue,
 } from '@/features/shared/ui';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -63,7 +63,7 @@ export function NextSeasonCreateForm({ sportLeagueId, timeZone }: { sportLeagueI
 
   const createMutation = useInvalidatingMutation({
     mutationFn: async (values: NextSeasonValues) => {
-      const response = await createSportLeagueSeason({
+      await createSportLeagueSeason({
         path: { sportLeagueId },
         body: {
           name: values.name,
@@ -73,7 +73,6 @@ export function NextSeasonCreateForm({ sportLeagueId, timeZone }: { sportLeagueI
           providerSeasonId: values.providerSeasonId,
         },
       });
-      if (!response.data?.sportLeagueSeasonId) throwApiError(response.error, 'The Season creation response is missing data.');
       return values.name;
     },
     invalidates: [QueryKeys.sportLeagues.seasons(sportLeagueId), QueryKeys.sportLeagues.detail(sportLeagueId)],

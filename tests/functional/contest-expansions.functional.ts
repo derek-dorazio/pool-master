@@ -91,7 +91,7 @@ describe('SDK Functional: contest expansions (#987)', () => {
     });
     expect((await enterContest({ throwOnError: false, client: commissioner.client, path: { contestId } })).response?.status).toBe(201);
     // Every contest read carries the contest's own cap, so the contest page shows 21 of 50.
-    expect((await getContest({ client: commissioner.client, path: { contestId } })).data?.contest.entriesPerContest).toBe(50);
+    expect((await getContest({ client: commissioner.client, path: { contestId } })).data.contest.entriesPerContest).toBe(50);
 
     await expandContest({ client: commissioner.client, path, body: { entriesPerContest: 100 } });
     expect(await paymentLines(league.id)).toEqual([
@@ -105,7 +105,7 @@ describe('SDK Functional: contest expansions (#987)', () => {
 
     const expanded = await expandContest({ client: commissioner.client, path: { id: league.id, contestId }, body: { entriesPerContest: 200 } });
 
-    expect(expanded.data?.entriesPerContest).toBe(200);
+    expect(expanded.data.entriesPerContest).toBe(200);
   });
 
   it('refuses a band not offered and one already passed with 409 CONTEST_EXPANSION_BAND_UNAVAILABLE, writing nothing', async () => {
@@ -141,7 +141,7 @@ describe('SDK Functional: contest expansions (#987)', () => {
     const granted = await grantContestExpansion({ client: admin.client, path, body: { entriesPerContest: 50, reason: 'Reactivating soon' } });
 
     expect([refused.response?.status, refused.error?.error.code]).toEqual([400, 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE']);
-    expect(granted.data?.entriesPerContest).toBe(50);
+    expect(granted.data.entriesPerContest).toBe(50);
     expect(await paymentLines(league.id)).toEqual([
       expect.objectContaining({ kind: LeaguePaymentKind.CONTEST_EXPANSION_GRANT }),
     ]);
@@ -224,7 +224,7 @@ describe('SDK Functional: contest expansions (#987)', () => {
       { amountCents: 0, description: 'Ledger House Picks: 50 to 300 entries', grantReason: 'Office party', contest, payer: null },
       { amountCents: 0, description: 'Ledger House Picks: up to 50 entries, free while payments are off', grantReason: null, contest, payer: { id: commissioner.userId, name: commissioner.displayName } },
     ]);
-    expect(byAdmin.data?.payments).toHaveLength(2);
+    expect(byAdmin.data.payments).toHaveLength(2);
     expect(byOutsider.response?.status).toBe(403);
     // Members never see money (the #931 plan §7).
     expect(byMember.response?.status).toBe(403);
@@ -248,8 +248,8 @@ describe('SDK Functional: contest expansions (#987)', () => {
       league: { id: first.league.id, name: first.league.name, leagueCode: first.league.leagueCode },
     })]);
     expect(snooped.response?.status).toBe(403);
-    expect(theirOwn.data?.payments).toEqual([]);
+    expect(theirOwn.data.payments).toEqual([]);
     // A grant is Poolmaster's gift, not a payment the admin made.
-    expect((await listUserPayments({ client: admin.client, path: { userId: 'me' } })).data?.payments).toEqual([]);
+    expect((await listUserPayments({ client: admin.client, path: { userId: 'me' } })).data.payments).toEqual([]);
   });
 });

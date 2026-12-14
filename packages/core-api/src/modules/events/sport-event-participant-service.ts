@@ -86,8 +86,8 @@ export interface SportEventParticipantServiceDeps {
    */
   tiers: Pick<SportEventSlotTierRepository, 'findTierSlots' | 'findBySlot'>;
   valuations: Pick<SportEventSlotParticipantValuationRepository, 'findBySlot'>;
-  /** The fields read lately, shared by every instance of this service in the container; a new one when omitted. */
-  fieldCache?: EventFieldCache;
+  /** The fields read lately: the app's one cache, which every field write forgets. */
+  fieldCache: EventFieldCache;
   /** What follows each results, field or game change it writes (#1946): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect'>;
   /**

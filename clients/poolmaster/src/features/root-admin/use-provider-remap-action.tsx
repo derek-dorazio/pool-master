@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { SportLeagueDto } from '@/lib/api';
 import { queueProviderRemap } from '@/lib/api';
 import { Button, Select, Text, type DetailAction } from '@/features/shared/ui';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -33,7 +33,6 @@ export function useProviderRemapAction({ providerLeagues, sportLeague }: { provi
   const remap = useInvalidatingMutation({
     mutationFn: async (syncProviderLeagueId: string) => {
       const response = await queueProviderRemap({ path: { sportLeagueId: sportLeague.id }, body: { syncProviderLeagueId } });
-      if (!response.data?.job) throwApiError(response.error, 'Re-mapping response is missing data.');
       return response.data.job;
     },
     invalidates: [QueryKeys.rootAdmin.activity],

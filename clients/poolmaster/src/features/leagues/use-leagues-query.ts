@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { listLeagues } from '@/lib/api';
 import { QueryKeys } from '@/lib/query-keys';
-import { throwApiError } from '@/lib/errors';
 import type { LeagueListCache } from './league-cache';
 
 /**
@@ -19,10 +18,6 @@ export function useLeaguesQuery({ enabled = true }: { enabled?: boolean } = {}) 
     queryKey: QueryKeys.leagues.list,
     queryFn: async (): Promise<LeagueListCache> => {
       const response = await listLeagues();
-      if (!response.data) {
-        throwApiError(response.error, 'League list response is missing data.');
-      }
-
       return {
         leagues: response.data.leagues,
         memberships: response.data.memberships,

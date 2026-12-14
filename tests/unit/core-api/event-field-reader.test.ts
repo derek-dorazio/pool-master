@@ -59,9 +59,9 @@ describe('EventFieldReader', () => {
     expect(batched.batchedFieldReads()).toBe(batched);
   });
 
-  it('keeps a cache of its own on the wall clock when none is shared with it', async () => {
+  it('serves a field from the cache it is handed, alone or batched, without reading it again', async () => {
     const { masters, ana, sportEvents, field } = setup();
-    const reader = new EventFieldReader({ now: () => new Date(), sportEvents, field });
+    const reader = new EventFieldReader({ now: () => new Date(), sportEvents, field, fieldCache: new ReadCache<SportEventParticipantView[]>() });
 
     await reader.listCachedEventParticipants(masters.id);
     ana.seedNumber = 0;

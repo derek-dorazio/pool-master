@@ -24,6 +24,7 @@ function setup(sportName: Sport = Sport.GOLF, status: SportEventStatus = SportEv
   const domainEvents = new RecordingDomainEvents();
   const service = new SportEventParticipantService({
     now: () => new Date(),
+    fieldCache: new ReadCache<SportEventParticipantView[]>(),
     sportEvents: store.sportEventRepo(),
     field: store.fieldRepo(),
     participants: store.participantRepo(),
@@ -241,7 +242,7 @@ describe('SportEventParticipantService — changing the field', () => {
     const event = store.addSlottedEvent({ sportLeagueId: store.addSportLeague(sport.id).id, sport: Sport.GOLF, status: SportEventStatus.DRAFT });
     const field = store.fieldRepo();
     const updateMany = jest.spyOn(field, 'updateMany');
-    const service = new SportEventParticipantService({ now: () => new Date(), domainEvents: testDomainEvents(),
+    const service = new SportEventParticipantService({ now: () => new Date(), domainEvents: testDomainEvents(), fieldCache: new ReadCache<SportEventParticipantView[]>(),
       sportEvents: store.sportEventRepo(), field, participants: store.participantRepo(),
       matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined,
     });
@@ -444,6 +445,7 @@ describe('SportEventParticipantService — seeds on a released bracket', () => {
     });
     const service = new SportEventParticipantService({
       now: () => new Date(),
+      fieldCache: new ReadCache<SportEventParticipantView[]>(),
       sportEvents: store.sportEventRepo(), field: store.fieldRepo(), participants: store.participantRepo(),
       matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined, domainEvents: new RecordingDomainEvents(),
     });

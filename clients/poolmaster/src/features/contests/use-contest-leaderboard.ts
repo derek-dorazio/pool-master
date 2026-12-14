@@ -10,9 +10,17 @@ import {
   type PickEmLeaderboardResponse,
   type SurvivorLeaderboardResponse,
 } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { CONTEST_POLL_INTERVAL_MS, shouldPollContestEntries } from './contest-status';
+
+/** Every leaderboard's cadence: read while enabled, polled while the contest is live, no retry. */
+function leaderboardCadence(contestId: string, status: ContestStatus | null | undefined, enabled = true) {
+  return {
+    enabled: Boolean(contestId) && enabled,
+    retry: false,
+    refetchInterval: shouldPollContestEntries(status) ? CONTEST_POLL_INTERVAL_MS : false,
+  } as const;
+}
 
 /**
  * A contest's leaderboard (#112), polled on the contest board's cadence while the contest is
@@ -34,15 +42,9 @@ export function useContestLeaderboardQuery(
         query: sportEventId ? { sportEventId } : undefined,
       });
 
-      if (!response.data) {
-        throwApiError(response.error, 'Contest leaderboard response is missing data.');
-      }
-
       return response.data;
     },
-    enabled: Boolean(contestId) && (options.enabled ?? true),
-    retry: false,
-    refetchInterval: shouldPollContestEntries(status) ? CONTEST_POLL_INTERVAL_MS : false,
+    ...leaderboardCadence(contestId, status, options.enabled),
   });
 }
 
@@ -57,16 +59,8 @@ export function useBracketLeaderboardQuery(
 ) {
   return useQuery({
     queryKey: QueryKeys.contests.bracketLeaderboard(contestId),
-    queryFn: async (): Promise<BracketLeaderboardResponse> => {
-      const response = await getBracketLeaderboard({ path: { contestId } });
-      if (!response.data) {
-        throwApiError(response.error, 'Bracket leaderboard response is missing data.');
-      }
-      return response.data;
-    },
-    enabled: Boolean(contestId) && (options.enabled ?? true),
-    retry: false,
-    refetchInterval: shouldPollContestEntries(status) ? CONTEST_POLL_INTERVAL_MS : false,
+    queryFn: async (): Promise<BracketLeaderboardResponse> => (await getBracketLeaderboard({ path: { contestId } })).data,
+    ...leaderboardCadence(contestId, status, options.enabled),
   });
 }
 
@@ -77,16 +71,8 @@ export function useBracketLeaderboardQuery(
 export function usePickEmLeaderboardQuery(contestId: string, status: ContestStatus | null | undefined, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: QueryKeys.contests.pickEmLeaderboard(contestId),
-    queryFn: async (): Promise<PickEmLeaderboardResponse> => {
-      const response = await getPickEmLeaderboard({ path: { contestId } });
-      if (!response.data) {
-        throwApiError(response.error, 'Pick\'em leaderboard response is missing data.');
-      }
-      return response.data;
-    },
-    enabled: Boolean(contestId) && (options.enabled ?? true),
-    retry: false,
-    refetchInterval: shouldPollContestEntries(status) ? CONTEST_POLL_INTERVAL_MS : false,
+    queryFn: async (): Promise<PickEmLeaderboardResponse> => (await getPickEmLeaderboard({ path: { contestId } })).data,
+    ...leaderboardCadence(contestId, status, options.enabled),
   });
 }
 
@@ -97,15 +83,7 @@ export function usePickEmLeaderboardQuery(contestId: string, status: ContestStat
 export function useSurvivorLeaderboardQuery(contestId: string, status: ContestStatus | null | undefined, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: QueryKeys.contests.survivorLeaderboard(contestId),
-    queryFn: async (): Promise<SurvivorLeaderboardResponse> => {
-      const response = await getSurvivorLeaderboard({ path: { contestId } });
-      if (!response.data) {
-        throwApiError(response.error, 'Survivor leaderboard response is missing data.');
-      }
-      return response.data;
-    },
-    enabled: Boolean(contestId) && (options.enabled ?? true),
-    retry: false,
-    refetchInterval: shouldPollContestEntries(status) ? CONTEST_POLL_INTERVAL_MS : false,
+    queryFn: async (): Promise<SurvivorLeaderboardResponse> => (await getSurvivorLeaderboard({ path: { contestId } })).data,
+    ...leaderboardCadence(contestId, status, options.enabled),
   });
 }

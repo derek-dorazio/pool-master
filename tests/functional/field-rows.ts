@@ -13,7 +13,7 @@ type FieldRowPatch = Omit<UpdateSportEventParticipantsRequest['participants'][nu
 /** The event's field rows by participant name; throws for a name the field lacks. */
 async function fieldByName(client: Client, eventId: string) {
   const read = await listEventParticipants({ client, path: { eventId } });
-  const rows = read.data?.participants ?? [];
+  const rows = read.data.participants;
   const byName = new Map(rows.map((row) => [row.participant.name, row]));
   return (name: string) => {
     const row = byName.get(name);

@@ -46,7 +46,6 @@ export function SystemEmailDialog({ email, group, onClose }: { email: SystemEmai
   const settings = useSettingsGroupForm({
     group,
     resolver: zodResolver(StatusFormSchema),
-    subject: 'Email settings',
     toForm,
     toValue: (values: StatusFormValues): EmailConfig => (switchKey === null
       ? group.value

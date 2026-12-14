@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { ProviderSyncKind } from '@poolmaster/shared/domain';
 import { enterGameKickoff, listUpcomingStarts, submitEventSync, syncLeagueEvents, type UpcomingStartsResponse } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 
@@ -14,7 +13,6 @@ export function useUpcomingStartsQuery() {
     queryKey: QueryKeys.rootAdmin.upcomingStarts,
     queryFn: async (): Promise<UpcomingStartsResponse> => {
       const response = await listUpcomingStarts();
-      if (!response.data?.slots) throwApiError(response.error, 'Upcoming starts response is missing data.');
       return response.data;
     },
     refetchInterval: UPCOMING_STARTS_REFRESH_MS,
@@ -26,8 +24,7 @@ export function useUpcomingStartsQuery() {
 export function useSyncEventScores(options: { onSuccess?: () => void; onError?: (error: Error) => void } = {}) {
   return useInvalidatingMutation({
     mutationFn: async (eventId: string): Promise<void> => {
-      const response = await submitEventSync({ path: { eventId }, body: { kinds: [ProviderSyncKind.SCORES] } });
-      if (!response.data) throwApiError(response.error, 'Live scores sync response is missing data.');
+      await submitEventSync({ path: { eventId }, body: { kinds: [ProviderSyncKind.SCORES] } });
     },
     invalidates: [QueryKeys.rootAdmin.upcomingStarts],
     onSuccess: options.onSuccess,
@@ -39,8 +36,7 @@ export function useSyncEventScores(options: { onSuccess?: () => void; onError?: 
 export function useSyncLeagueSchedule(options: { onSuccess?: () => void; onError?: (error: Error) => void } = {}) {
   return useInvalidatingMutation({
     mutationFn: async (sportLeagueId: string): Promise<void> => {
-      const response = await syncLeagueEvents({ path: { sportLeagueId }, body: {} });
-      if (!response.data?.job) throwApiError(response.error, 'Sync now response is missing data.');
+      await syncLeagueEvents({ path: { sportLeagueId }, body: {} });
     },
     invalidates: (_data, sportLeagueId) => [QueryKeys.rootAdmin.upcomingStarts, QueryKeys.rootAdmin.manageSport.leagueSyncs(sportLeagueId)],
     onSuccess: options.onSuccess,
@@ -62,8 +58,7 @@ export interface KickoffEntry {
 export function useEnterGameKickoff(options: { onSuccess?: () => void } = {}) {
   return useInvalidatingMutation({
     mutationFn: async ({ eventId, gameId, kickoff }: KickoffEntry): Promise<void> => {
-      const response = await enterGameKickoff({ path: { eventId, gameId }, body: { kickoff } });
-      if (!response.data) throwApiError(response.error, 'Enter kickoff response is missing data.');
+      await enterGameKickoff({ path: { eventId, gameId }, body: { kickoff } });
     },
     invalidates: [QueryKeys.rootAdmin.upcomingStarts, QueryKeys.rootAdmin.syncFindings],
     onSuccess: options.onSuccess,

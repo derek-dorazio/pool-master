@@ -25,7 +25,6 @@ import {
   type RecurringSportLeagueDto,
   type SquadYearDto,
 } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import type { ContestResultFilter } from './championship-view';
 import { championshipProfileWords, pointsProfileWords, profileById } from './cup-settings-view';
@@ -40,10 +39,6 @@ export function useChampionshipCalendarQuery(leagueId: string) {
     queryKey: QueryKeys.championship.calendar(leagueId),
     queryFn: async (): Promise<ChampionshipCalendarResponse> => {
       const response = await getChampionshipCalendar({ path: { id: leagueId } });
-
-      if (!response.data?.years) {
-        throwApiError(response.error, 'Championship calendar response is missing data.');
-      }
 
       return response.data;
     },
@@ -64,10 +59,6 @@ export function useChampionshipProfilesQuery(leagueId: string, year: number | nu
       ? async (): Promise<ChampionshipProfilesResponse> => {
           const response = await listChampionshipProfiles({ path: { id: leagueId }, query: { year } });
 
-          if (!response.data?.pointsProfiles) {
-            throwApiError(response.error, 'Championship profiles response is missing data.');
-          }
-
           return response.data;
         }
       : skipToken,
@@ -81,10 +72,6 @@ export function useChampionshipQuery(leagueId: string, year: number) {
     queryKey: QueryKeys.championship.byYear(leagueId, year),
     queryFn: async (): Promise<ChampionshipDto> => {
       const response = await getChampionship({ path: { id: leagueId, year } });
-
-      if (!response.data?.championship) {
-        throwApiError(response.error, 'Championship response is missing data.');
-      }
 
       return response.data.championship;
     },
@@ -123,10 +110,6 @@ export function useChampionshipContestsQuery(
         },
       });
 
-      if (!response.data?.contests) {
-        throwApiError(response.error, 'Championship contests response is missing data.');
-      }
-
       return response.data.contests;
     },
     enabled: Boolean(leagueId) && year !== null,
@@ -148,10 +131,6 @@ export function useRecentlyFinalContestsQuery(leagueId: string, finishOf: string
         query: finishOf === null ? {} : { finishOf },
       });
 
-      if (!response.data?.contests) {
-        throwApiError(response.error, 'Recently final contests response is missing data.');
-      }
-
       return response.data.contests;
     },
     enabled: Boolean(leagueId),
@@ -170,10 +149,6 @@ export function useSquadLatestContestsQuery(leagueId: string, squadId: string, e
     queryFn: async (): Promise<SquadLatestContestsResponse> => {
       const response = await getSquadLatestContests({ path: { id: leagueId, squadId } });
 
-      if (!response.data) {
-        throwApiError(response.error, 'Latest past contests response is missing data.');
-      }
-
       return response.data;
     },
     enabled: enabled && Boolean(leagueId) && Boolean(squadId),
@@ -187,10 +162,6 @@ export function useHistorySummaryQuery(leagueId: string) {
     queryKey: QueryKeys.championship.summary(leagueId),
     queryFn: async (): Promise<HistorySummaryDto> => {
       const response = await getHistorySummary({ path: { id: leagueId } });
-
-      if (!response.data?.summary) {
-        throwApiError(response.error, 'History summary response is missing data.');
-      }
 
       return response.data.summary;
     },
@@ -206,10 +177,6 @@ export function useRecordsQuery(leagueId: string) {
     queryFn: async (): Promise<RecordDto[]> => {
       const response = await listRecords({ path: { id: leagueId } });
 
-      if (!response.data?.records) {
-        throwApiError(response.error, 'Records response is missing data.');
-      }
-
       return response.data.records;
     },
     enabled: Boolean(leagueId),
@@ -224,10 +191,6 @@ export function useSquadYearQuery(leagueId: string, squadId: string, year: numbe
     queryFn: year === null ? skipToken : async (): Promise<SquadYearDto> => {
       const response = await getSquadYear({ path: { id: leagueId, squadId }, query: { year } });
 
-      if (!response.data?.squadYear) {
-        throwApiError(response.error, 'Team year response is missing data.');
-      }
-
       return response.data.squadYear;
     },
     enabled: Boolean(leagueId) && Boolean(squadId),
@@ -241,10 +204,6 @@ export function useSquadHistoryQuery(leagueId: string, squadId: string) {
     queryKey: QueryKeys.championship.squadHistory(leagueId, squadId),
     queryFn: async (): Promise<SquadHistoryDto> => {
       const response = await getSquadHistory({ path: { id: leagueId, squadId } });
-
-      if (!response.data?.squadHistory) {
-        throwApiError(response.error, 'Team history response is missing data.');
-      }
 
       return response.data.squadHistory;
     },
@@ -263,10 +222,6 @@ export function useSquadRecurringContestsQuery(leagueId: string, squadId: string
     queryFn: async (): Promise<RecurringSportLeagueDto[]> => {
       const response = await getSquadRecurringContests({ path: { id: leagueId, squadId } });
 
-      if (!response.data?.sportLeagues) {
-        throwApiError(response.error, 'Recurring contest history response is missing data.');
-      }
-
       return response.data.sportLeagues;
     },
     enabled: Boolean(leagueId) && Boolean(squadId),
@@ -280,10 +235,6 @@ export function usePerpetualTrophiesQuery(leagueId: string) {
     queryKey: QueryKeys.championship.perpetualTrophies(leagueId),
     queryFn: async (): Promise<PerpetualTrophyDto[]> => {
       const response = await listPerpetualTrophies({ path: { id: leagueId } });
-
-      if (!response.data?.trophies) {
-        throwApiError(response.error, 'Perpetual trophies response is missing data.');
-      }
 
       return response.data.trophies;
     },
