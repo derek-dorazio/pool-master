@@ -138,6 +138,14 @@ describe('League lifecycle and code refusals (#2687)', () => {
     expectFunctionalError(strangerRole, { status: 404, code: 'LEAGUE_MEMBER_NOT_FOUND' });
     expectFunctionalError(leftRole, { status: 400, code: 'LEAGUE_MEMBER_INACTIVE' });
   });
+
+  it('refuses a change to the role a member already has with LEAGUE_MEMBER_ROLE_UNCHANGED, as the owner row offers none', async () => {
+    const { league, commissioner, member } = await leagueWithMember();
+
+    const sameRole = await changeMemberRole({ client: commissioner.client, path: { id: league.id, userId: member.userId }, body: { role: 'MEMBER' } });
+
+    expectFunctionalError(sameRole, { status: 400, code: 'LEAGUE_MEMBER_ROLE_UNCHANGED' });
+  });
 });
 
 describe('Team refusals and owner routes (#2687)', () => {

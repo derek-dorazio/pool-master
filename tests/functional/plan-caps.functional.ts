@@ -16,7 +16,7 @@ import {
   updateLeaguePlan,
   updateSettingsGroup,
 } from '@poolmaster/shared/generated/hey-api';
-import { LeaguePlan, ContestType, Sport } from '@poolmaster/shared/domain';
+import { LeaguePlan, ContestType, PlanFeature, Sport } from '@poolmaster/shared/domain';
 import { LeagueMembershipResponseSchema, LeaguePlanUsageResponseSchema, SportLeaguesUsedResponseSchema } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, seedContestFixture, createTestEvent } from './builders';
@@ -233,10 +233,18 @@ describe('SDK Functional: plan caps (#947)', () => {
       where: { id: contestId },
       select: { championshipYear: true, sportLeagueSeason: { select: { sportLeagueId: true } } },
     });
-    expect(usage).toEqual({
+    const usedContest = { contestId, name: `Usage Picks ${RUN}`, entryCount: 2 };
+    expect(usage).toMatchObject({
       years: [{ championshipYear, sportLeagueIds: [sportLeagueSeason.sportLeagueId] }],
-      openContests: [{ contestId, name: `Usage Picks ${RUN}`, entryCount: 2 }],
+      openContests: [usedContest],
+      fullestOpenContest: usedContest,
+      capUsage: { ENTRIES_PER_CONTEST: 2, SPORTS_LEAGUES_PER_YEAR: 1 },
     });
+    // What each move would do comes with it (#3134): Free is lower and hides the championship,
+    // and Platinum, not offered yet, is one a commissioner may not pick.
+    expect(usage.planChanges.find((change) => change.plan === LeaguePlan.FREE)).toMatchObject({ isUpgrade: false, selectable: true, contestsOverEntries: [] });
+    expect(usage.planChanges.find((change) => change.plan === LeaguePlan.FREE)?.hiddenFeatures).toContain(PlanFeature.CHAMPIONSHIP);
+    expect(usage.planChanges.find((change) => change.plan === LeaguePlan.PLATINUM)).toMatchObject({ isUpgrade: true, selectable: false, hiddenFeatures: [] });
 
     // A member of the league, not a commissioner, never sees the plan or what it uses.
     const member = await buildRegisteredUser({ displayName: 'Usage Member' });

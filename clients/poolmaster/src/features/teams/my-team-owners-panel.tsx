@@ -107,9 +107,7 @@ export function MyTeamOwnersPanel({
                   canManageLeagueRole={canManageAnyTeam}
                   leagueCode={leagueCode}
                   leagueId={leagueId}
-                  ownerName={member.user.name}
-                  ownerRole={member.leagueRole}
-                  ownerUserId={member.userId}
+                  owner={member}
                   teamId={selectedTeam.id}
                 />
                 {member.userId !== viewerUserId ? (

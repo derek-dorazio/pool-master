@@ -1424,7 +1424,7 @@ export interface paths {
         };
         /**
          * Show what a league uses of its plan's caps
-         * @description What the league uses of its plan's caps now (#972), for the commissioner Plan page: the different sports leagues of each championship year not yet closed, drafts included, and every contest still taking entries with its entries, drafts included, as the entry cap counts them. The page warns before a lower plan whose caps these are over. Commissioners of the league only. Who may call: COMMISSIONER, ROOT_ADMIN.
+         * @description What the league uses of its plan's caps now (#972), for the commissioner Plan page: the different sports leagues of each championship year not yet closed, drafts included, and every contest still taking entries with its entries, drafts included, as the entry cap counts them; the fullest open contest and the most it uses of each cap; and, for each other plan, what moving there would stop and hide and whether this viewer may pick it (#3134): a root admin any plan, a commissioner one offered now. The page shows these answers and works none of them out. Commissioners of the league only (root admins bypass). Who may call: COMMISSIONER, ROOT_ADMIN.
          */
         get: operations["getLeaguePlanUsage"];
         put?: never;
@@ -5775,7 +5775,57 @@ export interface components {
             /** @description Its entries, drafts included: what the plan's `ENTRIES_PER_CONTEST` cap counts. */
             entryCount: number;
         };
-        /** @description What a league uses of its plan's caps now (#972), for the commissioner Plan page. */
+        /** @description The most the league uses of each cap now, for the comparison's "you use" line. */
+        PlanCapUsageDto: {
+            /** @description Entries in the league's fullest open contest, drafts included; 0 when none is open. */
+            ENTRIES_PER_CONTEST: number;
+            /** @description Different sports leagues of the league's busiest open championship year; 0 when it has none. */
+            SPORTS_LEAGUES_PER_YEAR: number;
+        };
+        /** @description The open championship year over a plan's sports leagues a year. */
+        PlanSportLeaguesOverDto: {
+            /** @description The open championship year using the most sports leagues. */
+            championshipYear: number;
+            /** @description Its different sports leagues. */
+            sportLeagueIds: string[];
+            /** @description The plan's sports leagues a year, which that year is over. */
+            limit: number;
+        };
+        /** @description What moving the league to one plan would stop and hide (#3134), worked out by the API so the page only shows it. */
+        PlanChangeDto: {
+            /**
+             * @description The plan the league could move to.
+             * @enum {string}
+             */
+            plan: "FREE" | "PRO" | "PREMIUM" | "PLATINUM";
+            /** @description Whether this viewer may move the league to it now: a root admin any plan, a commissioner only a plan offered now (`commissionerSelectable`). The page offers the move on this alone. */
+            selectable: boolean;
+            /** @description Whether the plan is above the one the league is on. */
+            isUpgrade: boolean;
+            /** @description The plan's entries per contest when some open contest is over it, else null. */
+            entriesLimit: number | null;
+            /** @description Open contests holding more entries than the plan takes, fullest first: on that plan they take no new entry. Empty for a higher plan. */
+            contestsOverEntries: {
+                /** Format: uuid */
+                contestId: string;
+                /** @description The contest's name. */
+                name: string;
+                /** @description Its entries, drafts included: what the plan's `ENTRIES_PER_CONTEST` cap counts. */
+                entryCount: number;
+            }[];
+            /** @description The open championship year using more sports leagues than the plan allows, or null: on that plan the year takes no contest in another sports league. */
+            sportLeaguesOver: {
+                /** @description The open championship year using the most sports leagues. */
+                championshipYear: number;
+                /** @description Its different sports leagues. */
+                sportLeagueIds: string[];
+                /** @description The plan's sports leagues a year, which that year is over. */
+                limit: number;
+            } | null;
+            /** @description Features the league has now and the plan lacks, in `PlanFeature` order: hidden on that plan, never deleted. Empty for a higher plan. */
+            hiddenFeatures: ("EMAIL_CONTEST_OPENED" | "EMAIL_CONTEST_ENTRY_COMPLETED" | "EMAIL_CONTEST_RESULTS" | "EMAIL_CONTEST_EVENT_CHANGED" | "EMAIL_CONTEST_STARTED_SUMMARY" | "EMAIL_CONTEST_ENTRY_REMINDER" | "EMAIL_CONTEST_STANDINGS" | "EMAIL_EVENT_COMING_UP" | "EMAIL_EVENT_READY_FOR_CONTESTS" | "EMAIL_CONTEST_NOT_OPEN" | "EMAIL_YEAR_IN_REVIEW" | "EMAIL_LEAGUE_MEMBER_JOINED" | "CUP_STANDINGS" | "CHAMPIONSHIP" | "TROPHY_SHELF" | "CUP_SETTINGS" | "PAST_YEARS" | "ALL_TIME_SUMMARY" | "RECORD_BOOK")[];
+        };
+        /** @description What a league uses of its plan's caps now (#972), and what moving to each other plan would do (#3134), for the commissioner Plan page. */
         LeaguePlanUsageResponse: {
             /** @description Each championship year not yet closed that the league has a contest in, oldest first: a closed year takes no new contest, so it no longer counts. */
             years: {
@@ -5792,6 +5842,56 @@ export interface components {
                 name: string;
                 /** @description Its entries, drafts included: what the plan's `ENTRIES_PER_CONTEST` cap counts. */
                 entryCount: number;
+            }[];
+            /** @description The open contest with the most entries, or null when none is open. */
+            fullestOpenContest: {
+                /** Format: uuid */
+                contestId: string;
+                /** @description The contest's name. */
+                name: string;
+                /** @description Its entries, drafts included: what the plan's `ENTRIES_PER_CONTEST` cap counts. */
+                entryCount: number;
+            } | null;
+            /** @description The most the league uses of each cap now, for the comparison's "you use" line. */
+            capUsage: {
+                /** @description Entries in the league's fullest open contest, drafts included; 0 when none is open. */
+                ENTRIES_PER_CONTEST: number;
+                /** @description Different sports leagues of the league's busiest open championship year; 0 when it has none. */
+                SPORTS_LEAGUES_PER_YEAR: number;
+            };
+            /** @description What moving to each other plan would do, lowest plan first; the league's own plan is left out. */
+            planChanges: {
+                /**
+                 * @description The plan the league could move to.
+                 * @enum {string}
+                 */
+                plan: "FREE" | "PRO" | "PREMIUM" | "PLATINUM";
+                /** @description Whether this viewer may move the league to it now: a root admin any plan, a commissioner only a plan offered now (`commissionerSelectable`). The page offers the move on this alone. */
+                selectable: boolean;
+                /** @description Whether the plan is above the one the league is on. */
+                isUpgrade: boolean;
+                /** @description The plan's entries per contest when some open contest is over it, else null. */
+                entriesLimit: number | null;
+                /** @description Open contests holding more entries than the plan takes, fullest first: on that plan they take no new entry. Empty for a higher plan. */
+                contestsOverEntries: {
+                    /** Format: uuid */
+                    contestId: string;
+                    /** @description The contest's name. */
+                    name: string;
+                    /** @description Its entries, drafts included: what the plan's `ENTRIES_PER_CONTEST` cap counts. */
+                    entryCount: number;
+                }[];
+                /** @description The open championship year using more sports leagues than the plan allows, or null: on that plan the year takes no contest in another sports league. */
+                sportLeaguesOver: {
+                    /** @description The open championship year using the most sports leagues. */
+                    championshipYear: number;
+                    /** @description Its different sports leagues. */
+                    sportLeagueIds: string[];
+                    /** @description The plan's sports leagues a year, which that year is over. */
+                    limit: number;
+                } | null;
+                /** @description Features the league has now and the plan lacks, in `PlanFeature` order: hidden on that plan, never deleted. Empty for a higher plan. */
+                hiddenFeatures: ("EMAIL_CONTEST_OPENED" | "EMAIL_CONTEST_ENTRY_COMPLETED" | "EMAIL_CONTEST_RESULTS" | "EMAIL_CONTEST_EVENT_CHANGED" | "EMAIL_CONTEST_STARTED_SUMMARY" | "EMAIL_CONTEST_ENTRY_REMINDER" | "EMAIL_CONTEST_STANDINGS" | "EMAIL_EVENT_COMING_UP" | "EMAIL_EVENT_READY_FOR_CONTESTS" | "EMAIL_CONTEST_NOT_OPEN" | "EMAIL_YEAR_IN_REVIEW" | "EMAIL_LEAGUE_MEMBER_JOINED" | "CUP_STANDINGS" | "CHAMPIONSHIP" | "TROPHY_SHELF" | "CUP_SETTINGS" | "PAST_YEARS" | "ALL_TIME_SUMMARY" | "RECORD_BOOK")[];
             }[];
         };
         /** @description One band a contest can be expanded to. */
@@ -6027,6 +6127,10 @@ export interface components {
              * @enum {string|null}
              */
             leagueRole: "COMMISSIONER" | "MEMBER" | null;
+            /** @description Whether the owner's league seat may be made commissioner (#3134): an active member. Only a viewer who manages the league may do it. */
+            canPromote: boolean;
+            /** @description Whether the owner's league seat may be made a member (#3134): an active commissioner. The write still refuses demoting the last active commissioner (LEAGUE_LAST_COMMISSIONER_REQUIRED). */
+            canDemote: boolean;
         };
         /** @description A squad within a league. Returned wherever a squad is read. */
         SquadDto: {
@@ -6099,6 +6203,10 @@ export interface components {
                  * @enum {string|null}
                  */
                 leagueRole: "COMMISSIONER" | "MEMBER" | null;
+                /** @description Whether the owner's league seat may be made commissioner (#3134): an active member. Only a viewer who manages the league may do it. */
+                canPromote: boolean;
+                /** @description Whether the owner's league seat may be made a member (#3134): an active commissioner. The write still refuses demoting the last active commissioner (LEAGUE_LAST_COMMISSIONER_REQUIRED). */
+                canDemote: boolean;
             }[];
         };
         /** @description Single-squad response. */
@@ -6174,6 +6282,10 @@ export interface components {
                      * @enum {string|null}
                      */
                     leagueRole: "COMMISSIONER" | "MEMBER" | null;
+                    /** @description Whether the owner's league seat may be made commissioner (#3134): an active member. Only a viewer who manages the league may do it. */
+                    canPromote: boolean;
+                    /** @description Whether the owner's league seat may be made a member (#3134): an active commissioner. The write still refuses demoting the last active commissioner (LEAGUE_LAST_COMMISSIONER_REQUIRED). */
+                    canDemote: boolean;
                 }[];
             };
         };
@@ -6249,6 +6361,10 @@ export interface components {
                      * @enum {string|null}
                      */
                     leagueRole: "COMMISSIONER" | "MEMBER" | null;
+                    /** @description Whether the owner's league seat may be made commissioner (#3134): an active member. Only a viewer who manages the league may do it. */
+                    canPromote: boolean;
+                    /** @description Whether the owner's league seat may be made a member (#3134): an active commissioner. The write still refuses demoting the last active commissioner (LEAGUE_LAST_COMMISSIONER_REQUIRED). */
+                    canDemote: boolean;
                 }[];
             }[];
         };
@@ -39312,7 +39428,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description What a league uses of its plan's caps now (#972), for the commissioner Plan page. */
+            /** @description What a league uses of its plan's caps now (#972), and what moving to each other plan would do (#3134), for the commissioner Plan page. */
             200: {
                 headers: {
                     [name: string]: unknown;
