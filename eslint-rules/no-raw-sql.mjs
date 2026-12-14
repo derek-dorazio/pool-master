@@ -15,6 +15,10 @@
  * The markers are counted per file (`eslint-rules/raw-sql-baseline.json`). The baseline ratchet
  * refuses a new one unless `scripts/baseline-raises.json` declares it with its reason, so every
  * new raw query is seen by a reviewer.
+ *
+ * Rule: rules/data-access-rules.md §1 *Queries*
+ * Why lint until #3154: repositories will be handed a Prisma client type without
+ * `$queryRaw`/`$executeRaw`; today every adapter gets the full client.
  */
 import { relative, sep } from 'node:path';
 

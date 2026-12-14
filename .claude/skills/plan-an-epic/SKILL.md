@@ -53,6 +53,12 @@ its cases if its query forks, and which production code sends each case. A metho
 needs yet is not planned, and a case only a test would send is not a case
 (`rules/data-access-rules.md` §1 *The rules and their checks*).
 
+A scope line that adds a lint rule, a check script or a guard first takes the earliest step
+that can hold the rule instead (the model, the API contract, structure, a type, a startup
+refusal, a real-path test), and says why each earlier one cannot; it is cross-cutting, so it
+waits for the architecture review's go (`rules/architecture-principles.md` §3 *How a rule is
+enforced*; `rules/workflow-rules.md` §2 *Architecture review before a cross-cutting change*).
+
 ## Step 4 — register the retired names
 
 Add each retired name to `scripts/retired-names.json` with its epic and owner ticket under

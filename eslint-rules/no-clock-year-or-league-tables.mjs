@@ -25,6 +25,10 @@
  * `// poolmaster-allow-clock-year: <reason>` on the line before. The sport registry, the scoring
  * families and the display strings are exempt in eslint.config.js: a code-to-words map keyed by
  * sport is a display string, and the frozen registry is retired by its own check.
+ *
+ * Rule: rules/domain-model-conventions-rules.md §17 *Rules Live In The Model, Not In Code*
+ * Why lint: `Date` is a global and TypeScript cannot remove `new Date()` or `getFullYear`; the
+ * Clock is injected, and lint guards the global.
  */
 import { relative, sep } from 'node:path';
 

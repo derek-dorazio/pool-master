@@ -16,6 +16,10 @@
  * Comparing two sport values (`a.sport === b.sport`) is a lookup, not a branch on a
  * particular sport, and is allowed. The registry and scoring-family folders are exempt in
  * eslint.config.js: they are where the difference is meant to live.
+ *
+ * Rule: rules/architecture-rules.md §4 *Sport extension*
+ * Why lint: comparing an id or code is legal; only the rule knows which comparisons decide
+ * behaviour by sport.
  */
 const EQUALITY = new Set(['===', '!==', '==', '!=']);
 
