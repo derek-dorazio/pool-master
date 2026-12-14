@@ -70,13 +70,13 @@ test('a root admin who signs in after a member signed out on a league page lands
     await logOut(page);
   });
 
-  await test.step('the root admin signs in next and lands on Manage', async () => {
+  await test.step('the root admin signs in next and lands on Manage, on Findings', async () => {
     // Typed into the sign-in form sign-out left on screen, as a person would: `adminSignIn`
     // reloads `/` first, which drops the return path this test is about.
     await page.getByTestId('auth-login-identifier').fill(credentials.identifier);
     await page.getByTestId('auth-login-password').fill(credentials.password);
     await page.getByTestId('auth-login-submit').click();
-    await expect(page).toHaveURL(/\/manage\/sports(\?.*)?$/);
-    await expect(page.getByTestId('root-admin-sports-page')).toBeVisible();
+    await expect(page).toHaveURL(/\/manage\/findings(\?.*)?$/);
+    await expect(page.getByTestId('root-admin-sync-findings-page')).toBeVisible();
   });
 });

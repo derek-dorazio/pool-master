@@ -472,6 +472,10 @@ export const enUS = {
       CANCELLED: 'Cancelled',
       FINAL: 'Final',
     },
+    StartWatchHorizon: {
+      NEXT_2_DAYS: 'Next 2 days',
+      NEXT_7_DAYS: 'Next 7 days',
+    },
     StartWatchAction: {
       SYNC_SCORES: 'Sync scores',
       SYNC_SCHEDULE: 'Sync schedule',

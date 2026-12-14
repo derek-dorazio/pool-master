@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   changeProviderSyncFindingStatus,
+  countProviderSyncFindings,
   getProviderSyncFinding,
   linkProviderSyncFindingSlot,
   rerunProviderSyncFindingRatings,
@@ -28,6 +29,22 @@ export function useSyncFindingsQuery() {
       const response = await listProviderSyncFindings();
       return response.data.findings;
     },
+    retry: false,
+  });
+}
+
+/** How often the Findings menu reads its count again, so a finding the sync raises shows within a minute. */
+const FINDING_COUNTS_REFRESH_MS = 60_000;
+
+/** The Findings menu's count (#3308): how many findings need an action now, as the API counts them. */
+export function useSyncFindingCountsQuery() {
+  return useQuery({
+    queryKey: QueryKeys.rootAdmin.syncFindingCounts,
+    queryFn: async (): Promise<number> => {
+      const response = await countProviderSyncFindings();
+      return response.data.needsAction;
+    },
+    refetchInterval: FINDING_COUNTS_REFRESH_MS,
     retry: false,
   });
 }

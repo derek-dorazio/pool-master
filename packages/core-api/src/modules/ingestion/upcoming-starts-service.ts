@@ -10,6 +10,7 @@ import {
   gameStartWatchActionsOf,
   slotStartWatchActionsOf,
   StartPrecision,
+  StartWatchHorizon,
   startWatchStateOf,
   startWatchWindowOf,
   type SportEventStatus,
@@ -39,6 +40,8 @@ export interface UpcomingStartSlot extends Omit<UpcomingStartSlotView, 'games'>,
 export interface UpcomingStarts {
   /** The moment the read judged every row at. */
   asOf: Date;
+  /** How far ahead it read posted starts (#3308). */
+  horizon: StartWatchHorizon;
   /** The posted starts it lists, besides the rows holding an open start finding. */
   window: { from: Date; to: Date };
   slots: UpcomingStartSlot[];
@@ -58,12 +61,13 @@ export class UpcomingStartsService {
     this.now = options.now;
   }
 
-  async list(): Promise<UpcomingStarts> {
+  /** Every row on the watch at one moment, reading posted starts as far ahead as `horizon` (#3308). */
+  async list(horizon: StartWatchHorizon = StartWatchHorizon.NEXT_2_DAYS): Promise<UpcomingStarts> {
     const asOf = this.now();
-    const window = startWatchWindowOf(asOf);
+    const window = startWatchWindowOf(asOf, horizon);
     const views = await this.options.reader.findUpcomingStarts(window);
     const entered = await this.options.findings.enteredKickoffsOf(views.flatMap((view) => view.games.map((game) => ({ id: game.id, sportEventId: game.sportEventId, mappings: game.providerMappings }))));
-    return { asOf, window, slots: views.map((view) => slotRowOf(view, asOf, entered)) };
+    return { asOf, horizon, window, slots: views.map((view) => slotRowOf(view, asOf, entered)) };
   }
 }
 

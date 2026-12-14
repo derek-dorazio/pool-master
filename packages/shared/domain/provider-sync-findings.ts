@@ -13,7 +13,7 @@ import {
   ProviderSyncFindingStatus,
   SlotProviderMatchType,
   type ProviderSyncFindingReason,
-  type ProviderSyncFindingSeverity,
+  ProviderSyncFindingSeverity,
   type ProviderSyncKind,
   type SlotKind,
   type Sport,
@@ -323,6 +323,26 @@ export function providerSyncFindingSubjectMismatch(raise: Pick<ProviderSyncFindi
 export function providerSyncFindingActions(finding: Pick<ProviderSyncFinding, 'kind' | 'status'>): ProviderSyncFindingAction[] {
   if (finding.status !== ProviderSyncFindingStatus.OPEN) return [ProviderSyncFindingAction.REOPEN];
   return [...KIND_ACTIONS[finding.kind], ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE];
+}
+
+/**
+ * The severities a root admin must act on (#3308): an ERROR or a WARNING. An INFO finding is
+ * information only, something the sync left alone on purpose; Findings hides it behind "show"
+ * and the Findings menu count leaves it out.
+ */
+export const ACTION_NEEDED_SYNC_FINDING_SEVERITIES = [
+  ProviderSyncFindingSeverity.ERROR,
+  ProviderSyncFindingSeverity.WARNING,
+] as const satisfies readonly ProviderSyncFindingSeverity[];
+
+/**
+ * Whether a finding needs a root admin's action now (#3308): it is OPEN and of a severity in
+ * `ACTION_NEEDED_SYNC_FINDING_SEVERITIES`. The API sends it on each finding and counts the same
+ * findings for the Findings menu; the web app only reads it.
+ */
+export function providerSyncFindingNeedsAction(finding: Pick<ProviderSyncFinding, 'status' | 'severity'>): boolean {
+  return finding.status === ProviderSyncFindingStatus.OPEN
+    && (ACTION_NEEDED_SYNC_FINDING_SEVERITIES as readonly ProviderSyncFindingSeverity[]).includes(finding.severity);
 }
 
 /** The status actions a root admin takes on a finding's status route, and the status each sets. */

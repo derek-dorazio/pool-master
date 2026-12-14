@@ -2,14 +2,14 @@ import { createColumnHelper } from '@tanstack/react-table';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { StartPrecision, StartWatchStateOrder, type StartWatchState } from '@poolmaster/shared/domain';
 import { StatusBadge, Text, type DataGridOption } from '@/features/shared/ui';
+import { sportLeagueFilterOptions } from './sport-league-filter-options';
 import { START_WATCH_BADGE_TONES, startsInText, upcomingStartAt, upcomingStartName, type UpcomingStartRow } from './upcoming-starts-rows';
 
 const columnHelper = createColumnHelper<UpcomingStartRow>();
 
 /** The sport leagues on the watch, by name: the Sport league column's filter options. */
 export function upcomingStartLeagueOptions(rows: readonly UpcomingStartRow[]): DataGridOption[] {
-  const names = new Map(rows.map((row) => [row.slot.sportLeague.id, row.slot.sportLeague.name]));
-  return [...names].map(([value, label]) => ({ value, label })).sort((left, right) => left.label.localeCompare(right.label));
+  return sportLeagueFilterOptions(rows.map((row) => row.slot.sportLeague));
 }
 
 /** The line's status: the feed's for a Game, the slot's own (from its Matches) for a slot. */
@@ -17,7 +17,7 @@ function statusText(row: UpcomingStartRow): string {
   return row.game === null ? enumLabel('SeasonSlotStatus', row.slot.status) : enumLabel('MatchStatus', row.game.status);
 }
 
-/** Upcoming starts' columns (#3067), each explained behind its (i), for the leagues on the watch. */
+/** Starting soon's columns (#3067, #3308), each explained behind its (i), for the leagues on the watch. */
 export const upcomingStartColumns = (leagues: readonly DataGridOption[]) => [
   columnHelper.accessor('watchState', {
     header: 'Watch',

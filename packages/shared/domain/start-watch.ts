@@ -20,6 +20,7 @@ import {
   SportEventStatus,
   StartWatchAction,
   StartWatchActionOrder,
+  StartWatchHorizon,
   StartPrecision,
   StartWatchState,
 } from './enums';
@@ -41,6 +42,15 @@ const NEXT_START_GRACE_MS = 24 * HOUR_MS;
 
 /** How far ahead the start watch looks: 48 hours (#3063). */
 const START_WATCH_HORIZON_MS = 48 * HOUR_MS;
+
+/**
+ * How far ahead each Starting soon horizon reads (#3308): the next 2 days is the watch's own
+ * horizon; the next 7 days looks a week ahead.
+ */
+const START_WATCH_HORIZONS_MS: Readonly<Record<StartWatchHorizon, number>> = {
+  [StartWatchHorizon.NEXT_2_DAYS]: START_WATCH_HORIZON_MS,
+  [StartWatchHorizon.NEXT_7_DAYS]: 7 * 24 * HOUR_MS,
+};
 
 /**
  * How long a start stays on Upcoming starts after it passed: 12 hours (#3063). A row still under
@@ -117,9 +127,12 @@ export function slotGamesNotPlacedHolds(slot: { startsAt: Date; endsAt: Date }, 
   return slot.startsAt.getTime() < now.getTime() && now.getTime() - slot.endsAt.getTime() < OVERDUE_AFTER_MS;
 }
 
-/** The posted starts Upcoming starts lists at `now` (#3065): from 12 hours ago to the end of the watch horizon. */
-export function startWatchWindowOf(now: Date): { from: Date; to: Date } {
-  return { from: new Date(now.getTime() - START_WATCH_LOOKBACK_MS), to: startWatchHorizonEnd(now) };
+/**
+ * The posted starts Starting soon lists at `now` (#3065, #3308): from 12 hours ago to the end of
+ * the horizon asked for, the watch's own 48 hours unless the next 7 days are asked for.
+ */
+export function startWatchWindowOf(now: Date, horizon: StartWatchHorizon = StartWatchHorizon.NEXT_2_DAYS): { from: Date; to: Date } {
+  return { from: new Date(now.getTime() - START_WATCH_LOOKBACK_MS), to: new Date(now.getTime() + START_WATCH_HORIZONS_MS[horizon]) };
 }
 
 /**

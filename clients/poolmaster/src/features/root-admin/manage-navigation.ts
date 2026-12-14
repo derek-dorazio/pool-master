@@ -58,8 +58,17 @@ export const PROFILES_PATH = `${SPORTS_PATH}/profiles`;
 /** The global championship years (#2666), the Sports page's third tab. */
 export const CHAMPIONSHIP_YEARS_PATH = `${SPORTS_PATH}/championship-years`;
 
-/** Every synced slot and Game starting soon, or holding an open start finding (#3067), the Sports page's fourth tab. */
-export const UPCOMING_STARTS_PATH = `${SPORTS_PATH}/upcoming-starts`;
+/** Where Upcoming starts was, a Sports tab, before it became Findings' Starting soon tab (#3308). */
+export const LEGACY_UPCOMING_STARTS_PATH = `${SPORTS_PATH}/upcoming-starts`;
+
+/**
+ * Findings (#3308), the root admin's start page and a top menu item: what needs them, on its Open
+ * tab, and what starts soon, on its Starting soon tab.
+ */
+export const FINDINGS_PATH = '/manage/findings';
+
+/** Every synced slot and Game starting soon, or holding an open start finding (#3067), Findings' Starting soon tab (#3308). */
+export const STARTING_SOON_PATH = `${FINDINGS_PATH}/starting-soon`;
 
 /** Every system email and the email settings (#1872). */
 export const NOTIFICATIONS_PATH = '/manage/notifications';
@@ -83,11 +92,12 @@ export const CUSTOMER_USER_PARAM = 'user';
 export const PRICING_PATH = '/manage/pricing';
 
 /**
- * Manage's top menu, in order (#1848): Sports · Activity · Notifications · Providers · Customers ·
- * Plans · Pricing. Run event sync and Findings sit under Providers.
+ * Manage's top menu, in order (#1848, #3308): Sports · Findings · Activity · Notifications ·
+ * Providers · Customers · Plans · Pricing. Run event sync sits under Providers.
  */
 const MANAGE_SECTION_DEFINITIONS: ManageSectionDefinition[] = [
   { key: 'sports', title: 'Sports', to: SPORTS_PATH, paths: [SPORTS_PATH, '/manage/events', '/manage/content-configuration'] },
+  { key: 'findings', title: 'Findings', to: FINDINGS_PATH, paths: [FINDINGS_PATH] },
   { key: 'activity', title: 'Activity', to: ACTIVITY_PATH, paths: [ACTIVITY_PATH] },
   { key: 'notifications', title: 'Notifications', to: NOTIFICATIONS_PATH, paths: [NOTIFICATIONS_PATH] },
   { key: 'providers', title: 'Providers', to: PROVIDERS_PATH, paths: [PROVIDERS_PATH] },
@@ -96,8 +106,8 @@ const MANAGE_SECTION_DEFINITIONS: ManageSectionDefinition[] = [
   { key: 'pricing', title: 'Pricing', to: PRICING_PATH, paths: [PRICING_PATH] },
 ];
 
-/** Where `/manage` itself lands: Sports, every sport league in one grid. */
-export const MANAGE_LANDING_PATH = SPORTS_PATH;
+/** Where `/manage` itself lands (#3308): Findings, what needs the root admin now. */
+export const MANAGE_LANDING_PATH = FINDINGS_PATH;
 
 /** One user, opened in their dialog on Customers › Users (#1883). */
 export function buildManageUserPath(userId: string) {
@@ -112,12 +122,12 @@ export const LEGACY_SYNC_PATH = '/manage/sync';
 /** A root admin's manual sync of one event's feeds. */
 export const RUN_EVENT_SYNC_PATH = `${PROVIDERS_PATH}/run-event-sync`;
 
-/** The one list of problems the sync found (#1999), under Providers. */
-export const SYNC_FINDINGS_PATH = `${PROVIDERS_PATH}/findings`;
+/** Where Findings was, under Providers, before it became a top menu item (#3308). */
+export const LEGACY_SYNC_FINDINGS_PATH = `${PROVIDERS_PATH}/findings`;
 
 /** The page that maps an unmapped participant finding's feed id to a participant of its league. */
 export function buildSyncFindingMapParticipantPath(findingId: string) {
-  return `${SYNC_FINDINGS_PATH}/${findingId}/map-participant`;
+  return `${FINDINGS_PATH}/${findingId}/map-participant`;
 }
 
 /** The longest of `paths` the page sits at or under; 0 when none. */
@@ -125,8 +135,15 @@ function matchLength(pathname: string, paths: readonly string[]): number {
   return Math.max(0, ...paths.filter((path) => isAtOrUnder(pathname, path)).map((path) => path.length));
 }
 
-/** Manage's top tabs; a tool's sub-pages keep its tab lit, the tab with the longest matching path. */
-export function buildManageTabs(pathname: string): PageLinkTab[] {
+/** What the Findings menu item's count says, on hover. */
+export const FINDINGS_COUNT_HINT = 'Findings that need an action';
+
+/**
+ * Manage's top tabs; a tool's sub-pages keep its tab lit, the tab with the longest matching path.
+ * Findings carries `findingsCount`, the API's count of findings that need an action (#3308),
+ * once it has been read.
+ */
+export function buildManageTabs(pathname: string, findingsCount: number | null = null): PageLinkTab[] {
   const lengths = MANAGE_SECTION_DEFINITIONS.map((section) => matchLength(pathname, section.paths));
   const best = Math.max(...lengths);
   return MANAGE_SECTION_DEFINITIONS.map((section, index) => ({
@@ -134,6 +151,7 @@ export function buildManageTabs(pathname: string): PageLinkTab[] {
     label: section.title,
     testId: `root-admin-manage-menu-${section.key}`,
     to: section.to,
+    ...(section.key === 'findings' && findingsCount !== null ? { count: findingsCount, countHint: FINDINGS_COUNT_HINT } : {}),
   }));
 }
 
@@ -158,7 +176,7 @@ const STATIC_BREADCRUMB_LABELS: Record<string, string> = {
   schedule: 'Schedule',
   profiles: 'Profiles',
   'championship-years': 'Championship years',
-  'upcoming-starts': 'Upcoming starts',
+  'starting-soon': 'Starting soon',
 };
 
 /** A sport's two lists, labelled in the sport's own words: "Tournaments", "Golfers". */

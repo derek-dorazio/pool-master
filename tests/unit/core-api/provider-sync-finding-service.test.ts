@@ -109,6 +109,7 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
       .filter((row) => row.kind === kind && row.sportEvent?.id === sportEventId && row.status === ProviderSyncFindingStatus.WAIVED && row.providerValue !== null && providerValues.includes(row.providerValue))
       .map((row) => row.providerValue ?? '')),
     countOpen: async () => 0,
+    countOpenOfSeverities: async (severities) => rows.filter((row) => row.status === ProviderSyncFindingStatus.OPEN && severities.includes(row.severity)).length,
     findOpenLeagueValues: async () => new Set<string>(),
     resolveOpenBelowError: async () => 0,
     resolveOpenOfEvent: resolve('resolveOpenOfEvent'),
@@ -191,6 +192,19 @@ function service(overrides: Partial<ProviderSyncFindingServiceDeps> = {}) {
   };
   return { findings: new ProviderSyncFindingService(deps), table, bound, logger, patterns };
 }
+
+describe('ProviderSyncFindingService.countNeedingAction', () => {
+  it('counts the OPEN errors and warnings, leaving out an OPEN information-only finding and a resolved error', async () => {
+    const table = inMemoryFindings([
+      finding({ id: 'error', severity: ProviderSyncFindingSeverity.ERROR }),
+      finding({ id: 'warning', severity: ProviderSyncFindingSeverity.WARNING }),
+      finding({ id: 'info', severity: ProviderSyncFindingSeverity.INFO }),
+      finding({ id: 'resolved', severity: ProviderSyncFindingSeverity.ERROR, status: ProviderSyncFindingStatus.RESOLVED }),
+    ]);
+
+    expect(await service({ repository: table.repository }).findings.countNeedingAction()).toBe(2);
+  });
+});
 
 describe('providerSyncFindingActions', () => {
   it('offers an OPEN unmapped participant its map action, then resolve and waive', () => {

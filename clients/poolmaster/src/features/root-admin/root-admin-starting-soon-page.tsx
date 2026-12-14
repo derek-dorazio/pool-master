@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { enumLabel } from '@poolmaster/shared/display-strings';
-import { assertNever, StartWatchAction } from '@poolmaster/shared/domain';
+import { assertNever, explicitOrderValues, StartWatchAction, StartWatchHorizon, StartWatchHorizonOrder } from '@poolmaster/shared/domain';
 import {
   Chip,
   DataGrid,
@@ -17,7 +18,7 @@ import {
 } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { buildSportEventPath } from './manage-navigation';
-import { SportsPageTabs } from './sports-page-tabs';
+import { FindingsPageTabs } from './findings-page-tabs';
 import { EnterKickoffDialog, UpcomingSlotDialog, WaiveStartFindingDialog } from './upcoming-start-dialogs';
 import { upcomingStartColumns, upcomingStartLeagueOptions } from './upcoming-starts-columns';
 import {
@@ -34,14 +35,35 @@ import { useSyncEventScores, useSyncLeagueSchedule, useUpcomingStartsQuery } fro
 /** The dialog open over the grid, for one line. */
 type OpenDialog = { kind: 'kickoff' | 'waive' | 'window' | 'games'; row: UpcomingStartRow };
 
+/** Starting soon's link parameter for how far ahead it reads (#3308); absent, the next 2 days. */
+const HORIZON_PARAM = 'within';
+
+/** The horizons the API reads, nearest first. */
+const HORIZONS = explicitOrderValues(StartWatchHorizonOrder);
+
+/** The horizon a link names, or the next 2 days for none or one the API does not know. */
+function horizonOf(value: string | null): StartWatchHorizon {
+  return HORIZONS.find((horizon) => horizon === value) ?? StartWatchHorizon.NEXT_2_DAYS;
+}
+
 /**
- * /manage/sports/upcoming-starts (#3067, epic #3063): every synced Season slot and Game posted to
- * start soon, or holding an open start finding, each slot with its Games under it, the red lines
- * (a start missing, or passed with the feed still saying scheduled) pinned to the top. Every fact
- * and action is the API's; the page reads it again each minute. Root admin, desktop only.
+ * /manage/findings/starting-soon (#3067, epic #3063; #3308): Findings' Starting soon tab, once
+ * the Upcoming starts page. Every synced Season slot and Game posted to start within the next 2
+ * days, or the next 7, or holding an open start finding, each slot with its Games under it, the
+ * red lines (a start missing, or passed with the feed still saying scheduled) pinned to the top.
+ * Every fact and action is the API's; the page reads it again each minute. Root admin, desktop only.
  */
-export function RootAdminUpcomingStartsPage() {
-  const startsQuery = useUpcomingStartsQuery();
+export function RootAdminStartingSoonPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const horizon = horizonOf(searchParams.get(HORIZON_PARAM));
+  const startsQuery = useUpcomingStartsQuery(horizon);
+  const chooseHorizon = (value: string) => setSearchParams((current) => {
+    const params = new URLSearchParams(current);
+    const chosen = horizonOf(value);
+    if (chosen === StartWatchHorizon.NEXT_2_DAYS) params.delete(HORIZON_PARAM);
+    else params.set(HORIZON_PARAM, chosen);
+    return params;
+  });
   const preferences = useDisplayPreferences();
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const rows = useMemo(() => upcomingStartRowsOf(startsQuery.data?.slots ?? []), [startsQuery.data]);
@@ -78,14 +100,15 @@ export function RootAdminUpcomingStartsPage() {
   };
 
   return (
-    <section className="space-y-6" data-testid="root-admin-upcoming-starts-page">
+    <section className="space-y-6" data-testid="root-admin-starting-soon-page">
       <PageHeader
-        tabs={<SportsPageTabs active="upcoming-starts" />}
-        testId="root-admin-upcoming-starts-header"
-        title="Sports"
+        tabs={<FindingsPageTabs active="starting-soon" />}
+        testId="root-admin-starting-soon-header"
+        title="Findings"
         titleAside={(
-          <HelpTip label="About upcoming starts" testId="root-admin-upcoming-starts-help">
-            Every synced Season slot and Game posted to start soon or started lately, and anything
+          <HelpTip label="About starting soon" testId="root-admin-starting-soon-help">
+            Every synced Season slot and Game posted to start in the next 2 days, or the next 7, or
+            started lately, and anything
             holding an open start finding whatever its start. Red lines, pinned to
             the top, need a look now: no start time posted, or a start passed with the feed still
             saying scheduled. Each line&apos;s ⋯ holds what can be done about it. The page reads it again
@@ -95,24 +118,24 @@ export function RootAdminUpcomingStartsPage() {
       />
       <SectionCard
         padded
-        testId="root-admin-upcoming-starts"
-        title="Upcoming starts"
+        testId="root-admin-starting-soon"
+        title="Starting soon"
       >
         <QueryState
-          error={extractErrorMessage(startsQuery.error, { fallback: 'We could not load upcoming starts right now.' })}
-          loading="Loading upcoming starts..."
+          error={extractErrorMessage(startsQuery.error, { fallback: 'We could not load what starts soon right now.' })}
+          loading="Loading what starts soon..."
           query={startsQuery}
-          testId="root-admin-upcoming-starts-state"
+          testId="root-admin-starting-soon-state"
         >
           {(starts) => (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center gap-2" data-testid="root-admin-upcoming-starts-chips">
+              <div className="flex flex-wrap items-center gap-2" data-testid="root-admin-starting-soon-chips">
                 {START_WATCH_CHIP_STATES.map((state) => (
-                  <Chip data-testid={`root-admin-upcoming-starts-chip-${state}`} key={state} tone={START_WATCH_BADGE_TONES[state]}>
+                  <Chip data-testid={`root-admin-starting-soon-chip-${state}`} key={state} tone={START_WATCH_BADGE_TONES[state]}>
                     {`${String(counts.get(state) ?? 0)} ${enumLabel('StartWatchState', state).toLowerCase()}`}
                   </Chip>
                 ))}
-                <Text as="span" data-testid="root-admin-upcoming-starts-as-of" tone="muted">
+                <Text as="span" data-testid="root-admin-starting-soon-as-of" tone="muted">
                   {`Last read ${formatDateTimeDisplay(starts.asOf, preferences)}`}
                 </Text>
               </div>
@@ -120,7 +143,7 @@ export function RootAdminUpcomingStartsPage() {
                 columns={columns}
                 data={rows}
                 emptyMessage="Nothing synced starts soon, and no start finding is open."
-                filterTestIdPrefix="root-admin-upcoming-starts-filter"
+                filterTestIdPrefix="root-admin-starting-soon-filter"
                 getRowId={(row) => row.id}
                 rowActions={(row) => (
                   <RowActionsMenu
@@ -131,8 +154,18 @@ export function RootAdminUpcomingStartsPage() {
                 )}
                 rowTestId={(row) => `root-admin-upcoming-start-${row.id}`}
                 rowTone={(row) => START_WATCH_ROW_TONES[row.watchState]}
-                tableTestId="root-admin-upcoming-starts-table"
+                tableTestId="root-admin-starting-soon-table"
                 urlKey="upcomingStarts"
+                views={{
+                  label: 'How far ahead',
+                  onChange: chooseHorizon,
+                  options: HORIZONS.map((each) => ({
+                    value: each,
+                    label: enumLabel('StartWatchHorizon', each),
+                    testId: `root-admin-starting-soon-horizon-${each}`,
+                  })),
+                  value: horizon,
+                }}
               />
             </div>
           )}

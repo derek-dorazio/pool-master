@@ -38,7 +38,7 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
     schema: {
       tags: ['Ingestion'],
       summary: 'List sync findings',
-      description: 'Every sync finding kept, most recently seen first, each with its sport league, event, Provider and the actions it offers now (#1999). Nothing pages it: a resolved finding is deleted 90 days after it was resolved; open and waived ones are kept.',
+      description: 'Every sync finding kept, errors first, then warnings, then information only, each most recently seen first (#3308), each with its sport league, event, Provider and the actions it offers now (#1999). Nothing pages it: a resolved finding is deleted 90 days after it was resolved; open and waived ones are kept.',
       operationId: 'listProviderSyncFindings',
       response: { 200: schemaRef('ProviderSyncFindingListResponse'), ...errors() },
     },
@@ -46,6 +46,19 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
     const findings = await opts.syncFindings.list();
     request.log.info({ action: 'ingestion.syncFindings.listed', count: findings.length }, 'Listed sync findings');
     return reply.send({ findings: findings.map(toProviderSyncFindingDto) });
+  });
+
+  fastify.get('/counts', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
+    schema: {
+      tags: ['Ingestion'],
+      summary: 'Count sync findings that need an action',
+      description: 'The Findings menu\'s count (#3308): how many findings need a root admin\'s action now across every sport league, those listProviderSyncFindings marks needsAction (OPEN, ERROR or WARNING). One count.',
+      operationId: 'countProviderSyncFindings',
+      response: { 200: schemaRef('ProviderSyncFindingCountsResponse'), ...errors() },
+    },
+  }, async (_request, reply) => {
+    return reply.send({ needsAction: await opts.syncFindings.countNeedingAction() });
   });
 
   fastify.get<{ Params: { findingId: string } }>('/:findingId', {

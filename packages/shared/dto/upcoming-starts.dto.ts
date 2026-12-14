@@ -12,6 +12,7 @@ import {
   Sport,
   SportEventStatus,
   StartPrecision,
+  StartWatchHorizon,
   StartWatchAction,
   StartWatchState,
 } from '@poolmaster/shared/domain';
@@ -74,11 +75,18 @@ const UpcomingStartSlotDtoSchema = z.object({
   games: z.array(UpcomingStartGameDtoSchema).describe('Its Games on the watch, earliest kickoff first, those with none last.'),
 }).describe('A synced Season slot starting in the window, holding an open start finding, or holding a Game that is.');
 
+export const UpcomingStartsQuerySchema = z.object({
+  horizon: z.enum(StartWatchHorizon).optional().describe('How far ahead to read posted starts (#3308): NEXT_2_DAYS (48 hours, the watch\'s own horizon) or NEXT_7_DAYS. Omitted: NEXT_2_DAYS.'),
+}).describe('How far ahead Starting soon reads.');
+export type UpcomingStartsQuery = z.infer<typeof UpcomingStartsQuerySchema>;
+
 export const UpcomingStartsResponseSchema = z.object({
   asOf: DateTimeSchema.describe('The moment every row was judged at.'),
-  window: z.object({ from: DateTimeSchema, to: DateTimeSchema }).describe('The posted starts listed: from 12 hours before asOf to 48 hours after it. A row holding an open start finding is listed whatever its start.'),
+  horizon: z.enum(StartWatchHorizon).describe('The horizon read: the one asked for, or NEXT_2_DAYS.'),
+  window: z.object({ from: DateTimeSchema, to: DateTimeSchema }).describe('The posted starts listed: from 12 hours before asOf to the end of the horizon (48 hours after it, or 7 days for NEXT_7_DAYS). A row holding an open start finding is listed whatever its start.'),
   slots: z.array(UpcomingStartSlotDtoSchema).describe('Earliest posted start first, those with none last. Never paged.'),
 }).describe('Every synced slot and Game starting soon or holding an open start finding.');
 export type UpcomingStartsResponse = z.infer<typeof UpcomingStartsResponseSchema>;
 
+registerSchema('UpcomingStartsQuery', UpcomingStartsQuerySchema);
 registerSchema('UpcomingStartsResponse', UpcomingStartsResponseSchema);
