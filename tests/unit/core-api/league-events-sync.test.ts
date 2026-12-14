@@ -744,6 +744,25 @@ describe('LeagueEventsSync', () => {
         .map((sportEventId) => [{ sportEventId }, `${BackgroundJobType.TELL_SETTLED_EVENT_START}:${sportEventId}`]));
     });
 
+    it('a try whose outcome write fails after its run completed queues no tell job, and the retry answers the same TELL_SETTLED_EVENT_START jobs again, since it reads the settled starts from state (#3152)', async () => {
+      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+      const pga = syncedLeague(seasons, {}, seasonsOf({ next: { providerSeasonId: null } }));
+      const [first, second] = [randomUUID(), randomUUID()];
+      const keepProviderEventsCurrent = jest.fn(async (): Promise<ProviderEventsKeptCurrent> => ({ changes: [], settledStartEventIds: [first, second] }));
+      const { sync, runner, jobs, syncRuns, queueScheduled } = build({ leagues: [pga], seasons, keepProviderEventsCurrent });
+      await queueScheduled();
+      const [job] = jobs.rows;
+      jest.spyOn(jobs, 'enqueueAll').mockRejectedValueOnce(new Error('connection lost'));
+
+      await runner.drain();
+
+      expect(jobs.rows.map((row) => [row.type, row.status, row.attempts])).toEqual([[BackgroundJobType.SYNC_LEAGUE_EVENTS, BackgroundJobStatus.QUEUED, 1]]);
+      expect(syncRuns.rows.map((row) => row.status)).toEqual([ProviderSyncRunStatus.COMPLETED]);
+      const retried = await sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: pga.id }, { jobId: expectDefined(job).id, attempt: 2, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+      expect(jobsOfAnswer(retried).map((request) => [request.type, request.payload, request.dedupeKey])).toEqual([first, second]
+        .map((sportEventId) => [BackgroundJobType.TELL_SETTLED_EVENT_START, { sportEventId }, `${BackgroundJobType.TELL_SETTLED_EVENT_START}:${sportEventId}`]));
+    });
+
     it('raises EVENT_START_FLAPPING for an event the feed moved again so soon after members were told that no email went, and a full run resolves those it did not raise again (#1735)', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const pga = syncedLeague(seasons);
