@@ -1,0 +1,56 @@
+# CodeQL code scanning, as GitHub's "advanced setup": this workflow replaces the default setup the
+# repository used from 2026-10-27 so that the scan can read .github/codeql/codeql-config.yml
+# (test code out of scope, one query excluded with its reason). A repository on a personal account
+# cannot hand default setup a config file.
+#
+# The protect-main ruleset requires this tool's results on every pull request ("CodeQL: security
+# alerts high or higher"), so this runs on every PR with no path filter; a docs-only PR waits for
+# it too. The weekly run rescans main with the newest queries. See docs/CI-AND-QUALITY-GATES.md
+# "CodeQL code scanning".
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Mondays 09:23 UTC. GitHub may start a scheduled run late or skip it.
+    - cron: '23 9 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      # Uploads the results as code scanning alerts.
+      security-events: write
+      contents: read
+      actions: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # Neither language is built: CodeQL reads the source as it is.
+        language: [actions, javascript-typescript]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          config-file: ./.github/codeql/codeql-config.yml
+
+      - uses: github/codeql-action/analyze@v4
+        with:
+          # The category default setup used, so existing alerts and their dismissals carry over.
+          category: /language:${{ matrix.language }}

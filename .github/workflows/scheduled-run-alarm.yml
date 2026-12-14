@@ -17,6 +17,7 @@ on:
   workflow_run:
     workflows:
       - BALLDONTLIE feed drift
+      - CodeQL
       - Full-season suite
       - Known flaky tests
       - Sweep QA e2e residue
