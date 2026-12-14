@@ -140,8 +140,9 @@ job, listed under its event type in `DOMAIN_EVENT_HANDLERS`, its unit test (even
 requests out, none when `when` says no), the pinned map in `domain-event-handlers.test.ts`, and
 `npm run docs:domain-events`. `poolmaster/follow-ups-via-domain-events` (ESLint) refuses a job or a
 board rebuild queued anywhere else; an entry point that starts work rather than reacting to a
-change (a webhook, an admin's route, a sweep on a timer) says so with
-`// poolmaster-allow-direct-job: <what starts the work>` at the call. Every request names a `dedupeKey`, or says `// No dedupe: <reason>` on the line before (`poolmaster/job-request-dedupe-key`, #3015). A payload holds only ids, the moment of the change and who asked, with a typed `of` for its cases (`poolmaster/job-payload-shape`, #3014; `rules/architecture-rules.md` §4). A new kind of change is a member of `DomainEvent` and a value of
+change (a webhook, an admin's route, a sweep on a timer) is the only caller that queues a job
+directly. The `// poolmaster-allow-direct-job` markers at those calls are being removed (#3152
+hands the job starter to those entry points alone), and no new one is added. Every request names a `dedupeKey`, or says `// No dedupe: <reason>` on the line before (`poolmaster/job-request-dedupe-key`, #3015). A payload holds only ids, the moment of the change and who asked, with a typed `of` for its cases (`poolmaster/job-payload-shape`, #3014; `rules/architecture-rules.md` §4). A new kind of change is a member of `DomainEvent` and a value of
 `DomainEventType`; the map is exhaustive over it, so a type without an entry fails typecheck.
 
 Adding a type: a value in `BackgroundJobType` (domain enum and Prisma enum, by migration), its

@@ -83,7 +83,7 @@ describe('splitHomeContests', () => {
   const openLater = onEvent('open-later', '2026-05-20T12:00:00.000Z');
   const openSoon = onEvent('open-soon', '2026-04-20T12:00:00.000Z');
   const openThird = onEvent('open-third', '2026-04-25T12:00:00.000Z');
-  const full = onEvent('full', '2026-04-18T12:00:00.000Z', { entriesPerContest: 4, entryCount: 4 });
+  const full = onEvent('full', '2026-04-18T12:00:00.000Z', { entriesPerContest: 4, entryCount: 4, allEntryCount: 4, isFull: true });
   const draft = onEvent('draft', '2026-06-01T12:00:00.000Z', { status: 'DRAFT' });
 
   it('draws live contests first, then open ones soonest closing, at most three, and lists the rest under More contests', () => {
@@ -100,8 +100,8 @@ describe('splitHomeContests', () => {
     expect(more.map((contest) => contest.id)).toEqual(['full']);
   });
 
-  it('treats a contest full only of drafts as full, from the list\'s count of every entry', () => {
-    const fullOfDrafts = onEvent('drafts', '2026-04-18T12:00:00.000Z', { entriesPerContest: 4, entryCount: 1, allEntryCount: 4 });
+  it('treats a contest as full on the API\'s isFull alone, whatever its counts say', () => {
+    const fullOfDrafts = onEvent('drafts', '2026-04-18T12:00:00.000Z', { entriesPerContest: 4, entryCount: 1, allEntryCount: 1, isFull: true });
     const { heroes, more } = splitHomeContests([fullOfDrafts, openSoon], { showDrafts: false });
 
     expect(heroes.map((contest) => contest.id)).toEqual(['open-soon']);

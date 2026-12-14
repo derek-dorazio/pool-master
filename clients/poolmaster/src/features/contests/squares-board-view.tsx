@@ -151,7 +151,8 @@ export function SquaresBoardView({
       ?? board.entries.at(0)?.contestEntryId
       ?? null
     : myEntryId;
-  const boxCountOf = (contestEntryId: string) => board.boxes.filter((box) => box.contestEntryId === contestEntryId).length;
+  // Each entry's box count is the API's (#3133): the board never recounts its boxes.
+  const boxCountOf = (contestEntryId: string) => board.entries.find((entry) => entry.contestEntryId === contestEntryId)?.boxCount ?? 0;
   const myBoxCount = claimingEntryId === null ? 0 : boxCountOf(claimingEntryId);
   const isOver = board.contestStatus === ContestStatus.COMPLETED || squaresBoardGame(board)?.isFinal === true;
   const homeTeam = board.columnTeamName ?? displayString('page.contests.squaresHomeTeam');

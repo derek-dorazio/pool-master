@@ -152,13 +152,13 @@ context *is* `UserDto` + `LeagueMembership[]` + `SquadMembership[]`, all of whic
 exist as canonical shapes. This satisfies working rule 5 — the apparent gap turned out to
 already exist under another name.
 
-### Why the leagues list is the one exception
+### The leagues list is not an exception
 
-It is inherently N leagues and the viewer's relationship differs per league:
-`getLeagueSelectorOptions()` filters on `leagueRelationship.commissioner` and
-`sortLeaguesForOverview()` sorts by it, because the selector must show which of your
-leagues you run. That needs the relationship **as a set** — which is
-`LeagueMembership[]`, one array, not a field repeated on every row.
+This section once excused the web filtering and sorting the leagues list by the viewer's
+relationship. `rules/react-ui-rules.md` §3 *The web never reworks an API answer* now forbids
+that: `getLeagueSelectorOptions()` dropping inactive leagues unless the viewer runs them, and
+the start and plans pages picking the leagues the viewer runs, are defects under epic #3017.
+#3169 has the API answer those lists; #3140 has it send them in display order.
 
 ### Evidence that these were already residue, not design
 

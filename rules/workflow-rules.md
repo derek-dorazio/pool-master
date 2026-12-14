@@ -217,9 +217,14 @@ retires or moves a fact:
   that cites no code has not done this.
 - **Register each retired name in `scripts/retired-names.json`** with its epic and owner ticket
   under `$owners` (`"epic #E: #T: <its model home>"`) and today's count, and declare the new entry in `scripts/baseline-raises.json`
-  (reason "retired by #N"), which is the only way `rules:check:baseline-ratchet` lets a new
-  baseline key through. From then on `rules:check:retired-names` stops new readers appearing
-  while the slices are built, and the entry goes when the epic closes (*When an epic closes*).
+  (reason "retired by #N"), which `rules:check:baseline-ratchet` asks of any new key. From then
+  on `rules:check:retired-names` stops new readers appearing while the slices are built, and the
+  entry goes when the epic closes (*When an epic closes*). This file is a countdown of work an
+  open ticket owns, not an exception list: every entry names its ticket, only counts down and
+  is deleted at the epic's close, so it stands under `architecture-principles.md` principle 8.
+  A new change may declare two things in `baseline-raises.json` and nothing else: a retired
+  name, and a new sport's one definition export in `scripts/sport-registry-frozen.json` (the
+  `add-sport` skill). Neither excuses a finding.
 - **Re-map owners after every split.** When a ticket is split or merged, one pass checks that
   each plan line and each reader hit has exactly one owning ticket. A line that was carried
   "by slices 7 and 8" is carried by neither.
@@ -368,10 +373,12 @@ the same turn.
 ### Wide scans report; they file nothing
 
 A review sees one diff, so it cannot see a fact worked out in five places or a helper
-written three times; each copy looks fine on its own. Wide scans read the whole tree on a
-schedule (monthly, when an epic closes, or when the owner asks) to find what reviews let
-through. The `wide-scan` skill sequences them.
+written three times; each copy looks fine on its own. Wide scans read the whole tree, when
+the owner asks, to find what reviews let through. The `wide-scan` skill sequences them.
 
+- **A scan runs when the owner asks, with its question stated first.** None runs while the
+  moves in `architecture-principles.md` §5 are in flight: a finding from running the app
+  outranks a finding from reading it (§1 there).
 - **The output is a findings document, and nothing else.** A scan changes no code and files
   no ticket. The owner reads the findings and decides which become work; a finding the owner
   defers stays in the next scan's report.
@@ -502,6 +509,8 @@ league fills in.
 
 Plans and reviews reject sport- or league-specific special cases
 (`review-triggers.md` §7 *Reviewing for architectural fit*).
+
+## 2. Slice Execution and Rule Maintenance
 
 ### Slice Execution Rules
 
@@ -674,9 +683,12 @@ Keep this short — the point is a habit, not a ceremony.
 
 When a slice surfaces friction, avoidable rework, or a defect class:
 
-- **If it violated a rule that already exists**, the rule is not being enforced. Add
-  automation — a scanner, a lint rule, a tighter checklist — rather than only fixing the
-  one occurrence. A rule nothing checks is a suggestion.
+- **If it violated a rule that already exists**, the rule is not being held. Ask why the code
+  could express the mistake at all, and close that with the first step that can hold it: the
+  model, the API contract, structure, a type, a startup refusal, a real-path test
+  (`architecture-principles.md` §3 *How a rule is enforced*). A new scanner, lint rule or
+  checklist line is the last resort, never the reflex, and it goes through *Architecture
+  review before a cross-cutting change* (below) before it is built.
 - **If it exposed a rule gap**, update the matching `rules/*.md` file in the same effort, or
   open an issue for the rule change. Durable workflow changes belong in `rules/`, not in a
   slice's closing comment.
@@ -687,12 +699,37 @@ Per-slice validation catches what a slice broke. This catches what the slices ar
 collectively drifting toward, and it is worth a deliberate look after a large refactor, a
 batch of features, or any stretch where repeated defects suggest the rules are not holding.
 
+### Architecture review before a cross-cutting change
+
+A feature or defect fix that follows the existing patterns needs none of this. Everything else
+that changes how code is written across modules does: a new or changed pattern or convention,
+lint rule, check script, guard, marker, list, generator, CI gate, review lens, test layer or
+gate, shared helper used by more than one module, package or module boundary, and any change to
+how auth, transactions, jobs, events, caching, the clock, errors or logging work.
+
+- **Before any build**, the proposer writes five lines on the ticket: the problem with one real
+  example from the code; the principle it serves (`architecture-principles.md` §2); which
+  enforcement step holds it and why no earlier step can (§3); what it deletes; what it costs
+  every later change.
+- **The architecture reviewer answers go, change or stop** on the ticket, checked against the
+  code. A lane does not start a cross-cutting ticket without that verdict, and a design that
+  changes after the verdict goes back for another.
+- **One cross-cutting change per area at a time.** Two changes that each touch every service, or
+  every screen, run one after the other.
+- **A proposal that needs exceptions on its first day is not ready.** The code is fixed first, or
+  the proposal is narrowed (principle 8, *No grandfathering*).
+- **Prefer the standard tool.** If the framework, the compiler or a well-known library already
+  does it, the proposal says why that is not used.
+
 ### Know The CI Baseline Before You Start
 
 Check the relevant CI status before starting implementation, so an inherited red build is
 not mistaken for a regression the new slice introduced.
 
-- Do not stack new slices on a red `main` unless fixing that red is the work.
+- Do not stack new slices on a red `main` unless fixing that red is the work. The nightly
+  full-season suite (`season.yml`) counts: it is the one run that plays the real path, so a red
+  night is a defect ticketed that day and fixed before other API work merges
+  (`architecture-principles.md` §5 *In transition*, move A).
 - If failures already exist, say so before coding starts, and keep pre-existing failures
   distinct from ones the slice caused.
 
@@ -1035,6 +1072,12 @@ Rules:
   third code tweak. Do not use CI as a blind migration experiment loop.
 
 ### Allow markers
+
+**New code adds no marker of any word, and no new marker word is created**
+(`architecture-principles.md` principle 8 and §3). The markers that exist are decided by their
+tickets (#3150, #2833, the web fixes of epic #3017, and the moves in
+`architecture-principles.md` §5 *In transition*): each is fixed, or kept by a decision recorded
+on its ticket. Until then the rest of this section describes how the existing ones are checked.
 
 A rule or check that takes an escape hatch takes it inline, on the line before the finding:
 `// poolmaster-allow-<rule>: <reason>` (in JSX, the same text as a block comment). The reason says
