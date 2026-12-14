@@ -98,6 +98,15 @@ async function seedPage(offers: number, displayOrder: number, first = 0) {
   return page;
 }
 
+/**
+ * Another active NFL page with an event of its own. One page's answer reads the sport's other
+ * pages too, for its next up (#3140), so each run has more than one event to read, as a real
+ * sport does: the 2-offer run is not the only one reading a single event.
+ */
+function seedSiblingPage() {
+  return seedPage(1, 999);
+}
+
 describe('event pages cost the same statements for 2 offers as for 20', () => {
   it('GET the event page list: the same statements for 2 pages as for 20 (#1316)', async () => {
     await expectConstantQueries({
@@ -129,6 +138,7 @@ describe('event pages cost the same statements for 2 offers as for 20', () => {
     await expectConstantQueries({
       route: 'GET /api/v1/event-pages/{sportUrlSegment}/{sportLeagueUrlSegment}/{urlSegment}',
       seed: async (offers) => {
+        await seedSiblingPage();
         const page = await seedPage(offers, 1000);
         const { urlSegment: leagueSegment } = await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: page.sportLeagueId } });
         return { page, leagueSegment, viewer: await createTestUser() };
@@ -141,7 +151,10 @@ describe('event pages cost the same statements for 2 offers as for 20', () => {
   it('GET one event page: the same statements for 2 offers as for 20 (#1316)', async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/event-pages/{sportUrlSegment}/{urlSegment}',
-      seed: async (offers) => ({ page: await seedPage(offers, 1000), viewer: await createTestUser() }),
+      seed: async (offers) => {
+        await seedSiblingPage();
+        return { page: await seedPage(offers, 1000), viewer: await createTestUser() };
+      },
       call: ({ page, viewer }) => get(`/api/v1/event-pages/football/${page.urlSegment}`, viewer),
       rowsShown: (response) => okBody(response, EventPageResponseSchema).eventPage.offers.length,
     });
