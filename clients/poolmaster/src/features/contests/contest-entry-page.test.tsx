@@ -254,6 +254,7 @@ function buildSelectionState(selectionGroups: SelectionGroup[]) {
     contestName: 'Bohler Masters Tiered',
     sportEventId: 'event-1',
     acceptsPicks: true,
+    askedEntryHidden: false,
     contestType: 'TIERED',
     rosterSize: totalPicks,
     status: 'LIVE',
@@ -1189,6 +1190,8 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
           { id: 'entry-mine', userId: 'user-1', name: 'My Own Entry', status: 'DRAFT' },
         ],
         selectedEntryId: 'entry-mine',
+        // The API's answer (#3133): the entry asked for is another team's, hidden until the event starts.
+        askedEntryHidden: true,
         selectedEntryName: 'My Own Entry',
         myEntryId: 'entry-mine',
       },

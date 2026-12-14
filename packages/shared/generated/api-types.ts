@@ -1258,7 +1258,7 @@ export interface paths {
         put?: never;
         /**
          * Accept a league invitation using an invite code
-         * @description Accepts an invitation for the authenticated user and creates or reactivates a MEMBER membership in the target league. An email invitation can be accepted only by the account whose email it was sent to (400 `LEAGUE_INVITATION_EMAIL_MISMATCH`); an invite link can be used by anyone holding it. An inactive league refuses with 400 `LEAGUE_INACTIVE`.
+         * @description Accepts an invitation for the authenticated user and creates or reactivates a MEMBER membership in the target league. An email invitation can be accepted only by the account whose email it was sent to (400 `LEAGUE_INVITATION_EMAIL_MISMATCH`); an invite link can be used by anyone holding it. An inactive league refuses with 400 `LEAGUE_INACTIVE`. The joiner may send their team's name and icon (`teamName`, `teamIconKey`); the membership, the team and that name and icon are written in one transaction, so a name another team in the league holds (400 `SQUAD_NAME_TAKEN`) or a blank one (400 `SQUAD_NAME_REQUIRED`) refuses the whole join and nothing is written.
          */
         post: operations["acceptInvitation"];
         delete?: never;
@@ -7123,10 +7123,17 @@ export interface components {
              */
             role: "COMMISSIONER" | "MEMBER";
         };
-        /** @description Authenticated invitation-acceptance payload. */
+        /** @description Authenticated invitation-acceptance payload. The membership, the team and its chosen name and icon are written together or not at all. */
         AcceptInvitationRequest: {
             /** @description Invite code from the invite URL or invitation email. */
             inviteCode: string;
+            /** @description Name for the joiner's team, unique in the league. Left out, the team keeps the name the league gives it on joining (after the member, made unique). */
+            teamName?: string;
+            /**
+             * @description Built-in team icon for the joiner's team, from the curated PoolMaster team icon catalog. Left out, the team keeps its icon.
+             * @enum {string}
+             */
+            teamIconKey?: "CAPTAIN_SMILE_SUNSET" | "CAPTAIN_SMILE_FIELD" | "CAPTAIN_SMILE_OCEAN" | "CAPTAIN_SMILE_MIDNIGHT" | "CAPTAIN_SMILE_CANDY" | "CAPTAIN_WINK_SUNSET" | "CAPTAIN_WINK_FIELD" | "CAPTAIN_WINK_OCEAN" | "CAPTAIN_WINK_MIDNIGHT" | "CAPTAIN_WINK_CANDY" | "CHAMPION_BEARD_SUNSET" | "CHAMPION_BEARD_FIELD" | "CHAMPION_BEARD_OCEAN" | "CHAMPION_BEARD_MIDNIGHT" | "CHAMPION_BEARD_CANDY" | "MAVERICK_MASK_SUNSET" | "MAVERICK_MASK_FIELD" | "MAVERICK_MASK_OCEAN" | "MAVERICK_MASK_MIDNIGHT" | "MAVERICK_MASK_CANDY" | "STARFACE_SUNSET" | "STARFACE_FIELD" | "STARFACE_OCEAN" | "STARFACE_MIDNIGHT" | "STARFACE_CANDY" | "HELMET_STRIPE_SUNSET" | "HELMET_STRIPE_FIELD" | "HELMET_STRIPE_OCEAN" | "HELMET_STRIPE_MIDNIGHT" | "HELMET_STRIPE_CANDY" | "HELMET_BOLT_SUNSET" | "HELMET_BOLT_FIELD" | "HELMET_BOLT_OCEAN" | "HELMET_BOLT_MIDNIGHT" | "HELMET_BOLT_CANDY" | "HELMET_HORN_SUNSET" | "HELMET_HORN_FIELD" | "HELMET_HORN_OCEAN" | "HELMET_HORN_MIDNIGHT" | "HELMET_HORN_CANDY" | "HELMET_WING_SUNSET" | "HELMET_WING_FIELD" | "HELMET_WING_OCEAN" | "HELMET_WING_MIDNIGHT" | "HELMET_WING_CANDY" | "HELMET_GRID_SUNSET" | "HELMET_GRID_FIELD" | "HELMET_GRID_OCEAN" | "HELMET_GRID_MIDNIGHT" | "HELMET_GRID_CANDY" | "GOLF_BAG_SUNSET" | "GOLF_BAG_FIELD" | "GOLF_BAG_OCEAN" | "GOLF_BAG_MIDNIGHT" | "GOLF_BAG_CANDY" | "WHISTLE_BADGE_SUNSET" | "WHISTLE_BADGE_FIELD" | "WHISTLE_BADGE_OCEAN" | "WHISTLE_BADGE_MIDNIGHT" | "WHISTLE_BADGE_CANDY" | "STOPWATCH_BADGE_SUNSET" | "STOPWATCH_BADGE_FIELD" | "STOPWATCH_BADGE_OCEAN" | "STOPWATCH_BADGE_MIDNIGHT" | "STOPWATCH_BADGE_CANDY" | "MEGAPHONE_SUNSET" | "MEGAPHONE_FIELD" | "MEGAPHONE_OCEAN" | "MEGAPHONE_MIDNIGHT" | "MEGAPHONE_CANDY" | "FOAM_FINGER_SUNSET" | "FOAM_FINGER_FIELD" | "FOAM_FINGER_OCEAN" | "FOAM_FINGER_MIDNIGHT" | "FOAM_FINGER_CANDY" | "BULL_HEAD_SUNSET" | "BULL_HEAD_FIELD" | "BULL_HEAD_OCEAN" | "BULL_HEAD_MIDNIGHT" | "BULL_HEAD_CANDY" | "LUCKY_DUCK_SUNSET" | "LUCKY_DUCK_FIELD" | "LUCKY_DUCK_OCEAN" | "LUCKY_DUCK_MIDNIGHT" | "LUCKY_DUCK_CANDY" | "TURBO_TURTLE_SUNSET" | "TURBO_TURTLE_FIELD" | "TURBO_TURTLE_OCEAN" | "TURBO_TURTLE_MIDNIGHT" | "TURBO_TURTLE_CANDY" | "FIRE_PIZZA_SUNSET" | "FIRE_PIZZA_FIELD" | "FIRE_PIZZA_OCEAN" | "FIRE_PIZZA_MIDNIGHT" | "FIRE_PIZZA_CANDY" | "BANANA_BAT_SUNSET" | "BANANA_BAT_FIELD" | "BANANA_BAT_OCEAN" | "BANANA_BAT_MIDNIGHT" | "BANANA_BAT_CANDY";
         };
         /** @description A league. Returned wherever a league is read — the selector, league home, and root-admin management rows are the same object. */
         LeagueDto: {
@@ -20567,6 +20574,8 @@ export interface components {
             enteredSquadCount?: number;
             /** @description Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes. */
             allEntryCount?: number;
+            /** @description Whether the contest holds as many entries as it takes (#3133): `allEntryCount` has reached `entriesPerContest`, by the one rule the entry create applies (every team's drafts count). Never true for a contest with no limit. Apart from the viewer: `canEnter` also weighs their team. A client says a contest is full, or leaves it out of the contests taking entries, on this answer alone and never compares the counts itself. Present on the list and single-contest reads; omitted on the contest writes. */
+            isFull?: boolean;
             /** @description Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type. */
             membersPick: boolean;
             /** @description Whether the contest takes entries and entry changes now (#2881), by the one rule the entry create, update and withdraw apply: it is Open, undrawn, its league is active, and none of its events has started. A client says entries are open, shows when they close, and offers changes on this answer alone; it does not judge it from the status or the clock. Present on the list and single-contest reads; omitted on the contest writes. */
@@ -21387,6 +21396,8 @@ export interface components {
                 enteredSquadCount?: number;
                 /** @description Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes. */
                 allEntryCount?: number;
+                /** @description Whether the contest holds as many entries as it takes (#3133): `allEntryCount` has reached `entriesPerContest`, by the one rule the entry create applies (every team's drafts count). Never true for a contest with no limit. Apart from the viewer: `canEnter` also weighs their team. A client says a contest is full, or leaves it out of the contests taking entries, on this answer alone and never compares the counts itself. Present on the list and single-contest reads; omitted on the contest writes. */
+                isFull?: boolean;
                 /** @description Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type. */
                 membersPick: boolean;
                 /** @description Whether the contest takes entries and entry changes now (#2881), by the one rule the entry create, update and withdraw apply: it is Open, undrawn, its league is active, and none of its events has started. A client says entries are open, shows when they close, and offers changes on this answer alone; it does not judge it from the status or the clock. Present on the list and single-contest reads; omitted on the contest writes. */
@@ -21583,6 +21594,8 @@ export interface components {
                 enteredSquadCount?: number;
                 /** @description Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes. */
                 allEntryCount?: number;
+                /** @description Whether the contest holds as many entries as it takes (#3133): `allEntryCount` has reached `entriesPerContest`, by the one rule the entry create applies (every team's drafts count). Never true for a contest with no limit. Apart from the viewer: `canEnter` also weighs their team. A client says a contest is full, or leaves it out of the contests taking entries, on this answer alone and never compares the counts itself. Present on the list and single-contest reads; omitted on the contest writes. */
+                isFull?: boolean;
                 /** @description Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type. */
                 membersPick: boolean;
                 /** @description Whether the contest takes entries and entry changes now (#2881), by the one rule the entry create, update and withdraw apply: it is Open, undrawn, its league is active, and none of its events has started. A client says entries are open, shows when they close, and offers changes on this answer alone; it does not judge it from the status or the clock. Present on the list and single-contest reads; omitted on the contest writes. */
@@ -22007,6 +22020,8 @@ export interface components {
             }[];
             availableParticipantIds: string[];
             selectedEntryId?: string | null;
+            /** @description Whether the entry asked for (`entryId`) is one whose picks the viewer may not see in this event (#3133): another team's, while the event's picks are still hidden, or no entry of the contest. The room then answers the viewer's own entry (`selectedEntryId`) instead. False when no entry is asked for. A client shows the asked entry's picks as hidden on this answer alone, never by comparing `selectedEntryId` with the entry it asked for. */
+            askedEntryHidden: boolean;
             selectedEntryName?: string | null;
             tiebreakerValue?: number | null;
             /** @description The contest's tiebreaker (#368): what the viewed entry guesses and the range a save takes; null when the contest has none, and its entries guess nothing. */

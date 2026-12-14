@@ -266,10 +266,10 @@ export function fixedEntryLimitOf(contestType: ContestType): number | null {
   return contestType === ContestType.SQUARES ? 1 : null;
 }
 
-const maxEntriesPerSquadSchema = z.number().int().min(1).nullable()
+export const MaxEntriesPerSquadSchema = z.number().int().min(1).nullable()
   .describe('Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.');
 
-const withEntryLimit = { maxEntriesPerSquad: maxEntriesPerSquadSchema };
+const withEntryLimit = { maxEntriesPerSquad: MaxEntriesPerSquadSchema };
 
 /**
  * Rules with an entries-per-team limit: what a template presets (its scoring is its own row,
@@ -290,7 +290,7 @@ export const ContestRulesWithEntryLimitSchema = z.discriminatedUnion('contestTyp
 const scoringSchema = ContestScoringRequestSchema.optional()
   .describe("The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.");
 
-const withEntryLimitAndScoring = { maxEntriesPerSquad: maxEntriesPerSquadSchema, scoring: scoringSchema };
+const withEntryLimitAndScoring = { maxEntriesPerSquad: MaxEntriesPerSquadSchema, scoring: scoringSchema };
 
 /**
  * Rules with an entries-per-team limit and, optionally, scoring settings: what a commissioner
@@ -360,4 +360,14 @@ export function toCents(dollars: number): number {
  */
 export function squadHasEntryRoom(entryCount: number, maxEntriesPerSquad: number | null): boolean {
   return maxEntriesPerSquad === null || entryCount < maxEntriesPerSquad;
+}
+
+/**
+ * Whether a contest holding `allEntryCount` entries, every team's drafts included, takes another
+ * under its cap (`entriesPerContest`, null: no limit; #947, #987). The one rule the entry create
+ * applies under the contest's lock, `canEnter` starts from, and the contest reads answer as
+ * `isFull` (#3133).
+ */
+export function contestHasEntryRoom(allEntryCount: number, entriesPerContest: number | null): boolean {
+  return entriesPerContest === null || allEntryCount < entriesPerContest;
 }
