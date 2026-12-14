@@ -9,8 +9,7 @@ import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 // Registers the named components these routes $ref (#192).
 import '@poolmaster/shared/dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import type { LeagueMembershipRepository } from '@poolmaster/shared/db';
-import { leagueFromPath, leagueScope } from '../leagues/permissions';
+import { leagueFromPath, leagueScope, type LeagueScopedModuleOptions } from '../leagues/permissions';
 import { createHistoryHandlers } from './handler';
 import type { HistoryService } from './service';
 import { describePlanFeatureGate, requirePlanFeatures } from '../plans/plan-feature-gate';
@@ -19,17 +18,15 @@ import { AccessRole } from '../../plugins/route-access';
 
 const MEMBERS_ONLY = 'Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.';
 
-export interface HistoryModuleOptions extends YearGatedModuleOptions {
-  history: HistoryService;
-  /** Who is a member of the league in the path: the routes' access scope. */
-  leagueMemberships: LeagueMembershipRepository;
+export interface HistoryModuleOptions extends YearGatedModuleOptions, LeagueScopedModuleOptions {
+  historyService: HistoryService;
 }
 
 export function historyModule(fastify: FastifyInstance, opts: HistoryModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
   const membersLeague = leagueScope(opts.leagueMemberships, leagueFromPath);
-  const handlers = createHistoryHandlers(opts.history, opts.planEntitlements);
+  const handlers = createHistoryHandlers(opts.historyService, opts.planEntitlements);
   const inPlan = (...features: PlanFeature[]) => requirePlanFeatures(opts.planEntitlements, features);
 
   fastify.get('/summary', {

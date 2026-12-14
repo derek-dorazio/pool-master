@@ -390,7 +390,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     logger: app.log,
   });
   // The public event pages (#1007), for their routes and the commissioner notices that link to them.
-  const eventPages = createEventPageService({
+  const eventPageService = createEventPageService({
     now: systemClock,
     pages: adapters.eventPages,
     openingReader: () => createContestOpeningReader(prisma),
@@ -455,7 +455,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   // Each league's Premium preview ending reminder is a job the preview notices sweep queues (#2852).
   const planPreviewNotices = createPlanPreviewNotices(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements });
   // Each league's commissioner notices are a job the commissioner notices sweep queues (#2850).
-  const commissionerNotices = createCommissionerNotices(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, eventPages });
+  const commissionerNotices = createCommissionerNotices(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, eventPages: eventPageService });
   // Live standings have no sweep: a results write queues its event's job, which queues each live contest's (#2849).
   const liveStandings = createLiveStandings(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements });
   // Each draft event's warning runs as its own job, which the sweep queues (#2917).
@@ -838,19 +838,19 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(squadsModule, { prefix: '/api/v1/leagues/:id/squads', email, memberJoined });
   app.register(invitationsModule, { prefix: '/api/v1/invitations', email, memberJoined });
   app.register(teamInvitationsModule, { prefix: '/api/v1/team-invitations', email, memberJoined, signInRateLimit });
-  app.register(contestsModule, { prefix: '/api/v1/leagues/:id/contests', email, planEntitlements, domainEvents, cups: cupService });
+  app.register(contestsModule, { prefix: '/api/v1/leagues/:id/contests', email, planEntitlements, domainEvents, cupService });
   app.register(contestManagementModule, {
     prefix: '/api/v1/leagues/:id/contest-management',
     email,
     planEntitlements,
     domainEvents,
-    cups: cupService,
+    cupService,
   });
   app.register(contestsByIdModule, { prefix: '/api/v1/contests', email, planEntitlements });
   // A closed championship year needs PAST_YEARS on the routes that read one (#2021).
   app.register(cupsModule, { prefix: '/api/v1/leagues/:id/cups', planEntitlements, closedYears: adapters.leagueChampionshipYears, cupService, cups: adapters.cups, leagueMemberships: adapters.leagueMemberships });
   app.register(championshipModule, { prefix: '/api/v1/leagues/:id/championship', planEntitlements, closedYears: adapters.leagueChampionshipYears });
-  app.register(historyModule, { prefix: '/api/v1/leagues/:id/history', planEntitlements, closedYears: adapters.leagueChampionshipYears, history: historyService, leagueMemberships: adapters.leagueMemberships });
+  app.register(historyModule, { prefix: '/api/v1/leagues/:id/history', planEntitlements, closedYears: adapters.leagueChampionshipYears, historyService, leagueMemberships: adapters.leagueMemberships });
   app.register(contestConfigTemplatesModule, { prefix: '/api/v1/contest-config-templates', cdn });
   app.register(eventsModule, {
     prefix: '/api/v1/events',
@@ -883,7 +883,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(platformPointsProfilesModule, { prefix: '/api/v1/points-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
   app.register(championshipYearsAdminModule, { prefix: '/api/v1/championship-years', championshipYearsAdmin: new ChampionshipYearAdminService({ now: systemClock, years: adapters.championshipYears }) });
   app.register(platformChampionshipProfilesModule, { prefix: '/api/v1/championship-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
-  app.register(eventPagesModule, { prefix: '/api/v1/event-pages', eventPages });
+  app.register(eventPagesModule, { prefix: '/api/v1/event-pages', eventPageService });
   app.register(participantsModule, { prefix: '/api/v1/participants', domainEvents });
   app.register(platformModule, { prefix: '/api/v1/platform', ingestionConfigService, platformSettingsService, cdn });
   app.register(emailTestModule, { prefix: '/api/v1/platform/email', emailTest });

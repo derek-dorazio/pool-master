@@ -27,7 +27,7 @@ export function contestManagementModule(
   // Every write here is refused in an inactive league (#2692): the service checks the contest it loads (`assertLeagueWritable`), at no extra query.
   const contestManagementService = createContestManagementService(prisma, fastify.log, opts.planEntitlements, {
     domainEvents: opts.domainEvents,
-    cups: opts.cups,
+    cupService: opts.cupService,
     contestOpened: createContestNotices(prisma, {
       email: opts.email,
       appBaseUrl: readApplicationBaseUrl(process.env),

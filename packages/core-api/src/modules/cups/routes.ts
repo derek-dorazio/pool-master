@@ -9,8 +9,8 @@ import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 // Registers the named components these routes $ref (#192).
 import '@poolmaster/shared/dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import type { CupRepository, LeagueMembershipRepository } from '@poolmaster/shared/db';
-import { leagueFromPath, leagueScope } from '../leagues/permissions';
+import type { CupRepository } from '@poolmaster/shared/db';
+import { leagueFromPath, leagueScope, type LeagueScopedModuleOptions } from '../leagues/permissions';
 import { describePlanFeatureGate, requirePlanFeatures } from '../plans/plan-feature-gate';
 import type { YearGatedModuleOptions } from '../plans/routes';
 import { createCupHandlers } from './handler';
@@ -19,12 +19,10 @@ import { AccessRole } from '../../plugins/route-access';
 
 const MEMBERS_ONLY = 'Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.';
 
-export interface CupsModuleOptions extends YearGatedModuleOptions {
+export interface CupsModuleOptions extends YearGatedModuleOptions, LeagueScopedModuleOptions {
   cupService: CupService;
   /** The cup a route's path names, for the year its plan gate reads. */
   cups: Pick<CupRepository, 'findById'>;
-  /** Who is a member of the league in the path: the routes' access scope. */
-  leagueMemberships: LeagueMembershipRepository;
 }
 
 export function cupsModule(fastify: FastifyInstance, opts: CupsModuleOptions): void {

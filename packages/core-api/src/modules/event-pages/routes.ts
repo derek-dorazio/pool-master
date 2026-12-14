@@ -41,7 +41,7 @@ const SPORT_ADDRESS_PARAMS = {
 const PAGE_READ = 'Active or retired: a retired page has no offers and names the page its URL redirects to, if any. Each offer carries its slot definition\'s next Season slot that can still take the contest (the one under way, else the soonest upcoming), with the event that owns it, and whether Create contest would take it now (OPEN) or later (NOT_YET); an offer with no such slot is left out.';
 
 export interface EventPagesModuleOptions {
-  eventPages: EventPageService;
+  eventPageService: EventPageService;
 }
 
 export function eventPagesModule(fastify: FastifyInstance, opts: EventPagesModuleOptions): void {
@@ -49,7 +49,7 @@ export function eventPagesModule(fastify: FastifyInstance, opts: EventPagesModul
   // No write reaches these caches: the pages are seeded by migration, and an offer's next slot and
   // whether it opens follow the events, so each task's copy is at most one TTL old (#1181).
   const ttlMs = readPublicReadCacheTtlMs(process.env);
-  const handlers = createEventPageHandlers(opts.eventPages, {
+  const handlers = createEventPageHandlers(opts.eventPageService, {
     lists: new ReadCache<EventPageView[]>(ttlMs),
     pages: new ReadCache<EventPageView>(ttlMs),
   }, systemClock);

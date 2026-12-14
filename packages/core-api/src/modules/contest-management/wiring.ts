@@ -34,7 +34,7 @@ import { ContestManagementService, type ContestManagementServiceDeps } from './s
 
 /** The cups a new contest is counted in (#841, #2036): the app's one cup service, handed in by the composition root. */
 export interface CupsForContestsOptions {
-  cups: ContestManagementServiceDeps['cups'];
+  cupService: ContestManagementServiceDeps['cups'];
 }
 
 export function createContestManagementService(
@@ -67,7 +67,7 @@ export function createContestManagementService(
       rounds: new PrismaSportEventRoundRepository(prisma),
       seats: new PrismaBracketSeatRepository(prisma),
     }),
-    cups: options.cups,
+    cups: options.cupService,
     planEntitlements,
     championshipYears: new PrismaLeagueChampionshipYearRepository(prisma),
     clutchCardOffering: new PrismaClutchCardOfferingReader(prisma),
