@@ -3221,6 +3221,18 @@
       "key": "RaceResultUploadRequest",
       "now": 7,
       "reason": "retired by #3283"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ValuationSource.MANUAL",
+      "now": 9,
+      "reason": "retired by #3287"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EventSlotsTab",
+      "now": 2,
+      "reason": "retired by #3284"
     }
   ]
 }
