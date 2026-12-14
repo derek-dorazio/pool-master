@@ -41905,12 +41905,14 @@ export type GetHealthData = {
     url: '/health';
 };
 
-export type GetHealthResponses = {
+export type GetHealthErrors = {
     /**
-     * Default Response
+     * Standard API error envelope.
      */
-    200: unknown;
+    429: ErrorEnvelope;
 };
+
+export type GetHealthError = GetHealthErrors[keyof GetHealthErrors];
 
 export type GetRootVersionData = {
     body?: never;
@@ -41918,6 +41920,15 @@ export type GetRootVersionData = {
     query?: never;
     url: '/version/';
 };
+
+export type GetRootVersionErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type GetRootVersionError = GetRootVersionErrors[keyof GetRootVersionErrors];
 
 export type GetRootVersionResponses = {
     /**
@@ -42002,6 +42013,10 @@ export type RefreshTokenErrors = {
      * Standard API error envelope.
      */
     401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type RefreshTokenError = RefreshTokenErrors[keyof RefreshTokenErrors];
@@ -42027,6 +42042,10 @@ export type LogoutUserErrors = {
      * Standard API error envelope.
      */
     400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type LogoutUserError = LogoutUserErrors[keyof LogoutUserErrors];
@@ -42164,6 +42183,10 @@ export type DeleteUserErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type DeleteUserError = DeleteUserErrors[keyof DeleteUserErrors];
@@ -42206,6 +42229,10 @@ export type GetUserErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetUserError = GetUserErrors[keyof GetUserErrors];
@@ -42252,6 +42279,10 @@ export type UpdateUserProfileErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type UpdateUserProfileError = UpdateUserProfileErrors[keyof UpdateUserProfileErrors];
@@ -42298,6 +42329,10 @@ export type UpdateUserPreferencesErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type UpdateUserPreferencesError = UpdateUserPreferencesErrors[keyof UpdateUserPreferencesErrors];
@@ -42340,6 +42375,10 @@ export type GetUserEmailPreferencesErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetUserEmailPreferencesError = GetUserEmailPreferencesErrors[keyof GetUserEmailPreferencesErrors];
@@ -42382,6 +42421,10 @@ export type UpdateUserEmailPreferenceErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type UpdateUserEmailPreferenceError = UpdateUserEmailPreferenceErrors[keyof UpdateUserEmailPreferenceErrors];
@@ -42424,6 +42467,10 @@ export type ListUserPaymentsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListUserPaymentsError = ListUserPaymentsErrors[keyof ListUserPaymentsErrors];
@@ -42470,6 +42517,10 @@ export type ChangeUserPasswordErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ChangeUserPasswordError = ChangeUserPasswordErrors[keyof ChangeUserPasswordErrors];
@@ -42562,6 +42613,10 @@ export type DisableUserErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type DisableUserError = DisableUserErrors[keyof DisableUserErrors];
@@ -42608,6 +42663,10 @@ export type EnableUserErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type EnableUserError = EnableUserErrors[keyof EnableUserErrors];
@@ -42678,6 +42737,15 @@ export type GetVersionData = {
     url: '/api/v1/version/';
 };
 
+export type GetVersionErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type GetVersionError = GetVersionErrors[keyof GetVersionErrors];
+
 export type GetVersionResponses = {
     /**
      * Public service version metadata for deployment and stale-release diagnostics.
@@ -42703,6 +42771,10 @@ export type ListLeaguesErrors = {
      * Standard API error envelope.
      */
     401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListLeaguesError = ListLeaguesErrors[keyof ListLeaguesErrors];
@@ -42732,6 +42804,10 @@ export type CreateLeagueErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type CreateLeagueError = CreateLeagueErrors[keyof CreateLeagueErrors];
@@ -42771,6 +42847,10 @@ export type DeleteLeagueErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type DeleteLeagueError = DeleteLeagueErrors[keyof DeleteLeagueErrors];
@@ -42806,6 +42886,10 @@ export type GetLeagueErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetLeagueError = GetLeagueErrors[keyof GetLeagueErrors];
@@ -42841,6 +42925,10 @@ export type GetLeagueByCodeErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetLeagueByCodeError = GetLeagueByCodeErrors[keyof GetLeagueByCodeErrors];
@@ -42880,6 +42968,10 @@ export type UpdateLeagueDetailsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type UpdateLeagueDetailsError = UpdateLeagueDetailsErrors[keyof UpdateLeagueDetailsErrors];
@@ -42923,6 +43015,10 @@ export type UpdateLeagueCupSettingsErrors = {
      * Standard API error envelope.
      */
     422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type UpdateLeagueCupSettingsError = UpdateLeagueCupSettingsErrors[keyof UpdateLeagueCupSettingsErrors];
@@ -42966,6 +43062,10 @@ export type UpdateLeaguePlanErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type UpdateLeaguePlanError = UpdateLeaguePlanErrors[keyof UpdateLeaguePlanErrors];
@@ -43128,6 +43228,10 @@ export type GetLeagueFavoriteSportLeaguesErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetLeagueFavoriteSportLeaguesError = GetLeagueFavoriteSportLeaguesErrors[keyof GetLeagueFavoriteSportLeaguesErrors];
@@ -43167,6 +43271,10 @@ export type UpdateLeagueEventEmailSettingsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type UpdateLeagueEventEmailSettingsError = UpdateLeagueEventEmailSettingsErrors[keyof UpdateLeagueEventEmailSettingsErrors];
@@ -43206,6 +43314,10 @@ export type UpdateLeagueFeatureSwitchesErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type UpdateLeagueFeatureSwitchesError = UpdateLeagueFeatureSwitchesErrors[keyof UpdateLeagueFeatureSwitchesErrors];
@@ -43241,6 +43353,10 @@ export type GetLeagueSetupGuideErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetLeagueSetupGuideError = GetLeagueSetupGuideErrors[keyof GetLeagueSetupGuideErrors];
@@ -43280,6 +43396,10 @@ export type ConfirmLeagueSetupSettingsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ConfirmLeagueSetupSettingsError = ConfirmLeagueSetupSettingsErrors[keyof ConfirmLeagueSetupSettingsErrors];
@@ -43319,6 +43439,10 @@ export type DismissLeagueSetupGuideErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type DismissLeagueSetupGuideError = DismissLeagueSetupGuideErrors[keyof DismissLeagueSetupGuideErrors];
@@ -43358,6 +43482,10 @@ export type InactivateLeagueErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type InactivateLeagueError = InactivateLeagueErrors[keyof InactivateLeagueErrors];
@@ -43397,6 +43525,10 @@ export type ActivateLeagueErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ActivateLeagueError = ActivateLeagueErrors[keyof ActivateLeagueErrors];
@@ -43428,6 +43560,10 @@ export type ListLeagueInvitationsErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListLeagueInvitationsError = ListLeagueInvitationsErrors[keyof ListLeagueInvitationsErrors];
@@ -43463,6 +43599,10 @@ export type SendLeagueInvitationsErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type SendLeagueInvitationsError = SendLeagueInvitationsErrors[keyof SendLeagueInvitationsErrors];
@@ -43503,6 +43643,10 @@ export type ResendLeagueInvitationErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ResendLeagueInvitationError = ResendLeagueInvitationErrors[keyof ResendLeagueInvitationErrors];
@@ -43538,6 +43682,10 @@ export type GenerateInviteLinkErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GenerateInviteLinkError = GenerateInviteLinkErrors[keyof GenerateInviteLinkErrors];
@@ -43578,6 +43726,10 @@ export type RevokeInviteLinkErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type RevokeInviteLinkError = RevokeInviteLinkErrors[keyof RevokeInviteLinkErrors];
@@ -43609,6 +43761,10 @@ export type ListLeagueMembersErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListLeagueMembersError = ListLeagueMembersErrors[keyof ListLeagueMembersErrors];
@@ -43649,6 +43805,10 @@ export type ChangeMemberRoleErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ChangeMemberRoleError = ChangeMemberRoleErrors[keyof ChangeMemberRoleErrors];
@@ -43688,6 +43848,10 @@ export type LeaveLeagueErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type LeaveLeagueError = LeaveLeagueErrors[keyof LeaveLeagueErrors];
@@ -43707,6 +43871,15 @@ export type ListLeaguePlansData = {
     query?: never;
     url: '/api/v1/plans/';
 };
+
+export type ListLeaguePlansErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListLeaguePlansError = ListLeaguePlansErrors[keyof ListLeaguePlansErrors];
 
 export type ListLeaguePlansResponses = {
     /**
@@ -43739,6 +43912,10 @@ export type ListLeaguePaymentsErrors = {
      * CONTEST_NOT_FOUND — no such contest in this league.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListLeaguePaymentsError = ListLeaguePaymentsErrors[keyof ListLeaguePaymentsErrors];
@@ -43775,6 +43952,10 @@ export type GetContestExpansionErrors = {
      * CONTEST_NOT_FOUND — no such contest in this league.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetContestExpansionError = GetContestExpansionErrors[keyof GetContestExpansionErrors];
@@ -43819,6 +44000,10 @@ export type ExpandContestErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ExpandContestError = ExpandContestErrors[keyof ExpandContestErrors];
@@ -43906,6 +44091,10 @@ export type ListLeagueSquadsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListLeagueSquadsError = ListLeagueSquadsErrors[keyof ListLeagueSquadsErrors];
@@ -43945,6 +44134,10 @@ export type CreateLeagueSquadErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type CreateLeagueSquadError = CreateLeagueSquadErrors[keyof CreateLeagueSquadErrors];
@@ -44029,6 +44222,10 @@ export type GetLeagueSquadErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetLeagueSquadError = GetLeagueSquadErrors[keyof GetLeagueSquadErrors];
@@ -44069,6 +44266,10 @@ export type UpdateLeagueSquadErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type UpdateLeagueSquadError = UpdateLeagueSquadErrors[keyof UpdateLeagueSquadErrors];
@@ -44109,6 +44310,10 @@ export type InactivateLeagueSquadErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type InactivateLeagueSquadError = InactivateLeagueSquadErrors[keyof InactivateLeagueSquadErrors];
@@ -44149,6 +44354,10 @@ export type AddSquadOwnerErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type AddSquadOwnerError = AddSquadOwnerErrors[keyof AddSquadOwnerErrors];
@@ -44190,6 +44399,10 @@ export type RemoveSquadOwnerErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type RemoveSquadOwnerError = RemoveSquadOwnerErrors[keyof RemoveSquadOwnerErrors];
@@ -44229,6 +44442,10 @@ export type ListSquadOwnerInvitationsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListSquadOwnerInvitationsError = ListSquadOwnerInvitationsErrors[keyof ListSquadOwnerInvitationsErrors];
@@ -44269,6 +44486,10 @@ export type CreateSquadOwnerInvitationErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type CreateSquadOwnerInvitationError = CreateSquadOwnerInvitationErrors[keyof CreateSquadOwnerInvitationErrors];
@@ -44310,6 +44531,10 @@ export type ReplaceSquadOwnerErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ReplaceSquadOwnerError = ReplaceSquadOwnerErrors[keyof ReplaceSquadOwnerErrors];
@@ -44350,6 +44575,10 @@ export type RevokeSquadOwnerInvitationErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type RevokeSquadOwnerInvitationError = RevokeSquadOwnerInvitationErrors[keyof RevokeSquadOwnerInvitationErrors];
@@ -44381,6 +44610,10 @@ export type GetInvitationPreviewErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetInvitationPreviewError = GetInvitationPreviewErrors[keyof GetInvitationPreviewErrors];
@@ -44414,6 +44647,10 @@ export type AcceptInvitationErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type AcceptInvitationError = AcceptInvitationErrors[keyof AcceptInvitationErrors];
@@ -44445,6 +44682,10 @@ export type GetTeamOwnerInvitationPreviewErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetTeamOwnerInvitationPreviewError = GetTeamOwnerInvitationPreviewErrors[keyof GetTeamOwnerInvitationPreviewErrors];
@@ -44478,6 +44719,10 @@ export type AcceptTeamOwnerInvitationErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type AcceptTeamOwnerInvitationError = AcceptTeamOwnerInvitationErrors[keyof AcceptTeamOwnerInvitationErrors];
@@ -44555,6 +44800,10 @@ export type ListContestsErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListContestsError = ListContestsErrors[keyof ListContestsErrors];
@@ -44598,6 +44847,10 @@ export type CreateContestErrors = {
      * The event, format or template cannot make this contest. The event: SPORT_EVENT_NOT_FOUND, SPORT_EVENT_NOT_RELEASED, SPORT_EVENT_FIELD_NOT_LOADED. The cutoff, one code per kind: CONTEST_FIRST_GAME_STARTED (the event has started) or CONTEST_SQUARES_GAME_STARTED (the squares game has kicked off). The format, which follows from the contest type: CONTEST_FORMAT_NOT_ALLOWED (the event does not allow it). The games of a pick'em or survivor contest: CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED, or CONTEST_EVENT_SPREAD_MISSING (a pick'em pool against the spread on a week with a game lacking its spread). CONTEST_SPREAD_NOT_OFFERED: a pick'em pool against the spread from a template whose setup offers no spread (#792, #2016). The coverage: CONTEST_COVERAGE_NO_LISTED_SLOT (the events hold none of the slots the template lists), CONTEST_COVERAGE_SLOT_NOT_CHOSEN (a one-slot template lists several of them and no `startingSlotId` chooses one), CONTEST_COVERAGE_SLOT_NOT_COVERABLE (`startingSlotId` is not a listed slot of the events). The configuration: CONTEST_RULES_CONTEST_TYPE_MISMATCH (rules of another contest type than the contest's), CONTEST_TIER_FIELD_OUT_OF_RANGE, CONTEST_BUDGET_FIELD_OUT_OF_RANGE (counted scores above the roster size), CONTEST_CONFIGURATION_INVALID (template missing, inactive, or for another contest type), or CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH (the template is one sport league's own preset and the event belongs to another league; a template with no sport league is offered for every league of its sport).
      */
     422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type CreateContestError = CreateContestErrors[keyof CreateContestErrors];
@@ -44629,6 +44882,10 @@ export type ListContestFinishedYearsErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListContestFinishedYearsError = ListContestFinishedYearsErrors[keyof ListContestFinishedYearsErrors];
@@ -44660,6 +44917,10 @@ export type ListMyContestEntriesErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListMyContestEntriesError = ListMyContestEntriesErrors[keyof ListMyContestEntriesErrors];
@@ -44704,6 +44965,10 @@ export type ListSportLeaguesUsedErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListSportLeaguesUsedError = ListSportLeaguesUsedErrors[keyof ListSportLeaguesUsedErrors];
@@ -44735,6 +45000,10 @@ export type GetLeaguePlanUsageErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetLeaguePlanUsageError = GetLeaguePlanUsageErrors[keyof GetLeaguePlanUsageErrors];
@@ -44770,6 +45039,10 @@ export type ListContestOfferingsErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListContestOfferingsError = ListContestOfferingsErrors[keyof ListContestOfferingsErrors];
@@ -44814,6 +45087,10 @@ export type GetContestOfferingAtSlotErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetContestOfferingAtSlotError = GetContestOfferingAtSlotErrors[keyof GetContestOfferingAtSlotErrors];
@@ -44854,6 +45131,10 @@ export type GetContestConfigurationErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetContestConfigurationError = GetContestConfigurationErrors[keyof GetContestConfigurationErrors];
@@ -44902,6 +45183,10 @@ export type UpdateContestConfigurationErrors = {
      * CONTEST_RULES_CONTEST_TYPE_MISMATCH — the rules are of another contest type than the contest's. CONTEST_TIER_FIELD_OUT_OF_RANGE — the tiered rules do not fit the event's tiers. CONTEST_BUDGET_FIELD_OUT_OF_RANGE — counted scores above the roster size.
      */
     422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type UpdateContestConfigurationError = UpdateContestConfigurationErrors[keyof UpdateContestConfigurationErrors];
@@ -44950,6 +45235,10 @@ export type OpenContestErrors = {
      * CONTEST_TIER_FIELD_OUT_OF_RANGE — the stored configuration no longer fits the event's tiers; edit the draft first. CONTEST_RULES_CONTEST_TYPE_MISMATCH or CONTEST_BUDGET_FIELD_OUT_OF_RANGE — stored rules that break their contest type's checks.
      */
     422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type OpenContestError = OpenContestErrors[keyof OpenContestErrors];
@@ -44998,6 +45287,10 @@ export type SetContestCoverageErrors = {
      * SPORT_EVENT_NOT_RELEASED or SPORT_EVENT_FIELD_NOT_LOADED — an event contests cannot be built on yet. CONTEST_FIRST_GAME_STARTED or CONTEST_SQUARES_GAME_STARTED — its cutoff has passed: the event has started, or the squares game has kicked off. CONTEST_EVENTS_LEAGUE_MISMATCH — an event from another sport league. CONTEST_EVENTS_SEASON_MISMATCH — an event of another Season than the contest's, fixed at creation. CONTEST_COVERAGE_NO_LISTED_SLOT, CONTEST_COVERAGE_SLOT_NOT_CHOSEN or CONTEST_COVERAGE_SLOT_NOT_COVERABLE — the events and starting slot do not give the template a slot to cover, as at create. CONTEST_DRAW_SINGLE_EVENT, CONTEST_BRACKET_SINGLE_EVENT, CONTEST_SQUARES_SINGLE_EVENT or CONTEST_CLUTCH_CARD_SINGLE_EVENT — a one-event contest given more. CONTEST_TIER_FIELD_OUT_OF_RANGE — the rules do not fit the new event. CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED or CONTEST_EVENT_SPREAD_MISSING — a week that cannot be picked under the pick'em rules.
      */
     422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type SetContestCoverageError = SetContestCoverageErrors[keyof SetContestCoverageErrors];
@@ -45037,6 +45330,10 @@ export type DeleteContestErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type DeleteContestError = DeleteContestErrors[keyof DeleteContestErrors];
@@ -45072,6 +45369,10 @@ export type GetContestErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetContestError = GetContestErrors[keyof GetContestErrors];
@@ -45111,6 +45412,10 @@ export type ListContestEntriesErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListContestEntriesError = ListContestEntriesErrors[keyof ListContestEntriesErrors];
@@ -45151,6 +45456,10 @@ export type WithdrawContestEntryErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type WithdrawContestEntryError = WithdrawContestEntryErrors[keyof WithdrawContestEntryErrors];
@@ -45191,6 +45500,10 @@ export type GetContestEntryErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetContestEntryError = GetContestEntryErrors[keyof GetContestEntryErrors];
@@ -45235,6 +45548,10 @@ export type UpdateContestEntryErrors = {
      * Standard API error envelope.
      */
     422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type UpdateContestEntryError = UpdateContestEntryErrors[keyof UpdateContestEntryErrors];
@@ -45279,6 +45596,10 @@ export type GetContestLeaderboardErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetContestLeaderboardError = GetContestLeaderboardErrors[keyof GetContestLeaderboardErrors];
@@ -45318,6 +45639,10 @@ export type GetBracketLeaderboardErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetBracketLeaderboardError = GetBracketLeaderboardErrors[keyof GetBracketLeaderboardErrors];
@@ -45357,6 +45682,10 @@ export type GetPickEmLeaderboardErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetPickEmLeaderboardError = GetPickEmLeaderboardErrors[keyof GetPickEmLeaderboardErrors];
@@ -45396,6 +45725,10 @@ export type GetSurvivorLeaderboardErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetSurvivorLeaderboardError = GetSurvivorLeaderboardErrors[keyof GetSurvivorLeaderboardErrors];
@@ -45439,6 +45772,10 @@ export type EnterContestErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type EnterContestError = EnterContestErrors[keyof EnterContestErrors];
@@ -45479,6 +45816,10 @@ export type ListCupsErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListCupsError = ListCupsErrors[keyof ListCupsErrors];
@@ -45510,6 +45851,10 @@ export type ListCupSeasonsErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListCupSeasonsError = ListCupSeasonsErrors[keyof ListCupSeasonsErrors];
@@ -45550,6 +45895,10 @@ export type GetCupProjectionErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetCupProjectionError = GetCupProjectionErrors[keyof GetCupProjectionErrors];
@@ -45587,6 +45936,10 @@ export type GetCupSquadPointsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetCupSquadPointsError = GetCupSquadPointsErrors[keyof GetCupSquadPointsErrors];
@@ -45618,6 +45971,10 @@ export type ListChampionshipYearsErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListChampionshipYearsError = ListChampionshipYearsErrors[keyof ListChampionshipYearsErrors];
@@ -45649,6 +46006,10 @@ export type GetChampionshipCalendarErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetChampionshipCalendarError = GetChampionshipCalendarErrors[keyof GetChampionshipCalendarErrors];
@@ -45693,6 +46054,10 @@ export type ListChampionshipProfilesErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListChampionshipProfilesError = ListChampionshipProfilesErrors[keyof ListChampionshipProfilesErrors];
@@ -45736,6 +46101,10 @@ export type GetChampionshipErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetChampionshipError = GetChampionshipErrors[keyof GetChampionshipErrors];
@@ -45767,6 +46136,10 @@ export type GetHistorySummaryErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetHistorySummaryError = GetHistorySummaryErrors[keyof GetHistorySummaryErrors];
@@ -45798,6 +46171,10 @@ export type ListPerpetualTrophiesErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListPerpetualTrophiesError = ListPerpetualTrophiesErrors[keyof ListPerpetualTrophiesErrors];
@@ -45829,6 +46206,10 @@ export type ListRecordsErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListRecordsError = ListRecordsErrors[keyof ListRecordsErrors];
@@ -45865,6 +46246,10 @@ export type GetSquadHistoryErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetSquadHistoryError = GetSquadHistoryErrors[keyof GetSquadHistoryErrors];
@@ -45901,6 +46286,10 @@ export type GetSquadRecurringContestsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetSquadRecurringContestsError = GetSquadRecurringContestsErrors[keyof GetSquadRecurringContestsErrors];
@@ -45946,6 +46335,10 @@ export type GetSquadYearErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetSquadYearError = GetSquadYearErrors[keyof GetSquadYearErrors];
@@ -46006,6 +46399,10 @@ export type ListContestResultsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListContestResultsError = ListContestResultsErrors[keyof ListContestResultsErrors];
@@ -46042,6 +46439,10 @@ export type GetSquadLatestContestsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetSquadLatestContestsError = GetSquadLatestContestsErrors[keyof GetSquadLatestContestsErrors];
@@ -46082,6 +46483,10 @@ export type ListRecentlyFinalContestsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListRecentlyFinalContestsError = ListRecentlyFinalContestsErrors[keyof ListRecentlyFinalContestsErrors];
@@ -46120,6 +46525,10 @@ export type ListContestConfigTemplatesErrors = {
      * Standard API error envelope.
      */
     400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListContestConfigTemplatesError = ListContestConfigTemplatesErrors[keyof ListContestConfigTemplatesErrors];
@@ -46213,6 +46622,10 @@ export type ListEventsErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListEventsError = ListEventsErrors[keyof ListEventsErrors];
@@ -46378,6 +46791,10 @@ export type GetEventErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetEventError = GetEventErrors[keyof GetEventErrors];
@@ -46503,6 +46920,10 @@ export type ListEventRoundsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListEventRoundsError = ListEventRoundsErrors[keyof ListEventRoundsErrors];
@@ -46695,6 +47116,10 @@ export type ListEventParticipantsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListEventParticipantsError = ListEventParticipantsErrors[keyof ListEventParticipantsErrors];
@@ -46947,6 +47372,10 @@ export type ListEventSlotParticipantsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListEventSlotParticipantsError = ListEventSlotParticipantsErrors[keyof ListEventSlotParticipantsErrors];
@@ -46979,6 +47408,10 @@ export type ListEventSlotTiersErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListEventSlotTiersError = ListEventSlotTiersErrors[keyof ListEventSlotTiersErrors];
@@ -47578,6 +48011,10 @@ export type GetEventBracketErrors = {
      * Standard API error envelope.
      */
     422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetEventBracketError = GetEventBracketErrors[keyof GetEventBracketErrors];
@@ -47664,6 +48101,10 @@ export type ListEventSquaresGamesErrors = {
      * Standard API error envelope.
      */
     422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListEventSquaresGamesError = ListEventSquaresGamesErrors[keyof ListEventSquaresGamesErrors];
@@ -48742,6 +49183,10 @@ export type ListSportsErrors = {
      * Standard API error envelope.
      */
     401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListSportsError = ListSportsErrors[keyof ListSportsErrors];
@@ -48772,6 +49217,10 @@ export type ListSportLeaguesErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListSportLeaguesError = ListSportLeaguesErrors[keyof ListSportLeaguesErrors];
@@ -48879,6 +49328,10 @@ export type GetSportLeagueErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetSportLeagueError = GetSportLeagueErrors[keyof GetSportLeagueErrors];
@@ -49251,6 +49704,10 @@ export type ListSportLeagueSeasonsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListSportLeagueSeasonsError = ListSportLeagueSeasonsErrors[keyof ListSportLeagueSeasonsErrors];
@@ -49498,6 +49955,10 @@ export type ListSportLeagueParticipantsErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ListSportLeagueParticipantsError = ListSportLeagueParticipantsErrors[keyof ListSportLeagueParticipantsErrors];
@@ -50012,6 +50473,15 @@ export type ListEventPagesData = {
     url: '/api/v1/event-pages/';
 };
 
+export type ListEventPagesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListEventPagesError = ListEventPagesErrors[keyof ListEventPagesErrors];
+
 export type ListEventPagesResponses = {
     /**
      * The active event pages with a slot coming.
@@ -50046,6 +50516,10 @@ export type GetEventPageErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetEventPageError = GetEventPageErrors[keyof GetEventPageErrors];
@@ -50080,6 +50554,10 @@ export type GetEventPageAtSportAddressErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetEventPageAtSportAddressError = GetEventPageAtSportAddressErrors[keyof GetEventPageAtSportAddressErrors];
@@ -50287,6 +50765,10 @@ export type GetParticipantErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetParticipantError = GetParticipantErrors[keyof GetParticipantErrors];
@@ -51686,6 +52168,10 @@ export type ReceiveBalldontlieWebhookErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ReceiveBalldontlieWebhookError = ReceiveBalldontlieWebhookErrors[keyof ReceiveBalldontlieWebhookErrors];
@@ -51715,6 +52201,10 @@ export type ReceiveSesEventErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ReceiveSesEventError = ReceiveSesEventErrors[keyof ReceiveSesEventErrors];
@@ -51745,6 +52235,10 @@ export type UnsubscribeFromEmailErrors = {
      * Standard API error envelope.
      */
     400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type UnsubscribeFromEmailError = UnsubscribeFromEmailErrors[keyof UnsubscribeFromEmailErrors];
@@ -51793,6 +52287,10 @@ export type GetSelectionStateErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetSelectionStateError = GetSelectionStateErrors[keyof GetSelectionStateErrors];
@@ -51838,6 +52336,10 @@ export type UnselectContestPickErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type UnselectContestPickError = UnselectContestPickErrors[keyof UnselectContestPickErrors];
@@ -51883,6 +52385,10 @@ export type SelectContestPickErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type SelectContestPickError = SelectContestPickErrors[keyof SelectContestPickErrors];
@@ -51928,6 +52434,10 @@ export type SubmitContestEntryErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type SubmitContestEntryError = SubmitContestEntryErrors[keyof SubmitContestEntryErrors];
@@ -51973,6 +52483,10 @@ export type GetGamePicksErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetGamePicksError = GetGamePicksErrors[keyof GetGamePicksErrors];
@@ -52022,6 +52536,10 @@ export type SaveGamePicksErrors = {
      * Standard API error envelope.
      */
     422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type SaveGamePicksError = SaveGamePicksErrors[keyof SaveGamePicksErrors];
@@ -52067,6 +52585,10 @@ export type SubmitGamePicksErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type SubmitGamePicksError = SubmitGamePicksErrors[keyof SubmitGamePicksErrors];
@@ -52110,6 +52632,10 @@ export type RunContestDrawErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type RunContestDrawError = RunContestDrawErrors[keyof RunContestDrawErrors];
@@ -52153,6 +52679,10 @@ export type GetSquaresBoardErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type GetSquaresBoardError = GetSquaresBoardErrors[keyof GetSquaresBoardErrors];
@@ -52198,6 +52728,10 @@ export type ClearSquaresBoxErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ClearSquaresBoxError = ClearSquaresBoxErrors[keyof ClearSquaresBoxErrors];
@@ -52243,6 +52777,10 @@ export type ClaimSquaresBoxErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type ClaimSquaresBoxError = ClaimSquaresBoxErrors[keyof ClaimSquaresBoxErrors];
@@ -52286,6 +52824,10 @@ export type DrawSquaresNumbersErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type DrawSquaresNumbersError = DrawSquaresNumbersErrors[keyof DrawSquaresNumbersErrors];
@@ -52329,6 +52871,10 @@ export type PreviewRosterPicksErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type PreviewRosterPicksError = PreviewRosterPicksErrors[keyof PreviewRosterPicksErrors];
@@ -52368,6 +52914,10 @@ export type PreviewGamePicksErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type PreviewGamePicksError = PreviewGamePicksErrors[keyof PreviewGamePicksErrors];

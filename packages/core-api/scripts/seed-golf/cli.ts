@@ -80,7 +80,7 @@ async function signIn(baseUrl: string, identifier: string, password: string): Pr
       throw new Error(`Sign-in as ${identifier} failed: ${error instanceof Error ? error.message : JSON.stringify(error)}`);
     });
   const { accessToken } = login.data.tokens;
-  // A 429 from the root admin rate limit waits and sends again (#1834).
+  // A 429 from the request limit waits and sends again (#3227).
   const client = createClient(createConfig({ baseUrl, fetch: fetchWaitingOutRateLimit(), throwOnError: true }));
   client.interceptors.request.use((request: Request) => {
     request.headers.set('Authorization', `Bearer ${accessToken}`);
