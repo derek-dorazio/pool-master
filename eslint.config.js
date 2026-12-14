@@ -30,21 +30,9 @@ const CLOCK_YEAR_BASELINE = Object.fromEntries(
     .filter(([key]) => !key.startsWith('$')),
 );
 
-// #2107: the enum string literals each grandfathered web file may still have, by repo path.
-const ENUM_STRING_LITERAL_BASELINE = Object.fromEntries(
-  Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/enum-string-literal-baseline.json', import.meta.url), 'utf8')))
-    .filter(([key]) => !key.startsWith('$')),
-);
-
 // #2107: the DTO-shaped local types each grandfathered web file may still have, by repo path.
 const DTO_SHAPE_BASELINE = Object.fromEntries(
   Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/dto-shape-baseline.json', import.meta.url), 'utf8')))
-    .filter(([key]) => !key.startsWith('$')),
-);
-
-// #2114: the domain lookups by name each grandfathered file may still have, by repo path.
-const NAME_MATCH_BASELINE = Object.fromEntries(
-  Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/name-match-baseline.json', import.meta.url), 'utf8')))
     .filter(([key]) => !key.startsWith('$')),
 );
 
@@ -57,12 +45,6 @@ const RAW_SQL_BASELINE = Object.fromEntries(
 // #2115: the positional picks of a domain item each grandfathered file may still have, by repo path.
 const POSITIONAL_PICK_BASELINE = Object.fromEntries(
   Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/positional-pick-baseline.json', import.meta.url), 'utf8')))
-    .filter(([key]) => !key.startsWith('$')),
-);
-
-// #1962: the English strings each grandfathered page file may still type, by repo path.
-const PAGE_TEXT_BASELINE = Object.fromEntries(
-  Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/page-text-baseline.json', import.meta.url), 'utf8')))
     .filter(([key]) => !key.startsWith('$')),
 );
 
@@ -406,8 +388,7 @@ export default tseslint.config(
   },
   {
     // #1962: a page shows its sentences through displayString (page.<feature>.* keys). Root admin
-    // pages are not localized (Derek, 2026-12-04). Files still typing English sit on a
-    // shrink-only baseline.
+    // pages are not localized (Derek, 2026-12-04).
     files: ['clients/poolmaster/src/**/*.tsx'],
     ignores: [
       'clients/poolmaster/src/features/root-admin/**',
@@ -417,7 +398,15 @@ export default tseslint.config(
       '**/*.stories.tsx',
     ],
     plugins: { poolmaster },
-    rules: { 'poolmaster/no-inline-page-text': ['error', { baseline: PAGE_TEXT_BASELINE }] },
+    rules: { 'poolmaster/no-inline-page-text': 'error' },
+  },
+  {
+    // #3130: a form bound is read from the API request schema (rules/react-ui-rules.md §5
+    // *Form State Discipline*). Tests build their own schemas and are left out.
+    files: ['clients/poolmaster/src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}', '**/*.spec.{ts,tsx}', '**/*.stories.tsx', 'clients/poolmaster/src/test/**'],
+    plugins: { poolmaster },
+    rules: { 'poolmaster/no-literal-form-bounds': 'error' },
   },
   {
     // #1697: Tile's panel corner only on the panels rules/ux-rules.md §12 item 13 names. The
@@ -742,7 +731,7 @@ export default tseslint.config(
   },
   {
     // #2114: no domain row looked up by its name (rules/domain-model-conventions-rules.md §17).
-    // Files that still have one sit on a shrink-only baseline; tests build rows by name freely.
+    // Tests build rows by name freely.
     files: ['packages/core-api/src/**/*.ts', 'packages/shared/**/*.ts', 'clients/poolmaster/src/**/*.{ts,tsx}'],
     ignores: [
       'packages/shared/generated/**',
@@ -754,18 +743,17 @@ export default tseslint.config(
       '**/*.stories.tsx',
     ],
     plugins: { poolmaster },
-    rules: { 'poolmaster/no-name-match': ['error', { baseline: NAME_MATCH_BASELINE }] },
+    rules: { 'poolmaster/no-name-match': 'error' },
   },
   {
     // #2107: the web app names a shared enum member, never its value as a string, in a
     // comparison, a case label or a literal type (rules/domain-model-conventions-rules.md §17).
-    // Files that still have one sit on a shrink-only baseline; tests and stories write values
-    // freely.
+    // Tests and stories write values freely.
     files: ['clients/poolmaster/src/**/*.{ts,tsx}'],
     ignores: ['clients/poolmaster/src/**/test/**', '**/*.test.{ts,tsx}', '**/*.spec.{ts,tsx}', '**/*.stories.tsx'],
     plugins: { poolmaster },
     rules: {
-      'poolmaster/no-enum-string-literals': ['error', { baseline: ENUM_STRING_LITERAL_BASELINE }],
+      'poolmaster/no-enum-string-literals': 'error',
       // #2107: no local copy of a generated hey-api type under another name.
       'poolmaster/no-dto-shaped-local-types': ['error', { baseline: DTO_SHAPE_BASELINE }],
       // #2107: no enum of the web app's own.

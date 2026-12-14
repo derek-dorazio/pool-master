@@ -846,9 +846,7 @@ sends codes and numbers, never these words.
    expression shows, and a string given to a user-facing attribute (`aria-label`, `alt`,
    `placeholder`, `title`, `label` and the other names the rule lists, and any name ending in
    `Label`, `Message`, `Text`, `Title`, `Body`, `Note`, `Heading`, `Hint`, `Caption` or
-   `Fallback`). Pages that still type English are counted in
-   `eslint-rules/page-text-baseline.json`, per file, so a listed file cannot add a string; it only
-   shrinks, one area's PR at a time (#1962). The rule reads only a page's JSX, so it does not see a
+   `Fallback`). No list lets a page keep one. The rule reads only a page's JSX, so it does not see a
    string reached through a variable or one in a `.ts` file. That is not leave to type one there: a
    new copy module, or a `.ts` helper that returns a sentence, is not allowed, and today's
    (`*-copy.ts`, `format-guides.ts`) move with their area's PR.

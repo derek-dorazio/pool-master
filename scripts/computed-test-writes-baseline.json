@@ -1,3 +1,0 @@
-{
-  "$comment": "Hand-written computed columns each test file still has, by repo path. Read by scripts/check-computed-test-writes.mjs. Only goes down: set the inputs and let the code compute the column (rules/testing-rules.md §1B)."
-}

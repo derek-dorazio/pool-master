@@ -22,6 +22,7 @@ import noDuplicateExtractErrorMessage from '../no-duplicate-extract-error-messag
 import noEnvFallbacks from '../no-env-fallbacks.mjs';
 import noHandWrittenQueryStates from '../no-hand-written-query-states.mjs';
 import noInlineDisplayFormat from '../no-inline-display-format.mjs';
+import noLiteralFormBounds from '../no-literal-form-bounds.mjs';
 import noInlineQueryKeys from '../no-inline-query-keys.mjs';
 import noParallelApiTypes from '../no-parallel-api-types.mjs';
 import noWidenedEnumFields from '../no-widened-enum-fields.mjs';
@@ -292,8 +293,6 @@ ruleTester.run('no-inline-page-text', noInlinePageText, {
     'const d = <Link className="text-sm font-medium" to="/leagues/new" data-testid="new-league" variant="secondary" id="league-name">{name}</Link>;',
     // A condition and a call argument are not shown.
     "const e = <div>{status === 'Open' && <Badge />}{format(date, 'short date')}</div>;",
-    // A grandfathered file at its count passes.
-    { code: 'const f = <p>No entries yet</p>;', filename: 'clients/poolmaster/src/features/contests/a.tsx', options: [{ baseline: { 'clients/poolmaster/src/features/contests/a.tsx': 1 } }] },
   ],
   invalid: [
     { code: 'const a = <p>No entries yet</p>;', errors: [{ messageId: 'typedText', data: { text: 'No entries yet' } }] },
@@ -301,13 +300,6 @@ ruleTester.run('no-inline-page-text', noInlinePageText, {
     { code: 'const c = <span>{`${n} picks`}</span>;', errors: [{ messageId: 'typedText', data: { text: 'picks' } }] },
     { code: 'const d = <input placeholder="Search leagues" aria-label="Search" />;', errors: [{ messageId: 'typedText' }, { messageId: 'typedText' }] },
     { code: "const e = <ConfirmDialog confirmLabel=\"Delete\" emptyMessage={none ?? 'Nothing here'} />;", errors: [{ messageId: 'typedText' }, { messageId: 'typedText' }] },
-    {
-      // Over its count, a grandfathered file reports every string it has.
-      code: 'const f = <p>No entries <b>yet</b></p>;',
-      filename: 'clients/poolmaster/src/features/contests/a.tsx',
-      options: [{ baseline: { 'clients/poolmaster/src/features/contests/a.tsx': 1 } }],
-      errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
-    },
   ],
 });
 
@@ -1421,6 +1413,62 @@ ruleTester.run('no-hand-written-query-states', noHandWrittenQueryStates, {
   ],
 });
 
+ruleTester.run('no-literal-form-bounds', noLiteralFormBounds, {
+  valid: [
+    // A bound read from the request schema is the intended route.
+    "z.string().max(requestMaxLength(RegisterRequestSchema.shape.firstName));",
+    "const MAX = requestMaxLength(Schema.shape.name); z.string().max(MAX);",
+    // .min(1) on text or a list says it must be filled in.
+    "z.string().trim().min(1, 'Name is required');",
+    "z.array(tier).min(1, 'Keep at least one tier');",
+    // A chain that does not start at zod is somebody else's min/max.
+    "Math.max(10, value);",
+    "range.min(3);",
+    // A bound the schema field already carries is reused whole.
+    "z.object({ password: RegisterRequestSchema.shape.password });",
+  ],
+  invalid: [
+    {
+      code: "z.string().trim().min(1).max(50, 'Too long');",
+      errors: [{ messageId: 'literalBound', data: { method: 'max', value: '50' } }],
+    },
+    {
+      code: "z.string().min(8);",
+      errors: [{ messageId: 'literalBound', data: { method: 'min', value: '8' } }],
+    },
+    {
+      // A same-file const holding a number is still a typed bound.
+      code: "const MAX_BANDS = 10; z.array(band).max(MAX_BANDS);",
+      errors: [{ messageId: 'literalBound', data: { method: 'max', value: '10' } }],
+    },
+    {
+      code: "z.number().int().min(0).max(10_000);",
+      errors: [
+        { messageId: 'literalBound', data: { method: 'min', value: '0' } },
+        { messageId: 'literalBound', data: { method: 'max', value: '10000' } },
+      ],
+    },
+    {
+      // On a number, .min(1) is a floor the API owns.
+      code: "z.number().int().min(1).nullable();",
+      errors: [{ messageId: 'literalBound', data: { method: 'min', value: '1' } }],
+    },
+    {
+      // Arithmetic on literals is still a typed bound.
+      code: "z.number().max(10 * 1000);",
+      errors: [{ messageId: 'literalBound', data: { method: 'max', value: '10000' } }],
+    },
+    {
+      code: "z.string().length(2);",
+      errors: [{ messageId: 'literalBound', data: { method: 'length', value: '2' } }],
+    },
+    {
+      code: "z.number().gte(-5);",
+      errors: [{ messageId: 'literalBound', data: { method: 'gte', value: '-5' } }],
+    },
+  ],
+});
+
 ruleTester.run('no-inline-display-format', noInlineDisplayFormat, {
   valid: [
     // The shared formatters are the intended route.
@@ -1617,8 +1665,6 @@ ruleTester.run('no-enum-string-literals', noEnumStringLiterals, {
     "send({ status: 'OPEN' });",
     // A string that only happens to match takes a marker with its reason.
     "// poolmaster-allow-enum-literal: a CSS keyword, not the contest status\nif (value === 'OPEN') {}",
-    // A file on its baseline may keep the hits it has.
-    { code: "if (a === 'OPEN') {}", filename: 'legacy.ts', options: [{ baseline: { 'legacy.ts': 1 } }] },
   ],
   invalid: [
     { code: "if (contest.status === 'OPEN') {}", errors: [{ messageId: 'enumLiteral' }] },
@@ -1632,13 +1678,6 @@ ruleTester.run('no-enum-string-literals', noEnumStringLiterals, {
     { code: "type Role = 'MEMBER' | 'COMMISSIONER';", errors: [{ messageId: 'enumLiteral' }, { messageId: 'enumLiteral' }] },
     { code: "// poolmaster-allow-enum-literal\nif (a === 'OPEN') {}", errors: [{ messageId: 'missingReason' }] },
     { code: "// poolmaster-allow-enum-literal: nothing here\nconst x = 1;", errors: [{ messageId: 'unusedAllow' }] },
-    // A file over its baseline reports every hit, so it cannot add one.
-    {
-      code: "if (a === 'OPEN') {}\nif (b === 'DRAFT') {}",
-      filename: 'legacy.ts',
-      options: [{ baseline: { 'legacy.ts': 1 } }],
-      errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
-    },
   ],
 });
 
@@ -1864,7 +1903,6 @@ ruleTester.run('no-name-match', noNameMatch, {
     'const missing = rows.filter((row) => row.name === undefined);',
     // A comparison that is not a lookup takes a marker with its reason.
     "// poolmaster-allow-name-match: the sync compares the feed's name with the stored one to update it\nconst changed = providerEvent.name !== event.name;",
-    { code: 'const p = profiles.find((row) => row.name === name);', filename: 'legacy.ts', options: [{ baseline: { 'legacy.ts': 1 } }] },
   ],
   invalid: [
     { code: "await prisma.participant.findFirst({ where: { name: { equals: name, mode: 'insensitive' } } });", errors: [{ messageId: 'nameMatch' }] },
@@ -1879,12 +1917,6 @@ ruleTester.run('no-name-match', noNameMatch, {
     { code: 'const same = left.name === right.name;', errors: [{ messageId: 'nameMatch' }] },
     { code: '// poolmaster-allow-name-match\nconst same = left.name === right.name;', errors: [{ messageId: 'missingReason' }] },
     { code: '// poolmaster-allow-name-match: nothing here\nconst x = 1;', errors: [{ messageId: 'unusedAllow' }] },
-    {
-      code: 'const a = rows.find((row) => row.name === x);\nconst b = rows.find((row) => row.name === y);',
-      filename: 'legacy.ts',
-      options: [{ baseline: { 'legacy.ts': 1 } }],
-      errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
-    },
   ],
 });
 

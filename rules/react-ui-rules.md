@@ -384,6 +384,22 @@ accumulate.
   local DTO.
 - Keep local form-only schemas near the form when they model browser-only input
   state, but convert to generated request types at the submit boundary.
+- **A form's bounds are its request schema's.** Every length, range and list
+  limit a form checks is read from the shared request schema it submits to:
+  reuse the field, `pick`/`extend` the request schema (adding UI-only fields
+  such as "confirm password"), or read the bound with `requestMaxLength`,
+  `requestMinLength`, `requestNumberRange`, `requestMaxItems` or
+  `requestWholeNumbers` (`features/shared/ui/request-bounds.ts`) when the form
+  needs its own message or edits the value in another unit (dollars for
+  cents). A bound typed as a number drifts: sign-up once refused first names
+  between 51 and 100 characters that the API takes. A message quotes the bound
+  it read, never a number of its own. `poolmaster/no-literal-form-bounds` fails
+  a numeric literal, arithmetic on literals, or a same-file `const` set to one,
+  in `.min`, `.max`, `.length`, `.gt`, `.gte`, `.lt` or `.lte` on a zod chain in
+  the web app. `.min(1)` on `z.string()` or `z.array()`, which says the field
+  must be filled in, is allowed; on a number it is a floor the API owns. The
+  lint does not see a bound imported from another file or a comparison outside
+  a zod chain (`parsed >= 1`), so a reviewer reads for those.
 - Submit handlers should call React Query mutations, not raw SDK calls buried in
   component event handlers without cache behavior.
 - Successful submits must either invalidate affected query keys, update the
@@ -401,11 +417,8 @@ accumulate.
   extend it. Where the extracted piece lives is the location rule in
   `clients/poolmaster/src/features/shared/ui/README.md`: generic pieces in
   `features/shared/ui`, a product piece in the feature folder that owns it.
-- `npm run rules:check:duplicates` fails CI on a new near-identical block in
-  the web app. `scripts/duplicate-baseline.json` lists today's copies, each with
-  the ticket that removes it, or, when the two blocks only look alike, a one-line
-  `reason` it stays; a PR that removes one shrinks its entry and
-  `BASELINE_CEILING`, and a new copy never goes on the list.
+- `npm run rules:check:duplicates` fails CI on any near-identical block in
+  the web app. There is no list of copies allowed to stay.
 - Prefer shared primitives from `clients/poolmaster/src/features/shared/ui/`
   for buttons, inputs, textareas, modals, page templates, tiles, badges, and
   alerts.
