@@ -1288,11 +1288,14 @@ screen renders what it is sent.
   bounds in their Zod schemas. Some of these are imported by the web app today; those imports
   are residue too. A change that touches one moves it to an API field, and no new import or
   constant is added.
-- *Enforced (#2107):* `rules:check:web-shared-imports` lets the web app import from
-  `@poolmaster/shared` and `/domain` only types, enums and the vocabulary patterns its
-  baseline lists with reasons (order lists, formatters, the brand, image paths, sport display
-  words, schemas); every other name sits on a per-name count that only falls. Three lint
-  rules hold the same line on the web's own code, each with a shrink-only per-file baseline:
+- *Enforced:* the web app imports only the contract: the generated SDK and its types, the
+  enums and their order lists, and the display strings (`architecture-principles.md` principle
+  4). Under #3162 the contract is its own package entry, the web depends on it alone, and one
+  dependency-direction rule refuses any other shared import. Until #3162 lands,
+  `rules:check:web-shared-imports` (#2107) holds the line with a per-name count that only
+  falls; no name is added to its list, and #3162 deletes the check and the list. Three lint
+  rules hold the same line on the web's own code (their per-file lists are #2825's and #3136's
+  to delete):
   `poolmaster/no-enum-string-literals` (a shared enum value compared, used as a `case` label
   or written as a literal type), `poolmaster/no-dto-shaped-local-types` (a local type copying
   a generated one under another name) and `poolmaster/no-local-enums` (an enum of the web
