@@ -8,7 +8,7 @@
 import { ContestType } from '@poolmaster/shared/domain';
 import { PickWindow } from '../../contests/entry-window';
 import { bracketTiebreakerGame, resolveBracketPicks, scoreBracketPicks } from '../../scoring-families/head-to-head/bracket-picks';
-import { PredictionIssueKind, type PredictionEngine, type PredictionIssue } from './prediction-engine';
+import { byBracketPlace, PredictionIssueKind, type PredictionEngine, type PredictionIssue } from './prediction-engine';
 
 export const bracketPredictionEngine: PredictionEngine = {
   contestType: ContestType.BRACKET,
@@ -16,6 +16,7 @@ export const bracketPredictionEngine: PredictionEngine = {
   onePickPerRound: false,
   readsEarlierWeeks: false,
   voidsPicksOfUnplayedGames: false,
+  compareGames: byBracketPlace,
 
   tiebreakerGame({ games }) {
     return bracketTiebreakerGame(games);

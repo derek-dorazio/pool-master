@@ -17,6 +17,7 @@ import type {
   ContestEntryResponse,
   ContestLeaderboardResponse,
   MyContestEntriesResponse,
+  SportEventParticipantDto,
 } from '@poolmaster/shared/dto';
 import type { EventWeekName,
   ParticipantType,
@@ -491,6 +492,22 @@ export function toContestLeaderboardSnapshotResponse(
   return snapshot.board;
 }
 
+/**
+ * The rounds a board has a column for (#3140), in round order: every round a field row has, and
+ * each round a withdrawn golfer's pick counts as unplayed, which can fall on a round nobody has
+ * played yet. Read off the field rather than assumed: an admin-authored tournament sets its own rounds.
+ */
+function boardRoundNumbers(participants: readonly SportEventParticipantDto[], entries: ContestLeaderboardModel['entries']): number[] {
+  const roundNumbers = new Set(participants.flatMap((row) => row.rounds.map((round) => round.roundNumber)));
+  for (const pick of entries.flatMap((entry) => entry.picks)) {
+    const { detail } = pick.participant;
+    if ('scoringFamily' in detail && detail.scoringFamily === ScoringFamily.STROKE_PLAY) {
+      for (const roundNumber of detail.unplayedRoundNumbers) roundNumbers.add(roundNumber);
+    }
+  }
+  return [...roundNumbers].sort((left, right) => left - right);
+}
+
 export function toContestLeaderboardResponse(
   leaderboard: ContestLeaderboardModel,
 ): ContestLeaderboardResponse {
@@ -500,6 +517,7 @@ export function toContestLeaderboardResponse(
   const pickDetail = scoresPlayers
     ? compositePickDetail
     : LEADERBOARD_PICK_DETAIL_BY_SCORING_FAMILY[leaderboard.scoringFamily];
+  const participants = leaderboard.participants.map(mapSportEventParticipantToDto);
   return {
     contestId: leaderboard.contestId,
     sportEventId: leaderboard.sportEventId,
@@ -515,7 +533,8 @@ export function toContestLeaderboardResponse(
     unplayedRoundToPar: leaderboard.unplayedRoundToPar,
     unplayedRoundToParText: scoreText(ScoringDefinition.STROKES_TO_PAR_TOTAL, leaderboard.unplayedRoundToPar),
     currentRound: leaderboard.currentRound,
-    participants: leaderboard.participants.map(mapSportEventParticipantToDto),
+    roundNumbers: boardRoundNumbers(participants, leaderboard.entries),
+    participants,
     entries: markSharedPlaces(leaderboard.entries).map((entry) => ({
       entryId: entry.entryId,
       entryName: entry.entryName,

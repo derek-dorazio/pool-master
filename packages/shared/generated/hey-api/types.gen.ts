@@ -17337,7 +17337,7 @@ export type ContestManagementSportEventDto = {
      */
     sportEventId: string;
     /**
-     * Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured.
+     * Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3), Tier 1 first in tier-number order, which a client keeps (#3140). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured.
      */
     effectiveTiers: Array<{
         /**
@@ -17410,7 +17410,7 @@ export type ContestManagementDetailDto = {
          */
         sportEventId: string;
         /**
-         * Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured.
+         * Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3), Tier 1 first in tier-number order, which a client keeps (#3140). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured.
          */
         effectiveTiers: Array<{
             /**
@@ -18400,7 +18400,7 @@ export type ContestManagementResponse = {
              */
             sportEventId: string;
             /**
-             * Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured.
+             * Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3), Tier 1 first in tier-number order, which a client keeps (#3140). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured.
              */
             effectiveTiers: Array<{
                 /**
@@ -22420,6 +22420,10 @@ export type ContestLeaderboardResponse = {
         isComplete: boolean;
     } | null;
     /**
+     * The rounds the board shows a column for, in round order (#3140): every round a field row has, and each round a withdrawn golfer's pick counts as unplayed. A client draws these columns and never works them out from the field.
+     */
+    roundNumbers: Array<number>;
+    /**
      * The shown event's field, as the event publishes it: in seed order, unseeded last. Picks point into it by sportEventParticipantId.
      */
     participants: Array<{
@@ -24578,7 +24582,7 @@ export type GamePicksResponse = {
      */
     maxPossiblePoints: number | null;
     /**
-     * The entry slot's games in game-number order: a pick'em or survivor week's own slot's, a bracket's covered rounds'. Cancelled games are left out: they are not picked. In a pick'em or survivor pool so are games postponed or moved to another week (#2016).
+     * The entry slot's games in the order its pick screen lists them (#3140), which a client keeps: a bracket by round then match, a pick'em or survivor week by kickoff, then round and match. They are a pick'em or survivor week's own slot's, a bracket's covered rounds'. Cancelled games are left out: they are not picked. In a pick'em or survivor pool so are games postponed or moved to another week (#2016).
      */
     games: Array<{
         sportEventRoundMatchId: string;
@@ -25031,7 +25035,7 @@ export type GamePickPreviewResponse = {
      */
     tiebreakerMatchId: string | null;
     /**
-     * The games an entry would pick, in game-number order: cancelled games left out.
+     * The games an entry would pick, in the order its pick screen lists them (#3140): a bracket by round then match, a pick'em or survivor week by kickoff, then round and match. A client keeps this order. Cancelled games are left out.
      */
     games: Array<{
         sportEventRoundMatchId: string;

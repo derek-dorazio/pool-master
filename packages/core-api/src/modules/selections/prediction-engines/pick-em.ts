@@ -8,7 +8,7 @@ import { PickEmMode, ContestType, isPickEmScoring, type ContestRules, type Conte
 import { holderOf, predictedSideOf, realSides } from '../../scoring-families/head-to-head/bracket-picks';
 import { PickWindow } from '../../contests/entry-window';
 import { scoreGamePicks, slotTiebreakerGame, type GamePickScoring } from '../../scoring-families/head-to-head/game-picks';
-import { PredictionIssueKind, type PredictionEngine, type PredictionIssue } from './prediction-engine';
+import { byKickoffThenPlace, PredictionIssueKind, type PredictionEngine, type PredictionIssue } from './prediction-engine';
 
 /** The contest's pick'em mode, or undefined when its stored rules are not pick'em rules. */
 function pickEmMode(configuration: ContestRules | undefined): PickEmMode | undefined {
@@ -35,6 +35,7 @@ export const pickEmPredictionEngine: PredictionEngine = {
   onePickPerRound: false,
   readsEarlierWeeks: false,
   voidsPicksOfUnplayedGames: true,
+  compareGames: byKickoffThenPlace,
 
   tiebreakerGame({ games }) {
     return slotTiebreakerGame(games);

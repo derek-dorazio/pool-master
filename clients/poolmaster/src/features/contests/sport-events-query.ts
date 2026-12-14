@@ -17,7 +17,8 @@ export function sportEventsQueryOptions(sport: Sport | null, enabled: boolean) {
       if (!response.data?.events) {
         throwApiError(response.error, 'Sport event list response is missing data.');
       }
-      return [...response.data.events].sort((left, right) => Date.parse(left.startDate) - Date.parse(right.startDate));
+      // The API lists events earliest start first (#3140).
+      return response.data.events;
     },
     enabled,
     retry: false,
