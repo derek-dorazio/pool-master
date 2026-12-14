@@ -20,7 +20,9 @@ import {
   updateLeagueCupSettings,
   updateLeagueDetails,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestType } from '@poolmaster/shared/domain';
+import { InvitationPreviewResponseSchema } from '@poolmaster/shared/dto';
+import { expectMatchesSchema } from '../support/expect-matches-schema';
+import { ContestType, TeamIconKey } from '@poolmaster/shared/domain';
 import { ALL_CONTESTS_PROFILE, placesOf } from '../support/points-profiles';
 import { randomUUID } from 'node:crypto';
 import { buildRegisteredUser, promoteToRootAdmin, seedContestFixture } from './builders';
@@ -382,6 +384,36 @@ describe('SDK Functional: Leagues', () => {
     );
   });
 
+  it('joins with the chosen team name and icon in one request, and a name another team holds refuses the whole join with nothing written', async () => {
+    const commissioner = await buildRegisteredUser({ displayName: 'Join Name Commissioner' });
+    const invitee = await buildRegisteredUser({ displayName: 'Join Name Invitee' });
+    const leagueId = (await createLeague({ client: commissioner.client, body: buildCreateLeagueBody('Join With Team League') })).data?.league.id as string;
+    const link = await generateInviteLink({ client: commissioner.client, path: { id: leagueId }, body: { maxUses: 1, expiresInDays: 7 } });
+    const inviteCode = link.data?.invitation.inviteCode as string;
+    const commissionersTeam = await getFunctionalPrisma().squad.findFirstOrThrow({ where: { leagueId, createdBy: commissioner.userId } });
+
+    const refused = await acceptInvitation({
+      client: invitee.client,
+      body: { inviteCode, teamName: commissionersTeam.name, teamIconKey: TeamIconKey.TURBO_TURTLE_MIDNIGHT },
+    });
+
+    expectFunctionalError(refused, { status: 400, code: 'SQUAD_NAME_TAKEN' });
+    const prisma = getFunctionalPrisma();
+    await expect(prisma.leagueMembership.count({ where: { leagueId, userId: invitee.userId } })).resolves.toBe(0);
+    await expect(prisma.squad.count({ where: { leagueId, createdBy: invitee.userId } })).resolves.toBe(0);
+    // The link's one use is still there to take: the refused join counted nothing.
+    await expect(prisma.leagueInvitation.findUniqueOrThrow({ where: { inviteCode } })).resolves.toMatchObject({ currentUses: 0, status: 'PENDING' });
+
+    const joined = await acceptInvitation({
+      client: invitee.client,
+      body: { inviteCode, teamName: '  Beer Bellies  ', teamIconKey: TeamIconKey.TURBO_TURTLE_MIDNIGHT },
+    });
+
+    expect(joined.response?.status).toBe(201);
+    const team = await prisma.squad.findFirstOrThrow({ where: { leagueId, createdBy: invitee.userId, isActive: true } });
+    expect(team).toMatchObject({ name: 'Beer Bellies', iconKey: TeamIconKey.TURBO_TURTLE_MIDNIGHT });
+  });
+
   it('allows an unauthenticated user to preview a league invitation by invite code', async () => {
     const commissioner = await buildRegisteredUser({
       displayName: 'League Commissioner',
@@ -418,6 +450,7 @@ describe('SDK Functional: Leagues', () => {
       },
     });
 
+    expectMatchesSchema(InvitationPreviewResponseSchema, previewResponse.data);
     expect(previewResponse.data?.invitation.inviteCode).toBe(inviteCode);
     expect(previewResponse.data?.invitation.status).toBe('PENDING');
     expect(previewResponse.data?.invitation.league.id).toBe(leagueId);
@@ -661,9 +694,10 @@ describe('SDK Functional: Leagues', () => {
       },
     });
 
+    // A former member is no member: the route's LEAGUE_MEMBER access refuses them (#2825, #3161).
     expectFunctionalError(secondLeaveResponse, {
-      status: 400,
-      code: 'LEAGUE_MEMBER_ALREADY_INACTIVE',
+      status: 403,
+      code: 'LEAGUE_MEMBERSHIP_INACTIVE',
     });
   });
 

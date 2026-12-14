@@ -14,6 +14,10 @@
  * without a change here. A key with a nullable field is left out: Prisma takes no null in a
  * findUnique key, so a read that may ask for the null row stays a `findFirst`. A field given a filter object (`{ in: [...] }`, `{ not: x }`) is not an
  * equality and does not count.
+ *
+ * Rule: rules/architecture-rules.md §5 *One function per question*
+ * Why lint: which columns are unique is not in the Prisma types at the call, so `findFirst` on a
+ * unique key type-checks.
  */
 import { createRequire } from 'node:module';
 

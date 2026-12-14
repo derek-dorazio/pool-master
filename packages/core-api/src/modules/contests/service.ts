@@ -36,6 +36,7 @@ import type {
   UserRepository,
   ContestExpansionRepository,
   ContestLeaderboardSnapshot,
+  ContestLeaderboardSnapshotKey,
   ContestLeaderboardSnapshotRepository,
   BracketSeatRepository,
   GamePlayerScoreRepository,
@@ -93,6 +94,7 @@ import {
   GamePickBasis,
   ACTIVE_LEAGUE_CONTEST_STATUSES,
   scoreRankOf,
+  contestHasEntryRoom,
   squadHasEntryRoom,
 } from '@poolmaster/shared/domain';
 import {
@@ -191,6 +193,7 @@ import {
 } from '../email';
 import { errorMessage } from '../../core/error-message';
 import { storeFromRead } from '../../core/unit-of-work';
+import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 
 /** Why a leaderboard GET may write: it stores the stale board it computed again. */
 const STALE_BOARD_STORE = 'a leaderboard read stores the stale board it computed again from committed rows';
@@ -416,7 +419,7 @@ export class ContestService {
 
   /**
    * Whether the viewer manages the league's contests (#2873): `managesLeague` (#2894), the rule
-   * the contest-management routes' `requireCommissioner` gate applies. Only they see a contest
+   * the contest-management routes' `COMMISSIONER` access applies. Only they see a contest
    * in Set up (#117), and the single-contest read answers `canManage` from it, so a client
    * offers its manage page on this answer alone.
    */
@@ -816,10 +819,8 @@ export class ContestService {
     const canEnter = new Map(contests.map((contest) => [contest.id, false]));
     const leagueId = contests.at(0)?.leagueId;
     if (userId === undefined || leagueId === undefined) return canEnter;
-    const roomy = contests.filter((contest) => {
-      const cap = counts.entryCaps.get(contest.id) ?? null;
-      return contest.leagueId === leagueId && (cap === null || (counts.allEntryCounts.get(contest.id) ?? 0) < cap);
-    });
+    const roomy = contests.filter((contest) => contest.leagueId === leagueId
+      && contestHasEntryRoom(counts.allEntryCounts.get(contest.id) ?? 0, counts.entryCaps.get(contest.id) ?? null));
     if (roomy.length === 0) return canEnter;
     const openRoomy = entriesOpen === undefined ? this.filterEntriesOpen(roomy) : Promise.resolve(roomy.filter((contest) => entriesOpen.some((each) => each.id === contest.id)));
     const [open, squadId] = await Promise.all([openRoomy, this.findActiveSquadId(leagueId, userId)]);
@@ -995,7 +996,7 @@ export class ContestService {
    * Computes again every stored board of the contests named and of the contests on the events
    * named (#1435), after a write changed what they are computed from. A contest no viewer has read
    * has none, and is computed on its first read. A board that can no longer be shown is dropped,
-   * so the next read answers why. Each board's failure is logged and leaves the others to finish.
+   * so the next read answers why: all such boards in one statement. Each board's failure is logged and leaves the others to finish.
    * Answers how many boards it wrote or dropped (#1861).
    */
   async rebuildLeaderboardSnapshots(changes: LeaderboardChanges): Promise<number> {
@@ -1005,30 +1006,30 @@ export class ContestService {
       .map((contest) => [contest.id, contest]));
     // Built side by side on reads batched across them (#1315), as a cup's projection is.
     const batched = new ContestService({ ...batchedLeaderboardDeps(this.deps), logger: this.logger, now: this.now });
-    const changed = await Promise.all(keys.map(async (key): Promise<number> => {
+    const outcomes = await Promise.all(keys.map(async (key): Promise<{ key: ContestLeaderboardSnapshotKey; outcome: 'WRITTEN' | 'DROPPED' | null }> => {
       const contest = contests.get(key.contestId);
       // A squares contest has no leaderboard (its grid is its board), so none is ever stored.
       const kind = contest ? leaderboardKindOf(contest) : null;
-      if (!contest || !kind) return 0;
+      if (!contest || !kind) return { key, outcome: null };
       try {
         await batched.rebuildLeaderboardSnapshot(contest, kind, key.contestSeasonSlotId);
-        return 1;
+        return { key, outcome: 'WRITTEN' };
       } catch (error) {
         if (error instanceof ContestOperationError) {
           this.logger.info({ contestId: key.contestId, contestSeasonSlotId: key.contestSeasonSlotId, code: error.code }, 'leaderboard snapshot dropped: the board can no longer be shown');
-          // poolmaster-allow-query-in-loop: only a board that can no longer be shown, rare; each its own row
-          await this.deps.leaderboardSnapshots.delete(key);
-          return 1;
+          return { key, outcome: 'DROPPED' };
         }
         this.logger.error({
           contestId: key.contestId,
           contestSeasonSlotId: key.contestSeasonSlotId,
           error: errorMessage(error),
         }, 'leaderboard snapshot rebuild failed; the stored board stands until its next rebuild');
-        return 0;
+        return { key, outcome: null };
       }
     }));
-    return changed.reduce((sum, count) => sum + count, 0);
+    // Every board that can no longer be shown is dropped in one statement, however many (#3150).
+    await this.deps.leaderboardSnapshots.deleteAll(outcomes.filter(({ outcome }) => outcome === 'DROPPED').map(({ key }) => key));
+    return outcomes.filter(({ outcome }) => outcome !== null).length;
   }
 
   /**
@@ -1734,7 +1735,15 @@ export class ContestService {
       // Born a draft on each slot row it has (#2016); the owner submits each once its lineup is
       // complete (#481, #713).
       contestSeasonSlotIds: entrySlotIdsOf(context.contest),
-    }, { entriesPerContest: (expandedTo) => contestEntriesCap(entitlements, expandedTo), entriesPerSquad: maxEntriesPerSquad });
+    }, { entriesPerContest: (expandedTo) => contestEntriesCap(entitlements, expandedTo), entriesPerSquad: maxEntriesPerSquad }).catch((error: unknown) => {
+      // The team renamed another entry to the name this one would take (#3151).
+      if (takenKeyOf(error) !== UniqueKey.CONTEST_ENTRY_NAME) throw error;
+      this.logger.warn({ contestId, userId, squadId: squad.id }, 'contest entry create default name taken');
+      throw new ContestEntryOperationError(
+        'Another of your entries already has the name a new entry would take. Rename it, then add the entry.',
+        'CONTEST_ENTRY_NAME_DUPLICATE',
+      );
+    });
     if (result.status === 'squadLimitReached') {
       this.logger.warn({ contestId, userId, squadId: squad.id, maxEntriesPerSquad: result.entriesPerSquad }, 'contest entry create entry limit reached');
       throw new ContestEntryOperationError(
@@ -1851,22 +1860,9 @@ export class ContestService {
 
     if (updates.name !== undefined) {
       // The request's shape refuses a blank name (`UpdateContestEntryRequestSchema`: trimmed, at least one character).
-      const sanitizedName = updates.name.trim();
-
-      const normalizedName = sanitizedName.toLocaleLowerCase();
-      // poolmaster-allow-name-match: entry names must be unique in a contest: a duplicate check on the new name, not a lookup
-      const duplicateEntry = entries.find(
-        (entry) => entry.id !== entryId && entry.name.trim().toLocaleLowerCase() === normalizedName,
-      );
-      if (duplicateEntry) {
-        this.logger.warn({ contestId, entryId, userId, duplicateEntryId: duplicateEntry.id }, 'contest entry update duplicate name');
-        throw new ContestEntryOperationError(
-          'You already have another entry with that name in this contest',
-          'CONTEST_ENTRY_NAME_DUPLICATE',
-        );
-      }
-
-      pendingUpdates.name = sanitizedName;
+      // Unique among the team's entries in the contest, case ignored: the database's key decides
+      // it at the write below, so two renames at once cannot both take one name (#3151).
+      pendingUpdates.name = updates.name.trim();
     }
 
     if (updates.tiebreakerValue !== undefined) {
@@ -1896,7 +1892,14 @@ export class ContestService {
       pendingUpdates.tiebreakerValue = updates.tiebreakerValue;
     }
 
-    await this.deps.entries.update(entryId, pendingUpdates);
+    await this.deps.entries.update(entryId, pendingUpdates).catch((error: unknown) => {
+      if (takenKeyOf(error) !== UniqueKey.CONTEST_ENTRY_NAME) throw error;
+      this.logger.warn({ contestId, entryId, userId }, 'contest entry update duplicate name');
+      throw new ContestEntryOperationError(
+        'You already have another entry with that name in this contest',
+        'CONTEST_ENTRY_NAME_DUPLICATE',
+      );
+    });
     const dto = await this.loadEntryDtoById(entryId, context.contest);
     this.logger.info({ contestId, entryId, userId }, 'contest entry update completed');
     return dto;
@@ -2081,7 +2084,7 @@ export class ContestService {
    *
    * `access` says what the operation does with them:
    * - `'read'` — inactive rows confer nothing and nothing is refused here. League access for the
-   *   reads is the route's `requireMemberOfLeague` pre-check, which also carries the root-admin
+   *   reads is the route's `LEAGUE_MEMBER` access, which also carries the root-admin
    *   bypass; a caller with no active squad simply owns nothing.
    * - `'act'` — the operation acts for the caller's squad, so the caller must be an ACTIVE league
    *   member (403 `LEAGUE_MEMBERSHIP_REQUIRED` absent, `LEAGUE_MEMBERSHIP_INACTIVE` ended). An

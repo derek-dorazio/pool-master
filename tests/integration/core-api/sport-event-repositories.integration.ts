@@ -173,7 +173,7 @@ describe('SportEventRepository — writes', () => {
     expect(result.map((row) => row.id)).toEqual([thisSeason.id]);
     expect(statements.map((statement) => statementShape(statement.sql)).join('\n'))
       .toContain('"public"."sport_events"."sport_league_season_id" = $?');
-    await expect(findUnindexedScans(getPrisma(), statements.map(({ sql }) => ({ sql, test: 'findAll by Season' })))).resolves.toEqual([]);
+    await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'findAll by Season' })))).resolves.toEqual([]);
   });
 
   it('deletes an event that has rounds, tiers and a scored, valued field — which a bare event delete could not', async () => {
@@ -264,7 +264,7 @@ describe('SportEventRepository — writes', () => {
 
     expect(result.filter((id) => created.has(id)).sort((a, b) => a.localeCompare(b))).toEqual([inProgress.id, started.id, held.id, completed.id].sort((a, b) => a.localeCompare(b)));
     expect(statements).toHaveLength(1);
-    await expect(findUnindexedScans(getPrisma(), statements.map(({ sql }) => ({ sql, test: 'findIdsWithContestsAtCutoff' })))).resolves.toEqual([]);
+    await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'findIdsWithContestsAtCutoff' })))).resolves.toEqual([]);
   });
   it('finds a scheduled event for its go-live job by its covered slots\' locks, not its computed start: not while its slot locks later', async () => {
     const { events } = repos();
@@ -570,7 +570,7 @@ describe('SportEventSlotTierRepository and valuations', () => {
     expect(statements).toHaveLength(1);
     expect(statements.map((statement) => statementShape(statement.sql)).join('\n'))
       .not.toContain('FROM "public"."sport_event_slot_participant_valuations" WHERE 1=1');
-    await expect(findUnindexedScans(getPrisma(), statements.map(({ sql }) => ({ sql, test: 'countValuations' })))).resolves.toEqual([]);
+    await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'countValuations' })))).resolves.toEqual([]);
   });
 
   it('reads several slots\' tiers, each in tier order, and their valuations at once, leaving out slots not asked for', async () => {
@@ -991,7 +991,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     // (#2049), Seasons, leagues and selected mappings in one read each, however many events there
     // are; the provider leagues and providers come from the rows the task holds (#2063).
     expect(statements).toHaveLength(6);
-    await expect(findUnindexedScans(getPrisma(), statements.map(({ sql }) => ({ sql, test: 'findAutoReleaseCandidates' })))).resolves.toEqual([]);
+    await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'findAutoReleaseCandidates' })))).resolves.toEqual([]);
   });
 
   it('finds a draft by its next slot to start by posted start, though its first slot started or the feed calls the later one under way early, and leaves out one whose later slot was cancelled (#2049, #3010)', async () => {
@@ -1075,7 +1075,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     expect([...result].sort((left, right) => left.sportEventId.localeCompare(right.sportEventId))).toEqual(expected.sort((left, right) => left.sportEventId.localeCompare(right.sportEventId)));
     // The ids with their filters, then their events in one read, however many there are.
     expect(statements).toHaveLength(2);
-    await expect(findUnindexedScans(getPrisma(), statements.map(({ sql }) => ({ sql, test: 'findCoveredAtProvider' })))).resolves.toEqual([]);
+    await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'findCoveredAtProvider' })))).resolves.toEqual([]);
   });
 
   it('keeps the format the feed names on an event, and writes a new one over it (#2430)', async () => {

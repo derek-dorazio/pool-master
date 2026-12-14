@@ -12,11 +12,12 @@ import '@poolmaster/shared/dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import { getAppPrisma } from '../../core/prisma-context';
 import { PrismaLeagueMembershipRepository } from '../../adapters';
-import { leagueFromPath, requireMemberOfLeague } from '../leagues/permissions';
+import { leagueFromPath, leagueScope } from '../leagues/permissions';
 import { createHistoryHandlers } from './handler';
 import { createHistoryService } from './wiring';
 import { describePlanFeatureGate, requirePlanFeatures } from '../plans/plan-feature-gate';
 import type { YearGatedModuleOptions } from '../plans/routes';
+import { AccessRole } from '../../plugins/route-access';
 
 const MEMBERS_ONLY = 'Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.';
 
@@ -25,7 +26,7 @@ export function historyModule(fastify: FastifyInstance, opts: YearGatedModuleOpt
 
   const prisma = getAppPrisma(fastify);
   const memberships = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
-  const membersOnly = requireMemberOfLeague(memberships, leagueFromPath);
+  const membersLeague = leagueScope(memberships, leagueFromPath);
   const history = createHistoryService(prisma, fastify.log, opts.planEntitlements);
   const handlers = createHistoryHandlers(history, opts.planEntitlements);
   const inPlan = (...features: PlanFeature[]) => requirePlanFeatures(opts.planEntitlements, features);
@@ -42,7 +43,8 @@ export function historyModule(fastify: FastifyInstance, opts: YearGatedModuleOpt
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [membersOnly, inPlan(PlanFeature.ALL_TIME_SUMMARY)],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
+    preHandler: inPlan(PlanFeature.ALL_TIME_SUMMARY),
     handler: handlers.getHistorySummary,
   });
 
@@ -58,7 +60,8 @@ export function historyModule(fastify: FastifyInstance, opts: YearGatedModuleOpt
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [membersOnly, inPlan(PlanFeature.TROPHY_SHELF)],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
+    preHandler: inPlan(PlanFeature.TROPHY_SHELF),
     handler: handlers.listPerpetualTrophies,
   });
 
@@ -74,7 +77,8 @@ export function historyModule(fastify: FastifyInstance, opts: YearGatedModuleOpt
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [membersOnly, inPlan(PlanFeature.RECORD_BOOK)],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
+    preHandler: inPlan(PlanFeature.RECORD_BOOK),
     handler: handlers.listRecords,
   });
 
@@ -91,7 +95,8 @@ export function historyModule(fastify: FastifyInstance, opts: YearGatedModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [membersOnly, inPlan(PlanFeature.TROPHY_SHELF)],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
+    preHandler: inPlan(PlanFeature.TROPHY_SHELF),
     handler: handlers.getSquadHistory,
   });
 
@@ -108,7 +113,8 @@ export function historyModule(fastify: FastifyInstance, opts: YearGatedModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [membersOnly, inPlan(PlanFeature.TROPHY_SHELF)],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
+    preHandler: inPlan(PlanFeature.TROPHY_SHELF),
     handler: handlers.getSquadRecurringContests,
   });
 
@@ -127,9 +133,10 @@ export function historyModule(fastify: FastifyInstance, opts: YearGatedModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [membersOnly, requirePlanFeatures(opts.planEntitlements, [], {
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
+    preHandler: requirePlanFeatures(opts.planEntitlements, [], {
       year: { yearOf: (request) => (request.query as GetSquadYearQuery).year, closedYears: opts.closedYears },
-    })],
+    }),
     handler: handlers.getSquadYear,
   });
 
@@ -148,7 +155,7 @@ export function historyModule(fastify: FastifyInstance, opts: YearGatedModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: membersOnly,
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
     handler: handlers.listContestResults,
   });
 }

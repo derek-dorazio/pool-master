@@ -17,6 +17,11 @@ bindApiMocks({
 
 type MenuProps = Parameters<typeof TeamOwnerActionMenu>[0];
 
+/** An owner whose league seat the API says may be made commissioner (#3134). */
+const memberOwner = { userId: 'user-2', user: { id: 'user-2', name: 'Olive Owner' }, canPromote: true, canDemote: false };
+/** An owner whose league seat the API says may be made a member (#3134). */
+const commissionerOwner = { ...memberOwner, canPromote: false, canDemote: true };
+
 function renderMenu(overrides: Partial<MenuProps> = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
@@ -25,9 +30,7 @@ function renderMenu(overrides: Partial<MenuProps> = {}) {
     canManageLeagueRole: true,
     leagueCode: 'BIGDAWGS',
     leagueId: 'league-1',
-    ownerName: 'Olive Owner',
-    ownerRole: 'MEMBER',
-    ownerUserId: 'user-2',
+    owner: memberOwner,
     teamId: 'team-1',
     ...overrides,
   };
@@ -97,7 +100,7 @@ describe('TeamOwnerActionMenu', () => {
 
 
   it('offers demotion but not promotion for an owner who is already a commissioner', async () => {
-    renderMenu({ ownerRole: 'COMMISSIONER' });
+    renderMenu({ owner: commissionerOwner });
 
     await openOwnerMenu();
 
@@ -127,7 +130,7 @@ describe('TeamOwnerActionMenu', () => {
         },
       },
     });
-    renderMenu({ ownerRole: 'COMMISSIONER' });
+    renderMenu({ owner: commissionerOwner });
 
     await openAction('demote');
     fireEvent.click(await screen.findByTestId('team-home-owner-actions-confirm-demote-team-1-user-2'));
@@ -142,7 +145,7 @@ describe('TeamOwnerActionMenu', () => {
 
   it('refreshes the league context after a role change, so a commissioner who demotes themselves loses commissioner controls', async () => {
     changeMemberRoleMock.mockResolvedValue(membership('MEMBER'));
-    const { invalidateSpy } = renderMenu({ ownerRole: 'COMMISSIONER' });
+    const { invalidateSpy } = renderMenu({ owner: commissionerOwner });
 
     await openAction('demote');
     fireEvent.click(await screen.findByTestId('team-home-owner-actions-confirm-demote-team-1-user-2'));

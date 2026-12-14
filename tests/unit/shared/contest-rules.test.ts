@@ -1,4 +1,4 @@
-import { ContestRulesRequestSchema, fixedEntryLimitOf, ContestRulesWithEntryLimitSchema, ContestType, contestRulesProblem, PickEmMode, canFillBudgetRoster, contestRulesLimits, rankedTopNUnavailable, storedContestRules, survivorLivesOf } from '@poolmaster/shared/domain';
+import { contestHasEntryRoom, ContestRulesRequestSchema, fixedEntryLimitOf, ContestRulesWithEntryLimitSchema, ContestType, contestRulesProblem, PickEmMode, canFillBudgetRoster, contestRulesLimits, rankedTopNUnavailable, storedContestRules, survivorLivesOf } from '@poolmaster/shared/domain';
 
 describe('canFillBudgetRoster', () => {
   it('fits when the cheapest golfers for every place cost exactly the cap', () => {
@@ -115,4 +115,13 @@ describe('fixedEntryLimitOf (#2629)', () => {
     }
   });
 
+});
+
+describe('contestHasEntryRoom', () => {
+  it('takes another entry until every entry the contest holds reaches its cap, and always without a cap (#3133)', () => {
+    expect(contestHasEntryRoom(9, 10)).toBe(true);
+    expect(contestHasEntryRoom(10, 10)).toBe(false);
+    expect(contestHasEntryRoom(11, 10)).toBe(false);
+    expect(contestHasEntryRoom(500, null)).toBe(true);
+  });
 });

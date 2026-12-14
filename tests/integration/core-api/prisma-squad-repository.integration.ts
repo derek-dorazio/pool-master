@@ -3,6 +3,7 @@
  * leave out, and each write with the rows it must change and leave alone (#2816).
  */
 import { PrismaSquadRepository } from '../../../packages/core-api/src/adapters';
+import { namingSquad } from '../../../packages/core-api/src/modules/squads/squad-name';
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { createLeague } from '../league-fixture';
 
@@ -54,5 +55,16 @@ describe('PrismaSquadRepository named changes', () => {
     await expect(repo.inactivate(squad.id)).resolves.toMatchObject({ id: squad.id, isActive: false });
     await expect(repo.activate(squad.id)).resolves.toMatchObject({ id: squad.id, isActive: true });
     await expect(prisma.squad.findUniqueOrThrow({ where: { id: other.id } })).resolves.toMatchObject({ isActive: true });
+  });
+
+  it('refuses a rename to a name another team of the league holds as that name taken, SQUAD_NAME_TAKEN, not a server error, leaving the team its name', async () => {
+    const prisma = getPrisma();
+    const { league, commissioner } = await createLeague('Squad Rename Race');
+    const squad = await prisma.squad.create({ data: { leagueId: league.id, name: 'Renamed Team', createdBy: commissioner.id } });
+    await prisma.squad.create({ data: { leagueId: league.id, name: 'Holder Team', createdBy: commissioner.id } });
+    const repo = new PrismaSquadRepository(getAppPrisma());
+
+    await expect(namingSquad('Holder Team', () => repo.editDetails(squad.id, { name: 'Holder Team' }))).rejects.toMatchObject({ code: 'SQUAD_NAME_TAKEN' });
+    await expect(prisma.squad.findUniqueOrThrow({ where: { id: squad.id } })).resolves.toMatchObject({ name: 'Renamed Team' });
   });
 });

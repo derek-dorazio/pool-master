@@ -67,6 +67,8 @@ import {
   TeamIconKey,
 } from '@poolmaster/shared/domain';
 import { expectDefined } from './expect-defined';
+import { takenKeyError } from './unique-key-taken';
+import { UniqueKey } from '../../packages/core-api/src/core/unique-key-taken';
 
 type NewRow<T extends DomainEntity> = Omit<T, 'id' | 'createdAt' | 'updatedAt'>;
 
@@ -338,12 +340,14 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       .sort((left, right) => left.joinedAt.getTime() - right.joinedAt.getTime())
       .flatMap((membership) => {
         const user = users.get(membership.userId);
-        const leagueRole = memberships
-          .where((row) => row.leagueId === squad.leagueId && row.userId === membership.userId)[0]?.role ?? null;
-        return user ? [{ membership, user, leagueRole }] : [];
+        const seat = memberships
+          .where((row) => row.leagueId === squad.leagueId && row.userId === membership.userId).at(0);
+        return user ? [{ membership, user, leagueRole: seat?.role ?? null, leagueMembershipStatus: seat?.status ?? null }] : [];
       }),
   });
 
+  const squadNameTaken = (leagueId: string, name: string, exceptId: string | null) =>
+    squads.where((row) => row.leagueId === leagueId && row.name === name && row.id !== exceptId).length > 0;
   const squadRepo: SquadRepository = {
     findById: async (id) => squads.get(id),
     findByLeague: async (leagueId, includeInactive = false) =>
@@ -356,8 +360,16 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     countActiveByLeague: unexercised('SquadRepository.countActiveByLeague'),
     findByLeagueAndName: async (leagueId, name) =>
       one(squads.where((row) => row.leagueId === leagueId && row.name === name)),
-    create: async (row) => squads.insert(row),
-    editDetails: async (id, details) => squads.patch(id, details),
+    // The adapter's @@unique([leagueId, name]), inactive teams included: a taken name is a taken key.
+    create: async (row) => {
+      if (squadNameTaken(row.leagueId, row.name, null)) throw await takenKeyError(UniqueKey.SQUAD_NAME);
+      return squads.insert(row);
+    },
+    editDetails: async (id, details) => {
+      const leagueId = squads.get(id)?.leagueId;
+      if (details.name !== undefined && leagueId !== undefined && squadNameTaken(leagueId, details.name, id)) throw await takenKeyError(UniqueKey.SQUAD_NAME);
+      return squads.patch(id, details);
+    },
     inactivate: async (id) => squads.patch(id, { isActive: false }),
     activate: async (id) => squads.patch(id, { isActive: true }),
   };

@@ -9,11 +9,11 @@ import '@poolmaster/shared/dto/errors.dto';
 import '@poolmaster/shared/dto/sync-findings.dto';
 import type { ChangeProviderSyncFindingStatusRequest, LinkProviderSyncFindingSlotRequest, MapProviderSyncFindingParticipantRequest } from '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
-import { restrictToRootAdmin } from '../../../core/root-admin-guard';
 import { toProviderSyncFindingDto, toProviderSyncFindingSlotChoiceDto } from '../../../mappers/sync-findings.mapper';
 import { requireAuthUser } from '../../../plugins/auth-guard';
 import { schemaComponentsPlugin } from '../../../plugins/schema-components';
 import { type ProviderSyncFindingService } from './provider-sync-finding-service';
+import { AccessRole } from '../../../plugins/route-access';
 
 export interface SyncFindingsModuleOptions {
   syncFindings: ProviderSyncFindingService;
@@ -28,13 +28,13 @@ const FINDING_PARAMS = {
 
 export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
-  restrictToRootAdmin(fastify);
 
   const envelope = schemaRef('ErrorEnvelope');
   const errors = (...statuses: number[]) =>
     Object.fromEntries([401, 403, 429, ...statuses].map((status) => [status, envelope]));
 
   fastify.get('/', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Ingestion'],
       summary: 'List sync findings',
@@ -49,6 +49,7 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
   });
 
   fastify.get<{ Params: { findingId: string } }>('/:findingId', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Ingestion'],
       summary: 'Get a sync finding',
@@ -62,6 +63,7 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
   });
 
   fastify.post<{ Params: { findingId: string }; Body: ChangeProviderSyncFindingStatusRequest }>('/:findingId/status', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Ingestion'],
       summary: 'Resolve, waive or reopen a sync finding',
@@ -82,6 +84,7 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
   });
 
   fastify.post<{ Params: { findingId: string }; Body: MapProviderSyncFindingParticipantRequest }>('/:findingId/participant-mapping', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Ingestion'],
       summary: 'Map an unmapped participant finding to a participant',
@@ -101,6 +104,7 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
   });
 
   fastify.get<{ Params: { findingId: string } }>('/:findingId/slot-choices', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Ingestion'],
       summary: 'List the slots a tournament name finding can be linked to',
@@ -116,6 +120,7 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
   });
 
   fastify.post<{ Params: { findingId: string } }>('/:findingId/rerun-ratings', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Ingestion'],
       summary: 'Re-run a sport league\'s player ratings from a finding',
@@ -131,6 +136,7 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
   });
 
   fastify.post<{ Params: { findingId: string }; Body: LinkProviderSyncFindingSlotRequest }>('/:findingId/slot-link', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Ingestion'],
       summary: 'Link a tournament name finding to an existing slot',

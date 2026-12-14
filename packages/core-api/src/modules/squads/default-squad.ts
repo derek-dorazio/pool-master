@@ -2,7 +2,7 @@ import type { SquadMembershipRepository, SquadRepository } from '@poolmaster/sha
 import type { Squad, SquadMembership, User } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import { SquadMembershipStatus, TeamIconKey } from '@poolmaster/shared/domain';
-import { resolveAvailableDefaultSquadName } from './squad-name';
+import { namingSquad, resolveAvailableDefaultSquadName } from './squad-name';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 
 interface EnsureDefaultSquadForLeagueMemberInput {
@@ -18,6 +18,12 @@ interface EnsureDefaultSquadForLeagueMemberInput {
    * the account is gone.
    */
   owner: Pick<User, 'firstName' | 'lastName'> | null;
+  /**
+   * The name and icon the member chose on joining (#3131), trimmed and non-blank, given to a team
+   * made here; a chosen name another team holds is refused with SQUAD_NAME_TAKEN. A team reused
+   * or reactivated keeps its own, and the caller edits it.
+   */
+  chosen?: { name?: string; iconKey?: TeamIconKey };
   logger?: FastifyBaseLogger;
 }
 
@@ -90,20 +96,23 @@ export async function ensureDefaultSquadForLeagueMember(
     return reloadedSquad;
   }
 
-  const createdSquad = await input.squadRepo.create({
+  const chosenName = input.chosen?.name;
+  // The member's own choice: a name another team holds is theirs to resolve, so the league's team
+  // name key refuses it and namingSquad answers SQUAD_NAME_TAKEN (#3131, #3151).
+  const createdSquad = await namingSquad(chosenName, async () => input.squadRepo.create({
     leagueId: input.leagueId,
     createdBy: input.userId,
-    // #202 — disambiguated against the league. This runs on league creation and on
-    // member join, so a collision here would block joining outright.
-    name: await resolveAvailableDefaultSquadName(
+    // #202 — the default is disambiguated against the league. This runs on league creation and
+    // on member join, so a collision with a name nobody chose would block joining outright.
+    name: chosenName ?? await resolveAvailableDefaultSquadName(
       input.squadRepo,
       input.leagueId,
       user.firstName,
       user.lastName,
     ),
-    iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
+    iconKey: input.chosen?.iconKey ?? TeamIconKey.CAPTAIN_SMILE_FIELD,
     isActive: true,
-  });
+  }));
 
   if (existingMembership) {
     await reseated(input.squadMembershipRepo.reseat(existingMembership.id, createdSquad.id, input.now), existingMembership.id);

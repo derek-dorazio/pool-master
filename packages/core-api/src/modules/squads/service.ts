@@ -22,7 +22,7 @@ import { forgetReads, ReadMemoKey } from '../../core/request-read-memo';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import { toSquadDetailsDto, toSquadMembershipDto } from '../../mappers/squads.mapper';
 import { activeSquadConflictError, SquadNotFoundError, SquadOperationError, squadNameTakenError } from './errors';
-import { assertSquadNameAvailable, resolveAvailableDefaultSquadName } from './squad-name';
+import { chosenSquadName, editSquadDetails, resolveAvailableDefaultSquadName } from './squad-name';
 import {
   inactivateLeagueMemberUnit,
   requireCommissionerLeft,
@@ -120,12 +120,12 @@ export class SquadService {
     await this.ensureUserCanJoinLeagueSquad(leagueId, userId);
 
     const user = await this.requireUser(userId);
-    // #202 — squad names are unique per league. A name the user typed must be rejected on
-    // collision; the default name must not be able to block them, so it disambiguates.
+    // #202 — squad names are unique per league. A name the user typed is refused at the
+    // database's key when taken (below, #3151); the default name must not be able to block them,
+    // so it disambiguates.
     const requestedName = input.name?.trim();
     let name: string;
     if (requestedName) {
-      await assertSquadNameAvailable(this.squadRepo, leagueId, requestedName);
       name = requestedName;
     } else {
       name = await resolveAvailableDefaultSquadName(
@@ -154,8 +154,8 @@ export class SquadService {
       });
       return created;
     }).catch((error: unknown) => {
-      // A create sent at the same moment passed the checks above too and took the name or the
-      // member's one team per league first (#2869): answer as the checks do.
+      // The name is taken, by an earlier team or one sent at the same moment, or the member's one
+      // team per league is (#2869, #3151).
       const taken = takenKeyOf(error);
       if (taken === UniqueKey.SQUAD_NAME) throw squadNameTakenError(name);
       if (taken === UniqueKey.SQUAD_MEMBERSHIP) throw activeSquadConflictError();
@@ -190,25 +190,7 @@ export class SquadService {
       },
     }, 'Updating squad');
     await this.requireLeagueScopedSquad(leagueId, squadId);
-    const nextName = input.name?.trim();
-    if (nextName === '') {
-      // The DTO's min(1) admits a name of only spaces, which trims to nothing.
-      this.logger?.warn({
-        action: 'squad.update.blankName',
-        data: { leagueId, squadId, userId },
-      }, 'Rejected blank squad name');
-      throw new SquadOperationError('Name cannot be blank', 'SQUAD_NAME_REQUIRED');
-    }
-    if (nextName !== undefined) {
-      // excludeSquadId so a no-op rename does not collide with itself (#202).
-      await assertSquadNameAvailable(this.squadRepo, leagueId, nextName, {
-        excludeSquadId: squadId,
-      });
-    }
-    await this.squadRepo.editDetails(squadId, {
-      ...(nextName !== undefined ? { name: nextName } : {}),
-      ...(input.iconKey !== undefined ? { iconKey: input.iconKey } : {}),
-    });
+    await editSquadDetails(this.squadRepo, squadId, { name: chosenSquadName(input.name), iconKey: input.iconKey });
     const squad = await this.getSquadDetails(leagueId, squadId);
     this.logger?.info({
       action: 'squad.update.success',
@@ -219,7 +201,7 @@ export class SquadService {
 
   /**
    * Inactivate a squad. **Commissioner or root admin only (#219)**, which its route's
-   * `requireCommissioner` gate decides (#2410).
+   * `COMMISSIONER` access decides (#2410).
    *
    * It used to be open to the squad's owners too. #218 made that
    * consequential rather than merely generous: inactivating a squad ends its owners' league

@@ -2003,7 +2003,96 @@ export type OpenContestUsageDto = {
 };
 
 /**
- * What a league uses of its plan's caps now (#972), for the commissioner Plan page.
+ * The most the league uses of each cap now, for the comparison's "you use" line.
+ */
+export type PlanCapUsageDto = {
+    /**
+     * Entries in the league's fullest open contest, drafts included; 0 when none is open.
+     */
+    ENTRIES_PER_CONTEST: number;
+    /**
+     * Different sports leagues of the league's busiest open championship year; 0 when it has none.
+     */
+    SPORTS_LEAGUES_PER_YEAR: number;
+};
+
+/**
+ * The open championship year over a plan's sports leagues a year.
+ */
+export type PlanSportLeaguesOverDto = {
+    /**
+     * The open championship year using the most sports leagues.
+     */
+    championshipYear: number;
+    /**
+     * Its different sports leagues.
+     */
+    sportLeagueIds: Array<string>;
+    /**
+     * The plan's sports leagues a year, which that year is over.
+     */
+    limit: number;
+};
+
+/**
+ * What moving the league to one plan would stop and hide (#3134), worked out by the API so the page only shows it.
+ */
+export type PlanChangeDto = {
+    /**
+     * The plan the league could move to.
+     */
+    plan: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
+    /**
+     * Whether this viewer may move the league to it now: a root admin any plan, a commissioner only a plan offered now (`commissionerSelectable`). The page offers the move on this alone.
+     */
+    selectable: boolean;
+    /**
+     * Whether the plan is above the one the league is on.
+     */
+    isUpgrade: boolean;
+    /**
+     * The plan's entries per contest when some open contest is over it, else null.
+     */
+    entriesLimit: number | null;
+    /**
+     * Open contests holding more entries than the plan takes, fullest first: on that plan they take no new entry. Empty for a higher plan.
+     */
+    contestsOverEntries: Array<{
+        contestId: string;
+        /**
+         * The contest's name.
+         */
+        name: string;
+        /**
+         * Its entries, drafts included: what the plan's `ENTRIES_PER_CONTEST` cap counts.
+         */
+        entryCount: number;
+    }>;
+    /**
+     * The open championship year using more sports leagues than the plan allows, or null: on that plan the year takes no contest in another sports league.
+     */
+    sportLeaguesOver: {
+        /**
+         * The open championship year using the most sports leagues.
+         */
+        championshipYear: number;
+        /**
+         * Its different sports leagues.
+         */
+        sportLeagueIds: Array<string>;
+        /**
+         * The plan's sports leagues a year, which that year is over.
+         */
+        limit: number;
+    } | null;
+    /**
+     * Features the league has now and the plan lacks, in `PlanFeature` order: hidden on that plan, never deleted. Empty for a higher plan.
+     */
+    hiddenFeatures: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
+};
+
+/**
+ * What a league uses of its plan's caps now (#972), and what moving to each other plan would do (#3134), for the commissioner Plan page.
  */
 export type LeaguePlanUsageResponse = {
     /**
@@ -2032,6 +2121,89 @@ export type LeaguePlanUsageResponse = {
          * Its entries, drafts included: what the plan's `ENTRIES_PER_CONTEST` cap counts.
          */
         entryCount: number;
+    }>;
+    /**
+     * The open contest with the most entries, or null when none is open.
+     */
+    fullestOpenContest: {
+        contestId: string;
+        /**
+         * The contest's name.
+         */
+        name: string;
+        /**
+         * Its entries, drafts included: what the plan's `ENTRIES_PER_CONTEST` cap counts.
+         */
+        entryCount: number;
+    } | null;
+    /**
+     * The most the league uses of each cap now, for the comparison's "you use" line.
+     */
+    capUsage: {
+        /**
+         * Entries in the league's fullest open contest, drafts included; 0 when none is open.
+         */
+        ENTRIES_PER_CONTEST: number;
+        /**
+         * Different sports leagues of the league's busiest open championship year; 0 when it has none.
+         */
+        SPORTS_LEAGUES_PER_YEAR: number;
+    };
+    /**
+     * What moving to each other plan would do, lowest plan first; the league's own plan is left out.
+     */
+    planChanges: Array<{
+        /**
+         * The plan the league could move to.
+         */
+        plan: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
+        /**
+         * Whether this viewer may move the league to it now: a root admin any plan, a commissioner only a plan offered now (`commissionerSelectable`). The page offers the move on this alone.
+         */
+        selectable: boolean;
+        /**
+         * Whether the plan is above the one the league is on.
+         */
+        isUpgrade: boolean;
+        /**
+         * The plan's entries per contest when some open contest is over it, else null.
+         */
+        entriesLimit: number | null;
+        /**
+         * Open contests holding more entries than the plan takes, fullest first: on that plan they take no new entry. Empty for a higher plan.
+         */
+        contestsOverEntries: Array<{
+            contestId: string;
+            /**
+             * The contest's name.
+             */
+            name: string;
+            /**
+             * Its entries, drafts included: what the plan's `ENTRIES_PER_CONTEST` cap counts.
+             */
+            entryCount: number;
+        }>;
+        /**
+         * The open championship year using more sports leagues than the plan allows, or null: on that plan the year takes no contest in another sports league.
+         */
+        sportLeaguesOver: {
+            /**
+             * The open championship year using the most sports leagues.
+             */
+            championshipYear: number;
+            /**
+             * Its different sports leagues.
+             */
+            sportLeagueIds: Array<string>;
+            /**
+             * The plan's sports leagues a year, which that year is over.
+             */
+            limit: number;
+        } | null;
+        /**
+         * Features the league has now and the plan lacks, in `PlanFeature` order: hidden on that plan, never deleted. Empty for a higher plan.
+         */
+        hiddenFeatures: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
     }>;
 };
 
@@ -2342,6 +2514,14 @@ export type SquadOwnerDto = {
      * The owner's role in the squad's league; null only if they hold no membership there.
      */
     leagueRole: 'COMMISSIONER' | 'MEMBER' | null;
+    /**
+     * Whether the owner's league seat may be made commissioner (#3134): an active member. Only a viewer who manages the league may do it.
+     */
+    canPromote: boolean;
+    /**
+     * Whether the owner's league seat may be made a member (#3134): an active commissioner. The write still refuses demoting the last active commissioner (LEAGUE_LAST_COMMISSIONER_REQUIRED).
+     */
+    canDemote: boolean;
 };
 
 /**
@@ -2416,6 +2596,14 @@ export type SquadDto = {
          * The owner's role in the squad's league; null only if they hold no membership there.
          */
         leagueRole: 'COMMISSIONER' | 'MEMBER' | null;
+        /**
+         * Whether the owner's league seat may be made commissioner (#3134): an active member. Only a viewer who manages the league may do it.
+         */
+        canPromote: boolean;
+        /**
+         * Whether the owner's league seat may be made a member (#3134): an active commissioner. The write still refuses demoting the last active commissioner (LEAGUE_LAST_COMMISSIONER_REQUIRED).
+         */
+        canDemote: boolean;
     }>;
 };
 
@@ -2495,6 +2683,14 @@ export type SquadResponse = {
              * The owner's role in the squad's league; null only if they hold no membership there.
              */
             leagueRole: 'COMMISSIONER' | 'MEMBER' | null;
+            /**
+             * Whether the owner's league seat may be made commissioner (#3134): an active member. Only a viewer who manages the league may do it.
+             */
+            canPromote: boolean;
+            /**
+             * Whether the owner's league seat may be made a member (#3134): an active commissioner. The write still refuses demoting the last active commissioner (LEAGUE_LAST_COMMISSIONER_REQUIRED).
+             */
+            canDemote: boolean;
         }>;
     };
 };
@@ -2572,6 +2768,14 @@ export type SquadListResponse = {
              * The owner's role in the squad's league; null only if they hold no membership there.
              */
             leagueRole: 'COMMISSIONER' | 'MEMBER' | null;
+            /**
+             * Whether the owner's league seat may be made commissioner (#3134): an active member. Only a viewer who manages the league may do it.
+             */
+            canPromote: boolean;
+            /**
+             * Whether the owner's league seat may be made a member (#3134): an active commissioner. The write still refuses demoting the last active commissioner (LEAGUE_LAST_COMMISSIONER_REQUIRED).
+             */
+            canDemote: boolean;
         }>;
     }>;
 };
@@ -3691,13 +3895,21 @@ export type ChangeLeagueMemberRoleRequest = {
 };
 
 /**
- * Authenticated invitation-acceptance payload.
+ * Authenticated invitation-acceptance payload. The membership, the team and its chosen name and icon are written together or not at all.
  */
 export type AcceptInvitationRequest = {
     /**
      * Invite code from the invite URL or invitation email.
      */
     inviteCode: string;
+    /**
+     * Name for the joiner's team, unique in the league. Left out, the team keeps the name the league gives it on joining (after the member, made unique).
+     */
+    teamName?: string;
+    /**
+     * Built-in team icon for the joiner's team, from the curated PoolMaster team icon catalog. Left out, the team keeps its icon.
+     */
+    teamIconKey?: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
 };
 
 /**
@@ -21502,6 +21714,10 @@ export type ContestDto = {
      */
     allEntryCount?: number;
     /**
+     * Whether the contest holds as many entries as it takes (#3133): `allEntryCount` has reached `entriesPerContest`, by the one rule the entry create applies (every team's drafts count). Never true for a contest with no limit. Apart from the viewer: `canEnter` also weighs their team. A client says a contest is full, or leaves it out of the contests taking entries, on this answer alone and never compares the counts itself. Present on the list and single-contest reads; omitted on the contest writes.
+     */
+    isFull?: boolean;
+    /**
      * Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type.
      */
     membersPick: boolean;
@@ -21769,6 +21985,56 @@ export type ScoredContestEntryPickDto = {
          * False once the team has lost a match.
          */
         isAlive: boolean;
+        /**
+         * The round of the knockout match the team lost (#3140); null while it is in, and for a team out without losing one (withdrawn, or left out of the knockout by a group stage). A client says which round a team went out in from this alone.
+         */
+        outInRoundNumber: number | null;
+        /**
+         * Every completed match of the team's, group matchdays included, in round then match order (#3140). A client lists these as the team's results and never reads them off the bracket.
+         */
+        games: Array<{
+            /**
+             * The round the match was played in; the board's round names name it.
+             */
+            roundNumber: number;
+            /**
+             * The field row (`sportEventParticipantId`, as `participants[].id`) the team played; null where the other side was never filled, as in a walkover.
+             */
+            opponentId: string | null;
+            /**
+             * How the match went for the team: WON, LOST, or TIED for a group matchday that ended level.
+             */
+            outcome: 'WON' | 'LOST' | 'TIED';
+            /**
+             * The team's score in the match; null for a match with no score, such as a walkover.
+             */
+            score: number | null;
+            /**
+             * The opponent's score in the match; null as `score` is.
+             */
+            opponentScore: number | null;
+        }>;
+        /**
+         * While the team is in, its next match (#3140); null once it is out or has no match left.
+         */
+        nextGame: {
+            /**
+             * The round the match is in.
+             */
+            roundNumber: number;
+            /**
+             * The field row the team plays; null until the other side is decided.
+             */
+            opponentId: string | null;
+            /**
+             * The match's scheduled start; null until one is set.
+             */
+            startsAt: string | null;
+            /**
+             * Whether the match is under way now.
+             */
+            inProgress: boolean;
+        } | null;
     } | null;
     /**
      * Present for a contest scored by composite total (a Clutch Card); null otherwise.
@@ -21965,6 +22231,56 @@ export type ContestEntryStandingDto = {
              * False once the team has lost a match.
              */
             isAlive: boolean;
+            /**
+             * The round of the knockout match the team lost (#3140); null while it is in, and for a team out without losing one (withdrawn, or left out of the knockout by a group stage). A client says which round a team went out in from this alone.
+             */
+            outInRoundNumber: number | null;
+            /**
+             * Every completed match of the team's, group matchdays included, in round then match order (#3140). A client lists these as the team's results and never reads them off the bracket.
+             */
+            games: Array<{
+                /**
+                 * The round the match was played in; the board's round names name it.
+                 */
+                roundNumber: number;
+                /**
+                 * The field row (`sportEventParticipantId`, as `participants[].id`) the team played; null where the other side was never filled, as in a walkover.
+                 */
+                opponentId: string | null;
+                /**
+                 * How the match went for the team: WON, LOST, or TIED for a group matchday that ended level.
+                 */
+                outcome: 'WON' | 'LOST' | 'TIED';
+                /**
+                 * The team's score in the match; null for a match with no score, such as a walkover.
+                 */
+                score: number | null;
+                /**
+                 * The opponent's score in the match; null as `score` is.
+                 */
+                opponentScore: number | null;
+            }>;
+            /**
+             * While the team is in, its next match (#3140); null once it is out or has no match left.
+             */
+            nextGame: {
+                /**
+                 * The round the match is in.
+                 */
+                roundNumber: number;
+                /**
+                 * The field row the team plays; null until the other side is decided.
+                 */
+                opponentId: string | null;
+                /**
+                 * The match's scheduled start; null until one is set.
+                 */
+                startsAt: string | null;
+                /**
+                 * Whether the match is under way now.
+                 */
+                inProgress: boolean;
+            } | null;
         } | null;
         /**
          * Present for a contest scored by composite total (a Clutch Card); null otherwise.
@@ -22467,6 +22783,56 @@ export type ContestLeaderboardResponse = {
                  * False once the team has lost a match.
                  */
                 isAlive: boolean;
+                /**
+                 * The round of the knockout match the team lost (#3140); null while it is in, and for a team out without losing one (withdrawn, or left out of the knockout by a group stage). A client says which round a team went out in from this alone.
+                 */
+                outInRoundNumber: number | null;
+                /**
+                 * Every completed match of the team's, group matchdays included, in round then match order (#3140). A client lists these as the team's results and never reads them off the bracket.
+                 */
+                games: Array<{
+                    /**
+                     * The round the match was played in; the board's round names name it.
+                     */
+                    roundNumber: number;
+                    /**
+                     * The field row (`sportEventParticipantId`, as `participants[].id`) the team played; null where the other side was never filled, as in a walkover.
+                     */
+                    opponentId: string | null;
+                    /**
+                     * How the match went for the team: WON, LOST, or TIED for a group matchday that ended level.
+                     */
+                    outcome: 'WON' | 'LOST' | 'TIED';
+                    /**
+                     * The team's score in the match; null for a match with no score, such as a walkover.
+                     */
+                    score: number | null;
+                    /**
+                     * The opponent's score in the match; null as `score` is.
+                     */
+                    opponentScore: number | null;
+                }>;
+                /**
+                 * While the team is in, its next match (#3140); null once it is out or has no match left.
+                 */
+                nextGame: {
+                    /**
+                     * The round the match is in.
+                     */
+                    roundNumber: number;
+                    /**
+                     * The field row the team plays; null until the other side is decided.
+                     */
+                    opponentId: string | null;
+                    /**
+                     * The match's scheduled start; null until one is set.
+                     */
+                    startsAt: string | null;
+                    /**
+                     * Whether the match is under way now.
+                     */
+                    inProgress: boolean;
+                } | null;
             } | null;
             /**
              * Present for a contest scored by composite total (a Clutch Card); null otherwise.
@@ -22679,6 +23045,10 @@ export type ContestResponse = {
          * Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes.
          */
         allEntryCount?: number;
+        /**
+         * Whether the contest holds as many entries as it takes (#3133): `allEntryCount` has reached `entriesPerContest`, by the one rule the entry create applies (every team's drafts count). Never true for a contest with no limit. Apart from the viewer: `canEnter` also weighs their team. A client says a contest is full, or leaves it out of the contests taking entries, on this answer alone and never compares the counts itself. Present on the list and single-contest reads; omitted on the contest writes.
+         */
+        isFull?: boolean;
         /**
          * Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type.
          */
@@ -22912,6 +23282,10 @@ export type ContestListResponse = {
          * Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes.
          */
         allEntryCount?: number;
+        /**
+         * Whether the contest holds as many entries as it takes (#3133): `allEntryCount` has reached `entriesPerContest`, by the one rule the entry create applies (every team's drafts count). Never true for a contest with no limit. Apart from the viewer: `canEnter` also weighs their team. A client says a contest is full, or leaves it out of the contests taking entries, on this answer alone and never compares the counts itself. Present on the list and single-contest reads; omitted on the contest writes.
+         */
+        isFull?: boolean;
         /**
          * Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type.
          */
@@ -23469,6 +23843,10 @@ export type SelectionStateResponse = {
     }>;
     availableParticipantIds: Array<string>;
     selectedEntryId?: string | null;
+    /**
+     * Whether the entry asked for (`entryId`) is one whose picks the viewer may not see in this event (#3133): another team's, while the event's picks are still hidden, or no entry of the contest. The room then answers the viewer's own entry (`selectedEntryId`) instead. False when no entry is asked for. A client shows the asked entry's picks as hidden on this answer alone, never by comparing `selectedEntryId` with the entry it asked for.
+     */
+    askedEntryHidden: boolean;
     selectedEntryName?: string | null;
     tiebreakerValue?: number | null;
     /**
@@ -41180,7 +41558,7 @@ export type ActivityJobDto = {
     /**
      * The job's handler. Its kind follows from it.
      */
-    type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'SETTLE_GAME_CONTEST' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'REFRESH_SEASON_SLOT_DATES' | 'REFRESH_EVENT_LOCKS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'YEAR_IN_REVIEW_EMAILS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS' | 'CONTEST_ENTRY_REMINDERS' | 'SWEEPSTAKES_DRAW_RECEIPTS' | 'CHECK_CHAMPIONSHIP_YEAR' | 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS' | 'LEAGUE_MEMBER_JOINED_EMAILS' | 'LEAGUE_COMMISSIONER_NOTICES' | 'SPORT_EVENT_LIVE_STANDINGS' | 'CONTEST_LIVE_STANDINGS' | 'SPORT_EVENT_STILL_DRAFT_EMAILS' | 'DRAW_SWEEPSTAKES' | 'CHECK_PROVIDER_FINDINGS' | 'REOPEN_VOIDED_ENTRY_WEEKS';
+    type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'SETTLE_GAME_CONTEST' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'REFRESH_SEASON_SLOT_DATES' | 'REFRESH_EVENT_LOCKS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'YEAR_IN_REVIEW_EMAILS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS' | 'CONTEST_ENTRY_REMINDERS' | 'SWEEPSTAKES_DRAW_RECEIPTS' | 'CHECK_CHAMPIONSHIP_YEAR' | 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS' | 'LEAGUE_MEMBER_JOINED_EMAILS' | 'LEAGUE_COMMISSIONER_NOTICES' | 'SPORT_EVENT_LIVE_STANDINGS' | 'CONTEST_LIVE_STANDINGS' | 'SPORT_EVENT_STILL_DRAFT_EMAILS' | 'DRAW_SWEEPSTAKES' | 'CHECK_PROVIDER_FINDINGS' | 'REOPEN_VOIDED_ENTRY_WEEKS' | 'TELL_SETTLED_EVENT_START';
     /**
      * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
      */
@@ -41321,7 +41699,7 @@ export type ActivityListResponse = {
         /**
          * The job's handler. Its kind follows from it.
          */
-        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'SETTLE_GAME_CONTEST' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'REFRESH_SEASON_SLOT_DATES' | 'REFRESH_EVENT_LOCKS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'YEAR_IN_REVIEW_EMAILS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS' | 'CONTEST_ENTRY_REMINDERS' | 'SWEEPSTAKES_DRAW_RECEIPTS' | 'CHECK_CHAMPIONSHIP_YEAR' | 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS' | 'LEAGUE_MEMBER_JOINED_EMAILS' | 'LEAGUE_COMMISSIONER_NOTICES' | 'SPORT_EVENT_LIVE_STANDINGS' | 'CONTEST_LIVE_STANDINGS' | 'SPORT_EVENT_STILL_DRAFT_EMAILS' | 'DRAW_SWEEPSTAKES' | 'CHECK_PROVIDER_FINDINGS' | 'REOPEN_VOIDED_ENTRY_WEEKS';
+        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'SETTLE_GAME_CONTEST' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'REFRESH_SEASON_SLOT_DATES' | 'REFRESH_EVENT_LOCKS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'YEAR_IN_REVIEW_EMAILS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS' | 'CONTEST_ENTRY_REMINDERS' | 'SWEEPSTAKES_DRAW_RECEIPTS' | 'CHECK_CHAMPIONSHIP_YEAR' | 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS' | 'LEAGUE_MEMBER_JOINED_EMAILS' | 'LEAGUE_COMMISSIONER_NOTICES' | 'SPORT_EVENT_LIVE_STANDINGS' | 'CONTEST_LIVE_STANDINGS' | 'SPORT_EVENT_STILL_DRAFT_EMAILS' | 'DRAW_SWEEPSTAKES' | 'CHECK_PROVIDER_FINDINGS' | 'REOPEN_VOIDED_ENTRY_WEEKS' | 'TELL_SETTLED_EVENT_START';
         /**
          * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
          */
@@ -41447,7 +41825,7 @@ export type ActivityJobResponse = {
         /**
          * The job's handler. Its kind follows from it.
          */
-        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'SETTLE_GAME_CONTEST' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'REFRESH_SEASON_SLOT_DATES' | 'REFRESH_EVENT_LOCKS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'YEAR_IN_REVIEW_EMAILS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS' | 'CONTEST_ENTRY_REMINDERS' | 'SWEEPSTAKES_DRAW_RECEIPTS' | 'CHECK_CHAMPIONSHIP_YEAR' | 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS' | 'LEAGUE_MEMBER_JOINED_EMAILS' | 'LEAGUE_COMMISSIONER_NOTICES' | 'SPORT_EVENT_LIVE_STANDINGS' | 'CONTEST_LIVE_STANDINGS' | 'SPORT_EVENT_STILL_DRAFT_EMAILS' | 'DRAW_SWEEPSTAKES' | 'CHECK_PROVIDER_FINDINGS' | 'REOPEN_VOIDED_ENTRY_WEEKS';
+        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'SETTLE_GAME_CONTEST' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'REFRESH_SEASON_SLOT_DATES' | 'REFRESH_EVENT_LOCKS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'YEAR_IN_REVIEW_EMAILS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS' | 'CONTEST_ENTRY_REMINDERS' | 'SWEEPSTAKES_DRAW_RECEIPTS' | 'CHECK_CHAMPIONSHIP_YEAR' | 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS' | 'LEAGUE_MEMBER_JOINED_EMAILS' | 'LEAGUE_COMMISSIONER_NOTICES' | 'SPORT_EVENT_LIVE_STANDINGS' | 'CONTEST_LIVE_STANDINGS' | 'SPORT_EVENT_STILL_DRAFT_EMAILS' | 'DRAW_SWEEPSTAKES' | 'CHECK_PROVIDER_FINDINGS' | 'REOPEN_VOIDED_ENTRY_WEEKS' | 'TELL_SETTLED_EVENT_START';
         /**
          * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
          */
@@ -43827,6 +44205,10 @@ export type LeaveLeagueErrors = {
     /**
      * Standard API error envelope.
      */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     404: ErrorEnvelope;
 };
 
@@ -44881,7 +45263,7 @@ export type GetLeaguePlanUsageError = GetLeaguePlanUsageErrors[keyof GetLeaguePl
 
 export type GetLeaguePlanUsageResponses = {
     /**
-     * What a league uses of its plan's caps now (#972), for the commissioner Plan page.
+     * What a league uses of its plan's caps now (#972), and what moving to each other plan would do (#3134), for the commissioner Plan page.
      */
     200: LeaguePlanUsageResponse;
 };

@@ -47,9 +47,9 @@ export function inMemorySyncRuns(jobs: InMemoryBackgroundJobs = inMemoryBackgrou
       await jobs.enqueueAll([request]);
       return runs.map((run) => ({ ...run }));
     }),
-    update: mockFn<ProviderSyncRunRepository['update']>((id, update) => {
+    update: mockFn<ProviderSyncRunRepository['update']>(async (id, update, followUps = []) => {
       const row = rows.find((candidate) => candidate.id === id);
-      if (!row) return Promise.reject(new Error(`No sync run ${id}`));
+      if (!row) throw new Error(`No sync run ${id}`);
       Object.assign(row, {
         status: update.status,
         outcomeCode: update.outcomeCode,
@@ -61,7 +61,7 @@ export function inMemorySyncRuns(jobs: InMemoryBackgroundJobs = inMemoryBackgrou
         ...(update.completedAt !== undefined && { completedAt: update.completedAt }),
         ...(update.backgroundJobId !== undefined && { backgroundJobId: update.backgroundJobId }),
       });
-      return Promise.resolve();
+      await jobs.enqueueAll(followUps);
     }),
     failInterrupted: mockFn<ProviderSyncRunRepository['failInterrupted']>((ids, failure) => {
       const failed = rows.filter((row) => ids.includes(row.id) && (row.status === ProviderSyncRunStatus.SUBMITTED || row.status === ProviderSyncRunStatus.IN_PROGRESS));

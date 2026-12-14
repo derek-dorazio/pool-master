@@ -8,6 +8,7 @@ import {
   ContestEntryStatus,
   ContestStatus,
   ContestFormat,
+  MatchSideOutcome,
   ParticipantScoringDefinitionIdSchema,
   ParticipantType,
   ScoringFamily,
@@ -129,6 +130,7 @@ export const ContestDtoSchema = z.object({
   entryCount: z.number().optional().describe('Number of entries that have submitted at least one event. Present on the list and single-contest reads; omitted on the contest writes.'),
   enteredSquadCount: z.number().int().min(0).optional().describe('Number of squads with at least one entry that submitted an event (#1197). Single-contest read only.'),
   allEntryCount: z.number().int().min(0).optional().describe('Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes.'),
+  isFull: z.boolean().optional().describe('Whether the contest holds as many entries as it takes (#3133): `allEntryCount` has reached `entriesPerContest`, by the one rule the entry create applies (every team\'s drafts count). Never true for a contest with no limit. Apart from the viewer: `canEnter` also weighs their team. A client says a contest is full, or leaves it out of the contests taking entries, on this answer alone and never compares the counts itself. Present on the list and single-contest reads; omitted on the contest writes.'),
   membersPick: z.boolean().describe('Whether the contest\'s members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type.'),
   entriesOpen: z.boolean().optional().describe('Whether the contest takes entries and entry changes now (#2881), by the one rule the entry create, update and withdraw apply: it is Open, undrawn, its league is active, and none of its events has started. A client says entries are open, shows when they close, and offers changes on this answer alone; it does not judge it from the status or the clock. Present on the list and single-contest reads; omitted on the contest writes.'),
   canEnter: z.boolean().optional().describe('Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest\'s most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.'),
@@ -204,12 +206,30 @@ export const ScoredContestEntryPickRaceDtoSchema = z.object({
 }).describe('Finish-position extension of a scored pick: the runner\'s points from the contest\'s points table.');
 export type ScoredContestEntryPickRaceDto = z.infer<typeof ScoredContestEntryPickRaceDtoSchema>;
 
+const KnockoutTeamGameDtoSchema = z.object({
+  roundNumber: z.number().int().describe('The round the match was played in; the board\'s round names name it.'),
+  opponentId: z.string().nullable().describe('The field row (`sportEventParticipantId`, as `participants[].id`) the team played; null where the other side was never filled, as in a walkover.'),
+  outcome: z.enum([MatchSideOutcome.WON, MatchSideOutcome.LOST, MatchSideOutcome.TIED]).describe('How the match went for the team: WON, LOST, or TIED for a group matchday that ended level.'),
+  score: z.number().int().nullable().describe('The team\'s score in the match; null for a match with no score, such as a walkover.'),
+  opponentScore: z.number().int().nullable().describe('The opponent\'s score in the match; null as `score` is.'),
+}).describe('One completed match of a picked team\'s, from its own side (#3140).');
+
+const KnockoutTeamNextGameDtoSchema = z.object({
+  roundNumber: z.number().int().describe('The round the match is in.'),
+  opponentId: z.string().nullable().describe('The field row the team plays; null until the other side is decided.'),
+  startsAt: z.iso.datetime().nullable().describe('The match\'s scheduled start; null until one is set.'),
+  inProgress: z.boolean().describe('Whether the match is under way now.'),
+}).describe('A picked team\'s next match while it is still in (#3140): its earliest match still to be played, or under way.');
+
 export const ScoredContestEntryPickKnockoutDtoSchema = z.object({
   points: z.number().int().nullable().describe('The team\'s points in this contest: each round it won a match in scores that round\'s value, plus the upset bonus when the contest has one on. A bye counts as a win: a team placed straight into a later round scores each skipped round\'s value once that round is decided, with no upset bonus. Null until the bracket has a result.'),
   pointsText: z.string().nullable().describe('points as the leaderboard\'s scoring definition shows it (#2122), the text a client shows as the pick\'s total. Null when points is null.'),
   wins: z.number().int().min(0).describe('Matches the team has won, each bye whose skipped round is decided counted as a win.'),
   upsetBonusPoints: z.number().int().min(0).describe('The part of the points that is upset bonus; 0 when the bonus is off.'),
   isAlive: z.boolean().describe('False once the team has lost a match.'),
+  outInRoundNumber: z.number().int().nullable().describe('The round of the knockout match the team lost (#3140); null while it is in, and for a team out without losing one (withdrawn, or left out of the knockout by a group stage). A client says which round a team went out in from this alone.'),
+  games: z.array(KnockoutTeamGameDtoSchema).describe('Every completed match of the team\'s, group matchdays included, in round then match order (#3140). A client lists these as the team\'s results and never reads them off the bracket.'),
+  nextGame: KnockoutTeamNextGameDtoSchema.nullable().describe('While the team is in, its next match (#3140); null once it is out or has no match left.'),
 }).describe('Head-to-head extension of a scored pick: the team\'s knockout points and how they came about.');
 export type ScoredContestEntryPickKnockoutDto = z.infer<typeof ScoredContestEntryPickKnockoutDtoSchema>;
 

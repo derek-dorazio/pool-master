@@ -19,7 +19,7 @@ import {
   Sport,
 } from '../domain/enums';
 import { DateTimeSchema, EmailInputSchema } from './common.dto';
-import { SquadMembershipDtoSchema } from './squads.dto';
+import { SquadMembershipDtoSchema, UpdateSquadRequestSchema } from './squads.dto';
 import { MemberUserDtoSchema } from './users.dto';
 import { PointsProfilePlaceDtoSchema } from './championship.dto';
 import { PlanEntitlementsDtoSchema } from './plans.dto';
@@ -146,7 +146,9 @@ export type ChangeLeagueMemberRoleRequest = z.infer<typeof ChangeLeagueMemberRol
 
 export const AcceptInvitationRequestSchema = z.object({
   inviteCode: z.string().min(1).describe('Invite code from the invite URL or invitation email.'),
-}).describe('Authenticated invitation-acceptance payload.');
+  teamName: UpdateSquadRequestSchema.shape.name.describe('Name for the joiner\'s team, unique in the league. Left out, the team keeps the name the league gives it on joining (after the member, made unique).'),
+  teamIconKey: UpdateSquadRequestSchema.shape.iconKey.describe('Built-in team icon for the joiner\'s team, from the curated PoolMaster team icon catalog. Left out, the team keeps its icon.'),
+}).describe('Authenticated invitation-acceptance payload. The membership, the team and its chosen name and icon are written together or not at all.');
 export type AcceptInvitationRequest = z.infer<typeof AcceptInvitationRequestSchema>;
 
 // #202 — the copy-season request schema is gone with the `copy-season` route.

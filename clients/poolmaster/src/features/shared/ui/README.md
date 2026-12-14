@@ -359,6 +359,12 @@ A column of indented links in a card, such as every sport and league beside How 
 - **Props that matter:** each item's `depth` and `tone` (`heading`, `muted`).
 - **Story:** [choice-list.stories.tsx](./choice-list.stories.tsx)
 
+### `LockedChoice`
+A choice that can no longer be changed, such as a pick'em side once picks lock: the line of a
+small choice button, not a button, with a check on the chosen one.
+- **Props that matter:** `isChosen`, and `chosenLabel` for the check's announced words.
+- **Story:** [locked-choice.stories.tsx](./locked-choice.stories.tsx)
+
 ### `DropdownMenu`
 The one dropdown menu: a button that opens a short list of choices. It never opens on hover.
 - **Props that matter:** built from its parts: `DropdownMenuTrigger`, `DropdownMenuContent`,

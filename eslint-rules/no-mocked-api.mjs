@@ -8,6 +8,10 @@
  *
  * Widened beyond the scanner on purpose: the scanner matched `vi.mock` only,
  * and the backend runs Jest. `jest.mock('@/lib/api')` was previously invisible.
+ *
+ * Rule: rules/react-ui-rules.md §2 *No Mock Data in Application Code*
+ * Why lint: `vi.mock` and `jest.mock` take any module path as a string; no type can refuse one
+ * path.
  */
 const RUNNERS = new Set(['vi', 'jest']);
 const BANNED_MODULES = new Set(['@/lib/api', '@/lib/api-client']);

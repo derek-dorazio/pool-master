@@ -5,13 +5,15 @@
 import { syncRunOutcome } from '../../support/sync-run-payload';
 import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
 import { Prisma } from '@prisma/client';
-import { ProviderCode, ProviderSyncRunStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ProviderCode, ProviderSyncRunStatus } from '@poolmaster/shared/domain';
+import { randomUUID } from 'node:crypto';
+import { SYSTEM_START } from '../../../packages/core-api/src/core/job-start';
 import { PrismaProviderSyncRunRepository } from '../../../packages/core-api/src/adapters';
 import {
   SyncRunDetailsRetention,
   SyncRunRetention,
 } from '../../../packages/core-api/src/modules/ingestion/persistence/sync-run-retention';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -136,5 +138,22 @@ describe('PrismaProviderSyncRunRepository.countFinishedByProvider (#1999)', () =
 
     await expect(repo.countFinishedByProvider(since)).resolves.toEqual([{ providerId: provider.id, finished: 3, failed: 1 }]);
     await expect(repo.countFinishedByProvider(NOW)).resolves.toEqual([]);
+  });
+});
+
+describe('PrismaProviderSyncRunRepository.update, with the run\'s follow-up jobs (#3150)', () => {
+  it('writes the run\'s outcome and its follow-up jobs together, and only the run when it has none', async () => {
+    const repo = new PrismaProviderSyncRunRepository(getAppPrisma());
+    const [withJobs, without] = [await seedRun('with jobs', daysAgo(0), null), await seedRun('without', daysAgo(0), null)];
+    const sportEventIds = [randomUUID(), randomUUID()];
+    const { queue } = integrationBackgroundJobs();
+    const jobs = sportEventIds.map((sportEventId) => queue.request(BackgroundJobType.TELL_SETTLED_EVENT_START, { sportEventId }, { dedupeKey: `${BackgroundJobType.TELL_SETTLED_EVENT_START}:${sportEventId}`, start: SYSTEM_START }));
+
+    await repo.update(withJobs, { status: ProviderSyncRunStatus.COMPLETED, ...syncRunOutcome(), details: { ...DETAILS } }, jobs);
+    await repo.update(without, { status: ProviderSyncRunStatus.COMPLETED, ...syncRunOutcome(), details: { ...DETAILS } });
+
+    const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.TELL_SETTLED_EVENT_START }, select: { payload: true } });
+    expect(new Set(queued.map(({ payload }) => (payload as { sportEventId: string }).sportEventId))).toEqual(new Set(sportEventIds));
+    expect(await detailsByLabel()).toEqual({ 'with jobs': { details: DETAILS }, without: { details: DETAILS } });
   });
 });

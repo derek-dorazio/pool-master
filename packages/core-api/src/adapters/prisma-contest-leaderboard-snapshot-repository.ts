@@ -91,8 +91,11 @@ export class PrismaContestLeaderboardSnapshotRepository<Board> implements Contes
     return updated ? toSnapshot<Board>(updated) : null;
   }
 
-  async delete({ contestId, contestSeasonSlotId }: ContestLeaderboardSnapshotKey): Promise<void> {
-    await this.prisma.contestLeaderboardSnapshot.deleteMany({ where: { contestId, contestSeasonSlotId } });
+  async deleteAll(keys: readonly ContestLeaderboardSnapshotKey[]): Promise<void> {
+    if (keys.length === 0) return;
+    await this.prisma.contestLeaderboardSnapshot.deleteMany({
+      where: { OR: keys.map(({ contestId, contestSeasonSlotId }) => ({ contestId, contestSeasonSlotId })) },
+    });
   }
 }
 

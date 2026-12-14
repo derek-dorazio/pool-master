@@ -53,13 +53,21 @@ its cases if its query forks, and which production code sends each case. A metho
 needs yet is not planned, and a case only a test would send is not a case
 (`rules/data-access-rules.md` §1 *The rules and their checks*).
 
+A scope line that adds a lint rule, a check script or a guard first takes the earliest step
+that can hold the rule instead (the model, the API contract, structure, a type, a startup
+refusal, a real-path test), and says why each earlier one cannot; it is cross-cutting, so it
+waits for the architecture review's go (`rules/architecture-principles.md` §3 *How a rule is
+enforced*; `rules/workflow-rules.md` §2 *Architecture review before a cross-cutting change*).
+
 ## Step 4 — register the retired names
 
 Add each retired name to `scripts/retired-names.json` with its epic and owner ticket under
 `$owners` (`"epic #E: #T: <its model home>"`) and its count from step 2, then run `node scripts/check-retired-names.mjs` to confirm the
 count. A new entry is a new baseline key, so declare it in `scripts/baseline-raises.json` as
 `{ file, key, now, reason }` with reason "retired by #N"; the ratchet refuses it otherwise,
-and the reviewer sees the declaration in the diff. From then on `rules:check:retired-names` stops new
+and the reviewer sees the declaration in the diff. The registry is a countdown of work an open
+ticket owns, deleted when the epic closes, not an exception list
+(`rules/workflow-rules.md` §1 *Grounding a plan in code before it is reviewed*). From then on `rules:check:retired-names` stops new
 readers appearing while the slices are built; closing the epic removes its entries
 (`rules/workflow-rules.md` §1 *When an epic closes*). A new field or export in the sport registry is
 never part of a plan: the registry is frozen (`rules/architecture-rules.md` §4 *Sport
