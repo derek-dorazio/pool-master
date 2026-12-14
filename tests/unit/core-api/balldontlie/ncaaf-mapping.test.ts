@@ -13,10 +13,26 @@ import {
 import { readBalldontlieFixture, readRecordedResponse } from '../../../support/balldontlie-vendor-spec';
 import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 import { timed } from '../../../support/timed-starts';
+import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
 
 const gamesIn = (file: string): NcaafGame[] => ncaafGameListSchema.parse(readBalldontlieFixture('ncaaf', file)).data;
 const season2025 = gamesIn('games-2025-season.json');
 const season2026 = gamesIn('games-2026-season-partial.json');
+describe('a college football game listed before its teams are known (#3252)', () => {
+  const [first] = season2025;
+  const listedEarly: NcaafGame = { ...first, home_team: undefined, visitor_team: undefined, status_state: CompetitionStatusState.SCHEDULED };
+
+  it('passes on a title game listed before its teams with its kickoff and no teams, as no play of the season and no team of the field', () => {
+    expect(toNcaafScheduledGames([listedEarly], BALLDONTLIE_PATHS.ncaaf.games)).toEqual([{ games: [{ providerGameId: String(first.id), gameNumber: 1 }], teams: null, scheduledAt: timed(new Date(first.date as string)) }]);
+    expect(toNcaafSeasonEvent(Sport.FOOTBALL, 2025, [listedEarly], BALLDONTLIE_PATHS.ncaaf.games).providerSlots).toEqual([]);
+    expect(teamsOfGames(Sport.FOOTBALL, [listedEarly], BALLDONTLIE_PATHS.ncaaf.games)).toEqual([]);
+  });
+
+  it('refuses a game naming one team only', () => {
+    expect(() => toNcaafScheduledGames([{ ...listedEarly, home_team: first.home_team }], BALLDONTLIE_PATHS.ncaaf.games)).toThrow(`game ${String(first.id)} has no visitor_team`);
+  });
+});
+
 describe('a college football season as one provider event', () => {
   it('is the Season\'s slate under the vendor\'s season id, never an id built for it, carrying every game of its season as a play at its feed week with no season type (#2165), with its two teams\' feed ids and its own feed id, spanning its first game to its last', () => {
     const event = toNcaafSeasonEvent(Sport.FOOTBALL, 2025, season2025, BALLDONTLIE_PATHS.ncaaf.games);
@@ -39,8 +55,7 @@ describe('a college football season as one provider event', () => {
     expect(toNcaafScheduledGames(season2025, BALLDONTLIE_PATHS.ncaaf.games)).toHaveLength(season2025.length);
     expect(toNcaafScheduledGames([first], BALLDONTLIE_PATHS.ncaaf.games)).toEqual([{
       games: [{ providerGameId: String(first.id), gameNumber: 1 }],
-      homeTeamExternalId: String(first.home_team?.id),
-      awayTeamExternalId: String(first.visitor_team?.id),
+      teams: { homeExternalId: String(first.home_team?.id), awayExternalId: String(first.visitor_team?.id) },
       scheduledAt: timed(new Date(first.date as string)),
     }]);
   });

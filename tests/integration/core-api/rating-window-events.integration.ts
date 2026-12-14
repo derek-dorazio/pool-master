@@ -200,7 +200,7 @@ describe('the events sync\'s rating-window events', () => {
       await getPrisma().participantProviderMapping.create({ data: { participantId: team.id, sportLeagueId: league.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: teamId } });
       await getPrisma().sportEventParticipant.create({ data: { sportEventId, participantId: team.id } });
     }
-    const slate: ProviderScheduledGame[] = games.map((game) => ({ games: [{ providerGameId: game.providerGameId, gameNumber: 1 }], homeTeamExternalId: game.teams[0], awayTeamExternalId: game.teams[1], scheduledAt: timed(game.startsAt) }));
+    const slate: ProviderScheduledGame[] = games.map((game) => ({ games: [{ providerGameId: game.providerGameId, gameNumber: 1 }], teams: { homeExternalId: game.teams[0], awayExternalId: game.teams[1] }, scheduledAt: timed(game.startsAt) }));
     const { providerGames } = integrationSportEventServices(getAppPrisma());
 
     await expect(providerGames.syncGames({ sportEventId, providerId: providerSourceIdOf(ProviderCode.BALLDONTLIE), externalId: '2026', games: slate }))

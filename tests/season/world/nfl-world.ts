@@ -68,9 +68,14 @@ function onlyFilters(request: FakeRequest, known: readonly string[]): void {
   }
 }
 
+/** A game the vendor lists before its teams are known (#3252): a Super Bowl's kickoff is posted long before its teams. */
+export type NflListedGame = Omit<NflGameRow, 'home' | 'visitor'>;
+
 export class NflWorld {
   readonly teams: NflTeam[];
   readonly games: NflGameRow[] = [];
+  /** Games listed with no teams yet, until `nameTeams` gives them theirs. */
+  private readonly teamless: NflListedGame[] = [];
   /** Each season's playoff seeds, by team id: what the standings send as `playoff_seed`. */
   private readonly seeds = new Map<number, Map<number, number>>();
   private nextGameId = 900_001;
@@ -97,6 +102,21 @@ export class NflWorld {
       id: this.nextGameId++, season, week: place.week, postseason: place.postseason, date: at.toISOString(),
       home, visitor, state: 'scheduled', homeScore: 0, visitorScore: 0, updatedAt: new Date().toISOString(),
     };
+    this.games.push(game);
+    return game;
+  }
+
+  /** Lists a game of the place before its teams are known (#3252), starting at `at`. */
+  listBeforeTeams(season: number, place: { postseason: boolean; week: number }, at: Date): NflListedGame {
+    const game: NflListedGame = { id: this.nextGameId++, season, week: place.week, postseason: place.postseason, date: at.toISOString(), state: 'scheduled', homeScore: 0, visitorScore: 0, updatedAt: new Date().toISOString() };
+    this.teamless.push(game);
+    return game;
+  }
+
+  /** The vendor names a listed game's teams, under the same id, starting at `at` now. */
+  nameTeams(listed: NflListedGame, home: NflTeam, visitor: NflTeam, at: Date): NflGameRow {
+    this.teamless.splice(this.teamless.indexOf(listed), 1);
+    const game: NflGameRow = { ...listed, home, visitor, date: at.toISOString(), updatedAt: new Date().toISOString() };
     this.games.push(game);
     return game;
   }
@@ -171,7 +191,7 @@ export class NflWorld {
       },
       '/nfl/v1/games': (request) => {
         onlyFilters(request, ['seasons[]', 'season_types[]', 'weeks[]', 'per_page', 'cursor']);
-        return pagedRoute(this.games.map((game) => this.vendorGame(game)), (row, query) => {
+        return pagedRoute([...this.games.map((game) => this.vendorGame(game)), ...this.teamless.map((game) => this.vendorListedGame(game))], (row, query) => {
           const seasons = query.getAll('seasons[]').map(Number);
           const types = query.getAll('season_types[]');
           const weeks = query.getAll('weeks[]').map(Number);
@@ -180,6 +200,14 @@ export class NflWorld {
             && (weeks.length === 0 || weeks.includes(row.week));
         })(request);
       },
+    };
+  }
+
+  /** A game listed before its teams are known, as the vendor sends one: no team fields at all. */
+  private vendorListedGame(game: NflListedGame) {
+    return {
+      id: game.id, updated_at: game.updatedAt, summary: 'TBD at TBD', venue: 'Season Stadium', week: game.week, date: game.date, season: game.season,
+      postseason: game.postseason, status: STATUS_TEXT[game.state], status_state: game.state,
     };
   }
 

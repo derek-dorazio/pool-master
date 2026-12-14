@@ -131,7 +131,7 @@ async function nflPlayoff() {
   }
   const rowOf = (code: Conference, seed: number) => row.get(`${code}-${String(seed)}`) ?? '';
   const wildCardGames: ProviderScheduledGame[] = CONFERENCES.flatMap((code) => [[2, 7], [3, 6], [4, 5]].map(([home, away]) => ({
-    games: [{ providerGameId: `${code}-${String(home)}`, gameNumber: 1 }], homeTeamExternalId: team(code, home), awayTeamExternalId: team(code, away), scheduledAt: timed(KICKOFF),
+    games: [{ providerGameId: `${code}-${String(home)}`, gameNumber: 1 }], teams: { homeExternalId: team(code, home), awayExternalId: team(code, away) }, scheduledAt: timed(KICKOFF),
   })));
   // Read again, with the slots it plays and their match format.
   const loaded = await new PrismaSportEventRepository(getAppPrisma()).findById(event.id);

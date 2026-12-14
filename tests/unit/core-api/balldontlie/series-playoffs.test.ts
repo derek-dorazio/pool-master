@@ -6,6 +6,7 @@ import {
   toPlayoffsFieldParticipants,
   toPlayoffsGameScoreUpdates,
   toPlayInGames,
+  toTeamlessGames,
   toPlayoffSeriesGames,
   type PlayoffGame,
   type PlayoffTeam,
@@ -101,8 +102,7 @@ describe('a play-in the feed sends apart from the series', () => {
     expect(toPlayInGames(games)).toEqual(games.map((each) => ({
       games: [{ providerGameId: String(each.id), gameNumber: 1 }],
       slotPlace: playIn(),
-      homeTeamExternalId: String(each.home.id),
-      awayTeamExternalId: String(each.away.id),
+      teams: { homeExternalId: String(each.home.id), awayExternalId: String(each.away.id) },
       scheduledAt: timed(new Date(each.start)),
     })));
   });
@@ -159,5 +159,17 @@ describe('a play-in the feed sends apart from the series', () => {
     const matches = matchProviderSlots(placePlaysByBracket(event.providerSlots, seated, [firstRound]), [lastWeek, firstRound]);
 
     expect({ matched: matches.matched.map(({ slot }) => slot.seasonSlotId), unplaced: matches.unplaced.length }).toEqual({ matched: ['first-round'], unplaced: 0 });
+  });
+});
+
+describe('games listed before their teams are known (#3252)', () => {
+  const teamless = (day: number) => ({ ...game(day, 1, 2, null, null, CompetitionStatusState.SCHEDULED), home: null, away: null });
+
+  it('passes on a play-in game with its play-in place and a series game marked the postseason with no round, each with its kickoff and no teams, and makes no series of them', () => {
+    const [playInGame, finalGame] = [teamless(1), teamless(9)];
+    expect(toTeamlessGames({ playIn: [playInGame], series: [finalGame] })).toEqual([
+      { games: [{ providerGameId: String(playInGame.id), gameNumber: 1 }], slotPlace: playIn(), teams: null, scheduledAt: timed(new Date(playInGame.start)) },
+      { games: [{ providerGameId: String(finalGame.id), gameNumber: 1 }], slotPlace: post(), teams: null, scheduledAt: timed(new Date(finalGame.start)) },
+    ]);
   });
 });
