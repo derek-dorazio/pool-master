@@ -121,15 +121,15 @@ async function releasedTournament(admin: RegisteredUserContext) {
 
   const teamIds: string[] = [];
   for (const team of TEAMS) {
-    const participant = await createParticipant({ client: a, body: { sportLeagueId, participantType: 'TEAM', name: `${team} ${RUN}` } });
+    const participant = await createParticipant({ throwOnError: false, client: a, body: { sportLeagueId, participantType: 'TEAM', name: `${team} ${RUN}` } });
     const id = expectDefined(participant.data, JSON.stringify(participant.error)).participant.id;
     created.participantIds.add(id);
     teamIds.push(id);
   }
   expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: teamIds } })).data?.added).toBe(TEAMS.length);
   await setFieldRows({ client: a, path: { eventId }, body: { rows: TEAMS.map((team, index) => ({ playerName: `${team} ${RUN}`, ranking: index + 1, seedNumber: index + 1, oddsToWin: (index + 1) * 4 })) } });
-  expect((await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
-  expect((await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
+  expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
+  expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
 
   const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
   const rowOf = (team: Team) => expectDefined(field.find((row) => row.participant.name === `${team} ${RUN}`), team).id;
@@ -138,6 +138,7 @@ async function releasedTournament(admin: RegisteredUserContext) {
   // Group matchday 1's games send their winners nowhere: the group table, not one game, decides
   // who goes through. Each team plays once in the group round and once in the knockout's first.
   const loaded = await loadEventBracket({
+    throwOnError: false,
     client: a,
     path: { eventId },
     body: {
@@ -151,7 +152,7 @@ async function releasedTournament(admin: RegisteredUserContext) {
     },
   });
   expect([loaded.error, loaded.response?.status]).toEqual([undefined, 200]);
-  const released = await releaseEvent({ client: a, path: { eventId } });
+  const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
   expect([released.error, released.data?.event.status]).toEqual([undefined, 'SCHEDULED']);
 
   const bracket = expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches;
@@ -164,7 +165,7 @@ async function playOut(admin: RegisteredUserContext, eventId: string): Promise<v
   const a = admin.client;
   expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
   const record = async (place: MatchPlace, result: Parameters<typeof resultBody>[0]) => {
-    const recorded = await recordEventMatchResult({ client: a, path: { eventId, ...place }, body: resultBody(result) });
+    const recorded = await recordEventMatchResult({ throwOnError: false, client: a, path: { eventId, ...place }, body: resultBody(result) });
     expect([recorded.error, recorded.response?.status]).toEqual([undefined, 200]);
   };
   // Atlas and Borealis draw 1-1, a group game being able to end level; Cobalt beat Dune.
@@ -202,6 +203,7 @@ describe('SDK Functional: a soccer tournament\'s group matchday and knockout rou
 
     // --- The sweepstakes, drawn before a ball is kicked --------------------------------------------
     const sweepstakes = await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: { name: `Cup Sweepstakes ${RUN}`, sportEventIds: [eventId], contestType: ContestType.RANDOM_DRAW, templateId: template('world-cup-random-draw-straight-up').id },
@@ -222,6 +224,7 @@ describe('SDK Functional: a soccer tournament\'s group matchday and knockout rou
 
     // --- The matchday pick'em: a contest of matchday 1 alone ---------------------------------------
     const pickEm = await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: { name: `Cup Matchday Pick'em ${RUN}`, sportEventIds: [eventId], contestType: ContestType.PICK_EM, templateId: template('world-cup-matchday-pick-em-straight-up').id },
@@ -240,6 +243,7 @@ describe('SDK Functional: a soccer tournament\'s group matchday and knockout rou
       .toEqual([drawnGame, decidedGame].sort((left, right) => left.localeCompare(right)));
     // Atlas in the game that ends level, and Cobalt, who win theirs.
     const saved = await saveGamePicks({
+      throwOnError: false,
       client: member.client,
       path: matchday,
       body: {

@@ -362,7 +362,7 @@ export async function pickSlot(member: Member, contestId: string, entryId: strin
     if (!side) continue;
     const next = [...picks, { sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: side.sportEventParticipantId }];
     const withConfidence = state.confidenceValues.length === 0 ? next : next.map((pick, index) => ({ ...pick, confidence: state.confidenceValues[state.confidenceValues.length - 1 - index] }));
-    const saved = await saveGamePicks({ client: member.client, path, body: { picks: withConfidence, ...(state.tiebreaker ? { tiebreakerValue: tiebreakerGuess ?? state.tiebreaker.min } : {}) } });
+    const saved = await saveGamePicks({ throwOnError: false, client: member.client, path, body: { picks: withConfidence, ...(state.tiebreaker ? { tiebreakerValue: tiebreakerGuess ?? state.tiebreaker.min } : {}) } });
     if (saved.data === undefined) {
       if (saved.response?.status === 409 && picks.length > 0) break;
       throw new Error(`${member.key}'s pick was refused (${String(saved.response?.status)}): ${JSON.stringify(saved.error)}`);
@@ -408,7 +408,7 @@ export async function pickBySeed(member: Member, contestId: string, entryId: str
     tried.add(game.sportEventRoundMatchId);
     const [choice] = game.sides.flatMap((side) => { const offered = choiceOf(side); return offered === null ? [] : [offered]; }).sort((left, right) => rank(left.seedNumber) - rank(right.seedNumber));
     const next = [...picks, { sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: choice.sportEventParticipantId, fedSeasonSeatId: choice.fedSeasonSeatId }];
-    const saved = await saveGamePicks({ client: member.client, path, body: { picks: next, ...(state.tiebreaker ? { tiebreakerValue: tiebreakerGuess ?? state.tiebreaker.min } : {}) } });
+    const saved = await saveGamePicks({ throwOnError: false, client: member.client, path, body: { picks: next, ...(state.tiebreaker ? { tiebreakerValue: tiebreakerGuess ?? state.tiebreaker.min } : {}) } });
     if (saved.data === undefined) {
       if (PICK_REFUSALS_TO_SKIP.has((saved.error as { error?: { code?: string } } | undefined)?.error?.code ?? '')) continue;
       throw new Error(`${member.key}'s pick was refused (${String(saved.response?.status)}): ${JSON.stringify(saved.error)}`);

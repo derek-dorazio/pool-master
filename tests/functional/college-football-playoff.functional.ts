@@ -154,6 +154,7 @@ describe('SDK Functional: College Football Playoff', () => {
     expect(tiered.templateKey).toBe('cfp-tiered-pick-3');
 
     const contest = await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: { name: `Playoff Pool ${RUN}`, sportEventIds: [event.id], contestType: ContestType.TIERED, templateId: tiered.id },
@@ -167,9 +168,9 @@ describe('SDK Functional: College Football Playoff', () => {
     const lineup = ['Texas Tech Red Raiders', 'Oregon Ducks', 'Miami Hurricanes'];
     const entryId = expectDefined((await enterContest({ client: member.client, path: { contestId } })).data).entry.id;
     for (const team of lineup) {
-      expect((await selectContestPick({ client: member.client, path: { contestId, entryId, sportEventParticipantId: rowOf(team) } })).response?.status).toBe(200);
+      expect((await selectContestPick({ throwOnError: false, client: member.client, path: { contestId, entryId, sportEventParticipantId: rowOf(team) } })).response?.status).toBe(200);
     }
-    expect((await submitContestEntry({ client: member.client, path: await entrySlotPath(member.client, contestId, entryId, event.id) })).response?.status).toBe(200);
+    expect((await submitContestEntry({ throwOnError: false, client: member.client, path: await entrySlotPath(member.client, contestId, entryId, event.id) })).response?.status).toBe(200);
 
     // --- Kickoff, then settled -----------------------------------------------------------------------
     expect((await setEventSlotsStatus(a, event.id, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');

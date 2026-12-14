@@ -118,6 +118,7 @@ describe('SDK Functional: Auth', () => {
     });
 
     const forbiddenCreate = await createLeague({
+      throwOnError: false,
       client: cookieClientWithoutCsrf,
       body: {
         name: 'Cookie Session League',
@@ -155,6 +156,7 @@ describe('SDK Functional: Auth', () => {
     expect(logoutResponse.data?.success).toBe(true);
 
     const refreshResponse = await refreshToken({
+      throwOnError: false,
       client: cookieClient,
     });
 
@@ -168,6 +170,7 @@ describe('SDK Functional: Auth', () => {
     const anonymousClient = getSdkClient();
 
     const refreshResponse = await refreshToken({
+      throwOnError: false,
       client: anonymousClient,
     });
 

@@ -47,7 +47,7 @@ afterAll(async () => {
 });
 
 async function newTestSlot(startsAt: string, endsAt?: string): Promise<string> {
-  const slot = await createTestSlot({ client, path: { sportLeagueId }, body: { slotDefinitionId, label: uniqueTestSlotLabel(), startsAt, ...(endsAt !== undefined && { endsAt }) } });
+  const slot = await createTestSlot({ throwOnError: false, client, path: { sportLeagueId }, body: { slotDefinitionId, label: uniqueTestSlotLabel(), startsAt, ...(endsAt !== undefined && { endsAt }) } });
   expect(slot.response?.status).toBe(201);
   return expectDefined(slot.data).slot.id;
 }
@@ -55,21 +55,21 @@ async function newTestSlot(startsAt: string, endsAt?: string): Promise<string> {
 describe('createTestSlot', () => {
   it('adds a labelled test slot to the current Season on the definition it plays', async () => {
     const label = uniqueTestSlotLabel();
-    const slot = await createTestSlot({ client, path: { sportLeagueId }, body: { slotDefinitionId, label, startsAt: '2026-06-01T12:00:00.000Z', endsAt: '2026-06-04T22:00:00.000Z' } });
+    const slot = await createTestSlot({ throwOnError: false, client, path: { sportLeagueId }, body: { slotDefinitionId, label, startsAt: '2026-06-01T12:00:00.000Z', endsAt: '2026-06-04T22:00:00.000Z' } });
     expect(slot.response?.status).toBe(201);
     expect(expectDefined(slot.data).slot).toMatchObject({ label, isTestData: true, startsAt: '2026-06-01T12:00:00.000Z', endsAt: '2026-06-04T22:00:00.000Z' });
   });
 
   it('refuses a slot that ends before it starts with 422 TEST_SLOT_ENDS_BEFORE_START', async () => {
-    const slot = await createTestSlot({ client, path: { sportLeagueId }, body: { slotDefinitionId, label: uniqueTestSlotLabel(), startsAt: '2026-06-04T12:00:00.000Z', endsAt: '2026-06-01T12:00:00.000Z' } });
+    const slot = await createTestSlot({ throwOnError: false, client, path: { sportLeagueId }, body: { slotDefinitionId, label: uniqueTestSlotLabel(), startsAt: '2026-06-04T12:00:00.000Z', endsAt: '2026-06-01T12:00:00.000Z' } });
     expectFunctionalError(slot, { status: 422, code: 'TEST_SLOT_ENDS_BEFORE_START' });
   });
 
   it('refuses a second test slot with the same label on the same definition with 409 TEST_SLOT_LABEL_TAKEN', async () => {
     const label = uniqueTestSlotLabel();
     const body = { slotDefinitionId, label, startsAt: '2026-07-01T12:00:00.000Z' };
-    expect((await createTestSlot({ client, path: { sportLeagueId }, body })).response?.status).toBe(201);
-    expectFunctionalError(await createTestSlot({ client, path: { sportLeagueId }, body }), { status: 409, code: 'TEST_SLOT_LABEL_TAKEN' });
+    expect((await createTestSlot({ throwOnError: false, client, path: { sportLeagueId }, body })).response?.status).toBe(201);
+    expectFunctionalError(await createTestSlot({ throwOnError: false, client, path: { sportLeagueId }, body }), { status: 409, code: 'TEST_SLOT_LABEL_TAKEN' });
   });
 
   it('refuses a definition whose competition the current Season does not have with 422 SLOT_COMPETITION_NOT_IN_SEASON, not a 500', async () => {
@@ -83,13 +83,13 @@ describe('createTestSlot', () => {
       },
       select: { id: true },
     });
-    const slot = await createTestSlot({ client, path: { sportLeagueId }, body: { slotDefinitionId: definition.id, label: uniqueTestSlotLabel(), startsAt: '2026-06-01T12:00:00.000Z' } });
+    const slot = await createTestSlot({ throwOnError: false, client, path: { sportLeagueId }, body: { slotDefinitionId: definition.id, label: uniqueTestSlotLabel(), startsAt: '2026-06-01T12:00:00.000Z' } });
     expectFunctionalError(slot, { status: 422, code: 'SLOT_COMPETITION_NOT_IN_SEASON' });
     expect(enUS.error.SLOT_COMPETITION_NOT_IN_SEASON).toBeTruthy();
   });
 
   it('refuses a definition that is not the league\'s with 404 SLOT_DEFINITION_NOT_FOUND', async () => {
-    const slot = await createTestSlot({ client, path: { sportLeagueId }, body: { slotDefinitionId: ANY_UUID, label: uniqueTestSlotLabel(), startsAt: '2026-06-01T12:00:00.000Z' } });
+    const slot = await createTestSlot({ throwOnError: false, client, path: { sportLeagueId }, body: { slotDefinitionId: ANY_UUID, label: uniqueTestSlotLabel(), startsAt: '2026-06-01T12:00:00.000Z' } });
     expectFunctionalError(slot, { status: 404, code: 'SLOT_DEFINITION_NOT_FOUND' });
   });
 });
@@ -97,7 +97,7 @@ describe('createTestSlot', () => {
 describe('createEvent on a season slot', () => {
   it('makes a draft test event on a free test slot, with the slot\'s dates and the slot listed', async () => {
     const seasonSlotId = await newTestSlot('2026-08-06T12:00:00.000Z', '2026-08-09T22:00:00.000Z');
-    const made = await createEvent({ client, body: { seasonSlotIds: [seasonSlotId], name: `Slot Open ${RUN}` } });
+    const made = await createEvent({ throwOnError: false, client, body: { seasonSlotIds: [seasonSlotId], name: `Slot Open ${RUN}` } });
     expect(made.response?.status).toBe(201);
     const event = expectDefined(made.data).event;
     created.sportEventIds.add(event.id);
@@ -118,14 +118,14 @@ describe('createEvent on a season slot', () => {
 
   it('refuses a round count for a multi-slot test event with 422 EVENT_ROUNDS_FROM_SLOTS, and the refusal has en-US copy', async () => {
     const seasonSlotIds = [await newTestSlot('2026-10-22T12:00:00.000Z'), await newTestSlot('2026-10-29T12:00:00.000Z')];
-    expectFunctionalError(await createEvent({ client, body: { seasonSlotIds, name: `Fixed Rounds Open ${RUN}`, rounds: 3 } }), { status: 422, code: 'EVENT_ROUNDS_FROM_SLOTS' });
+    expectFunctionalError(await createEvent({ throwOnError: false, client, body: { seasonSlotIds, name: `Fixed Rounds Open ${RUN}`, rounds: 3 } }), { status: 422, code: 'EVENT_ROUNDS_FROM_SLOTS' });
     expect(enUS.error.EVENT_ROUNDS_FROM_SLOTS).toBeTruthy();
   });
 
   it('makes a multi-slot test event with one round per slot, in the order the slots are given, dated by each slot', async () => {
     const firstSlotId = await newTestSlot('2026-10-08T12:00:00.000Z');
     const secondSlotId = await newTestSlot('2026-10-15T12:00:00.000Z');
-    const made = await createEvent({ client, body: { seasonSlotIds: [firstSlotId, secondSlotId], name: `Two Slot Open ${RUN}` } });
+    const made = await createEvent({ throwOnError: false, client, body: { seasonSlotIds: [firstSlotId, secondSlotId], name: `Two Slot Open ${RUN}` } });
     expect(made.response?.status).toBe(201);
     const event = expectDefined(made.data).event;
     created.sportEventIds.add(event.id);
@@ -139,7 +139,7 @@ describe('createEvent on a season slot', () => {
     const db = getFunctionalPrisma();
     const currentSlotId = await newTestSlot('2026-11-05T12:00:00.000Z');
     const pastSlotId = await testSlotIdIn(db, sportLeagueId, await fixtureSeasonId(db, sportLeagueId, 2018), new Date('2018-08-06T12:00:00.000Z'));
-    expectFunctionalError(await createEvent({ client, body: { seasonSlotIds: [currentSlotId, pastSlotId], name: `Two Season Open ${RUN}` } }), { status: 422, code: 'SEASON_SLOTS_NOT_ONE_SEASON' });
+    expectFunctionalError(await createEvent({ throwOnError: false, client, body: { seasonSlotIds: [currentSlotId, pastSlotId], name: `Two Season Open ${RUN}` } }), { status: 422, code: 'SEASON_SLOTS_NOT_ONE_SEASON' });
     expect(enUS.error.SEASON_SLOTS_NOT_ONE_SEASON).toBeTruthy();
   });
 
@@ -147,7 +147,7 @@ describe('createEvent on a season slot', () => {
     const db = getFunctionalPrisma();
     const seasonSlotId = await testSlotIdIn(db, sportLeagueId, expectDefined((await db.sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId } })).currentSeasonId ?? undefined), new Date('2026-08-20T12:00:00.000Z'));
     await db.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { isTestData: false, label: null } });
-    expectFunctionalError(await createEvent({ client, body: { seasonSlotIds: [seasonSlotId], name: `Synced Open ${RUN}` } }), { status: 422, code: 'SEASON_SLOT_NOT_TEST' });
+    expectFunctionalError(await createEvent({ throwOnError: false, client, body: { seasonSlotIds: [seasonSlotId], name: `Synced Open ${RUN}` } }), { status: 422, code: 'SEASON_SLOT_NOT_TEST' });
     expect(enUS.error.SEASON_SLOT_NOT_TEST).toBe('Events can be made by hand only on a test slot.');
   });
 
@@ -155,7 +155,7 @@ describe('createEvent on a season slot', () => {
     const db = getFunctionalPrisma();
     const pastSeasonId = await fixtureSeasonId(db, sportLeagueId, 2019);
     const seasonSlotId = await testSlotIdIn(db, sportLeagueId, pastSeasonId, new Date('2019-08-06T12:00:00.000Z'));
-    expectFunctionalError(await createEvent({ client, body: { seasonSlotIds: [seasonSlotId], name: `Old Open ${RUN}` } }), { status: 422, code: 'SEASON_SLOT_NOT_CURRENT' });
+    expectFunctionalError(await createEvent({ throwOnError: false, client, body: { seasonSlotIds: [seasonSlotId], name: `Old Open ${RUN}` } }), { status: 422, code: 'SEASON_SLOT_NOT_CURRENT' });
     expect(enUS.error.SEASON_SLOT_NOT_CURRENT).toBeTruthy();
   });
 
@@ -163,15 +163,15 @@ describe('createEvent on a season slot', () => {
     const seasonSlotId = await newTestSlot('2026-08-27T12:00:00.000Z');
     const first = expectDefined((await createEvent({ client, body: { seasonSlotIds: [seasonSlotId], name: `Taken Open ${RUN}` } })).data).event;
     created.sportEventIds.add(first.id);
-    expectFunctionalError(await createEvent({ client, body: { seasonSlotIds: [seasonSlotId], name: `Second Open ${RUN}` } }), { status: 409, code: 'SEASON_SLOT_TAKEN' });
+    expectFunctionalError(await createEvent({ throwOnError: false, client, body: { seasonSlotIds: [seasonSlotId], name: `Second Open ${RUN}` } }), { status: 409, code: 'SEASON_SLOT_TAKEN' });
     expect(enUS.error.SEASON_SLOT_TAKEN).toBeTruthy();
   });
 
   it('answers one of two creates racing for the same free slot with 409 SEASON_SLOT_TAKEN, never a 500', async () => {
     const seasonSlotId = await newTestSlot('2026-09-10T12:00:00.000Z');
     const results = await Promise.all([
-      createEvent({ client, body: { seasonSlotIds: [seasonSlotId], name: `Race A Open ${RUN}` } }),
-      createEvent({ client, body: { seasonSlotIds: [seasonSlotId], name: `Race B Open ${RUN}` } }),
+      createEvent({ throwOnError: false, client, body: { seasonSlotIds: [seasonSlotId], name: `Race A Open ${RUN}` } }),
+      createEvent({ throwOnError: false, client, body: { seasonSlotIds: [seasonSlotId], name: `Race B Open ${RUN}` } }),
     ]);
     for (const result of results) if (result.data) created.sportEventIds.add(result.data.event.id);
     expect(results.map((result) => result.response?.status ?? 0).sort((left, right) => left - right)).toEqual([201, 409]);
@@ -180,14 +180,14 @@ describe('createEvent on a season slot', () => {
   });
 
   it('refuses a slot id that names no slot with 404 SEASON_SLOT_NOT_FOUND', async () => {
-    expectFunctionalError(await createEvent({ client, body: { seasonSlotIds: [ANY_UUID], name: `Nowhere Open ${RUN}` } }), { status: 404, code: 'SEASON_SLOT_NOT_FOUND' });
+    expectFunctionalError(await createEvent({ throwOnError: false, client, body: { seasonSlotIds: [ANY_UUID], name: `Nowhere Open ${RUN}` } }), { status: 404, code: 'SEASON_SLOT_NOT_FOUND' });
   });
 
   it('frees the test slot when its event is deleted, so another event can be made on it', async () => {
     const seasonSlotId = await newTestSlot('2099-09-03T12:00:00.000Z');
     const first = expectDefined((await createEvent({ client, body: { seasonSlotIds: [seasonSlotId], name: `Freed Open ${RUN}` } })).data).event;
-    expect((await deleteEvent({ client, path: { eventId: first.id } })).response?.status).toBe(204);
-    const second = await createEvent({ client, body: { seasonSlotIds: [seasonSlotId], name: `Freed Open ${RUN}` } });
+    expect((await deleteEvent({ throwOnError: false, client, path: { eventId: first.id } })).response?.status).toBe(204);
+    const second = await createEvent({ throwOnError: false, client, body: { seasonSlotIds: [seasonSlotId], name: `Freed Open ${RUN}` } });
     expect(second.response?.status).toBe(201);
     created.sportEventIds.add(expectDefined(second.data).event.id);
   });
@@ -197,9 +197,9 @@ describe('createEvent on a season slot', () => {
     const first = expectDefined((await createEvent({ client, body: { seasonSlotIds: [seasonSlotId], name: `Played Open ${RUN}` } })).data).event;
     created.sportEventIds.add(first.id);
     await refreshEventLockRows(getFunctionalPrisma(), [first.id]);
-    expect((await deleteEvent({ client, path: { eventId: first.id } })).response?.status).toBe(204);
+    expect((await deleteEvent({ throwOnError: false, client, path: { eventId: first.id } })).response?.status).toBe(204);
 
-    expectFunctionalError(await createEvent({ client, body: { seasonSlotIds: [seasonSlotId], name: `Played Again Open ${RUN}` } }), { status: 409, code: 'SEASON_SLOT_LOCK_PASSED' });
+    expectFunctionalError(await createEvent({ throwOnError: false, client, body: { seasonSlotIds: [seasonSlotId], name: `Played Again Open ${RUN}` } }), { status: 409, code: 'SEASON_SLOT_LOCK_PASSED' });
     expect(enUS.error.SEASON_SLOT_LOCK_PASSED).toBeTruthy();
   });
 });

@@ -118,12 +118,13 @@ describe('SDK Functional: Sweepstakes', () => {
     const { contestId } = fixture;
 
     const memberPick = await selectContestPick({
+      throwOnError: false,
       client: fixture.member.client,
       path: { contestId, entryId: fixture.memberEntryId, sportEventParticipantId: fixture.fieldIds[0] ?? '' },
     });
     expectFunctionalError(memberPick, { status: 409, code: 'SELECTION_DEALT_BY_DRAW' });
 
-    const memberDraw = await runContestDraw({ client: fixture.member.client, path: { contestId } });
+    const memberDraw = await runContestDraw({ throwOnError: false, client: fixture.member.client, path: { contestId } });
     expect(memberDraw.response?.status).toBe(403);
 
     const drawn = await runContestDraw({ client: fixture.commissioner.client, path: { contestId } });
@@ -147,6 +148,7 @@ describe('SDK Functional: Sweepstakes', () => {
     // A dealt golfer cannot be unselected either: the draw is final (#1259).
     const memberDealt = memberView.data?.pickHistories.find((pick) => pick.entryId === fixture.memberEntryId)?.participantId;
     const memberUnpick = await unselectContestPick({
+      throwOnError: false,
       client: fixture.member.client,
       path: { contestId, entryId: fixture.memberEntryId, sportEventParticipantId: memberDealt ?? '' },
     });
@@ -172,10 +174,10 @@ describe('SDK Functional: Sweepstakes', () => {
     const { contestId } = fixture;
     await runContestDraw({ client: fixture.commissioner.client, path: { contestId } });
 
-    const again = await runContestDraw({ client: fixture.commissioner.client, path: { contestId } });
+    const again = await runContestDraw({ throwOnError: false, client: fixture.commissioner.client, path: { contestId } });
     expectFunctionalError(again, { status: 409, code: 'CONTEST_DRAW_ALREADY_RUN' });
 
-    const lateEntry = await enterContest({ client: fixture.member.client, path: { contestId } });
+    const lateEntry = await enterContest({ throwOnError: false, client: fixture.member.client, path: { contestId } });
     expectFunctionalError(lateEntry, { status: 400, code: 'CONTEST_ENTRY_LOCKED' });
   });
 
@@ -185,7 +187,7 @@ describe('SDK Functional: Sweepstakes', () => {
     const prisma = getFunctionalPrisma();
     await replaceContestRules(prisma, contestId, { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 2, countedScores: 1 });
 
-    const refused = await runContestDraw({ client: fixture.commissioner.client, path: { contestId } });
+    const refused = await runContestDraw({ throwOnError: false, client: fixture.commissioner.client, path: { contestId } });
 
     expectFunctionalError(refused, { status: 409, code: 'CONTEST_DRAW_FIELD_TOO_SMALL' });
     expect(await prisma.contestEntryPick.count({ where: { entry: { contestId } } })).toBe(0);

@@ -75,6 +75,7 @@ async function newTour(name: string): Promise<string> {
 
 async function newPlayer(client: Client, sportLeagueId: string, name: string): Promise<string> {
   const player = await createParticipant({
+    throwOnError: false,
     client,
     body: { sportLeagueId, participantType: 'INDIVIDUAL', name: `${name} ${RUN}` },
   });
@@ -110,12 +111,12 @@ describe('SDK Functional: a root admin deletes a sport league or a participant n
     const sportLeagueId = await newTour('Delete Tour');
     // A tournament made and deleted again leaves the league with no event.
     const eventId = await newTournament(client, sportLeagueId, 'Delete Tour Open');
-    expect((await deleteEvent({ client, path: { eventId } })).response?.status).toBe(204);
+    expect((await deleteEvent({ throwOnError: false, client, path: { eventId } })).response?.status).toBe(204);
 
-    const deleted = await deleteSportLeague({ client, path: { sportLeagueId } });
+    const deleted = await deleteSportLeague({ throwOnError: false, client, path: { sportLeagueId } });
 
     expect(deleted.response?.status).toBe(204);
-    expectFunctionalError(await getSportLeague({ client, path: { sportLeagueId } }), { status: 404, code: 'SPORT_LEAGUE_NOT_FOUND' });
+    expectFunctionalError(await getSportLeague({ throwOnError: false, client, path: { sportLeagueId } }), { status: 404, code: 'SPORT_LEAGUE_NOT_FOUND' });
     const db = getFunctionalPrisma();
     expect(await db.sportLeagueSeasonCompetitionSlot.count({ where: { sportLeagueId } })).toBe(0);
     expect(await db.sportLeagueSeasonPhase.count({ where: { sportLeagueId } })).toBe(0);
@@ -126,10 +127,10 @@ describe('SDK Functional: a root admin deletes a sport league or a participant n
     const sportLeagueId = await newTour('Rostered Tour');
     const participantId = await newPlayer(client, sportLeagueId, 'Rostered Golfer');
 
-    expectFunctionalError(await deleteSportLeague({ client, path: { sportLeagueId } }), { status: 409, code: 'SPORT_LEAGUE_IN_USE' });
+    expectFunctionalError(await deleteSportLeague({ throwOnError: false, client, path: { sportLeagueId } }), { status: 409, code: 'SPORT_LEAGUE_IN_USE' });
 
-    expect((await getSportLeague({ client, path: { sportLeagueId } })).response?.status).toBe(200);
-    expect((await getParticipant({ client, path: { id: participantId } })).response?.status).toBe(200);
+    expect((await getSportLeague({ throwOnError: false, client, path: { sportLeagueId } })).response?.status).toBe(200);
+    expect((await getParticipant({ throwOnError: false, client, path: { id: participantId } })).response?.status).toBe(200);
   });
 
   it('takes a deleted sport league out of every league\'s favorites, keeping its other favorites, so the league can still save its settings', async () => {
@@ -138,18 +139,20 @@ describe('SDK Functional: a root admin deletes a sport league or a participant n
     const keptId = await newTour('Kept Favored Tour');
     const { league, commissionerClient } = await buildLeagueWithCommissioner({ leagueName: `Favoring League ${RUN}` });
     const favored = await updateLeagueEventEmailSettings({
+      throwOnError: false,
       client: commissionerClient,
       path: { id: league.id },
       body: { favoriteSportLeagueIds: [sportLeagueId, keptId], eventEmailDelivery: 'PER_EVENT' },
     });
     expect(favored.response?.status).toBe(200);
 
-    expect((await deleteSportLeague({ client, path: { sportLeagueId } })).response?.status).toBe(204);
+    expect((await deleteSportLeague({ throwOnError: false, client, path: { sportLeagueId } })).response?.status).toBe(204);
 
     const { favoriteSportLeagueIds } = expectDefined((await getLeagueFavoriteSportLeagues({ client: commissionerClient, path: { id: league.id } })).data);
     expect(favoriteSportLeagueIds).toEqual([keptId]);
     // The settings page sends the league's whole list back on save.
     const saved = await updateLeagueEventEmailSettings({
+      throwOnError: false,
       client: commissionerClient,
       path: { id: league.id },
       body: { favoriteSportLeagueIds, eventEmailDelivery: 'PER_EVENT' },
@@ -162,9 +165,9 @@ describe('SDK Functional: a root admin deletes a sport league or a participant n
     const sportLeagueId = await newTour('Busy Tour');
     await newTournament(client, sportLeagueId, 'Busy Tour Open');
 
-    expectFunctionalError(await deleteSportLeague({ client, path: { sportLeagueId } }), { status: 409, code: 'SPORT_LEAGUE_IN_USE' });
+    expectFunctionalError(await deleteSportLeague({ throwOnError: false, client, path: { sportLeagueId } }), { status: 409, code: 'SPORT_LEAGUE_IN_USE' });
 
-    expect((await getSportLeague({ client, path: { sportLeagueId } })).response?.status).toBe(200);
+    expect((await getSportLeague({ throwOnError: false, client, path: { sportLeagueId } })).response?.status).toBe(200);
   });
 
   it('deletes a participant on no event field, taking its provider identities with it, and leaves its sport league', async () => {
@@ -182,12 +185,12 @@ describe('SDK Functional: a root admin deletes a sport league or a participant n
       },
     });
 
-    const deleted = await deleteParticipant({ client, path: { id: participantId } });
+    const deleted = await deleteParticipant({ throwOnError: false, client, path: { id: participantId } });
 
     expect(deleted.response?.status).toBe(204);
-    expectFunctionalError(await getParticipant({ client, path: { id: participantId } }), { status: 404, code: 'PARTICIPANT_NOT_FOUND' });
+    expectFunctionalError(await getParticipant({ throwOnError: false, client, path: { id: participantId } }), { status: 404, code: 'PARTICIPANT_NOT_FOUND' });
     expect(await db.participantProviderMapping.count({ where: { participantId } })).toBe(0);
-    expect((await getSportLeague({ client, path: { sportLeagueId } })).response?.status).toBe(200);
+    expect((await getSportLeague({ throwOnError: false, client, path: { sportLeagueId } })).response?.status).toBe(200);
   });
 
   it('refuses to delete a participant on an event\'s field with 409 PARTICIPANT_IN_USE, and keeps them', async () => {
@@ -195,18 +198,18 @@ describe('SDK Functional: a root admin deletes a sport league or a participant n
     const sportLeagueId = await newTour('Field Tour');
     const participantId = await newPlayer(client, sportLeagueId, 'Entered Golfer');
     const eventId = await newTournament(client, sportLeagueId, 'Field Tour Open');
-    expect((await addEventParticipants({ client, path: { eventId }, body: { participantIds: [participantId] } })).response?.status).toBe(200);
+    expect((await addEventParticipants({ throwOnError: false, client, path: { eventId }, body: { participantIds: [participantId] } })).response?.status).toBe(200);
 
-    expectFunctionalError(await deleteParticipant({ client, path: { id: participantId } }), { status: 409, code: 'PARTICIPANT_IN_USE' });
+    expectFunctionalError(await deleteParticipant({ throwOnError: false, client, path: { id: participantId } }), { status: 409, code: 'PARTICIPANT_IN_USE' });
 
-    expect((await getParticipant({ client, path: { id: participantId } })).response?.status).toBe(200);
+    expect((await getParticipant({ throwOnError: false, client, path: { id: participantId } })).response?.status).toBe(200);
   });
 
   it('answers 404 for a sport league or participant that does not exist', async () => {
     const { client } = await rootAdmin();
 
-    expectFunctionalError(await deleteSportLeague({ client, path: { sportLeagueId: ANY_UUID } }), { status: 404, code: 'SPORT_LEAGUE_NOT_FOUND' });
-    expectFunctionalError(await deleteParticipant({ client, path: { id: ANY_UUID } }), { status: 404, code: 'PARTICIPANT_NOT_FOUND' });
+    expectFunctionalError(await deleteSportLeague({ throwOnError: false, client, path: { sportLeagueId: ANY_UUID } }), { status: 404, code: 'SPORT_LEAGUE_NOT_FOUND' });
+    expectFunctionalError(await deleteParticipant({ throwOnError: false, client, path: { id: ANY_UUID } }), { status: 404, code: 'PARTICIPANT_NOT_FOUND' });
   });
 
   it('refuses both deletes to a signed-in user who is not a root admin with 403, and deletes nothing', async () => {
@@ -217,10 +220,10 @@ describe('SDK Functional: a root admin deletes a sport league or a participant n
     created.userIds.add(member.userId);
     const deny = { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' };
 
-    expectFunctionalError(await deleteSportLeague({ client: member.client, path: { sportLeagueId } }), deny);
-    expectFunctionalError(await deleteParticipant({ client: member.client, path: { id: participantId } }), deny);
+    expectFunctionalError(await deleteSportLeague({ throwOnError: false, client: member.client, path: { sportLeagueId } }), deny);
+    expectFunctionalError(await deleteParticipant({ throwOnError: false, client: member.client, path: { id: participantId } }), deny);
 
-    expect((await getSportLeague({ client: adminClient, path: { sportLeagueId } })).response?.status).toBe(200);
-    expect((await getParticipant({ client: adminClient, path: { id: participantId } })).response?.status).toBe(200);
+    expect((await getSportLeague({ throwOnError: false, client: adminClient, path: { sportLeagueId } })).response?.status).toBe(200);
+    expect((await getParticipant({ throwOnError: false, client: adminClient, path: { id: participantId } })).response?.status).toBe(200);
   });
 });
