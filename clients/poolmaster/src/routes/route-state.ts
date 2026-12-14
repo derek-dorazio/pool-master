@@ -7,8 +7,6 @@ export type ParsedRouteState = {
   /** The account that was signed in on `from` when its session lapsed; sign-in returns only that account there. */
   fromUserId?: string;
   authMode?: AuthRouteMode;
-  /** Set by the invite join page when the member joined but their chosen team name and icon did not save. */
-  teamSetupFailed?: boolean;
 };
 
 export function parseRouteState(value: unknown): ParsedRouteState {
@@ -30,10 +28,6 @@ export function parseRouteState(value: unknown): ParsedRouteState {
 
   if (candidate.authMode === 'login' || candidate.authMode === 'register') {
     parsed.authMode = candidate.authMode;
-  }
-
-  if (candidate.teamSetupFailed === true) {
-    parsed.teamSetupFailed = true;
   }
 
   return parsed;

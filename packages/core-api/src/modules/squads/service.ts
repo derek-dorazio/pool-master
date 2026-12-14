@@ -22,7 +22,7 @@ import { forgetReads, ReadMemoKey } from '../../core/request-read-memo';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import { toSquadDetailsDto, toSquadMembershipDto } from '../../mappers/squads.mapper';
 import { activeSquadConflictError, SquadNotFoundError, SquadOperationError, squadNameTakenError } from './errors';
-import { assertSquadNameAvailable, resolveAvailableDefaultSquadName } from './squad-name';
+import { assertSquadNameAvailable, chosenSquadName, editSquadDetails, resolveAvailableDefaultSquadName } from './squad-name';
 import {
   inactivateLeagueMemberUnit,
   requireCommissionerLeft,
@@ -190,25 +190,7 @@ export class SquadService {
       },
     }, 'Updating squad');
     await this.requireLeagueScopedSquad(leagueId, squadId);
-    const nextName = input.name?.trim();
-    if (nextName === '') {
-      // The DTO's min(1) admits a name of only spaces, which trims to nothing.
-      this.logger?.warn({
-        action: 'squad.update.blankName',
-        data: { leagueId, squadId, userId },
-      }, 'Rejected blank squad name');
-      throw new SquadOperationError('Name cannot be blank', 'SQUAD_NAME_REQUIRED');
-    }
-    if (nextName !== undefined) {
-      // excludeSquadId so a no-op rename does not collide with itself (#202).
-      await assertSquadNameAvailable(this.squadRepo, leagueId, nextName, {
-        excludeSquadId: squadId,
-      });
-    }
-    await this.squadRepo.editDetails(squadId, {
-      ...(nextName !== undefined ? { name: nextName } : {}),
-      ...(input.iconKey !== undefined ? { iconKey: input.iconKey } : {}),
-    });
+    await editSquadDetails(this.squadRepo, leagueId, squadId, { name: chosenSquadName(input.name), iconKey: input.iconKey });
     const squad = await this.getSquadDetails(leagueId, squadId);
     this.logger?.info({
       action: 'squad.update.success',
