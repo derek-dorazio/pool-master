@@ -384,7 +384,7 @@ provider loops, the email sender), and prod runs more than one task. So that a j
   ids and an open value in any `<Name>JobPayloadSchema` and the same-file sub-schemas it names. A payload changed in shape has a migration that rewrites the rows
   already written.
 - **Every job records what started it** (`JobTrigger`, #1861), from the entry point under way:
-  a root admin route (`requireRootAdmin`) is ADMIN and a commissioner gate COMMISSIONER, each
+  a root admin route (`ROOT_ADMIN` access) is ADMIN and a `COMMISSIONER` route COMMISSIONER, each
   with the person; a `LockedSweep` or the ingestion scheduler SCHEDULE; a job's handler SYSTEM
   for what it queues; the webhook receiver passes WEBHOOK itself. The queue reads it from
   `core/job-start.ts` and throws when nothing set it, rather than guess; work started somewhere

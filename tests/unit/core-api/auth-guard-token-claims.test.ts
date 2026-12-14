@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
+import { AccessRole, PublicReason } from '../../../packages/core-api/src/plugins/route-access';
 import { authGuard, requireAuthUser } from '../../../packages/core-api/src/plugins/auth-guard';
 import { buildTestFastify } from '../../support/test-fastify';
 
@@ -19,9 +20,9 @@ async function buildApp() {
   const app = buildTestFastify();
   app.setErrorHandler(globalErrorHandler);
   await app.register(authGuard);
-  app.get('/whoami', async (request) => ({ userId: requireAuthUser(request).userId }));
+  app.get('/whoami', { access: { roles: [AccessRole.SIGNED_IN] } }, async (request) => ({ userId: requireAuthUser(request).userId }));
   // A route the guard skips, so the handler runs with no user: the case `requireAuthUser` covers.
-  app.get('/health/whoami', async (request) => ({ userId: requireAuthUser(request).userId }));
+  app.get('/health/whoami', { access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA } }, async (request) => ({ userId: requireAuthUser(request).userId }));
   await app.ready();
   return app;
 }
@@ -63,6 +64,15 @@ describe('auth guard token claims (#153)', () => {
     const response = await app.inject({ method: 'GET', url: '/health/whoami' });
     expect(response.statusCode).toBe(401);
     expect(response.json()).toMatchObject({ error: { code: 'AUTH_SESSION_REQUIRED' } });
+    await app.close();
+  });
+
+  it('answers an unknown path 401 without a session and 404 with one, telling a stranger nothing about which paths exist', async () => {
+    const app = await buildApp();
+    const anonymous = await app.inject({ method: 'GET', url: '/no-such-route' });
+    const signedIn = await app.inject({ method: 'GET', url: '/no-such-route', headers: bearer({ sub: 'user-1', email: 'u@example.test' }) });
+    expect(anonymous.statusCode).toBe(401);
+    expect(signedIn.statusCode).toBe(404);
     await app.close();
   });
 });

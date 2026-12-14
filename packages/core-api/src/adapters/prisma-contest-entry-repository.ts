@@ -17,6 +17,10 @@ import type {
 } from '@poolmaster/shared/db';
 import { ContestEntryStatus, contestHasEntryRoom, squadHasEntryRoom, type ContestEntry, type ContestEntrySlotStatus } from '@poolmaster/shared/domain';
 import { lockContestRow } from './contest-row-lock';
+import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
+
+/** An entry's name is unique among its team's entries in a contest, case ignored (citext, #3151). */
+const ENTRY_NAME_KEYS: readonly UniqueIndexKey[] = [{ columns: ['contest_id', 'squad_id', 'name'], key: UniqueKey.CONTEST_ENTRY_NAME }];
 
 /** Every entry read carries its row for each covered slot it has one for (#2016). */
 const ENTRY_SLOTS = { slots: { select: { contestSeasonSlotId: true, status: true, submittedAt: true, tiebreakerValue: true } } } as const;
@@ -143,7 +147,8 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
 
   /** Refused once the contest is drawn or full; waits for a draw being recorded (#644). */
   async create(entry: ContestEntryCreate, limits: ContestEntryCreateLimits): Promise<ContestEntryCreateResult> {
-    return this.prisma.$transaction(async (tx) => {
+    // A new entry's name can be one the team already gave another entry by renaming it.
+    return refusingTakenKeys(ENTRY_NAME_KEYS, () => this.prisma.$transaction(async (tx) => {
       await lockContestRow(tx, entry.contestId);
       if (await isContestDrawn(tx, entry.contestId)) return { status: 'contestDrawn' };
       // The cap from the contest's expansion, both read under the lock (#980); an expansion
@@ -187,11 +192,11 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
         include: ENTRY_SLOTS,
       });
       return { status: 'created', entry: mapToEntry(row) };
-    });
+    }));
   }
 
   async update(id: string, updates: ContestEntryUpdate): Promise<ContestEntry> {
-    const row = await this.prisma.contestEntry.update({
+    const row = await refusingTakenKeys(ENTRY_NAME_KEYS, () => this.prisma.contestEntry.update({
       where: { id },
       data: {
         ...(updates.name !== undefined && { name: updates.name }),
@@ -199,7 +204,7 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
         ...(updates.tiebreakerValue !== undefined && { slots: { updateMany: { where: {}, data: { tiebreakerValue: updates.tiebreakerValue } } } }),
       },
       include: ENTRY_SLOTS,
-    });
+    }));
     return mapToEntry(row);
   }
 

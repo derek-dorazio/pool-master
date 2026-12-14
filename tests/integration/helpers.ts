@@ -30,6 +30,7 @@ import { describeUnindexedScans, indexCheck } from './index-check';
 // Plugins and modules from core-api
 import { healthPlugin } from '../../packages/core-api/src/plugins/health';
 import { authGuard } from '../../packages/core-api/src/plugins/auth-guard';
+import { versionModule } from '../../packages/core-api/src/modules/version/routes';
 import { rootAdminRateLimitPlugin } from '../../packages/core-api/src/plugins/root-admin-rate-limit';
 import { idPathParametersPlugin } from '../../packages/core-api/src/plugins/id-path-parameters';
 import { etagPlugin } from '../../packages/core-api/src/plugins/etag-support';
@@ -485,6 +486,9 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   testApp.register(idPathParametersPlugin);
   testApp.register(authGuard);
   testApp.register(healthPlugin);
+  // Both version routes, as in index.ts, so every route the spec documents is served (#3161).
+  testApp.register(versionModule, { prefix: '/version', operationId: 'getRootVersion' });
+  testApp.register(versionModule, { prefix: '/api/v1/version', operationId: 'getVersion' });
   testApp.register(etagPlugin, { now: () => new Date() });
   testApp.register(rootAdminRateLimitPlugin);
   testApp.setErrorHandler(globalErrorHandler);

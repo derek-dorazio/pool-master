@@ -18,13 +18,14 @@ import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import { getAppPrisma } from '../../core/prisma-context';
 import { PrismaContestRepository, PrismaLeagueMembershipRepository, PrismaLeagueRepository } from '../../adapters';
-import { leagueOfContest, requireCommissionerForContest, requireMemberOfLeague, requireWritableLeague } from '../leagues/permissions';
+import { leagueOfContest, leagueScope, requireWritableLeague } from '../leagues/permissions';
 import { createSelectionHandlers } from './handler';
 import { createPredictionService, createSelectionService, createSquaresService } from './wiring';
 import { createSquaresHandlers } from './squares-handler';
 import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
 import type { PlanModuleOptions } from '../plans/routes';
 import type { DomainEvents } from '../domain-events';
+import { AccessRole } from '../../plugins/route-access';
 
 const contestIdParams = {
   type: 'object',
@@ -105,7 +106,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
   // contest's league, as every other contest read does.
   const membershipRepo = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
   const contestRepo = new PrismaContestRepository(prisma);
-  const requireContestLeagueMember = requireMemberOfLeague(membershipRepo, leagueOfContest(contestRepo));
+  const contestLeague = leagueScope(membershipRepo, leagueOfContest(contestRepo));
   // Every write here is refused in an inactive league (#2692).
   const writableLeague = requireWritableLeague(new PrismaLeagueRepository(prisma), leagueOfContest(contestRepo));
 
@@ -123,7 +124,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(401, 403, 404, 409),
       },
     },
-    preHandler: requireContestLeagueMember,
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
     handler: handlers.getSelectionState,
   });
 
@@ -142,7 +143,8 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
     },
     // League members only, then the read-only gate (#2692), so a caller from another league is told
     // they are not a member before anything about this one; the service then authorizes on the entry's team.
-    preHandler: [requireContestLeagueMember, writableLeague],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
+    preHandler: writableLeague,
     handler: handlers.selectContestPick,
   });
 
@@ -161,7 +163,8 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
     },
     // League members only, then the read-only gate (#2692), so a caller from another league is told
     // they are not a member before anything about this one; the service then authorizes on the entry's team.
-    preHandler: [requireContestLeagueMember, writableLeague],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
+    preHandler: writableLeague,
     handler: handlers.unselectContestPick,
   });
 
@@ -180,7 +183,8 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
     },
     // League members only, then the read-only gate (#2692), so a caller from another league is told
     // they are not a member before anything about this one; the service then authorizes on the entry's team.
-    preHandler: [requireContestLeagueMember, writableLeague],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
+    preHandler: writableLeague,
     handler: handlers.submitContestEntry,
   });
 
@@ -197,7 +201,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(400, 401, 403, 404, 409),
       },
     },
-    preHandler: requireContestLeagueMember,
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
     handler: handlers.getGamePicks,
   });
 
@@ -217,7 +221,8 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
     },
     // League members only, then the read-only gate (#2692), so a caller from another league is told
     // they are not a member before anything about this one; the service then authorizes on the entry's team.
-    preHandler: [requireContestLeagueMember, writableLeague],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
+    preHandler: writableLeague,
     handler: handlers.saveGamePicks,
   });
 
@@ -236,7 +241,8 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
     },
     // League members only, then the read-only gate (#2692), so a caller from another league is told
     // they are not a member before anything about this one; the service then authorizes on the entry's team.
-    preHandler: [requireContestLeagueMember, writableLeague],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
+    preHandler: writableLeague,
     handler: handlers.submitGamePicks,
   });
 
@@ -253,7 +259,8 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(400, 401, 403, 404, 409),
       },
     },
-    preHandler: [requireCommissionerForContest(contestRepo, membershipRepo), writableLeague],
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueOfContest(contestRepo)) },
+    preHandler: writableLeague,
     handler: handlers.runContestDraw,
   });
 
@@ -274,7 +281,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(400, 401, 403, 404, 409),
       },
     },
-    preHandler: requireContestLeagueMember,
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
     handler: squares.getSquaresBoard,
   });
 
@@ -292,7 +299,8 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(400, 401, 403, 404, 409),
       },
     },
-    preHandler: [requireContestLeagueMember, writableLeague],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
+    preHandler: writableLeague,
     handler: squares.claimSquaresBox,
   });
 
@@ -309,7 +317,8 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(400, 401, 403, 404, 409),
       },
     },
-    preHandler: [requireContestLeagueMember, writableLeague],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
+    preHandler: writableLeague,
     handler: squares.clearSquaresBox,
   });
 
@@ -326,7 +335,8 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(400, 401, 403, 404, 409),
       },
     },
-    preHandler: [requireCommissionerForContest(contestRepo, membershipRepo), writableLeague],
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueOfContest(contestRepo)) },
+    preHandler: writableLeague,
     handler: squares.drawSquaresNumbers,
   });
 }

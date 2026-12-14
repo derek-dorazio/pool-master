@@ -11,9 +11,9 @@ import '@poolmaster/shared/dto/errors.dto';
 import '@poolmaster/shared/dto/customers.dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { restrictToRootAdmin } from '../../core/root-admin-guard';
 import { toCustomerLeagueDto, toCustomerUserDto } from '../../mappers';
 import type { CustomerService } from './customer-service';
+import { AccessRole } from '../../plugins/route-access';
 
 export interface CustomersModuleOptions {
   customers: CustomerService;
@@ -22,12 +22,12 @@ export interface CustomersModuleOptions {
 
 export function customersModule(fastify: FastifyInstance, opts: CustomersModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
-  restrictToRootAdmin(fastify);
 
   const envelope = schemaRef('ErrorEnvelope');
   const errors = { 401: envelope, 403: envelope, 429: envelope };
 
   fastify.get('/leagues', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Customers'],
       summary: 'List every league for the Customers grid',
@@ -43,6 +43,7 @@ export function customersModule(fastify: FastifyInstance, opts: CustomersModuleO
   });
 
   fastify.get('/users', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Customers'],
       summary: 'List every user for the Customers grid',
