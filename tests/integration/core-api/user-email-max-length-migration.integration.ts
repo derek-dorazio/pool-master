@@ -15,7 +15,7 @@ import { getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../h
 
 const PRISMA_DIR = join(__dirname, '../../../packages/core-api/prisma');
 const CORE_API_DIR = join(__dirname, '../../../packages/core-api');
-const MIGRATION = '20271219010500_user_email_max_length';
+const MIGRATION = '20271219010900_user_email_max_length';
 const SCRATCH_DATABASE = `poolmaster_migration_${randomUUID().slice(0, 8)}_test`;
 
 const USER_ID = randomUUID();
