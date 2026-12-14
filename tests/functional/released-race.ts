@@ -52,9 +52,9 @@ export async function releasedRace(client: Client, race: {
   });
   expect(upload.response?.status).toBe(200);
   const slotPath = await tierSetSlotPath(client, eventId);
-  expect((await autoAssignEventSlotTiers({ client, path: slotPath, body: { tierSize: 1 } })).response?.status).toBe(200);
+  expect((await autoAssignEventSlotTiers({ throwOnError: false, client, path: slotPath, body: { tierSize: 1 } })).response?.status).toBe(200);
   const pricing = await standardPricingFor(client);
-  expect((await autoAssignEventSlotPrices({ client, path: slotPath, body: { ...pricing, ...(race.salaryCap !== undefined && { salaryCap: race.salaryCap }) } })).response?.status).toBe(200);
+  expect((await autoAssignEventSlotPrices({ throwOnError: false, client, path: slotPath, body: { ...pricing, ...(race.salaryCap !== undefined && { salaryCap: race.salaryCap }) } })).response?.status).toBe(200);
   expect((await releaseEvent({ client, path: { eventId } })).data?.event.status).toBe('SCHEDULED');
   return eventId;
 }

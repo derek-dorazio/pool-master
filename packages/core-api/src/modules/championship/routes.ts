@@ -2,20 +2,18 @@
  * Championship module (#863) — a league's championship across every sport, under
  * /api/v1/leagues/:id/championship. Members of the league read it (root admins bypass).
  */
-import { leagueMembershipCache } from '../../core/wiring';
 import type { FastifyInstance } from 'fastify';
 import { PlanFeature } from '@poolmaster/shared/domain';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 // Registers the named components these routes $ref (#192).
 import '@poolmaster/shared/dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { getAppPrisma } from '../../core/prisma-context';
-import { PrismaLeagueMembershipRepository } from '../../adapters';
-import { leagueFromPath, leagueScope } from '../leagues/permissions';
+import { leagueFromPath, leagueScope, type LeagueScopedModuleOptions } from '../leagues/permissions';
 import { describePlanFeatureGate, requirePlanFeatures } from '../plans/plan-feature-gate';
 import type { YearGatedModuleOptions } from '../plans/routes';
 import { createChampionshipHandlers } from './handler';
-import { createChampionshipCalendarService, createChampionshipService } from './wiring';
+import type { ChampionshipCalendarService } from './calendar-service';
+import type { ChampionshipService } from './service';
 import { AccessRole } from '../../plugins/route-access';
 
 const MEMBERS_ONLY = 'Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.';
@@ -29,12 +27,16 @@ const YEAR_PARAMS = {
   },
 } as const;
 
-export function championshipModule(fastify: FastifyInstance, opts: YearGatedModuleOptions): void {
+export interface ChampionshipModuleOptions extends YearGatedModuleOptions, LeagueScopedModuleOptions {
+  championshipService: ChampionshipService;
+  championshipCalendarService: ChampionshipCalendarService;
+}
+
+export function championshipModule(fastify: FastifyInstance, opts: ChampionshipModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const prisma = getAppPrisma(fastify);
-  const membersLeague = leagueScope(new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache), leagueFromPath);
-  const handlers = createChampionshipHandlers(createChampionshipService(prisma, fastify.log), createChampionshipCalendarService(prisma, opts.planEntitlements, fastify.log));
+  const membersLeague = leagueScope(opts.leagueMemberships, leagueFromPath);
+  const handlers = createChampionshipHandlers(opts.championshipService, opts.championshipCalendarService);
 
   fastify.get('/', {
     schema: {

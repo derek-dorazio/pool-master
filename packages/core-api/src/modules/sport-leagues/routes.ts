@@ -15,20 +15,15 @@ import '@poolmaster/shared/dto/errors.dto';
 import '@poolmaster/shared/dto/sport-catalog.dto';
 import '@poolmaster/shared/dto/participants.dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { getAppPrisma } from '../../core/prisma-context';
 import type { CdnInvalidator } from '../../core/cdn-invalidator';
 import { PublicReadPath, readPublicReadCacheTtlMs } from '../../core/public-cache';
 import { ReadCache } from '../../core/read-cache';
-import { buildSportLeagueService, eventFieldCache } from '../events/wiring';
-import { PrismaSportLeagueOverviewReader } from '../../adapters/prisma-sport-league-overview-reader';
-import { SportLeagueOverviewService } from '../sport-catalog/sport-league-overview';
+import { eventFieldCache } from '../events/event-field-cache';
+import type { SportLeagueOverviewService } from '../sport-catalog/sport-league-overview';
 import { buildSportLeagueHandlers } from './handler';
-import type { SportDataProviderLookup } from '../sport-catalog/sport-league-service';
-import { PrismaSportLeaguePageReader } from '../../adapters/prisma-sport-league-page-reader';
-import { SportLeaguePageService } from '../sport-catalog/sport-league-page';
-import { PrismaSportLeagueSeasonRepository } from '../../adapters/prisma-sport-league-season-repository';
-import { SeasonAdminService } from '../sport-catalog/season-admin-service';
-import type { DomainEvents } from '../domain-events/domain-events';
+import type { SportLeagueService } from '../sport-catalog/sport-league-service';
+import type { SportLeaguePageService } from '../sport-catalog/sport-league-page';
+import type { SeasonAdminService } from '../sport-catalog/season-admin-service';
 import { AccessRole, PublicReason, type RouteAccess } from '../../plugins/route-access';
 
 const TAGS = ['Sport leagues'];
@@ -52,30 +47,17 @@ const SPORT_LEAGUE_SEASON_PARAMS = {
 
 export interface SportLeaguesModuleOptions {
   cdn: CdnInvalidator;
-  /** The provider leagues a sport league's event sync may name (domain-model-concepts §1 *The sync owns events*, #1997). */
-  providers: SportDataProviderLookup;
-  /** The League page's syncs read (#1865): which providers' webhooks drive their live scores. */
-  /** The providers whose webhooks are on now. */
-  webhookProviderIds: () => readonly string[];
-  /** A new Season queues its events sync through these (#1995). */
-  domainEvents: Pick<DomainEvents, 'collect'>;
+  /** The app's one sport league, overview, page and Season admin services (#3004). */
+  sportLeagueService: SportLeagueService;
+  sportLeagueOverviewService: SportLeagueOverviewService;
+  sportLeaguePageService: SportLeaguePageService;
+  seasonAdminService: SeasonAdminService;
 }
 
 export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
-  const sportLeagues = buildSportLeagueService(getAppPrisma(fastify), fastify.log, opts.providers);
   const lists = new ReadCache<SportLeagueListResponse>(readPublicReadCacheTtlMs(process.env));
-  const overviews = new SportLeagueOverviewService({ now: systemClock, reader: new PrismaSportLeagueOverviewReader(getAppPrisma(fastify)) });
-  const page = new SportLeaguePageService({ now: systemClock,
-    reader: new PrismaSportLeaguePageReader(getAppPrisma(fastify)),
-    webhookProviderIds: opts.webhookProviderIds,
-  });
-  const seasonAdmin = new SeasonAdminService({ now: systemClock,
-    seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma(fastify)),
-    domainEvents: opts.domainEvents,
-    logger: fastify.log,
-  });
-  const handler = buildSportLeagueHandlers(sportLeagues, lists, overviews, page, seasonAdmin, systemClock);
+  const handler = buildSportLeagueHandlers(opts.sportLeagueService, lists, opts.sportLeagueOverviewService, opts.sportLeaguePageService, opts.seasonAdminService, systemClock);
   const write: { readonly access: RouteAccess } = { access: { roles: [AccessRole.ROOT_ADMIN] } };
 
   // A ranking write changes the participants every event of the sport league shows on its field

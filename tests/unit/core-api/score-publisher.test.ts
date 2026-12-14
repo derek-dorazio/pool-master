@@ -37,6 +37,8 @@ import type { SportEventParticipantView } from '@poolmaster/shared/db';
 import { eventSlotRowStub } from '../../support/round-slots';
 import { setTestProviderCatalog } from '../../support/provider-catalog';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
+import { buildAdapters } from '../../../packages/core-api/src/composition/adapters';
+import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
 
 type UnmappedRaise = Parameters<LiveScorePublisherDeps['findings']['raiseUnmappedParticipants']>[0];
 
@@ -75,6 +77,9 @@ function buildSportEventStub(internalId = 'evt-1') {
   };
 }
 
+/** The publisher's client and, built over it as the composition root builds them, its writers' ports (#3004). */
+const clientDeps = (prisma: ReturnType<typeof asPrismaClient>) => ({ prisma, ports: buildAdapters(prisma, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) }) });
+
 describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', () => {
   describe('Zod validation', () => {
     it('rejects a malformed LiveScoreResult before any persistence', async () => {
@@ -95,7 +100,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       };
 
       await expect(
-        publishLiveScoreUpdate(malformed, SCOPE, { now: () => new Date(), findings: NO_FINDINGS, prisma: asPrismaClient(prisma), domainEvents: testDomainEvents(), providerId: 'balldontlie', scoringFamilyForEvent }),
+        publishLiveScoreUpdate(malformed, SCOPE, { now: () => new Date(), findings: NO_FINDINGS, ...clientDeps(asPrismaClient(prisma)), domainEvents: testDomainEvents(), providerId: 'balldontlie', scoringFamilyForEvent }),
       ).rejects.toBeInstanceOf(LiveScoreValidationError);
     });
   });
@@ -135,7 +140,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       };
 
       const persisted = await publishLiveScoreUpdate(result, SCOPE, { now: () => new Date(), findings: NO_FINDINGS,
-        prisma: asPrismaClient(prisma),
+        ...clientDeps(asPrismaClient(prisma)),
         domainEvents: testDomainEvents(), providerId: 'balldontlie',
         scoringFamilyForEvent,
       });
@@ -175,7 +180,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       };
 
       const persisted = await publishLiveScoreUpdate(result, SCOPE, { now: () => new Date(), findings: NO_FINDINGS,
-        prisma: asPrismaClient(prisma),
+        ...clientDeps(asPrismaClient(prisma)),
         domainEvents: testDomainEvents(), providerId: 'balldontlie',
         logger,
         scoringFamilyForEvent,
@@ -212,7 +217,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
           rounds: [{ participantExternalId: 'rory', round: 1, strokes: 70, scoreToPar: -2, status: 'FINISHED' }],
         };
 
-        const persisted = await publishLiveScoreUpdate(result, SCOPE, { now: () => new Date(), findings: NO_FINDINGS, prisma: asPrismaClient(prisma), domainEvents: testDomainEvents(), providerId: 'balldontlie', logger, scoringFamilyForEvent });
+        const persisted = await publishLiveScoreUpdate(result, SCOPE, { now: () => new Date(), findings: NO_FINDINGS, ...clientDeps(asPrismaClient(prisma)), domainEvents: testDomainEvents(), providerId: 'balldontlie', logger, scoringFamilyForEvent });
 
         expect(persisted).toMatchObject({ updatesReturned: 1, updatesPersisted: 0, updatesSkipped: 1 });
         expect(logger.warn).toHaveBeenCalledWith(
@@ -242,7 +247,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       const persist = jest.fn().mockResolvedValue({ updatesPersisted: 1, updatesSkipped: 0, writeDiagnostics: emptySyncWriteDiagnostics() });
       const prisma = { sportEvent: { findUnique: jest.fn().mockResolvedValue(completedEnded(14)) } };
 
-      await publishLiveScoreUpdate(correction, SCOPE, { findings: NO_FINDINGS, prisma: asPrismaClient(prisma), providerId: 'balldontlie', logger: fakeLogger(),
+      await publishLiveScoreUpdate(correction, SCOPE, { findings: NO_FINDINGS, ...clientDeps(asPrismaClient(prisma)), providerId: 'balldontlie', logger: fakeLogger(),
         scoringFamilyForEvent: () => ({ ...strokePlayScoringFamily, liveScores: { category: 'GOLF', persist } }),
         domainEvents: testDomainEvents(), now: () => NOW,
       });
@@ -255,7 +260,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       const logger = fakeLogger();
       const prisma = { sportEvent: { findUnique: jest.fn().mockResolvedValue(completedEnded(73)) } };
 
-      const persisted = await publishLiveScoreUpdate(correction, SCOPE, { findings: NO_FINDINGS, prisma: asPrismaClient(prisma), providerId: 'balldontlie', logger,
+      const persisted = await publishLiveScoreUpdate(correction, SCOPE, { findings: NO_FINDINGS, ...clientDeps(asPrismaClient(prisma)), providerId: 'balldontlie', logger,
         scoringFamilyForEvent: () => ({ ...strokePlayScoringFamily, liveScores: { category: 'GOLF', persist } }),
         domainEvents: testDomainEvents(), now: () => NOW,
       });
@@ -287,7 +292,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       };
 
       const persisted = await publishLiveScoreUpdate(result, SCOPE, { now: () => new Date(), findings: NO_FINDINGS,
-        prisma: asPrismaClient(prisma),
+        ...clientDeps(asPrismaClient(prisma)),
         domainEvents: testDomainEvents(), providerId: 'balldontlie',
         logger,
         scoringFamilyForEvent: () => adminEnteredFamily,
@@ -317,7 +322,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       const persist = jest.fn().mockResolvedValue(persisted);
 
       const result = await publishLiveScoreUpdate(games, SCOPE, { now: () => new Date(), findings: NO_FINDINGS,
-        prisma: asPrismaClient({ sportEvent: inProgressEvent() }),
+        ...clientDeps(asPrismaClient({ sportEvent: inProgressEvent() })),
         domainEvents: testDomainEvents(), providerId: 'balldontlie',
         scoringFamilyForEvent: () => ({ ...strokePlayScoringFamily, liveScores: { category: 'GAME', persist } }),
       });
@@ -331,7 +336,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       const competitionOf = (fieldSource: string) => ({ seasonSlot: { definition: { competition: { fieldSource } } } });
       const eventWith = (slots: unknown[]) => ({ findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-1', status: 'IN_PROGRESS', slots, sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: 'NFL' } } } })) });
       const publishFor = (slots: unknown[]) => publishLiveScoreUpdate(games, SCOPE, { now: () => new Date(), findings: NO_FINDINGS,
-        prisma: asPrismaClient({ sportEvent: eventWith(slots) }),
+        ...clientDeps(asPrismaClient({ sportEvent: eventWith(slots) })),
         domainEvents: testDomainEvents(), providerId: 'balldontlie',
         scoringFamilyForEvent: () => ({ ...strokePlayScoringFamily, liveScores: { category: 'GAME', persist } }),
       });
@@ -347,7 +352,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       const scheduledEvent = { findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-1', status: 'SCHEDULED', sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: 'NFL' } } } })) };
 
       const result = await publishLiveScoreUpdate(games, SCOPE, { now: () => new Date(), findings: NO_FINDINGS,
-        prisma: asPrismaClient({ sportEvent: scheduledEvent }),
+        ...clientDeps(asPrismaClient({ sportEvent: scheduledEvent })),
         domainEvents: testDomainEvents(), providerId: 'balldontlie',
         scoringFamilyForEvent: () => ({ ...strokePlayScoringFamily, liveScores: { category: 'GAME', persist } }),
       });
@@ -361,7 +366,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       const logger = fakeLogger();
 
       const result = await publishLiveScoreUpdate(games, SCOPE, { now: () => new Date(), findings: NO_FINDINGS,
-        prisma: asPrismaClient({ sportEvent: inProgressEvent() }),
+        ...clientDeps(asPrismaClient({ sportEvent: inProgressEvent() })),
         domainEvents: testDomainEvents(), providerId: 'balldontlie',
         logger,
         scoringFamilyForEvent: () => ({ ...strokePlayScoringFamily, liveScores: { category: 'GOLF', persist } }),
@@ -392,7 +397,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       const persist = jest.fn().mockResolvedValue(persisted);
 
       const result = await publishLiveScoreUpdate(race, SCOPE, { now: () => new Date(), findings: NO_FINDINGS,
-        prisma: asPrismaClient({ sportEvent: inProgressRace() }),
+        ...clientDeps(asPrismaClient({ sportEvent: inProgressRace() })),
         domainEvents: testDomainEvents(), providerId: 'balldontlie',
         scoringFamilyForEvent: () => ({ ...strokePlayScoringFamily, liveScores: { category: 'RACE', persist } }),
       });
@@ -405,7 +410,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       const persist = jest.fn();
 
       const result = await publishLiveScoreUpdate(race, SCOPE, { now: () => new Date(), findings: NO_FINDINGS,
-        prisma: asPrismaClient({ sportEvent: inProgressRace() }),
+        ...clientDeps(asPrismaClient({ sportEvent: inProgressRace() })),
         domainEvents: testDomainEvents(), providerId: 'balldontlie',
         scoringFamilyForEvent: () => ({ ...strokePlayScoringFamily, liveScores: { category: 'GOLF', persist } }),
       });
@@ -446,7 +451,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       const fieldCache = await cacheHoldingTheField();
 
       await publishLiveScoreUpdate(result, SCOPE, { now: () => new Date(), findings: NO_FINDINGS,
-        prisma: asPrismaClient({ sportEvent: buildSportEventStub() }),
+        ...clientDeps(asPrismaClient({ sportEvent: buildSportEventStub() })),
         domainEvents: testDomainEvents(), providerId: 'balldontlie',
         scoringFamilyForEvent: () => familyWriting(async () => persisted),
         fieldCache,
@@ -459,7 +464,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       const findings = recordingFindings();
 
       await publishLiveScoreUpdate(result, SCOPE, { now: () => new Date(), findings,
-        prisma: asPrismaClient({ sportEvent: buildSportEventStub() }),
+        ...clientDeps(asPrismaClient({ sportEvent: buildSportEventStub() })),
         domainEvents: testDomainEvents(), providerId: 'balldontlie',
         scoringFamilyForEvent: () => familyWriting(async () => ({ ...persisted, unmappedExternalIds: ['golfer-9'] })),
       });
@@ -472,7 +477,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       const findings = { ...recordingFindings(), raiseUnmappedParticipants: async () => { throw new Error('connection reset'); } };
 
       const written = await publishLiveScoreUpdate(result, SCOPE, { now: () => new Date(), findings, logger,
-        prisma: asPrismaClient({ sportEvent: buildSportEventStub() }),
+        ...clientDeps(asPrismaClient({ sportEvent: buildSportEventStub() })),
         domainEvents: testDomainEvents(), providerId: 'balldontlie',
         scoringFamilyForEvent: () => familyWriting(async () => ({ ...persisted, unmappedExternalIds: ['golfer-9'] })),
       });
@@ -485,7 +490,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       const fieldCache = await cacheHoldingTheField();
 
       await expect(publishLiveScoreUpdate(result, SCOPE, { now: () => new Date(), findings: NO_FINDINGS,
-        prisma: asPrismaClient({ sportEvent: buildSportEventStub() }),
+        ...clientDeps(asPrismaClient({ sportEvent: buildSportEventStub() })),
         domainEvents: testDomainEvents(), providerId: 'balldontlie',
         scoringFamilyForEvent: () => familyWriting(async () => { throw new Error('connection reset'); }),
         fieldCache,
@@ -499,7 +504,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       const persist = mockFn<NonNullable<ScoringFamilyModule['liveScores']>['persist']>(async () => persisted);
 
       await publishLiveScoreUpdate(result, SCOPE, { now: () => new Date(), findings: NO_FINDINGS,
-        prisma: asPrismaClient({ sportEvent: buildSportEventStub() }),
+        ...clientDeps(asPrismaClient({ sportEvent: buildSportEventStub() })),
         providerId: 'balldontlie',
         scoringFamilyForEvent: () => ({ ...strokePlayScoringFamily, liveScores: { category: 'GOLF', persist } }),
         domainEvents,
@@ -513,7 +518,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       const domainEvents = new RecordingDomainEvents();
       const prisma = { sportEvent: { findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-1', status: 'COMPLETED', sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'STROKE_PLAY', sport: { sport: 'GOLF' } } } })) } };
 
-      await publishLiveScoreUpdate(result, SCOPE, { now: () => new Date(), findings: NO_FINDINGS, prisma: asPrismaClient(prisma), providerId: 'balldontlie', logger: fakeLogger(), scoringFamilyForEvent, domainEvents });
+      await publishLiveScoreUpdate(result, SCOPE, { now: () => new Date(), findings: NO_FINDINGS, ...clientDeps(asPrismaClient(prisma)), providerId: 'balldontlie', logger: fakeLogger(), scoringFamilyForEvent, domainEvents });
 
       expect(domainEvents.changedSportEventIds).toEqual([]);
     });
@@ -522,7 +527,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       const fieldCache = await cacheHoldingTheField();
       const prisma = { sportEvent: { findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-1', status: 'COMPLETED', sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'STROKE_PLAY', sport: { sport: 'GOLF' } } } })) } };
 
-      await publishLiveScoreUpdate(result, SCOPE, { now: () => new Date(), findings: NO_FINDINGS, prisma: asPrismaClient(prisma), domainEvents: testDomainEvents(), providerId: 'balldontlie', logger: fakeLogger(), scoringFamilyForEvent, fieldCache });
+      await publishLiveScoreUpdate(result, SCOPE, { now: () => new Date(), findings: NO_FINDINGS, ...clientDeps(asPrismaClient(prisma)), domainEvents: testDomainEvents(), providerId: 'balldontlie', logger: fakeLogger(), scoringFamilyForEvent, fieldCache });
 
       expect(await readsAfresh(fieldCache)).toBe(false);
     });

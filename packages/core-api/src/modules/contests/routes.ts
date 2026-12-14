@@ -3,7 +3,6 @@
  * and standalone contest routes under /api/v1/contests.
  */
 
-import { leagueMembershipCache } from '../../core/wiring';
 import type { FastifyInstance } from 'fastify';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
@@ -11,46 +10,40 @@ import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import '@poolmaster/shared/dto/contests.dto';
 // Registers ErrorEnvelope and SuccessResponse, which this module's routes $ref (#192).
 import '@poolmaster/shared/dto';
-import {
-  PrismaContestRepository,
-  PrismaLeagueMembershipRepository,
-  PrismaLeagueRepository,
-} from '../../adapters';
+import type { ContestRepository, LeagueRepository } from '@poolmaster/shared/db';
 import {
   leagueFromPath,
   leagueOfContest,
   leagueOfContestRow,
   leagueScope,
   requireWritableLeague,
+  type LeagueScopedModuleOptions,
 } from '../leagues/permissions';
-import { createContestService } from './wiring';
+import type { ContestService } from './service';
 import {
   createContestHandlers,
   createCreateContestHandler,
   createGetLeaguePlanUsageHandler,
   createListSportLeaguesUsedHandler,
 } from './handler';
-import { createContestManagementService, type CupsForContestsOptions } from '../contest-management/wiring';
-import type { DomainEventsModuleOptions } from '../domain-events';
-import { getAppPrisma } from '../../core/prisma-context';
-import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
+import type { ContestManagementService } from '../contest-management/service';
 import type { PlanModuleOptions } from '../plans/routes';
 import { AccessRole } from '../../plugins/route-access';
 
-export function contestsModule(fastify: FastifyInstance, opts: MailModuleOptions & PlanModuleOptions & DomainEventsModuleOptions & CupsForContestsOptions): void {
+export interface ContestsModuleOptions extends PlanModuleOptions, LeagueScopedModuleOptions {
+  contestService: ContestService;
+  contestManagementService: ContestManagementService;
+  /** The league a route's path names, for the inactive-league refusal. */
+  leagues: Pick<LeagueRepository, 'findById'>;
+}
+
+export function contestsModule(fastify: FastifyInstance, opts: ContestsModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const prisma = getAppPrisma(fastify);
-  const membershipRepo = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
+  const { leagueMemberships: membershipRepo, contestService, contestManagementService } = opts;
   // Every write here is refused in an inactive league (#2692).
-  const writableLeague = requireWritableLeague(new PrismaLeagueRepository(prisma), leagueFromPath);
-  const contestService = createContestService(prisma, fastify.log, {
-    planEntitlements: opts.planEntitlements,
-    email: opts.email,
-    appBaseUrl: readApplicationBaseUrl(process.env),
-  });
+  const writableLeague = requireWritableLeague(opts.leagues, leagueFromPath);
   const handlers = createContestHandlers(contestService);
-  const contestManagementService = createContestManagementService(prisma, fastify.log, opts.planEntitlements, { domainEvents: opts.domainEvents, cupService: opts.cupService });
   const createContest = createCreateContestHandler(contestService, contestManagementService);
   const listSportLeaguesUsed = createListSportLeaguesUsedHandler(contestManagementService);
   const getLeaguePlanUsage = createGetLeaguePlanUsageHandler(contestService, contestManagementService, opts.planEntitlements);
@@ -183,23 +176,23 @@ export function contestsModule(fastify: FastifyInstance, opts: MailModuleOptions
  * Standalone contest routes — registered at /api/v1/contests for
  * operations that use contestId rather than leagueId.
  */
-export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOptions & PlanModuleOptions): void {
+export interface ContestsByIdModuleOptions extends LeagueScopedModuleOptions {
+  contestService: ContestService;
+  /** The contest a route's path names: its league is the route's access scope. */
+  contests: ContestRepository;
+  leagues: Pick<LeagueRepository, 'findById'>;
+}
+
+export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const prisma = getAppPrisma(fastify);
-  const membershipRepo = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
-  const contestService = createContestService(prisma, fastify.log, {
-    planEntitlements: opts.planEntitlements,
-    email: opts.email,
-    appBaseUrl: readApplicationBaseUrl(process.env),
-  });
-  const contestRepo = new PrismaContestRepository(prisma);
+  const { leagueMemberships: membershipRepo, contestService, contests: contestRepo } = opts;
   const handlers = createContestHandlers(contestService);
   // The league that owns the contest in the path (Sage Pass 3, #193): its members read, its
   // commissioner changes contest state; every route declares which (#3161).
   const contestLeague = leagueScope(membershipRepo, leagueOfContest(contestRepo));
   // Every write here is refused in an inactive league (#2692).
-  const writableContestLeague = requireWritableLeague(new PrismaLeagueRepository(prisma), leagueOfContest(contestRepo));
+  const writableContestLeague = requireWritableLeague(opts.leagues, leagueOfContest(contestRepo));
   // #2089 — the same league for a leaderboard, which is answered from its stored board: the
   // league comes from the contest's own row, the one read the service needs while the board is
   // current, so a poll reads nothing more of the contest.

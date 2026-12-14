@@ -1,5 +1,6 @@
 import fp from 'fastify-plugin';
 import type { FastifyInstance, RouteHandlerMethod } from 'fastify';
+import type { PrismaClient } from '@prisma/client';
 import { ROUTE_UNIT_OF_WORK, unitOfWork } from '../core/unit-of-work';
 
 /** Methods that only read: their handlers run with no unit of work, so a write in one throws. */
@@ -27,6 +28,11 @@ class AnsweredRefusal extends Error {
   }
 }
 
+/** The client each write route's unit of work opens its transaction on: the app's one, from index.ts. */
+export interface UnitOfWorkRoutesOptions {
+  prisma: PrismaClient;
+}
+
 /**
  * Runs the handler of every POST, PUT, PATCH and DELETE route in one unit of work (#3005): its
  * writes commit together when it answers with success, and roll back when it throws or answers a
@@ -36,7 +42,7 @@ class AnsweredRefusal extends Error {
  * Registered before any route, so `onRoute` sees each one as it is added.
  */
 // eslint-disable-next-line @typescript-eslint/require-await -- registered like the other plugins.
-async function unitOfWorkPlugin(fastify: FastifyInstance): Promise<void> {
+async function unitOfWorkPlugin(fastify: FastifyInstance, opts: UnitOfWorkRoutesOptions): Promise<void> {
   fastify.addHook('onRoute', (route) => {
     const methods = Array.isArray(route.method) ? route.method : [route.method];
     if (methods.every((method) => READ_METHODS.has(method))) return;
@@ -58,7 +64,7 @@ async function unitOfWorkPlugin(fastify: FastifyInstance): Promise<void> {
       reply.then = (fulfilled) => { fulfilled(); };
       let returned: unknown;
       try {
-        returned = await unitOfWork(fastify.prisma, async () => {
+        returned = await unitOfWork(opts.prisma, async () => {
           const answered = await answer();
           if (reply.statusCode >= 400) throw new AnsweredRefusal(answered);
           return answered;

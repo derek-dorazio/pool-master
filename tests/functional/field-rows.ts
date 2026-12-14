@@ -30,6 +30,7 @@ export async function setFieldRows({ client, path, body }: {
 }) {
   const rowOf = await fieldByName(client, path.eventId);
   return updateEventParticipants({
+    throwOnError: false,
     client,
     path,
     body: { participants: body.rows.map(({ playerName, ...patch }) => ({ sportEventParticipantId: rowOf(playerName).id, ...patch })) },

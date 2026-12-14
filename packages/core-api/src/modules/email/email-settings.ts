@@ -11,7 +11,6 @@ import type { EmailConfig } from '@poolmaster/shared/dto';
 import { EmailSkipReason } from '@poolmaster/shared/domain';
 import { AppEnvironment, readAppEnv } from '../../core/config';
 import { defineSettingsGroup } from '../platform/settings-group';
-import type { EmailService } from './email-service';
 import type { MailDeliveryProviderName } from './mail-delivery';
 import { hasSettingsSwitch, type SystemEmailTemplateKey } from './system-email-templates';
 import { DomainEventType } from '../domain-events/domain-event';
@@ -112,9 +111,4 @@ function isReservedDomain(domain: string): boolean {
   const topLevel = domain.slice(domain.lastIndexOf('.') + 1);
   return RESERVED_TOP_LEVEL_DOMAINS.includes(topLevel)
     || RESERVED_DOMAINS.some((reserved) => domain === reserved || domain.endsWith(`.${reserved}`));
-}
-
-/** What a route module that sends email is registered with: the app's one email service. */
-export interface MailModuleOptions {
-  email: EmailService;
 }

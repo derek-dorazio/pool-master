@@ -895,13 +895,16 @@ export class InMemoryContestWorld {
       findSlots: async (ids) => new Map(ids.map((id) => [id, this.seasonSlotsOf(id)])),
       countParticipants: async (ids) =>
         new Map(ids.map((id) => [id, this.fieldSizes.get(id) ?? 0])),
-      transitionStatus: async (id, transition) => {
-        const existing = this.sportEvents.get(id);
-        if (!existing || existing.status !== transition.from) return null;
-        const next: SportEvent = { ...existing, status: transition.to, ...(transition.endDate && { endDate: transition.endDate }) };
-        this.sportEvents.set(id, next);
-        this.backgroundJobs.push(...(transition.jobs ?? []));
-        return next;
+      // Guarded by the move's `from`, as the adapter is.
+      moveStatus: async (ids, move) => {
+        const moved = ids.flatMap((id) => {
+          const existing = this.sportEvents.get(id);
+          if (!existing || !(move.from as readonly string[]).includes(existing.status)) return [];
+          this.sportEvents.set(id, { ...existing, status: move.to, ...(move.endDate && { endDate: move.endDate }) });
+          return [id];
+        });
+        if (moved.length > 0) this.backgroundJobs.push(...(move.jobs ?? []));
+        return moved;
       },
     });
   }

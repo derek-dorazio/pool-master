@@ -14,7 +14,7 @@ import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { squaresGameCreate } from '../../support/squares-game-row';
-import { cleanupTestData, drainBackgroundJobs, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, drainBackgroundJobs, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters } from '../helpers';
 import { HOUR, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { enqueueOne } from '../../support/enqueue-one';
 import { gameLocksAt } from '../event-locks';
@@ -58,7 +58,7 @@ async function seedSquaresPastKickoff(kickoff = new Date(Date.now() - HOUR)) {
 
 /** The app's Match result writer, its follow-up jobs written to the job table with the write. */
 function matchResults() {
-  return createMatchResultService(getAppPrisma(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), integrationSyncFindings());
+  return createMatchResultService(integrationAdapters(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), integrationSyncFindings());
 }
 
 async function contestStatus(contestId: string) {

@@ -134,6 +134,7 @@ describe('SDK Functional: Squads', () => {
       expect(inviteResponse.data?.invitation.status).toBe('ACCEPTED');
 
       const registerResponse = await registerWithTeamOwnerInvitation({
+        throwOnError: false,
         client: getSdkClient(),
         body: {
           inviteCode: inviteResponse.data?.invitation.inviteCode as string,
@@ -186,7 +187,7 @@ describe('SDK Functional: Squads', () => {
       expect(invite.data?.invitation.status).toBe('PENDING');
 
       // The team's only owner leaves the league, which inactivates the team.
-      const left = await leaveLeague({ client: member.client, path: { id: league.id } });
+      const left = await leaveLeague({ throwOnError: false, client: member.client, path: { id: league.id } });
       expect(left.response?.status).toBeLessThan(300);
       const inactive = await getFunctionalPrisma().squad.findUniqueOrThrow({ where: { id: memberSquad.id } });
       expect(inactive.isActive).toBe(false);
@@ -217,6 +218,7 @@ describe('SDK Functional: Squads', () => {
       });
 
       const reinvite = await createSquadOwnerInvitation({
+        throwOnError: false,
         client: commissioner.client,
         path: { id: league.id, squadId: otherSquad.id },
         body: { email: inviteEmail },
@@ -232,6 +234,7 @@ describe('SDK Functional: Squads', () => {
       const invitee = await buildRegisteredUser({ email: inviteEmail, displayName: 'Late Invitee' });
 
       const accepted = await acceptTeamOwnerInvitation({
+        throwOnError: false,
         client: invitee.client,
         body: { inviteCode },
       });
@@ -249,6 +252,7 @@ describe('SDK Functional: Squads', () => {
       const { inviteCode, inviteEmail, squadId } = await buildTeamLeftOwnerless();
 
       const registered = await registerWithTeamOwnerInvitation({
+        throwOnError: false,
         client: getSdkClient(),
         body: {
           inviteCode,
@@ -336,6 +340,7 @@ describe('SDK Functional: Squads', () => {
     expect(inviteeTeam?.memberships).toHaveLength(1);
 
     const duplicateCreateResponse = await createLeagueSquad({
+      throwOnError: false,
       client: commissioner.client,
       path: {
         id: league.id,
@@ -370,6 +375,7 @@ describe('SDK Functional: Squads', () => {
     expect(listResponse.data?.squads).toHaveLength(1);
 
     const outsiderResponse = await createLeagueSquad({
+      throwOnError: false,
       client: outsider.client,
       path: {
         id: league.id,

@@ -179,6 +179,7 @@ describe('SDK Functional: the 2026 US Open singles draws', () => {
     expect(tiered.templateKey).toBe('atp-tiered-doubling-upset-bonus');
 
     const contest = await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: { name: `Slam Pool ${RUN}`, sportEventIds: [event.id], contestType: ContestType.TIERED, templateId: tiered.id },
@@ -192,9 +193,9 @@ describe('SDK Functional: the 2026 US Open singles draws', () => {
     const lineup = ['Alexander Zverev', 'Frances Tiafoe', 'Luciano Darderi', 'Alexander Blockx', 'Botic van de Zandschulp', 'Dane Sweeny'];
     const entryId = expectDefined((await enterContest({ client: member.client, path: { contestId } })).data).entry.id;
     for (const player of lineup) {
-      expect((await selectContestPick({ client: member.client, path: { contestId, entryId, sportEventParticipantId: rowOf(player) } })).response?.status).toBe(200);
+      expect((await selectContestPick({ throwOnError: false, client: member.client, path: { contestId, entryId, sportEventParticipantId: rowOf(player) } })).response?.status).toBe(200);
     }
-    expect((await submitContestEntry({ client: member.client, path: await entrySlotPath(member.client, contestId, entryId, event.id) })).response?.status).toBe(200);
+    expect((await submitContestEntry({ throwOnError: false, client: member.client, path: await entrySlotPath(member.client, contestId, entryId, event.id) })).response?.status).toBe(200);
 
     expect((await setEventSlotsStatus(a, event.id, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
     const board = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data);

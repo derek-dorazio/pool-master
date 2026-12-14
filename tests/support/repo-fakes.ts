@@ -397,7 +397,7 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     findPreviousEditionIds: many(),
     createMany: echoCreateMany('sport-event'),
     update: echoUpdate(),
-    transitionStatus: one(),
+    moveStatus: many(),
     delete: nothing(),
     deleteTestSlot: jest.fn().mockResolvedValue(0),
     countParticipants: noCounts(),

@@ -13,7 +13,7 @@ import { etagPlugin } from './plugins/etag-support';
 import { requestLoggingContext } from './plugins/request-logging-context';
 import { requestReadMemo } from './plugins/request-read-memo';
 import { unitOfWorkRoutes } from './plugins/unit-of-work';
-import { JOB_UNIT_OF_WORK, logUnitOfWorkFailuresTo, unitOfWorkClient } from './core/unit-of-work';
+import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, logUnitOfWorkFailuresTo, unitOfWorkClient } from './core/unit-of-work';
 import { requestJobStart } from './plugins/request-job-start';
 import { requestQueryUsage } from './plugins/request-query-usage';
 import { FASTIFY_AJV_OPTIONS } from './plugins/string-transforms';
@@ -82,7 +82,8 @@ import { CupCrowningService } from './modules/cups/cup-crowning-service';
 import { ProviderRemapService } from './modules/ingestion/remap/provider-remap-service';
 import { CupService } from './modules/cups/service';
 import { createEventPageService } from './modules/event-pages/wiring';
-import { createChampionshipService } from './modules/championship/wiring';
+import { ChampionshipService } from './modules/championship/service';
+import { ChampionshipCalendarService } from './modules/championship/calendar-service';
 import { sportsModule } from './modules/sports/routes';
 import { sportLeaguesModule } from './modules/sport-leagues/routes';
 import { platformChampionshipProfilesModule, platformPointsProfilesModule, platformPricingProfilesModule, platformRatingProfilesModule, platformScoringProfilesModule, platformTierProfilesModule } from './modules/profiles/routes';
@@ -122,14 +123,21 @@ import { versionModule } from './modules/version/routes';
 // Draft module
 import { selectionsModule } from './modules/selections/routes';
 import { pickPreviewModule } from './modules/selections/preview-routes';
-import { createDrawReceipts, createPredictionService, createSelectionService, createSquaresService } from './modules/selections/wiring';
+import { SelectionService } from './modules/selections/service';
+import { DrawReceipts } from './modules/selections/draw-receipts';
+import { PredictionService } from './modules/selections/prediction-service';
+import { SquaresService } from './modules/selections/squares-service';
+import { ContestEntryPickService } from './modules/contest-entry-picks';
+import { SportEventTierService } from './modules/events/sport-event-tier-service';
+import { writePlayerFieldRows } from './modules/ingestion/persistence/player-field-rows';
 
 // Ingestion module
 import { ProviderRegistry, EventFeedSync, publishLiveScoreUpdate } from './modules/ingestion/core';
 import type { IngestionCallbacks, SportEventDetail } from './modules/ingestion/core';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { IngestionPersistence } from './modules/ingestion/persistence/ingestion-persistence';
-import { createEventLifecycleService, createPlayerTierSetService, createSportEventServices, eventFieldCache } from './modules/events/wiring';
+import { createEventLifecycleService, createPlayerTierSetService, createSportEventServices } from './modules/events/wiring';
+import { eventFieldCache } from './modules/events/event-field-cache';
 import { DomainEvents } from './modules/domain-events';
 import { EventLifecycleScheduler } from './modules/events/event-lifecycle-scheduler';
 import { SquaresAutoDrawScheduler } from './modules/selections/squares-auto-draw-scheduler';
@@ -161,6 +169,7 @@ import {
   createContestEmailJobs,
   createContestExpandedNotices,
   createContestNotices,
+  createEntryReceipts,
   createDraftEventNotices,
   createSlotResettleNotices,
   createDueNotifications,
@@ -185,7 +194,14 @@ import { ProviderRateLimitWatch } from './modules/ingestion/findings/provider-ra
 import { ParticipantService } from './modules/participants/service';
 import { registerConfiguredProviders, type SportDataProviderFactory } from './modules/ingestion/core/provider-wiring';
 import { createContestService, createContestSettlementService } from './modules/contests/wiring';
-import { createContestOpeningReader } from './modules/contest-management/wiring';
+import { createContestManagementService, createContestOfferingsReader, createContestOpeningReader } from './modules/contest-management/wiring';
+import { LeaguePickerOrderReader } from './modules/contest-management/picker-order';
+import { ContestConfigTemplateService } from './modules/contest-config-templates/service';
+import { SportLeaguePageService } from './modules/sport-catalog/sport-league-page';
+import { SportLeagueOverviewService } from './modules/sport-catalog/sport-league-overview';
+import { SeasonAdminService } from './modules/sport-catalog/season-admin-service';
+import { SeasonSlotGamesService } from './modules/events/season-slot-games-service';
+import { SeasonSlotWindowService } from './modules/events/season-slot-window-service';
 import { rebuildLeaderboardsJobHandler } from './modules/contests/leaderboard-rebuild-job-requests';
 import { settleContestJobHandler } from './modules/contests/settle-slot-job-requests';
 import { buildPlayerTierSetsJobHandler } from './modules/events/player-tier-sets-job';
@@ -245,7 +261,6 @@ export function buildApp(options: BuildAppOptions = {}) {
   // Whether this task serves requests, runs the background work, or both (#1186).
   const role = taskRolePlan(readTaskRole(process.env));
 
-  app.decorate('prisma', prisma);
 
   // The providers come from their rows (#1997): read, and their adapters registered, when the app is ready.
   const registry = new ProviderRegistry();
@@ -257,6 +272,8 @@ export function buildApp(options: BuildAppOptions = {}) {
     ...(balldontlieWebhookSecret !== undefined && { [ProviderCode.BALLDONTLIE]: balldontlieWebhookSecret }),
   });
   const providers = providerLookupOf(providerSettings, registry);
+  // One reader of each provider's season schedule, rosters and box scores (B4c moves its Prisma reads to an adapter).
+  const seasonSchedule = new ProviderSeasonScheduleReader(prisma, registry);
   const webhookProviderIds = () => providerWebhooks.onProviderIds();
   const appSettings = new AppSettingsService({
     repository: adapters.platformRuntimeConfig,
@@ -271,7 +288,8 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   // One email outbox for the whole app; EMAIL_CONFIG and the league's plan decide on every email whether it is queued.
   const { email, sender: emailSender, deliveryEvents, preferences: emailPreferences, test: emailTest, retention: emailRetention, systemEmails } = createEmailOutbox({
-    prisma,
+    ports: adapters,
+    unitOfWork: new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK),
     readConfig: () => appSettings.get(EMAIL_SETTINGS),
     planEntitlements,
     env: process.env,
@@ -284,21 +302,38 @@ export function buildApp(options: BuildAppOptions = {}) {
   // Each job records what started it: the request, sweep or job's handler under way (#1861).
   // A sync job is keyed to its Provider row from the settings the task holds (#2040).
   const backgroundJobs = new BackgroundJobQueue({ now: systemClock, jobs: adapters.backgroundJobs, currentStart: currentJobStart, providerIdOf: (code) => providerSettings.byCode(code)?.id });
-  const contestNotices = createContestNotices(prisma, { email, jobs: backgroundJobs, appBaseUrl, logger: app.log });
+  // The app's one tier service (#3004): contests, selections, notices and the event admin read tiers through it.
+  const tiers = new SportEventTierService({
+    now: systemClock,
+    sportEvents: adapters.sportEvents,
+    tiers: adapters.sportEventSlotTiers,
+    valuations: adapters.sportEventSlotParticipantValuations,
+    field: adapters.sportEventParticipants,
+    matches: adapters.sportEventRoundMatches,
+    participants: adapters.participants,
+    ratings: adapters.playerRatings,
+    platformTierProfiles: adapters.platformTierProfiles,
+    platformPricingProfiles: adapters.platformPricingProfiles,
+    logger: app.log,
+  });
+  const contestNotices = createContestNotices(adapters, { email, jobs: backgroundJobs, appBaseUrl, logger: app.log, tiers });
   // A contest going live or completing queues its league's email as a job (#1387).
-  const contestEmailJobs = createContestEmailJobs(prisma, { notices: contestNotices, logger: app.log });
-  const leaderboardRebuilder = createContestService(prisma, app.log, { planEntitlements });
+  const contestEmailJobs = createContestEmailJobs(adapters, { notices: contestNotices, logger: app.log });
+  // The one contest service (#3004): the contest routes, entry receipts, cups and the leaderboard rebuild job.
+  const contestService = createContestService(adapters, app.log, { planEntitlements, tiers, email, appBaseUrl });
   // What follows each change (#1946): built once, with every dependency its handlers need.
   const domainEvents = new DomainEvents({
     queue: backgroundJobs,
     sportEventChanged: contestNotices,
   });
+  // The one participant service (#3004): the participants routes and the sync findings' resolution.
+  const participantService = new ParticipantService(adapters.participants, adapters.participantProviderMappings, domainEvents, systemClock, app.log.child({ module: 'participants.service' }));
   // The one list of problems the sync found (#1999); the sync raises them, Findings lists them.
   const syncFindings = new ProviderSyncFindingService({
     now: systemClock,
     repository: adapters.providerSyncFindings,
     providers: providerSettings,
-    participants: new ParticipantService(adapters.participants, adapters.participantProviderMappings, domainEvents, systemClock, app.log),
+    participants: participantService,
     slotNamePatterns: adapters.slotNamePatterns,
     jobs: backgroundJobs,
     domainEvents,
@@ -306,7 +341,26 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   // Each event slot's tiebreaker game (#2048): the rule's job and the Slots tab both write through it.
   // Voids the picks on games postponed or moved away (#2016): the void job's handler.
-  const gamePickVoids = createPredictionService(prisma, app.log, { domainEvents });
+  const entryReceipts = createEntryReceipts(adapters, { email, appBaseUrl, logger: app.log });
+  // The one prediction service (#716): the pick routes, the preview and the void job's handler.
+  const predictionService = new PredictionService({
+    now: systemClock,
+    contests: adapters.contests,
+    configurations: adapters.contestConfigurations,
+    entries: adapters.contestEntries,
+    squadMemberships: adapters.squadMemberships,
+    sportEvents: adapters.sportEvents,
+    matches: adapters.sportEventRoundMatches,
+    field: adapters.sportEventParticipants,
+    participants: adapters.participants,
+    predictions: adapters.contestEntryRoundMatchPredictions,
+    seats: adapters.bracketSeats,
+    polls: adapters.pollRanks,
+    receipts: entryReceipts,
+    domainEvents,
+    logger: app.log,
+  });
+  const gamePickVoids = predictionService;
   const seasonSlotDates = new SeasonSlotDatesService({
     seasons: adapters.sportLeagueSeasons,
     domainEvents,
@@ -329,8 +383,19 @@ export function buildApp(options: BuildAppOptions = {}) {
     syncedLeagues: () => adapters.sportLeagues.findEventSynced(),
     logger: app.log,
   });
-  const contestSettlement = createContestSettlementService(prisma, app.log, { domainEvents, jobs: backgroundJobs, findings: syncFindings });
-  const eventLifecycleService = createEventLifecycleService(prisma, {
+  // A league's championship standings (#863): settlement, the championship routes and the year close read them here.
+  const championshipService = new ChampionshipService({
+    finishes: adapters.championships,
+    leagues: adapters.leagues,
+    squads: adapters.squads,
+    closedYears: adapters.leagueChampionshipYears,
+    pointsProfiles: adapters.pointsProfiles,
+    championshipProfiles: adapters.championshipProfiles,
+    logger: app.log,
+  });
+  const championshipCalendarService = new ChampionshipCalendarService({ now: systemClock, years: adapters.leagueChampionshipYears, settleSeasons: adapters.championshipYears, cups: adapters.cups, planEntitlements, logger: app.log });
+  const contestSettlement = createContestSettlementService(adapters, app.log, { domainEvents, jobs: backgroundJobs, findings: syncFindings, championship: championshipService });
+  const eventLifecycleService = createEventLifecycleService(adapters, {
     now: systemClock,
     domainEvents,
     logger: app.log,
@@ -367,11 +432,10 @@ export function buildApp(options: BuildAppOptions = {}) {
     domainEvents,
     jobs: backgroundJobs,
     sportEvents: adapters.sportEvents,
-    notices: createSlotResettleNotices(prisma, { email, appBaseUrl, logger: app.log }),
+    notices: createSlotResettleNotices(adapters, { email, appBaseUrl, logger: app.log }),
     logger: app.log,
   });
   // A league's championship year closes once nothing in it is unfinished (#2021), on the close jobs' handlers.
-  const championshipService = createChampionshipService(prisma, app.log);
   const championshipYears = new ChampionshipYearCloseService({ now: systemClock, years: adapters.leagueChampionshipYears, standings: championshipService, domainEvents, logger: app.log });
   // The one cup service (#841): the cups routes, contest creation, a league's history and the crowning job all read cups through it.
   const cupService = new CupService({
@@ -379,7 +443,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     cups: adapters.cups,
     leagues: adapters.leagues,
     pointsProfiles: adapters.pointsProfiles,
-    liveContests: leaderboardRebuilder,
+    liveContests: contestService,
     squads: adapters.squads,
     sportLeagues: adapters.sportLeagues,
     logger: app.log,
@@ -412,7 +476,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const eventPageService = createEventPageService({
     now: systemClock,
     pages: adapters.eventPages,
-    openingReader: () => createContestOpeningReader(prisma),
+    openingReader: () => createContestOpeningReader(adapters),
     clutchCardOffering: adapters.clutchCardOfferings,
     polls: adapters.pollRanks,
     scoringProfiles: adapters.platformScoringProfiles,
@@ -428,8 +492,8 @@ export function buildApp(options: BuildAppOptions = {}) {
     logger: app.log,
   });
   // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
-  const sportEventServices = createSportEventServices(prisma, app.log.child({ module: 'events.service' }), eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, new ProviderSeasonScheduleReader(prisma, registry));
-  const memberJoined = createMemberJoinedNotices(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
+  const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(prisma, input, domainEvents));
+  const memberJoined = createMemberJoinedNotices(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
   // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
   const cdn = createCdnInvalidator(process.env, app.log, systemClock);
   const ingestionPersistence = new IngestionPersistence(prisma, domainEvents, systemClock, app.log, eventFieldCache, cdn, syncFindings);
@@ -444,7 +508,24 @@ export function buildApp(options: BuildAppOptions = {}) {
     logger: app.log,
   });
   // A squares board nobody has drawn draws its numbers five minutes before kickoff (#1760), in a job of its own (#1773).
-  const squaresAutoDraws = createSquaresService(prisma, app.log.child({ module: 'squares.autoDraw' }), { email, appBaseUrl });
+  // The one squares service (#1760): the board routes and the automatic draw.
+  const squaresService = new SquaresService({
+    now: systemClock,
+    contests: adapters.contests,
+    configurations: adapters.contestConfigurations,
+    entries: adapters.contestEntries,
+    memberships: adapters.leagueMemberships,
+    squadMemberships: adapters.squadMemberships,
+    sportEvents: adapters.sportEvents,
+    matches: adapters.sportEventRoundMatches,
+    field: adapters.sportEventParticipants,
+    participants: adapters.participants,
+    squares: adapters.squares,
+    standings: adapters.contestEntryStandings,
+    receipts: entryReceipts,
+    logger: app.log,
+  });
+  const squaresAutoDraws = squaresService;
   const squaresAutoDrawScheduler = new SquaresAutoDrawScheduler({
     now: systemClock,
     unitOfWork: jobUnitOfWork,
@@ -455,7 +536,27 @@ export function buildApp(options: BuildAppOptions = {}) {
     logger: app.log,
   });
   // A Sweepstakes nobody has drawn is dealt five minutes before its cutoff (#2700), in a job of its own.
-  const sweepstakesAutoDraws = createSelectionService(prisma, app.log.child({ module: 'sweepstakes.autoDraw' }), { planEntitlements, domainEvents, email, appBaseUrl });
+  // The one selection service (#324): the selection room, the preview, the automatic draw and its receipts.
+  const selectionService = new SelectionService({
+    now: systemClock,
+    contests: adapters.contests,
+    configurations: adapters.contestConfigurations,
+    entries: adapters.contestEntries,
+    memberships: adapters.leagueMemberships,
+    squadMemberships: adapters.squadMemberships,
+    field: adapters.sportEventParticipants,
+    participants: adapters.participants,
+    picks: adapters.contestEntryPicks,
+    // The one pick-write path (plans/117 §7.1); B4b moves its Prisma reads behind a port.
+    pickWrites: new ContestEntryPickService(prisma, app.log),
+    tiers,
+    sportEvents: adapters.sportEvents,
+    matches: adapters.sportEventRoundMatches,
+    entryReceipts: contestService,
+    domainEvents,
+    logger: app.log,
+  });
+  const sweepstakesAutoDraws = selectionService;
   const sweepstakesAutoDrawScheduler = new SweepstakesAutoDrawScheduler({
     now: systemClock,
     unitOfWork: jobUnitOfWork,
@@ -468,17 +569,17 @@ export function buildApp(options: BuildAppOptions = {}) {
   // The emails that come due on the clock (#845), each kind on a timer and lock of its own so a
   // slow one never holds up another or the lifecycle sweep, their ticks spread over the interval.
   // Each contest's entry reminder check runs as its own job, which the sweep queues (#2848).
-  const entryReminders = createEntryReminders(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
+  const entryReminders = createEntryReminders(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, tiers });
   // Each draw's receipts are a job the receipts sweep queues (#2853).
-  const drawReceipts = createDrawReceipts(prisma, app.log, { email, appBaseUrl, planEntitlements, domainEvents, jobs: backgroundJobs });
+  const drawReceipts = new DrawReceipts({ contests: adapters.contests, selections: selectionService, jobs: backgroundJobs, logger: app.log });
   // Each league's Premium preview ending reminder is a job the preview notices sweep queues (#2852).
-  const planPreviewNotices = createPlanPreviewNotices(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements });
+  const planPreviewNotices = createPlanPreviewNotices(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements });
   // Each league's commissioner notices are a job the commissioner notices sweep queues (#2850).
-  const commissionerNotices = createCommissionerNotices(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, eventPages: eventPageService });
+  const commissionerNotices = createCommissionerNotices(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, eventPages: eventPageService, offerings: createContestOfferingsReader(adapters) });
   // Live standings have no sweep: a results write queues its event's job, which queues each live contest's (#2849).
-  const liveStandings = createLiveStandings(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements });
+  const liveStandings = createLiveStandings(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements, leaderboards: contestService });
   // Each draft event's warning runs as its own job, which the sweep queues (#2917).
-  const draftEventNotices = createDraftEventNotices(prisma, { email, jobs: backgroundJobs, appBaseUrl, logger: app.log, releaseReadiness: sportEventServices.sportEvents });
+  const draftEventNotices = createDraftEventNotices(adapters, { email, jobs: backgroundJobs, appBaseUrl, logger: app.log, releaseReadiness: sportEventServices.sportEvents });
   const dueNotificationsSchedulers = staggeredDueNotificationsSchedulers([
     ...createDueNotifications({
       memberJoined,
@@ -604,9 +705,9 @@ export function buildApp(options: BuildAppOptions = {}) {
     leagues: adapters.leagues,
     expansions: adapters.contestExpansions,
     planEntitlements,
-    entryWindow: leaderboardRebuilder,
+    entryWindow: contestService,
     readConfig: () => appSettings.get(BILLING_SETTINGS),
-    expanded: createContestExpandedNotices(prisma, { email, appBaseUrl, logger: app.log }),
+    expanded: createContestExpandedNotices(adapters, { email, appBaseUrl, logger: app.log }),
     logger: app.log,
   });
 
@@ -619,7 +720,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(swaggerPlugin);
   // Before every route, so each write route's handler runs in one unit of work (#3005).
   logUnitOfWorkFailuresTo(app.log);
-  app.register(unitOfWorkRoutes);
+  app.register(unitOfWorkRoutes, { prisma });
   // Before every route, so each id in a route path is a UUID checked before the route runs (#2863).
   app.register(idPathParametersPlugin);
   // The shared DTO components, once on the root: each route module's own registration then adds
@@ -668,6 +769,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       return publishLiveScoreUpdate(result, { sportEventId }, {
         now: systemClock,
         prisma,
+        ports: adapters,
         providerId,
         domainEvents,
         findings: syncFindings,
@@ -728,7 +830,6 @@ export function buildApp(options: BuildAppOptions = {}) {
     logger: app.log,
   });
   // A sport league's events sync (#1819): the schedule and an admin's Sync now queue the same job.
-  const seasonSchedule = new ProviderSeasonScheduleReader(prisma, registry);
   const leagueEventsSync = new LeagueEventsSync({
     now: systemClock,
     sportLeagues: adapters.sportLeagues,
@@ -749,7 +850,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     now: systemClock,
     sportLeagues: adapters.sportLeagues,
     seasons: adapters.sportLeagueSeasons,
-    rosterSource: new ProviderSeasonScheduleReader(prisma, registry),
+    rosterSource: seasonSchedule,
     rosters: adapters.sportLeagueRosters,
     findings: syncFindings,
     runLedger: providerSyncRunLedger,
@@ -761,7 +862,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     now: systemClock,
     sportLeagues: adapters.sportLeagues,
     providers: providerSettings,
-    boxScoreSource: new ProviderSeasonScheduleReader(prisma, registry),
+    boxScoreSource: seasonSchedule,
     stats: adapters.gamePlayerStats,
     findings: syncFindings,
     domainEvents,
@@ -838,7 +939,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     domainEvents,
   });
   // A league's player tier sets, built as each slot falls due (#2030).
-  const playerTierSets = createPlayerTierSetService(prisma, { jobs: backgroundJobs, findings: syncFindings }, app.log);
+  const playerTierSets = createPlayerTierSetService(adapters, { jobs: backgroundJobs, findings: syncFindings }, app.log);
   // The box scores a league's rating windows are missing (#2029), queued by a rating run that finds them.
   const ratingBoxScoreBackfill = new RatingBoxScoreBackfill({ now: systemClock,
     sportLeagues: adapters.sportLeagues,
@@ -880,7 +981,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       CLOSE_RESETTLED_SLOT_FINDINGS: (payload) => slotResettles.closeResettledSlotFindings(payload),
       SETTLE_GAME_CONTESTS: (payload) => eventLifecycleService.settleFinishedGameContests(payload),
       SETTLE_GAME_CONTEST: (payload) => eventLifecycleService.settleGameContest(payload),
-      REBUILD_LEADERBOARDS: rebuildLeaderboardsJobHandler({ snapshots: adapters.contestLeaderboardSnapshots, jobs: backgroundJobs, rebuilder: leaderboardRebuilder }),
+      REBUILD_LEADERBOARDS: rebuildLeaderboardsJobHandler({ snapshots: adapters.contestLeaderboardSnapshots, jobs: backgroundJobs, rebuilder: contestService }),
       SYNC_LEAGUE_EVENTS: (payload, context) => leagueEventsSync.run(payload, context),
       RELEASE_SPORT_EVENT: releaseSportEventJobHandler(sportEventServices.sportEvents),
       SYNC_EVENT_GAMES_AND_TIERS: (payload) => syncedFieldFollowUps.run(payload),
@@ -976,44 +1077,83 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   app.register(invitationsModule, { prefix: '/api/v1/invitations', invitationService, users: adapters.users });
   app.register(teamInvitationsModule, { prefix: '/api/v1/team-invitations', squadOwnerInvitationService, authService, signInRateLimit });
-  app.register(contestsModule, { prefix: '/api/v1/leagues/:id/contests', email, planEntitlements, domainEvents, cupService });
+  // Every write here is refused in an inactive league (#2692): the service checks the contest it loads (`assertLeagueWritable`), at no extra query.
+  const contestManagementService = createContestManagementService(adapters, app.log, planEntitlements, {
+    domainEvents,
+    cups: cupService,
+    tiers,
+    contestOpened: contestNotices,
+  });
+  app.register(contestsModule, {
+    prefix: '/api/v1/leagues/:id/contests',
+    planEntitlements,
+    contestService,
+    contestManagementService,
+    leagues: adapters.leagues,
+    leagueMemberships: adapters.leagueMemberships,
+  });
   app.register(contestManagementModule, {
     prefix: '/api/v1/leagues/:id/contest-management',
-    email,
-    planEntitlements,
-    domainEvents,
-    cupService,
+    contestManagementService,
+    leaguePickerOrderReader: new LeaguePickerOrderReader({ favorites: adapters.leagueFavoriteSportLeagues, sports: adapters.sports }),
+    leagueMemberships: adapters.leagueMemberships,
   });
-  app.register(contestsByIdModule, { prefix: '/api/v1/contests', email, planEntitlements });
+  app.register(contestsByIdModule, {
+    prefix: '/api/v1/contests',
+    contestService,
+    contests: adapters.contests,
+    leagues: adapters.leagues,
+    leagueMemberships: adapters.leagueMemberships,
+  });
   // A closed championship year needs PAST_YEARS on the routes that read one (#2021).
   app.register(cupsModule, { prefix: '/api/v1/leagues/:id/cups', planEntitlements, closedYears: adapters.leagueChampionshipYears, cupService, cups: adapters.cups, leagueMemberships: adapters.leagueMemberships });
-  app.register(championshipModule, { prefix: '/api/v1/leagues/:id/championship', planEntitlements, closedYears: adapters.leagueChampionshipYears });
+  app.register(championshipModule, {
+    prefix: '/api/v1/leagues/:id/championship',
+    planEntitlements,
+    closedYears: adapters.leagueChampionshipYears,
+    championshipService,
+    championshipCalendarService,
+    leagueMemberships: adapters.leagueMemberships,
+  });
   app.register(historyModule, { prefix: '/api/v1/leagues/:id/history', planEntitlements, closedYears: adapters.leagueChampionshipYears, historyService, leagueMemberships: adapters.leagueMemberships });
-  app.register(contestConfigTemplatesModule, { prefix: '/api/v1/contest-config-templates', cdn });
+  app.register(contestConfigTemplatesModule, {
+    prefix: '/api/v1/contest-config-templates',
+    cdn,
+    contestConfigTemplateService: new ContestConfigTemplateService(adapters.contestConfigTemplates, adapters.clutchCardOfferings, adapters.pollRanks, app.log),
+  });
+  // A sport league's public page (#1007): the events admin's overviews and the sport league routes.
+  const sportLeaguePageService = new SportLeaguePageService({ now: systemClock, reader: adapters.sportLeaguePages, webhookProviderIds });
   app.register(eventsModule, {
     prefix: '/api/v1/events',
-    eventLifecycleService,
     ingestionService,
-    providerRegistry: registry,
     cdn,
-    domainEvents,
-    services: sportEventServices,
-    readEmailConfig: () => appSettings.get(EMAIL_SETTINGS),
-    webhookProviderIds,
+    sportEventServices,
+    sportLeaguePageService,
+    seasonSlotGamesService: new SeasonSlotGamesService({
+      seasons: adapters.sportLeagueSeasons,
+      seasonSchedule,
+      findings: adapters.providerSyncFindings,
+      logger: app.log.child({ module: 'events.slot-games' }),
+    }),
+    seasonSlotWindowService: new SeasonSlotWindowService({
+      seasons: adapters.sportLeagueSeasons,
+      domainEvents,
+      logger: app.log.child({ module: 'events.slot-window' }),
+    }),
     slotTiebreakers,
     slotStatuses,
     slotResettles,
-    findings: syncFindings,
   });
-  app.register(sportsModule, { prefix: '/api/v1/sports' });
+  app.register(sportsModule, { prefix: '/api/v1/sports', sports: adapters.sports });
   app.register(sportLeaguesModule, {
     prefix: '/api/v1/sport-leagues',
     cdn,
-    providers,
-    webhookProviderIds,
-    domainEvents,
+    sportLeagueService: sportEventServices.sportLeagues,
+    sportLeagueOverviewService: new SportLeagueOverviewService({ now: systemClock, reader: adapters.sportLeagueOverviews }),
+    sportLeaguePageService,
+    seasonAdminService: new SeasonAdminService({ now: systemClock, seasons: adapters.sportLeagueSeasons, domainEvents, logger: app.log }),
   });
-  const profiles = createProfileServices(prisma, app.log);
+  const profiles = createProfileServices(adapters, app.log);
   app.register(platformTierProfilesModule, { prefix: '/api/v1/tier-profiles', platformTierProfiles: profiles.platformTierProfiles });
   app.register(platformPricingProfilesModule, { prefix: '/api/v1/pricing-profiles', platformPricingProfiles: profiles.platformPricingProfiles });
   app.register(platformScoringProfilesModule, { prefix: '/api/v1/scoring-profiles', platformScoringProfiles: profiles.platformScoringProfiles });
@@ -1022,7 +1162,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(championshipYearsAdminModule, { prefix: '/api/v1/championship-years', championshipYearsAdmin: new ChampionshipYearAdminService({ now: systemClock, years: adapters.championshipYears }) });
   app.register(platformChampionshipProfilesModule, { prefix: '/api/v1/championship-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
   app.register(eventPagesModule, { prefix: '/api/v1/event-pages', eventPageService });
-  app.register(participantsModule, { prefix: '/api/v1/participants', domainEvents });
+  app.register(participantsModule, { prefix: '/api/v1/participants', participantService });
   app.register(platformModule, { prefix: '/api/v1/platform', ingestionConfigService, platformSettingsService, cdn });
   app.register(emailTestModule, { prefix: '/api/v1/platform/email', emailTest });
   app.register(systemEmailModule, { prefix: '/api/v1/platform/emails', systemEmails });
@@ -1076,8 +1216,16 @@ export function buildApp(options: BuildAppOptions = {}) {
   // =========================================================================
   // Draft module
   // =========================================================================
-  app.register(selectionsModule, { prefix: '/api/v1/selections', email, planEntitlements, domainEvents });
-  app.register(pickPreviewModule, { prefix: '/api/v1/leagues/:id/pick-preview', planEntitlements, domainEvents });
+  app.register(selectionsModule, {
+    prefix: '/api/v1/selections',
+    selectionService,
+    predictionService,
+    squaresService,
+    contests: adapters.contests,
+    leagues: adapters.leagues,
+    leagueMemberships: adapters.leagueMemberships,
+  });
+  app.register(pickPreviewModule, { prefix: '/api/v1/leagues/:id/pick-preview', selectionService, predictionService, leagueMemberships: adapters.leagueMemberships });
 
   // =========================================================================
   // Lifecycle hooks

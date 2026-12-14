@@ -8,16 +8,19 @@ import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import '@poolmaster/shared/dto/sport-catalog.dto';
 import type { SportListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { systemClock, type Clock } from '../../core/clock';
-import { getAppPrisma } from '../../core/prisma-context';
 import { readPublicReadCacheTtlMs } from '../../core/public-cache';
 import { ReadCache } from '../../core/read-cache';
-import { PrismaSportRepository } from '../../adapters';
+import type { SportRepository } from '@poolmaster/shared/db';
 import { mapSportToDto } from '../../mappers';
 import { AccessRole } from '../../plugins/route-access';
 
-export function sportsModule(fastify: FastifyInstance): void {
+export interface SportsModuleOptions {
+  sports: SportRepository;
+}
+
+export function sportsModule(fastify: FastifyInstance, opts: SportsModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
-  const sports = new PrismaSportRepository(getAppPrisma(fastify));
+  const { sports } = opts;
   // Seeded with the platform and never written, so one read per TTL serves every request (#1181).
   const lists = new ReadCache<SportListResponse>(readPublicReadCacheTtlMs(process.env));
 
@@ -35,6 +38,6 @@ export function sportsModule(fastify: FastifyInstance): void {
 }
 
 /** The sports list, kept in `lists` for its TTL as of `now`. */
-function listSports(sports: PrismaSportRepository, lists: ReadCache<SportListResponse>, now: Clock): () => Promise<SportListResponse> {
+function listSports(sports: SportRepository, lists: ReadCache<SportListResponse>, now: Clock): () => Promise<SportListResponse> {
   return () => lists.get('', now(), async () => ({ sports: (await sports.findAll()).map(mapSportToDto) }));
 }

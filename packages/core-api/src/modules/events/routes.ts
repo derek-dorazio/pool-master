@@ -10,13 +10,7 @@
  * annotated, not stripped (plans/145 rule 4).
  */
 import { systemClock } from '../../core/clock';
-import { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
-import { PrismaSportLeagueSeasonRepository } from '../../adapters/prisma-sport-league-season-repository';
-import { PrismaProviderSyncFindingRepository } from '../../adapters/prisma-provider-sync-finding-repository';
-import { SeasonSlotGamesService } from './season-slot-games-service';
-import { SeasonSlotWindowService } from './season-slot-window-service';
 import type { FastifyInstance } from 'fastify';
-import type { EmailConfig } from '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 // Registers ErrorEnvelope, which this module's error responses $ref (#192).
 import '@poolmaster/shared/dto/errors.dto';
@@ -30,49 +24,27 @@ import '@poolmaster/shared/dto/bracket.dto';
 import '@poolmaster/shared/dto/sport-catalog.dto';
 import '@poolmaster/shared/dto/participants.dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { getAppPrisma } from '../../core/prisma-context';
-import type { ProviderRegistry } from '../ingestion/core/provider-registry';
 import type { IngestionService } from '../ingestion/ingestion-service';
-import type { EventLifecycleService } from './event-lifecycle-service';
-import { createEventHandlers } from './handler';
-import { PrismaSportLeaguePageReader } from '../../adapters/prisma-sport-league-page-reader';
-import { SportLeaguePageService } from '../sport-catalog/sport-league-page';
-import type { DomainEvents } from '../domain-events';
-import { createSportEventServices, eventFieldCache, type SportEventServices } from './wiring';
+import { createEventHandlers, type EventHandlerDeps } from './handler';
+import { eventFieldCache } from './event-field-cache';
 import type { CdnInvalidator } from '../../core/cdn-invalidator';
 import { PublicReadPath } from '../../core/public-cache';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { SlotResettleService } from './slot-resettle-service';
 import type { SlotStatusService } from './slot-status-service';
-import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { AccessRole, type RouteAccess } from '../../plugins/route-access';
 
 export interface EventsModuleOptions {
-  /** The app's one status-change path, with its follow-ups (#1946). */
-  eventLifecycleService: EventLifecycleService;
   ingestionService: IngestionService;
-  providerRegistry?: ProviderRegistry;
   cdn: CdnInvalidator;
-  /** What follows each admin results, field or game write (#1946): the app's one map. */
-  domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;
-  /**
-   * The app's one set of event services, shared with the synced event creation sweep so both
-   * write through the same instances; omitted, the module builds its own.
-   */
-  services?: SportEventServices;
-  /** The Event page's sync rows (#1889): which providers' webhooks drive their live scores. */
-  /** The providers whose webhooks are on now. */
-  webhookProviderIds: () => readonly string[];
-  /** Each slot's tiebreaker game (#2048), built once with the app's findings and domain events. */
+  /** The app's one set of event services (#3004). */
+  sportEventServices: EventHandlerDeps['services'];
+  sportLeaguePageService: EventHandlerDeps['eventOverviews'];
+  seasonSlotGamesService: EventHandlerDeps['slotGames'];
+  seasonSlotWindowService: EventHandlerDeps['slotWindows'];
   slotTiebreakers: Pick<SlotTiebreakerService, 'listSlotTiebreakers' | 'chooseTiebreakerGame'>;
-  /** A root admin's slot status (#2013), on the app's one slot status service. */
   slotStatuses: Pick<SlotStatusService, 'setSlotStatus'>;
-  /** A root admin's Re-settle of a slot (18.B), on the app's one settlement and findings. */
   slotResettles: Pick<SlotResettleService, 'preview' | 'resettle'>;
-  /** The app's findings, for the event services the module builds when none are passed. */
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider' | 'holdGamePeriodsForRootAdmin' | 'holdGameKickoffForRootAdmin' | 'enteredKickoffsOf' | 'enteredKickoffValuesOfSource' | 'releaseEnteredKickoffsOfSource' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfSource' | 'resolveOfEventValuesOfSource'>;
-  /** EMAIL_CONFIG as it stands, for the event services the module builds when none are passed (#1735). */
-  readEmailConfig: () => Pick<EmailConfig, 'rescheduleNoticeGapHours'>;
 }
 
 const TAGS = ['Events'];
@@ -98,34 +70,16 @@ const NO_CONTENT = { 204: { type: 'null' } };
 export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const prisma = getAppPrisma(fastify);
-  const eventLifecycle = opts.eventLifecycleService;
   const handler = createEventHandlers({
     now: systemClock,
-    services: opts.services ?? createSportEventServices(
-      prisma, fastify.log.child({ module: 'events.service' }), eventLifecycle, opts.domainEvents, opts.findings, opts.readEmailConfig, undefined,
-      // A root admin's seed load reads the league's provider through the app's registry (#2182).
-      new ProviderSeasonScheduleReader(prisma, opts.providerRegistry),
-    ),
+    services: opts.sportEventServices,
     ingestion: opts.ingestionService,
-    eventOverviews: new SportLeaguePageService({ now: systemClock,
-      reader: new PrismaSportLeaguePageReader(prisma),
-        webhookProviderIds: opts.webhookProviderIds,
-    }),
+    eventOverviews: opts.sportLeaguePageService,
     slotTiebreakers: opts.slotTiebreakers,
     slotStatuses: opts.slotStatuses,
     slotResettles: opts.slotResettles,
-    slotGames: new SeasonSlotGamesService({
-      seasons: new PrismaSportLeagueSeasonRepository(prisma),
-      seasonSchedule: new ProviderSeasonScheduleReader(prisma, opts.providerRegistry),
-      findings: new PrismaProviderSyncFindingRepository(prisma),
-      logger: fastify.log.child({ module: 'events.slot-games' }),
-    }),
-    slotWindows: new SeasonSlotWindowService({
-      seasons: new PrismaSportLeagueSeasonRepository(prisma),
-      domainEvents: opts.domainEvents,
-      logger: fastify.log.child({ module: 'events.slot-window' }),
-    }),
+    slotGames: opts.seasonSlotGamesService,
+    slotWindows: opts.seasonSlotWindowService,
   });
   const write: { readonly access: RouteAccess } = { access: { roles: [AccessRole.ROOT_ADMIN] } };
 

@@ -136,8 +136,8 @@ async function releasedWeek(a: Client, sportLeagueId: string, teamIds: readonly 
     path: { eventId },
     body: { rows: TEAMS.map((team, index) => ({ playerName: `${team} ${RUN}`, seedNumber: index + 1 })) },
   })).response?.status).toBe(200);
-  expect((await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 2 } })).response?.status).toBe(200);
-  expect((await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
+  expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 2 } })).response?.status).toBe(200);
+  expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
   const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
   const rowOf = (team: string) => expectDefined(field.find((row) => row.participant.name === `${team} ${RUN}`), team).id;
 
@@ -153,6 +153,7 @@ async function releasedWeek(a: Client, sportLeagueId: string, teamIds: readonly 
     advancesTo: null,
   })));
   const loaded = await loadEventBracket({
+    throwOnError: false,
     client: a,
     path: { eventId },
     body: {
@@ -160,7 +161,7 @@ async function releasedWeek(a: Client, sportLeagueId: string, teamIds: readonly 
     },
   });
   expect([loaded.error, loaded.response?.status]).toEqual([undefined, 200]);
-  const released = await releaseEvent({ client: a, path: { eventId } });
+  const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
   expect([released.error, released.data?.event.status]).toEqual([undefined, 'SCHEDULED']);
 
   const bracket = expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches;
@@ -176,7 +177,7 @@ async function releasedWeek(a: Client, sportLeagueId: string, teamIds: readonly 
     await passMatchKickoff(getFunctionalPrisma(), eventId, game(matchNumber).id);
     const winnerSide = side === 'home' ? MatchSide.HOME : MatchSide.AWAY;
     const [homeScore, awayScore] = side === 'home' ? [winnerScore, loserScore] : [loserScore, winnerScore];
-    const recorded = await recordEventMatchResult({ client: a, path: { eventId, roundNumber: 1, matchNumber }, body: resultBody({ winnerSide, homeScore, awayScore }) });
+    const recorded = await recordEventMatchResult({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber }, body: resultBody({ winnerSide, homeScore, awayScore }) });
     expect([recorded.error, recorded.response?.status]).toEqual([undefined, 200]);
   };
   return { eventId, gameId: (matchNumber: number) => game(matchNumber).id, pick, result };
@@ -225,6 +226,7 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     const bob = await join('Season Bob');
     const cara = await join('Season Cara');
     const contest = await createContest({
+      throwOnError: false,
       client: alice.client,
       path: { id: league.id },
       body: {
@@ -248,7 +250,7 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     const contestStatus = async () => expectDefined((await getContest({ client: bob.client, path: { contestId } })).data).contest.status;
 
     const leaderboard = async (): Promise<PickEmLeaderboardResponse> => {
-      const read = await getPickEmLeaderboard({ client: cara.client, path: { contestId } });
+      const read = await getPickEmLeaderboard({ throwOnError: false, client: cara.client, path: { contestId } });
       expect([read.error, read.response?.status]).toEqual([undefined, 200]);
       return expectMatchesSchema(PickEmLeaderboardResponseSchema, read.data);
     };
@@ -286,7 +288,7 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
       body: { picks: [week1.pick(1, 'away', 4), week1.pick(2, 'home', 1), week1.pick(3, 'away', 3), week1.pick(4, 'home', 2)] },
     })).data);
     expect(caraWeek1).toMatchObject({ pickedCount: 4, tiebreakerMatchId: week1.gameId(4), tiebreakerValue: null, canSubmit: false });
-    expectFunctionalError(await submitGamePicks({ client: cara.client, path: path(week1, entries.cara) }), { status: 409, code: 'PREDICTION_TIEBREAKER_MISSING' });
+    expectFunctionalError(await submitGamePicks({ throwOnError: false, client: cara.client, path: path(week1, entries.cara) }), { status: 409, code: 'PREDICTION_TIEBREAKER_MISSING' });
     await saveGamePicks({ client: cara.client, path: path(week1, entries.cara), body: { picks: [], tiebreakerValue: 150 } });
     expect((await submitGamePicks({ client: cara.client, path: path(week1, entries.cara) })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
 
@@ -302,9 +304,9 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     expect((await setEventSlotsStatus(a, week1.eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
     expect(await contestStatus()).toBe(ContestStatus.ACTIVE);
     // A pick'em pool has its own leaderboard: the roster one refuses it.
-    expectFunctionalError(await getContestLeaderboard({ client: bob.client, path: { contestId } }), { status: 400, code: 'CONTEST_FORMAT_MISMATCH' });
+    expectFunctionalError(await getContestLeaderboard({ throwOnError: false, client: bob.client, path: { contestId } }), { status: 400, code: 'CONTEST_FORMAT_MISMATCH' });
     // The tiebreaker can still change until the tiebreaker game kicks off: Bob moves his to 120.
-    const bobRetuned = await saveGamePicks({ client: bob.client, path: path(week1, entries.bob), body: { picks: [], tiebreakerValue: 120 } });
+    const bobRetuned = await saveGamePicks({ throwOnError: false, client: bob.client, path: path(week1, entries.bob), body: { picks: [], tiebreakerValue: 120 } });
     expect([bobRetuned.error, bobRetuned.data?.tiebreakerValue]).toEqual([undefined, 120]);
 
     // Games 1 to 3: Duke and Houston win, Akron upsets Purdue.
@@ -328,7 +330,7 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     // Game 4, the tiebreaker game: Baylor beats Colgate 70 to 66, a total of 136. Its tiebreaker is now locked.
     await week1.result(4, 'home', 70, 66);
     expectFunctionalError(
-      await saveGamePicks({ client: bob.client, path: path(week1, entries.bob), body: { picks: [], tiebreakerValue: 136 } }),
+      await saveGamePicks({ throwOnError: false, client: bob.client, path: path(week1, entries.bob), body: { picks: [], tiebreakerValue: 136 } }),
       { status: 409, code: 'CONTEST_ENTRY_LOCKED' },
     );
     // Alice and Bob are level on 7; Alice's 140 is 4 away from 136, Bob's 120 is 16 away. Cara adds Baylor's 2.
@@ -380,7 +382,7 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     expect((await setEventSlotsStatus(a, week2.eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
     // Still in draft at the week's first kickoff, Cara's week can no longer change or be submitted.
     expectFunctionalError(
-      await saveGamePicks({ client: cara.client, path: path(week2, entries.cara), body: { picks: [week2.pick(3, 'home', 2)], tiebreakerValue: 110 } }),
+      await saveGamePicks({ throwOnError: false, client: cara.client, path: path(week2, entries.cara), body: { picks: [week2.pick(3, 'home', 2)], tiebreakerValue: 110 } }),
       { status: 409, code: 'CONTEST_ENTRY_LOCKED' },
     );
 

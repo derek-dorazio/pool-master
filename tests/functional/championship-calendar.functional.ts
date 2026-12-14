@@ -47,6 +47,6 @@ describe('SDK Functional: the championship calendar (#2021)', () => {
     // no settle date yet (#2666): the year cannot settle before its last game is scheduled.
     expect(closed.years.find((year) => year.championshipYear === 2027)?.settlesAt).toBeNull();
 
-    expect((await getChampionshipCalendar({ client: outsider.client, path: { id: league.id } })).response?.status).toBe(403);
+    expect((await getChampionshipCalendar({ throwOnError: false, client: outsider.client, path: { id: league.id } })).response?.status).toBe(403);
   });
 });

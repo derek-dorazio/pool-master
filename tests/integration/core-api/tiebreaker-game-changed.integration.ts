@@ -12,11 +12,10 @@ import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/sr
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { ContestEventChangedEmailsJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications';
 import { createContestEmailJobs, createContestNotices } from '../../../packages/core-api/src/modules/notifications/wiring';
-import { createPredictionService } from '../../../packages/core-api/src/modules/selections/wiring';
 import { contestOnEvents, contestTemplateId, entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationEmailOutboxDeps, integrationPredictionService, integrationTiers } from '../helpers';
 import { seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
@@ -37,14 +36,14 @@ beforeEach(() => cleanupTestData());
 function app() {
   const prisma = getAppPrisma();
   const logger = fakeLogger();
-  const { email, sender } = createEmailOutbox({ prisma, readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger });
+  const { email, sender } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger });
   const jobs = integrationBackgroundJobs(prisma);
-  const notices = createContestNotices(prisma, { email, jobs: jobs.queue, appBaseUrl: 'https://app.example.test', logger });
+  const notices = createContestNotices(integrationAdapters(prisma), { tiers: integrationTiers(), email, jobs: jobs.queue, appBaseUrl: 'https://app.example.test', logger });
   const domainEvents = new DomainEvents({ queue: jobs.queue, sportEventChanged: notices });
   return {
     tiebreakers: new SlotTiebreakerService({ now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(prisma), findings: integrationSyncFindings(prisma), domainEvents, logger }),
-    emailJobs: createContestEmailJobs(prisma, { notices, logger }),
-    predictions: createPredictionService(prisma, logger, { domainEvents }),
+    emailJobs: createContestEmailJobs(integrationAdapters(prisma), { notices, logger }),
+    predictions: integrationPredictionService(prisma, { logger: logger, domainEvents }),
     /** Resolves once every email queued has reached the transport. */
     delivered: () => sender.drain(),
   };

@@ -50,3 +50,19 @@ export function statusMoveTo<const Table extends StatusMoves<string>, To extends
 ): StatusMove<Table, To> {
   return { to, from: fromsInto(table, to) };
 }
+
+/**
+ * The declared move from `from` into `to`, or null when the table declares none: how a caller that
+ * holds both statuses only at run time (a status read from a row, a status a rule worked out)
+ * builds the one argument `moveStatus` takes. A status moving to itself is no move, so it is null.
+ */
+export function declaredStatusMove<const Table extends StatusMoves<string>>(
+  table: Table,
+  from: keyof Table & string,
+  to: keyof Table & string,
+): AnyStatusMove<Table> | null {
+  if (!isDeclaredStatusMove(table as StatusMoves<string>, from, to)) return null;
+  // The table's row for `from` lists `to`, which is what `FromsInto` says of `from` in the type.
+  const move: StatusMove<Table, typeof to> = { to, from: [from as FromsInto<Table, typeof to>] };
+  return move as AnyStatusMove<Table>;
+}

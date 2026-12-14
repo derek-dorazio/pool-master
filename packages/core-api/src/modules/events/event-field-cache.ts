@@ -5,11 +5,18 @@
  * other containers catch up within the TTL.
  */
 import type { SportEventParticipantView } from '@poolmaster/shared/db';
-import { readCacheTtlMs, type ReadCache } from '../../core/read-cache';
+import { ReadCache, readCacheTtlMs } from '../../core/read-cache';
 
 export type EventFieldCache = ReadCache<SportEventParticipantView[]>;
 
 /** The TTL from `EVENT_FIELD_CACHE_TTL_MS`, in milliseconds, else 30 seconds; see `readCacheTtlMs`. */
-export function readEventFieldCacheTtlMs(env: NodeJS.ProcessEnv): number {
+function readEventFieldCacheTtlMs(env: NodeJS.ProcessEnv): number {
   return readCacheTtlMs(env, 'EVENT_FIELD_CACHE_TTL_MS');
 }
+
+/**
+ * The fields this container read lately (#1163), one cache for every field service, so every
+ * contest on an event shares its field. The events routes and ingestion forget an event's field
+ * when they write to it.
+ */
+export const eventFieldCache: EventFieldCache = new ReadCache(readEventFieldCacheTtlMs(process.env));

@@ -119,8 +119,8 @@ describe('SDK Functional: Running World Marathon Majors Top 10 points', () => {
       body: { rows: RUNNERS.map((runner, index) => ({ playerName: `${runner} ${RUN}`, ranking: index + 1, seedNumber: index + 1 })) },
     });
     expect(upload.response?.status).toBe(200);
-    expect((await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
-    expect((await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
     expect((await releaseEvent({ client: a, path: { eventId } })).data?.event.status).toBe('SCHEDULED');
 
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
@@ -159,6 +159,7 @@ describe('SDK Functional: Running World Marathon Majors Top 10 points', () => {
     expect(tieredTemplate.templateKey).toBe('wmm-men-tiered-top-10');
 
     const contest = await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: {
@@ -183,10 +184,10 @@ describe('SDK Functional: Running World Marathon Majors Top 10 points', () => {
     const enterWith = async (client: typeof a, lineup: string[]) => {
       const entryId = expectDefined((await enterContest({ client, path: { contestId } })).data).entry.id;
       for (const runner of lineup) {
-        const pick = await selectContestPick({ client, path: { contestId, entryId, sportEventParticipantId: fieldRowOf(runner) } });
+        const pick = await selectContestPick({ throwOnError: false, client, path: { contestId, entryId, sportEventParticipantId: fieldRowOf(runner) } });
         expect(pick.response?.status).toBe(200);
       }
-      expect((await submitContestEntry({ client, path: await entrySlotPath(client, contestId, entryId, eventId) })).response?.status).toBe(200);
+      expect((await submitContestEntry({ throwOnError: false, client, path: await entrySlotPath(client, contestId, entryId, eventId) })).response?.status).toBe(200);
       return entryId;
     };
     const commissionerEntryId = await enterWith(commissioner.client, ['Kiplimo', 'Lemma', 'Kipruto', 'Tola']);
@@ -200,7 +201,7 @@ describe('SDK Functional: Running World Marathon Majors Top 10 points', () => {
       finishPosition: FINISH[runner],
       startPosition: null,
     })));
-    const official = await applyEventRaceResults({ client: a, path: { eventId }, body: { isOfficial: true, rows } });
+    const official = await applyEventRaceResults({ throwOnError: false, client: a, path: { eventId }, body: { isOfficial: true, rows } });
     expect(official.response?.status).toBe(200);
     expect(Object.fromEntries(expectDefined(official.data).participants.map((row) => [runnerOf(row.id), row.race?.finishPosition ?? null])))
       .toEqual(FINISH);

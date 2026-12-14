@@ -229,7 +229,7 @@ All backend services are TypeScript services with explicit module boundaries.
   different implementation. `ContestLifecycle` is the same for
   `Contest.status`: the event lifecycle, settlement and contest management
   each move a contest through it, never through the repository's
-  `transitionStatus` directly.
+  `moveStatus` directly.
 
 ### Follow-up work is a domain event handler
 
@@ -335,7 +335,7 @@ provider loops, the email sender), and prod runs more than one task. So that a j
   staggered within the interval so they don't all reach the database on one tick.
 - **A status change that triggers side effects is a guarded write** — `updateMany` where the
   row is still in the status it was read in — and only the caller whose write landed runs the
-  side effects. `SportEventRepository.transitionStatus` and `ContestRepository.transitionStatus`
+  side effects. `SportEventRepository.moveStatus` and `ContestRepository.moveStatus`
   are the models. The lock makes a race rare; the guarded write makes it harmless.
 - **A queue claims its rows** (`FOR UPDATE SKIP LOCKED`, as the email outbox does) and needs no
   job lock: each task takes different rows.
@@ -734,8 +734,10 @@ model's unique keys (read from the Prisma DMMF) with a plain value.
   must move it calls the owner's function inside its own transaction (`moveEntrySlotStatus` in
   `adapters/contest-entry-slot-status.ts` is the example). `poolmaster/guarded-status-writes`
   holds the owner file, with no marker and no exception, and refuses to run when a table has no
-  owner named. Contest and contest entry slot status are held this way; the other statuses
-  follow (#3160), and until each has its table the next bullet holds it.
+  owner named. Contest, contest entry slot, sport event, Season slot, Season competition and
+  phase, and Match and Game status are held this way; a status the feed or a root admin sets
+  gets an any-to-any table and the same one writer. The other statuses follow (#3160), and
+  until each has its table the next bullet holds it.
 - **A status column with no table yet moves only through a guarded write.** A write that sets a status (a column
   named `status` or `…Status`) names the status it moves from in its `where` (`updateMany`, or
   `updateManyAndReturn` to answer the row), so a request that read the row before another

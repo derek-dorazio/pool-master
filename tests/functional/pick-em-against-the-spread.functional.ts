@@ -151,11 +151,12 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
       path: { eventId },
       body: { rows: TEAMS.map((team, index) => ({ playerName: `${team} ${RUN}`, seedNumber: index + 1 })) },
     })).response?.status).toBe(200);
-    expect((await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 2 } })).response?.status).toBe(200);
-    expect((await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 2 } })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
     const rowOf = (team: string) => expectDefined(field.find((row) => row.participant.name === `${team} ${RUN}`), team).id;
     const loaded = await loadEventBracket({
+      throwOnError: false,
       client: a,
       path: { eventId },
       body: {
@@ -171,17 +172,17 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
       },
     });
     expect([loaded.error, loaded.response?.status]).toEqual([undefined, 200]);
-    const released = await releaseEvent({ client: a, path: { eventId } });
+    const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
     expect([released.error, released.data?.event.status]).toEqual([undefined, 'SCHEDULED']);
 
     const setSpread = (matchNumber: number, homeSpread: number | null) =>
-      updateEventBracketMatch({ client: a, path: { eventId, roundNumber: 1, matchNumber }, body: matchEdit({ homeSpread }) });
+      updateEventBracketMatch({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber }, body: matchEdit({ homeSpread }) });
     for (const [matchNumber, homeSpread] of [[1, -3.5], [2, 6.5], [3, -3]] as const) {
       const set = await setSpread(matchNumber, homeSpread);
       expect([set.error, set.data && readHomeAway(set.data.match).homeSpread]).toEqual([undefined, homeSpread]);
     }
     expectFunctionalError(
-      await updateEventBracketMatch({ client: a, path: { eventId, roundNumber: 1, matchNumber: 4 }, body: matchEdit({ homeSpread: 2.25 }) }),
+      await updateEventBracketMatch({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber: 4 }, body: matchEdit({ homeSpread: 2.25 }) }),
       { status: 400, code: 'FST_ERR_VALIDATION' },
     );
     // A released game's spread can change but not be cleared: a pool that took the week checked it once.
@@ -200,6 +201,7 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
     const invite = await generateInviteLink({ client: alice.client, path: { id: league.id }, body: { maxUses: 1 } });
     await acceptInvitation({ client: bob.client, body: { inviteCode: expectDefined(invite.data).invitation.inviteCode } });
     const createAts = async () => createContest({
+      throwOnError: false,
       client: alice.client,
       path: { id: league.id },
       body: {
@@ -213,6 +215,7 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
     });
     // The league's straight-up setup offers no spread, so a pool made from it cannot be against one.
     expectFunctionalError(await createContest({
+      throwOnError: false,
       client: alice.client,
       path: { id: league.id },
       body: {
@@ -240,6 +243,7 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
     const { templateId } = await db.contestConfiguration.findFirstOrThrow({ where: { contestId }, select: { templateId: true } });
     await db.contestConfigTemplate.update({ where: { id: templateId }, data: { active: false } });
     const edited = await updateContestConfiguration({
+      throwOnError: false,
       client: alice.client,
       path: { id: league.id, contestId },
       body: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, maxEntriesPerSquad: 1 },
@@ -273,6 +277,7 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
     expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
     for (const [matchNumber, homeScore, awayScore] of [[1, 70, 67], [2, 60, 64], [3, 73, 70], [4, 80, 70]] as const) {
       const recorded = await recordEventMatchResult({
+        throwOnError: false,
         client: a,
         path: { eventId, roundNumber: 1, matchNumber },
         body: resultBody({ winnerSide: homeScore > awayScore ? MatchSide.HOME : MatchSide.AWAY, homeScore, awayScore }),
