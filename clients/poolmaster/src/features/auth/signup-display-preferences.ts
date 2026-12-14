@@ -11,18 +11,21 @@ export type SignupDisplayPreferences = { timezone?: string; locale?: string };
  * Eastern and en-US, which the member can change on their account page. An unusual browser never
  * blocks signing up.
  */
-export async function signUpWithDisplayPreferences<Response extends { error?: unknown }>(
+export async function signUpWithDisplayPreferences<Response>(
   timezone: string,
   send: (preferences: SignupDisplayPreferences) => Promise<Response>,
 ): Promise<Response> {
   const preferences = { timezone, locale: browserLocale() };
-  const response = await send(preferences);
-  if (!hasErrorCode(response.error, 'TIME_ZONE_UNKNOWN') && !hasErrorCode(response.error, 'LOCALE_UNKNOWN')) {
-    return response;
+  try {
+    return await send(preferences);
+  } catch (error) {
+    if (!hasErrorCode(error, 'TIME_ZONE_UNKNOWN') && !hasErrorCode(error, 'LOCALE_UNKNOWN')) {
+      throw error;
+    }
+    getLogger().child({ feature: 'signup' }).warn(
+      { action: 'auth.register.displayPreferencesRefused', data: preferences },
+      'Server refused the browser time zone or locale; signing up without them',
+    );
+    return send({});
   }
-  getLogger().child({ feature: 'signup' }).warn(
-    { action: 'auth.register.displayPreferencesRefused', data: preferences },
-    'Server refused the browser time zone or locale; signing up without them',
-  );
-  return send({});
 }

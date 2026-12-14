@@ -18,7 +18,7 @@ import {
 import { buildLeagueWebAddress, rememberRecentLeagueCode } from "./league-routing";
 import { suggestLeagueCode } from "./create-league-form";
 import { seedLeagueContext, syncLeagueCaches } from "./league-cache";
-import { ApiError, hasErrorCode, throwApiError } from '@/lib/errors';
+import { ApiError, hasErrorCode } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 
 const LEAGUE_CODE_PATTERN = /^[A-Z0-9]{3,16}$/;
@@ -113,10 +113,6 @@ export function CreateLeagueModal({
         },
       });
 
-      if (!response.data?.league.leagueCode) {
-        throwApiError(response.error, "League creation response is missing data.");
-      }
-
       // #215 — the whole league context, not just the league. Creating a league also creates
       // the creator's COMMISSIONER membership, so the 201 carries the same shape the two
       // league reads carry and the page we are about to navigate to needs no second fetch.
@@ -164,7 +160,7 @@ export function CreateLeagueModal({
         err: error,
       };
 
-      // ApiError wraps every SDK rejection (see throwApiError) so it is
+      // ApiError wraps every SDK rejection (the client's error interceptor, lib/api.ts) so it is
       // always `instanceof Error`; check for it explicitly rather than
       // `error instanceof Error` to keep distinguishing an expected API
       // rejection from a genuine unexpected exception.

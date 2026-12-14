@@ -1,13 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { listProviders, type ProviderListResponse, type ProviderSettingRangesDto, type ProviderSummaryDto } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 
 async function readProviders(): Promise<ProviderListResponse> {
   const response = await listProviders();
-  if (!response.data?.providers) {
-    throwApiError(response.error, 'Provider list response is missing data.');
-  }
   return response.data;
 }
 

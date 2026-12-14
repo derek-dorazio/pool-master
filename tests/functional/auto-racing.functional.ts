@@ -108,7 +108,7 @@ describe('SDK Functional: Auto racing NASCAR Cup Series points', () => {
       created.participantIds.add(id);
       driverIds.push(id);
     }
-    expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: driverIds } })).data?.added).toBe(6);
+    expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: driverIds } })).data.added).toBe(6);
 
     // The admin uploads each driver's ranking (odds come only from the feed), then tiers and prices follow from it.
     const upload = await setFieldRows({
@@ -119,7 +119,7 @@ describe('SDK Functional: Auto racing NASCAR Cup Series points', () => {
     expect(upload.response?.status).toBe(200);
     expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
     expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
-    expect((await releaseEvent({ client: a, path: { eventId } })).data?.event.status).toBe('SCHEDULED');
+    expect((await releaseEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
 
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
     const driverOf = (fieldRowId: string) => expectDefined(field.find((row) => row.id === fieldRowId)).participant.name.replace(` ${RUN}`, '');
@@ -166,7 +166,7 @@ describe('SDK Functional: Auto racing NASCAR Cup Series points', () => {
       settings: { places: NASCAR_CUP_POINTS.map((points, index) => ({ place: index + 1, points })), didNotFinishPoints: 0 },
     });
 
-    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
 
     // --- Two entries, one driver from each tier ------------------------------------------------
     const enterWith = async (client: typeof a, lineup: string[]) => {
@@ -182,7 +182,7 @@ describe('SDK Functional: Auto racing NASCAR Cup Series points', () => {
     const memberEntryId = await enterWith(member.client, ['Larson', 'Byron', 'Bell', 'Blaney', 'Hamlin']);
 
     // --- The race runs, and the official finishing order goes in ---------------------------
-    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
     const rows = await byParticipantId(a, eventId, DRIVERS.map((driver) => ({
       playerName: `${driver} ${RUN}`,
       resultStatus: FINISH[driver] === null ? 'DID_NOT_FINISH' as const : 'FINISHED' as const,
@@ -207,7 +207,7 @@ describe('SDK Functional: Auto racing NASCAR Cup Series points', () => {
     expect(standingsOf(board.entries)).toEqual(expected);
     expect(board.entries.map((entry) => entry.entryId)).toEqual([memberEntryId, commissionerEntryId]);
 
-    expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     expect(expectDefined((await getContest({ client: member.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
     const settled = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data);
     expect(standingsOf(settled.entries)).toEqual(expected);
@@ -247,7 +247,7 @@ describe('SDK Functional: Auto racing Formula 1 points', () => {
       created.participantIds.add(id);
       driverIds.push(id);
     }
-    expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: driverIds } })).data?.added).toBe(8);
+    expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: driverIds } })).data.added).toBe(8);
     expect((await setFieldRows({
       client: a,
       path: { eventId },
@@ -265,7 +265,7 @@ describe('SDK Functional: Auto racing Formula 1 points', () => {
     expect(expectDefined(fourTiers.data).tiers).toHaveLength(4);
     expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 2 } })).response?.status).toBe(200);
     expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
-    expect((await releaseEvent({ client: a, path: { eventId } })).data?.event.status).toBe('SCHEDULED');
+    expect((await releaseEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
 
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
     const fieldRowOf = (driver: string) => expectDefined(field.find((row) => row.participant.name === `${driver} ${RUN}`));
@@ -306,7 +306,7 @@ describe('SDK Functional: Auto racing Formula 1 points', () => {
       scoringDefinition: 'FINISH_POSITION_POINTS',
       settings: { places: FORMULA_1_POINTS.map((points, index) => ({ place: index + 1, points })), didNotFinishPoints: 0 },
     });
-    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
 
     // --- Two five-driver entries under the $50,000 cap -------------------------------------------
     const enterWith = async (client: typeof a, lineup: string[]) => {
@@ -323,7 +323,7 @@ describe('SDK Functional: Auto racing Formula 1 points', () => {
     const memberEntryId = await enterWith(member.client, ['Verstappen', 'Hamilton', 'Russell', 'Sainz', 'Alonso']);
 
     // --- The grand prix runs, and its classification goes in --------------------------------------
-    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
     const official = await applyEventRaceResults({
       throwOnError: false,
       client: a,
@@ -348,7 +348,7 @@ describe('SDK Functional: Auto racing Formula 1 points', () => {
     const standingsOf = (entries: Array<{ entryId: string; displayPosition: string | null; totalScore?: number | null }>) =>
       Object.fromEntries(entries.map((entry) => [entry.entryId, { totalScore: entry.totalScore, displayPosition: entry.displayPosition }]));
 
-    expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     expect(expectDefined((await getContest({ client: member.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
     const settled = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data);
     expect(settled.scoringDefinitionId).toBe('FINISH_POSITION_POINTS');

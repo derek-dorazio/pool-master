@@ -44,7 +44,7 @@ export async function releasedRace(client: Client, race: {
     body: { sportLeagueId: race.sportLeagueId, championshipYear: race.championshipYear, name: race.name, startDate: race.startDate, autoLifecycleEnabled: false },
   });
   const eventId = expectDefined(made.data, `race ${race.name}`).event.id;
-  expect((await addEventParticipants({ client, path: { eventId }, body: { participantIds: [...race.driverIds] } })).data?.added).toBe(RACE_DRIVERS.length);
+  expect((await addEventParticipants({ client, path: { eventId }, body: { participantIds: [...race.driverIds] } })).data.added).toBe(RACE_DRIVERS.length);
   const upload = await setFieldRows({
     client,
     path: { eventId },
@@ -55,6 +55,6 @@ export async function releasedRace(client: Client, race: {
   expect((await autoAssignEventSlotTiers({ throwOnError: false, client, path: slotPath, body: { tierSize: 1 } })).response?.status).toBe(200);
   const pricing = await standardPricingFor(client);
   expect((await autoAssignEventSlotPrices({ throwOnError: false, client, path: slotPath, body: { ...pricing, ...(race.salaryCap !== undefined && { salaryCap: race.salaryCap }) } })).response?.status).toBe(200);
-  expect((await releaseEvent({ client, path: { eventId } })).data?.event.status).toBe('SCHEDULED');
+  expect((await releaseEvent({ client, path: { eventId } })).data.event.status).toBe('SCHEDULED');
   return eventId;
 }

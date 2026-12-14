@@ -22,7 +22,6 @@ export function PaymentsDialog({ group, onClose }: { group: BillingSettingsGroup
   const settings = useSettingsGroupForm<BillingSettingsGroup, PaymentsForm>({
     group,
     resolver: zodResolver(PaymentsFormSchema),
-    subject: displayString('page.billing.paymentsPaymentsSettings'),
     toForm,
     toValue: (values) => ({ ...group.value, paymentsEnabled: values.payments === 'on' }),
   });

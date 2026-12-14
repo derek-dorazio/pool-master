@@ -5,4 +5,5 @@ export default defineConfig({
   output: {
     path: './packages/shared/generated/hey-api'
   },
+  plugins: [{ name: '@hey-api/client-fetch', throwOnError: true }, '@hey-api/typescript', '@hey-api/sdk'],
 });

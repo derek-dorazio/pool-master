@@ -94,14 +94,14 @@ type CreateBody = CreateContestData['body'];
 async function joinLeague(commissioner: Client, leagueId: string, member: RegisteredUserContext): Promise<void> {
   const link = await generateInviteLink({ client: commissioner, path: { id: leagueId }, body: { maxUses: 1 } });
   const accepted = await acceptInvitation({ client: member.client, body: { inviteCode: expectDefined(link.data, 'invite link').invitation.inviteCode } });
-  expect(accepted.data?.membership.userId).toBe(member.userId);
+  expect(accepted.data.membership.userId).toBe(member.userId);
 }
 
 /** A contest made and opened by the commissioner. Answers its id. */
 async function openedContest(commissioner: Client, leagueId: string, body: CreateBody): Promise<string> {
   const made = await createContest({ throwOnError: false, client: commissioner, path: { id: leagueId }, body });
   const contestId = expectDefined(made.data, `contest ${body.name}: ${JSON.stringify(made.error)}`).contest.id;
-  expect((await openContest({ client: commissioner, path: { id: leagueId, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+  expect((await openContest({ client: commissioner, path: { id: leagueId, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
   return contestId;
 }
 
@@ -116,7 +116,7 @@ async function markedReleased(client: Client, event: { sportLeagueId: string; na
   });
   const eventId = expectDefined(made.data, `event ${event.name}`).event.id;
   created.sportEventIds.add(eventId);
-  expect((await addEventParticipants({ client, path: { eventId }, body: { participantIds: [...event.participantIds] } })).data?.added).toBe(event.participantIds.length);
+  expect((await addEventParticipants({ client, path: { eventId }, body: { participantIds: [...event.participantIds] } })).data.added).toBe(event.participantIds.length);
   await getFunctionalPrisma().sportEvent.update({ where: { id: eventId }, data: { status: SportEventStatus.SCHEDULED } });
   return eventId;
 }
@@ -327,7 +327,7 @@ describe('SDK Functional: the game rooms\' refusals', () => {
     });
     const squaresId = expectDefined(squaresDraft.data, `squares: ${JSON.stringify(squaresDraft.error)}`).contest.id;
     expectFunctionalError(await drawSquaresNumbers({ throwOnError: false, client: c, path: { contestId: squaresId } }), { status: 409, code: 'SQUARES_DRAW_CLOSED' });
-    expect((await openContest({ client: c, path: { id: league.id, contestId: squaresId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+    expect((await openContest({ client: c, path: { id: league.id, contestId: squaresId } })).data.contest.status).toBe(ContestStatus.OPEN);
     expectFunctionalError(await clearSquaresBox({ throwOnError: false, client: c, path: { contestId: squaresId, rowIndex: 3, columnIndex: 4 } }), { status: 404, code: 'SQUARES_BOX_NOT_CLAIMED' });
 
     // Pick'em: a week has no play-in, so a pick naming a seat is refused and nothing is saved.

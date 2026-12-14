@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { extendLeaguePlanRenewal, type LeagueDto } from '@/lib/api';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { syncLeagueCaches } from '@/features/leagues/league-cache';
@@ -19,9 +19,6 @@ export function ExtendLeagueGift({ league }: { league: LeagueDto }) {
   const extendMutation = useInvalidatingMutation({
     mutationFn: async (months: number) => {
       const response = await extendLeaguePlanRenewal({ path: { id: league.id }, body: { months } });
-      if (!response.data?.league) {
-        throwApiError(response.error, 'Plan extension response is missing data.');
-      }
       return response.data.league;
     },
     onSuccess: (updated) => syncLeagueCaches(queryClient, updated),

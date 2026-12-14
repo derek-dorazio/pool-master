@@ -208,6 +208,7 @@ describe('Root admin platform refusals (#2687)', () => {
 
     // The SDK's types tie the body's group to the path's, so the mismatch goes through the client it wraps.
     const saved = await admin.client.put({
+      throwOnError: false,
       security: [{ scheme: 'bearer', type: 'http' }],
       url: '/api/v1/platform/settings/{key}',
       path: { key: 'INGESTION_SCHEDULE_CONFIG' },

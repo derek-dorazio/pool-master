@@ -6,7 +6,6 @@ import { UserPreferencesUpdateRequestSchema } from '@poolmaster/shared/dto';
 import { ColorScheme, TimeFormat } from '@poolmaster/shared/domain';
 import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import { updateUserPreferences, type UserDto } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { AUTH_ME_QUERY_KEY, setAuthSessionUser } from '@/features/auth/auth-session-cache';
 import {
@@ -63,9 +62,6 @@ export function MyAccountPreferencesSection({ user }: { user: UserDto }) {
           colorScheme: values.colorScheme === (user.colorScheme ?? ColorScheme.DEVICE) ? undefined : values.colorScheme ?? undefined,
         },
       });
-      if (!response.data?.user) {
-        throwApiError(response.error, 'Preferences update response is missing data.');
-      }
       return response.data.user;
     },
     onSuccess: (updatedUser) => {

@@ -10,7 +10,7 @@ import {
   showToast,
   useDisplayPreferences,
 } from '@/features/shared/ui';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -23,12 +23,10 @@ const logger = getLogger().child({ feature: 'root-admin-event-page' });
 /** Queues one run of the event's field or live scores sync, as its provider's own. */
 async function queueEventSync(event: SportEventDto, kind: EventSyncKind): Promise<void> {
   if (kind === ProviderSyncKind.FIELD) {
-    const response = await refreshEventParticipants({ path: { eventId: event.id } });
-    if (!response.data?.syncRuns) throwApiError(response.error, 'Field sync response is missing data.');
+    await refreshEventParticipants({ path: { eventId: event.id } });
     return;
   }
-  const response = await submitEventSync({ path: { eventId: event.id }, body: { kinds: [ProviderSyncKind.SCORES] } });
-  if (!response.data) throwApiError(response.error, 'Live scores sync response is missing data.');
+  await submitEventSync({ path: { eventId: event.id }, body: { kinds: [ProviderSyncKind.SCORES] } });
 }
 
 /**

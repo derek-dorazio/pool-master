@@ -1,7 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { AutoAssignSportEventPricesRequest } from '@poolmaster/shared/dto';
 import { previewEventSlotPrices } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 
 /**
@@ -21,9 +20,6 @@ export function usePricePreviewQuery(eventId: string, seasonSlotId: string, pric
     queryKey: QueryKeys.rootAdmin.manageSport.slotPricePreview(eventId, seasonSlotId, values),
     queryFn: async () => {
       const response = await previewEventSlotPrices({ path: { eventId, seasonSlotId }, query: values });
-      if (!response.data) {
-        throwApiError(response.error, 'Price preview response is missing data.');
-      }
       return response.data;
     },
     enabled: enabled && pricing !== null,

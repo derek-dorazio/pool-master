@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm, type DefaultValues, type FieldValues, type Path, type Resolver } from 'react-hook-form';
 import { updateSettingsGroup, type SettingsGroup, type UpdateSettingsGroupData } from '@/lib/api';
-import { errorIssuePaths, hasErrorCode, throwApiError } from '@/lib/errors';
+import { ApiUnexpectedAnswerError, errorIssuePaths, hasErrorCode } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 
@@ -33,7 +33,6 @@ export function useSettingsGroupForm<G extends SettingsGroup, V extends FieldVal
   onTaken,
   placeRefusal,
   resolver,
-  subject,
   toForm,
   toValue,
 }: {
@@ -42,8 +41,6 @@ export function useSettingsGroupForm<G extends SettingsGroup, V extends FieldVal
   /** The field a refused save's issue path is about, and what it says there; null leaves it above the form. */
   placeRefusal?: (path: (string | number)[]) => { name: Path<V>; message: string } | null;
   resolver: Resolver<V>;
-  /** What the settings are called in the missing-data error, such as `Email settings`. */
-  subject: string;
   toForm: (value: G['value']) => DefaultValues<V>;
   toValue: (values: V) => G['value'];
 }) {
@@ -66,9 +63,8 @@ export function useSettingsGroupForm<G extends SettingsGroup, V extends FieldVal
   const saveMutation = useInvalidatingMutation({
     mutationFn: async (values: V) => {
       const response = await updateSettingsGroup({ path: { key }, body: saveBody<G>(key, toValue(values), baseUpdatedAt) });
-      if (!response.data || !isThisGroup(response.data)) {
-        throwApiError(response.error, `${subject} response is missing data.`);
-      }
+      // The API answers the group it was sent; this narrows the union to it.
+      if (!isThisGroup(response.data)) throw new ApiUnexpectedAnswerError(response.response.status);
       return response.data;
     },
     onSuccess: take,

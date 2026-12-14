@@ -34,7 +34,7 @@ import { RosterContestEntryLineupSection, type PickChange } from './roster-conte
 import { EntryFinishCard } from './entry-finish-card';
 import { entryFinishStatus, entryStatusLine } from './entry-status-line';
 import { useContestQuery } from './use-contest-query';
-import { ApiError, extractErrorMessage, throwApiError } from '@/lib/errors';
+import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { refreshAfterWrite, useInvalidatingMutation } from '@/lib/mutation-hooks';
 
@@ -198,10 +198,6 @@ export function RosterContestEntryPage() {
         body,
       });
 
-      if (!response.data?.entry) {
-        throwApiError(response.error, 'Contest entry update response is missing data.');
-      }
-
       return response.data.entry;
     },
     onMutate: () => {
@@ -259,10 +255,6 @@ export function RosterContestEntryPage() {
       const response = isSelected
         ? await unselectContestPick({ path })
         : await selectContestPick({ path });
-
-      if (!response.data) {
-        throwApiError(response.error, 'Contest pick response is missing data.');
-      }
 
       return response.data;
     },
@@ -347,9 +339,6 @@ export function RosterContestEntryPage() {
       // Submitted on the event's entry slot (#2016).
       const contestSeasonSlotId = entrySlotIdOfEvent(contest, sportEventId) ?? '';
       const response = await submitContestEntry({ path: { contestId, entryId, contestSeasonSlotId } });
-      if (!response.data) {
-        throwApiError(response.error, 'Contest entry submit response is missing data.');
-      }
       return response.data;
     },
     onSuccess: (selectionState) => {

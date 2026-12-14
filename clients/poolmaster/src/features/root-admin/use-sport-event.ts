@@ -7,7 +7,6 @@ import type {
   SeasonSlotGamesDto,
   SportEventSlotTiebreakerDto,
 } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { eventFieldQueryOptions, eventGamesQueryOptions } from '@/features/contests/use-event-games';
 import { sportEventQueryOptions } from '@/features/contests/use-contest-schedule';
@@ -63,9 +62,6 @@ export function useSportEventPlayerFieldQuery(eventId: string, seasonSlotId = ''
     queryKey: QueryKeys.rootAdmin.manageSport.playerField(eventId, seasonSlotId),
     queryFn: async (): Promise<SportEventPlayerFieldRowDto[]> => {
       const response = await listEventPlayerField({ path: { eventId }, query: seasonSlotId === '' ? {} : { seasonSlotId } });
-      if (!response.data?.players) {
-        throwApiError(response.error, 'Player field response is missing data.');
-      }
       return response.data.players;
     },
     enabled: eventId !== '',
@@ -93,9 +89,6 @@ export function useSportEventSlotTiebreakersQuery(eventId: string) {
     queryKey: QueryKeys.rootAdmin.manageSport.slotTiebreakers(eventId),
     queryFn: async (): Promise<SportEventSlotTiebreakerDto[]> => {
       const response = await listEventSlotTiebreakers({ path: { eventId } });
-      if (!response.data?.slots) {
-        throwApiError(response.error, 'Slot tiebreakers response is missing data.');
-      }
       return response.data.slots;
     },
     enabled: eventId !== '',
@@ -113,9 +106,6 @@ export function useSeasonSlotGamesQuery(seasonSlotId: string) {
     queryKey: QueryKeys.rootAdmin.manageSport.seasonSlotGames(seasonSlotId),
     queryFn: async (): Promise<SeasonSlotGamesDto> => {
       const response = await getSeasonSlotGames({ path: { seasonSlotId } });
-      if (!response.data?.slot) {
-        throwApiError(response.error, 'Season slot games response is missing data.');
-      }
       return response.data.slot;
     },
     enabled: seasonSlotId !== '',
@@ -128,9 +118,6 @@ export function useSeasonSlotBracketSeatsQuery(seasonSlotId: string) {
     queryKey: QueryKeys.rootAdmin.manageSport.seasonSlotBracketSeats(seasonSlotId),
     queryFn: async (): Promise<SeasonSlotBracketSeatsDto> => {
       const response = await getSeasonSlotBracketSeats({ path: { seasonSlotId } });
-      if (!response.data?.slot) {
-        throwApiError(response.error, 'Season slot bracket seats response is missing data.');
-      }
       return response.data.slot;
     },
     enabled: seasonSlotId !== '',

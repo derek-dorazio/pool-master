@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { getEvent, type ContestDto, type SportEventDto } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { eventOfLastSlot } from './contest-events';
 
@@ -20,9 +19,6 @@ export function sportEventQueryOptions(eventId: string) {
     queryKey: QueryKeys.sportEvents.detail(eventId),
     queryFn: async (): Promise<SportEventDto> => {
       const response = await getEvent({ path: { eventId } });
-      if (!response.data?.event) {
-        throwApiError(response.error, 'Sport event response is missing data.');
-      }
       return response.data.event;
     },
     enabled: eventId !== '',

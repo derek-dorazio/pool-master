@@ -99,7 +99,6 @@ export function useEmailSettingsForm(group: EmailSettingsGroup) {
   return useSettingsGroupForm({
     group,
     resolver: zodResolver(EmailSettingsFormSchema, { error: emailErrors }),
-    subject: 'Email settings',
     toForm: toFormValues,
     toValue: toConfig,
   });

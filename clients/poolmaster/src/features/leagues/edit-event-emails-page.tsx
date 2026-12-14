@@ -6,7 +6,7 @@ import { EventEmailDelivery } from '@poolmaster/shared/domain';
 import { Star } from 'lucide-react';
 import { updateLeagueEventEmailSettings, type LeagueDto, type UpdateLeagueEventEmailSettingsRequest } from '@/lib/api';
 import { QueryKeys } from '@/lib/query-keys';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
 import {
@@ -111,9 +111,6 @@ function FavoriteSportsForm({ favoriteSportLeagueIds, league, sports }: { favori
   const saveMutation = useInvalidatingMutation({
     mutationFn: async (body: UpdateLeagueEventEmailSettingsRequest) => {
       const response = await updateLeagueEventEmailSettings({ path: { id: league.id }, body });
-      if (!response.data?.league) {
-        throwApiError(response.error, 'Event email settings response is missing data.');
-      }
       return response.data.league;
     },
     onSuccess: (updated) => {
