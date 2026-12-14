@@ -1,5 +1,5 @@
 /**
- * The one writer of a Season slot's status (#3160): it moves only here, by a declared move of
+ * The one writer of a Season slot's status and its window status (#3160): it moves only here, by a declared move of
  * `SEASON_SLOT_STATUS_MOVES`, guarded by the statuses it moves from. The slot status repository
  * calls it, and a result writer that works a slot's status out in its own transaction (#3116)
  * calls it there. A slot is created by leaving the column out: the schema default,
@@ -9,7 +9,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { WithoutStatus } from './without-status';
 import type { SlotStatusSetBy } from '@poolmaster/shared/db';
-import type { SeasonSlotStatusMove } from '@poolmaster/shared/domain';
+import type { SeasonSlotStatusMove, SlotWindow, SlotWindowStatusMove } from '@poolmaster/shared/domain';
 
 /**
  * Moves every one of the slots still in one of the move's `from` statuses, in one guarded write,
@@ -31,10 +31,42 @@ export async function moveSeasonSlotStatus(
   return rows.map((row) => row.id);
 }
 
-/** A write of a Season slot's columns other than its status. */
-export type SeasonSlotColumns = WithoutStatus<Prisma.SportLeagueSeasonCompetitionSlotUncheckedUpdateManyInput>;
+/**
+ * Sets a Season slot's date window, its dates and its status together (#3160): the feed's or a
+ * root admin's window replaces the last one, in either status, as `SLOT_WINDOW_STATUS_MOVES` lets
+ * any status follow any. Answers the unsent statement.
+ */
+export function writeSlotWindow(db: PrismaClient | Prisma.TransactionClient, seasonSlotId: string, window: SlotWindow): Prisma.PrismaPromise<{ id: string }> {
+  return db.sportLeagueSeasonCompetitionSlot.update({
+    where: { id: seasonSlotId },
+    data: { windowStartsAt: window.startsAt, windowEndsAt: window.endsAt, windowStatus: window.status },
+    select: { id: true },
+  });
+}
 
-/** Creates one Season slot in its first status (the column's default). Answers it as `select` picks it. */
+/**
+ * Confirms the guessed windows of the slots, a declared move of `SLOT_WINDOW_STATUS_MOVES`, guarded
+ * by the status it moves from: a window a root admin set again meanwhile is left alone. Answers the
+ * unsent statement.
+ */
+export function moveSlotWindowStatus(
+  db: PrismaClient | Prisma.TransactionClient,
+  seasonSlotIds: readonly string[],
+  move: SlotWindowStatusMove,
+): Prisma.PrismaPromise<Prisma.BatchPayload> {
+  return db.sportLeagueSeasonCompetitionSlot.updateMany({
+    where: { id: { in: [...seasonSlotIds] }, windowStatus: { in: [...move.from] } },
+    data: { windowStatus: move.to },
+  });
+}
+
+/** Data for a Season slot's columns other than its status and its window status. */
+type WithoutSlotStatuses<T> = Omit<WithoutStatus<T>, 'windowStatus'> & { readonly windowStatus?: never };
+
+/** A write of a Season slot's columns other than its status and its window status. */
+export type SeasonSlotColumns = WithoutSlotStatuses<Prisma.SportLeagueSeasonCompetitionSlotUncheckedUpdateManyInput>;
+
+/** Creates one Season slot in its first status (the column's default), and its window in any status. Answers it as `select` picks it. */
 export function createSeasonSlot<S extends Prisma.SportLeagueSeasonCompetitionSlotSelect>(
   db: PrismaClient | Prisma.TransactionClient,
   data: WithoutStatus<Prisma.SportLeagueSeasonCompetitionSlotCreateManyInput>,

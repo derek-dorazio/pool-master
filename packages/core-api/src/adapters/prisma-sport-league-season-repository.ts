@@ -4,7 +4,7 @@
  * Seasons are added by migration, so nothing here creates one; a labelled test slot is added here
  * (#2004).
  */
-import { Prisma, PrismaParticipantType, PrismaSlotProviderMatchType, PrismaSlotWindowStatus, type PrismaClient } from '@prisma/client';
+import { Prisma, PrismaParticipantType, PrismaSlotProviderMatchType, type PrismaClient } from '@prisma/client';
 import { notLockedWhere } from './prisma-lock';
 import type {
   CoverableSeasonSlotRow,
@@ -32,17 +32,18 @@ import type {
   SeasonProviderIdFacts,
   SeasonProviderIdLookup,
 } from '@poolmaster/shared/db';
-import { gameKickoffOf, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, type SyncSeasonSlot } from '@poolmaster/shared/domain';
+import { gameKickoffOf, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot } from '@poolmaster/shared/domain';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
-import { createSeasonSlot, createSeasonSlots, updateSeasonSlot, updateSeasonSlotsWhere } from './season-slot-status';
+import { createSeasonSlot, createSeasonSlots, moveSlotWindowStatus, updateSeasonSlot, updateSeasonSlotsWhere, writeSlotWindow } from './season-slot-status';
 import { createSeasonCompetitions, createSeasonPhases, updateSeasonCompetitionsWhere } from './season-competition-status';
 import { updateGamesWhere } from './match-status';
 import type { WithoutStatus } from './without-status';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import { CONFIRMED_GAMES_MATCH_TYPES, placedByWindowUnder, placesByConfirmedGames, placesByWindow, WINDOW_PLACED_MATCH_TYPES, windowsPlacedUnder } from './slot-placement';
 import { mayFailOnConstraint } from '../core/unit-of-work';
+import { ensureChampionshipYear } from './prisma-championship-year-repository';
 
 const SEASON_SELECT = { id: true, sportLeagueId: true, name: true, championshipYear: true, startsAt: true, endsAt: true } as const;
 const SLOT_WITH_EVENT_SELECT = {
@@ -71,6 +72,9 @@ const DATED_GAME_WHERE = {
     { gameNumber: { gt: 1 }, scheduledDate: { not: null } },
   ],
 } satisfies Prisma.SportEventRoundMatchGameWhereInput;
+
+/** A sync's confirming of a guessed window once the slot's games arrive. */
+const CONFIRM_WINDOW: SlotWindowStatusMove<typeof SlotWindowStatus.CONFIRMED> = { from: [SlotWindowStatus.TENTATIVE], to: SlotWindowStatus.CONFIRMED };
 
 export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -211,7 +215,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       await mayFailOnConstraint(() => this.prisma.$transaction(async (tx) => {
         // The year the Season counts for gets its ChampionshipYear row with the first Season that
         // names it (#2666); a year another league's Season named already keeps its row.
-        await tx.championshipYear.createMany({ data: [{ id: input.championshipYear }], skipDuplicates: true });
+        await ensureChampionshipYear(tx, input.championshipYear);
         await tx.sportLeagueSeason.create({
           data: { id: sportLeagueSeasonId, sportLeagueId, name: input.name, championshipYear: input.championshipYear, startsAt: input.startsAt, endsAt: input.endsAt },
           select: { id: true },
@@ -661,13 +665,9 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     };
   }
 
-  /**
-   * Unguarded: the window's status comes with the window the feed or the root admin sets, and
-   * replaces the last one with it.
-   */
   async setSlotWindow(seasonSlotId: string, window: SlotWindow, jobs: readonly BackgroundJobRequest[]): Promise<void> {
     await this.prisma.$transaction([
-      updateSeasonSlot(this.prisma, seasonSlotId, { windowStartsAt: window.startsAt, windowEndsAt: window.endsAt, windowStatus: window.status }),
+      writeSlotWindow(this.prisma, seasonSlotId, window),
       ...(jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, jobs)]),
     ]);
   }
@@ -764,7 +764,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       })]),
       // One update per slot whose games moved, each to its own dates; after a Season's first sync, only the slots whose games the provider rescheduled (waits on #2836)
       ...input.slotDates.map((change) => updateSeasonSlot(this.prisma, change.seasonSlotId, { startsAt: change.startsAt, endsAt: change.endsAt })),
-      ...(input.confirmedWindows.length === 0 ? [] : [updateSeasonSlotsWhere(this.prisma, { id: { in: [...input.confirmedWindows] }, windowStatus: PrismaSlotWindowStatus.TENTATIVE }, { windowStatus: PrismaSlotWindowStatus.CONFIRMED })]),
+      ...(input.confirmedWindows.length === 0 ? [] : [moveSlotWindowStatus(this.prisma, input.confirmedWindows, CONFIRM_WINDOW)]),
       ...(jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, jobs)]),
     ]));
   }

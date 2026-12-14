@@ -33,6 +33,8 @@ import type { EventFieldCache } from '../../events/event-field-cache';
 import type { CdnInvalidator } from '../../../core/cdn-invalidator';
 import type { JobsForWrite } from '../../background-jobs/background-job-queue';
 import { backgroundJobsInsert, insertBackgroundJobs } from '../../../adapters/prisma-background-job-repository';
+import { createParticipants, updateParticipant } from '../../../adapters/prisma-participant-repository';
+import { createFieldRowsAndReturn, updateFieldRow, updateFieldRowsWhere } from '../../../adapters/sport-event-participant-status';
 import { DomainEventType, type DomainEvents } from '../../domain-events';
 import { PublicReadPath } from '../../../core/public-cache';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
@@ -169,8 +171,8 @@ export class IngestionPersistence {
       }
       const values = participantValues(participant);
       if (!participantValuesEqual(mapping.participant, values)) {
-        // poolmaster-allow-query-in-loop: the changed participants of one provider feed, each row its own value (waits on #2835)
-        updates.push(this.prisma.participant.update({ where: { id: mapping.participantId }, data: values }));
+        // The changed participants of one provider feed, each row its own value (waits on #2835).
+        updates.push(updateParticipant(this.prisma, mapping.participantId, values));
       }
     }
     const changedCount = updates.length;
@@ -208,14 +210,12 @@ export class IngestionPersistence {
         externalIds,
       })));
       const created = await this.prisma.$transaction(async (tx) => {
-        await tx.participant.createMany({
-          data: withIds.map(({ participant, participantId }) => ({
-            id: participantId,
-            sportLeagueId: league.id,
-            participantType: league.participantType,
-            ...participantValues(participant),
-          })),
-        });
+        await createParticipants(tx, withIds.map(({ participant, participantId }) => ({
+          id: participantId,
+          sportLeagueId: league.id,
+          participantType: league.participantType,
+          ...participantValues(participant),
+        })));
         await tx.participantProviderMapping.createMany({
           data: withIds.map(({ participant, participantId, providerRowId }) => ({
             participantId,
@@ -518,19 +518,14 @@ export class IngestionPersistence {
       // The field changed, so what follows it (the boards' rebuild, #1466) is written with it.
       const rebuild = await this.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
       const [created] = await forgettingFieldRows(() => this.prisma.$transaction([
-        this.prisma.sportEventParticipant.createManyAndReturn({
-          data: toCreate.map((plan) => ({ sportEventId, participantId: plan.participantId, ...plan.data })),
-          select: { id: true, participantId: true },
-        }),
-        // poolmaster-allow-query-in-loop: the changed rows of one event's field, each row its own value (waits on #2835)
-        ...toUpdate.map((plan) => this.prisma.sportEventParticipant.update({
-          where: { id: (plan.existing as { id: string }).id },
-          data: plan.data,
-        })),
-        ...(unlisted.length === 0 ? [] : [this.prisma.sportEventParticipant.updateMany({
-          where: { id: { in: unlisted } },
-          data: { status: SportEventParticipantStatus.WITHDRAWN },
-        })]),
+        createFieldRowsAndReturn(
+          this.prisma,
+          toCreate.map((plan) => ({ sportEventId, participantId: plan.participantId, ...plan.data })),
+          { id: true, participantId: true },
+        ),
+        // The changed rows of one event's field, each row its own value (waits on #2835).
+        ...toUpdate.map((plan) => updateFieldRow(this.prisma, (plan.existing as { id: string }).id, plan.data)),
+        ...(unlisted.length === 0 ? [] : [updateFieldRowsWhere(this.prisma, { id: { in: unlisted } }, { status: SportEventParticipantStatus.WITHDRAWN })]),
         ...(rebuild.jobs.length > 0 || followUps.jobs.length > 0 ? [backgroundJobsInsert(this.prisma, [...rebuild.jobs, ...followUps.jobs])] : []),
       ]));
       rebuild.queued();

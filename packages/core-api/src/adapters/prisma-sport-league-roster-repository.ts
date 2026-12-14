@@ -6,6 +6,7 @@
 import type { PrismaClient } from '@prisma/client';
 import type { RosterIds, RosterPositionCode, RosterWrite, SportLeagueRosterRepository } from '@poolmaster/shared/db';
 import { ParticipantStatus, ParticipantType, type ProviderCode } from '@poolmaster/shared/domain';
+import { createParticipants, updateParticipant } from './prisma-participant-repository';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
 
 export class PrismaSportLeagueRosterRepository implements SportLeagueRosterRepository {
@@ -70,15 +71,13 @@ export class PrismaSportLeagueRosterRepository implements SportLeagueRosterRepos
     // A row's team is one of its own Season's teams: the Season team key refuses any other (#2337).
     const { sportLeagueId, sportLeagueSeasonId, providerId, seenAt } = write;
     await this.prisma.$transaction([
-      this.prisma.participant.createMany({
-        data: write.newPlayers.map((player) => ({
-          id: player.participantId,
-          sportLeagueId,
-          participantType: ParticipantType.INDIVIDUAL,
-          name: player.name,
-          status: ParticipantStatus.ACTIVE,
-        })),
-      }),
+      createParticipants(this.prisma, write.newPlayers.map((player) => ({
+        id: player.participantId,
+        sportLeagueId,
+        participantType: ParticipantType.INDIVIDUAL,
+        name: player.name,
+        status: ParticipantStatus.ACTIVE,
+      }))),
       this.prisma.participantProviderMapping.createMany({
         data: write.newPlayers.map((player) => ({
           participantId: player.participantId,
@@ -89,8 +88,8 @@ export class PrismaSportLeagueRosterRepository implements SportLeagueRosterRepos
           lastSeenAt: seenAt,
         })),
       }),
-      // poolmaster-allow-query-in-loop: the players one roster renames, each row its own value (waits on #2835)
-      ...write.renamedPlayers.map((player) => this.prisma.participant.update({ where: { id: player.participantId }, data: { name: player.name } })),
+      // The players one roster renames, each row its own value (waits on #2835).
+      ...write.renamedPlayers.map((player) => updateParticipant(this.prisma, player.participantId, { name: player.name })),
       // A Season's first roster is every player's row at once: one statement, however many.
       this.prisma.sportLeagueSeasonParticipantTeam.createMany({
         data: write.newRows.map((row) => ({ sportLeagueId, sportLeagueSeasonId, ...row, lastSeenAt: seenAt })),

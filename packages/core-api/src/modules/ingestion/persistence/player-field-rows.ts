@@ -10,6 +10,7 @@ import { SportEventParticipantStatus, type PrismaClient } from '@prisma/client';
 import { PLAYER_PICK_CONTEST_TYPES } from '@poolmaster/shared/domain';
 import { backgroundJobsInsert } from '../../../adapters/prisma-background-job-repository';
 import { forgettingFieldRows } from '../../../adapters/field-rows';
+import { createFieldRows, updateFieldRowsWhere } from '../../../adapters/sport-event-participant-status';
 import { DomainEventType } from '../../domain-events/domain-event';
 import type { DomainEvents } from '../../domain-events/domain-events';
 
@@ -89,18 +90,14 @@ export async function writePlayerFieldRows(
   if (toCreate.length === 0 && moved === 0 && toWithdraw.length === 0) return NOTHING;
   const followUps = await domainEvents.collect({ type: DomainEventType.PLAYER_FIELD_ROWS_WRITTEN, sportLeagueId, sportEventId });
   await forgettingFieldRows(() => prisma.$transaction([
-    ...(toCreate.length === 0 ? [] : [prisma.sportEventParticipant.createMany({
-      data: toCreate.map(([participantId, teamSportEventParticipantId]) => ({ sportEventId, participantId, teamSportEventParticipantId })),
-    })]),
-    // poolmaster-allow-query-in-loop: one statement per team row gaining players, in one transaction (waits on #2835)
-    ...[...movedIdsByTeamRowId].map(([teamSportEventParticipantId, ids]) => prisma.sportEventParticipant.updateMany({
-      where: { id: { in: ids } },
-      data: { teamSportEventParticipantId, status: SportEventParticipantStatus.ACTIVE },
-    })),
-    ...(toWithdraw.length === 0 ? [] : [prisma.sportEventParticipant.updateMany({
-      where: { id: { in: toWithdraw } },
-      data: { status: SportEventParticipantStatus.WITHDRAWN },
-    })]),
+    ...(toCreate.length === 0 ? [] : [createFieldRows(prisma, toCreate.map(([participantId, teamSportEventParticipantId]) => ({ sportEventId, participantId, teamSportEventParticipantId })))]),
+    // One statement per team row gaining players, in one transaction (waits on #2835).
+    ...[...movedIdsByTeamRowId].map(([teamSportEventParticipantId, ids]) => updateFieldRowsWhere(
+      prisma,
+      { id: { in: ids } },
+      { teamSportEventParticipantId, status: SportEventParticipantStatus.ACTIVE },
+    )),
+    ...(toWithdraw.length === 0 ? [] : [updateFieldRowsWhere(prisma, { id: { in: toWithdraw } }, { status: SportEventParticipantStatus.WITHDRAWN })]),
     ...(followUps.jobs.length === 0 ? [] : [backgroundJobsInsert(prisma, followUps.jobs)]),
   ]));
   followUps.queued();

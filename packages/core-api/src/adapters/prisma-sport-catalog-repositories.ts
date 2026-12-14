@@ -15,6 +15,7 @@ import { slotLockedWhere } from './prisma-lock';
 import { readSeatSeeds, seededBySeat } from './seat-seeds';
 import { PLAY_IN_LINK_SELECT, toPlayInLink } from './prisma-bracket-seat-repository';
 import { FIELD_ROWS, forgettingFieldRows } from './field-rows';
+import { createFieldRows, updateFieldRowsWhere } from './sport-event-participant-status';
 import { calendarWeekOf, dateWindowOfMappings, windowsOfMappings, FEED_SCOPE_MATCH_TYPES, placeOfMappingRow, seasonTypesOfMappings, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import type {
   PriceAssignment,
@@ -1351,9 +1352,7 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
   }
 
   async createMany(sportEventId: string, rows: readonly SportEventParticipantCreate[], jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
-    const create = this.prisma.sportEventParticipant.createMany({
-      data: rows.map((row) => ({ sportEventId, participantId: row.participantId, ...fieldPatch(row) })),
-    });
+    const create = createFieldRows(this.prisma, rows.map((row) => ({ sportEventId, participantId: row.participantId, ...fieldPatch(row) })));
     await forgettingFieldRows(async () => {
       await (jobs.length === 0 ? create : this.prisma.$transaction([create, backgroundJobsInsert(this.prisma, jobs)]));
     });
@@ -1385,8 +1384,8 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
       }]));
     await forgettingFieldRows(() => this.prisma.$transaction(async (tx) => {
       const groups = [...idsByPatch.values()];
-      // poolmaster-allow-query-in-loop: one updateMany per distinct patch; rows given the same values share one (waits on #2836)
-      const results = await Promise.all(groups.map(({ data, ids }) => tx.sportEventParticipant.updateMany({ where: { id: { in: ids } }, data })));
+      // One updateMany per distinct patch; rows given the same values share one (waits on #2836).
+      const results = await Promise.all(groups.map(({ data, ids }) => updateFieldRowsWhere(tx, { id: { in: ids } }, data)));
       // An update of a missing row fails, as one update per row would, so none of the save stands.
       if (results.some((result, index) => result.count !== new Set(groups[index].ids).size)) {
         throw new Error('A field row to update does not exist.');

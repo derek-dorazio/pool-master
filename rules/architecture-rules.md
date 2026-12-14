@@ -761,10 +761,12 @@ model's unique keys (read from the Prisma DMMF) with a plain value.
   holds no such relation (a row of columns, a `*Many` input); a tabled model's delegate is never
   kept in a variable, passed on or reached by a computed key outside its owner. Contest, contest
   entry slot, sport event, Season slot, Season competition and phase, Match and Game, account,
-  league and squad membership, and league and team-owner invitation status are held this way; a
-  status the feed or a root admin sets
-  gets an any-to-any table and the same one writer. The other statuses follow (#3160), and
-  until each has its table the next bullet holds it.
+  league and squad membership, league and team-owner invitation, championship year and cup
+  status are held this way. A status the feed or a root admin sets gets an any-to-any table and
+  the same one writer, whose column writers take the status with the other columns, since every
+  move is declared: a participant's roster status, a field row's place in its event, a FIELD side
+  result's status, a standing's status and a Season slot's window status. The job, email and sync
+  statuses follow (#3160), and until each has its table the next bullet holds it.
 - **A status column with no table yet moves only through a guarded write.** A write that sets a status (a column
   named `status` or `…Status`) names the status it moves from in its `where` (`updateMany`, or
   `updateManyAndReturn` to answer the row), so a request that read the row before another

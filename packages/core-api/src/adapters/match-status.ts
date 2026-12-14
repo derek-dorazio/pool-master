@@ -113,3 +113,44 @@ export function updateGame(db: PrismaClient | Prisma.TransactionClient, id: stri
 export function updateGamesWhere(db: PrismaClient | Prisma.TransactionClient, where: Prisma.SportEventRoundMatchGameWhereInput, data: GameColumns): Prisma.PrismaPromise<Prisma.BatchPayload> {
   return db.sportEventRoundMatchGame.updateMany({ where, data });
 }
+
+/*
+ * A Game's side results (#3160). Their status is how a side's part in a FIELD Game ended, the
+ * feed's word, and `GAME_SIDE_STATUS_MOVES` lets any status follow any, so these writes take it
+ * with the other columns. This file is the one writer of side result rows, as it is of their Games.
+ */
+
+/** Creates the side results; answers the unsent statement. */
+export function createSideResults(
+  db: PrismaClient | Prisma.TransactionClient,
+  rows: readonly Prisma.SportEventRoundMatchGameSideResultCreateManyInput[],
+): Prisma.PrismaPromise<Prisma.BatchPayload> {
+  return db.sportEventRoundMatchGameSideResult.createMany({ data: [...rows] });
+}
+
+/** Creates the side results and answers them as `select` picks them; answers the unsent statement. */
+export function createSideResultsAndReturn<S extends Prisma.SportEventRoundMatchGameSideResultSelect>(
+  db: PrismaClient | Prisma.TransactionClient,
+  rows: readonly Prisma.SportEventRoundMatchGameSideResultCreateManyInput[],
+  select: S,
+) {
+  return db.sportEventRoundMatchGameSideResult.createManyAndReturn({ data: [...rows], select });
+}
+
+/** Writes one side result's columns; answers the unsent statement. */
+export function updateSideResult(
+  db: PrismaClient | Prisma.TransactionClient,
+  id: string,
+  data: Prisma.SportEventRoundMatchGameSideResultUncheckedUpdateManyInput,
+): Prisma.PrismaPromise<{ id: string }> {
+  return db.sportEventRoundMatchGameSideResult.update({ where: { id }, data, select: { id: true } });
+}
+
+/** Writes the columns of the side results the caller's filter picks; answers the unsent statement. */
+export function updateSideResultsWhere(
+  db: PrismaClient | Prisma.TransactionClient,
+  where: Prisma.SportEventRoundMatchGameSideResultWhereInput,
+  data: Prisma.SportEventRoundMatchGameSideResultUncheckedUpdateManyInput,
+): Prisma.PrismaPromise<Prisma.BatchPayload> {
+  return db.sportEventRoundMatchGameSideResult.updateMany({ where, data });
+}

@@ -166,7 +166,7 @@ describe('the player rows write', () => {
     await expect(playerRowsOf(event.id)).resolves.toEqual(teams[0].playerIds.map((participantId) => expect.objectContaining({ participantId })));
   });
 
-  it('[leaves-others] writePlayerFieldRows moves a traded player\'s row to their new team\'s row and withdraws a dropped player\'s, writing nothing on a rerun and leaving the other players\' rows', async () => {
+  it('[leaves-others] writePlayerFieldRows (updateFieldRowsWhere) moves a traded player\'s row to their new team\'s row and withdraws a dropped player\'s, writing nothing on a rerun and leaving the other players\' rows', async () => {
     const prisma = getPrisma();
     const { sportLeagueId, positions } = await playerLeague();
     const { event, teams } = await eventWithRosters(sportLeagueId, positions);

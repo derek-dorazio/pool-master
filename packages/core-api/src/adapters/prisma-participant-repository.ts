@@ -159,10 +159,7 @@ export class PrismaParticipantRepository implements ParticipantRepository {
     }
   }
 
-  /**
-   * Unguarded: a participant's roster status is an attribute the root admin sets to any value,
-   * not a move from one state to the next, so it is written whatever it was.
-   */
+  /** A root admin's edit. Any status may follow any (`PARTICIPANT_STATUS_MOVES`), so it is written whatever it was. */
   async edit(id: string, edit: ParticipantEdit): Promise<Participant> {
     const row = await this.prisma.participant.update({
       where: { id },
@@ -229,7 +226,21 @@ export function mapToParticipant(row: {
   };
 }
 
-function toParticipantCreateData(participant: Omit<Participant, 'id' | 'createdAt' | 'updatedAt'>) {
+/**
+ * The writes of a participant's row from outside this file (#3160): its status is the feed's or
+ * the root admin's word, and `PARTICIPANT_STATUS_MOVES` lets any status follow any, so these take
+ * it with the other columns. This file is the one writer of `Participant` rows.
+ */
+export function createParticipants(db: PrismaClient | Prisma.TransactionClient, rows: readonly Prisma.ParticipantCreateManyInput[]): Prisma.PrismaPromise<Prisma.BatchPayload> {
+  return db.participant.createMany({ data: [...rows] });
+}
+
+/** Writes one participant's columns, its status among them when the feed states one; answers the unsent statement. */
+export function updateParticipant(db: PrismaClient | Prisma.TransactionClient, id: string, data: Prisma.ParticipantUncheckedUpdateManyInput): Prisma.PrismaPromise<{ id: string }> {
+  return db.participant.update({ where: { id }, data, select: { id: true } });
+}
+
+function toParticipantCreateData(participant: Omit<Participant, 'id' | 'createdAt' | 'updatedAt'>): Prisma.ParticipantCreateManyInput {
   return {
     sportLeagueId: participant.sportLeagueId,
     ranking: participant.ranking,
