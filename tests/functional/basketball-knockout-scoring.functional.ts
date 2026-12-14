@@ -22,7 +22,7 @@ import {
   submitContestEntry,
   selectContestPick,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestStatus, isAtPlace, MatchSide, MatchStatus, ContestType, Sport, type ContestScoringSettings } from '@poolmaster/shared/domain';
+import { ContestStatus, isAtPlace, MatchStatus, ContestType, Sport, type ContestScoringSettings } from '@poolmaster/shared/domain';
 import {
   ContestEntryDetailResponseSchema,
   ContestEntryListResponseSchema,
@@ -47,6 +47,7 @@ import { insertTestSportLeague } from '../support/test-sport-league';
 import { bracketMatch, resultBody, withHomeAwayRead } from '../support/match-requests';
 import { setFieldRows } from './field-rows';
 import { tierSetSlotPath } from './tier-set-slot';
+import { MatchSide } from '../support/match-sides';
 
 // Knockout scoring end to end over HTTP (#699): an admin releases a four-team, two-round bracket, a
 // commissioner runs a contest scored by knockout round points (1 for a first-round win, 2 for the

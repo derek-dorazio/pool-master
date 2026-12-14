@@ -1,9 +1,9 @@
 import { testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
-import { BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, isAtPlace, matchCompletedAt, matchPlaceOf, type MatchPlace, MatchEnding, PeriodUnit, type SlotPeriods, MatchSide, MatchSideOutcome, SlotKind, MatchStatus, ParticipantStandingStatus, PeriodKind, Sport, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, isAtPlace, matchCompletedAt, matchPlaceOf, type MatchPlace, MatchEnding, PeriodUnit, type SlotPeriods, MatchSideOutcome, SlotKind, MatchStatus, ParticipantStandingStatus, PeriodKind, Sport, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { MatchResultService, type MatchResultServiceDeps, describeScoreProblem, gameStandings } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
-import { bracketInput, homeAwayOf, homeAwayPeriod, homeAwayResult, legacyMatch, placeTeam, type HomeAwayResultRequest } from '../../support/match-sides';
+import { bracketInput, homeAwayOf, homeAwayPeriod, homeAwayResult, legacyMatch, MatchSide, placeTeam, type HomeAwayResultRequest } from '../../support/match-sides';
 import { InMemorySportEvents, NO_BRACKET_SEATS, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { expectDefined } from '../../support/expect-defined';
 import { eventRebuildJob, eventLiveStandingsJob } from '../../support/recording-leaderboard-rebuilds';

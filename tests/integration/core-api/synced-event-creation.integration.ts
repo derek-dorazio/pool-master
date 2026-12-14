@@ -9,7 +9,7 @@ import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
 import { SyncTick } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
 import { mapSportEventToDto } from '../../../packages/core-api/src/mappers/sport-events.mapper';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices, endJobAnswer } from '../helpers';
 import { heldHere } from '../../support/job-locks';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -386,10 +386,10 @@ describe('Synced event creation', () => {
     // Members were last told a start a day before the one the feed settled on.
     await toldMembers(new Date(event.startDate.getTime() - DAY));
 
-    await expect(sportEvents.tellSettledStart(event.id)).resolves.toEqual({ changedCount: 1 });
-    await expectSecondRunWritesNothing(() => sportEvents.tellSettledStart(event.id));
+    await expect(endJobAnswer(sportEvents.tellSettledStart(event.id))).resolves.toEqual({ changedCount: 1 });
+    await expectSecondRunWritesNothing(() => endJobAnswer(sportEvents.tellSettledStart(event.id)));
     await toldMembers(event.startDate);
-    await expect(expectSecondRunWritesNothing(() => sportEvents.tellSettledStart(event.id))).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    await expect(expectSecondRunWritesNothing(() => endJobAnswer(sportEvents.tellSettledStart(event.id)))).resolves.toBe(DISCARD_BACKGROUND_JOB);
 
     expect(await prisma.backgroundJob.count({ where: { type: BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, payload: { path: ['contestId'], equals: contest.id } } })).toBe(1);
   });

@@ -2,7 +2,7 @@ import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { InjectOptions, LightMyRequestResponse } from 'fastify';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
-import { BackgroundJobType, ContestStatus, MatchSide, PeriodUnit, ContestType, Sport } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, PeriodUnit, ContestType, Sport } from '@poolmaster/shared/domain';
 import type {
   ContestResponse,
   LeagueContextResponse,
@@ -46,6 +46,7 @@ import { tierSetSlot, defineTiersByHand, valueByHand } from '../../support/event
 import { squaresGameCreate } from '../../support/squares-game-row';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { enqueueOne } from '../../support/enqueue-one';
+import { MatchSide } from '../../support/match-sides';
 
 // The routes #1355 brought under the request query budget, against Postgres: each reads the
 // joiner, the team, the league and the contest's events once however many steps of the request
@@ -245,7 +246,7 @@ describe('Joining a league by invitation (#1355)', () => {
       ['SELECT league_memberships', 3],
       ['SELECT leagues', 2], // one of them the league's row lock, taken before the joiner is seated (#2948)
       ['SELECT squad_memberships', 3],
-      ['SELECT squads', 3],
+      ['SELECT squads', 2], // the joiner's team takes its name at the index, with no read for a free name first (#3158)
       ['SELECT users', 2],
       ['UPDATE league_invitations', 1],
     ]);

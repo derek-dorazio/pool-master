@@ -8,6 +8,7 @@ import { BackgroundJobType, ContestStatus, JobTrigger, ProviderSyncFindingKind, 
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { ChampionshipYearCheck } from '../../../packages/core-api/src/modules/championship/year-check-service';
 import { fakeLogger } from '../../support/fake-logger';
+import { endOfAnswer } from '../../support/job-answers';
 
 const NOW = new Date('2027-02-20T12:00:00.000Z');
 const ENDED = new Date('2027-02-15T04:00:00.000Z');
@@ -19,7 +20,7 @@ function unfinished(id: string, leagueId: string, sportLeagueId: string): Champi
   return { id, championshipYear: 2026, name: id, status: ContestStatus.ACTIVE, leagueId, leagueName: leagueId, sportLeagueId };
 }
 
-function build(years: Partial<CheckReads>) {
+function build(years: Partial<CheckReads>, written: (requests: readonly BackgroundJobRequest[]) => number = (requests) => requests.length) {
   const queued: BackgroundJobRequest[] = [];
   const raised: string[] = [];
   const resolveCalls: string[][] = [];
@@ -36,17 +37,19 @@ function build(years: Partial<CheckReads>) {
   };
   const check = new ChampionshipYearCheck({
     years: repo,
-    jobs: {
-      request: (type, payload, options) => ({ type, payload, dedupeKey: options?.dedupeKey, start: options?.start ?? { trigger: JobTrigger.SCHEDULE } }),
-      enqueueAll: async (requests) => { queued.push(...requests); return requests.length; },
-    },
+    jobs: { request: (type, payload, options) => ({ type, payload, dedupeKey: options.dedupeKey ?? undefined, start: options.start ?? { trigger: JobTrigger.SCHEDULE } }) },
     findings: {
       raise: async (findings) => { raised.push(...findings.map((finding) => `${finding.kind}:${finding.sportLeagueId}`)); },
       resolveOfLeagues: async ({ sportLeagueIds }) => { resolveCalls.push([...sportLeagueIds]); return sportLeagueIds.length; },
     },
     now: () => NOW,
   });
-  return { check, queued, raised, resolveCalls, settled };
+  /** The job as the runner ends it: the year ends it answers are queued, and its end is told how many were written. */
+  const checkJobYear = async (payload: { championshipYear: number }) => endOfAnswer(
+    await check.checkJobYear(payload),
+    async (requests) => { queued.push(...requests); return written(requests); },
+  );
+  return { check: { checkJobYear, checkYear: (year: number) => check.checkYear(year) }, queued, raised, resolveCalls, settled };
 }
 
 describe('CHECK_CHAMPIONSHIP_YEAR job (#2922)', () => {
@@ -108,6 +111,13 @@ describe('CHECK_CHAMPIONSHIP_YEAR job (#2922)', () => {
     expect(settled).toEqual([]);
   });
 
+  it('leaves no row when every league\'s year end is already waiting: the check queued nothing new', async () => {
+    const { check, settled } = build({ findLeaguesToClose: async () => ['league-1', 'league-2'] }, () => 0);
+
+    await expect(check.checkJobYear({ championshipYear: 2026 })).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    expect(settled).toEqual([]);
+  });
+
   it('leaves no row for a year already settled: the settle changes nothing', async () => {
     const { check } = build({ settle: async () => false });
 
@@ -124,7 +134,7 @@ describe('CHECK_CHAMPIONSHIP_YEAR job (#2922)', () => {
         findLeaguesToClose: async () => [],
         settle: async () => true,
       },
-      jobs: { request: (type, payload) => ({ type, payload, start: { trigger: JobTrigger.SCHEDULE } }), enqueueAll: async (requests) => requests.length },
+      jobs: { request: (type, payload) => ({ type, payload, start: { trigger: JobTrigger.SCHEDULE } }) },
       findings: { raise: async () => undefined, resolveOfLeagues: async () => 0 },
       logger,
     });

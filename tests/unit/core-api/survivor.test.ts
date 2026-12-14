@@ -15,7 +15,7 @@
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
 import { NO_POLLS } from '../../support/poll-ranks';
-import { AWAY_SIDE, HOME_SIDE, legacyMatch, withHomeAway, homeAwayOf, type HomeAwayFields } from '../../support/match-sides';
+import { AWAY_SIDE, HOME_SIDE, homeAwayOf, legacyMatch, MatchSide, type HomeAwayFields, withHomeAway } from '../../support/match-sides';
 import { fakeLogger } from '../../support/fake-logger';
 import { expect, jest } from '@jest/globals';
 import {
@@ -23,7 +23,6 @@ import {
   PredictionVoidReason,
   ContestStatus,
   HomeAway,
-  MatchSide,
   MatchStatus,
   ContestType,
   SportEventStatus,

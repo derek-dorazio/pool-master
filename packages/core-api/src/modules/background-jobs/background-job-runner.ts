@@ -22,7 +22,7 @@ import { outsideRequest } from '../../core/request-scope';
 import { afterCommit, writesCommitOneByOne } from '../../core/unit-of-work';
 import { COMMITS_EACH_WRITE_REASON, JOB_COMMITS_EACH_WRITE } from './job-units-of-work';
 import { BACKGROUND_JOB_PAYLOADS, type BackgroundJobPayload } from './background-job-payloads';
-import { DISCARD_BACKGROUND_JOB, RunAgainLater, type BackgroundJobAnswer } from './background-job-outcome';
+import { DISCARD_BACKGROUND_JOB, QueuesJobs, RunAgainLater, type BackgroundJobAnswer, type BackgroundJobEnd } from './background-job-outcome';
 
 /** How long after each failed try the next one is due: 1, 5 and 30 minutes, then FAILED. */
 export const BACKGROUND_JOB_RETRY_DELAYS_MS = [60_000, 5 * 60_000, 30 * 60_000] as const;
@@ -59,14 +59,16 @@ export interface BackgroundJobContext {
   trigger: JobTrigger;
 }
 
-export { DISCARD_BACKGROUND_JOB, RunAgainLater, type BackgroundJobAnswer } from './background-job-outcome';
+export { DISCARD_BACKGROUND_JOB, QueuesJobs, RunAgainLater, type BackgroundJobAnswer, type BackgroundJobEnd } from './background-job-outcome';
 
 /**
  * One handler per job type, exhaustive, so a new type without a handler fails typecheck. A handler
  * answers what it did (#1861): how many rows it changed, whether it was held back, and anything to
  * keep as its result (#1819). The job keeps it with SUCCEEDED and Activity shows it, unless the
  * handler answers DISCARD_BACKGROUND_JOB: the try did nothing worth a row, and the job is deleted (#1865),
- * or RunAgainLater: what it waits on is not done yet, and the job runs again then (18.B).
+ * or RunAgainLater: what it waits on is not done yet, and the job runs again then (18.B). A run
+ * that queues jobs (its own next run, or one per contest of its subject) answers them in
+ * QueuesJobs and the runner writes them (#3152): no handler calls the queue.
  */
 export type BackgroundJobHandlers = {
   [T in BackgroundJobType]: (payload: BackgroundJobPayload<T>, context: BackgroundJobContext) => Promise<BackgroundJobAnswer>;
@@ -84,7 +86,7 @@ export class PermanentBackgroundJobError extends Error {
 }
 
 export interface BackgroundJobRunnerOptions {
-  jobs: Pick<BackgroundJobRepository, 'claimDue' | 'markSucceeded' | 'renewLease' | 'markRetry' | 'markDeferred' | 'markWaiting' | 'markFailed' | 'deleteClaimed'>;
+  jobs: Pick<BackgroundJobRepository, 'claimDue' | 'enqueueAll' | 'markSucceeded' | 'renewLease' | 'markRetry' | 'markDeferred' | 'markWaiting' | 'markFailed' | 'deleteClaimed'>;
   handlers: BackgroundJobHandlers;
   /**
    * Each job's handler and its outcome commit in one unit of work (#3005), and so does each of the
@@ -291,29 +293,24 @@ export class BackgroundJobRunner {
         renewLease: () => this.options.unitOfWork.runApart(() => this.options.jobs.renewLease(job, new Date(this.now().getTime() + BACKGROUND_JOB_LEASE_MS))),
         trigger: job.trigger,
       }));
-      let outcome: BackgroundJobAnswer;
-      if (!JOB_COMMITS_EACH_WRITE[job.type]) {
-        // The handler's writes and its outcome commit together: a try that lost its claim keeps
-        // nothing, and a handler that throws leaves nothing behind.
-        const kept = await this.options.unitOfWork.run(async () => {
-          const answer = await run();
-          if (!await this.recordOutcome(job, answer)) throw new ClaimLostError();
-          return answer;
-        }).catch((err: unknown) => {
-          if (err instanceof ClaimLostError) return null;
-          throw err;
-        });
-        if (kept === null) {
-          this.lostClaim(job);
-          return;
-        }
-        outcome = kept;
-      } else {
-        outcome = await writesCommitOneByOne(COMMITS_EACH_WRITE_REASON, run);
-        if (!await this.options.unitOfWork.run(() => this.recordOutcome(job, outcome))) {
-          this.lostClaim(job);
-          return;
-        }
+      // The jobs the answer queues and its outcome commit together: a try that lost its claim
+      // queues none. Where the handler's writes share that unit of work (every job but the ones
+      // still committing each write), a handler that throws leaves nothing behind either.
+      const record = async (answer: BackgroundJobAnswer): Promise<BackgroundJobEnd> => {
+        const end = await this.recordOutcome(job, answer);
+        if (end === null) throw new ClaimLostError();
+        return end;
+      };
+      const outcome = await (JOB_COMMITS_EACH_WRITE[job.type]
+        ? writesCommitOneByOne(COMMITS_EACH_WRITE_REASON, run).then((answer) => this.options.unitOfWork.run(() => record(answer)))
+        : this.options.unitOfWork.run(async () => record(await run()))
+      ).catch((err: unknown) => {
+        if (err instanceof ClaimLostError) return null;
+        throw err;
+      });
+      if (outcome === null) {
+        this.lostClaim(job);
+        return;
       }
       if (outcome === DISCARD_BACKGROUND_JOB) {
         this.options.logger?.info({
@@ -339,13 +336,19 @@ export class BackgroundJobRunner {
   }
 
   /**
-   * Writes a handler's answer on its job: deleted when it kept nothing, waiting when it is not
-   * done, succeeded otherwise. False when this try no longer holds the claim.
+   * Writes a handler's answer: the jobs it queues, then how the try ends on its job (deleted when
+   * it kept nothing, waiting when it is not done, succeeded otherwise). The caller's unit of work
+   * holds both writes. Answers how the try ended, or null when this try no longer holds the claim:
+   * the caller rolls back, so the jobs are not queued.
    */
-  private recordOutcome(job: BackgroundJob, outcome: BackgroundJobAnswer): Promise<boolean> {
-    if (outcome === DISCARD_BACKGROUND_JOB) return this.options.jobs.deleteClaimed(job);
-    if (outcome instanceof RunAgainLater) return this.options.jobs.markWaiting(job, { runAt: outcome.at });
-    return this.options.jobs.markSucceeded(job, this.now(), outcome);
+  private async recordOutcome(job: BackgroundJob, answer: BackgroundJobAnswer): Promise<BackgroundJobEnd | null> {
+    const end = answer instanceof QueuesJobs
+      ? answer.end(answer.jobs.length === 0 ? 0 : await this.options.jobs.enqueueAll(answer.jobs))
+      : answer;
+    const held = end === DISCARD_BACKGROUND_JOB ? await this.options.jobs.deleteClaimed(job)
+      : end instanceof RunAgainLater ? await this.options.jobs.markWaiting(job, { runAt: end.at })
+        : await this.options.jobs.markSucceeded(job, this.now(), end);
+    return held ? end : null;
   }
 
   /**

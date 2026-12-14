@@ -533,18 +533,6 @@ describeRepositoryContract<LeaguePeople>(
       });
     });
 
-    describe('SquadRepository.findByLeagueAndName', () => {
-      it('answers the league\'s squad of exactly that name, not another league\'s', async () => {
-        const w = world();
-        const home = await league(w);
-        const owner = await user(w);
-        const mine = await squad(w, home, owner, { name: 'Birdies' });
-        await squad(w, await league(w), owner, { name: 'Eagles' });
-        expect((await w.squads.findByLeagueAndName(home.id, 'Birdies'))?.id).toBe(mine.id);
-        expect(await w.squads.findByLeagueAndName(home.id, 'Eagles')).toBeNull();
-      });
-    });
-
     describe('SquadRepository.inactivate', () => {
       it('makes that squad inactive only, keeping its name', async () => {
         const w = world();

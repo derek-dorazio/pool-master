@@ -17,8 +17,6 @@ import {
   gameNumbered,
   HomeAway,
   homeAwayOf,
-  MatchSide,
-  sideNumberOfMatchSide,
   matchSpread,
   sideParticipantId,
   type MatchPlace,
@@ -129,9 +127,9 @@ export interface ProviderGameSlateDeps {
  */
 function sidesOfProviderGame(home: string | null, away: string | null, isNeutralSite: boolean): BracketSideInput[] {
   return [
-    { sideNumber: sideNumberOfMatchSide(MatchSide.AWAY), sportEventParticipantId: away, homeAway: isNeutralSite ? HomeAway.NONE : HomeAway.AWAY },
-    { sideNumber: sideNumberOfMatchSide(MatchSide.HOME), sportEventParticipantId: home, homeAway: isNeutralSite ? HomeAway.NONE : HomeAway.HOME },
-  ].sort((left, right) => left.sideNumber - right.sideNumber);
+    { sideNumber: 1, sportEventParticipantId: away, homeAway: isNeutralSite ? HomeAway.NONE : HomeAway.AWAY },
+    { sideNumber: 2, sportEventParticipantId: home, homeAway: isNeutralSite ? HomeAway.NONE : HomeAway.HOME },
+  ];
 }
 
 /** What a provider gives for an event's games: its games so far, and for a fixed-shape playoff its whole bracket. */

@@ -47,7 +47,7 @@ describe('background job queue (#1440)', () => {
     const bad = { ...PAYLOAD, syncRunId: 'not-a-uuid' };
 
     await expect(enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, bad)).rejects.toBeInstanceOf(InvalidBackgroundJobPayloadError);
-    expect(() => queue.request(BackgroundJobType.SYNC_EVENT_FIELD, { ...PAYLOAD, sportEventId: '' }))
+    expect(() => queue.request(BackgroundJobType.SYNC_EVENT_FIELD, { ...PAYLOAD, sportEventId: '' }, { dedupeKey: null }))
       .toThrow(/Invalid SYNC_EVENT_FIELD job payload/);
 
     expect(jobs.rows).toEqual([]);
@@ -105,16 +105,16 @@ describe('jobs a write carries (#1466)', () => {
     const onEvent = { sportEventId, sportLeagueId: undefined };
     const onNothing = { sportEventId: undefined, sportLeagueId: undefined };
 
-    expect(scopeOf(queue.request(BackgroundJobType.SETTLE_SLOT_CONTESTS, { seasonSlotId: 'slot-1', sportEventId, settleAt: '2026-11-07T12:00:00.000Z' }))).toEqual(onEvent);
-    expect(scopeOf(queue.request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId })))
+    expect(scopeOf(queue.request(BackgroundJobType.SETTLE_SLOT_CONTESTS, { seasonSlotId: 'slot-1', sportEventId, settleAt: '2026-11-07T12:00:00.000Z' }, { dedupeKey: null }))).toEqual(onEvent);
+    expect(scopeOf(queue.request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { dedupeKey: null })))
       .toEqual({ sportEventId: undefined, sportLeagueId });
-    expect(scopeOf(queue.request(BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'EVENT', id: sportEventId }))).toEqual(onEvent);
+    expect(scopeOf(queue.request(BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'EVENT', id: sportEventId }, { dedupeKey: null }))).toEqual(onEvent);
     // A contest's rebuild or results email may span several events, so it names none.
-    expect(scopeOf(queue.request(BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'CONTEST', id: 'contest-1' }))).toEqual(onNothing);
-    expect(scopeOf(queue.request(BackgroundJobType.CONTEST_SETTLED_EMAILS, { contestId: 'contest-1' }))).toEqual(onNothing);
+    expect(scopeOf(queue.request(BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'CONTEST', id: 'contest-1' }, { dedupeKey: null }))).toEqual(onNothing);
+    expect(scopeOf(queue.request(BackgroundJobType.CONTEST_SETTLED_EMAILS, { contestId: 'contest-1' }, { dedupeKey: null }))).toEqual(onNothing);
     // An event sync names PoolMaster's event, which its payload always holds (#2009).
-    expect(scopeOf(queue.request(BackgroundJobType.SYNC_EVENT_FIELD, { of: EventSyncOf.OWN_RUN, sportEventId }))).toEqual(onEvent);
-    expect(scopeOf(queue.request(BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId }))).toEqual(onEvent);
+    expect(scopeOf(queue.request(BackgroundJobType.SYNC_EVENT_FIELD, { of: EventSyncOf.OWN_RUN, sportEventId }, { dedupeKey: null }))).toEqual(onEvent);
+    expect(scopeOf(queue.request(BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId }, { dedupeKey: null }))).toEqual(onEvent);
   });
 
   it('answers the job it queued, or the waiting job holding the same dedupe key, and wakes the runner either way (#1819)', async () => {
@@ -134,8 +134,8 @@ describe('jobs a write carries (#1466)', () => {
     const keyed = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart, providerIdOf: () => 'provider-row-1' });
     const unknown = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart, providerIdOf: () => undefined });
 
-    const keyedRequest = keyed.request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { providerCode: ProviderCode.BALLDONTLIE });
-    const unknownRequest = unknown.request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { providerCode: ProviderCode.BALLDONTLIE });
+    const keyedRequest = keyed.request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { dedupeKey: null, providerCode: ProviderCode.BALLDONTLIE });
+    const unknownRequest = unknown.request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { dedupeKey: null, providerCode: ProviderCode.BALLDONTLIE });
 
     expect(keyedRequest.providerId).toBe('provider-row-1');
     expect(unknownRequest).not.toHaveProperty('providerId');

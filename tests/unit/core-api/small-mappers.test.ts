@@ -2,7 +2,7 @@
  * The short mappers (#1481): each one's nullable and optional fields, its rollups and its dates,
  * one named case per branch.
  */
-import { AWAY_SIDE, HOME_SIDE, legacyMatch, type HomeAwayFields } from '../../support/match-sides';
+import { AWAY_SIDE, HOME_SIDE, legacyMatch, MatchSide, type HomeAwayFields } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import type { LeaguePaymentRecord, PayerPaymentRecord } from '@poolmaster/shared/db';
 import {
@@ -23,7 +23,6 @@ import {
   type SportEventRoundMatch,
   HomeAway,
   MatchEnding,
-  MatchSide,
   MatchSideOutcome,
   PeriodKind,
   PeriodUnit,

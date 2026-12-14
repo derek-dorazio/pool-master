@@ -12,7 +12,7 @@ import {
   releaseEvent,
   setEventRoundMatchups,
 } from '@poolmaster/shared/generated/hey-api';
-import { isAtPlace, type MatchPlace, MatchSide, MatchStatus, ParticipantStandingStatus, Sport } from '@poolmaster/shared/domain';
+import { isAtPlace, type MatchPlace, MatchStatus, ParticipantStandingStatus, Sport } from '@poolmaster/shared/domain';
 import { SportEventBracketResponseSchema, SportEventRoundMatchupsResponseSchema } from '@poolmaster/shared/dto';
 import { buildRegisteredUser, promoteToRootAdmin, createTestEvent, setEventSlotsStatus } from './builders';
 import {
@@ -30,6 +30,7 @@ import type { SportEventRoundMatchDto } from '@poolmaster/shared/dto/bracket.dto
 import { bracketMatch, dtoSideTeam, matchup, matchupTeams, resultBody } from '../support/match-requests';
 import { setFieldRows } from './field-rows';
 import { tierSetSlotPath } from './tier-set-slot';
+import { MatchSide } from '../support/match-sides';
 
 // A reseeded bracket end to end over HTTP (#722), shaped like one NFL conference: seven seeds, the
 // 1 seed on a bye, Wild Card games that link nowhere, a Divisional round the admin places by seed,

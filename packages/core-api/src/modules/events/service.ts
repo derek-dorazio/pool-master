@@ -88,7 +88,7 @@ import type { SportEventBracketService } from './sport-event-bracket-service';
 import { dailyRoundSchedule, roundsInSlots, type SportEventRoundService } from './sport-event-round-service';
 import type { SportEventTierService } from './sport-event-tier-service';
 import type { RescheduleNoticeGap } from './reschedule-notice-gap';
-import { DISCARD_BACKGROUND_JOB, NO_JOBS_FOR_WRITE, combineJobsForWrite, type BackgroundJobAnswer } from '../background-jobs';
+import { DISCARD_BACKGROUND_JOB, NO_JOBS_FOR_WRITE, QueuesJobs, combineJobsForWrite, type BackgroundJobAnswer } from '../background-jobs';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 
 /**
@@ -989,11 +989,12 @@ export class SportEventService {
     if (toldStart === undefined || !isToldOtherStart(toldStart, event)) return DISCARD_BACKGROUND_JOB;
     const told = await this.deps.lifecycle.sportEventRescheduledJobs(event, toldStart, { membersToldRecently: false });
     if (told.jobs.length === 0) return DISCARD_BACKGROUND_JOB;
-    // An empty write that only carries the jobs into a transaction: #3152 E1 makes this a returned fanOut.
-    await this.deps.sportEvents.update(event.id, {}, { jobs: told.jobs });
-    told.queued();
-    this.deps.logger?.info({ sportEventId: event.id, toldStart: toldStart.toISOString(), startDate: event.startDate.toISOString() }, 'Told members the start a synced event settled on');
-    return { changedCount: told.jobs.length };
+    // The job answers its follow-ups (#3152): the runner writes them with its outcome.
+    return new QueuesJobs(told.jobs, () => {
+      told.queued();
+      this.deps.logger?.info({ sportEventId: event.id, toldStart: toldStart.toISOString(), startDate: event.startDate.toISOString() }, 'Told members the start a synced event settled on');
+      return { changedCount: told.jobs.length };
+    });
   }
 
   /**

@@ -7,7 +7,7 @@
 
 import { z } from 'zod';
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 
 export const DrawSquaresBoardJobPayloadSchema = z.object({
   contestId: z.string().min(1),
@@ -18,7 +18,7 @@ export type DrawSquaresBoardJobPayload = z.infer<typeof DrawSquaresBoardJobPaylo
  * The job for one board due its draw. Its dedupe key holds one such job per board still waiting
  * for its first try, so a sweep that finds the board again before it runs queues nothing more.
  */
-export function drawSquaresBoardJob(jobs: Pick<BackgroundJobQueue, 'request'>, contestId: string): BackgroundJobRequest {
+export function drawSquaresBoardJob(jobs: JobRequests, contestId: string): BackgroundJobRequest {
   return jobs.request(BackgroundJobType.DRAW_SQUARES_BOARD, { contestId }, {
     dedupeKey: `${BackgroundJobType.DRAW_SQUARES_BOARD}:${contestId}`,
   });

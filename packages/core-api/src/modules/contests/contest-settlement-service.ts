@@ -34,7 +34,7 @@ import {
   CONTEST_STATUS_MOVES,
   isDeclaredStatusMove,
 } from '@poolmaster/shared/domain';
-import type { FinalBoxScoreWait } from '../ingestion/stats/final-box-score-wait';
+import type { FinalBoxScoreWait, FinalBoxScoreWaiting } from '../ingestion/stats/final-box-score-wait';
 import { loadPickEmScoring, loadPickEmWeekStandings, PickEmRulesMissingError } from './pick-em-standings';
 import type { PickEmScoring } from './pick-em-standings';
 import { loadSurvivorSeason, type SurvivorStandingsReadDeps } from './survivor-standings';
@@ -104,10 +104,10 @@ export interface ContestSettlementSummary {
   standingsUpserted: number;
   completed: boolean;
   /**
-   * When to look again, for a contest picking players whose every slot is finished but a Game of
+   * What it waits on, for a contest picking players whose every slot is finished but a Game of
    * which waits on its final box score (#2670); null otherwise.
    */
-  recheckAt: Date | null;
+  waiting: FinalBoxScoreWaiting | null;
 }
 
 export interface ContestSettlementDeps extends BracketStandingsReadDeps {
@@ -201,7 +201,7 @@ function isPlayedSlot(slot: ContestCoveredSlot): slot is PlayedSlot {
   return slot.sportEventId !== null;
 }
 
-type SlotSettlement = { slotsSettled: number; standingsUpserted: number; completed: boolean; recheckAt?: Date | null };
+type SlotSettlement = { slotsSettled: number; standingsUpserted: number; completed: boolean; waiting?: FinalBoxScoreWaiting | null };
 
 /**
  * A contest whose stored configuration cannot be scored is never settled under a guessed rule: the
@@ -212,7 +212,7 @@ function cannotSettle(contest: Contest, reason: string, cause?: unknown): Perman
   return new PermanentBackgroundJobError(`Contest ${contest.id} cannot be settled: ${reason}`, cause === undefined ? undefined : { cause });
 }
 
-const NOTHING_SETTLED = { slotsSettled: 0, standingsUpserted: 0, completed: false, recheckAt: null } as const satisfies SlotSettlement;
+const NOTHING_SETTLED = { slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null } as const satisfies SlotSettlement;
 
 /**
  * Settles contests and writes their entry standings; the one writer of a contest's final standings.
@@ -282,7 +282,7 @@ export class ContestSettlementService {
     const sportEvent = await this.deps.sportEvents.findById(played.match.sportEventId);
     if (sportEvent === null) return none;
     const settled = await this.settleSquaresContest(contest, sportEvent, played, settleAt);
-    return { contestId: contest.id, slotsSettled: 1, ...settled, recheckAt: null };
+    return { contestId: contest.id, slotsSettled: 1, ...settled, waiting: null };
   }
 
   /** A squares contest's Game, by its id, with the match it is a Game of; null when there is none. */
@@ -346,7 +346,7 @@ export class ContestSettlementService {
       completed: settled.completed,
       allFinished: run.allFinished,
     }, 'Settled a contest\'s finished covered slots');
-    return { contestId, ...settled, recheckAt: settled.recheckAt ?? null };
+    return { contestId, ...settled, waiting: settled.waiting ?? null };
   }
 
   /** Settles by the contest's type: every type but squares, which settle on their Game (`settleGameContest`). */
@@ -385,7 +385,7 @@ export class ContestSettlementService {
       const waiting = await this.deps.finalBoxScores.waitingOn(counted);
       if (waiting !== null) {
         this.logger.info({ contestId: run.contest.id, gamesWaiting: waiting.games, recheckAt: waiting.recheckAt }, 'A contest picking players waits on its Games\' final box scores');
-        return { ...NOTHING_SETTLED, recheckAt: waiting.recheckAt };
+        return { ...NOTHING_SETTLED, waiting };
       }
     }
     return settle();

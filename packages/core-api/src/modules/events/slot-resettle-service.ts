@@ -31,7 +31,7 @@ import type { Clock } from '../../core/clock';
 import type { ContestResettleRepository, ResettleCandidate, SlotStatusRepository, SlotStatusState, SportEventRepository } from '@poolmaster/shared/db';
 import { ContestStatus, ContestType, isSlotChangedAfterCompleted, SeasonSlotStatus, type BackgroundJobOutcome } from '@poolmaster/shared/domain';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
-import { RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
+import { QueuesJobs, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import type { BackgroundJobContext } from '../background-jobs/background-job-runner';
 import type { ContestSettlementService } from '../contests/contest-settlement-service';
 import { DomainEventType, type DomainEvents } from '../domain-events';
@@ -61,7 +61,7 @@ export interface SlotResettleServiceDeps {
   settlement: Pick<ContestSettlementService, 'resettleContest'>;
   findings: Pick<ProviderSyncFindingService, 'resolveResettledSlot'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
-  /** The request queues the Re-settle's job, and that job fans out (`poolmaster-allow-direct-job`). */
+  /** The root admin's request queues the Re-settle's job; the job's own fan-out is its answer. */
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   now: Clock;
   logger?: FastifyBaseLogger;
@@ -147,7 +147,7 @@ export class SlotResettleService {
    * still open (one read here, however many), and the job that closes the slot's findings. A
    * retry queues them again; each contest job skips a contest already re-settled since the request.
    * A correction's Re-settle (#3060) of a COMPLETED slot whose games no longer complete it waits:
-   * settling from a slot half played again would write wrong results. It queues its own next look
+   * settling from a slot half played again would write wrong results. It answers its own next look
    * a check interval out, under the slot's key, and a day after it was first due (`askedAt`) tells
    * the root admins and leaves the findings open.
    */
@@ -161,9 +161,10 @@ export class SlotResettleService {
         // while it waits joins it, and the findings they raise are resolved by it (#3060). A
         // claimed job holds no key, so waiting in place would let each correction queue another.
         const nextLook = new Date(now.getTime() + RESETTLE_CHECK_EVERY_MS);
-        // poolmaster-allow-direct-job: a correction's Re-settle waits by queueing its own next look (#3060)
-        await this.deps.jobs.enqueueAll([resettleSlotContestsJob(this.deps.jobs, { of, seasonSlotId, sportEventId, requestedAt: nextLook, askedAt: new Date(askedAt) }, nextLook)]);
-        return { changedCount: 0, result: { waitingForSlotUntil: nextLook.toISOString() } };
+        return new QueuesJobs(
+          [resettleSlotContestsJob(this.deps.jobs, { of, seasonSlotId, sportEventId, requestedAt: nextLook, askedAt: new Date(askedAt) }, nextLook)],
+          () => ({ changedCount: 0, result: { waitingForSlotUntil: nextLook.toISOString() } }),
+        );
       }
       this.deps.logger?.error(
         { action: 'events.slotResettle.slotNotComplete', data: { seasonSlotId, sportEventId } },
@@ -173,16 +174,17 @@ export class SlotResettleService {
       return { changedCount: 0 };
     }
     const contests = (await this.candidatesOf(slot)).filter((contest) => !contest.yearClosed);
-    // poolmaster-allow-direct-job: a Re-settle's job fans out one job per contest it settles again (18.B)
-    const queued = await this.deps.jobs.enqueueAll([
+    // One job per contest it settles again, and the job that closes the slot's findings (18.B).
+    return new QueuesJobs([
       ...contests.map((contest) => resettleContestJob(this.deps.jobs, { contestId: contest.contestId, seasonSlotId, requestedAt })),
       closeResettledSlotFindingsJob(this.deps.jobs, { of, seasonSlotId, sportEventId, requestedAt, askedAt }, this.now()),
-    ]);
-    this.deps.logger?.info(
-      { action: 'events.slotResettle.queued', data: { seasonSlotId, sportEventId, contests: contests.length } },
-      'Queued a re-settle job for each contest of a Re-settle, and the job that closes its findings',
-    );
-    return { changedCount: queued };
+    ], (queued) => {
+      this.deps.logger?.info(
+        { action: 'events.slotResettle.queued', data: { seasonSlotId, sportEventId, contests: contests.length } },
+        'Queued a re-settle job for each contest of a Re-settle, and the job that closes its findings',
+      );
+      return { changedCount: queued };
+    });
   }
 
   /**

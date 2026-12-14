@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bindApiMocks } from '@/test/msw-api';
+import { type ApiMockAnswer, bindApiMocks } from '@/test/msw-api';
 import { Sport } from '@poolmaster/shared/domain';
 import { sportPlay } from '@/test/sport-play';
 import { ContestEntryPage } from './contest-entry-page';
@@ -54,7 +54,7 @@ const {
 
   return {
     getContestMock: vi.fn(),
-    getSelectionStateMock: vi.fn(),
+    getSelectionStateMock: vi.fn<ApiMockAnswer>(),
     getEventMock: vi.fn(),
     getLeagueMock: vi.fn(),
     getContestEntryMock: vi.fn(),
@@ -456,8 +456,7 @@ describe('ContestEntryPage', () => {
       }
       return Promise.resolve(pickAnswer(Array.from(selectedParticipantIdsByTier.values()).flat()));
     });
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-return -- as above: forwards the untyped selection-state mock's resolution.
-    submitContestEntryMock.mockImplementation(() => getSelectionStateMock());
+    submitContestEntryMock.mockImplementation(() => getSelectionStateMock({}));
 
     renderContestEntryPage();
 
@@ -544,8 +543,7 @@ describe('ContestEntryPage', () => {
         tiebreaker: null,
       },
     });
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-return -- forwards the untyped selection-state mock's resolution.
-    submitContestEntryMock.mockImplementation(() => getSelectionStateMock());
+    submitContestEntryMock.mockImplementation(() => getSelectionStateMock({}));
 
     renderContestEntryPage();
 
@@ -584,8 +582,7 @@ describe('ContestEntryPage', () => {
       },
     });
     getContestMock.mockResolvedValue({ data: { contest: contestFixture({ sport: 'HORSE_RACING', name: 'Derby Pick 3' }) } });
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-return -- forwards the untyped selection-state mock's resolution.
-    submitContestEntryMock.mockImplementation(() => getSelectionStateMock());
+    submitContestEntryMock.mockImplementation(() => getSelectionStateMock({}));
 
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

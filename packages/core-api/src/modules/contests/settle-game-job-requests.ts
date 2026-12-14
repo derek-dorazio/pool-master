@@ -9,7 +9,7 @@
 
 import { z } from 'zod';
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 
@@ -28,7 +28,7 @@ export type SettleGameContestsJobPayload = z.infer<typeof SettleGameContestsJobP
  * before the job runs settles nothing.
  */
 export function settleGameContestsJob(
-  jobs: Pick<BackgroundJobQueue, 'request'>,
+  jobs: JobRequests,
   sportEventId: string,
   sportEventRoundMatchGameId: string,
   completedAt: Date,
@@ -58,7 +58,7 @@ export type SettleGameContestJobPayload = z.infer<typeof SettleGameContestJobPay
  * The job settling one squares contest on a decided Game (#2691). Its dedupe key holds one per
  * contest and Game while it waits, so a game job run again queues no second one.
  */
-export function settleGameContestJob(jobs: Pick<BackgroundJobQueue, 'request'>, payload: SettleGameContestJobPayload): BackgroundJobRequest {
+export function settleGameContestJob(jobs: JobRequests, payload: SettleGameContestJobPayload): BackgroundJobRequest {
   return jobs.request(BackgroundJobType.SETTLE_GAME_CONTEST, payload, {
     dedupeKey: `${BackgroundJobType.SETTLE_GAME_CONTEST}:${payload.contestId}:${payload.sportEventRoundMatchGameId}`,
   });

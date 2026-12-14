@@ -1,4 +1,4 @@
-import { withHomeAway, legacyMatch, squaresGameOf } from '../../support/match-sides';
+import { legacyMatch, MatchSide, sideNumberOfMatchSide, squaresGameOf, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import {
   ContestOpening,
@@ -10,7 +10,6 @@ import {
   type ContestScoringSettings,
   ScoringDefinition,
   GamePickBasis,
-  MatchSide,
   SlotKind,
   MatchStatus,
   type ParticipantType,
@@ -32,7 +31,6 @@ import {
   PlayInOutcome,
   PlayInLinkTargetKind,
   CompetitionFieldSource,
-  sideNumberOfMatchSide,
   type SportEventParticipant,
   type SportEventRound,
   type SportEventRoundMatch,

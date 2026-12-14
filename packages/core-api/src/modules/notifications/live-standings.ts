@@ -93,8 +93,8 @@ import {
   type StandingsNextWeek,
 } from '../email';
 import type { EmailSubjectByTemplate } from '../email/email-subjects';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
-import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
+import type { JobRequests } from '../background-jobs/background-job-queue';
+import { DISCARD_BACKGROUND_JOB, QueuesJobs, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import { contestLiveStandingsJob } from './live-standings-job-requests';
 import type { SportEventParticipantService, SportEventParticipantView } from '../events/sport-event-participant-service';
 import { eventStoresGolfRoundScores } from '../scoring-families/golf-round-scores';
@@ -114,7 +114,7 @@ const STANDINGS_LEADERS = 10;
 export interface LiveStandingsDeps extends LeagueMemberDeps {
   contests: Pick<ContestRepository, 'findById' | 'findBySportEvent'>;
   /** Where a results write's event job queues each live contest's check (#2849). */
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  jobs: JobRequests;
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
   /** An event's field, with each golfer's rounds, for when a round finished. */
   eventParticipants: Pick<SportEventParticipantService, 'listEventParticipants'>;
@@ -200,9 +200,11 @@ export class LiveStandings {
       .map((contest) => contest.id);
     if (contestIds.length === 0) return DISCARD_BACKGROUND_JOB;
     const runAt = new Date(now.getTime() + this.deps.readConfig().standingsBufferMinutes * 60_000);
-    // poolmaster-allow-direct-job: a results write's event job fans out one check per live contest on it (#2849)
-    const queuedCount = await this.deps.jobs.enqueueAll(contestIds.map((contestId) => contestLiveStandingsJob(this.deps.jobs, contestId, runAt)));
-    return { changedCount: queuedCount, result: { contestCount: contestIds.length } };
+    // One check per live contest on the event whose results were written (#2849).
+    return new QueuesJobs(
+      contestIds.map((contestId) => contestLiveStandingsJob(this.deps.jobs, contestId, runAt)),
+      (queuedCount) => ({ changedCount: queuedCount, result: { contestCount: contestIds.length } }),
+    );
   }
 
   /**

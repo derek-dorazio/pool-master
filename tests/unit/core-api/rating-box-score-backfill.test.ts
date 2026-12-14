@@ -13,6 +13,7 @@ import { jobDeferredUntilOf, jobErrorTypeOf } from '../../../packages/core-api/s
 import type { GameBoxScoreSyncResult } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 import { RatingBoxScoreBackfill } from '../../../packages/core-api/src/modules/player-ratings/rating-box-score-backfill';
 import { testJobQueue } from '../../support/domain-events';
+import { endOfAnswer } from '../../support/job-answers';
 
 const NOW = new Date('2027-01-10T12:00:00.000Z');
 const INTERVAL_MINUTES = 30;
@@ -54,11 +55,13 @@ function backfill(input: {
     jobHistory: { hasDueJob: async (due) => { dueAsked.push(due); return input.syncDue === true; } },
     providerIdOf: () => PROVIDER_ROW,
     boxScores: { syncGames: async (sportLeagueId, gameIds) => { asked.push({ sportLeagueId, gameIds }); return input.reads ?? read(5); } },
-    jobs: { request: (...args: Parameters<typeof queue.request>) => queue.request(...args), enqueueAll: async (requests) => { queued.push(...requests); return requests.length; } },
+    jobs: queue,
     now: () => NOW,
   });
   const context = { renewLease: async () => input.leaseHeld !== false };
-  return { service, context, asked, dueAsked, queued };
+  /** The job as the runner ends it: its own next run, when it answers one, is queued. */
+  const run = async (...args: Parameters<RatingBoxScoreBackfill['run']>) => endOfAnswer(await service.run(...args), async (requests) => { queued.push(...requests); return requests.length; });
+  return { service: { run }, context, asked, dueAsked, queued };
 }
 
 describe('RatingBoxScoreBackfill.run', () => {

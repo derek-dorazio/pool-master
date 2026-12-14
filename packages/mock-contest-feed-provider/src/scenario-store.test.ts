@@ -11,16 +11,6 @@ import type {
   LiveScoresSnapshotResponse,
 } from './contracts';
 
-/* eslint-disable @typescript-eslint/no-floating-promises --
- * node:test's test() returns a Promise, but registering each top-level test
- * unawaited is the standard node:test pattern -- the runner tracks and awaits
- * them itself. Prefixing every call with `void` here reproduces a real,
- * reproducible failure ("Promise resolution is still pending but the event
- * loop has already resolved") in the tests that spin up a real Fastify app
- * (verified by toggling void on/off against a clean checkout twice each way);
- * root cause not isolated further. Suppressing is the safe choice over
- * changing a working test file's call shape for a cosmetic lint fix. */
-
 const scenarioDir = resolve(process.cwd(), 'contest-feed-scenarios');
 
 test('ScenarioStore loads event-first scenarios and exposes field snapshots', () => {

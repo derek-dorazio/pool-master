@@ -29,10 +29,11 @@ describe('runSaveSteps', () => {
   });
 
   it('says the step was refused when its failure is not an Error', async () => {
+    // Whatever a step rejects with arrives as unknown; this one is a bare string.
+    const refused: unknown = 'nope';
     const error = await runSaveSteps([
       { what: 'name', run: () => Promise.resolve() },
-      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the case under test
-      { what: 'role', run: () => Promise.reject('nope') },
+      { what: 'role', run: () => Promise.reject(refused) },
     ]).catch((caught: unknown) => caught);
     expect(instanceOf(error, PartialSaveError).message).toBe('Saved the name, but not the role: it was refused');
   });

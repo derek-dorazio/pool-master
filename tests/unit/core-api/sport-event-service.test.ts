@@ -1,4 +1,5 @@
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
+import { endOfAnswer, jobsOfAnswer } from '../../support/job-answers';
 import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
 import { SlotResettleService } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
 import { expect, jest } from '@jest/globals';
@@ -1093,10 +1094,13 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     expect(kept).toEqual({ changes: [], settledStartEventIds: [eventId] });
     expect(lastToldStarts).toHaveBeenCalledWith([eventId]);
     expect(notice.sportEventChangedJobs).not.toHaveBeenCalled();
-    await expect(service.tellSettledStart(eventId)).resolves.toEqual({ changedCount: 1 });
+    // The job answers the change email's job (#3152); the runner writes it with the outcome.
+    const answer = await service.tellSettledStart(eventId);
+    await expect(endOfAnswer(answer)).resolves.toEqual({ changedCount: 1 });
     expect(notice.sportEventChangedJobs).toHaveBeenCalledTimes(1);
     expect(notice.sportEventChangedJobs).toHaveBeenCalledWith({ id: eventId, startDate: listed.startDate }, { kind: 'RESCHEDULED', previousStart: told });
-    expect(noticeJobs(store)).toHaveLength(1);
+    expect(jobsOfAnswer(answer).filter((job) => job.type === BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS)).toHaveLength(1);
+    expect(noticeJobs(store)).toEqual([]);
   });
 
   it('reads the told starts of every listed event in one read and tells none of them in the sync, however many held-back starts settled, naming each for its own job (#3150)', async () => {

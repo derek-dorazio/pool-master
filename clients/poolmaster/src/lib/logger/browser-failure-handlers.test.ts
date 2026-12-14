@@ -33,9 +33,8 @@ describe('registerGlobalBrowserFailureHandlers', () => {
     );
 
     expect(logger.fatal).toHaveBeenCalledWith(
-      expect.objectContaining({
+      expect.objectContaining<Record<string, unknown>>({
         action: 'app.unhandledError',
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- expect.any(...) is Vitest's asymmetric-matcher sentinel, typed any by design.
         err: expect.any(Error),
         data: {
           filename: 'app.tsx',
@@ -61,9 +60,8 @@ describe('registerGlobalBrowserFailureHandlers', () => {
     window.dispatchEvent(rejectionEvent);
 
     expect(logger.fatal).toHaveBeenCalledWith(
-      expect.objectContaining({
+      expect.objectContaining<Record<string, unknown>>({
         action: 'app.unhandledRejection',
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- expect.any(...) is Vitest's asymmetric-matcher sentinel, typed any by design.
         err: expect.any(Error),
       }),
       'Unhandled promise rejection',

@@ -50,11 +50,12 @@ import { loadTourSeedScenarios } from './tour-seeds';
  * value still unvalidated: the same contract as `Unvalidated<T>` in
  * `@poolmaster/shared/domain`. This package keeps its own copy because it builds and
  * typechecks without `@poolmaster/shared` (CI's mock-provider job never builds shared).
+ * A parser reads a JSON object through it (`const record: Unvalidated<SeasonRecord> = value`),
+ * so asking for a key the record does not have fails to compile.
  */
 type Unvalidated<T> = { readonly [K in keyof T]?: unknown };
 
-// eslint-disable-next-line @typescript-eslint/no-generated-empty-object-type -- T is still a type parameter here, so the mapped type looks empty; each call site names its record.
-function isRecord<T>(value: unknown): value is Unvalidated<T> {
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null;
 }
 
@@ -126,10 +127,11 @@ function ensureUniqueIds(values: readonly string[], field: string): void {
   }
 }
 
-function parseSeason(record: unknown, field: string): SeasonRecord {
-  if (!isRecord<SeasonRecord>(record)) {
+function parseSeason(value: unknown, field: string): SeasonRecord {
+  if (!isRecord(value)) {
     throw new Error(`Invalid or missing ${field}`);
   }
+  const record: Unvalidated<SeasonRecord> = value;
 
   const seasonId = toStringValue(record.seasonId, `${field}.seasonId`);
   const name = toStringValue(record.name, `${field}.name`);
@@ -154,10 +156,11 @@ function parseSeason(record: unknown, field: string): SeasonRecord {
   return { seasonId, name, year, startsAt, endsAt };
 }
 
-function parseSchedule(record: unknown, field: string): EventScheduleRecord {
-  if (!isRecord<EventScheduleRecord>(record)) {
+function parseSchedule(value: unknown, field: string): EventScheduleRecord {
+  if (!isRecord(value)) {
     throw new Error(`Invalid or missing ${field}`);
   }
+  const record: Unvalidated<EventScheduleRecord> = value;
 
   const startsAt = ensureIsoDateTime(toStringValue(record.startsAt, `${field}.startsAt`), `${field}.startsAt`);
   const endsAt = toOptionalString(record.endsAt, `${field}.endsAt`);
@@ -184,16 +187,17 @@ function parseVenue(record: unknown, field: string): EventVenueRecord | undefine
   if (record === undefined) {
     return undefined;
   }
-  if (!isRecord<EventVenueRecord>(record)) {
+  if (!isRecord(record)) {
     throw new Error(`Invalid ${field}`);
   }
+  const fields: Unvalidated<EventVenueRecord> = record;
 
   return {
-    name: toStringValue(record.name, `${field}.name`),
-    city: toOptionalString(record.city, `${field}.city`),
-    region: toOptionalString(record.region, `${field}.region`),
-    countryCode: toOptionalString(record.countryCode, `${field}.countryCode`),
-    timeZone: toOptionalString(record.timeZone, `${field}.timeZone`),
+    name: toStringValue(fields.name, `${field}.name`),
+    city: toOptionalString(fields.city, `${field}.city`),
+    region: toOptionalString(fields.region, `${field}.region`),
+    countryCode: toOptionalString(fields.countryCode, `${field}.countryCode`),
+    timeZone: toOptionalString(fields.timeZone, `${field}.timeZone`),
   };
 }
 
@@ -201,11 +205,12 @@ function parseMetadata(record: unknown, field: string): EventMetadataRecord | un
   if (record === undefined) {
     return undefined;
   }
-  if (!isRecord<EventMetadataRecord>(record)) {
+  if (!isRecord(record)) {
     throw new Error(`Invalid ${field}`);
   }
+  const fields: Unvalidated<EventMetadataRecord> = record;
 
-  const notesValue = record.notes;
+  const notesValue = fields.notes;
   const notes =
     notesValue === undefined
       ? undefined
@@ -214,75 +219,78 @@ function parseMetadata(record: unknown, field: string): EventMetadataRecord | un
         );
 
   return {
-    officialName: toOptionalString(record.officialName, `${field}.officialName`),
-    eventType: toOptionalString(record.eventType, `${field}.eventType`),
-    externalEventId: toOptionalString(record.externalEventId, `${field}.externalEventId`),
+    officialName: toOptionalString(fields.officialName, `${field}.officialName`),
+    eventType: toOptionalString(fields.eventType, `${field}.eventType`),
+    externalEventId: toOptionalString(fields.externalEventId, `${field}.externalEventId`),
     notes,
   };
 }
 
 function parseContestantRecord(record: unknown, field: string): ContestantRecord {
-  if (!isRecord<ContestantRecord>(record)) {
+  if (!isRecord(record)) {
     throw new Error(`Invalid ${field}`);
   }
+  const fields: Unvalidated<ContestantRecord> = record;
 
-  const contestantId = toStringValue(record.contestantId, `${field}.contestantId`);
-  const participantStatusValue = toOptionalString(record.participantStatus, `${field}.participantStatus`);
-  const resultValue = toOptionalString(record.result, `${field}.result`);
+  const contestantId = toStringValue(fields.contestantId, `${field}.contestantId`);
+  const participantStatusValue = toOptionalString(fields.participantStatus, `${field}.participantStatus`);
+  const resultValue = toOptionalString(fields.result, `${field}.result`);
 
   return {
     contestantId,
-    name: toStringValue(record.name, `${field}.name`),
-    teamName: toOptionalString(record.teamName, `${field}.teamName`),
-    countryCode: toOptionalString(record.countryCode, `${field}.countryCode`),
-    seed: toOptionalNumber(record.seed, `${field}.seed`),
+    name: toStringValue(fields.name, `${field}.name`),
+    teamName: toOptionalString(fields.teamName, `${field}.teamName`),
+    countryCode: toOptionalString(fields.countryCode, `${field}.countryCode`),
+    seed: toOptionalNumber(fields.seed, `${field}.seed`),
     participantStatus: participantStatusValue
       ? ensureEnumValue(participantStatusValue, ['active', 'provisional', 'withdrawn', 'alternate', 'cut', 'eliminated', 'inactive'] as const, `${field}.participantStatus`)
       : undefined,
-    odds: toOptionalNumber(record.odds, `${field}.odds`),
-    ranking: toOptionalNumber(record.ranking, `${field}.ranking`),
-    strokes: toOptionalNumber(record.strokes, `${field}.strokes`),
-    score: toOptionalNumber(record.score, `${field}.score`),
+    odds: toOptionalNumber(fields.odds, `${field}.odds`),
+    ranking: toOptionalNumber(fields.ranking, `${field}.ranking`),
+    strokes: toOptionalNumber(fields.strokes, `${field}.strokes`),
+    score: toOptionalNumber(fields.score, `${field}.score`),
     result: resultValue
       ? ensureEnumValue(resultValue, ['win', 'loss', 'tie', 'cut', 'withdrawn', 'pending'] as const, `${field}.result`)
       : undefined,
-    note: toOptionalString(record.note, `${field}.note`),
+    note: toOptionalString(fields.note, `${field}.note`),
   };
 }
 
 function parseContestantDeltaRecord(record: unknown, field: string): ContestantDeltaRecord {
-  if (!isRecord<ContestantDeltaRecord>(record)) {
+  if (!isRecord(record)) {
     throw new Error(`Invalid ${field}`);
   }
+  const fields: Unvalidated<ContestantDeltaRecord> = record;
 
-  const contestantId = toStringValue(record.contestantId, `${field}.contestantId`);
-  const participantStatusValue = toOptionalString(record.participantStatus, `${field}.participantStatus`);
-  const resultValue = toOptionalString(record.result, `${field}.result`);
+  const contestantId = toStringValue(fields.contestantId, `${field}.contestantId`);
+  const participantStatusValue = toOptionalString(fields.participantStatus, `${field}.participantStatus`);
+  const resultValue = toOptionalString(fields.result, `${field}.result`);
 
   return {
     contestantId,
-    name: toOptionalString(record.name, `${field}.name`),
-    teamName: toOptionalString(record.teamName, `${field}.teamName`),
-    countryCode: toOptionalString(record.countryCode, `${field}.countryCode`),
-    seed: toOptionalNumber(record.seed, `${field}.seed`),
+    name: toOptionalString(fields.name, `${field}.name`),
+    teamName: toOptionalString(fields.teamName, `${field}.teamName`),
+    countryCode: toOptionalString(fields.countryCode, `${field}.countryCode`),
+    seed: toOptionalNumber(fields.seed, `${field}.seed`),
     participantStatus: participantStatusValue
       ? ensureEnumValue(participantStatusValue, ['active', 'provisional', 'withdrawn', 'alternate', 'cut', 'eliminated', 'inactive'] as const, `${field}.participantStatus`)
       : undefined,
-    odds: toOptionalNumber(record.odds, `${field}.odds`),
-    ranking: toOptionalNumber(record.ranking, `${field}.ranking`),
-    strokes: toOptionalNumber(record.strokes, `${field}.strokes`),
-    score: toOptionalNumber(record.score, `${field}.score`),
+    odds: toOptionalNumber(fields.odds, `${field}.odds`),
+    ranking: toOptionalNumber(fields.ranking, `${field}.ranking`),
+    strokes: toOptionalNumber(fields.strokes, `${field}.strokes`),
+    score: toOptionalNumber(fields.score, `${field}.score`),
     result: resultValue
       ? ensureEnumValue(resultValue, ['win', 'loss', 'tie', 'cut', 'withdrawn', 'pending'] as const, `${field}.result`)
       : undefined,
-    note: toOptionalString(record.note, `${field}.note`),
+    note: toOptionalString(fields.note, `${field}.note`),
   };
 }
 
-function parseFieldSnapshot(record: unknown, field: string): FieldSnapshotRecord {
-  if (!isRecord<FieldSnapshotRecord>(record)) {
+function parseFieldSnapshot(value: unknown, field: string): FieldSnapshotRecord {
+  if (!isRecord(value)) {
     throw new Error(`Invalid or missing ${field}`);
   }
+  const record: Unvalidated<FieldSnapshotRecord> = value;
 
   const asOf = ensureIsoDateTime(toStringValue(record.asOf, `${field}.asOf`), `${field}.asOf`);
   const status = ensureEnumValue(
@@ -307,10 +315,11 @@ function parseFieldSnapshot(record: unknown, field: string): FieldSnapshotRecord
   };
 }
 
-function parseFeedSnapshot(record: unknown, field: string): FeedSnapshotRecord {
-  if (!isRecord<FeedSnapshotRecord>(record)) {
+function parseFeedSnapshot(value: unknown, field: string): FeedSnapshotRecord {
+  if (!isRecord(value)) {
     throw new Error(`Invalid or missing ${field}`);
   }
+  const record: Unvalidated<FeedSnapshotRecord> = value;
 
   const asOf = ensureIsoDateTime(toStringValue(record.asOf, `${field}.asOf`), `${field}.asOf`);
   const contestants = toReadonlyArray(record.contestants, `${field}.contestants`).map((contestant, index) =>
@@ -329,10 +338,11 @@ function parseFeedSnapshot(record: unknown, field: string): FeedSnapshotRecord {
   };
 }
 
-function parseFeeds(record: unknown, field: string): EventFeedsRecord {
-  if (!isRecord<EventFeedsRecord>(record)) {
+function parseFeeds(value: unknown, field: string): EventFeedsRecord {
+  if (!isRecord(value)) {
     throw new Error(`Invalid or missing ${field}`);
   }
+  const record: Unvalidated<EventFeedsRecord> = value;
 
   return {
     odds: parseFeedSnapshot(record.odds, `${field}.odds`),
@@ -346,26 +356,27 @@ function parseUpdates(record: unknown, field: string): readonly FeedUpdateRecord
   }
 
   const updates = toReadonlyArray(record, field).map((item, index) => {
-    if (!isRecord<FeedUpdateRecord>(item)) {
+    if (!isRecord(item)) {
       throw new Error(`Invalid ${field}[${index}]`);
     }
+    const update: Unvalidated<FeedUpdateRecord> = item;
 
-    const updateId = toStringValue(item.updateId, `${field}[${index}].updateId`);
+    const updateId = toStringValue(update.updateId, `${field}[${index}].updateId`);
     const asOf = ensureIsoDateTime(
-      toStringValue(item.asOf, `${field}[${index}].asOf`),
+      toStringValue(update.asOf, `${field}[${index}].asOf`),
       `${field}[${index}].asOf`,
     );
     const feedKind = ensureEnumValue(
-      toStringValue(item.feedKind, `${field}[${index}].feedKind`),
+      toStringValue(update.feedKind, `${field}[${index}].feedKind`),
       updateKinds,
       `${field}[${index}].feedKind`,
     );
     const updateType = ensureEnumValue(
-      toStringValue(item.updateType, `${field}[${index}].updateType`),
+      toStringValue(update.updateType, `${field}[${index}].updateType`),
       ['refresh', 'correction', 'live', 'final'] as const,
       `${field}[${index}].updateType`,
     );
-    const contestants = toReadonlyArray(item.contestants, `${field}[${index}].contestants`).map(
+    const contestants = toReadonlyArray(update.contestants, `${field}[${index}].contestants`).map(
       (contestant, contestantIndex) =>
         parseContestantDeltaRecord(
           contestant,
@@ -383,7 +394,7 @@ function parseUpdates(record: unknown, field: string): readonly FeedUpdateRecord
       asOf,
       feedKind,
       updateType,
-      note: toOptionalString(item.note, `${field}[${index}].note`),
+      note: toOptionalString(update.note, `${field}[${index}].note`),
       contestants,
     };
   });
@@ -428,23 +439,24 @@ function validateFeedReferences(
 }
 
 function parseEvent(record: unknown, field: string): ContestFeedEventRecord {
-  if (!isRecord<ContestFeedEventRecord>(record)) {
+  if (!isRecord(record)) {
     throw new Error(`Invalid ${field}`);
   }
+  const fields: Unvalidated<ContestFeedEventRecord> = record;
 
-  const eventId = toStringValue(record.eventId, `${field}.eventId`);
-  const name = toStringValue(record.name, `${field}.name`);
+  const eventId = toStringValue(fields.eventId, `${field}.eventId`);
+  const name = toStringValue(fields.name, `${field}.name`);
   const status = ensureEnumValue(
-    toStringValue(record.status, `${field}.status`),
+    toStringValue(fields.status, `${field}.status`),
     ['scheduled', 'field_announced', 'in_progress', 'completed', 'corrected'] as const,
     `${field}.status`,
   );
-  const schedule = parseSchedule(record.schedule, `${field}.schedule`);
-  const venue = parseVenue(record.venue, `${field}.venue`);
-  const metadata = parseMetadata(record.metadata, `${field}.metadata`);
-  const fieldSnapshot = parseFieldSnapshot(record.field, `${field}.field`);
-  const feeds = parseFeeds(record.feeds, `${field}.feeds`);
-  const updates = parseUpdates(record.updates, `${field}.updates`);
+  const schedule = parseSchedule(fields.schedule, `${field}.schedule`);
+  const venue = parseVenue(fields.venue, `${field}.venue`);
+  const metadata = parseMetadata(fields.metadata, `${field}.metadata`);
+  const fieldSnapshot = parseFieldSnapshot(fields.field, `${field}.field`);
+  const feeds = parseFeeds(fields.feeds, `${field}.feeds`);
+  const updates = parseUpdates(fields.updates, `${field}.updates`);
 
   ensureChronological(fieldSnapshot.asOf, schedule.startsAt, `${field}.field.asOf`, `${field}.schedule.startsAt`);
   validateFeedReferences(fieldSnapshot, feeds, updates, field);
@@ -463,16 +475,17 @@ function parseEvent(record: unknown, field: string): ContestFeedEventRecord {
 }
 
 export function validateScenario(record: unknown): ContestFeedScenarioRecord {
-  if (!isRecord<ContestFeedScenarioRecord>(record)) {
+  if (!isRecord(record)) {
     throw new Error('Scenario file must contain an object');
   }
+  const fields: Unvalidated<ContestFeedScenarioRecord> = record;
 
-  const scenarioId = toStringValue(record.scenarioId, 'scenarioId');
-  const sport = ensureEnumValue(toStringValue(record.sport, 'sport'), supportedSports, 'sport');
-  const provider = toStringValue(record.provider, 'provider');
-  const description = typeof record.description === 'string' ? record.description : undefined;
-  const season = parseSeason(record.season, 'season');
-  const events = toReadonlyArray(record.events, 'events').map((event, index) =>
+  const scenarioId = toStringValue(fields.scenarioId, 'scenarioId');
+  const sport = ensureEnumValue(toStringValue(fields.sport, 'sport'), supportedSports, 'sport');
+  const provider = toStringValue(fields.provider, 'provider');
+  const description = typeof fields.description === 'string' ? fields.description : undefined;
+  const season = parseSeason(fields.season, 'season');
+  const events = toReadonlyArray(fields.events, 'events').map((event, index) =>
     parseEvent(event, `events[${index}]`),
   );
 

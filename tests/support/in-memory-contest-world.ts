@@ -805,7 +805,6 @@ export class InMemoryContestWorld {
       findDetailsById: unexercised('SquadRepository.findDetailsById'),
       findDetailsByLeague: unexercised('SquadRepository.findDetailsByLeague'),
       countActiveByLeague: unexercised('SquadRepository.countActiveByLeague'),
-      findByLeagueAndName: unexercised('SquadRepository.findByLeagueAndName'),
       create: async (input) => this.addSquad(input.leagueId, input.name, input),
       editDetails: async (id, details) => this.patchSquad(id, details),
       inactivate: async (id) => this.patchSquad(id, { isActive: false }),

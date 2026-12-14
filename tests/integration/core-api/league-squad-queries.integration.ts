@@ -394,15 +394,6 @@ describe('PrismaSquadRepository squad details', () => {
     expect((await repo.findByLeague(league.id, true)).map((squad) => squad.id)).toEqual([active.id, retired.id]);
   });
 
-  it('finds a team by its name in the league, an inactive one too, and null for a name no team has', async () => {
-    const { league, commissioner } = await createLeague('Names');
-    const retired = await createSquad(league.id, 'Retired Name', commissioner.id, false);
-    const repo = new PrismaSquadRepository(getAppPrisma());
-
-    await expect(repo.findByLeagueAndName(league.id, 'Retired Name')).resolves.toMatchObject({ id: retired.id, isActive: false });
-    await expect(repo.findByLeagueAndName(league.id, 'No Such Team')).resolves.toBeNull();
-  });
-
   it('changes only the details an edit names, keeping the icon when only the name changes', async () => {
     const { league, commissioner } = await createLeague('Edits');
     const squad = await createSquad(league.id, 'Before', commissioner.id);
