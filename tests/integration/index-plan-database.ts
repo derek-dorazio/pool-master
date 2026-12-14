@@ -8,7 +8,10 @@
  * same plan on every run, and on tables at a realistic size rather than a near-empty one.
  *
  * No test reads these rows, and nothing writes them after setup: the app and the tests use the test
- * database, and only `index-check.ts` connects here, to plan. The rows are not valid data (check
+ * database, and only `index-check.ts` connects here, to plan. The one exception is the index
+ * check's own test, which creates a probe index here and drops it in the same test; that is safe
+ * only because the integration lane runs one file at a time (`maxWorkers: 1`), so no other file
+ * plans while the probe exists. The rows are not valid data (check
  * constraints are dropped and foreign keys go unchecked while they are written); they exist only to
  * give every table a size and its columns a spread of values.
  *
@@ -192,7 +195,7 @@ function fillOrder(tables: string[], foreign: ForeignColumn[]): string[] {
 }
 
 /** The INSERT that brings `table` up to `wanted` rows, drawing each foreign key from its parent's rows. */
-function insertFor(table: string, columns: Column[], foreign: ForeignColumn[], existing: number, wanted: number): string {
+function insertFor(table: string, columns: Column[], foreign: ForeignColumn[], first: number, last: number): string {
   const links = new Map(foreign.filter((link) => link.table_name === table).map((link) => [link.column_name, link]));
   const keySets = [...links.values()].map((link, index) => ({ link, alias: `k${String(index)}` }));
   const expressions = columns.map((column) => {
@@ -208,14 +211,21 @@ function insertFor(table: string, columns: Column[], foreign: ForeignColumn[], e
   return [
     `INSERT INTO ${quote(table)} (${columns.map((column) => quote(column.column_name)).join(', ')})`,
     `SELECT ${expressions.join(', ')}`,
-    `FROM generate_series(${String(existing + 1)}, ${String(wanted)}) AS g`,
+    `FROM generate_series(${String(first)}, ${String(last)}) AS g`,
     ...keyReads,
     'ON CONFLICT DO NOTHING',
   ].join('\n');
 }
 
-/** Fills every growing table to its row count, then analyzes and freezes every table. */
-async function fill(plan: PrismaClient): Promise<void> {
+/** How many times a table short of its count is topped up with fresh rows before it is left short. */
+const FILL_PASSES = 5;
+
+/**
+ * Fills every growing table to its row count, then analyzes and freezes every table. Answers the
+ * tables left short: a row that would repeat a unique key is skipped, so a table whose unique keys
+ * allow fewer rows than its count (one row per league and enum value, say) stops there.
+ */
+async function fill(plan: PrismaClient): Promise<string[]> {
   const columns = await plan.$queryRawUnsafe<Column[]>(`
     SELECT c.table_name, c.column_name, c.is_nullable, c.data_type, c.udt_name, c.character_maximum_length, c.ordinal_position
     FROM information_schema.columns c JOIN information_schema.tables t USING (table_schema, table_name)
@@ -231,6 +241,7 @@ async function fill(plan: PrismaClient): Promise<void> {
     JOIN pg_attribute parent_column ON parent_column.attrelid = parent.oid AND parent_column.attnum = pair.parent_number
     WHERE pg_constraint.contype = 'f' AND pg_constraint.connamespace = 'public'::regnamespace`);
   const tables = [...new Set(columns.map((column) => column.table_name))].filter((table) => !REFERENCE_TABLES.has(table));
+  const short: string[] = [];
 
   // Check constraints never change a plan here, and synthetic rows would break them.
   const checks = await plan.$queryRawUnsafe<Array<{ table_name: string; name: string }>>(`
@@ -241,11 +252,22 @@ async function fill(plan: PrismaClient): Promise<void> {
   await plan.$transaction(async (tx) => {
     // Foreign keys are kept, as the planner reads them for join sizes, but not enforced.
     await tx.$executeRawUnsafe('SET LOCAL session_replication_role = replica');
-    for (const table of fillOrder(tables, foreign)) {
+    const countOf = async (table: string): Promise<number> => {
       const [{ count }] = await tx.$queryRawUnsafe<Array<{ count: number }>>(`SELECT count(*)::int AS count FROM ${quote(table)}`);
+      return count;
+    };
+    for (const table of fillOrder(tables, foreign)) {
       const wanted = rowsFor(table);
-      if (count >= wanted) continue;
-      await tx.$executeRawUnsafe(insertFor(table, columns.filter((column) => column.table_name === table), foreign, count, wanted));
+      const tableColumns = columns.filter((column) => column.table_name === table);
+      // Each pass numbers its rows after the last pass's, so a skipped key is tried with new values.
+      let next = (await countOf(table)) + 1;
+      for (let pass = 0, count = next - 1; pass < FILL_PASSES && count < wanted; pass += 1) {
+        const last = next + (wanted - count) - 1;
+        await tx.$executeRawUnsafe(insertFor(table, tableColumns, foreign, next, last));
+        next = last + 1;
+        count = await countOf(table);
+      }
+      if (await countOf(table) < wanted) short.push(`${table} (${String(await countOf(table))} of ${String(wanted)})`);
     }
   }, { timeout: 600_000 });
 
@@ -255,6 +277,7 @@ async function fill(plan: PrismaClient): Promise<void> {
     await plan.$executeRawUnsafe(`ALTER TABLE ${quote(table)} SET (autovacuum_enabled = false)`);
   }
   await plan.$executeRawUnsafe('VACUUM (FREEZE, ANALYZE)');
+  return short;
 }
 
 /**
@@ -283,7 +306,9 @@ export async function preparePlanDatabase(): Promise<void> {
   });
   const plan = new PrismaClient({ datasourceUrl: planUrl });
   try {
-    await fill(plan);
+    const short = await fill(plan);
+    // Logged, not failed: these tables are as full as their unique keys allow, the same on every run.
+    if (short.length > 0) console.log(`Index check plan database: ${String(short.length)} tables below their row count, capped by unique keys: ${short.join(', ')}`);
     // Written last, so a build that failed part way is rebuilt by the next run.
     await plan.$executeRawUnsafe(`COMMENT ON DATABASE ${quote(name)} IS '${key}'`);
   } finally {
