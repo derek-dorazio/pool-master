@@ -1,6 +1,6 @@
 /**
  * The root admin's Customers reads (#1882): every league and every user on the platform, with
- * the facts each grid row shows, root admin only and rate limited per address. Users' last
+ * the facts each grid row shows, root admin only, with the root admin request limit. Users' last
  * sign-in is stamped by each way a session starts.
  */
 import { randomUUID } from 'node:crypto';

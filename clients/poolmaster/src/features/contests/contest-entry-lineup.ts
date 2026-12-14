@@ -3,13 +3,11 @@ import {
   type RosterContestType,
   ContestType,
   formatDollars,
-  toCents,
 } from '@poolmaster/shared/domain';
 import type { SelectionPickResponse, SelectionStateResponse } from '@/lib/api';
 import type { SelectionGroup } from './contest-entry-selection';
 
 type SelectionState = SelectionStateResponse;
-type BudgetLineupSummary = NonNullable<SelectionState['lineupSummary']>;
 
 /**
  * What differs between ways of picking on the entry page, mirroring the server's selection
@@ -146,24 +144,6 @@ export function mergePickChange(selectionState: SelectionState, change: Selectio
   };
 }
 
-/**
- * The spend after an optimistic tap, from the picked golfers' prices in cents. The cheapest fill
- * needs the whole field's availability, so it keeps the server's last answer until the next one.
- */
-function respend(summary: BudgetLineupSummary, group: SelectionGroup): BudgetLineupSummary {
-  const spentCents = group.participants
-    .filter((participant) => group.selectedParticipantIds.includes(participant.sportEventParticipantId))
-    .reduce((sum, participant) => sum + toCents(participant.price ?? 0), 0);
-  const capCents = toCents(summary.salaryCap);
-  return {
-    ...summary,
-    spent: spentCents / 100,
-    remaining: (capCents - spentCents) / 100,
-    isOverBudget: spentCents > capCents,
-    openSlots: Math.max(0, group.picksFromGroup - group.selectedParticipantIds.length),
-  };
-}
-
 /** A tiered lineup: picks from each tier, as the tiered room makes them. */
 const TIERED_LINEUP_RULES: LineupRules = {
   applySelection: (selectionState, participantId, entryId) => {
@@ -178,14 +158,10 @@ const TIERED_LINEUP_RULES: LineupRules = {
 export const LINEUP_RULES: Record<RosterContestType, LineupRules> & Partial<Record<ContestType, LineupRules>> = {
   [ContestType.TIERED]: TIERED_LINEUP_RULES,
   [ContestType.BUDGET_PICK]: {
-    applySelection: (selectionState, participantId) => {
-      const next = withGroupSelection(selectionState, participantId, (group) =>
-        getNextBudgetSelectedParticipantIds(group, participantId));
-      const field = next.selectionGroups?.at(0);
-      return next.lineupSummary && field
-        ? { ...next, lineupSummary: respend(next.lineupSummary, field) }
-        : next;
-    },
+    // The spend bar keeps the server's last summary until the pick's answer brings the next one
+    // (`mergePickChange`): the web never adds prices up itself (#3162).
+    applySelection: (selectionState, participantId) => withGroupSelection(selectionState, participantId, (group) =>
+      getNextBudgetSelectedParticipantIds(group, participantId)),
     submitBlockedReason: ({ lineupSummary }) => lineupSummary?.isOverBudget
       ? displayString('page.contests.lineupOverBudget', { spent: formatDollars(lineupSummary.spent), cap: formatDollars(lineupSummary.salaryCap) })
       : null,
