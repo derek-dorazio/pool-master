@@ -215,7 +215,7 @@ export function formatContestRules(
     case ContestType.CLUTCH_CARD:
       return formatClutchCardRules(configuration, tierCount, locale);
     case ContestType.PICK_EM:
-      return describePickEmRules(configuration.mode, configuration.rankedTopN ?? null, scoring !== null && isPickEmScoring(scoring) ? scoring.settings : null, locale);
+      return describePickEmRules(configuration.mode, configuration.rankedTopN, scoring !== null && isPickEmScoring(scoring) ? scoring.settings : null, locale);
     case ContestType.BRACKET:
       return describeBracketRules(locale);
     case ContestType.SURVIVOR:

@@ -338,6 +338,11 @@ export function asWriteRouteCalls<Service extends object>(service: Service, pris
   });
 }
 
+/** The one pick write path as write routes and jobs call it: each call is one unit of work. */
+export function integrationPickWrites(prisma: PrismaClient = getAppPrisma()): AsyncMethodsOf<ContestEntryPickService> {
+  return asWriteRouteCalls(new ContestEntryPickService(integrationAdapters(prisma).contestEntryPickWriter), prisma);
+}
+
 /** What `integrationAccountServices` takes from the test: where email goes, and any clock it sets. */
 export interface IntegrationAccountWiring {
   email: EmailService;
@@ -447,7 +452,7 @@ export function integrationSelectionService(prisma: PrismaClient, wiring: Integr
     field: adapters.sportEventParticipants,
     participants: adapters.participants,
     picks: adapters.contestEntryPicks,
-    pickWrites: new ContestEntryPickService(prisma, logger),
+    pickWrites: new ContestEntryPickService(integrationAdapters(prisma).contestEntryPickWriter, logger),
     tiers: integrationTiers(prisma),
     sportEvents: adapters.sportEvents,
     matches: adapters.sportEventRoundMatches,
@@ -900,7 +905,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     pointsProfiles: adapters.pointsProfiles,
     championshipProfiles: adapters.championshipProfiles,
     cupSettings: adapters.leagueCupSettingsTransaction,
-    prisma,
+    contests: adapters.contests,
     logger: testApp.log,
   });
   const invitationService = new InvitationService({ now,
@@ -944,7 +949,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     squadMemberships: adapters.squadMemberships,
     leagueMemberships: adapters.leagueMemberships,
     users: adapters.users,
-    prisma,
+    standings: adapters.contestEntryStandings,
     membershipTransaction: adapters.membershipTransaction,
     logger: testApp.log,
   });

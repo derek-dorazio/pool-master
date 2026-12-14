@@ -3149,6 +3149,90 @@
       "key": "contestCapacityCount",
       "now": 0,
       "reason": "retired by #3133"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "holdGameKickoffForRootAdmin",
+      "now": 5,
+      "reason": "retired by #3281"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "holdGamePeriodsForRootAdmin",
+      "now": 5,
+      "reason": "retired by #3281"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "enteredKickoffsOf",
+      "now": 7,
+      "reason": "retired by #3281"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "fedKickoffWriteOf",
+      "now": 6,
+      "reason": "retired by #3281"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "waivedValuesOfSource",
+      "now": 8,
+      "reason": "retired by #3281"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PERIOD_SCORES_DISAGREE",
+      "now": 17,
+      "reason": "retired by #3281"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "requireTestEvent",
+      "now": 13,
+      "reason": "retired by #3284"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SPORT_EVENT_NOT_TEST_DATA",
+      "now": 5,
+      "reason": "retired by #3284"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "TIER_REPLACE_WOULD_ORPHAN_ASSIGNMENTS",
+      "now": 4,
+      "reason": "retired by #3287"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "selectedProviderMappingId",
+      "now": 26,
+      "reason": "retired by #3288"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "GolfRoundScoreUploadRequest",
+      "now": 7,
+      "reason": "retired by #3283"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "RaceResultUploadRequest",
+      "now": 7,
+      "reason": "retired by #3283"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ValuationSource.MANUAL",
+      "now": 9,
+      "reason": "retired by #3287"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EventSlotsTab",
+      "now": 2,
+      "reason": "retired by #3284"
     }
   ]
 }

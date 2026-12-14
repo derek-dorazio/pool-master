@@ -202,7 +202,7 @@ describe('Preview contest entry', () => {
     previewGamePicksMock.mockImplementation(({ body }: { body: { picks: unknown[] } }) =>
       Promise.resolve({ data: gamesPreview({}, body.picks.length ? bills : null) }));
     renderAction({
-      configuration: { maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'STRAIGHT_UP' },
+      configuration: { maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null },
       scoring: { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'AGAINST_THE_SPREAD' } },
       contestName: 'Week 12 Pick\'em',
       event: nflEvent,
@@ -221,7 +221,7 @@ describe('Preview contest entry', () => {
       path: { id: 'league-1' },
       body: {
         sportEventId: nflEvent.id,
-        rules: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP' },
+        rules: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null },
         picks: [{ sportEventRoundMatchId: 'match-1', sportEventParticipantId: 'sep-bills' }],
         pickBasis: 'AGAINST_THE_SPREAD',
       },
@@ -232,7 +232,7 @@ describe('Preview contest entry', () => {
   it('takes a pick\'em preview\'s tiebreaker as typed, with no Save button and nothing reading "saved"', async () => {
     previewGamePicksMock.mockResolvedValue({ data: gamesPreview() });
     renderAction({
-      configuration: { maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'STRAIGHT_UP' },
+      configuration: { maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null },
       event: nflEvent,
       participant: team,
       contestType: 'PICK_EM',

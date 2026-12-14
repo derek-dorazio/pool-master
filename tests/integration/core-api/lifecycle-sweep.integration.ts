@@ -261,7 +261,7 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
         scoringConfigurationId: await newScoringConfigurationId(getPrisma(), PICK_EM_SCORING),
         contestId: contest.id,
         templateId: await contestTemplateId(getPrisma(), contest.id),
-        rulesConfigurationId: await newRulesConfigurationId(getPrisma(), { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP }),
+        rulesConfigurationId: await newRulesConfigurationId(getPrisma(), { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }),
       }))),
     });
     const seasonEntries = await getPrisma().contestEntry.findMany({ where: { contestId: season.id }, orderBy: { name: 'asc' } });
@@ -414,7 +414,7 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
         scoringConfigurationId: await templateScoringConfigurationId(getPrisma(), await contestTemplateId(getPrisma(), season.id)),
         contestId: season.id,
         templateId: await contestTemplateId(getPrisma(), season.id),
-        rulesConfigurationId: await newRulesConfigurationId(getPrisma(), { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP }),
+        rulesConfigurationId: await newRulesConfigurationId(getPrisma(), { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }),
       },
     });
     const weekTwoSlot = await entrySlotOfEventRow(getPrisma(), season.id, weekTwo.event.id);

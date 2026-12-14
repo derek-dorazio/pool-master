@@ -73,13 +73,34 @@ export const RandomDrawContestRulesSchema = z.object({
 }).describe("Random-draw rules: the commissioner's draw deals every entry the same number of the field at random.");
 export type RandomDrawContestRules = z.infer<typeof RandomDrawContestRulesSchema>;
 
+const PICK_EM_RULES_DESCRIPTION = "Pick'em rules: pick a team in every game of each event, by its mode. What a correct pick names, the winner or the team that covers the spread, is a scoring setting (#2018).";
+const pickEmMode = z.enum(PickEmMode)
+  .describe('STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.');
+const rankedTopN = z.number().int().min(1);
+const RANKED_TOP_N_DESCRIPTION = "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise).";
+
+/**
+ * A pick'em's rules as a commissioner sends them: `rankedTopN` may be left out. `storedContestRules`
+ * writes it in (null: every game), so only a request has this shape.
+ */
+const PickEmContestRulesRequestSchema = z.object({
+  contestType: z.literal(ContestType.PICK_EM),
+  mode: pickEmMode,
+  rankedTopN: rankedTopN.nullable().optional()
+    .describe(`${RANKED_TOP_N_DESCRIPTION} Left out or null: every game of the week.`),
+}).describe(PICK_EM_RULES_DESCRIPTION);
+type PickEmContestRulesRequest = z.infer<typeof PickEmContestRulesRequestSchema>;
+
+/**
+ * A pick'em's rules as they are stored and as every response carries them (#2165, #3162): `rankedTopN`
+ * always there, null for every game, so nothing that reads a contest's or a template's rules applies a default.
+ */
 export const PickEmContestRulesSchema = z.object({
   contestType: z.literal(ContestType.PICK_EM),
-  mode: z.enum(PickEmMode)
-    .describe('STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.'),
-  rankedTopN: z.number().int().min(1).nullable().optional()
-    .describe("A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week."),
-}).describe("Pick'em rules: pick a team in every game of each event, by its mode. What a correct pick names, the winner or the team that covers the spread, is a scoring setting (#2018).");
+  mode: pickEmMode,
+  rankedTopN: rankedTopN.nullable()
+    .describe(`${RANKED_TOP_N_DESCRIPTION} Null: every game of the week.`),
+}).describe(PICK_EM_RULES_DESCRIPTION);
 export type PickEmContestRules = z.infer<typeof PickEmContestRulesSchema>;
 
 export const BracketContestRulesSchema = z.object({
@@ -229,10 +250,14 @@ export function survivorLivesOf(rules: ContestRules | null | undefined): number 
 }
 
 /**
- * Rules as a request names them: a survivor's `lives` and `reuseTeamsOnceAllUsed` may be left out.
+ * Rules as a request names them: a survivor's `lives` and `reuseTeamsOnceAllUsed`, and a pick'em's
+ * `rankedTopN`, may be left out.
  * `storedContestRules` turns them into `ContestRules`, the only way to get one from a request.
  */
-export type ContestRulesInput = Exclude<ContestRules, SurvivorContestRules> | SurvivorContestRulesRequest;
+export type ContestRulesInput =
+  | Exclude<ContestRules, SurvivorContestRules | PickEmContestRules>
+  | SurvivorContestRulesRequest
+  | PickEmContestRulesRequest;
 
 /** Whether a survivor's teams can be picked again once all are used (#787), when its rules name nothing. */
 const SURVIVOR_REUSE_TEAMS_DEFAULT = true;
@@ -326,7 +351,7 @@ export const ContestRulesRequestSchema = z.discriminatedUnion('contestType', [
   extendRules(BudgetContestRulesSchema, withEntryLimitAndScoring),
   extendRules(RandomDrawContestRulesSchema, withEntryLimitAndScoring),
   extendRules(ClutchCardContestRulesSchema, withEntryLimitAndScoring),
-  extendRules(PickEmContestRulesSchema, withEntryLimitAndScoring),
+  extendRules(PickEmContestRulesRequestSchema, withEntryLimitAndScoring),
   extendRules(SquaresContestRulesSchema, withEntryLimitAndScoring),
   // Last, with bracket: see the note above `ContestRules`.
   extendRules(SurvivorContestRulesRequestSchema, withEntryLimitAndScoring),
@@ -349,7 +374,7 @@ export const ContestRulesEditRequestSchema = z.discriminatedUnion('contestType',
   extendRules(BudgetContestRulesSchema, withEntryLimitScoringAndName),
   extendRules(RandomDrawContestRulesSchema, withEntryLimitScoringAndName),
   extendRules(ClutchCardContestRulesSchema, withEntryLimitScoringAndName),
-  extendRules(PickEmContestRulesSchema, withEntryLimitScoringAndName),
+  extendRules(PickEmContestRulesRequestSchema, withEntryLimitScoringAndName),
   extendRules(SquaresContestRulesSchema, withEntryLimitScoringAndName),
   // Last, with bracket: see the note above `ContestRules`.
   extendRules(SurvivorContestRulesRequestSchema, withEntryLimitScoringAndName),

@@ -18,7 +18,7 @@ import {
   type MatchPlace,
 } from '@poolmaster/shared/domain';
 import { toEntrySlotStatus } from './prisma-contest-entry-repository';
-import { moveEntrySlotStatusOf } from './contest-entry-slot-status';
+import { moveEntrySlotStatusOf, writeEntrySlotTiebreaker } from './contest-entry-slot-status';
 
 type PredictionRow = Awaited<ReturnType<PrismaClient['contestEntryRoundMatchPrediction']['findMany']>>[number];
 
@@ -228,12 +228,7 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
       // The tiebreaker rides on the entry's row for the slot (#717, #2016).
       let slot = tiebreakerValue === undefined
         ? before.slot
-        : toEntrySlotStatus(await tx.contestEntrySlot.upsert({
-          where: { contestEntryId_contestSeasonSlotId: { contestEntryId, contestSeasonSlotId } },
-          create: { contestEntryId, contestId: locked.contestId, contestSeasonSlotId, tiebreakerValue },
-          update: { tiebreakerValue },
-          select: WEEK_SLOT,
-        }));
+        : toEntrySlotStatus(await writeEntrySlotTiebreaker(tx, { contestEntryId, contestId: locked.contestId, contestSeasonSlotId }, tiebreakerValue, WEEK_SLOT));
       if (slotStatus !== null) {
         // The status moves through its one writer (#3160). `decide` chose the move from the status
         // read under the entry's lock, so a move that changes nothing is a fault in `decide`.

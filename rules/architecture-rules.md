@@ -747,13 +747,22 @@ model's unique keys (read from the Prisma DMMF) with a plain value.
   (`where status in from`) that answers what it moved. No other port input carries the column,
   and create names no status (the adapter writes the initial one). A list of "statuses X may
   happen from" is read from the table (`fromsInto`, `isDeclaredStatusMove`), never written beside
-  it. Inside the adapters, the column is written only in its owner's file: a second adapter that
-  must move it calls the owner's function inside its own transaction (`moveEntrySlotStatus` in
-  `adapters/contest-entry-slot-status.ts` is the example). `poolmaster/guarded-status-writes`
-  holds the owner file, with no marker and no exception, and refuses to run when a table has no
-  owner named. Contest, contest entry slot, sport event, Season slot, Season competition and
-  phase, Match and Game, account, league and squad membership, and league and team-owner
-  invitation status are held this way; a status the feed or a root admin sets
+  it. Inside the adapters, every write of the model is in its owner's file (#3223): its creates,
+  its status moves and its other columns, nested writes under another model's relation included.
+  A second adapter that must move the status calls the owner's function inside its own
+  transaction (`moveEntrySlotStatus` in `adapters/contest-entry-slot-status.ts` is the example),
+  and one that must write the model's other columns calls the owner's column writer, whose data
+  is typed `WithoutStatus<…>` (`adapters/without-status.ts`), so a value carrying a status does
+  not compile wherever it was built (`updateGame` in `adapters/match-status.ts`).
+  `poolmaster/guarded-status-writes` holds the owner file without reading the data, with no
+  marker and no exception, and refuses to run when a table has no owner named. Because it does
+  not read the data, a `create`, `update` or `upsert` whose data could hold a relation write
+  leading to a tabled model is written as an object literal at the call, or typed so that it
+  holds no such relation (a row of columns, a `*Many` input); a tabled model's delegate is never
+  kept in a variable, passed on or reached by a computed key outside its owner. Contest, contest
+  entry slot, sport event, Season slot, Season competition and phase, Match and Game, account,
+  league and squad membership, and league and team-owner invitation status are held this way; a
+  status the feed or a root admin sets
   gets an any-to-any table and the same one writer. The other statuses follow (#3160), and
   until each has its table the next bullet holds it.
 - **A status column with no table yet moves only through a guarded write.** A write that sets a status (a column

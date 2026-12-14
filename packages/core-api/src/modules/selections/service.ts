@@ -61,6 +61,7 @@ import type {
   ContestEntryRepository,
   ContestRepository,
   LeagueMembershipRepository,
+  LockedEntryPick,
   PendingDrawReceipts,
   SportEventParticipantRepository,
   ParticipantRepository,
@@ -74,7 +75,6 @@ import {
   type ContestEntryPickService,
   type EntryChangeResult,
   type LockedEntryEvent,
-  type LockedEntryPick,
 } from '../contest-entry-picks';
 import type { ContestService, EntrySubmittedReceiptInput } from '../contests/service';
 import { areEventPicksOpen, areEventPicksRevealed, contestEventWindow } from '../contests/entry-window';

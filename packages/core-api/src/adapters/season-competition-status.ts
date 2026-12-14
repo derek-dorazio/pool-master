@@ -6,7 +6,8 @@
  * column out: the schema default is SCHEDULED.
  */
 
-import type { Prisma } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
+import type { WithoutStatus } from './without-status';
 import type { SeasonCompetitionMove } from '@poolmaster/shared/db';
 import type { SeasonCompetitionStatusMove } from '@poolmaster/shared/domain';
 
@@ -35,4 +36,30 @@ export async function moveSeasonPhaseStatus(tx: Prisma.TransactionClient, season
     select: { id: true },
   });
   return rows.map((row) => row.id);
+}
+
+/** Creates a Season's phases, each in its first status (the column's default). */
+export function createSeasonPhases(
+  db: PrismaClient | Prisma.TransactionClient,
+  rows: readonly WithoutStatus<Prisma.SportLeagueSeasonPhaseCreateManyInput>[],
+): Prisma.PrismaPromise<Prisma.BatchPayload> {
+  return db.sportLeagueSeasonPhase.createMany({ data: [...rows] });
+}
+
+/** Creates a Season's competitions, each in its first status. Answers them as `select` picks them. */
+export function createSeasonCompetitions<S extends Prisma.SportLeagueSeasonCompetitionSelect>(
+  db: PrismaClient | Prisma.TransactionClient,
+  rows: readonly WithoutStatus<Prisma.SportLeagueSeasonCompetitionCreateManyInput>[],
+  select: S,
+) {
+  return db.sportLeagueSeasonCompetition.createManyAndReturn({ data: [...rows], select });
+}
+
+/** Writes the columns other than the status of the Season competitions the caller's filter picks; answers the unsent statement. */
+export function updateSeasonCompetitionsWhere(
+  db: PrismaClient | Prisma.TransactionClient,
+  where: Prisma.SportLeagueSeasonCompetitionWhereInput,
+  data: WithoutStatus<Prisma.SportLeagueSeasonCompetitionUncheckedUpdateManyInput>,
+): Prisma.PrismaPromise<Prisma.BatchPayload> {
+  return db.sportLeagueSeasonCompetition.updateMany({ where, data });
 }

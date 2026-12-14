@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
+import { updateContest } from './prisma-contest-repository';
 import type {
   ContestConfigTemplateRepository,
   ContestConfigTemplateUpdate,
@@ -61,18 +62,17 @@ export class PrismaContestConfigurationRepository
   /** Edit contest's one write: the rules and entry limit, any scoring and name, in one transaction (#2018, #2120, #2626). */
   async editSettings(id: string, edit: ContestConfigurationEdit): Promise<ContestConfiguration> {
     const row = await forgettingReads([ReadMemoKey.contestConfiguration, ReadMemoKey.contest], () => this.prisma.$transaction(async (tx) => {
-      const { scoringConfigurationId, rulesConfigurationId } = await tx.contestConfiguration.findUniqueOrThrow({
+      const { contestId, scoringConfigurationId, rulesConfigurationId } = await tx.contestConfiguration.findUniqueOrThrow({
         where: { id },
-        select: { scoringConfigurationId: true, rulesConfigurationId: true },
+        select: { contestId: true, scoringConfigurationId: true, rulesConfigurationId: true },
       });
+      // The contest's own row is written by its owner (#3223), before the configuration is read back with it.
+      if (edit.contestName !== undefined) await updateContest(tx, contestId, { name: edit.contestName });
       if (edit.scoring !== undefined) await replaceScoring(tx, scoringConfigurationId, edit.scoring);
       await replaceRules(tx, rulesConfigurationId, edit.rules);
       return tx.contestConfiguration.update({
         where: { id },
-        data: {
-          maxEntriesPerSquad: edit.maxEntriesPerSquad,
-          ...(edit.contestName !== undefined && { contest: { update: { name: edit.contestName } } }),
-        },
+        data: { maxEntriesPerSquad: edit.maxEntriesPerSquad },
         include: CONFIGURATION_INCLUDE,
         relationLoadStrategy: 'join',
       });

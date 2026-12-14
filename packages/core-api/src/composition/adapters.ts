@@ -11,6 +11,7 @@ import type {
   ContestConfigTemplateRepository,
   ContestConfigurationRepository,
   ContestEntryPickRepository,
+  ContestEntryPickWriter,
   ContestEntryRepository,
   ContestEntryRoundMatchPredictionRepository,
   ContestEntrySlotStandingRepository,
@@ -93,6 +94,7 @@ import { PrismaChampionshipRepository } from '../adapters/prisma-championship-re
 import { PrismaChampionshipYearRepository } from '../adapters/prisma-championship-year-repository';
 import { PrismaClutchCardOfferingReader } from '../adapters/prisma-clutch-card-offering-reader';
 import { PrismaContestEntryPickRepository } from '../adapters/prisma-contest-entry-pick-repository';
+import { PrismaContestEntryPickWriter } from '../adapters/prisma-contest-entry-pick-writer';
 import { PrismaContestEntryRepository, PrismaStandingsEmailPositionRepository } from '../adapters/prisma-contest-entry-repository';
 import { PrismaContestEntryRoundMatchPredictionRepository } from '../adapters/prisma-contest-entry-round-match-prediction-repository';
 import { PrismaContestEntryStandingRepository, PrismaContestEntrySlotStandingRepository } from '../adapters/prisma-contest-entry-standing-repository';
@@ -200,6 +202,7 @@ export function buildAdapters(prisma: PrismaClient, { leagueMembershipCache }: B
   const contestConfigTemplates: ContestConfigTemplateRepository = new PrismaContestConfigTemplateRepository(prisma);
   const contestEntries: ContestEntryRepository = new PrismaContestEntryRepository(prisma);
   const contestEntryPicks: ContestEntryPickRepository = new PrismaContestEntryPickRepository(prisma);
+  const contestEntryPickWriter: ContestEntryPickWriter = new PrismaContestEntryPickWriter(prisma);
   const contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository = new PrismaContestEntryRoundMatchPredictionRepository(prisma);
   const contestEntryStandings: ContestEntryStandingRepository = new PrismaContestEntryStandingRepository(prisma);
   const contestEntrySlotStandings: ContestEntrySlotStandingRepository = new PrismaContestEntrySlotStandingRepository(prisma);
@@ -285,6 +288,7 @@ export function buildAdapters(prisma: PrismaClient, { leagueMembershipCache }: B
     contestConfigTemplates,
     contestEntries,
     contestEntryPicks,
+    contestEntryPickWriter,
     contestEntryRoundMatchPredictions,
     contestEntryStandings,
     contestEntrySlotStandings,

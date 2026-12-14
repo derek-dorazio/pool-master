@@ -79,7 +79,7 @@ function template(id: string, contestType: ContestType, coverageMode: TemplateCo
     sortOrder: 0,
     isDefault: true,
     active: true,
-    rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP },
+    rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null },
     maxEntriesPerSquad: 1,
     scoring: PICK_EM_SCORING,
     tiebreaker: null,
