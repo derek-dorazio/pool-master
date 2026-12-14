@@ -720,6 +720,12 @@ how auth, transactions, jobs, events, caching, the clock, errors or logging work
   the proposal is narrowed (principle 8, *No grandfathering*).
 - **Prefer the standard tool.** If the framework, the compiler or a well-known library already
   does it, the proposal says why that is not used.
+- **Every custom lint rule keeps its reason.** The header of each rule in `eslint-rules/` names
+  the rule it enforces, `Rule: rules/<file>.md §<n> *<heading>*`, and why no earlier step of
+  `architecture-principles.md` §3 can hold it, `Why lint: <what the compiler cannot see>`; a rule
+  a planned change will replace says `Why lint until #<ticket>:` instead.
+  `rules:check:lint-rule-reasons` fails a rule without both lines, or whose `Rule:` names a
+  section that does not exist.
 
 ### Know The CI Baseline Before You Start
 
@@ -1070,28 +1076,6 @@ Rules:
 - For repeated migration incidents in shared environments, stop after two failed
   repair attempts and inspect the real database/task state before pushing a
   third code tweak. Do not use CI as a blind migration experiment loop.
-
-### Enforce by type first
-
-A new rule is held by the strongest thing that can hold it (Derek, 2026-12-13: "explore why this
-can't be more strongly typed and enforced in code"). In order:
-
-1. **A type**, generated from the model where the fact lives there (schema `///` comments, enums,
-   maps), so the code that breaks the rule does not compile.
-2. **A module boundary**: what a module exports, what a package can resolve, which dependencies a
-   layer is handed. Code that cannot reach a thing cannot misuse it.
-3. **A startup refusal**: the app refuses to boot when the rule is broken (for example, an
-   `onRoute` check).
-4. **Lint**, only for what the compiler cannot see: whether a loop is bounded, which strings are
-   names, the global `Date`, JSX text.
-
-A plan, scan or PR that proposes a lint rule, a check script or a guard names the three stronger
-options and says why each cannot hold the rule. A rule that a type could hold becomes the type,
-and its lint rule, allow marker and any list go in the same PR. An allow marker is never added to
-a rule a type could hold. Each rule in `eslint-rules/` carries a `Why lint:` line in its header
-saying what the compiler cannot see; a rule moving to a type says `Why lint until #<n>:` with the
-ticket that replaces it. `rules:check:lint-rule-reasons` fails a rule without one. A reviewer reads
-for this (`rules/review-triggers.md` §9 item 14).
 
 ### Allow markers
 

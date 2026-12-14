@@ -1,7 +1,8 @@
 /**
  * Every custom lint rule names the rule it enforces and says why lint, not something stronger,
- * holds it (`rules/workflow-rules.md` §3 *Enforce by type first*). Lint is the weakest way to hold
- * a rule: it runs only where it is configured and an allow marker silences it. So the first
+ * holds it (`rules/workflow-rules.md` §2 *Architecture review before a cross-cutting change*;
+ * `rules/architecture-principles.md` §3 *How a rule is enforced*). A custom rule is the last step:
+ * it runs only where it is configured. So the first
  * comment block of each rule in `eslint-rules/` carries two lines:
  *
  * - `Rule: rules/<file>.md §<n> *<heading>*`, the rule's owner: a section that exists, under a
@@ -57,7 +58,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (problems.length > 0) {
     console.error(
       'Each lint rule names the rule it enforces and why a model change, a type, a module boundary or '
-        + 'a startup refusal cannot hold it (rules/workflow-rules.md §3 *Enforce by type first*):\n'
+        + 'a startup refusal cannot hold it (rules/architecture-principles.md §3 *How a rule is enforced*):\n'
         + problems.map(([file, problem]) => `  ${dir}/${file}: ${problem}`).join('\n'),
     );
     process.exit(1);

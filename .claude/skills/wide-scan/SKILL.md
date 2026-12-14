@@ -82,10 +82,10 @@ Each finding has:
   league's (`rules/workflow-rules.md` §1 *One global solution, never one sport's*).
 - **Verdict**: real defect (with its severity and any date it is due by), acceptable (and
   why), or already ticketed.
-- **Prevention**, when the finding is a pattern that could recur: the type, module boundary or
-  startup refusal that would make it impossible to write, before any lint rule or check, and why
-  each stronger option cannot hold it if the scan proposes lint (`rules/workflow-rules.md` §3
-  *Enforce by type first*).
+- **Prevention**, when the finding is a pattern that could recur: the earliest step that would
+  make it impossible to write (the model, the API contract, structure, a type, a startup
+  refusal, a real-path test), and, if the scan proposes lint, why no earlier step can hold it
+  (`rules/architecture-principles.md` §3 *How a rule is enforced*).
 
 ## Step 3 — write the report
 
