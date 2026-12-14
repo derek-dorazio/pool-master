@@ -53,7 +53,13 @@ import { contestManagementModule } from '../../packages/core-api/src/modules/con
 import { cupsModule } from '../../packages/core-api/src/modules/cups/routes';
 import { championshipModule } from '../../packages/core-api/src/modules/championship/routes';
 import { historyModule } from '../../packages/core-api/src/modules/history/routes';
-import { createYearReviewService } from '../../packages/core-api/src/modules/history/wiring';
+import { HistoryService } from '../../packages/core-api/src/modules/history/service';
+import { YearReviewService } from '../../packages/core-api/src/modules/history/year-review-service';
+import { buildAdapters, type Adapters } from '../../packages/core-api/src/composition/adapters';
+import { leagueMembershipCache } from '../../packages/core-api/src/core/wiring';
+import { createEventPageService } from '../../packages/core-api/src/modules/event-pages/wiring';
+import type { EventPageService } from '../../packages/core-api/src/modules/event-pages/service';
+import { createContestOpeningReader } from '../../packages/core-api/src/modules/contest-management/wiring';
 import { eventPagesModule } from '../../packages/core-api/src/modules/event-pages/routes';
 import { contestConfigTemplatesModule } from '../../packages/core-api/src/modules/contest-config-templates/routes';
 import { participantsModule } from '../../packages/core-api/src/modules/participants/routes';
@@ -161,7 +167,7 @@ import { upcomingStartsModule } from '../../packages/core-api/src/modules/ingest
 import { UpcomingStartsService } from '../../packages/core-api/src/modules/ingestion/upcoming-starts-service';
 import { PrismaUpcomingStartsReader } from '../../packages/core-api/src/adapters/prisma-upcoming-starts-reader';
 import { CupCrowningService } from '../../packages/core-api/src/modules/cups/cup-crowning-service';
-import { createCupService } from '../../packages/core-api/src/modules/cups/wiring';
+import { CupService } from '../../packages/core-api/src/modules/cups/service';
 import { ProviderSyncFindingService } from '../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { IngestionPersistence } from '../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import { resolveMappedParticipantFindingsJobHandler } from '../../packages/core-api/src/modules/ingestion/findings/mapped-participant-findings-job';
@@ -250,6 +256,23 @@ let backgroundJobsHeld = false;
  * no poll timer: a queued job wakes the runner. `runWith` binds the handlers, which usually need
  * the service the queue was handed to.
  */
+/** Every adapter, as the app's composition root builds them, over the test client. */
+export function integrationAdapters(prisma: PrismaClient = getAppPrisma()): Adapters {
+  return buildAdapters(prisma, { leagueMembershipCache });
+}
+
+/** The event page service, as index.ts wires it. */
+export function integrationEventPages(prisma: PrismaClient = getAppPrisma(), adapters: Adapters = integrationAdapters(prisma)): EventPageService {
+  return createEventPageService({
+    now: () => new Date(),
+    pages: adapters.eventPages,
+    openingReader: () => createContestOpeningReader(prisma),
+    clutchCardOffering: adapters.clutchCardOfferings,
+    polls: adapters.pollRanks,
+    scoringProfiles: adapters.platformScoringProfiles,
+  });
+}
+
 export function integrationBackgroundJobs(prisma: PrismaClient = getAppPrisma()): {
   queue: BackgroundJobQueue;
   runWith: (handlers: Partial<BackgroundJobHandlers>, abandonedRuns?: Pick<ProviderSyncRunLedger, 'failAbandonedRunsOfJob'>) => BackgroundJobRunner;
@@ -540,6 +563,29 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   const contestNotices = createContestNotices(prisma, { email, jobs: backgroundJobs.queue, appBaseUrl: readApplicationBaseUrl(process.env), logger: testApp.log });
   const contestEmailJobs = createContestEmailJobs(prisma, { notices: contestNotices, logger: testApp.log });
   const leaderboardRebuilder = createContestService(prisma, testApp.log, { planEntitlements });
+  // The adapters and the cup, history and event page services, as index.ts builds them (#3004).
+  const adapters = integrationAdapters(prisma);
+  const championshipService = createChampionshipService(prisma, testApp.log);
+  const cupService = new CupService({
+    now: () => new Date(),
+    cups: adapters.cups,
+    leagues: adapters.leagues,
+    pointsProfiles: adapters.pointsProfiles,
+    liveContests: leaderboardRebuilder,
+    squads: adapters.squads,
+    sportLeagues: adapters.sportLeagues,
+    logger: testApp.log,
+  });
+  const historyService = new HistoryService({
+    finishes: adapters.championships,
+    squads: adapters.squads,
+    leagues: adapters.leagues,
+    championship: championshipService,
+    cups: cupService,
+    closedYears: adapters.leagueChampionshipYears,
+    logger: testApp.log,
+  });
+  const eventPageService = integrationEventPages(prisma, adapters);
   // What follows each change (#1946), as in index.ts.
   const domainEvents = new DomainEvents({ queue: backgroundJobs.queue, sportEventChanged: contestNotices });
   const contestSettlement = createContestSettlementService(prisma, testApp.log, { domainEvents, jobs: backgroundJobs.queue, findings: integrationSyncFindings(prisma) });
@@ -595,7 +641,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     domainEvents,
   });
   // The year-end job (#2021, #2666), as index.ts wires it.
-  const championshipYears = new ChampionshipYearCloseService({ now: () => new Date(), years: new PrismaLeagueChampionshipYearRepository(prisma), standings: createChampionshipService(prisma, testApp.log), domainEvents, logger: testApp.log });
+  const championshipYears = new ChampionshipYearCloseService({ now: () => new Date(), years: new PrismaLeagueChampionshipYearRepository(prisma), standings: championshipService, domainEvents, logger: testApp.log });
   // The check of one due championship year (#2922), as index.ts wires it.
   const championshipYearCheck = new ChampionshipYearCheck({
     now: () => new Date(),
@@ -605,12 +651,22 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     logger: testApp.log,
   });
   // The closed year's review (#2666), as index.ts wires it.
-  const yearReviews = createYearReviewService(prisma, { email, planEntitlements, logger: testApp.log });
+  const yearReviews = new YearReviewService({
+    history: historyService,
+    leagues: adapters.leagues,
+    memberships: adapters.leagueMemberships,
+    squadMemberships: adapters.squadMemberships,
+    users: adapters.users,
+    appBaseUrl: readApplicationBaseUrl(process.env),
+    email,
+    planEntitlements,
+    logger: testApp.log,
+  });
   // Cups crowning on their own (#2036), and a correction to a crowned cup's contest raising a finding, as index.ts wires them.
   const cupCrowning = new CupCrowningService({
     now: () => new Date(),
     cups: new PrismaCupRepository(prisma),
-    standings: createCupService(prisma, testApp.log, planEntitlements),
+    standings: cupService,
     findings: integrationSyncFindings(prisma, providerSettings),
     jobs: backgroundJobs.queue,
     logger: testApp.log,
@@ -681,19 +737,20 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   testApp.register(squadsModule, { prefix: '/api/v1/leagues/:id/squads', email, memberJoined });
   testApp.register(invitationsModule, { prefix: '/api/v1/invitations', email, memberJoined });
   testApp.register(teamInvitationsModule, { prefix: '/api/v1/team-invitations', email, memberJoined, signInRateLimit });
-  testApp.register(contestsModule, { prefix: '/api/v1/leagues/:id/contests', email, planEntitlements, domainEvents });
+  testApp.register(contestsModule, { prefix: '/api/v1/leagues/:id/contests', email, planEntitlements, domainEvents, cupService });
   testApp.register(contestManagementModule, {
     prefix: '/api/v1/leagues/:id/contest-management',
     email,
     planEntitlements,
     domainEvents,
+    cupService,
   });
   testApp.register(contestsByIdModule, { prefix: '/api/v1/contests', email, planEntitlements });
   // The trophy room's routes, for the query-scaling tests of its reads (#1242).
   const closedYears = new PrismaLeagueChampionshipYearRepository(prisma);
-  testApp.register(cupsModule, { prefix: '/api/v1/leagues/:id/cups', planEntitlements, closedYears });
+  testApp.register(cupsModule, { prefix: '/api/v1/leagues/:id/cups', planEntitlements, closedYears, cupService, cups: adapters.cups, leagueMemberships: adapters.leagueMemberships });
   testApp.register(championshipModule, { prefix: '/api/v1/leagues/:id/championship', planEntitlements, closedYears });
-  testApp.register(historyModule, { prefix: '/api/v1/leagues/:id/history', planEntitlements, closedYears });
+  testApp.register(historyModule, { prefix: '/api/v1/leagues/:id/history', planEntitlements, closedYears, historyService, leagueMemberships: adapters.leagueMemberships });
   testApp.register(participantsModule, { prefix: '/api/v1/participants', domainEvents });
   testApp.register(usersModule, { prefix: '/api/v1/users', email, emailPreferences: outbox.preferences });
   testApp.register(eventsModule, {
@@ -705,7 +762,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     readEmailConfig: integrationEmailConfig,
   });
   testApp.register(sportsModule, { prefix: '/api/v1/sports' });
-  testApp.register(eventPagesModule, { prefix: '/api/v1/event-pages' });
+  testApp.register(eventPagesModule, { prefix: '/api/v1/event-pages', eventPageService });
   testApp.register(contestConfigTemplatesModule, { prefix: '/api/v1/contest-config-templates', cdn });
   testApp.register(sportLeaguesModule, { prefix: '/api/v1/sport-leagues', cdn, providers, webhookProviderIds, domainEvents });
   const profiles = createProfileServices(prisma, testApp.log);
