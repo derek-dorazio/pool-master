@@ -177,6 +177,10 @@ export const enUS = {
       WALKOVER: { name: 'Walkover', short: 'w/o' },
       DEFAULT: { name: 'Default', short: 'def.' },
     },
+    LineupValue: {
+      TIER: 'Tier',
+      PRICE: 'Price',
+    },
     MatchSideOutcome: {
       PENDING: 'Undecided',
       WON: 'Won',
@@ -4366,8 +4370,6 @@ export const enUS = {
       scheduleCancelledLine: '{{event}} cancelled: no points.',
       scheduleMoreEarlier: '{{lines}} Plus {{n}} more earlier.',
       switcherEvent: 'Event',
-      lineupTier: 'Tier',
-      lineupPrice: 'Price',
       statusCreated: 'Created',
       statusUpdated: 'Updated',
       squaresTaken: '{{claimed}} of {{total}} boxes taken',
