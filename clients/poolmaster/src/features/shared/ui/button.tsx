@@ -1,64 +1,52 @@
 import { Slot } from "@radix-ui/react-slot";
-import { cva, type VariantProps } from "class-variance-authority";
+import type { VariantProps } from "class-variance-authority";
 import type { ComponentProps } from "react";
 import { Link, type LinkProps } from "react-router";
-import { cn, PHONE_TAP_TARGET } from "./class-names";
+import { buttonVariants } from "./button-variants";
+import { cn } from "./class-names";
 
-const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 rounded-md text-sm font-semibold uppercase tracking-button transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-60",
-  {
-    variants: {
-      variant: {
-        primary: "bg-primary text-primary-foreground hover:opacity-90",
-        secondary:
-          "border border-border bg-background text-foreground hover:bg-muted/40",
-        subtle:
-          "border border-primary/30 bg-primary/10 text-foreground hover:border-primary/40 hover:bg-primary/15",
-        ghost: "text-foreground hover:bg-muted/50",
-        /** A plain action on a navy panel: a light white fill and a clear white edge, so it reads as a button. */
-        inverse: "border border-inverse-border-strong bg-on-inverse-subtle text-on-inverse hover:bg-on-inverse-hover",
-        danger:
-          "border border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/15",
-        icon: "border border-border bg-background text-muted-foreground hover:bg-muted/40",
-        /** A quiet text action in blue small caps, such as Retry at the end of an error line. */
-        link: "font-display text-xs font-bold text-label hover:underline",
-      },
-      size: {
-        auto: "min-h-12 px-4 py-3",
-        xs: "h-7 min-w-7 rounded-md px-1.5",
-        sm: "h-9 px-3",
-        md: "h-12 px-4",
-        lg: "h-14 px-5",
-        icon: "h-12 w-12 p-0",
-        /** Fills a small board cell, such as a squares box, which draws its own look around it. */
-        cell: "size-full rounded-[inherit] p-0 text-xs",
-      },
-      /**
-       * `row` is a button drawn as a line of content rather than a call to action: sentence
-       * case, full width, left aligned, and tall enough to wrap. Colour still comes from `variant`.
-       */
-      layout: {
-        button: "",
-        row: "w-full justify-start whitespace-normal text-left normal-case tracking-normal",
-      },
-    },
-    compoundVariants: [
-      // A text action is as easy to tap on a phone as any other button (#930).
-      { variant: "link", className: PHONE_TAP_TARGET },
-      { layout: "row", size: "sm", className: "h-auto min-h-9 py-1.5" },
-      { layout: "row", size: "md", className: "h-auto min-h-12 py-2" },
-      { layout: "row", size: "lg", className: "h-auto min-h-14 py-2" },
-    ],
-    defaultVariants: {
-      variant: "primary",
-      size: "md",
-      layout: "button",
-    },
-  },
-);
+/**
+ * Where a button sits, never how it looks: its look is `variant`, `size` and `layout`, and a look
+ * they don't offer is a new variant here. So a button takes no `className` (#1615, #3163).
+ */
+export type ButtonPlacement = {
+  /** `full`: its container's width. `fullOnPhone`: full on a phone, its own width from `sm` up. */
+  width?: "full" | "fullOnPhone";
+  /** Keeps its own width in a flex row that runs short. */
+  noShrink?: boolean;
+  /** Pushed to the end of its flex row. */
+  atRowEnd?: boolean;
+  /** Space above it, from the content it follows. */
+  spaceAbove?: boolean;
+  /** A little space after it, from the text it leads. */
+  spaceAfter?: boolean;
+  /** Sits in a line of text without making the line taller: pulls back 4px (`sm`) or 8px (`md`) top and bottom. */
+  inLine?: "sm" | "md";
+};
 
-export type ButtonProps = ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & {
+const PLACEMENT_WIDTH = { full: "w-full", fullOnPhone: "w-full sm:w-auto" } as const;
+const PLACEMENT_IN_LINE = { sm: "-my-1", md: "-my-2" } as const;
+
+function placementClassName(placement: ButtonPlacement | undefined) {
+  if (!placement) return undefined;
+  return cn(
+    placement.width ? PLACEMENT_WIDTH[placement.width] : null,
+    placement.noShrink ? "shrink-0" : null,
+    placement.atRowEnd ? "ml-auto" : null,
+    placement.spaceAbove ? "mt-3" : null,
+    placement.spaceAfter ? "mr-1" : null,
+    placement.inLine ? PLACEMENT_IN_LINE[placement.inLine] : null,
+  );
+}
+
+type ButtonLook = Omit<VariantProps<typeof buttonVariants>, "className"> & {
+  /** For `variant="choice"`: the option is chosen. */
+  isSelected?: boolean;
+  placement?: ButtonPlacement;
+};
+
+export type ButtonProps = Omit<ComponentProps<"button">, "className"> &
+  ButtonLook & {
     asChild?: boolean;
     isLoading?: boolean;
   };
@@ -66,10 +54,11 @@ export type ButtonProps = ComponentProps<"button"> &
 export function Button({
   asChild = false,
   children,
-  className,
   disabled,
   isLoading = false,
+  isSelected,
   layout,
+  placement,
   size,
   type = "button",
   variant,
@@ -79,7 +68,8 @@ export function Button({
 
   return (
     <Component
-      className={cn(buttonVariants({ className, layout, size, variant }))}
+      className={cn(buttonVariants({ layout, size, variant }), placementClassName(placement))}
+      data-selected={isSelected || undefined}
       disabled={disabled || isLoading}
       type={asChild ? undefined : type}
       {...props}
@@ -89,16 +79,16 @@ export function Button({
   );
 }
 
-export type LinkButtonProps = LinkProps &
-  VariantProps<typeof buttonVariants> & {
+export type LinkButtonProps = Omit<LinkProps, "className"> &
+  Omit<ButtonLook, "isSelected"> & {
     isDisabled?: boolean;
   };
 
 export function LinkButton({
   children,
-  className,
   isDisabled = false,
   layout,
+  placement,
   size,
   variant,
   ...props
@@ -107,7 +97,8 @@ export function LinkButton({
     <Link
       aria-disabled={isDisabled}
       className={cn(
-        buttonVariants({ className, layout, size, variant }),
+        buttonVariants({ layout, size, variant }),
+        placementClassName(placement),
         isDisabled ? "pointer-events-none opacity-60" : null,
       )}
       {...props}

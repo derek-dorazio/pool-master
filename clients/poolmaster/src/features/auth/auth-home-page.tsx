@@ -16,9 +16,9 @@ import {
   Heading,
   Input,
   LinkButton,
+  PanelTabbedCard,
   PasswordInput,
   refetchFailed,
-  TabbedCard,
 } from "@/features/shared/ui";
 import { HowItWorksSteps } from "@/features/contest-types/how-it-works";
 import {
@@ -293,7 +293,7 @@ export function AuthHomePage() {
       </FormField>
 
       <Button
-        className="w-full"
+        placement={{ width: "full" }}
         data-testid="auth-login-submit"
         disabled={isSubmitting}
         type="submit"
@@ -334,10 +334,9 @@ export function AuthHomePage() {
             testId="auth-invite-preview-error"
           />
         ) : null}
-        <TabbedCard
+        <PanelTabbedCard
           aria-label={displayString('page.auth.authHomeSignInOr')}
           onValueChange={(nextMode) => setMode(nextMode === "register" ? "register" : "login")}
-          radius="panel"
           tabs={[
             { content: loginView, label: displayString('page.auth.authHomeSignIn'), testId: "auth-mode-login", value: "login" },
             {

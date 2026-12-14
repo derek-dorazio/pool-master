@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/shared/display-strings';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useMemo } from 'react';
 import type { ChampionshipStandingRowDto } from '@/lib/api';
-import { Button, cn, formatOrdinal, Text, useDisplayPreferences } from '@/features/shared/ui';
+import { Button, formatOrdinal, Text, useDisplayPreferences } from '@/features/shared/ui';
 import type { ContestResultFilter } from './championship-view';
 import { squadStandingColumns } from './squad-standing-columns';
 import { SquadStandingsGrid } from './squad-standings-grid';
@@ -106,11 +106,10 @@ function CountButton({
     <Button
       aria-label={label}
       aria-pressed={isActive}
-      className={cn('font-semibold tabular-nums', !isActive && 'text-primary underline-offset-2 hover:underline')}
       data-testid={testId}
       onClick={onClick}
       size="xs"
-      variant={isActive ? 'primary' : 'ghost'}
+      variant={isActive ? 'primary' : 'count'}
     >
       {count}
     </Button>

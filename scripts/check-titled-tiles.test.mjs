@@ -11,6 +11,11 @@ describe('check-titled-tiles (#1562)', () => {
     assert.equal(countTitledTiles('<Tile><SectionTitle title="Caps" /></Tile>'), 1);
   });
 
+  it('counts a PanelCard that holds its own title as a titled tile, since it is a Tile with the panel corner', () => {
+    assert.equal(countTitledTiles('<PanelCard><Heading level={2}>Up next</Heading></PanelCard>'), 1);
+    assert.equal(countTitledTiles('<PanelCard><Tile><Heading>Inner</Heading></Tile></PanelCard>'), 1);
+  });
+
   it('leaves an untitled Tile alone, and a SectionCard, whose title is its own', () => {
     assert.equal(countTitledTiles('<Tile><p>Body</p></Tile>'), 0);
     assert.equal(countTitledTiles('<SectionCard title="Caps"><Heading level={4}>x</Heading></SectionCard>'), 0);

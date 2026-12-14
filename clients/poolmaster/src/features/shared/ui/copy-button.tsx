@@ -10,7 +10,7 @@ const COPIED_RESET_MS = 2000;
 
 type CopyState = "copied" | "failed" | "idle";
 
-export type CopyButtonProps = Pick<ButtonProps, "className" | "disabled" | "size" | "variant"> & {
+export type CopyButtonProps = Pick<ButtonProps, "disabled" | "placement" | "size" | "variant"> & {
   /** What lands on the clipboard. */
   text: string;
   /** The button's words; an icon-only button uses them as its accessible name. */
@@ -30,7 +30,7 @@ export type CopyButtonProps = Pick<ButtonProps, "className" | "disabled" | "size
  * (an insecure origin, a denied permission) it says that instead, in place, and logs it.
  */
 export function CopyButton({
-  className,
+  placement,
   copiedLabel = displayString('page.shared.copyCopied'),
   disabled,
   failedMessage = displayString('page.shared.copyFailed'),
@@ -64,7 +64,7 @@ export function CopyButton({
     <span className="relative inline-flex flex-col gap-1">
       <Button
         aria-label={iconOnly ? label : undefined}
-        className={className}
+        placement={placement}
         data-testid={testId}
         disabled={disabled}
         onClick={() => void handleCopy()}

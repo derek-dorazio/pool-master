@@ -12,7 +12,7 @@ export { CopyButton } from "./copy-button";
 export { Breadcrumbs, PageHeader, type PageHeaderProps } from "./page-header";
 export { PendingPage } from "./pending-page";
 export { PageTabs, type PageLinkTab, type PageStateTab } from "./page-tabs";
-export { TabbedCard, type TabbedCardTab } from "./tabbed-card";
+export { PanelTabbedCard, TabbedCard, type TabbedCardTab } from "./tabbed-card";
 export { FilterPicker, type FilterPickerGroup, type FilterPickerOption } from "./filter-picker";
 export { YearPicker } from "./year-picker";
 export { ChoiceCard, ChoiceCardText } from "./choice-card";
@@ -20,7 +20,7 @@ export { ChoiceChips, type ChoiceChip, type ClearableChoiceChip } from "./choice
 export { ChoiceList, type ChoiceListItem } from "./choice-list";
 export { LockedChoice } from "./locked-choice";
 export { cn, PHONE_TAP_TARGET } from "./class-names";
-export { ConfirmDialog, type ConfirmationInput, type ConfirmDialogProps } from "./confirm-dialog";
+export { ConfirmDialog, type ConfirmationInput, type ConfirmDialogProps } from "./modal-templates";
 export { DataGrid, type DataGridDetailRow, type DataGridRowTone, type DataGridViews } from "./data-grid";
 export {
   isSpanToNow,
@@ -113,7 +113,6 @@ export {
   DropdownMenuTriggerSlot,
 } from "./dropdown-menu";
 export { RowActionsMenu, type RowAction } from "./row-actions-menu";
-export { Modal } from "./modal";
 export { Toaster } from "./toaster";
 export { dismissAllToasts, dismissToast, showToast, type ToastMessage } from "./toast-store";
 export { useMutationActionWorkflow, type MutationActionWorkflowResult } from "./mutation-action-workflow";
@@ -126,7 +125,7 @@ export {
   type DetailAction,
 } from "./modal-templates";
 export { PublicInviteJoinPage } from "./page-templates";
-export { Tile } from "./tile";
+export { PanelCard, Tile } from "./tile";
 export { HeroTile } from "./hero-tile";
 export { Countdown } from "./countdown";
 export { ExpandableRow } from "./expandable-row";

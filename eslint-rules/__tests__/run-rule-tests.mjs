@@ -12,11 +12,7 @@ import tseslintParser from '@typescript-eslint/parser';
 
 import noAdHocMoreInfo from '../no-ad-hoc-more-info.mjs';
 import noBareUiControls from '../no-bare-ui-controls.mjs';
-import noButtonRowOverride from '../no-button-row-override.mjs';
-import noPanelCorner from '../no-panel-corner.mjs';
-import noButtonStyleOverride from '../no-button-style-override.mjs';
 import noInlinePageText from '../no-inline-page-text.mjs';
-import noRawModal from '../no-raw-modal.mjs';
 import noDisabledTests from '../no-disabled-tests.mjs';
 import noDuplicateExtractErrorMessage from '../no-duplicate-extract-error-message.mjs';
 import noEnvFallbacks from '../no-env-fallbacks.mjs';
@@ -238,49 +234,6 @@ ruleTester.run('no-raw-theme-colors', noRawThemeColors, {
   ],
 });
 
-ruleTester.run('no-panel-corner', noPanelCorner, {
-  valid: [
-    // The default content corner, said or left out.
-    "import { Tile } from '@/features/shared/ui';\nconst a = <Tile padding=\"md\">x</Tile>;",
-    "import { Tile } from '@/features/shared/ui';\nconst b = <Tile radius=\"sm\">x</Tile>;",
-    // A radius passed on from a prop is checked where its caller writes it.
-    'function Card({ radius }) { return <Tile radius={radius}>x</Tile>; }',
-    // Another prop that happens to say panel is not the corner.
-    'const c = <Tabs variant="panel" />;',
-    // A choice between content corners only.
-    "const c2 = <Tile radius={dense ? 'sm' : undefined}>x</Tile>;",
-  ],
-  invalid: [
-    {
-      code: "import { Tile } from '@/features/shared/ui';\nconst d = <Tile radius=\"panel\">x</Tile>;",
-      errors: [{ messageId: 'panelCorner' }],
-    },
-    {
-      // The same value written as an expression.
-      code: "const e = <Tile radius={'panel'}>x</Tile>;",
-      errors: [{ messageId: 'panelCorner' }],
-    },
-    {
-      code: 'const f = <Tile radius={`panel`}>x</Tile>;',
-      errors: [{ messageId: 'panelCorner' }],
-    },
-    {
-      // A shared part that passes the radius on to its Tile is held to the same list.
-      code: 'const g = <TabbedCard radius="panel" tabs={[]} />;',
-      errors: [{ messageId: 'panelCorner' }],
-    },
-    {
-      // A branch that can be the panel corner counts, whichever branch it is.
-      code: "const h = <Tile radius={isHero ? 'panel' : 'sm'}>x</Tile>;",
-      errors: [{ messageId: 'panelCorner' }],
-    },
-    {
-      code: "const i = <Tile radius={isHero && 'panel'}>x</Tile>;",
-      errors: [{ messageId: 'panelCorner' }],
-    },
-  ],
-});
-
 ruleTester.run('no-inline-page-text', noInlinePageText, {
   valid: [
     // Words through the display-string modules.
@@ -299,136 +252,6 @@ ruleTester.run('no-inline-page-text', noInlinePageText, {
     { code: 'const c = <span>{`${n} picks`}</span>;', errors: [{ messageId: 'typedText', data: { text: 'picks' } }] },
     { code: 'const d = <input placeholder="Search leagues" aria-label="Search" />;', errors: [{ messageId: 'typedText' }, { messageId: 'typedText' }] },
     { code: "const e = <ConfirmDialog confirmLabel=\"Delete\" emptyMessage={none ?? 'Nothing here'} />;", errors: [{ messageId: 'typedText' }, { messageId: 'typedText' }] },
-  ],
-});
-
-ruleTester.run('no-button-style-override', noButtonStyleOverride, {
-  valid: [
-    // Placement only: margin, width, flex and grid placement, visibility.
-    'const a = <Button className="mt-2 w-full sm:w-auto self-start shrink-0 max-sm:hidden" variant="secondary">Save</Button>;',
-    "const b = <LinkButton className={cn('ml-auto', wide && 'flex-1')} to=\"/\">Go</LinkButton>;",
-    // The look through props.
-    'const c = <Button layout="row" size="sm" variant="ghost">Row</Button>;',
-    // The same classes on something that is not a button.
-    'const d = <span className="px-4 text-primary font-semibold rounded-md">x</span>;',
-    // Row casing is no-button-row-override's.
-    'const e = <Button className="normal-case tracking-normal">x</Button>;',
-    // Filling or shrinking with the container is placement.
-    'const e2 = <Button className="h-full min-h-0 md:h-full">x</Button>;',
-    // A condition's or comparison's strings are not classes.
-    "const e3 = <Button className={cn(tone === 'border' && 'mt-2', size !== 'text-lg' ? 'ml-2' : 'mr-2')}>x</Button>;",
-    // A grandfathered file at its count passes.
-    {
-      code: 'const e4 = <Button className="px-4">x</Button>;',
-      filename: 'clients/poolmaster/src/features/old.tsx',
-      options: [{ baseline: { 'clients/poolmaster/src/features/old.tsx': 1 } }],
-    },
-  ],
-  invalid: [
-    {
-      code: 'const f = <Button className="px-4 py-3">Pick</Button>;',
-      errors: [{ messageId: 'styleOverride', data: { component: 'Button', matches: 'px-4 py-3' } }],
-    },
-    {
-      // Colour and type, behind a state prefix too, through cn().
-      code: "const g = <Button className={cn('font-semibold', active && 'text-primary hover:underline')}>x</Button>;",
-      errors: [{ messageId: 'styleOverride' }, { messageId: 'styleOverride' }],
-    },
-    {
-      // A responsive size or corner on a LinkButton.
-      code: 'const h = <LinkButton className="max-sm:h-10 rounded-full" to="/">x</LinkButton>;',
-      errors: [{ messageId: 'styleOverride', data: { component: 'LinkButton', matches: 'max-sm:h-10 rounded-full' } }],
-    },
-    {
-      code: 'const i = <MenuItem className="bg-muted border-b">x</MenuItem>;',
-      errors: [{ messageId: 'styleOverride' }],
-    },
-    {
-      // Ring, outline, opacity, letter spacing and casing are look too.
-      code: 'const j = <Button className="ring-2 outline-none opacity-50 tracking-wide lowercase capitalize">x</Button>;',
-      errors: [{ messageId: 'styleOverride', data: { component: 'Button', matches: 'ring-2 outline-none opacity-50 tracking-wide lowercase capitalize' } }],
-    },
-    {
-      // A class key of cn's object form.
-      code: "const k = <Button className={cn({ 'rounded-full': isRound, 'ml-2': true })}>x</Button>;",
-      errors: [{ messageId: 'styleOverride', data: { component: 'Button', matches: 'rounded-full' } }],
-    },
-    {
-      // A grandfathered file over its count reports every override it has, not just the new one.
-      code: 'const l = <><Button className="px-4">a</Button><Button className="text-sm">b</Button></>;',
-      filename: 'clients/poolmaster/src/features/old.tsx',
-      options: [{ baseline: { 'clients/poolmaster/src/features/old.tsx': 1 } }],
-      errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
-    },
-  ],
-});
-
-ruleTester.run('no-raw-modal', noRawModal, {
-  valid: [
-    // The four shared dialog types are what the rule pushes toward.
-    "import { ConfirmDialog } from '@/features/shared/ui';\nconst a = <ConfirmDialog confirmLabel=\"Remove\" title=\"Remove owner\" />;",
-    "import { FormModal } from '@/features/shared/ui';\nconst b = <FormModal saveLabel=\"Save\" title=\"Edit profile\">x</FormModal>;",
-    // A component whose name merely contains Modal is a different component.
-    "import { CreateLeagueModal } from './create-league-modal';\nconst c = <CreateLeagueModal />;",
-    // A local component that happens to be called Modal is not the shared one.
-    'function Modal() { return null; }\nconst d = <Modal />;',
-    // Radix parts other than Root (inside a shared template) are not a dialog on their own.
-    "import * as Dialog from '@radix-ui/react-dialog';\nconst e = <Dialog.Title>Title</Dialog.Title>;",
-  ],
-  invalid: [
-    {
-      code: "import { Modal } from '@/features/shared/ui';\n<Modal open title=\"Leave league\">body</Modal>;",
-      errors: [{ messageId: 'rawModal' }],
-    },
-    {
-      // An alias is still the shared Modal.
-      code: "import { Modal as Dialog } from '@/features/shared/ui';\n<Dialog open title=\"Leave league\" />;",
-      errors: [{ messageId: 'rawModal' }],
-    },
-    {
-      code: "import { Modal } from '../shared/ui/modal';\n<Modal open title=\"Leave league\" />;",
-      errors: [{ messageId: 'rawModal' }],
-    },
-    {
-      // Radix's dialog used directly skips the shared parts altogether.
-      code: "import * as Dialog from '@radix-ui/react-dialog';\n<Dialog.Root open>x</Dialog.Root>;",
-      errors: [{ messageId: 'rawModal' }],
-    },
-    {
-      code: "import { Root as DialogRoot } from '@radix-ui/react-dialog';\n<DialogRoot open>x</DialogRoot>;",
-      errors: [{ messageId: 'rawModal' }],
-    },
-    {
-      // Radix also exports its Root as `Dialog`.
-      code: "import { Dialog } from '@radix-ui/react-dialog';\n<Dialog open>x</Dialog>;",
-      errors: [{ messageId: 'rawModal' }],
-    },
-  ],
-});
-
-ruleTester.run('no-button-row-override', noButtonRowOverride, {
-  valid: [
-    // The row layout is what the rule pushes toward.
-    'const a = <Button className="justify-between" layout="row">Alpha</Button>;',
-    // The same classes on something that is not a Button are not this rule's.
-    'const b = <span className="normal-case tracking-normal">Needs review</span>;',
-    // A longer class that merely starts with the name is a different class.
-    'const c = <Button className="tracking-normal-ish">Go</Button>;',
-  ],
-  invalid: [
-    {
-      code: '<Button className="normal-case tracking-normal w-full text-left">Alpha</Button>;',
-      errors: [{ messageId: 'rowOverride' }],
-    },
-    {
-      // Passed through cn() and a conditional, it is still the hand-typed override.
-      code: "<LinkButton className={cn(open ? 'normal-case' : null, base)} to='/x'>Open</LinkButton>;",
-      errors: [{ messageId: 'rowOverride' }],
-    },
-    {
-      code: '<MenuItem className={`sm:tracking-normal ${x}`}>Remove owner</MenuItem>;',
-      errors: [{ messageId: 'rowOverride' }],
-    },
   ],
 });
 

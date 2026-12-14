@@ -60,7 +60,7 @@ export function EntryFinishCard({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Text data-testid={statusTestId} variant="meta">{status}</Text>
             {action ? (
-              <Button className="w-full sm:w-auto" data-testid={action.testId} disabled={action.disabled} onClick={action.onClick}>
+              <Button placement={{ width: "fullOnPhone" }} data-testid={action.testId} disabled={action.disabled} onClick={action.onClick}>
                 {label}
               </Button>
             ) : null}
