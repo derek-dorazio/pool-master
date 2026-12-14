@@ -73,7 +73,7 @@ import {
   listEvents,
   listParticipants,
   listSportLeagueConferences,
-  listSportLeagueParticipants,
+  listSportLeagueTestParticipants,
   listPlatformPricingProfiles,
   listProviders,
   listSportLeagues,
@@ -214,7 +214,7 @@ async function playersOnSite(client: Client, leagueName: string, players: Readon
   const byName = new Map(participants.map((p) => [p.name.toLowerCase(), p.id]));
   // The league's test participants (#2096), which take no feed id: a re-run finds them by name above.
   const testIds = new Set((await must(
-    listSportLeagueParticipants({ client, path: { sportLeagueId }, query: { testData: true } }),
+    listSportLeagueTestParticipants({ client, path: { sportLeagueId } }),
     `List ${leagueName} test players`,
   )).participants.map((p) => p.id));
   const codes = new Set(players.flatMap((player) => Object.keys(player.feedIds ?? {}) as ProviderCode[]));

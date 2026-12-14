@@ -9,7 +9,6 @@ import {
   sportVocabulary,
 } from '@poolmaster/shared/domain';
 import { eventNameLabel, slotLabel, displayString } from '@poolmaster/shared/display-strings';
-import { useQuery } from '@tanstack/react-query';
 import { Lock, Trophy } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
@@ -45,7 +44,7 @@ import { ContestStatusCard } from './contest-status-card';
 import { ChangeContestEventDialog } from './change-contest-event-dialog';
 import { SquaresBoxLimitDialog } from './squares-box-limit-dialog';
 import { DeleteContestDialog } from './delete-contest-dialog';
-import { sportEventQueryOptions } from './use-contest-schedule';
+import { useContestEventQuery } from './use-contest-schedule';
 import { useContestQuery } from './use-contest-query';
 import { useManagedContestQuery } from './use-managed-contest-query';
 
@@ -114,7 +113,7 @@ export function ManageContestPage() {
   // The first event: its start is when entries close, and the status card counts down to it.
   const firstEventId = (contest ? eventOfFirstSlot(contest)?.sportEventId : undefined)
     ?? managedContestQuery.data?.sportEvents.at(0)?.sportEventId;
-  const eventQuery = useQuery(sportEventQueryOptions(firstEventId ?? ''));
+  const eventQuery = useContestEventQuery(firstEventId ?? '');
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isChangeEventOpen, setIsChangeEventOpen] = useState(false);
   const [isBoxLimitOpen, setIsBoxLimitOpen] = useState(false);

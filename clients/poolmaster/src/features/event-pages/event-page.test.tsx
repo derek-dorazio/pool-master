@@ -138,7 +138,7 @@ describe('Event page', () => {
     const nextUp = await screen.findByTestId('event-page-next-up');
     expect(nextUp).toHaveTextContent('Super bowl');
     expect(screen.getByRole('link', { name: 'See ways to play' })).toHaveAttribute('href', '/play/football/nfl/super-bowl');
-    expect(listEventPagesMock).toHaveBeenCalledWith(expect.objectContaining({ query: { sport: 'FOOTBALL', upcoming: 'true' } }));
+    expect(listEventPagesMock).toHaveBeenCalledWith(expect.objectContaining({ query: { sport: 'FOOTBALL' } }));
   });
 
   it('says when the next slot is not on the schedule yet for a page between seasons', async () => {

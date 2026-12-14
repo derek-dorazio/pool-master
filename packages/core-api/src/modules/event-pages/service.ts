@@ -113,23 +113,14 @@ export class EventPageService {
   }
 
   /**
-   * The active pages, by sport then display order; with `upcoming`, only those whose primary offer
-   * shows a slot coming, soonest first: what a Coming up row shows (#1202). With `contestType`,
-   * only that type's offers, and only the pages left with one, each dated by its soonest such
-   * offer: the Clutch Card page's calendar (#2507).
+   * The active pages whose primary offer shows a slot coming, soonest first: what a Coming up row
+   * and an event page's next up show (#1202). With `contestType`, only that type's offers, and only
+   * the pages left with one, each dated by its soonest such offer: the Clutch Card page's calendar
+   * (#2507). The route's one question (#3136).
    */
-  async listPages(sport?: Sport, upcoming = false, contestType?: ContestType): Promise<EventPageView[]> {
-    this.logger?.debug({ action: 'eventPages.list.enter', sport, upcoming, contestType }, 'Listing event pages');
-    const pages = await this.pages.findActive(sport);
-    const offers = (await this.offeredOffers(pages.map((page) => page.id)))
-      .filter((offer) => contestType === undefined || offer.template.contestType === contestType);
-    const shown = await this.showOffers(pages, offers);
-    const views = pages
-      .map((page) => ({ page, offers: shown.filter(({ offer }) => offer.eventPageId === page.id) }))
-      .filter((view) => contestType === undefined || view.offers.length > 0);
-    if (!upcoming) {
-      return views;
-    }
+  async listUpcomingPages(sport?: Sport, contestType?: ContestType): Promise<EventPageView[]> {
+    this.logger?.debug({ action: 'eventPages.listUpcoming.enter', sport, contestType }, 'Listing upcoming event pages');
+    const views = await this.activePageViews(sport, contestType);
     return views
       .flatMap((view) => {
         const dated = contestType === undefined
@@ -143,6 +134,17 @@ export class EventPageService {
       .map(({ view }) => view);
   }
 
+  /** The active pages, by sport then display order, each with its shown offers (of `contestType` only, when named). */
+  private async activePageViews(sport?: Sport, contestType?: ContestType): Promise<EventPageView[]> {
+    const pages = await this.pages.findActive(sport);
+    const offers = (await this.offeredOffers(pages.map((page) => page.id)))
+      .filter((offer) => contestType === undefined || offer.template.contestType === contestType);
+    const shown = await this.showOffers(pages, offers);
+    return pages
+      .map((page) => ({ page, offers: shown.filter(({ offer }) => offer.eventPageId === page.id) }))
+      .filter((view) => contestType === undefined || view.offers.length > 0);
+  }
+
   /**
    * The active page each event is offered on, by sport event id: the event an offer shows now
    * (its next Season slot's, still taking the contest). Where two pages offer one event, the
@@ -150,7 +152,7 @@ export class EventPageService {
    */
   async pagesByEvent(): Promise<Map<string, EventPage>> {
     const byEvent = new Map<string, EventPage>();
-    for (const view of await this.listPages()) {
+    for (const view of await this.activePageViews()) {
       for (const offer of view.offers) {
         if (!byEvent.has(offer.nextSlot.sportEventId)) byEvent.set(offer.nextSlot.sportEventId, view.page);
       }

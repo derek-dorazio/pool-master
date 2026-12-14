@@ -1,5 +1,4 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { PlanCap } from '@poolmaster/shared/domain';
@@ -12,7 +11,7 @@ import { CreateLeagueModal } from '@/features/leagues/create-league-modal';
 import { LeagueIcon } from '@/features/leagues/league-icon';
 import { buildLeagueAdminContestPath, buildLeagueAdminPlanPath } from '@/features/leagues/league-routing';
 import { useLeaguesQuery } from '@/features/leagues/use-leagues-query';
-import { sportLeaguesUsedQuery } from '@/features/plans/use-sport-leagues-used';
+import { useSportLeaguesUsedQuery } from '@/features/plans/use-sport-leagues-used';
 import {
   Button,
   CopyButton,
@@ -40,7 +39,7 @@ function PickerRow({ league, offer, page, request }: { league: LeagueDto; offer:
   const atSlotQuery = useContestOfferingAtSlotQuery(offer ? { leagueId: league.id, templateId: offer.template.id, seasonSlotId: offer.nextSlot.seasonSlotId } : null);
   const cap = league.planEntitlements.caps[PlanCap.SPORTS_LEAGUES_PER_YEAR];
   const isCapCounted = offer !== null && cap !== null;
-  const usedQuery = useQuery({ ...sportLeaguesUsedQuery(league.id, offer?.nextSlot.championshipYear ?? null, offer ? [offer.template.sportLeagueId] : []), enabled: isCapCounted });
+  const usedQuery = useSportLeaguesUsedQuery(league.id, offer?.nextSlot.championshipYear ?? null, offer ? [offer.template.sportLeagueId] : [], isCapCounted);
   const isChecking = (offer !== null && atSlotQuery.isPending) || (isCapCounted && usedQuery.isPending);
   const checkError = offer !== null ? atSlotQuery.error ?? (isCapCounted ? usedQuery.error : null) : null;
   const testId = `start-league-${league.leagueCode}`;

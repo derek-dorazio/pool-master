@@ -1,19 +1,9 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { buildLeagueTeamHomePath } from '@/features/leagues/league-routing';
 import { DetailsPeek, PeekCard, QueryState } from '@/features/shared/ui';
 import { formatOwnerCount, getActiveOwners } from '@/features/teams/team-directory';
-import { leagueSquadQueryOptions } from '@/features/teams/use-league-squad-query';
-
-/**
- * How long a peeked team stays fresh: a leaderboard is scanned for minutes, and a team's name
- * and owners rarely change in that time, so hovering a team's entries again reads nothing.
- */
-const TEAM_PEEK_STALE_MS = 5 * 60_000;
-
-function teamPeekQuery(leagueId: string, squadId: string) {
-  return { ...leagueSquadQueryOptions(leagueId, squadId), staleTime: TEAM_PEEK_STALE_MS };
-}
+import { teamPeekQueryOptions, useTeamPeekQuery } from '@/features/teams/use-league-squad-query';
 
 /**
  * The (i) after an entry's name (#1564): rows name an entry alone, and this peek says whose it
@@ -42,7 +32,7 @@ export function EntryDetailsPeek({
       label={displayString('page.contests.peekAbout', { entry: entryName })}
       onHoverStart={() => {
         // A failed read shows in the card when it opens; starting it early needs no handler.
-        queryClient.query(teamPeekQuery(leagueId, squadId)).catch(() => undefined);
+        queryClient.query(teamPeekQueryOptions(leagueId, squadId)).catch(() => undefined);
       }}
       testId={testId}
     >
@@ -52,7 +42,7 @@ export function EntryDetailsPeek({
 }
 
 function EntryTeamCard({ leagueCode, leagueId, squadId, testId }: { leagueCode: string; leagueId: string; squadId: string; testId: string }) {
-  const teamQuery = useQuery(teamPeekQuery(leagueId, squadId));
+  const teamQuery = useTeamPeekQuery(leagueId, squadId);
   return (
     <QueryState error={displayString('page.contests.peekTeamFailed')} loading={displayString('page.contests.peekTeamLoading')} query={teamQuery} testId={testId}>
       {(team) => {

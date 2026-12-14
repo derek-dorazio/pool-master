@@ -42,7 +42,7 @@ describe('Coming up row', () => {
     expect(cards.map((card) => card.getAttribute('href'))).toEqual(['/play/football/nfl/championship-weekend', '/play/football/nfl/super-bowl']);
     expect(cards[0]).toHaveTextContent('Championship Weekend');
     expect(cards[0]).toHaveTextContent('Bracket · Squares');
-    expect(listEventPagesMock).toHaveBeenCalledWith(expect.objectContaining({ query: { sport: 'FOOTBALL', upcoming: 'true' } }));
+    expect(listEventPagesMock).toHaveBeenCalledWith(expect.objectContaining({ query: { sport: 'FOOTBALL' } }));
   });
 
   it('shows every sport\'s next three pages, asking for the upcoming pages of every sport', async () => {
@@ -56,7 +56,7 @@ describe('Coming up row', () => {
       '/play/football/nfl/two',
       '/play/football/nfl/three',
     ]);
-    expect(listEventPagesMock).toHaveBeenCalledWith(expect.objectContaining({ query: { upcoming: 'true' } }));
+    expect(listEventPagesMock).toHaveBeenCalledWith({});
   });
 
   it('leaves out a page between seasons, and shows nothing when no page has a slot coming', async () => {

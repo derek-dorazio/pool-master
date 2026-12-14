@@ -1,7 +1,7 @@
 import { eventNameLabel, enumLabel } from '@poolmaster/shared/display-strings';
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { submitEventSync, listEvents, type SportEventDto } from '@/lib/api';
+import { submitEventSync, type SportEventDto } from '@/lib/api';
+import { useEventSyncEventsQuery } from './use-event-sync-events-query';
 import { getLogger } from '@/lib/logger';
 import {
   Notice,
@@ -68,41 +68,22 @@ export function RootAdminRunEventSyncPage() {
     ? chosenSyncSport
     : supportedSyncSports.at(0);
 
-  // The events are one Season's (#2003): a sport league, then its Season, opening on the first
-  // league and its current Season.
+  // The events are one Season's (#2003): the viewer picks a sport league, then its Season, which
+  // opens on the league's current Season. No league is picked for them (#3136).
   const sportLeaguesQuery = useSportLeaguesOfSportQuery(eventSyncSport);
   const sportLeagues = sportLeaguesQuery.data ?? [];
   // poolmaster-allow-list-lookup: sport leagues are reference data, a few dozen rows that do not grow with history
-  const sportLeague = sportLeagues.find((league) => league.id === chosenSportLeagueId) ?? sportLeagues.at(0);
+  const sportLeague = sportLeagues.find((league) => league.id === chosenSportLeagueId);
   const seasonsQuery = useSportLeagueSeasonsQuery(sportLeague?.id ?? '');
-  // poolmaster-allow-list-lookup: a league's Seasons, a handful of rows
-  const chosenSeason = seasonsQuery.data?.find((season) => season.id === chosenSeasonId);
-  const seasonId = seasonIdOrCurrent(chosenSeason?.id ?? null, sportLeague);
+  // A Season pick is cleared whenever the sport league changes, so it is always one of this league's.
+  const seasonId = seasonIdOrCurrent(chosenSeasonId, sportLeague);
 
-  const eventsQuery = useQuery({
-    queryKey: QueryKeys.rootAdmin.eventSyncEvents(seasonId),
-    queryFn: async (): Promise<SportEventDto[]> => {
-      const response = await listEvents({ query: { sportLeagueSeasonId: seasonId ?? undefined } });
-
-      if (!response.data?.events) {
-        throwApiError(response.error, 'Event list response is missing data.');
-      }
-
-      return response.data.events;
-    },
-    enabled: eventSyncSport !== undefined && seasonId !== null,
-    retry: false,
-  });
-
-  // The events the API says can run the chosen sync now (#2234); a test event runs none.
-  const selectableEvents = useMemo(
-    () => (eventsQuery.data ?? []).filter((event) => event.syncKinds.includes(eventSyncKind)),
-    [eventSyncKind, eventsQuery.data],
-  );
-  // Events are chosen by id: two providers' events can share an external id.
-  const selectedEvent = selectableEvents.find((event) => event.id === chosenEventId);
-  // An event the sport, Season or sync kind rules out is no longer selected.
-  const selectedEventId = selectedEvent ? chosenEventId : '';
+  // The events the API says can run the chosen sync now (#2234, #3136); a test event runs none.
+  const eventsQuery = useEventSyncEventsQuery(sportLeague === undefined ? null : seasonId, eventSyncKind);
+  const selectableEvents = eventsQuery.data ?? [];
+  // Events are chosen by id: two providers' events can share an external id. Every choice that
+  // changes the list clears the pick, so it is always one of the options shown; an event that
+  // drops out on a refetch is refused by the sync route.
 
   const eventSyncMutation = useInvalidatingMutation({
     mutationFn: async (input: {
@@ -159,7 +140,7 @@ export function RootAdminRunEventSyncPage() {
             action: 'rootAdmin.eventSync.failed',
             data: {
               sport: eventSyncSport ?? null,
-              eventId: selectedEvent?.id ?? null,
+              eventId: chosenEventId === '' ? null : chosenEventId,
             },
             err: error,
           },
@@ -173,7 +154,7 @@ export function RootAdminRunEventSyncPage() {
           action: 'rootAdmin.eventSync.failed',
           data: {
             sport: eventSyncSport ?? null,
-            eventId: selectedEvent?.id ?? null,
+            eventId: chosenEventId === '' ? null : chosenEventId,
           },
         },
         'Manual provider event sync failed',
@@ -203,8 +184,10 @@ export function RootAdminRunEventSyncPage() {
             <Select
               data-testid="root-admin-event-sync-kind"
               disabled={eventSyncMutation.isPending}
-              onChange={(event) =>
-                setEventSyncKind(EventSyncKindSchema.parse(event.target.value))}
+              onChange={(event) => {
+                setEventSyncKind(EventSyncKindSchema.parse(event.target.value));
+                setChosenEventId('');
+              }}
               value={eventSyncKind}
             >
               {EventSyncKindSchema.options.map((kind) => (
@@ -219,8 +202,12 @@ export function RootAdminRunEventSyncPage() {
             <Select
               data-testid="root-admin-event-sync-sport"
               disabled={eventSyncMutation.isPending}
-              onChange={(event) =>
-                setEventSyncSport(event.target.value as Sport)}
+              onChange={(event) => {
+                setEventSyncSport(event.target.value as Sport);
+                setChosenSportLeagueId(null);
+                setChosenSeasonId(null);
+                setChosenEventId('');
+              }}
               value={eventSyncSport ?? ''}
             >
               {supportedSyncSports.map((sport) => (
@@ -238,9 +225,11 @@ export function RootAdminRunEventSyncPage() {
               onChange={(event) => {
                 setChosenSportLeagueId(event.target.value);
                 setChosenSeasonId(null);
+                setChosenEventId('');
               }}
               value={sportLeague?.id ?? ''}
             >
+              <option value="">Select a sport league</option>
               {sportLeagues.map((league) => (
                 <option key={league.id} value={league.id}>
                   {league.name}
@@ -250,7 +239,15 @@ export function RootAdminRunEventSyncPage() {
           </FormField>
 
           {seasonsQuery.data && seasonId !== null ? (
-            <SeasonSelect onChange={setChosenSeasonId} seasons={seasonsQuery.data} testId="root-admin-event-sync-season" value={seasonId} />
+            <SeasonSelect
+              onChange={(season) => {
+                setChosenSeasonId(season);
+                setChosenEventId('');
+              }}
+              seasons={seasonsQuery.data}
+              testId="root-admin-event-sync-season"
+              value={seasonId}
+            />
           ) : null}
 
           <FormField label="Event">
@@ -258,7 +255,7 @@ export function RootAdminRunEventSyncPage() {
               data-testid="root-admin-event-sync-event-id"
               disabled={eventSyncMutation.isPending || eventsQuery.isLoading}
               onChange={(event) => setChosenEventId(event.target.value)}
-              value={selectedEventId}
+              value={chosenEventId}
             >
               <option value="">Select a loaded event</option>
               {selectableEvents.map((event) => (
@@ -292,7 +289,7 @@ export function RootAdminRunEventSyncPage() {
             </Notice>
           ) : null}
 
-          {eventSyncSport !== undefined && !eventsQuery.isLoading && !eventsQuery.isError && selectableEvents.length === 0 ? (
+          {eventSyncSport !== undefined && eventsQuery.isSuccess && selectableEvents.length === 0 ? (
             <Notice>
               No synced {enumLabel('Sport', eventSyncSport).toLowerCase()} events match this sync. A test event has
               nothing to sync.
@@ -301,14 +298,8 @@ export function RootAdminRunEventSyncPage() {
 
           <Button
             data-testid="root-admin-event-sync-now"
-            disabled={eventSyncMutation.isPending || !selectedEvent}
-            onClick={() =>
-              selectedEvent
-                ? eventSyncMutation.mutate({
-                  eventId: selectedEvent.id,
-                  kind: eventSyncKind,
-                })
-                : undefined}
+            disabled={eventSyncMutation.isPending || chosenEventId === ''}
+            onClick={() => eventSyncMutation.mutate({ eventId: chosenEventId, kind: eventSyncKind })}
           >
             {eventSyncMutation.isPending ? 'Syncing...' : 'Run event sync'}
           </Button>

@@ -135,7 +135,7 @@ export function CreateContestPage() {
       void navigate(buildLeagueAdminContestPath(leagueCode, savedContestId));
     },
     invalidates: (savedContestId) => [
-      QueryKeys.contests.list({ leagueId: league?.id }),
+      QueryKeys.contests.byLeague(league?.id),
       QueryKeys.contests.detail(savedContestId),
       QueryKeys.managedContests.all,
       QueryKeys.plans.sportLeaguesUsedAll(league?.id),

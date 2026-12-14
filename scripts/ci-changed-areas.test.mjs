@@ -6,6 +6,28 @@ import { classifyChanges, uiBatchViolations } from './ci-changed-areas.mjs';
 // #300 — the cases that matter are the ones where skipping would be wrong, so most of these assert
 // that something runs rather than that it is skipped.
 describe('ci-changed-areas (#300)', () => {
+  it('runs the full-season suite for an API, shared-package or season-suite change', () => {
+    for (const file of ['packages/core-api/src/modules/events/service.ts', 'packages/shared/domain/match-sides.ts', 'tests/season/journey.ts']) {
+      assert.equal(classifyChanges([file]).season, true, file);
+    }
+  });
+
+  it('skips the full-season suite for a web-app-only, other-test-only or documentation-only change', () => {
+    for (const file of ['clients/poolmaster/src/features/leagues/league-detail-page.tsx', 'tests/unit/core-api/provider-game-slate.test.ts', 'docs/CI-AND-QUALITY-GATES.md']) {
+      assert.equal(classifyChanges([file]).season, false, file);
+    }
+  });
+
+  it('runs the full-season suite when a shared build input or an unclassified path changes, or the file list is missing', () => {
+    assert.equal(classifyChanges(['.github/workflows/season.yml']).season, true);
+    assert.equal(classifyChanges(['a-new-top-level/thing.ts']).season, true);
+    assert.equal(classifyChanges([]).season, true);
+  });
+
+  it('runs the full-season suite on every code push to main', () => {
+    assert.equal(classifyChanges(['clients/poolmaster/src/main.tsx'], { allOrNothing: true }).season, true);
+  });
+
   it('skips every code job for a documentation-only change', () => {
     const r = classifyChanges([
       'docs/CI-AND-QUALITY-GATES.md',

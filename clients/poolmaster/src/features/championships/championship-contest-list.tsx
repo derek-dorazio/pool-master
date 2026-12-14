@@ -3,30 +3,31 @@ import type { ContestResultSummaryDto } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { SectionEmpty, SectionRows, StatusBadge, formatCupPoints, formatPlace, useDisplayPreferences } from '@/features/shared/ui';
 import { ContestRow } from '@/features/contests/contest-row';
-import { describeContestResult, SquadFinishShown } from './championship-view';
+import { describeContestResult } from './championship-view';
 
 /**
  * A championship year's final contests (#837), newest first: its sports league and date, who won
  * and how many entries, and whether it counted. A row that carries a squad's finish shows it:
- * place and points, or the place alone (`finishShown`). Every contest here is final, so a row opens it where a final
+ * place and points, or the place alone (`withPoints` false). Every contest here is final, so a row opens it where a final
  * contest opens (#1389): its leaderboard. `focusContestId` tints and scrolls to the contest the
  * viewer came from (#1392). It is a section card's body.
  */
 export function ChampionshipContestList({
   contests,
   emptyBody,
-  finishShown = SquadFinishShown.PLACE_AND_POINTS,
   focusContestId = null,
   leagueCode,
   testIdPrefix = 'championship-contest',
+  withPoints = true,
 }: {
   contests: ContestResultSummaryDto[];
   emptyBody: string;
-  finishShown?: SquadFinishShown;
   /** The contest the viewer came from, from the page's `?focus=`. */
   focusContestId?: string | null;
   leagueCode: string;
   testIdPrefix?: string;
+  /** A row's finish shows its points beside its place (the Championship page), or the place alone (the Past tab, #1570). */
+  withPoints?: boolean;
 }) {
   const { locale } = useDisplayPreferences();
   if (!contests.length) {
@@ -49,7 +50,7 @@ export function ChampionshipContestList({
             status={state.badge ? <StatusBadge tone="neutral">{state.badge}</StatusBadge> : null}
             testId={`${testIdPrefix}-${contest.contestId}`}
             to={buildLeagueContestPath(leagueCode, contest.contestId)}
-            trailing={contest.squadFinish ? describeSquadFinish(contest.squadFinish, finishShown, locale) : null}
+            trailing={contest.squadFinish ? describeSquadFinish(contest.squadFinish, withPoints, locale) : null}
           />
         );
       })}
@@ -57,8 +58,8 @@ export function ChampionshipContestList({
   );
 }
 
-function describeSquadFinish(finish: NonNullable<ContestResultSummaryDto['squadFinish']>, shown: SquadFinishShown, locale: string): string {
-  if (shown === SquadFinishShown.PLACE) {
+function describeSquadFinish(finish: NonNullable<ContestResultSummaryDto['squadFinish']>, withPoints: boolean, locale: string): string {
+  if (!withPoints) {
     return formatPlace({ position: finish.place, tied: finish.tied });
   }
   return displayString('page.championships.contestFinishPoints', { place: finish.displayPlace, points: formatCupPoints(finish.points, locale) });
