@@ -628,7 +628,6 @@ export function buildApp(options: BuildAppOptions = {}) {
     findings: syncFindings,
     runLedger: providerSyncRunLedger,
     jobs: backgroundJobs,
-    domainEvents,
     logger: app.log,
   });
   // Each synced league's roster for its current Season (#2025), queued by the sync tick.

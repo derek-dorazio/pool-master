@@ -460,8 +460,8 @@ For each provider event:
     start where it is, members are told the start the feed settled on, once, from the start their
     latest reschedule email told (`eventStartsAt` on the outbox row), so a held move never leaves
     them believing an older start. The run reads every listed event's told start in one read and
-    tells none itself: each such event gets a `TELL_SETTLED_EVENT_START` job of its own, written
-    with the run's completion, which reads the event and its told start again and tells it (#3150).
+    tells none itself: each such event gets a `TELL_SETTLED_EVENT_START` job of its own, which the run answers
+    with its outcome for the runner to write (#3152); the job reads the event and its told start again and tells it (#3150).
     A root admin's own move always tells members. A two-sweep debounce was rejected: it needs stored pending dates and
     moves a real reschedule's cutoff a sweep late.
 

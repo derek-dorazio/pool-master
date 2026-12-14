@@ -638,7 +638,6 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     seasonTeams: integrationSeasonTeams(prisma, integrationSyncFindings(prisma, providerSettings)),
     runLedger: providerSyncRunLedger,
     jobs: backgroundJobs.queue,
-    domainEvents,
   });
   // The year-end job (#2021, #2666), as index.ts wires it.
   const championshipYears = new ChampionshipYearCloseService({ now: () => new Date(), years: new PrismaLeagueChampionshipYearRepository(prisma), standings: championshipService, domainEvents, logger: testApp.log });
