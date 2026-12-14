@@ -4,9 +4,9 @@
  * admin can do about it. The rules are the domain's (`start-watch.ts`); this only applies them.
  */
 import type { Clock } from '../../core/clock';
-import type { UpcomingStartFindingView, UpcomingStartGameView, UpcomingStartSlotView, UpcomingStartsReader } from '@poolmaster/shared/db';
-import type { ProviderSyncFindingService } from './findings/provider-sync-finding-service';
+import type { AdminOverrideRepository, UpcomingStartFindingView, UpcomingStartGameView, UpcomingStartSlotView, UpcomingStartsReader } from '@poolmaster/shared/db';
 import {
+  AdminOverrideFact,
   gameStartWatchActionsOf,
   slotStartWatchActionsOf,
   StartPrecision,
@@ -28,7 +28,7 @@ interface StartWatchRow {
 }
 
 export type UpcomingStartGame = UpcomingStartGameView & StartWatchRow & {
-  /** Whether a root admin entered its kickoff (#3066), as `ProviderSyncFindingService.enteredKickoffsOf` answers it. */
+  /** Whether its kickoff is a root admin's: a standing `AdminOverride` on the Game's kickoff (#3066, #3281). */
   kickoffEntered: boolean;
 };
 
@@ -46,8 +46,8 @@ export interface UpcomingStarts {
 
 export interface UpcomingStartsServiceOptions {
   reader: UpcomingStartsReader;
-  /** Which Games' kickoffs a root admin entered (#3066): the findings service's one answer. */
-  findings: Pick<ProviderSyncFindingService, 'enteredKickoffsOf'>;
+  /** Which Games' kickoffs are a root admin's (#3281): the standing overrides, one read for every listed Game. */
+  overrides: Pick<AdminOverrideRepository, 'standingOverridesForGames'>;
   now: Clock;
 }
 
@@ -62,7 +62,8 @@ export class UpcomingStartsService {
     const asOf = this.now();
     const window = startWatchWindowOf(asOf);
     const views = await this.options.reader.findUpcomingStarts(window);
-    const entered = await this.options.findings.enteredKickoffsOf(views.flatMap((view) => view.games.map((game) => ({ id: game.id, sportEventId: game.sportEventId, mappings: game.providerMappings }))));
+    const standing = await this.options.overrides.standingOverridesForGames(views.flatMap((view) => view.games.map((game) => game.id)), [AdminOverrideFact.GAME_KICKOFF]);
+    const entered = new Set(standing.map((override) => override.gameId));
     return { asOf, window, slots: views.map((view) => slotRowOf(view, asOf, entered)) };
   }
 }

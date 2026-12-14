@@ -1112,7 +1112,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     providerSettings: buildProviderSettingsService(adapters, { store: providerSettings, webhooks: providerWebhooks, logger: app.log }),
   });
   app.register(syncFindingsModule, { prefix: '/api/v1/ingestion/sync-findings', syncFindings });
-  app.register(upcomingStartsModule, { prefix: '/api/v1/ingestion/upcoming-starts', upcomingStarts: new UpcomingStartsService({ reader: adapters.upcomingStarts, findings: syncFindings, now: now }) });
+  app.register(upcomingStartsModule, { prefix: '/api/v1/ingestion/upcoming-starts', upcomingStarts: new UpcomingStartsService({ reader: adapters.upcomingStarts, overrides: adapters.adminOverrides, now: now }) });
   app.register(activityModule, { prefix: '/api/v1/activity', activity });
   app.register(customersModule, {
     prefix: '/api/v1/customers',

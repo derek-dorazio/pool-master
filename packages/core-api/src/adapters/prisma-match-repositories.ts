@@ -10,6 +10,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
 import type {
   GameIdScope,
   GamePeriodScoresWrite,
@@ -459,6 +460,14 @@ async function eventLeagueMappingOf(tx: Prisma.TransactionClient, sportEventId: 
 export class PrismaSportEventRoundMatchGameRepository implements SportEventRoundMatchGameRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
+  async findSideResultIds(gameId: string): Promise<{ sideNumber: number; id: string }[]> {
+    const rows = await this.prisma.sportEventRoundMatchGameSideResult.findMany({
+      where: { sportEventRoundMatchGameId: gameId },
+      select: { id: true, side: { select: { sideNumber: true } } },
+    });
+    return rows.map((row) => ({ sideNumber: row.side.sideNumber, id: row.id }));
+  }
+
   async findBySportEvent(sportEventId: string, providerCode: ProviderCode): Promise<ProviderMappedGame[]> {
     const rows = await this.prisma.sportEventRoundMatchGame.findMany({
       where: { sportEventId },
@@ -492,8 +501,11 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
   }
 
   /** A scored Game's status is the feed's value, moved by `match-status.ts`. */
-  async applySync({ sportEventId, providerCode, created, mapped, moved, rescheduled, scores, periods }: SportEventRoundMatchGameSync, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
-    if (created.length === 0 && mapped.length === 0 && moved.length === 0 && rescheduled.length === 0 && scores.length === 0 && periods.length === 0) return;
+  async applySync({ sportEventId, providerCode, created, mapped, moved, rescheduled, scores, periods, enterableFacts }: SportEventRoundMatchGameSync, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
+    const overrideEffects = enterableFacts?.overrideEffects ?? [];
+    if (created.length === 0 && mapped.length === 0 && moved.length === 0 && rescheduled.length === 0 && scores.length === 0 && periods.length === 0 && overrideEffects.length === 0) return;
+    if (enterableFacts === null && (rescheduled.length > 0 || periods.length > 0)) throw new Error('A Game sync that writes a kickoff or periods says who writes them.');
+    if (enterableFacts?.source.kind === 'ADMIN' && overrideEffects.length > 0) throw new Error('Only a feed\'s write changes a standing override; an admin\'s entry opens and closes its own.');
     if (mapped.length > 0 && providerCode === null) throw new Error('A Game sync that maps provider ids names its provider.');
     await this.prisma.$transaction(async (tx) => {
       // A Game a sync adds has not been played; its score, if any, moves it below.
@@ -521,6 +533,8 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
       await writeSideScores(tx, scores.map(({ id, sportEventRoundMatchId, sides }) => ({ sportEventRoundMatchId, gameId: id, scores: sides })));
       // Each Game's periods, with its score (#2476).
       await writePeriodScores(tx, periods);
+      // What the write did to the standing overrides of the kickoffs and periods it reached (#3281).
+      if (enterableFacts !== null) await applyAdminOverrideSyncEffects(tx, overrideEffects, enterableFacts.at);
       if (jobs.length > 0) await backgroundJobsInsert(tx, jobs);
     });
   }

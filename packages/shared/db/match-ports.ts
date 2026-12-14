@@ -4,7 +4,7 @@
  * the head-to-head family.
  */
 
-import type { BackgroundJobRequest, GamePeriodScore, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, ProviderCode, SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundSlot, StartPrecision } from '../domain';
+import type { BackgroundJobRequest, EnterableFactsWrite, GamePeriodScore, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, ProviderCode, SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundSlot, StartPrecision } from '../domain';
 
 /** One side of a match being created (#2046): its fixed number, its team or none yet, and where it plays Game 1. */
 export interface MatchSideWrite {
@@ -260,6 +260,12 @@ export interface SportEventRoundMatchGameSync {
    * period it now has, none to clear them. A Game left out keeps its periods.
    */
   periods: readonly GamePeriodScoresWrite[];
+  /**
+   * Who writes this command's kickoffs (`rescheduled`) and periods, both facts a root admin may
+   * also enter (#3281), and what the write does to their standing overrides, written with it.
+   * Null for a command that writes neither; a command that writes one and names no source is refused.
+   */
+  enterableFacts: EnterableFactsWrite | null;
 }
 
 /**
@@ -271,6 +277,8 @@ export type GameIdScope = { sportEventId: string } | { providerLeagueCode: strin
 
 /** Repository port for the Games of an event's matches (#2007) and their provider ids. */
 export interface SportEventRoundMatchGameRepository {
+  /** The Game's side result rows by side number (#3281): what an admin's period-score override hangs on. Empty for no such Game. */
+  findSideResultIds(gameId: string): Promise<{ sideNumber: number; id: string }[]>;
   /** Every Game of the event's matches, with the provider's id for each, by match and game number. */
   findBySportEvent(sportEventId: string, providerCode: ProviderCode): Promise<ProviderMappedGame[]>;
   /**

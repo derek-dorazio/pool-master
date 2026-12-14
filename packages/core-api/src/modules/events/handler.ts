@@ -597,7 +597,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       request: FastifyRequest<{ Params: { eventId: string; periodNumber: number } & MatchPlace; Body: RecordSportEventMatchPeriodScoreRequest }>,
     ): Promise<SportEventBracketResponse> => {
       const { eventId, periodNumber } = request.params;
-      const matches = await periodEntries.record(eventId, matchPlaceOf(request.params), periodNumber, request.body.sides, rootAdminUserId(request));
+      const matches = await periodEntries.record(eventId, matchPlaceOf(request.params), periodNumber, request.body.sides, { userId: rootAdminUserId(request), note: request.body.note });
       return { matches: matches.map(mapSportEventRoundMatchToDto) };
     },
 
@@ -605,7 +605,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       request: FastifyRequest<{ Params: { eventId: string; gameId: string }; Body: EnterGameKickoffRequest }>,
     ): Promise<SportEventBracketResponse> => {
       const { eventId, gameId } = request.params;
-      const matches = await kickoffEntries.enter(eventId, gameId, new Date(request.body.kickoff), rootAdminUserId(request));
+      const matches = await kickoffEntries.enter(eventId, gameId, new Date(request.body.kickoff), { kind: 'ADMIN', userId: rootAdminUserId(request), note: request.body.note });
       return { matches: matches.map(mapSportEventRoundMatchToDto) };
     },
 

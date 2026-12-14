@@ -6,7 +6,7 @@
  * (`modules/admin-overrides/fact-policies.ts`); the web is sent each value's source and actions.
  */
 
-import { AdminOverrideFact, type AdminOverrideCloseReason, type AdminOverrideKind, type AdminOverrideStatus } from './enums';
+import { AdminOverrideFact, type AdminOverrideCloseReason, type AdminOverrideKind, type AdminOverrideStatus, type ProviderCode } from './enums';
 
 /** A value as an override stores it: the fact's own stored form, written and read only by its codec. */
 export type AdminOverrideStoredValue = string | number | boolean | null | readonly AdminOverrideStoredValue[] | { readonly [key: string]: AdminOverrideStoredValue | undefined };
@@ -61,3 +61,23 @@ export type AdminOverrideSyncEffect =
   | { overrideId: string; effect: 'HOLD'; heldFeedValue: AdminOverrideStoredValue; reopens: boolean }
   /** The feed's value now stands: the override closes, carrying what it held when the feed's value replaced it. */
   | { overrideId: string; effect: 'CLOSE'; reason: typeof AdminOverrideCloseReason.FEED_STATED | typeof AdminOverrideCloseReason.FEED_AGREED; closedValue: AdminOverrideStoredValue | null };
+
+/**
+ * Who writes a fact a root admin may also enter: the one required argument of such a fact's
+ * writer, so a write that does not say who it is does not compile. A feed's write is decided
+ * against the standing override (`decideAutoWrite`); an admin's write opens or replaces one.
+ */
+export type FactSource =
+  | { kind: 'FEED'; providerCode: ProviderCode }
+  | { kind: 'ADMIN'; userId: string; note: string };
+
+/**
+ * The enterable facts one write command carries: who writes them, when, and what the write does
+ * to the standing overrides of the values it reached. Only a feed's write has effects: an admin's
+ * entry opens and closes overrides through the override repository in the same unit of work.
+ */
+export interface EnterableFactsWrite {
+  source: FactSource;
+  at: Date;
+  overrideEffects: readonly AdminOverrideSyncEffect[];
+}

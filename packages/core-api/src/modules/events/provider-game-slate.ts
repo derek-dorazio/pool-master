@@ -1,6 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type {
+  AdminOverrideRepository,
   ParticipantProviderMappingRepository,
   ProviderMappedGame,
   SportEventRoundMatchGameCreate,
@@ -39,13 +40,18 @@ import {
   type ProviderPlace,
   StartPrecision,
   type StartWithPrecision,
-  fedKickoffWriteOf,
+  AdminOverrideFact,
+  type AdminOverrideSyncEffect,
+  type StandingAdminOverride,
   sidesSetAt,
 } from '@poolmaster/shared/domain';
 import { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEvents } from '../domain-events/domain-events';
 import type { ProviderGameTeams, ProviderScheduledGame } from '../ingestion/core/provider-interface';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
+import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../admin-overrides/decide-auto-write';
+import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
+import type { Clock } from '../../core/clock';
 import { reseededRounds, roundPlacementBlocker } from './bracket-reseed';
 import type { BracketSeatService } from './bracket-seat-service';
 import { roundTakesMoreGames, type BracketMatchInput, type BracketSideInput, type FeedBracketMatchInput, type SportEventBracketService } from './sport-event-bracket-service';
@@ -94,13 +100,33 @@ interface RoundSpan {
 type SlateMatch = BracketMatchInput & { scheduledAt: StartWithPrecision | null; gameOneProviderId: string | null; feedGames: ProviderScheduledGame['games'] };
 
 /**
- * One sync's view of the kickoffs root admins entered (#3066): the Games' provider ids whose kickoff
- * is held, and those the feed's own timed kickoff replaced in this sync, released once it ends.
+ * One sync's view of the kickoffs root admins entered (#3281): the standing override of each Game's
+ * kickoff, read once, and what the sync's kickoff writes did to them, written when it ends.
  */
-interface EnteredKickoffs {
-  entered: ReadonlySet<string>;
-  released: Set<string>;
+interface KickoffOverrides {
+  standingOf(gameId: string | undefined): StandingAdminOverride | null;
+  effects: AdminOverrideSyncEffect[];
+  flags: AdminOverrideFlagRaise[];
 }
+
+const KICKOFF = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_KICKOFF];
+
+/**
+ * Whether the sync writes the kickoff the feed sends for a Game (#3281): `decideAutoWrite` against
+ * the Game's standing override, whose effect and flag are kept for the sync's end. With none
+ * standing the Game takes whatever the feed sends that differs from what it holds; a feed that
+ * sends none changes nothing.
+ */
+function writesFedKickoff(kickoffs: KickoffOverrides, gameId: string | undefined, stored: StartWithPrecision | null, fed: StartWithPrecision | null | undefined): boolean {
+  if (fed === null || fed === undefined) return false;
+  const standing = kickoffs.standingOf(gameId);
+  const outcome = decideAutoWrite(KICKOFF, standing, stored, fed);
+  if (outcome.effect !== null) kickoffs.effects.push(outcome.effect);
+  if (standing !== null && outcome.flag !== null) kickoffs.flags.push({ overrideId: standing.id, flag: outcome.flag });
+  if (outcome.decision === AutoWriteDecision.CLOSE_ENTRY_AND_WRITE) return true;
+  return outcome.decision === AutoWriteDecision.WRITE && (stored === null || !KICKOFF.equal(stored, fed));
+}
+
 
 /** The provider's games as the event's matches, and the rounds every one of whose games the feed itself placed (#2241). */
 interface Slate {
@@ -131,11 +157,11 @@ export interface ProviderGameSlateDeps {
   seats: Pick<BracketSeatService, 'seatedBracket' | 'followLoadedBracket' | 'isSeatsFed'>;
   bracket: Pick<SportEventBracketService, 'loadBracket' | 'addRoundMatches' | 'updateMatch' | 'proposeRoundMatchups' | 'setRoundMatchups'>;
   rounds: Pick<SportEventRoundService, 'listRounds' | 'reschedule'>;
-  /**
-   * Which Games' kickoffs a root admin entered, and their release once the feed's own replaces them
-   * (#3066): the one answer, a waived GAME_KICKOFF_MISSING.
-   */
-  findings: Pick<ProviderSyncFindingService, 'enteredKickoffValuesOfSource' | 'releaseEnteredKickoffsOfSource'>;
+  /** Which Games' kickoffs a root admin entered (#3281): each Game's standing override, read once a sync. */
+  overrides: Pick<AdminOverrideRepository, 'standingOverridesForGames'>;
+  /** Where a fill the feed's kickoff replaced is flagged for a root admin. */
+  findings: Pick<ProviderSyncFindingService, 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
+  now: Clock;
   /** What follows a series' later Game given a kickoff (#2773): its slots dated again from their Games. */
   domainEvents: Pick<DomainEvents, 'collect'>;
   logger?: FastifyBaseLogger;
@@ -243,19 +269,36 @@ export class ProviderGameSlateService {
       return { outcome: 'SKIPPED', reason: 'TEAMS_NOT_IN_FIELD' };
     }
     const ownInput: PairedSlateInput = { ...input, games: fieldRowOf.onField };
-    const kickoffs: EnteredKickoffs = {
-      entered: await this.deps.findings.enteredKickoffValuesOfSource(input.providerId, { sportEventId: event.id, providerValues: ownInput.games.flatMap((game) => game.games.map((each) => each.providerGameId)) }),
-      released: new Set(),
-    };
+    const kickoffs = await this.kickoffOverrides(event.id);
     const eventRounds: EventRounds = { ...rounds, seatsFed };
     const outcome = await this.syncMatches(event, ownInput, teamless, fieldRowOf.rowOf, eventRounds, kickoffs);
     if (outcome.outcome !== 'UNCHANGED') await this.dateRoundsByKickoff(event.id);
     await this.mapProviderGames(event, ownInput, fieldRowOf.rowOf, kickoffs, eventRounds);
-    if (kickoffs.released.size > 0) {
-      const released = await this.deps.findings.releaseEnteredKickoffsOfSource(input.providerId, { sportEventId: event.id, providerValues: [...kickoffs.released] });
-      this.deps.logger?.info({ sportEventId: event.id, providerId: input.providerId, released }, 'The feed\'s own kickoffs replaced kickoffs a root admin entered');
-    }
+    await this.recordKickoffOverrides(event, input.providerId, kickoffs);
     return outcome;
+  }
+
+  /** The standing kickoff overrides of the event's Games: one read of its Games, one of their overrides. */
+  private async kickoffOverrides(sportEventId: string): Promise<KickoffOverrides> {
+    const gameIds = (await this.deps.matches.findBySportEvent(sportEventId)).flatMap((match) => match.games.map((game) => game.id));
+    const standing = await this.deps.overrides.standingOverridesForGames(gameIds, [AdminOverrideFact.GAME_KICKOFF]);
+    return { standingOf: (gameId) => standing.find((override) => override.gameId === gameId) ?? null, effects: [], flags: [] };
+  }
+
+  /**
+   * Writes what the sync's kickoffs did to the overrides they met (#3281): a fill the feed's timed
+   * kickoff replaced or agreed with closes, and one it replaced with a different kickoff is flagged.
+   */
+  private async recordKickoffOverrides(event: SportEvent, providerId: string, kickoffs: KickoffOverrides): Promise<void> {
+    if (kickoffs.effects.length === 0) return;
+    const providerCode = requireProviderCodeOfSourceId(providerId);
+    await this.deps.games.applySync({
+      sportEventId: event.id, providerCode, created: [], mapped: [], moved: [], rescheduled: [], scores: [], periods: [],
+      enterableFacts: { source: { kind: 'FEED', providerCode }, at: this.deps.now(), overrideEffects: kickoffs.effects },
+    });
+    await this.deps.findings.raiseOverrideFlags(providerId, { sportLeagueId: event.sportLeagueId, sportEventId: event.id, flags: kickoffs.flags });
+    await this.deps.findings.resolveOfClosedOverrides(kickoffs.effects.flatMap((effect) => (effect.effect === 'CLOSE' ? [effect.overrideId] : [])));
+    this.deps.logger?.info({ sportEventId: event.id, providerId, overrides: kickoffs.effects.length }, 'The feed\'s own kickoffs closed kickoffs a root admin entered');
   }
 
   /**
@@ -264,7 +307,7 @@ export class ProviderGameSlateService {
    * a series' later Game the start the feed lists for it (#2773): its kickoff, which its slot is
    * dated from (`gameKickoffOf`). Game 1's kickoff is its match's, which the match sync writes.
    */
-  private async mapProviderGames(event: SportEvent, input: PairedSlateInput, fieldRowOf: (teamExternalId: string) => string, kickoffs: EnteredKickoffs, eventRounds: EventRounds): Promise<void> {
+  private async mapProviderGames(event: SportEvent, input: PairedSlateInput, fieldRowOf: (teamExternalId: string) => string, kickoffs: KickoffOverrides, eventRounds: EventRounds): Promise<void> {
     const providerGameIds = input.games.flatMap((game) => game.games.map((each) => each.providerGameId));
     if (providerGameIds.length === 0) return;
     const providerCode = requireProviderCodeOfSourceId(input.providerId);
@@ -291,11 +334,10 @@ export class ProviderGameSlateService {
         // A later Game takes its game number's start in its series, whichever provider id it holds
         // (#2773): the series and the game number are its identity, the id only a mapping. A Game
         // whose play moved to another Game (`movedToGameId`) keeps its own kickoff. A kickoff a root
-        // admin entered stands until the feed sends a timed one (`fedKickoffWriteOf`, #3066).
+        // admin entered stands until the feed sends a timed one (`writesFedKickoff`, #3281).
         if (target !== undefined && target.game.movedToGameId === null && startsAt !== undefined && gameNumber > 1) {
-          const move = fedKickoffWriteOf(target.game, startsAt, target.externalId !== null && kickoffs.entered.has(target.externalId));
-          if (move.write) rescheduled.push({ id: target.game.id, scheduledDate: startsAt.at, scheduledDatePrecision: startsAt.precision });
-          if (move.release && target.externalId !== null) kickoffs.released.add(target.externalId);
+          const stored = target.game.scheduledDate === null || target.game.scheduledDatePrecision === null ? null : { at: target.game.scheduledDate, precision: target.game.scheduledDatePrecision };
+          if (writesFedKickoff(kickoffs, target.game.id, stored, startsAt)) rescheduled.push({ id: target.game.id, scheduledDate: startsAt.at, scheduledDatePrecision: startsAt.precision });
         }
         if (heldIds.has(providerGameId) || (target !== undefined && target.externalId !== null)) continue;
         const id = target?.game.id ?? randomUUID();
@@ -309,7 +351,11 @@ export class ProviderGameSlateService {
     // A new Game with a kickoff, or a moved one, moves its slot's dates: the write carries the job that dates them again.
     const kicksOff = rescheduled.length > 0 || created.some((each) => each.scheduledDate !== null);
     const gamesChanged = kicksOff ? await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_GAMES_CHANGED, sportEventId: event.id }) : undefined;
-    await this.deps.games.applySync({ sportEventId: event.id, providerCode, created, mapped, moved: [], rescheduled, scores: [], periods: [] }, gamesChanged?.jobs);
+    // The overrides the kickoffs met are written when the sync ends (`recordKickoffOverrides`), Game 1's with them.
+    await this.deps.games.applySync({
+      sportEventId: event.id, providerCode, created, mapped, moved: [], rescheduled, scores: [], periods: [],
+      enterableFacts: { source: { kind: 'FEED', providerCode }, at: this.deps.now(), overrideEffects: [] },
+    }, gamesChanged?.jobs);
     gamesChanged?.queued();
     this.deps.logger?.info({ sportEventId: event.id, providerId: input.providerId, mapped: mapped.length, created: created.length, rescheduled: rescheduled.length }, 'Mapped a synced event\'s provider games to its Games');
   }
@@ -364,7 +410,7 @@ export class ProviderGameSlateService {
     teamless: readonly TeamlessScheduledGame[],
     fieldRowOf: (teamExternalId: string) => string,
     eventRounds: EventRounds,
-    kickoffs: EnteredKickoffs,
+    kickoffs: KickoffOverrides,
   ): Promise<ProviderGameSlateOutcome> {
     const providerCode = requireProviderCodeOfSourceId(input.providerId);
     const stored = await this.deps.matches.findBySportEvent(event.id);
@@ -613,7 +659,7 @@ export class ProviderGameSlateService {
     stored: readonly SportEventRoundMatch[],
     slate: readonly SlateMatch[],
     placed: readonly MatchPlace[],
-    kickoffs: EnteredKickoffs,
+    kickoffs: KickoffOverrides,
     providerCode: ProviderCode,
     keepsPlay = false,
   ): Promise<ProviderGameSlateOutcome> {
@@ -638,12 +684,9 @@ export class ProviderGameSlateService {
       }
       const fedKickoff = game.scheduledAt;
       // A kickoff a root admin entered stands until the feed sends a timed one (#3066).
-      const move = isMatchUnplayed(match.status)
-        ? fedKickoffWriteOf(match, fedKickoff, game.gameOneProviderId !== null && kickoffs.entered.has(game.gameOneProviderId))
-        : { write: false, release: false };
-      if (move.release && game.gameOneProviderId !== null) kickoffs.released.add(game.gameOneProviderId);
-      const movesKickoff = move.write && fedKickoff !== null;
       const gameOne = gameNumbered(match, 1);
+      const storedKickoff = match.scheduledDate === null || match.scheduledDatePrecision === null ? null : { at: match.scheduledDate, precision: match.scheduledDatePrecision };
+      const movesKickoff = fedKickoff !== null && isMatchUnplayed(match.status) && writesFedKickoff(kickoffs, gameOne?.id, storedKickoff, fedKickoff);
       const homeAway = match.sides.map(({ sideNumber, sportEventParticipantId }) => ({
         sideNumber,
         homeAway: game.sides.find((side) => side.sportEventParticipantId === sportEventParticipantId)?.homeAway ?? HomeAway.NONE,

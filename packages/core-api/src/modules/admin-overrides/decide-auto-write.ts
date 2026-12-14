@@ -31,6 +31,12 @@ export const AutoWriteFlag = {
 } as const;
 export type AutoWriteFlag = (typeof AutoWriteFlag)[keyof typeof AutoWriteFlag];
 
+/** An override the findings list hears about after a write, and why. */
+export interface AdminOverrideFlagRaise {
+  overrideId: string;
+  flag: AutoWriteFlag;
+}
+
 export interface AutoWriteOutcome {
   decision: AutoWriteDecision;
   /** What the write does to the standing override; null when it leaves it as it is, or none stands. */
