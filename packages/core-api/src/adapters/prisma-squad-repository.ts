@@ -6,7 +6,7 @@ import { mapToSquadMembership } from './prisma-squad-membership-repository';
 import { mapToUser } from './prisma-user-repository';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
 
-/** A team created at the same moment as another of its name names the name it lost (#2869). */
+/** A team created or renamed at the same moment as another of its name names the name it lost (#2869, #3131). */
 const SQUAD_UNIQUE_KEYS: readonly UniqueIndexKey[] = [{ columns: ['league_id', 'name'], key: UniqueKey.SQUAD_NAME }];
 
 /**
@@ -102,10 +102,11 @@ export class PrismaSquadRepository implements SquadRepository {
   }
 
   async editDetails(id: string, details: SquadDetailsEdit): Promise<Squad> {
-    return this.written(id, {
+    // A rename at the same moment as another team taking the name names the name it lost (#3131).
+    return refusingTakenKeys(SQUAD_UNIQUE_KEYS, () => this.written(id, {
       ...(details.name !== undefined && { name: details.name }),
       ...(details.iconKey !== undefined && { iconKey: details.iconKey }),
-    });
+    }));
   }
 
   async inactivate(id: string): Promise<Squad> {

@@ -384,6 +384,14 @@ export default tseslint.config(
     rules: { 'poolmaster/no-inline-page-text': 'error' },
   },
   {
+    // #3130: a form bound is read from the API request schema (rules/react-ui-rules.md §5
+    // *Form State Discipline*). Tests build their own schemas and are left out.
+    files: ['clients/poolmaster/src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}', '**/*.spec.{ts,tsx}', '**/*.stories.tsx', 'clients/poolmaster/src/test/**'],
+    plugins: { poolmaster },
+    rules: { 'poolmaster/no-literal-form-bounds': 'error' },
+  },
+  {
     // #1697: Tile's panel corner only on the panels rules/ux-rules.md §12 item 13 names. The
     // ignores below are that list; a new panel adds its file here and there in the same PR.
     files: ['clients/poolmaster/src/**/*.tsx'],
