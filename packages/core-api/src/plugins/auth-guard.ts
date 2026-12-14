@@ -179,7 +179,7 @@ async function admitRootAdmin(request: FastifyRequest, reply: FastifyReply, jwtS
     actsAs(request, JobTrigger.ADMIN);
     return;
   }
-  (request.contextLogger ?? request.log).warn(
+  (request.contextLogger).warn(
     { action: 'rootAdmin.route.forbidden', data: { method: request.method, route: request.routeOptions.url } },
     'Rejected a root-admin route from a caller without the claim',
   );

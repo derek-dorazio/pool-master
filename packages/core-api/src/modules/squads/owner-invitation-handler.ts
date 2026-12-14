@@ -130,7 +130,7 @@ export function createRegisterAndAcceptOwnerInvitationHandler(
     }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
 
     const { inviteCode, username, password, firstName, lastName, timezone, locale } = request.body;
     registration.signInRateLimit.assertSignUpAllowed(request.ip);

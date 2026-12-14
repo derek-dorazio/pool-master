@@ -29,7 +29,7 @@ function requestQueryUsagePlugin(fastify: FastifyInstance): void {
   fastify.addHook('onResponse', (request, _reply, done) => {
     const usage = request.queryUsage;
     if (usage?.overBudget === true) {
-      (request.contextLogger ?? request.log).warn({
+      (request.contextLogger).warn({
         action: 'request.queryBudget.exceeded',
         data: { queryCount: usage.queryCount, dbMs: usage.dbMs, budget: REQUEST_QUERY_BUDGET },
       }, 'Request ran more queries than its budget');

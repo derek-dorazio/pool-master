@@ -120,7 +120,7 @@ describe('participant detail, create, update and delete', () => {
   it('answers a participant, and a missing one with 404 PARTICIPANT_NOT_FOUND', async () => {
     const handlers = handlersOver(service());
 
-    const found = await callHandler(handlers.getParticipant, stubRequest({ params: { id: 'p1' }, contextLogger: false }));
+    const found = await callHandler(handlers.getParticipant, stubRequest({ params: { id: 'p1' } }));
     const missing = await callHandler(handlers.getParticipant, stubRequest({ params: { id: 'nope' } }));
 
     expect(found.body).toMatchObject({ participant: { id: 'p1' } });
@@ -137,7 +137,7 @@ describe('participant detail, create, update and delete', () => {
     const fake = service();
     const body = { sportLeagueId: 'pga', name: 'Scottie Scheffler', participantType: 'INDIVIDUAL', firstName: 'Scottie' };
 
-    const reply = await callHandler(handlersOver(fake).createParticipant, stubRequest({ body, contextLogger: false }));
+    const reply = await callHandler(handlersOver(fake).createParticipant, stubRequest({ body }));
 
     expect(fake.create).toHaveBeenCalledWith(expect.objectContaining({ sportLeagueId: 'pga', name: 'Scottie Scheffler', firstName: 'Scottie' }));
     expect(reply).toMatchObject({ statusCode: 201, body: { participant: { id: 'p1' } } });
@@ -150,8 +150,8 @@ describe('participant detail, create, update and delete', () => {
   });
 
   it('updates a participant, and answers a missing one with 404 PARTICIPANT_NOT_FOUND', async () => {
-    const request = (contextLogger?: false) => stubRequest({ params: { id: 'p1' }, body: { name: 'Scottie' }, contextLogger });
-    const updated = await callHandler(handlersOver(service()).updateParticipant, request(false));
+    const request = () => stubRequest({ params: { id: 'p1' }, body: { name: 'Scottie' } });
+    const updated = await callHandler(handlersOver(service()).updateParticipant, request());
     const missing = await callHandler(handlersOver(service({ update: () => Promise.reject(new ParticipantNotFoundError('p1')) })).updateParticipant, request());
 
     expect(updated.body).toMatchObject({ participant: { id: 'p1' } });

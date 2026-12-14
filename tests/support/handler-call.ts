@@ -54,15 +54,12 @@ export interface StubRequest {
   authUser?: AuthUser;
   /** The team actor a team gate resolved (#2410), on a request to a team route. */
   squadActor?: SquadActor;
-  /** False for a request the context logger plugin has not decorated; handlers then log on `request.log`. */
-  contextLogger?: false;
 }
 
 /** A request with a logger on it, as Fastify gives every request. */
 export function stubRequest(fields: StubRequest = {}): FastifyRequest {
-  const { contextLogger, ...rest } = fields;
   const log = fakeLogger();
-  return asFastifyRequest({ id: 'req-1', method: 'POST', url: '/api/v1/test', routeOptions: { url: '/api/v1/test' }, ip: '127.0.0.1', headers: {}, ...rest, log, contextLogger: contextLogger === false ? undefined : log });
+  return asFastifyRequest({ id: 'req-1', method: 'POST', url: '/api/v1/test', routeOptions: { url: '/api/v1/test' }, ip: '127.0.0.1', headers: {}, ...fields, log, contextLogger: log });
 }
 
 /**
