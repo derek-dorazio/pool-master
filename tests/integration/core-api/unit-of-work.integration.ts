@@ -16,11 +16,11 @@ import {
 } from '../helpers';
 import {
   afterCommit,
-  afterRollback,
   inUnitOfWork,
   logUnitOfWorkFailuresTo,
   mayFailOnConstraint,
   JOB_UNIT_OF_WORK,
+  keepWhateverTheOutcome,
   outsideUnitOfWork,
   unitOfWork,
   unitOfWorkClient,
@@ -250,6 +250,24 @@ describe('unit of work helpers', () => {
     expect(await suppressed(inner)).toBe(false);
   });
 
+  it('runs a raw statement called on the app client inside a unit of work on that unit\'s transaction, so a row lock it takes is held until the commit', async () => {
+    const transactionOf = async (client: Pick<PrismaClient, '$queryRaw'>): Promise<string> => {
+      const rows = await client.$queryRaw<Array<{ id: string }>>`SELECT txid_current()::text AS id`;
+      return rows[0]?.id ?? '';
+    };
+
+    const seen = await unitOfWork(refusing, async () => {
+      const first = await transactionOf(refusing);
+      const second = await transactionOf(refusing);
+      const joined = await refusing.$transaction((tx) => transactionOf(tx));
+      return { first, second, joined };
+    }, JOB_UNIT_OF_WORK);
+
+    expect(seen.first).not.toBe('');
+    expect(seen.second).toBe(seen.first);
+    expect(seen.joined).toBe(seen.first);
+  });
+
   it('refuses a write with no unit of work open', () => {
     expect(() => suppress(refusing, addressOf('outside'))).toThrow(/prisma\.emailSuppression\.create was called outside a unit of work/);
   });
@@ -319,16 +337,68 @@ describe('failures a unit of work reports rather than throws', () => {
     expect(callsLogging(logger.error, 'unitOfWork.afterCommit.failed')).toHaveLength(1);
   });
 
-  it('throws the work\'s own error when the record kept after its rollback fails too, logging the record\'s failure', async () => {
+  it('writes a kept record after the unit of work that asked for it rolls back, while that unit\'s own write is gone', async () => {
+    const own = addressOf('kept-own-rolled-back');
+    const kept = addressOf('kept-after-rollback');
+
+    await expect(unitOfWork(refusing, async () => {
+      await suppress(refusing, own);
+      await keepWhateverTheOutcome(() => suppress(refusing, kept));
+      throw new Error('the work fails');
+    }, JOB_UNIT_OF_WORK)).rejects.toThrow('the work fails');
+
+    expect(await suppressed(own)).toBe(false);
+    expect(await suppressed(kept)).toBe(true);
+  });
+
+  it('writes a kept record after the unit of work that asked for it commits, so a caller that catches the error thrown after it loses nothing', async () => {
+    const own = addressOf('kept-own-committed');
+    const kept = addressOf('kept-after-commit');
+
+    await unitOfWork(refusing, async () => {
+      await suppress(refusing, own);
+      await keepWhateverTheOutcome(() => suppress(refusing, kept));
+      expect(await suppressed(kept)).toBe(false);
+    }, JOB_UNIT_OF_WORK);
+
+    expect(await suppressed(own)).toBe(true);
+    expect(await suppressed(kept)).toBe(true);
+  });
+
+  it('writes a kept record at once when no unit of work is open', async () => {
+    const kept = addressOf('kept-outside');
+
+    await keepWhateverTheOutcome(() => unitOfWork(refusing, () => suppress(refusing, kept), JOB_UNIT_OF_WORK));
+
+    expect(await suppressed(kept)).toBe(true);
+  });
+
+  it('throws the work\'s own error when the kept record fails after its rollback, logging the record\'s failure', async () => {
     const logger = fakeLogger();
     logUnitOfWorkFailuresTo(logger);
 
     await expect(unitOfWork(refusing, async () => {
-      await afterRollback(async () => { throw new Error('the record fails'); });
+      await keepWhateverTheOutcome(async () => { throw new Error('the record fails'); });
       throw new Error('the work fails');
     }, JOB_UNIT_OF_WORK)).rejects.toThrow('the work fails');
 
-    expect(callsLogging(logger.error, 'unitOfWork.afterRollback.failed')).toHaveLength(1);
+    expect(callsLogging(logger.error, 'unitOfWork.keptWrite.failed')).toHaveLength(1);
+  });
+
+  it('still answers with the work\'s result when the kept record fails after its commit, logging the record\'s failure', async () => {
+    const logger = fakeLogger();
+    logUnitOfWorkFailuresTo(logger);
+    const own = addressOf('kept-fails-own');
+
+    const answer = await unitOfWork(refusing, async () => {
+      await suppress(refusing, own);
+      await keepWhateverTheOutcome(async () => { throw new Error('the record fails'); });
+      return 'answered';
+    }, JOB_UNIT_OF_WORK);
+
+    expect(answer).toBe('answered');
+    expect(await suppressed(own)).toBe(true);
+    expect(callsLogging(logger.error, 'unitOfWork.keptWrite.failed')).toHaveLength(1);
   });
 });
 

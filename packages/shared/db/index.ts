@@ -1,4 +1,15 @@
 export type {
+  EmailChangeUndoTokenRepository,
+  LiveEmailChangeUndoLink,
+  PasswordResetTokenIssue,
+  PasswordResetTokenRepository,
+  RefreshTokenIssue,
+  RefreshTokenRepository,
+  StoredRefreshToken,
+  UserCredentials,
+  UserCredentialsRepository,
+} from './account-access-ports';
+export type {
   ContestConfigTemplateRepository,
   ContestConfigTemplateUpdate,
   ContestConfigurationEdit,
@@ -83,6 +94,7 @@ export type {
   SquadRepository,
   StandingsEmailPosition,
   StandingsEmailPositionRepository,
+  UserDeleteDependencyCounts,
   UserRepository,
   UserUpdate,
   LeagueDetails,

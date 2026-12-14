@@ -6,10 +6,12 @@ import type {
   UserTimeFormat as PrismaUserTimeFormat,
   UserColorScheme as PrismaUserColorScheme,
 } from '@prisma/client';
-import type { UserRepository, UserUpdate } from '@poolmaster/shared/db';
+import type { UserDeleteDependencyCounts, UserRepository, UserUpdate } from '@poolmaster/shared/db';
 import { AuthProvider, ColorScheme, LeagueMembershipStatus, TimeFormat, USER_INITIAL_STATUS, UserStatus, type LeagueRole, type User, type UserStatusMove } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
-import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
+import { refusingTakenKeys, takenKeyOf, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
+import { lockMemberRow } from './member-row-lock';
+import { lockActiveRootAdmins } from './root-admin-lock';
 
 /** A sign-up that lost to one sent at the same moment names the address or username it lost (#2869). */
 const USER_UNIQUE_KEYS: readonly UniqueIndexKey[] = [
@@ -186,6 +188,47 @@ export class PrismaUserRepository implements UserRepository {
     return row === null ? null : mapToUser(row);
   }
 
+  async restoreEmail(id: string, email: string): Promise<boolean> {
+    try {
+      await forgettingReads(ReadMemoKey.user, () => refusingTakenKeys(USER_UNIQUE_KEYS, () => this.prisma.user.update({
+        where: { id },
+        select: { id: true },
+        data: { email },
+      })));
+      return true;
+    } catch (error) {
+      if (takenKeyOf(error) === UniqueKey.USER_EMAIL) return false;
+      throw error;
+    }
+  }
+
+  lockForSessionChange(id: string): Promise<void> {
+    return lockMemberRow(this.prisma, id);
+  }
+
+  lockActiveRootAdmins(): Promise<string[]> {
+    return lockActiveRootAdmins(this.prisma);
+  }
+
+  async countDeleteDependencies(id: string): Promise<UserDeleteDependencyCounts> {
+    const [leagueCount, squadMembershipCount, createdSquadCount] = await Promise.all([
+      this.prisma.leagueMembership.count({ where: { userId: id } }),
+      this.prisma.squadMembership.count({ where: { userId: id } }),
+      this.prisma.squad.count({ where: { createdBy: id } }),
+    ]);
+    return { leagueCount, squadMembershipCount, createdSquadCount };
+  }
+
+  async deleteUserCascade(id: string): Promise<void> {
+    // The member's lock before their tokens, in the order a refresh takes them (#1264): the other
+    // order deadlocks with a refresh under way.
+    await lockMemberRow(this.prisma, id);
+    await this.prisma.refreshToken.deleteMany({ where: { userId: id } });
+    await this.prisma.passwordResetToken.deleteMany({ where: { userId: id } });
+    // Invitations they sent or accepted outlive them (#2406): the schema clears the sender and the
+    // accepter, so a shared join link and a still-pending email invite keep working.
+    await forgettingReads(ReadMemoKey.user, () => this.prisma.user.delete({ where: { id }, select: { id: true } }));
+  }
 }
 
 /**
@@ -268,11 +311,12 @@ function toPrismaTimeFormat(value: TimeFormat): PrismaUserTimeFormat {
 
 /**
  * The one writer of `User.status` besides create (#3160): an account's status moves only here, by
- * a declared move of `USER_STATUS_MOVES`, while it still has a status the move starts from. The
- * repository calls it, and the user service calls it inside the transaction that revokes the
- * account's sessions. Answers the moved row, or null when another writer moved it first.
+ * a declared move of `USER_STATUS_MOVES`, while it still has a status the move starts from.
+ * `moveStatus` calls it; the user service's move out of ACTIVE reaches it through the port, in the
+ * unit of work that revokes the account's sessions. Answers the moved row, or null when another
+ * writer moved it first.
  */
-export async function moveUserStatus(tx: Prisma.TransactionClient, id: string, move: UserStatusMove): Promise<PrismaUser | null> {
+async function moveUserStatus(tx: Prisma.TransactionClient, id: string, move: UserStatusMove): Promise<PrismaUser | null> {
   const rows = await tx.user.updateManyAndReturn({ where: { id, status: { in: [...move.from] } }, data: { status: move.to } });
   return rows.at(0) ?? null;
 }

@@ -81,6 +81,10 @@ import type {
   SquadMembershipRepository,
   SquadOwnerInvitationRepository,
   SquadRepository,
+  EmailChangeUndoTokenRepository,
+  PasswordResetTokenRepository,
+  RefreshTokenRepository,
+  UserCredentialsRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
 import type { Contest, ContestEntry, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
@@ -144,6 +148,58 @@ export function fakeUserRepo(overrides: Partial<UserRepository> = {}): UserRepos
     update: echoUpdate(),
     moveStatus: echoChange((move: UserStatusMove) => ({ status: move.to })),
     recordSignIn: jest.fn().mockResolvedValue(undefined),
+    restoreEmail: jest.fn().mockResolvedValue(true),
+    lockForSessionChange: nothing(),
+    lockActiveRootAdmins: many(),
+    countDeleteDependencies: jest.fn().mockResolvedValue({ leagueCount: 0, squadMembershipCount: 0, createdSquadCount: 0 }),
+    deleteUserCascade: nothing(),
+    ...overrides,
+  };
+}
+
+/** A refresh-token store that holds no token and revokes none, until a test scripts otherwise. */
+export function fakeRefreshTokenRepo(overrides: Partial<RefreshTokenRepository> = {}): RefreshTokenRepository {
+  return {
+    findByTokenHash: one(),
+    issue: nothing(),
+    rotate: jest.fn().mockResolvedValue(true),
+    revokeByTokenHash: jest.fn().mockResolvedValue(0),
+    revokeSession: jest.fn().mockResolvedValue(0),
+    revokeAllOfUser: jest.fn().mockResolvedValue(0),
+    deleteBatchExpiredBefore: jest.fn().mockResolvedValue(0),
+    ...overrides,
+  };
+}
+
+/** A password-reset link store with no links, whose issue answers a fixed id. */
+export function fakePasswordResetTokenRepo(overrides: Partial<PasswordResetTokenRepository> = {}): PasswordResetTokenRepository {
+  return {
+    countIssuedSince: jest.fn().mockResolvedValue(0),
+    deleteIssuedBefore: nothing(),
+    cancelOpen: jest.fn().mockResolvedValue(0),
+    issue: jest.fn().mockResolvedValue({ id: 'reset-token-1' }),
+    isLive: jest.fn().mockResolvedValue(false),
+    claim: one(),
+    ...overrides,
+  };
+}
+
+/** An undo-link store with no live link. */
+export function fakeEmailChangeUndoTokenRepo(overrides: Partial<EmailChangeUndoTokenRepository> = {}): EmailChangeUndoTokenRepository {
+  return {
+    findLive: one(),
+    claim: one(),
+    cancelIssuedFrom: nothing(),
+    ...overrides,
+  };
+}
+
+/** A credentials store that knows no user. */
+export function fakeUserCredentialsRepo(overrides: Partial<UserCredentialsRepository> = {}): UserCredentialsRepository {
+  return {
+    findByUserId: one(),
+    setPasswordHash: nothing(),
+    replacePasswordHash: nothing(),
     ...overrides,
   };
 }

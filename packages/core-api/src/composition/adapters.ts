@@ -23,6 +23,7 @@ import type {
   CupRepository,
   CustomerReader,
   EmailChangeTransaction,
+  EmailChangeUndoTokenRepository,
   EmailMessageRepository,
   EmailOptOutRepository,
   EmailSuppressionRepository,
@@ -43,6 +44,7 @@ import type {
   LeagueSetupGuideRepository,
   MembershipTransaction,
   ParticipantProviderMappingRepository,
+  PasswordResetTokenRepository,
   ParticipantRepository,
   PlatformPricingProfileRepository,
   PlatformRatingProfileRepository,
@@ -57,6 +59,7 @@ import type {
   ProviderSettingsRepository,
   ProviderSyncFindingRepository,
   ProviderSyncRunRepository,
+  RefreshTokenRepository,
   SeasonCompetitionStatusRepository,
   SlotNamePatternRepository,
   SlotStatusRepository,
@@ -81,6 +84,7 @@ import type {
   StandingsEmailPositionRepository,
   SyncDueWorkReader,
   UpcomingStartsReader,
+  UserCredentialsRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
 import { PrismaBackgroundJobRepository } from '../adapters/prisma-background-job-repository';
@@ -100,6 +104,10 @@ import { PrismaContestResettleRepository } from '../adapters/prisma-contest-rese
 import { PrismaCupRepository } from '../adapters/prisma-cup-repository';
 import { PrismaCustomerReader } from '../adapters/prisma-customer-reader';
 import { PrismaEmailChangeTransaction } from '../adapters/prisma-email-change-transaction';
+import { PrismaEmailChangeUndoTokenRepository } from '../adapters/prisma-email-change-undo-token-repository';
+import { PrismaPasswordResetTokenRepository } from '../adapters/prisma-password-reset-token-repository';
+import { PrismaRefreshTokenRepository } from '../adapters/prisma-refresh-token-repository';
+import { PrismaUserCredentialsRepository } from '../adapters/prisma-user-credentials-repository';
 import { PrismaEmailMessageRepository } from '../adapters/prisma-email-message-repository';
 import { PrismaEmailOptOutRepository } from '../adapters/prisma-email-opt-out-repository';
 import { PrismaEmailSuppressionRepository } from '../adapters/prisma-email-suppression-repository';
@@ -167,6 +175,10 @@ export interface BuildAdaptersDeps {
  */
 export function buildAdapters(prisma: PrismaClient, { leagueMembershipCache }: BuildAdaptersDeps) {
   const users: UserRepository = new PrismaUserRepository(prisma);
+  const userCredentials: UserCredentialsRepository = new PrismaUserCredentialsRepository(prisma);
+  const refreshTokens: RefreshTokenRepository = new PrismaRefreshTokenRepository(prisma);
+  const passwordResetTokens: PasswordResetTokenRepository = new PrismaPasswordResetTokenRepository(prisma);
+  const emailChangeUndoTokens: EmailChangeUndoTokenRepository = new PrismaEmailChangeUndoTokenRepository(prisma);
   const leagues: LeagueRepository = new PrismaLeagueRepository(prisma);
   const leagueSetupGuides: LeagueSetupGuideRepository = new PrismaLeagueSetupGuideRepository(prisma);
   const leagueFavoriteSportLeagues: LeagueFavoriteSportLeagueRepository = new PrismaLeagueFavoriteSportLeagueRepository(prisma);
@@ -248,6 +260,10 @@ export function buildAdapters(prisma: PrismaClient, { leagueMembershipCache }: B
   const customers: CustomerReader = new PrismaCustomerReader(prisma);
   return {
     users,
+    userCredentials,
+    refreshTokens,
+    passwordResetTokens,
+    emailChangeUndoTokens,
     leagues,
     leagueSetupGuides,
     leagueFavoriteSportLeagues,

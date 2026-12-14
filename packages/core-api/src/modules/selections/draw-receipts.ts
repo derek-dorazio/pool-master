@@ -19,7 +19,7 @@ import type { DueNotifications } from '../notifications/due-notifications-schedu
 import type { SelectionService } from './service';
 import { JobErrorType } from '@poolmaster/shared/domain';
 import { errorMessage } from '../../core/error-message';
-import { afterRollback } from '../../core/unit-of-work';
+import { keepWhateverTheOutcome } from '../../core/unit-of-work';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import { sweepstakesDrawReceiptsJob } from './draw-receipts-job';
@@ -81,8 +81,8 @@ export class DrawReceipts implements DueNotifications {
         }, 'Gave up on a sweepstakes draw\'s receipts after the most tries a draw is given');
         return { changedCount: 0, heldBack: JobErrorType.CHECK_FAILED, result: { outcome: 'abandoned', failedAttempts: attempts } };
       }
-      // Kept when the throw below rolls the job's other writes back (#3005).
-      await afterRollback(() => this.deps.contests.recordDrawReceiptsFailed([contestId]));
+      // Kept whether the throw below rolls the job's other writes back or a caller catches it (#3005, #3250).
+      await keepWhateverTheOutcome(() => this.deps.contests.recordDrawReceiptsFailed([contestId]));
       this.deps.logger?.error({
         action: 'email.drawReceipts.failed',
         data: { contestId, sportEventId, failedAttempts: attempts, error: errorMessage(error) },

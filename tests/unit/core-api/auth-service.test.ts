@@ -1,25 +1,22 @@
 /**
- * #202 step 3.4 — `AuthService` against the `UserRepository` port.
- *
- * User reads and the registration write go through the port now, so the fake repo IS the user
- * table here. `prisma` is mocked only for refresh tokens, which are this module's own
- * aggregate, and for the single `passwordHash` read the port deliberately never serves.
- *
- * The assertions that checked Prisma query shapes — `expect(prisma.user.create)
- * .toHaveBeenCalledWith({ data: … })` — are gone rather than re-pointed at the fake, per
- * plans/145 "Test layering". What survives is behaviour: the normalization, the typed errors,
- * the token pair, and the guards.
+ * `AuthService` against its ports: the fake user repository is the user table, the refresh-token
+ * store and the one `passwordHash` read are scripted doubles. What is asserted is behaviour: the
+ * normalization, the typed errors, the token pair, and the guards. That a rotation and its new
+ * token land together, behind the member's lock, is proven against Postgres
+ * (`tests/integration/core-api/refresh-token-rotation.integration.ts`).
  */
 import { expect } from '@jest/globals';
 import bcrypt from 'bcryptjs';
 import { type AuthError, AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
 import { hashRefreshToken } from '../../../packages/core-api/src/modules/auth/refresh-token-hash';
-import { fakeUserRepo } from '../../support/repo-fakes';
-import { asPrismaClient } from '../../support/prisma-double';
+import type { FastifyBaseLogger } from 'fastify';
+import type { UserRepository } from '@poolmaster/shared/db';
+import { fakeRefreshTokenRepo, fakeUserCredentialsRepo, fakeUserRepo } from '../../support/repo-fakes';
 import { AuthProvider, type User } from '../../../packages/shared/domain';
 import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { takenKeyError } from '../../support/unique-key-taken';
 import { fakeLogger } from '../../support/fake-logger';
+import { expectDefined } from '../../support/expect-defined';
 
 function buildUser(overrides: Partial<User> = {}): User {
   return {
@@ -37,27 +34,24 @@ function buildUser(overrides: Partial<User> = {}): User {
   };
 }
 
-/** The refresh-token side, plus the credentials read the port does not serve. */
-function createPrismaMock(passwordHash: string | null = null) {
-  const prisma = {
-    user: { findUnique: jest.fn().mockResolvedValue({ passwordHash }) },
-    refreshToken: {
-      create: jest.fn().mockResolvedValue({}),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findUnique: jest.fn(),
-    },
-    /** A refresh's writes, on a client of their own so a test can tell them from the rest. */
-    tx: {
-      refreshToken: {
-        create: jest.fn().mockResolvedValue({}),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      },
-      /** The member's row lock; its ordering is proven against Postgres, not here. */
-      $queryRaw: jest.fn().mockResolvedValue([]),
-    },
-    $transaction: jest.fn(<T>(work: (tx: unknown) => Promise<T>): Promise<T> => work(prisma.tx)),
+/** The refresh-token store and the credentials read, each method a mock a test can script or inspect. */
+function createPorts(passwordHash: string | null = null) {
+  const findByTokenHash = jest.fn();
+  const issue = jest.fn().mockResolvedValue(undefined);
+  const rotate = jest.fn().mockResolvedValue(true);
+  const revokeSession = jest.fn().mockResolvedValue(1);
+  return {
+    findByTokenHash,
+    issue,
+    rotate,
+    revokeSession,
+    refreshTokens: fakeRefreshTokenRepo({ findByTokenHash, issue, rotate, revokeSession }),
+    userCredentials: fakeUserCredentialsRepo({ findByUserId: jest.fn().mockResolvedValue({ passwordHash }) }),
   };
-  return prisma;
+}
+
+function authServiceOver(users: UserRepository, ports: ReturnType<typeof createPorts> = createPorts(), logger?: FastifyBaseLogger): AuthService {
+  return new AuthService(users, ports.refreshTokens, ports.userCredentials, () => new Date(), logger);
 }
 
 describe('AuthService', () => {
@@ -78,7 +72,7 @@ describe('AuthService', () => {
         create: jest.fn().mockImplementation(async (input: Omit<User, 'id' | 'createdAt' | 'updatedAt'>) =>
           buildUser({ ...input })),
       });
-      const service = new AuthService(users, asPrismaClient(createPrismaMock()), () => new Date());
+      const service = authServiceOver(users);
 
       const result = await service.register(' NewUser ', ' New@Example.com ', 'Password123!', 'New', 'User');
 
@@ -101,7 +95,7 @@ describe('AuthService', () => {
           return buildUser({ ...input });
         }),
       });
-      const service = new AuthService(users, asPrismaClient(createPrismaMock()), () => new Date());
+      const service = authServiceOver(users);
 
       await service.register('newuser', 'new@example.com', 'Password123!', 'New', 'User');
 
@@ -115,7 +109,7 @@ describe('AuthService', () => {
         create: jest.fn().mockImplementation(async (input: Omit<User, 'id' | 'createdAt' | 'updatedAt'>) =>
           buildUser({ ...input })),
       });
-      const service = new AuthService(users, asPrismaClient(createPrismaMock()), () => new Date());
+      const service = authServiceOver(users);
 
       await service.register('newuser', 'new@example.com', 'Password123!', 'New', 'User', { timezone: 'America/Chicago', locale: 'en-GB' });
 
@@ -127,7 +121,7 @@ describe('AuthService', () => {
 
     it('refuses a time zone or locale the server does not know, and creates no account', async () => {
       const users = fakeUserRepo();
-      const service = new AuthService(users, asPrismaClient(createPrismaMock()), () => new Date());
+      const service = authServiceOver(users);
 
       await expect(
         service.register('newuser', 'new@example.com', 'Password123!', 'New', 'User', { timezone: 'Mars/Olympus' }),
@@ -142,7 +136,7 @@ describe('AuthService', () => {
       const users = fakeUserRepo({
         findByIdentifier: jest.fn().mockResolvedValue(buildUser()),
       });
-      const service = new AuthService(users, asPrismaClient(createPrismaMock()), () => new Date());
+      const service = authServiceOver(users);
 
       await expect(
         service.register('NewUser', 'user@example.com', 'Password123!', 'New', 'User'),
@@ -160,7 +154,7 @@ describe('AuthService', () => {
           .mockResolvedValueOnce(null)
           .mockResolvedValueOnce(buildUser()),
       });
-      const service = new AuthService(users, asPrismaClient(createPrismaMock()), () => new Date());
+      const service = authServiceOver(users);
 
       await expect(
         service.register('TakenUser', 'new@example.com', 'Password123!', 'New', 'User'),
@@ -176,7 +170,7 @@ describe('AuthService', () => {
       [UniqueKey.USER_USERNAME, 'ACCOUNT_USERNAME_TAKEN'],
     ] as const)('answers a sign-up sent at the same moment as another that lost %s with 409 %s, as the check does', async (key, code) => {
       const users = fakeUserRepo({ create: jest.fn().mockRejectedValue(await takenKeyError(key)) });
-      const service = new AuthService(users, asPrismaClient(createPrismaMock()), () => new Date());
+      const service = authServiceOver(users);
 
       await expect(service.register('newuser', 'new@example.com', 'Password123!', 'New', 'User'))
         .rejects.toMatchObject({ code, statusCode: 409 } satisfies Partial<AuthError>);
@@ -185,7 +179,7 @@ describe('AuthService', () => {
     it('lets any other failure of the account write go on as it was', async () => {
       const down = new Error('database down');
       const users = fakeUserRepo({ create: jest.fn().mockRejectedValue(down) });
-      const service = new AuthService(users, asPrismaClient(createPrismaMock()), () => new Date());
+      const service = authServiceOver(users);
 
       await expect(service.register('newuser', 'new@example.com', 'Password123!', 'New', 'User')).rejects.toBe(down);
     });
@@ -195,7 +189,7 @@ describe('AuthService', () => {
     it('accepts either the email or the username, through one lookup', async () => {
       const passwordHash = await bcrypt.hash('Password123!', 10);
       const users = fakeUserRepo({ findByIdentifier: jest.fn().mockResolvedValue(buildUser()) });
-      const service = new AuthService(users, asPrismaClient(createPrismaMock(passwordHash)), () => new Date());
+      const service = authServiceOver(users, createPorts(passwordHash));
 
       await expect(service.login(' User@Example.com ', 'Password123!'))
         .resolves.toMatchObject({ user: { id: 'user-1' } });
@@ -211,7 +205,7 @@ describe('AuthService', () => {
       // those users must still be able to sign in.
       const legacyHash = '$2a$10$j426yAoe9I2O0y4PPGTFluzmby6twgj1o8GZOQz0bppD755D5DYKe';
       const users = fakeUserRepo({ findByIdentifier: jest.fn().mockResolvedValue(buildUser()) });
-      const service = new AuthService(users, asPrismaClient(createPrismaMock(legacyHash)), () => new Date());
+      const service = authServiceOver(users, createPorts(legacyHash));
 
       await expect(service.login('userone', 'Password123!'))
         .resolves.toMatchObject({ user: { id: 'user-1' } });
@@ -225,7 +219,7 @@ describe('AuthService', () => {
       const users = fakeUserRepo({
         findByIdentifier: jest.fn().mockResolvedValue(buildUser({ status: 'INACTIVE' })),
       });
-      const service = new AuthService(users, asPrismaClient(createPrismaMock(passwordHash)), () => new Date());
+      const service = authServiceOver(users, createPorts(passwordHash));
 
       await expect(service.login('user@example.com', 'Password123!')).resolves.toMatchObject({
         user: { id: 'user-1', status: 'INACTIVE' },
@@ -238,7 +232,7 @@ describe('AuthService', () => {
       const users = fakeUserRepo({
         findByIdentifier: jest.fn().mockResolvedValue(buildUser({ status: 'INACTIVE' })),
       });
-      const service = new AuthService(users, asPrismaClient(createPrismaMock(passwordHash)), () => new Date());
+      const service = authServiceOver(users, createPorts(passwordHash));
 
       await expect(service.login('user@example.com', 'WrongPassword123!')).rejects.toMatchObject({
         code: 'INVALID_CREDENTIALS',
@@ -248,17 +242,17 @@ describe('AuthService', () => {
 
     it('refuses a suspended account the right password with 403 ACCOUNT_SUSPENDED, issuing no session', async () => {
       const passwordHash = await bcrypt.hash('Password123!', 10);
-      const prisma = createPrismaMock(passwordHash);
+      const ports = createPorts(passwordHash);
       const users = fakeUserRepo({
         findByIdentifier: jest.fn().mockResolvedValue(buildUser({ status: 'SUSPENDED' })),
       });
-      const service = new AuthService(users, asPrismaClient(prisma), () => new Date());
+      const service = authServiceOver(users, ports);
 
       await expect(service.login('user@example.com', 'Password123!')).rejects.toMatchObject({
         code: 'ACCOUNT_SUSPENDED',
         statusCode: 403,
       } satisfies Partial<AuthError>);
-      expect(prisma.refreshToken.create).not.toHaveBeenCalled();
+      expect(ports.issue).not.toHaveBeenCalled();
     });
 
     it('answers a suspended account with the wrong password as any wrong password, so a stranger learns nothing', async () => {
@@ -266,7 +260,7 @@ describe('AuthService', () => {
       const users = fakeUserRepo({
         findByIdentifier: jest.fn().mockResolvedValue(buildUser({ status: 'SUSPENDED' })),
       });
-      const service = new AuthService(users, asPrismaClient(createPrismaMock(passwordHash)), () => new Date());
+      const service = authServiceOver(users, createPorts(passwordHash));
 
       await expect(service.login('user@example.com', 'WrongPassword123!')).rejects.toMatchObject({
         code: 'INVALID_CREDENTIALS',
@@ -277,7 +271,7 @@ describe('AuthService', () => {
     it('rejects a wrong password', async () => {
       const passwordHash = await bcrypt.hash('Password123!', 10);
       const users = fakeUserRepo({ findByIdentifier: jest.fn().mockResolvedValue(buildUser()) });
-      const service = new AuthService(users, asPrismaClient(createPrismaMock(passwordHash)), () => new Date());
+      const service = authServiceOver(users, createPorts(passwordHash));
 
       await expect(service.login('userone', 'WrongPassword123!')).rejects.toMatchObject({
         code: 'INVALID_CREDENTIALS',
@@ -287,7 +281,7 @@ describe('AuthService', () => {
 
     it('rejects a passwordless account without revealing that it exists', async () => {
       const users = fakeUserRepo({ findByIdentifier: jest.fn().mockResolvedValue(buildUser()) });
-      const service = new AuthService(users, asPrismaClient(createPrismaMock(null)), () => new Date());
+      const service = authServiceOver(users, createPorts(null));
 
       await expect(service.login('userone', 'Password123!')).rejects.toMatchObject({
         code: 'INVALID_CREDENTIALS',
@@ -305,7 +299,7 @@ describe('AuthService', () => {
         findById: jest.fn().mockResolvedValue(buildUser()),
         create: jest.fn().mockImplementation(async (input: Omit<User, 'id' | 'createdAt' | 'updatedAt'>) => buildUser({ ...input, id: 'user-new' })),
       });
-      const service = new AuthService(users, asPrismaClient(createPrismaMock(passwordHash)), () => new Date());
+      const service = authServiceOver(users, createPorts(passwordHash));
       const before = Date.now();
 
       await expect(service.login('userone', 'WrongPassword123!')).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
@@ -330,7 +324,7 @@ describe('AuthService', () => {
       const logger = fakeLogger();
       const { warn } = logger;
 
-      const result = await new AuthService(users, asPrismaClient(createPrismaMock(passwordHash)), () => new Date(), logger).login('userone', 'Password123!');
+      const result = await authServiceOver(users, createPorts(passwordHash), logger).login('userone', 'Password123!');
 
       expect(result.tokens.accessToken).toEqual(expect.any(String));
       expect(warn).toHaveBeenCalledWith(
@@ -340,8 +334,8 @@ describe('AuthService', () => {
     });
 
     it('does not stamp a sign-in when a refresh continues a session', async () => {
-      const prisma = createPrismaMock();
-      prisma.refreshToken.findUnique.mockResolvedValue({
+      const ports = createPorts();
+      ports.findByTokenHash.mockResolvedValue({
         id: 'refresh-1',
         tokenHash: hashRefreshToken('refresh-token'),
         sessionId: 'session-1',
@@ -351,7 +345,7 @@ describe('AuthService', () => {
       });
       const users = fakeUserRepo();
 
-      await new AuthService(users, asPrismaClient(prisma), () => new Date()).refresh('refresh-token');
+      await authServiceOver(users, ports).refresh('refresh-token');
 
       expect(users.recordSignIn).not.toHaveBeenCalled();
     });
@@ -359,8 +353,8 @@ describe('AuthService', () => {
 
   describe('refresh', () => {
     it('returns a fresh token pair on the same session id', async () => {
-      const prisma = createPrismaMock();
-      prisma.refreshToken.findUnique.mockResolvedValue({
+      const ports = createPorts();
+      ports.findByTokenHash.mockResolvedValue({
         id: 'refresh-1',
         tokenHash: hashRefreshToken('refresh-token'),
         sessionId: 'session-1',
@@ -368,7 +362,7 @@ describe('AuthService', () => {
         expiresAt: new Date(Date.now() + 60_000),
         user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, status: 'ACTIVE' },
       });
-      const service = new AuthService(fakeUserRepo(), asPrismaClient(prisma), () => new Date());
+      const service = authServiceOver(fakeUserRepo(), ports);
 
       const result = await service.refresh('refresh-token');
 
@@ -377,9 +371,9 @@ describe('AuthService', () => {
       expect(result.accessToken).toBeTruthy();
     });
 
-    it('revokes the old token and stores the new one in one transaction, so a failed insert leaves the old token live', async () => {
-      const prisma = createPrismaMock();
-      prisma.refreshToken.findUnique.mockResolvedValue({
+    it('rotates the old token, then stores the new one for the same session and user', async () => {
+      const ports = createPorts();
+      ports.findByTokenHash.mockResolvedValue({
         id: 'refresh-1',
         tokenHash: hashRefreshToken('refresh-token'),
         sessionId: 'session-1',
@@ -387,24 +381,19 @@ describe('AuthService', () => {
         expiresAt: new Date(Date.now() + 60_000),
         user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, status: 'ACTIVE' },
       });
-      const service = new AuthService(fakeUserRepo(), asPrismaClient(prisma), () => new Date());
+      const service = authServiceOver(fakeUserRepo(), ports);
 
       const result = await service.refresh('refresh-token');
 
-      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-      expect(prisma.tx.refreshToken.updateMany).toHaveBeenCalledWith(expect.objectContaining({
-        where: { id: 'refresh-1', revokedAt: null },
-      }));
-      expect(prisma.tx.refreshToken.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({ tokenHash: hashRefreshToken(result.refreshToken), sessionId: 'session-1' }),
-      });
-      expect(prisma.refreshToken.updateMany).not.toHaveBeenCalled();
-      expect(prisma.refreshToken.create).not.toHaveBeenCalled();
+      expect(ports.rotate).toHaveBeenCalledWith('refresh-1', expect.any(Date));
+      expect(ports.issue).toHaveBeenCalledTimes(1);
+      expect(ports.issue).toHaveBeenCalledWith(expect.objectContaining({ tokenHash: hashRefreshToken(result.refreshToken), sessionId: 'session-1', userId: 'user-1' }));
+      expect(expectDefined(ports.rotate.mock.invocationCallOrder[0])).toBeLessThan(expectDefined(ports.issue.mock.invocationCallOrder[0]));
     });
 
     it('refreshes the session of an inactive account, which stays signed in to reactivate (A9)', async () => {
-      const prisma = createPrismaMock();
-      prisma.refreshToken.findUnique.mockResolvedValue({
+      const ports = createPorts();
+      ports.findByTokenHash.mockResolvedValue({
         id: 'refresh-1',
         tokenHash: hashRefreshToken('refresh-token'),
         sessionId: 'session-1',
@@ -412,14 +401,14 @@ describe('AuthService', () => {
         expiresAt: new Date(Date.now() + 60_000),
         user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, status: 'INACTIVE' },
       });
-      const service = new AuthService(fakeUserRepo(), asPrismaClient(prisma), () => new Date());
+      const service = authServiceOver(fakeUserRepo(), ports);
 
       await expect(service.refresh('refresh-token')).resolves.toMatchObject({ sessionId: 'session-1' });
     });
 
     it('refuses to refresh the session of a suspended account with 403 ACCOUNT_SUSPENDED, rotating nothing', async () => {
-      const prisma = createPrismaMock();
-      prisma.refreshToken.findUnique.mockResolvedValue({
+      const ports = createPorts();
+      ports.findByTokenHash.mockResolvedValue({
         id: 'refresh-1',
         tokenHash: hashRefreshToken('refresh-token'),
         sessionId: 'session-1',
@@ -427,18 +416,19 @@ describe('AuthService', () => {
         expiresAt: new Date(Date.now() + 60_000),
         user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, status: 'SUSPENDED' },
       });
-      const service = new AuthService(fakeUserRepo(), asPrismaClient(prisma), () => new Date());
+      const service = authServiceOver(fakeUserRepo(), ports);
 
       await expect(service.refresh('refresh-token')).rejects.toMatchObject({
         code: 'ACCOUNT_SUSPENDED',
         statusCode: 403,
       } satisfies Partial<AuthError>);
-      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(ports.rotate).not.toHaveBeenCalled();
+      expect(ports.issue).not.toHaveBeenCalled();
     });
 
     it('rejects a missing token and an expired one alike', async () => {
-      const prisma = createPrismaMock();
-      prisma.refreshToken.findUnique
+      const ports = createPorts();
+      ports.findByTokenHash
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce({
           id: 'refresh-1',
@@ -448,7 +438,7 @@ describe('AuthService', () => {
           expiresAt: new Date(Date.now() - 60_000),
           user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, status: 'ACTIVE' },
         });
-      const service = new AuthService(fakeUserRepo(), asPrismaClient(prisma), () => new Date());
+      const service = authServiceOver(fakeUserRepo(), ports);
 
       await expect(service.refresh('missing-token')).rejects.toMatchObject({
         code: 'INVALID_REFRESH_TOKEN',
@@ -461,8 +451,8 @@ describe('AuthService', () => {
     });
 
     it('ends the whole session when a rotated token comes back after the grace window, and issues nothing', async () => {
-      const prisma = createPrismaMock();
-      prisma.refreshToken.findUnique.mockResolvedValue({
+      const ports = createPorts();
+      ports.findByTokenHash.mockResolvedValue({
         id: 'refresh-1',
         userId: 'user-1',
         sessionId: 'session-1',
@@ -471,21 +461,18 @@ describe('AuthService', () => {
         expiresAt: new Date(Date.now() + 60_000),
         user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, status: 'ACTIVE' },
       });
-      const service = new AuthService(fakeUserRepo(), asPrismaClient(prisma), () => new Date());
+      const service = authServiceOver(fakeUserRepo(), ports);
 
       await expect(service.refresh('stolen-token')).rejects.toMatchObject({ code: 'INVALID_REFRESH_TOKEN', statusCode: 401 });
 
-      expect(prisma.tx.refreshToken.updateMany).toHaveBeenCalledWith({
-        where: { userId: 'user-1', sessionId: 'session-1', revokedAt: null },
-        data: { revokedAt: expect.any(Date) },
-      });
-      expect(prisma.tx.refreshToken.create).not.toHaveBeenCalled();
+      expect(ports.revokeSession).toHaveBeenCalledWith('user-1', 'session-1', expect.any(Date));
+      expect(ports.issue).not.toHaveBeenCalled();
     });
 
     it('refuses a token another refresh rotated first, issuing nothing', async () => {
-      const prisma = createPrismaMock();
-      prisma.tx.refreshToken.updateMany.mockResolvedValue({ count: 0 });
-      prisma.refreshToken.findUnique.mockResolvedValue({
+      const ports = createPorts();
+      ports.rotate.mockResolvedValue(false);
+      ports.findByTokenHash.mockResolvedValue({
         id: 'refresh-1',
         userId: 'user-1',
         sessionId: 'session-1',
@@ -493,10 +480,10 @@ describe('AuthService', () => {
         expiresAt: new Date(Date.now() + 60_000),
         user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, status: 'ACTIVE' },
       });
-      const service = new AuthService(fakeUserRepo(), asPrismaClient(prisma), () => new Date());
+      const service = authServiceOver(fakeUserRepo(), ports);
 
       await expect(service.refresh('refresh-token')).rejects.toMatchObject({ code: 'INVALID_REFRESH_TOKEN', statusCode: 401 });
-      expect(prisma.tx.refreshToken.create).not.toHaveBeenCalled();
+      expect(ports.issue).not.toHaveBeenCalled();
     });
   });
 
@@ -507,7 +494,7 @@ describe('AuthService', () => {
           .mockResolvedValueOnce(buildUser())
           .mockResolvedValueOnce(buildUser({ status: 'INACTIVE' })),
       });
-      const service = new AuthService(users, asPrismaClient(createPrismaMock()), () => new Date());
+      const service = authServiceOver(users);
 
       await expect(service.issueSessionForUser('user-1')).resolves.toEqual(
         expect.objectContaining({
@@ -522,7 +509,7 @@ describe('AuthService', () => {
 
     it('refuses to issue a session for a suspended user with 403 ACCOUNT_SUSPENDED', async () => {
       const users = fakeUserRepo({ findById: jest.fn().mockResolvedValue(buildUser({ status: 'SUSPENDED' })) });
-      const service = new AuthService(users, asPrismaClient(createPrismaMock()), () => new Date());
+      const service = authServiceOver(users);
 
       await expect(service.issueSessionForUser('user-1')).rejects.toMatchObject({
         code: 'ACCOUNT_SUSPENDED',
@@ -531,7 +518,7 @@ describe('AuthService', () => {
     });
 
     it('refuses to issue a session for a user who does not exist', async () => {
-      const service = new AuthService(fakeUserRepo(), asPrismaClient(createPrismaMock()), () => new Date());
+      const service = authServiceOver(fakeUserRepo());
 
       await expect(service.issueSessionForUser('missing-user')).rejects.toMatchObject({
         code: 'USER_NOT_FOUND',
