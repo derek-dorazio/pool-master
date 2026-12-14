@@ -1,6 +1,6 @@
 /**
- * Activity's Run again queues a job, so it keeps a tighter limit than the root admin routes' own
- * (root-admin-rate-limit.integration.ts): 429 ROOT_ADMIN_RATE_LIMITED past it.
+ * Activity's Run again queues a job, so its access declares a tighter limit than the root admin
+ * routes' own (request-limit.integration.ts): 429 RATE_LIMITED past it.
  */
 import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto';
 import { ACTIVITY_RETRIES_PER_MINUTE } from '../../../packages/core-api/src/modules/activity/routes';
@@ -10,7 +10,7 @@ beforeAll(() => setupIntegrationTests());
 afterAll(() => teardownIntegrationTests());
 
 describe('Activity Run again rate limit', () => {
-  it('answers every Run again up to the minute\'s write limit, then 429 ROOT_ADMIN_RATE_LIMITED', async () => {
+  it('answers every Run again up to the minute\'s write limit, then 429 RATE_LIMITED', async () => {
     const app = getApp();
     const rootAdmin = await createTestUser({ isRootAdmin: true });
     // An unknown job answers 404, which still counts toward the limit.
@@ -25,6 +25,6 @@ describe('Activity Run again rate limit', () => {
 
     const over = await retry();
     expect(over.statusCode).toBe(429);
-    expect(ErrorEnvelopeSchema.parse(over.json())).toMatchObject({ error: { code: 'ROOT_ADMIN_RATE_LIMITED' } });
+    expect(ErrorEnvelopeSchema.parse(over.json())).toMatchObject({ error: { code: 'RATE_LIMITED' } });
   });
 });
