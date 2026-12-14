@@ -3,10 +3,10 @@
  * because no index serves its filter, passes it once an index does, and plans only what the app's
  * client sends.
  *
- * The live probes filter `users.timezone`, which no index has, and `league_memberships.joined_at`,
- * which only an index leading on `status` holds; the probe index is dropped after. Whether another
- * index could serve a read the planner walked is tested on fixed plans, since on test-sized tables
- * which plan Postgres picks depends on the statistics other files leave.
+ * The live probes plan on the check's plan database (`index-plan-database.ts`), as the check does.
+ * They filter `users.timezone`, which no index has, and `league_memberships.joined_at`, which only
+ * an index leading on `status` holds; the probe index is dropped after. Whether another index could
+ * serve a read the planner walked is also tested on fixed plans, which state the plan outright.
  */
 import type { Prisma } from '@prisma/client';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -23,6 +23,7 @@ import {
   type PlanNode,
   type Statement,
 } from '../index-check';
+import { getPlanPrisma } from '../index-plan-database';
 
 // No mocks.
 
@@ -55,12 +56,12 @@ function queryEvent(query: string): Prisma.QueryEvent {
 
 describe('missing-index check', () => {
   it('reports a read of a growing table filtered by a column no index has, as a sequential scan naming the table and the test', async () => {
-    const findings = await findUnindexedScans(getPrisma(), [sent(BY_TIMEZONE)]);
+    const findings = await findUnindexedScans([sent(BY_TIMEZONE)]);
     expect(findings).toEqual([{ table: 'users', how: 'a sequential scan', sql: BY_TIMEZONE, test: 'a probe' }]);
   });
 
   it('reports a filter on a column an index holds but does not lead on, which walks the whole index', async () => {
-    const findings = await findUnindexedScans(getPrisma(), [sent(MEMBERSHIPS_BY_JOINED_AT)]);
+    const findings = await findUnindexedScans([sent(MEMBERSHIPS_BY_JOINED_AT)]);
     expect(findings).toEqual([{
       table: 'league_memberships',
       how: 'walking all of league_memberships_status_joined_at_idx, which leads on status',
@@ -70,41 +71,41 @@ describe('missing-index check', () => {
   });
 
   it('reports an unindexed filter in the order of another index, which walks that index and filters every row', async () => {
-    const findings = await findUnindexedScans(getPrisma(), [sent(BY_TIMEZONE_IN_ID_ORDER)]);
+    const findings = await findUnindexedScans([sent(BY_TIMEZONE_IN_ID_ORDER)]);
     expect(findings.map((finding) => finding.how)).toEqual(['walking every entry of users_pkey and filtering']);
   });
 
   it('passes the unindexed reads once an index leads on their filter, and reads by an indexed column', async () => {
-    await getPrisma().$executeRawUnsafe('CREATE INDEX index_check_probe ON users (timezone)');
+    await getPlanPrisma().$executeRawUnsafe('CREATE INDEX index_check_probe ON users (timezone)');
     try {
-      expect(await findUnindexedScans(getPrisma(), [sent(BY_TIMEZONE), sent(BY_TIMEZONE_IN_ID_ORDER), sent(BY_EMAIL), sent(MEMBERSHIPS_BY_LEAGUE)])).toEqual([]);
+      expect(await findUnindexedScans([sent(BY_TIMEZONE), sent(BY_TIMEZONE_IN_ID_ORDER), sent(BY_EMAIL), sent(MEMBERSHIPS_BY_LEAGUE)])).toEqual([]);
     } finally {
-      await getPrisma().$executeRawUnsafe('DROP INDEX index_check_probe');
+      await getPlanPrisma().$executeRawUnsafe('DROP INDEX index_check_probe');
     }
   });
 
   it('reports an ILIKE filter read in key order, which a plain index on the column cannot serve', async () => {
-    const findings = await findUnindexedScans(getPrisma(), [sent(LEAGUES_BY_CODE_PATTERN_IN_ORDER)]);
+    const findings = await findUnindexedScans([sent(LEAGUES_BY_CODE_PATTERN_IN_ORDER)]);
     expect(findings.map((finding) => [finding.table, finding.how])).toEqual([['leagues', 'walking every entry of leagues_pkey and filtering']]);
   });
 
   it('reports a join on a column no index of the joined table leads on', async () => {
-    const indexes = await readIndexLeads(getPrisma());
-    const scans = await planWholeScans(getPrisma(), MEMBERSHIPS_JOINED_WITH_USER, indexes);
+    const indexes = await readIndexLeads(getPlanPrisma());
+    const scans = await planWholeScans(getPlanPrisma(), MEMBERSHIPS_JOINED_WITH_USER, indexes);
     expect(scans.map((scan) => scan.table)).toEqual(['league_memberships']);
   });
 
   it('plans a statement whose plan nests deeper than the Prisma engine can deserialise as a JSON column, such as a long join chain', async () => {
-    const indexes = await readIndexLeads(getPrisma());
+    const indexes = await readIndexLeads(getPlanPrisma());
     const joins = Array.from({ length: 80 }, (_, i) => `JOIN "sports" s${i + 1} ON s${i + 1}."id" = s${i}."id"`).join(' ');
-    const scans = await planWholeScans(getPrisma(), `SELECT s0."id" FROM "sports" s0 ${joins} WHERE s0."id" = $1`, indexes);
+    const scans = await planWholeScans(getPlanPrisma(), `SELECT s0."id" FROM "sports" s0 ${joins} WHERE s0."id" = $1`, indexes);
     expect(scans.every((scan) => scan.table === 'sports')).toBe(true);
   });
 
   it('does not report a whole read of a reference table, which stays a handful of rows', async () => {
-    const indexes = await readIndexLeads(getPrisma());
-    expect(await planWholeScans(getPrisma(), SPORTS_BY_CREATION, indexes)).toEqual([{ table: 'sports', how: 'a sequential scan' }]);
-    expect(await findUnindexedScans(getPrisma(), [sent(SPORTS_BY_CREATION)])).toEqual([]);
+    const indexes = await readIndexLeads(getPlanPrisma());
+    expect(await planWholeScans(getPlanPrisma(), SPORTS_BY_CREATION, indexes)).toEqual([{ table: 'sports', how: 'a sequential scan' }]);
+    expect(await findUnindexedScans([sent(SPORTS_BY_CREATION)])).toEqual([]);
   });
 
   it('lists only reference tables the schema has, so a renamed one cannot linger', async () => {
@@ -117,22 +118,22 @@ describe('missing-index check', () => {
 
   it('does not report a read an allowance covers by its table and a fragment of its SQL', async () => {
     const allowance = { table: 'users', sqlIncludes: '"timezone" = $?', reason: 'a probe' };
-    expect(await findUnindexedScans(getPrisma(), [sent(BY_TIMEZONE)], [allowance])).toEqual([]);
-    expect(await findUnindexedScans(getPrisma(), [sent(BY_TIMEZONE)], [{ ...allowance, table: 'leagues' }])).toHaveLength(1);
+    expect(await findUnindexedScans([sent(BY_TIMEZONE)], [allowance])).toEqual([]);
+    expect(await findUnindexedScans([sent(BY_TIMEZONE)], [{ ...allowance, table: 'leagues' }])).toHaveLength(1);
   });
 
   it("plans the reads the app's client reports and not the tests' own reads or any insert", async () => {
     // This file's earlier app statements are planned here rather than at teardown.
-    expect(await describeUnindexedScans(getPrisma())).toBeNull();
+    expect(await describeUnindexedScans()).toBeNull();
     await getPrisma().user.findFirst({ where: { timezone: 'Etc/UTC' }, select: { id: true } });
-    expect(await describeUnindexedScans(getPrisma())).toBeNull();
+    expect(await describeUnindexedScans()).toBeNull();
 
     indexCheck.receive(queryEvent('INSERT INTO "public"."users" ("timezone") VALUES ($1)'));
     indexCheck.receive(queryEvent(BY_TIMEZONE));
-    const failure = await describeUnindexedScans(getPrisma());
+    const failure = await describeUnindexedScans();
     expect(failure).toContain('1 queries read a growing table whole, with no index for their filter');
     expect(failure).toContain(`- users, read by a sequential scan, sent in "missing-index check plans the reads the app's client reports`);
-    expect(await describeUnindexedScans(getPrisma())).toBeNull();
+    expect(await describeUnindexedScans()).toBeNull();
   });
 });
 
@@ -165,7 +166,7 @@ function nestedLoop(outer: PlanNode, inner: PlanNode, joinFilter?: string): Plan
 
 describe('missing-index check on what Prisma sends with no filter', () => {
   it('reports an unfiltered findMany and count, whose OFFSET plans as a Limit that stops nothing, and passes a findFirst whose LIMIT stops the walk', async () => {
-    const findings = await findUnindexedScans(getPrisma(), [sent(USERS_IN_ID_ORDER), sent(USERS_COUNTED), sent(FIRST_USER_IN_ID_ORDER)]);
+    const findings = await findUnindexedScans([sent(USERS_IN_ID_ORDER), sent(USERS_COUNTED), sent(FIRST_USER_IN_ID_ORDER)]);
     expect(findings.map((finding) => [finding.sql, finding.table])).toEqual([[USERS_IN_ID_ORDER, 'users'], [USERS_COUNTED, 'users']]);
   });
 });
@@ -296,5 +297,33 @@ describe('missing-index check on fixed plans: whether another index could serve 
     expect(findWholeScans(indexScan('users_pkey', 'users', { Filter: '((email ~~* $1) OR ((timezone)::text = $2))' }), INDEXES))
       .toEqual([{ table: 'users', how: 'walking every entry of users_pkey and filtering' }]);
     expect(findWholeScans(indexScan('users_pkey', 'users', { Filter: '((email ~~* $1) AND ((timezone)::text = $2))' }), INDEXES)).toEqual([]);
+  });
+});
+
+describe('missing-index check against what the test database holds', () => {
+  // A slot looked up for each event slot, in an OR the planner cannot turn into a join: whether
+  // Postgres looks each slot up by its key or hashes every slot once follows how many event slots
+  // it expects, which on the test database is whatever earlier tests left behind.
+  const EVENT_SLOTS_WITH_A_LIVE_SLOT = 'SELECT "t"."id" FROM "public"."sport_event_slots" AS "t" WHERE "t"."sport_event_id" = $1 OR EXISTS ('
+    + 'SELECT 1 FROM "public"."sport_league_season_competition_slots" AS "j" WHERE "j"."is_test_data" = $2 '
+    + 'AND ("j"."sport_league_season_id", "j"."id") = ("t"."sport_league_season_id", "t"."sport_league_season_competition_slot_id"))';
+
+  it('gives a statement the same findings before and after the test database gains rows and fresh statistics, so a run does not depend on what earlier files left', async () => {
+    const before = await findUnindexedScans([sent(EVENT_SLOTS_WITH_A_LIVE_SLOT)]);
+    // Leftover rows, as an earlier file in the shard leaves them: foreign keys unchecked, since only
+    // the table's size matters here, and deleted again below.
+    await getPrisma().$transaction(async (tx) => {
+      await tx.$executeRawUnsafe('SET LOCAL session_replication_role = replica');
+      await tx.$executeRawUnsafe(`INSERT INTO sport_event_slots (id, sport_event_id, sport_league_season_id, sport_league_season_competition_slot_id)
+        SELECT md5('leftover.' || g)::uuid, md5('event.' || (g % 500))::uuid, md5('season.' || (g % 50))::uuid, md5('slot.' || g)::uuid
+        FROM generate_series(1, 6000) AS g`);
+    });
+    try {
+      await getPrisma().$executeRawUnsafe('ANALYZE sport_event_slots');
+      expect(await findUnindexedScans([sent(EVENT_SLOTS_WITH_A_LIVE_SLOT)])).toEqual(before);
+    } finally {
+      await getPrisma().$executeRawUnsafe("DELETE FROM sport_event_slots WHERE id = ANY (SELECT md5('leftover.' || g)::uuid FROM generate_series(1, 6000) AS g)");
+      await getPrisma().$executeRawUnsafe('ANALYZE sport_event_slots');
+    }
   });
 });
