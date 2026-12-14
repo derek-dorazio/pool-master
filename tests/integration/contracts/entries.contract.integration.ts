@@ -39,6 +39,7 @@ import {
   PrismaUserRepository,
 } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
+import { takenKeyOf, UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
@@ -188,6 +189,42 @@ describeRepositoryContract<EntriesWorld>(
         expect(second.status === 'created' && second.entry.entryNumber).toBe(2);
         expect(await w.entries.create({ contestId: contest.id, squadId: squad, nameOf: () => 'Third', contestSeasonSlotIds: [] }, { entriesPerContest: () => null, entriesPerSquad: 2 }))
           .toEqual({ status: 'squadLimitReached', entriesPerSquad: 2 });
+      });
+    });
+
+    describe('ContestEntryRepository.update', () => {
+      it('refuses a rename to a name another of the team\'s entries in the contest holds, case ignored, as a taken CONTEST_ENTRY_NAME key; another team may take it', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest } = await w.contest(league);
+        const squad = await w.squad(league);
+        const otherSquad = await w.squad(league);
+        const first = await enter(w, contest, squad);
+        const second = await enter(w, contest, squad);
+        const theirs = await enter(w, contest, otherSquad);
+        await w.entries.update(first, { name: 'Sunday Charge' });
+
+        const refused: unknown = await w.entries.update(second, { name: 'SUNDAY CHARGE' }).catch((error: unknown) => error);
+
+        expect(takenKeyOf(refused)).toBe(UniqueKey.CONTEST_ENTRY_NAME);
+        await expect(w.entries.update(first, { name: 'sunday charge' })).resolves.toMatchObject({ name: 'sunday charge' });
+        await expect(w.entries.update(theirs, { name: 'Sunday Charge' })).resolves.toMatchObject({ name: 'Sunday Charge' });
+      });
+    });
+
+    describe('ContestEntryRepository.create', () => {
+      it('refuses a new entry whose name the team already gave another entry of the contest as a taken CONTEST_ENTRY_NAME key', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest } = await w.contest(league);
+        const squad = await w.squad(league);
+        const first = await enter(w, contest, squad);
+        await w.entries.update(first, { name: 'Entry 2' });
+
+        const refused: unknown = await w.entries.create({ contestId: contest.id, squadId: squad, nameOf: (n) => `Entry ${String(n)}`, contestSeasonSlotIds: entrySlotIdsOf(contest) }, NO_LIMITS)
+          .catch((error: unknown) => error);
+
+        expect(takenKeyOf(refused)).toBe(UniqueKey.CONTEST_ENTRY_NAME);
       });
     });
 
