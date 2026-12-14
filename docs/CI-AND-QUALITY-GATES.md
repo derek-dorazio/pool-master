@@ -542,6 +542,12 @@ different CI jobs — `npm run lint` itself is a local convenience and is not wh
 CI invokes, so a glob added to one and not the other is linted locally and not
 in CI.
 
+`lint:service` runs ESLint as three programs (`packages/` and `scripts/`; the unit
+tests with `tests/*.ts` and `tests/factories/`; `tests/integration`, `functional`,
+`season` and `support`) so each type-checked program fits CI's 6144 MB heap: one
+program over all of `tests/` ran out of memory there in December 2026 (#3140). A
+new top-level folder under `tests/` goes into one of those globs.
+
 **There is one ESLint config.** `tests/` joined the glob in #345 Phase 2 PR 1,
 and `eslint.tests.config.mjs` — a second flat config that ran the single
 `poolmaster/no-disabled-tests` rule over `tests/` with a parser but no type
