@@ -162,7 +162,7 @@ import { LeagueRosterSync } from './modules/ingestion/roster/league-roster-sync'
 import { EventBoxScoreSync } from './modules/ingestion/stats/event-box-score-sync';
 import { GameBoxScoreSync } from './modules/ingestion/stats/game-box-score-sync';
 import { activityModule } from './modules/activity/routes';
-import { rootAdminRateLimitPlugin } from './plugins/root-admin-rate-limit';
+import { requestLimitPlugin } from './plugins/request-limit';
 import { ActivityService } from './modules/activity/activity-service';
 import { customersModule } from './modules/customers/routes';
 import { CustomerService } from './modules/customers/customer-service';
@@ -735,13 +735,13 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(schemaComponentsPlugin);
   // Before every route, so it documents each one's session as it is declared (#2818).
   app.register(authGuard);
+  // Right after the guard and before every route, so every route gets its role's limit (#3227).
+  app.register(requestLimitPlugin);
   app.register(healthPlugin);
   // Reads this build's version-info.json: a build without one refuses to start.
   const versionService = new VersionService(readVersionInfo(), readAppEnv(), process.version);
   app.register(versionModule, { prefix: '/version', operationId: 'getRootVersion', versionService });
   app.register(etagPlugin, { now: systemClock });
-  // Before every module, so it sees every root admin route (#1834).
-  app.register(rootAdminRateLimitPlugin);
   app.register(requestLoggingContext);
   app.setErrorHandler(globalErrorHandler);
 

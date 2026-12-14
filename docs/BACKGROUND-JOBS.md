@@ -194,7 +194,7 @@ of the sport league and event it is about (`sportLeague`, `sportEvent`; a job on
 its event's league), read in one batched query each (#1887). Sync now's 202 answers its job the
 same way. There is no paging: the read is bounded
 by its window instead, `from` to `to`, which defaults to the last 24 hours, or the whole 30 days
-kept when a league or event narrows it; a `from` after `to` answers 400 `ACTIVITY_WINDOW_INVALID`. It is rate limited per address as every root admin route is (`docs/DOMAIN-OPERATIONS.md` A10), and Run again more tightly, 20 a minute; more answer 429 `ROOT_ADMIN_RATE_LIMITED`. It costs the same statements for any number of jobs
+kept when a league or event narrows it; a `from` after `to` answers 400 `ACTIVITY_WINDOW_INVALID`. It has the request limit every root admin route has (`docs/DOMAIN-OPERATIONS.md` A10), and Run again declares a tighter one, 20 a minute; more answer 429 `RATE_LIMITED`. It costs the same statements for any number of jobs
 (pinned in `root-admin-route-query-scaling.integration.ts`).
 
 `POST /api/v1/activity/jobs/:jobId/retry` (`retryActivityJob`, root admin, #2432) runs a `FAILED`

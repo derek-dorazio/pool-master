@@ -14,13 +14,12 @@ paths-ignore:
 query-filters:
   # "Missing rate limiting" does not check that a route is limited. It looks for a rate-limit
   # plugin registered on the same app variable, or a literal `config.rateLimit` in one call form.
-  # Here it flags routes that are limited (root-admin-only routes, through rootAdminRateLimitPlugin)
-  # and would pass a limiter that limits nothing.
+  # Here it flags routes that are limited (every route, through the request-limit plugin) and
+  # would pass a limiter that limits nothing.
   #
-  # What holds its job instead, and what does not yet: root-admin-only routes are limited by
-  # rootAdminRateLimitPlugin and proven by tests/integration/core-api/root-admin-rate-limit.integration.ts;
-  # sign-in, sign-up, password reset and client logs have their own limits. Other member routes
-  # and public reads have NO request limit yet. #3227 closes that for every route, and until it
-  # lands nothing checks it.
+  # What holds its job instead: every route has a request limit set by its role
+  # (packages/core-api/src/plugins/request-limit.ts, #3227), and the route table integration test
+  # fails on a route without one or with one looser than its role's. Sign-in, sign-up and password
+  # reset also keep their own limits on tries at a credential.
   - exclude:
       id: js/missing-rate-limiting

@@ -75,7 +75,7 @@ import { eventsModule } from '../../../packages/core-api/src/modules/events/rout
 import { IngestionService } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
-import { rootAdminRateLimitPlugin } from '../../../packages/core-api/src/plugins/root-admin-rate-limit';
+import { requestLimitPlugin } from '../../../packages/core-api/src/plugins/request-limit';
 import {
   PrismaBackgroundJobRepository,
   PrismaProviderSyncRunRepository,
@@ -364,7 +364,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
 
   app.setErrorHandler(globalErrorHandler);
   await app.register(authGuard);
-  await app.register(rootAdminRateLimitPlugin);
+  await app.register(requestLimitPlugin);
   const activity = new ActivityService({ now: () => new Date(),
     jobs: new PrismaBackgroundJobRepository(prisma),
     retries: backgroundJobs.queue,

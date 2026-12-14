@@ -1,6 +1,6 @@
 /**
- * The loader's fetch: a request the API turns away with 429 (every root admin route is rate limited
- * per address, #1834) is sent again once its Retry-After has passed, so a long Load slows down
+ * The loader's fetch: a request the API turns away with 429 (every route has a request limit, a root
+ * admin's counted per user, #3227) is sent again once its Retry-After has passed, so a long Load slows down
  * rather than failing part way. Any other answer is returned as it is.
  */
 
