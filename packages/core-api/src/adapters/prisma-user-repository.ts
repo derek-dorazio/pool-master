@@ -10,6 +10,7 @@ import type { UserRepository, UserUpdate } from '@poolmaster/shared/db';
 import { AuthProvider, ColorScheme, LeagueMembershipStatus, TimeFormat, USER_INITIAL_STATUS, UserStatus, type LeagueRole, type User, type UserStatusMove } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
+import type { WithoutStatus } from './without-status';
 
 /** A sign-up that lost to one sent at the same moment names the address or username it lost (#2869). */
 const USER_UNIQUE_KEYS: readonly UniqueIndexKey[] = [
@@ -275,4 +276,20 @@ function toPrismaTimeFormat(value: TimeFormat): PrismaUserTimeFormat {
 export async function moveUserStatus(tx: Prisma.TransactionClient, id: string, move: UserStatusMove): Promise<PrismaUser | null> {
   const rows = await tx.user.updateManyAndReturn({ where: { id, status: { in: [...move.from] } }, data: { status: move.to } });
   return rows.at(0) ?? null;
+}
+
+/** A write of an account's columns other than its status, which moves only through `moveUserStatus`. */
+export type UserColumns = WithoutStatus<Prisma.UserUncheckedUpdateManyInput>;
+
+/**
+ * Writes one account's other columns (#3223): the auth and user services call it inside the
+ * transaction that also revokes the account's sessions.
+ */
+export async function updateUser(tx: Prisma.TransactionClient, id: string, data: UserColumns): Promise<void> {
+  await tx.user.update({ where: { id }, data });
+}
+
+/** Writes the other columns of the accounts the caller's filter picks; answers how many it wrote. */
+export async function updateUsersWhere(tx: Prisma.TransactionClient, where: Prisma.UserWhereInput, data: UserColumns): Promise<number> {
+  return (await tx.user.updateMany({ where, data })).count;
 }

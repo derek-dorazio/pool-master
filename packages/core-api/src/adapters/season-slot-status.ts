@@ -6,7 +6,8 @@
  * SCHEDULED, is the first row of the table.
  */
 
-import type { Prisma } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
+import type { WithoutStatus } from './without-status';
 import type { SlotStatusSetBy } from '@poolmaster/shared/db';
 import type { SeasonSlotStatusMove } from '@poolmaster/shared/domain';
 
@@ -28,4 +29,39 @@ export async function moveSeasonSlotStatus(
     select: { id: true },
   });
   return rows.map((row) => row.id);
+}
+
+/** A write of a Season slot's columns other than its status. */
+export type SeasonSlotColumns = WithoutStatus<Prisma.SportLeagueSeasonCompetitionSlotUncheckedUpdateManyInput>;
+
+/** Creates one Season slot in its first status (the column's default). Answers it as `select` picks it. */
+export function createSeasonSlot<S extends Prisma.SportLeagueSeasonCompetitionSlotSelect>(
+  db: PrismaClient | Prisma.TransactionClient,
+  data: WithoutStatus<Prisma.SportLeagueSeasonCompetitionSlotUncheckedCreateInput>,
+  select: S,
+) {
+  return db.sportLeagueSeasonCompetitionSlot.create({ data, select });
+}
+
+/** Creates the Season slots, each in its first status. Answers them as `select` picks them. */
+export function createSeasonSlots<S extends Prisma.SportLeagueSeasonCompetitionSlotSelect>(
+  db: PrismaClient | Prisma.TransactionClient,
+  rows: readonly WithoutStatus<Prisma.SportLeagueSeasonCompetitionSlotCreateManyInput>[],
+  select: S,
+) {
+  return db.sportLeagueSeasonCompetitionSlot.createManyAndReturn({ data: [...rows], select });
+}
+
+/** Writes one Season slot's other columns; answers the unsent statement. */
+export function updateSeasonSlot(db: PrismaClient | Prisma.TransactionClient, id: string, data: SeasonSlotColumns): Prisma.PrismaPromise<{ id: string }> {
+  return db.sportLeagueSeasonCompetitionSlot.update({ where: { id }, data, select: { id: true } });
+}
+
+/** Writes the other columns of the Season slots the caller's filter picks; answers the unsent statement. */
+export function updateSeasonSlotsWhere(
+  db: PrismaClient | Prisma.TransactionClient,
+  where: Prisma.SportLeagueSeasonCompetitionSlotWhereInput,
+  data: SeasonSlotColumns,
+): Prisma.PrismaPromise<Prisma.BatchPayload> {
+  return db.sportLeagueSeasonCompetitionSlot.updateMany({ where, data });
 }

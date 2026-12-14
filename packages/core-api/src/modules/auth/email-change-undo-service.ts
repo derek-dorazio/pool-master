@@ -29,6 +29,7 @@ import { EmailSubjectKind, EmailMessageStatus, EmailTemplateKey, type User } fro
 import { emailRecipientOf, type EmailChangedBy, type EmailService } from '../email';
 import { cancelOpenPasswordResetTokens, revokeUserSessions } from '../users/user-lifecycle';
 import { forgettingReads, ReadMemoKey } from '../../core/request-read-memo';
+import { updateUser, updateUsersWhere } from '../../adapters';
 import { readPerMinuteLimit, SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
 import { BCRYPT_ROUNDS, hashResetToken } from './password-reset-service';
 
@@ -184,9 +185,9 @@ export class EmailChangeUndoService {
           where: { userId: link.userId, usedAt: null, cancelledAt: null, createdAt: { gte: createdAt } },
           data: { cancelledAt: now },
         });
-        await tx.user.update({ where: { id: link.userId }, data: { email: link.oldEmail } });
+        await updateUser(tx, link.userId, { email: link.oldEmail });
         // An account that signs in without a password stays without one.
-        await tx.user.updateMany({ where: { id: link.userId, passwordHash: { not: null } }, data: { passwordHash: unknownPasswordHash } });
+        await updateUsersWhere(tx, { id: link.userId, passwordHash: { not: null } }, { passwordHash: unknownPasswordHash });
         await cancelOpenPasswordResetTokens(tx, link.userId, now);
         await revokeUserSessions(tx, link.userId, this.now());
         return true;

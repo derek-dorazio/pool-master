@@ -1,38 +1,37 @@
 /**
- * A status column with a transition table is written only in its owner's adapter file, and any
- * other status column moves only through a guarded write (#3160, #2982;
+ * Every write of a model with a status transition table sits in that model's owner adapter file,
+ * and any other status column moves only through a guarded write (#3160, #3223, #2982;
  * rules/architecture-rules.md §5 *One function per question*).
  *
- * **A status with a transition table.** A lifecycle status has one table in
+ * **A model with a transition table.** A lifecycle status has one table in
  * `packages/shared/domain` (`export const X_STATUS_MOVES = { ... } as const satisfies
- * StatusMoves<Status>`), and its repository port takes only a move derived from that table, so a
- * service or job cannot name an undeclared move. Inside the adapters the Prisma client still
- * accepts the column anywhere, so this rule holds the last step: a Prisma `create`, `createMany`,
- * `createManyAndReturn`, `update`, `updateMany`, `updateManyAndReturn` or `upsert` on the table's
- * model whose data sets its status column is an error in every file but the owner's. There is no
- * marker and no exception: a second writer calls the owner.
+ * StatusMoves<Status>`). Its repository port takes only a move derived from that table, and its
+ * port create and update inputs leave the status out, so a service or job cannot name an
+ * undeclared move or a status. Inside the adapters the Prisma client still accepts the column
+ * anywhere, so this rule holds the last step without reading the data. In every file but the
+ * owner's, it is an error to call `create`, `createMany`, `createManyAndReturn`, `update`,
+ * `updateMany`, `updateManyAndReturn` or `upsert` on the model's delegate, whatever the data is,
+ * so rows mapped, spread or built elsewhere are covered too. It is also an error to write the
+ * model nested under a relation from another model's write (`parent.update({ data: { child: {
+ * updateMany } } })`), and to give such a relation a value that is not an object literal, which
+ * the rule cannot read. Another adapter that must create or change such rows calls a function the
+ * owner file exports. There is no marker and no exception.
  *
  * The owners are this rule's `owners` option, keyed by the table's name. The rule reads the
- * tables from shared domain itself and refuses to run when one has no owner, so a new table
- * cannot be added without naming the one file that writes its column.
+ * tables from shared domain and the relations from the Prisma schema itself. It refuses to run
+ * when a table has no owner, or when one model's tables name two different files.
  *
- * **A status with no table yet** (in transition, #3160 slice 3 gives every status its table and
- * deletes this half): an `update`, `updateMany`, `updateManyAndReturn` or an `upsert`'s `update`
- * that sets a status column (a key named `status` or ending in `Status`) says in its `where` which
- * status it moves from (the invitation revoke that overwrote an accept, #2981), or the enclosing
- * function's JSDoc says why not on a line starting `Unguarded:`. New code adds no `Unguarded:`
- * line; it gives the status a table.
- *
- * Syntactic: it reads the data written inline at the call, including keys spread in from an
- * object literal (`...(c && { status })`). Data built elsewhere, passed into a helper or nested
- * under a relation of another model's write is not seen, so review holds those shapes
- * (rules/review-triggers.md).
+ * **A status with no table yet** (in transition: #3160 gives every status its table, then deletes
+ * this half): an `update`, `updateMany`, `updateManyAndReturn` or an `upsert`'s `update` that sets
+ * a status column (a key named `status` or ending in `Status`) says in its `where` which status it
+ * moves from (the invitation revoke that overwrote an accept, #2981), or the enclosing function's
+ * JSDoc says why not on a line starting `Unguarded:`. New code adds no `Unguarded:` line; it
+ * gives the status a table.
  *
  * Rule: rules/architecture-rules.md §5 *One function per question*
- * Why lint: which file may write a column is not a type. A narrowed Prisma client type that
- * leaves the status column out of every write was tried first (2026-12-14) and failed: it needed
- * casts at the composition root and in the lock and job helpers, and it lost the `*AndReturn`
- * result types.
+ * Why lint: which file may write a model is not a type. A narrowed Prisma client type that leaves
+ * the status column out of every write was tried first (2026-12-14) and failed: it needed casts at
+ * the composition root and in the lock and job helpers, and it lost the `*AndReturn` result types.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -41,6 +40,25 @@ import { fileURLToPath } from 'node:url';
 const SHARED_DOMAIN = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'packages', 'shared', 'domain');
 const TABLE = /export const (\w+)\s*=\s*\{[^;]*?\}\s*as const satisfies StatusMoves</g;
 const TABLED_WRITES = new Set(['create', 'createMany', 'createManyAndReturn', 'update', 'updateMany', 'updateManyAndReturn', 'upsert']);
+
+const SCHEMA = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'packages', 'core-api', 'prisma', 'schema.prisma');
+/** The write operations Prisma takes under a relation key of another model's write. */
+const NESTED_WRITES = new Set(['create', 'createMany', 'connectOrCreate', 'update', 'updateMany', 'upsert']);
+
+let relationsOfModel = null;
+/** Each model's relation fields, by delegate name: field name to the delegate name of the model it points at. */
+function schemaRelations() {
+  if (relationsOfModel !== null) return relationsOfModel;
+  const text = fs.readFileSync(SCHEMA, 'utf8');
+  const models = [...text.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)];
+  const names = new Set(models.map((match) => match[1]));
+  const delegate = (name) => name.charAt(0).toLowerCase() + name.slice(1);
+  relationsOfModel = new Map(models.map(([, name, body]) => [delegate(name), new Map(body.split('\n').flatMap((line) => {
+    const field = /^\s+(\w+)\s+(\w+)(\[\])?\??\s/.exec(line);
+    return field && names.has(field[2]) ? [[field[1], delegate(field[2])]] : [];
+  }))]));
+  return relationsOfModel;
+}
 
 let tableNames = null;
 /** The name of every transition table shared domain exports, read once per lint run. */
@@ -124,7 +142,11 @@ export default {
     }],
     messages: {
       notOwner:
-        '{{model}}.{{column}} has a transition table ({{table}}), so only {{file}} writes it. Call that file\'s owner function or the repository\'s moveStatus with a declared move instead of writing the column here (rules/architecture-rules.md §5).',
+        '{{model}} has a status transition table ({{table}}), so only {{file}} writes its rows. Call a function that file exports instead of writing {{model}} here (rules/architecture-rules.md §5).',
+      nestedNotOwner:
+        '{{model}} has a status transition table ({{table}}), so only {{file}} writes its rows, nested writes included. Write it through a function that file exports, not under the {{relation}} relation here (rules/architecture-rules.md §5).',
+      unreadNested:
+        'The {{relation}} relation leads to {{model}}, which only {{file}} writes ({{table}}), and its value here is not an object literal, so no one can see whether it writes {{model}}. Write the literal at the call, or write {{model}} through {{file}} (rules/architecture-rules.md §5).',
       unguarded:
         'This {{method}} sets {{keys}} without the status it moves from in its where, so a request that read the row before another committed overwrites it. Add the current status to the where and answer whether the move won, or, where the status is not a state the row moves through, say why on an "Unguarded: <reason>" line in the method\'s JSDoc (rules/architecture-rules.md §5).',
       emptyReason: 'An "Unguarded:" line needs its reason.',
@@ -136,40 +158,74 @@ export default {
     if (unowned.length > 0) {
       throw new Error(`poolmaster/guarded-status-writes: ${unowned.join(', ')} in packages/shared/domain has no owner. Name its Prisma model, status column and the one adapter file that writes it in the rule's "owners" option (eslint.config.js).`);
     }
-    /** Each model's tabled status columns, with the table and the file that owns each. */
-    const ownersOfModel = new Map();
+    /** Each tabled model's owner: its table, its status column and the one file that writes it. */
+    const ownerOfModel = new Map();
     for (const [table, owner] of Object.entries(owners)) {
       for (const model of [owner.model].flat()) {
-        ownersOfModel.set(model, [...(ownersOfModel.get(model) ?? []), { table, model, column: owner.column, file: owner.file }]);
+        const known = ownerOfModel.get(model);
+        if (known !== undefined && known.file !== owner.file) {
+          throw new Error(`poolmaster/guarded-status-writes: ${model} has two transition tables (${known.table}, ${table}) owned by two files. One file writes a model: name the same file for both.`);
+        }
+        ownerOfModel.set(model, { table, model, column: owner.column, file: owner.file });
       }
     }
     const filename = context.filename.split(path.sep).join('/');
+    const owns = (owner) => filename.endsWith(owner.file);
 
-    /** The object literals a tabled write's data is made of: `data` (one or a list), or an upsert's `create` and `update`. */
-    function writtenObjects(argument, method) {
-      const names = method === 'upsert' ? ['create', 'update'] : ['data'];
-      return names.flatMap((name) => {
-        const value = propertyOf(argument, name)?.value;
-        if (value?.type === 'ObjectExpression') return [value];
-        if (value?.type === 'ArrayExpression') return value.elements.filter((element) => element?.type === 'ObjectExpression');
-        return [];
-      });
+    /** The delegate name a write is called on (`tx.contest.update` answers `contest`), or null. */
+    function delegateOf(callee) {
+      const delegate = callee.object;
+      if (delegate.type !== 'MemberExpression' || delegate.computed || delegate.property.type !== 'Identifier') return null;
+      return delegate.property.name;
     }
 
-    /** Reports a write of a tabled status outside its owner's file; answers whether the call is on a tabled model. */
-    function checkTabled(node, method, argument) {
-      const delegate = node.callee.object;
-      if (delegate.type !== 'MemberExpression' || delegate.computed || delegate.property.type !== 'Identifier') return false;
-      const modelOwners = ownersOfModel.get(delegate.property.name);
-      if (modelOwners === undefined) return false;
-      const keys = writtenObjects(argument, method).flatMap(statusKeys);
-      for (const owner of modelOwners) {
-        if (keys.includes(owner.column) && !filename.endsWith(owner.file)) {
-          context.report({ node, messageId: 'notOwner', data: { model: owner.model, column: owner.column, table: owner.table, file: owner.file } });
+    /** The object literals a write's data is made of: `data` (one or a list), or an upsert's `create` and `update`. */
+    function writtenObjects(argument, method) {
+      if (argument?.type !== 'ObjectExpression') return [];
+      const names = method === 'upsert' ? ['create', 'update'] : ['data'];
+      return names.flatMap((name) => literalsOf(propertyOf(argument, name)?.value));
+    }
+
+    function literalsOf(value) {
+      if (value?.type === 'ObjectExpression') return [value];
+      if (value?.type === 'ArrayExpression') return value.elements.filter((element) => element?.type === 'ObjectExpression');
+      return [];
+    }
+
+    /** The properties of an object literal, with those of the literals spread into it. */
+    function propertiesOf(object) {
+      return object.properties.flatMap((property) => (property.type === 'SpreadElement' ? spreadObjects(property.argument).flatMap(propertiesOf) : [property]));
+    }
+
+    /** Reports, outside each owner's file, a write of a tabled model nested under a relation of `model`'s data. */
+    function checkNested(model, objects) {
+      const relations = schemaRelations().get(model);
+      if (relations === undefined) return;
+      for (const object of objects) {
+        for (const property of propertiesOf(object)) {
+          const relation = keyName(property);
+          const target = relation === null ? undefined : relations.get(relation);
+          if (target === undefined) continue;
+          const owner = ownerOfModel.get(target);
+          if (property.value.type !== 'ObjectExpression') {
+            if (owner !== undefined && !owns(owner)) context.report({ node: property, messageId: 'unreadNested', data: { relation, model: target, table: owner.table, file: owner.file } });
+            continue;
+          }
+          for (const operation of propertiesOf(property.value)) {
+            const name = keyName(operation);
+            if (name === null || !NESTED_WRITES.has(name)) continue;
+            if (owner !== undefined && !owns(owner)) {
+              context.report({ node: operation, messageId: 'nestedNotOwner', data: { relation, model: target, table: owner.table, file: owner.file } });
+              continue;
+            }
+            // Deeper relations of the nested rows: a create's rows, an update's or upsert's data.
+            const inner = operation.value.type === 'ObjectExpression' && ['update', 'updateMany', 'upsert', 'connectOrCreate'].includes(name)
+              ? ['data', 'create', 'update'].flatMap((key) => literalsOf(propertyOf(operation.value, key)?.value))
+              : literalsOf(operation.value);
+            checkNested(target, inner);
+          }
         }
       }
-      // A status column of the model with no table yet still falls to the guard below.
-      return modelOwners.length > 0 && keys.every((key) => modelOwners.some((owner) => owner.column === key));
     }
 
     function unguardedReason(node) {
@@ -188,11 +244,20 @@ export default {
         const { callee } = node;
         if (callee.type !== 'MemberExpression' || callee.computed || callee.property.type !== 'Identifier') return;
         const method = callee.property.name;
+        if (!TABLED_WRITES.has(method)) return;
+        const model = delegateOf(callee);
+        if (model === null) return;
         const [argument] = node.arguments;
-        if (argument?.type !== 'ObjectExpression') return;
-        // A tabled status is held by its owner's file alone; the guard below is for the rest.
-        if (TABLED_WRITES.has(method) && checkTabled(node, method, argument)) return;
-        if (!WRITES.has(method)) return;
+        // A tabled model is written by its owner's file alone, whatever the data is.
+        const owner = ownerOfModel.get(model);
+        if (owner !== undefined) {
+          if (!owns(owner)) {
+            context.report({ node, messageId: 'notOwner', data: { model, table: owner.table, file: owner.file } });
+            return;
+          }
+        }
+        checkNested(model, writtenObjects(argument, method));
+        if (owner !== undefined || argument?.type !== 'ObjectExpression' || !WRITES.has(method)) return;
         const data = propertyOf(argument, method === 'upsert' ? 'update' : 'data');
         if (data?.value.type !== 'ObjectExpression') return;
         const keys = statusKeys(data.value);

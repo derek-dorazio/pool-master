@@ -6,7 +6,7 @@
  * default is `CONTEST_ENTRY_INITIAL_STATUS`.
  */
 
-import type { Prisma } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import { CONTEST_ENTRY_INITIAL_STATUS, ContestEntryStatus, type ContestEntryStatusMove } from '@poolmaster/shared/domain';
 
 /** The rows a move is asked of: every row of these entries, or their rows for one slot. */
@@ -71,7 +71,33 @@ export async function moveEntrySlotStatusOf(
   const moved = (await moveEntrySlotStatus(tx, asked, move, at)).at(0);
   if (moved !== undefined) return moved;
   if (!(move.from as readonly ContestEntryStatus[]).includes(CONTEST_ENTRY_INITIAL_STATUS)) return null;
-  const { count } = await tx.contestEntrySlot.createMany({ data: [slot], skipDuplicates: true });
+  const { count } = await createEntrySlots(tx, [slot]);
   if (count === 0) return null;
   return (await moveEntrySlotStatus(tx, asked, move, at)).at(0) ?? null;
+}
+
+/**
+ * Writes the entries' rows for these slots that are not written yet, each in the initial status
+ * (the column's default); a row already written is left as it is.
+ */
+export function createEntrySlots(db: PrismaClient | Prisma.TransactionClient, slots: readonly EntrySlotKey[]): Prisma.PrismaPromise<Prisma.BatchPayload> {
+  return db.contestEntrySlot.createMany({ data: [...slots], skipDuplicates: true });
+}
+
+/**
+ * Writes an entry's tiebreaker on its row for the slot, creating the row in the initial status
+ * when it is not written yet; its status does not move. Answers the row as `select` picks it.
+ */
+export function writeEntrySlotTiebreaker<S extends Prisma.ContestEntrySlotSelect>(
+  db: PrismaClient | Prisma.TransactionClient,
+  slot: EntrySlotKey,
+  tiebreakerValue: number | null,
+  select: S,
+) {
+  return db.contestEntrySlot.upsert({
+    where: { contestEntryId_contestSeasonSlotId: { contestEntryId: slot.contestEntryId, contestSeasonSlotId: slot.contestSeasonSlotId } },
+    create: { ...slot, tiebreakerValue },
+    update: { tiebreakerValue },
+    select,
+  });
 }

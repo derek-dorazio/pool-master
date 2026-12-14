@@ -1,4 +1,4 @@
-export { moveUserStatus, PrismaUserRepository } from './prisma-user-repository';
+export { moveUserStatus, PrismaUserRepository, updateUser, updateUsersWhere } from './prisma-user-repository';
 export { PrismaLeagueRepository } from './prisma-league-repository';
 export { PrismaLeagueSetupGuideRepository } from './prisma-league-setup-guide-repository';
 export { PrismaLeagueFavoriteSportLeagueRepository } from './prisma-league-favorite-sport-league-repository';

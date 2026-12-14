@@ -38,7 +38,7 @@ import {
   type User,
 } from '@poolmaster/shared/domain';
 import { UserOperationError } from './user-errors';
-import { lockMemberRow, moveUserStatus } from '../../adapters';
+import { lockMemberRow, moveUserStatus, updateUser } from '../../adapters';
 import type { PasswordChangedNotifier } from '../auth/password-changed-notifier';
 import type { EmailChangeUndoService } from '../auth/email-change-undo-service';
 import type { PasswordResetService } from '../auth/password-reset-service';
@@ -216,7 +216,7 @@ export class UserService {
     const changedAt = this.now();
 
     await forgettingReads(ReadMemoKey.user, () => this.prisma.$transaction(async (tx) => {
-      await tx.user.update({ where: { id: targetUserId }, data: { passwordHash } });
+      await updateUser(tx, targetUserId, { passwordHash });
 
       // Every other session ends; the caller's own stays signed in.
       await revokeUserSessions(tx, targetUserId, this.now(), request.currentRefreshToken);
@@ -453,7 +453,7 @@ export class UserService {
       if (!nextValue) {
         await requireRootAdminLeft(tx, user, 'Cannot remove the last remaining root admin.');
       }
-      await tx.user.update({ where: { id: user.id }, data: { isRootAdmin: nextValue } });
+      await updateUser(tx, user.id, { isRootAdmin: nextValue });
       if (!nextValue) {
         // Demotion revokes sessions so the removed authority cannot be used until re-login.
         await revokeUserSessions(tx, user.id, this.now());

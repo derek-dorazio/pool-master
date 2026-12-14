@@ -18,6 +18,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import type { UserRepository } from '@poolmaster/shared/db';
+import { updateUser } from '../../adapters';
 import { PASSWORD_RESET_LINK_MINUTES, type ApiErrorCode } from '@poolmaster/shared/dto';
 import { EmailSubjectKind, EmailMessageStatus, EmailTemplateKey, PasswordResetLinkOutcome, type User } from '@poolmaster/shared/domain';
 import { emailRecipientOf, type EmailService } from '../email';
@@ -248,7 +249,7 @@ export class PasswordResetService {
         where: { tokenHash },
         select: { userId: true },
       });
-      await tx.user.update({ where: { id: claimedUserId }, data: { passwordHash } });
+      await updateUser(tx, claimedUserId, { passwordHash });
       await cancelOpenPasswordResetTokens(tx, claimedUserId, now);
       await revokeUserSessions(tx, claimedUserId, this.now());
       return claimedUserId;

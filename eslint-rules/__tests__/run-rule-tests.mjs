@@ -1836,21 +1836,34 @@ ruleTester.run('guarded-status-writes', guardedStatusWrites, {
   ]),
 });
 
-// #3160: a status with a transition table is written only in its owner's adapter file.
+// #3160, #3223: every write of a model with a transition table is in its owner's adapter file.
 ruleTester.run('guarded-status-writes (a status with a transition table)', guardedStatusWrites, {
   valid: withStatusOwners([
-    // The owner's file moves it and creates it.
+    // The owner's file moves it, creates it and writes its other columns.
     { filename: '/repo/packages/core-api/src/adapters/prisma-pool-repository.ts', code: 'class R { async moveStatus(ids, move) { return this.prisma.pool.updateManyAndReturn({ where: { id: { in: ids }, status: { in: move.from } }, data: { status: move.to } }); } }' },
     { filename: '/repo/packages/core-api/src/adapters/prisma-pool-repository.ts', code: 'class R { async create(pool) { return this.prisma.pool.create({ data: { name: pool.name, status: INITIAL } }); } }' },
-    // Another file writes the model's other columns, and creates a row with no status.
-    { filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts', code: 'class R { async rename(id, name) { await this.prisma.pool.update({ where: { id }, data: { name } }); } }' },
-    { filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts', code: 'class R { async add(tx, rows) { await tx.pool.createMany({ data: rows.map((row) => ({ name: row.name })) }); } }' },
-    // Another file reads by the status.
+    { filename: '/repo/packages/core-api/src/adapters/prisma-pool-repository.ts', code: 'export function updatePool(db, id, data) { return db.pool.update({ where: { id }, data }); }' },
+    // Another file calls the function the owner exports.
+    { filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts', code: 'class R { async rename(tx, id, name) { await updatePool(tx, id, { name }); } }' },
+    // Another file reads by the status, and deletes rows.
     { filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts', code: 'class R { async open() { return this.prisma.pool.findMany({ where: { status: "OPEN" } }); } }' },
+    { filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts', code: 'class R { async drop(tx, id) { await tx.pool.deleteMany({ where: { id } }); } }' },
     // A model with no table is not this half's.
     { filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts', code: 'class R { async add(name) { return this.prisma.squad.create({ data: { name, status: "ACTIVE" } }); } }' },
   ]),
   invalid: withStatusOwners([
+    // Another file writes the model's other columns: the rule does not read the data.
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
+      code: 'class R { async rename(id, name) { await this.prisma.pool.update({ where: { id }, data: { name } }); } }',
+      errors: [{ messageId: 'notOwner' }],
+    },
+    // Rows built elsewhere, with no status the rule could see.
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
+      code: 'class R { async add(tx, rows) { await tx.pool.createMany({ data: rows.map(toRow) }); } }',
+      errors: [{ messageId: 'notOwner' }],
+    },
     // A guarded move in another file is still a second writer.
     {
       filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
@@ -1863,23 +1876,38 @@ ruleTester.run('guarded-status-writes (a status with a transition table)', guard
       code: 'class S {\n  /** Unguarded: the pool is locked. */\n  async open(tx, id) { await tx.pool.update({ where: { id }, data: { status: "OPEN" } }); }\n}',
       errors: [{ messageId: 'notOwner' }],
     },
-    // A create that names the status, a list of rows, and both halves of an upsert.
     {
       filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
-      code: 'class R { async add(name) { return this.prisma.pool.create({ data: { name, status: "OPEN" } }); } }',
-      errors: [{ messageId: 'notOwner' }],
-    },
-    {
-      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
-      code: 'class R { async addAll(tx) { await tx.pool.createMany({ data: [{ name: "a" }, { name: "b", status: "OPEN" }] }); } }',
-      errors: [{ messageId: 'notOwner' }],
-    },
-    {
-      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
-      code: 'class R { async settle(tx, key, next) { await tx.pool.upsert({ where: { key }, create: { key }, update: { ...(next && { status: next }) } }); } }',
+      code: 'class R { async touch(tx, key) { await tx.pool.upsert({ where: { key }, create: { key }, update: { seenAt: NOW } }); } }',
       errors: [{ messageId: 'notOwner' }],
     },
   ]),
+});
+
+// #3223: a tabled model written under a relation of another model's write is the owner's too. The
+// relations are read from the real schema, so these cases use its models.
+const CONTEST_OWNERS = [{ tables: ['CONTEST_STATUS_MOVES'], owners: { CONTEST_STATUS_MOVES: { model: 'contest', column: 'status', file: 'src/adapters/prisma-contest-repository.ts' } } }];
+ruleTester.run('guarded-status-writes (nested writes)', guardedStatusWrites, {
+  valid: [
+    // The parent's own columns, and a relation that only connects.
+    { filename: '/repo/packages/core-api/src/adapters/prisma-configuration-repository.ts', code: 'class R { async edit(tx, id, n) { await tx.contestConfiguration.update({ where: { id }, data: { maxEntriesPerSquad: n } }); } }' },
+    { filename: '/repo/packages/core-api/src/adapters/prisma-configuration-repository.ts', code: 'class R { async link(tx, id, contestId) { await tx.contestConfiguration.update({ where: { id }, data: { contest: { connect: { id: contestId } } } }); } }' },
+    // The owner's file may write it nested.
+    { filename: '/repo/packages/core-api/src/adapters/prisma-contest-repository.ts', code: 'class R { async rename(tx, id, name) { await tx.contestConfiguration.update({ where: { id }, data: { contest: { update: { name } } } }); } }' },
+  ].map((each) => ({ ...each, options: CONTEST_OWNERS })),
+  invalid: [
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-configuration-repository.ts',
+      code: 'class R { async rename(tx, id, name) { await tx.contestConfiguration.update({ where: { id }, data: { contest: { update: { name } } } }); } }',
+      errors: [{ messageId: 'nestedNotOwner' }],
+    },
+    // A relation value the rule cannot read.
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-configuration-repository.ts',
+      code: 'class R { async edit(tx, id, contestWrite) { await tx.contestConfiguration.update({ where: { id }, data: { contest: contestWrite } }); } }',
+      errors: [{ messageId: 'unreadNested' }],
+    },
+  ].map((each) => ({ ...each, options: CONTEST_OWNERS })),
 });
 
 // One table may cover two models (a match and its games): both are written only in the owner's file.
@@ -1887,11 +1915,12 @@ const TWO_MODEL_OWNERS = [{ tables: ['MATCH_STATUS_MOVES'], owners: { MATCH_STAT
 ruleTester.run('guarded-status-writes (one table, two models)', guardedStatusWrites, {
   valid: [
     { filename: '/repo/packages/core-api/src/adapters/match-status.ts', code: 'export async function moveGame(tx, ids, move) { await tx.matchGame.updateMany({ where: { id: { in: ids }, status: { in: move.from } }, data: { status: move.to } }); }' },
-    { filename: '/repo/packages/core-api/src/adapters/prisma-match-repositories.ts', code: 'class R { async score(tx, id, ending) { await tx.matchGame.update({ where: { id }, data: { ending } }); } }' },
+    { filename: '/repo/packages/core-api/src/adapters/match-status.ts', code: 'export function updateGame(db, id, data) { return db.matchGame.update({ where: { id }, data }); }' },
   ].map((each) => ({ ...each, options: TWO_MODEL_OWNERS })),
   invalid: [
     { filename: '/repo/packages/core-api/src/adapters/prisma-match-repositories.ts', code: 'class R { async end(tx, id) { await tx.match.update({ where: { id }, data: { status: "COMPLETED" } }); } }', errors: [{ messageId: 'notOwner' }] },
     { filename: '/repo/packages/core-api/src/adapters/prisma-match-repositories.ts', code: 'class R { async end(tx, id) { await tx.matchGame.update({ where: { id }, data: { status: "COMPLETED" } }); } }', errors: [{ messageId: 'notOwner' }] },
+    { filename: '/repo/packages/core-api/src/adapters/prisma-match-repositories.ts', code: 'class R { async score(tx, id, ending) { await tx.matchGame.update({ where: { id }, data: { ending } }); } }', errors: [{ messageId: 'notOwner' }] },
   ].map((each) => ({ ...each, options: TWO_MODEL_OWNERS })),
 });
 
