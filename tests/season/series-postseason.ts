@@ -103,13 +103,18 @@ interface LeaguePlay {
 /** How long after a row starts its last playoff game is listed: its kickoffs are scheduled `SCHEDULE_AHEAD_MS` out, the row takes minutes. */
 const PLAYOFF_LISTINGS_MS = SCHEDULE_AHEAD_MS + 15 * 60 * 1000;
 
+/** How far into a week the row must be before its regular-season day, a minute after the week began, is a minute in the past. */
+const WEEK_START_ROOM_MS = 2 * 60 * 1000;
+
 /**
  * The day the run's one regular-season game is played: in the league's Monday-to-Sunday calendar
- * week (its own time zone) that also holds every playoff game the row lists. A real postseason
- * starts after the regular season's last week; this run's whole regular season is one day, so its
- * later week slots would otherwise hold the playoff games, and a series game the vendor names no
- * round for is placed in the week its kickoff falls in (#2142) before the stored match its teams
- * hold. Near the week's end the row waits for the next week, as the golf rows wait out midnight.
+ * week (its own time zone) that also holds every playoff game the row lists. This works around
+ * defect #3214, and goes when it lands: a postseason game the vendor names no round for is placed
+ * in the last calendar-week slot whose week holds its kickoff, before the stored match its teams
+ * hold, so a playoff game in a week after the regular-season day's would join a regular-season
+ * week. Real seasons hit it too (the 2025 NHL and WNBA playoffs began in their last regular-season
+ * week). Near the week's end the row waits for the next week, and in a week's first minutes it
+ * waits until the regular-season day can be in the past, as the golf rows wait out midnight.
  */
 async function regularSeasonDayBeforePlayoffs(active: SeasonRun, urlSegment: string): Promise<Date> {
   const { sportLeagues } = await must(listSportLeagues({ client: active.admin }), 'List the sport leagues');
@@ -118,8 +123,10 @@ async function regularSeasonDayBeforePlayoffs(active: SeasonRun, urlSegment: str
   const weekOf = (at: Date) => calendarWeek(at, league.timeZone, 1);
   const untilWeekEnds = weekOf(new Date()).endsAt.getTime() - Date.now();
   if (untilWeekEnds < PLAYOFF_LISTINGS_MS) await sleep(untilWeekEnds + 60_000);
-  // Two hours back, but never before the week began.
-  return new Date(Math.max(Date.now() - 2 * 60 * 60 * 1000, weekOf(new Date()).startsAt.getTime() + 60_000));
+  const weekBegan = weekOf(new Date()).startsAt.getTime();
+  if (Date.now() - weekBegan < WEEK_START_ROOM_MS) await sleep(weekBegan + WEEK_START_ROOM_MS - Date.now());
+  // Two hours back, but never before the week began, and always in the past.
+  return new Date(Math.min(Date.now() - 60_000, Math.max(Date.now() - 2 * 60 * 60 * 1000, weekBegan + 60_000)));
 }
 
 async function playOn(active: SeasonRun, world: SeriesWorld, { dialect, rosterSetups, clutchCards = {} }: SeriesPostseason): Promise<void> {
