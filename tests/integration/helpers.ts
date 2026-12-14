@@ -275,7 +275,7 @@ export function integrationEventPages(prisma: PrismaClient = getAppPrisma(), ada
 
 export function integrationBackgroundJobs(prisma: PrismaClient = getAppPrisma()): {
   queue: BackgroundJobQueue;
-  runWith(handlers: Partial<BackgroundJobHandlers>, abandonedRuns?: Pick<ProviderSyncRunLedger, 'failAbandonedRunsOfJob'>): BackgroundJobRunner;
+  runWith: (handlers: Partial<BackgroundJobHandlers>, abandonedRuns?: Pick<ProviderSyncRunLedger, 'failAbandonedRunsOfJob'>) => BackgroundJobRunner;
 } {
   const repository = new PrismaBackgroundJobRepository(prisma);
   const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: repository, currentStart: testCurrentJobStart });

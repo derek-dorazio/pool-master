@@ -58,16 +58,14 @@ function createLedgerStore() {
 
   return {
     ledger: new ProviderSyncRunLedger(syncRuns, () => new Date()),
-    rowFor(syncRun: ProviderSyncRun) {
+    rowFor: (syncRun: ProviderSyncRun) => {
       const row = rows.get(syncRun.id);
       if (!row) {
         throw new Error(`Missing sync run ${syncRun.id}`);
       }
       return row;
     },
-    detailsFor(syncRun: ProviderSyncRun) {
-      return details.get(syncRun.id) ?? {};
-    },
+    detailsFor: (syncRun: ProviderSyncRun) => details.get(syncRun.id) ?? {},
   };
 }
 
