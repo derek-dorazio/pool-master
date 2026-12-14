@@ -1,4 +1,4 @@
-import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
+import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
 import { expect } from '@jest/globals';
 import {
   ContestStatus,
@@ -18,6 +18,9 @@ import { ALL_CONTESTS_PROFILE, CUP_CONTESTS_PROFILE, InMemoryChampionshipProfile
 import { inMemoryLeagueWorld, type InMemoryLeagueWorld } from '../../support/in-memory-league-world';
 import { asPrismaClient } from '../../support/prisma-double';
 import { expectDefined } from '../../support/expect-defined';
+
+/** A membership cache of the test's own, as the app's composition root builds one (#3004). */
+const leagueMembershipCache = new LeagueMembershipCache(30_000, () => new Date());
 
 /** Every plan feature: a league on Platinum. */
 const ALL_FEATURES: ReadonlySet<PlanFeature> = new Set(Object.values(PlanFeature));

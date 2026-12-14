@@ -1,4 +1,3 @@
-import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import { randomUUID } from 'node:crypto';
 import type { MembershipRepositories } from '@poolmaster/shared/db';
 import {
@@ -32,8 +31,7 @@ import {
   getAppPrisma,
   getPrisma,
   setupIntegrationTests,
-  teardownIntegrationTests,
-} from '../helpers';
+  teardownIntegrationTests, leagueMembershipCache } from '../helpers';
 import { emailServiceInto } from '../../support/email-service';
 import { anySeasonId } from '../../support/contest-rows';
 import { expectDefined } from '../../support/expect-defined';

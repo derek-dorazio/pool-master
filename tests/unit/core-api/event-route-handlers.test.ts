@@ -10,6 +10,7 @@ import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
 import { ContestStatus, RoundStatus, type SportEventContest, ContestType, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventParticipantStatus, type SportEvent, type SportEventOverview } from '@poolmaster/shared/domain';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
+import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import type { SportEventServices } from '../../../packages/core-api/src/modules/events/wiring';
 import type { SeasonSlotSeats } from '../../../packages/core-api/src/modules/events/bracket-seat-service';
@@ -214,6 +215,7 @@ function fakes() {
   };
   const handlers = createEventHandlers({
     now: () => new Date(),
+    fieldCache: createEventFieldCache({}),
     services: typedServices,
     ingestion: stubInstance(IngestionService, ingestion),
     eventOverviews,

@@ -4,7 +4,6 @@
  * the second create meets the first one's row directly, against real Postgres; the routes' answers
  * are in double-submit-creates.integration.ts.
  */
-import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import {
@@ -29,8 +28,7 @@ import {
   createTestUser,
   getPrisma,
   setupIntegrationTests,
-  teardownIntegrationTests,
-} from '../helpers';
+  teardownIntegrationTests, leagueMembershipCache } from '../helpers';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {

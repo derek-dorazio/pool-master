@@ -3,7 +3,6 @@
  * of a read per event, league, contest or person, against real Postgres: each answers for every id
  * named in one read, and the same rows the one-id read answers for each.
  */
-import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, LeagueRole, ContestType, SportEventStatus } from '@poolmaster/shared/domain';
@@ -16,7 +15,7 @@ import {
   PrismaUserRepository,
 } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
-import { cleanupTestData, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache } from '../helpers';
 import { DAY, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { contestOnEvents } from '../../support/contest-rows';
 
