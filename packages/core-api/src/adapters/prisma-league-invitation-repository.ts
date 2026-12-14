@@ -8,11 +8,11 @@ import type { LeagueInvitation, LeagueInvitationStatusMove } from '@poolmaster/s
 import { InvitationStatus as SharedInvitationStatus, LEAGUE_INVITATION_INITIAL_STATUS } from '@poolmaster/shared/domain';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
 
-/** One PENDING invitation per address in a league: the migration's partial unique index (#2870). */
 /** The declared moves a league invitation makes: revoked, or accepted by its last use, while still pending. */
 const REVOKE: LeagueInvitationStatusMove<typeof SharedInvitationStatus.REVOKED> = { from: [SharedInvitationStatus.PENDING], to: SharedInvitationStatus.REVOKED };
 const ACCEPT: LeagueInvitationStatusMove<typeof SharedInvitationStatus.ACCEPTED> = { from: [SharedInvitationStatus.PENDING], to: SharedInvitationStatus.ACCEPTED };
 
+/** One PENDING invitation per address in a league: the migration's partial unique index (#2870). */
 const PENDING_INVITATION_KEYS: readonly UniqueIndexKey[] = [{ columns: ['league_id', 'email'], key: UniqueKey.PENDING_INVITATION }];
 
 export class PrismaLeagueInvitationRepository implements LeagueInvitationRepository {
