@@ -103,7 +103,6 @@ export const SelectionStateResponseSchema = z.object({
   myEntryId: z.string().nullable(),
   entries: z.array(SelectionEntryDtoSchema),
   pickHistories: z.array(PickHistoryDtoSchema),
-  availableParticipantIds: z.array(z.string()),
   selectedEntryId: z.string().nullable().optional(),
   askedEntryHidden: z.boolean().describe('Whether the entry asked for (`entryId`) is one whose picks the viewer may not see in this event (#3133): another team\'s, while the event\'s picks are still hidden, or no entry of the contest. The room then answers the viewer\'s own entry (`selectedEntryId`) instead. False when no entry is asked for. A client shows the asked entry\'s picks as hidden on this answer alone, never by comparing `selectedEntryId` with the entry it asked for.'),
   selectedEntryName: z.string().nullable().optional(),

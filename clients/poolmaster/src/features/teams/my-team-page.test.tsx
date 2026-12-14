@@ -323,7 +323,7 @@ describe('My team › Your entries', () => {
     const survivor = { ...live, contestType: ContestType.SURVIVOR, coveredSlots: live.coveredSlots.map((slot) => ({ ...slot, weekNumber: 2 })), openPickSlotId: 'contest-slot-event-1' };
     listContestsMock.mockResolvedValue(apiSuccess({ contests: [survivor] }));
     listMyContestEntriesMock.mockResolvedValue(apiSuccess({
-      entries: [buildContestEntry({ id: 'entry-live', contestId: 'contest-live', name: 'Sharks 1', slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT', submittedAt: null }] })],
+      entries: [buildContestEntry({ id: 'entry-live', contestId: 'contest-live', name: 'Sharks 1', slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT' }] })],
       places: [{ entryId: 'entry-live', position: 3, displayPosition: '3' }],
     }));
 
@@ -338,7 +338,7 @@ describe('My team › Your entries', () => {
     primeTeam();
     const survivor = { ...live, contestType: ContestType.SURVIVOR, coveredSlots: live.coveredSlots.map((slot) => ({ ...slot, weekNumber: 2 })), openPickSlotId: 'contest-slot-event-1' };
     listContestsMock.mockResolvedValue(apiSuccess({ contests: [survivor] }));
-    const draft = [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT' as const, submittedAt: null }];
+    const draft = [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT' as const }];
     listMyContestEntriesMock.mockResolvedValue(apiSuccess({
       entries: [
         buildContestEntry({ id: 'entry-in', contestId: 'contest-live', name: 'Sharks 1', slots: draft }),
@@ -363,7 +363,7 @@ describe('My team › Your entries', () => {
     listContestsMock.mockResolvedValue(apiSuccess({ contests: [open, live] }));
     listMyContestEntriesMock.mockResolvedValue(apiSuccess({
       entries: [
-        buildContestEntry({ id: 'entry-open', contestId: 'contest-open', name: 'Sharks 1', slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT', submittedAt: null }] }),
+        buildContestEntry({ id: 'entry-open', contestId: 'contest-open', name: 'Sharks 1', slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT' }] }),
         buildContestEntry({ id: 'entry-live', contestId: 'contest-live', name: 'Sharks 2' }),
       ],
       places: [],
@@ -820,14 +820,13 @@ describe('My team › Trophies and past years', () => {
       templateId: '11111111-1111-4111-8111-111111111111',
       slotDefinitionIds: [],
       name: 'Super Bowl Squares',
-      templateName: 'Squares',
       sportLeagueName: 'NFL',
       contestType: 'SQUARES' as const,
     };
     const mine = { squadId: 'team-1', squadName: 'Casey Crushers', squadIconKey: 'CAPTAIN_SMILE_FIELD' } as const;
     getSquadHistoryMock.mockResolvedValue(apiSuccess({ squadHistory: buildSquadHistory({ trophies: [], plates: [
-      { trophy, plate: { seasonId: 'season-2025', seasonName: '2025', year: 2025, contestIds: ['bowl-2025'], winners: [mine] } },
-      { trophy, plate: { seasonId: 'season-2023', seasonName: '2023', year: 2023, contestIds: ['bowl-2023'], winners: [mine] } },
+      { trophy, plate: { seasonId: 'season-2025', seasonName: '2025', year: 2025, winners: [mine] } },
+      { trophy, plate: { seasonId: 'season-2023', seasonName: '2023', year: 2023, winners: [mine] } },
     ] }) }));
 
     renderTeamRoutes();

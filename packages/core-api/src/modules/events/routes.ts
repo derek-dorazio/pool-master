@@ -26,7 +26,7 @@ import '@poolmaster/shared/dto/participants.dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import type { IngestionService } from '../ingestion/ingestion-service';
 import { createEventHandlers, type EventHandlerDeps } from './handler';
-import { eventFieldCache } from './event-field-cache';
+import type { EventFieldCache } from './event-field-cache';
 import type { CdnInvalidator } from '../../core/cdn-invalidator';
 import { PublicReadPath } from '../../core/public-cache';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
@@ -37,6 +37,8 @@ import { AccessRole, type RouteAccess } from '../../plugins/route-access';
 export interface EventsModuleOptions {
   ingestionService: IngestionService;
   cdn: CdnInvalidator;
+  /** The app's one event field cache (#1163): a write here forgets what it changed. */
+  eventFieldCache: EventFieldCache;
   /** The app's one set of event services (#3004). */
   sportEventServices: EventHandlerDeps['services'];
   sportLeaguePageService: EventHandlerDeps['eventOverviews'];
@@ -72,6 +74,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   const handler = createEventHandlers({
     now: systemClock,
+    fieldCache: opts.eventFieldCache,
     services: opts.sportEventServices,
     ingestion: opts.ingestionService,
     eventOverviews: opts.sportLeaguePageService,
@@ -91,7 +94,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   fastify.addHook('onSend', async (request, reply, payload) => {
     if (request.method === 'GET' || request.method === 'HEAD') return payload;
     const { eventId } = request.params as { eventId?: string };
-    if (eventId !== undefined) eventFieldCache.forget(eventId);
+    if (eventId !== undefined) opts.eventFieldCache.forget(eventId);
     if (reply.statusCode < 400) {
       opts.cdn.invalidate([PublicReadPath.EVENT_PAGES]);
     }

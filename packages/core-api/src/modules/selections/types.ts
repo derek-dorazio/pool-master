@@ -164,7 +164,6 @@ export interface SelectionView {
   entries: SelectionEntry[];
   picks: PickHistoryRow[];
   selectionGroups: SelectionGroup[];
-  availableSportEventParticipantIds: string[];
   myEntryId: string | null;
   selectedEntryId: string | null;
   /** Whether the entry asked for is one the viewer may not see yet, so the room answers their own instead (#3133). */
@@ -187,7 +186,6 @@ export interface LineupPreview {
   contestType: typeof ContestType.TIERED | typeof ContestType.BUDGET_PICK;
   rosterSize: number;
   selectionGroups: SelectionGroup[];
-  availableSportEventParticipantIds: string[];
   /** How many trial picks there are; each is in the event's field. */
   pickCount: number;
   /** Whether the trial picks make a lineup an entry could submit. */

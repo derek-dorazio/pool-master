@@ -405,7 +405,6 @@ describe('Contract verification (web)', () => {
         contestEligible: false,
         readinessStatus: 'PENDING_FIELD',
       });
-      expect(event?.readinessReasons).toContain('FIELD_NOT_LOADED');
       // The API, not the web, says which formats can start on the event (its league's templates', #2020) and whether its tiers are locked (#1929).
       expect(event?.contestOpenings.map((row) => [row.contestType, row.opening])).toEqual([
         ['TIERED', 'NOT_YET'],
@@ -979,7 +978,6 @@ describe('Contract verification (web)', () => {
     expect(submitRes.statusCode).toBe(200);
     const submitted = GamePicksResponseSchema.safeParse(submitRes.json());
     expect(submitted.success).toBe(true);
-    expect(submitted.data?.submittedAt).toEqual(expect.any(String));
   });
 
   it('active negative routes match ErrorEnvelopeSchema', async () => {

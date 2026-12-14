@@ -18,7 +18,7 @@ import {
   type Call,
   type WorldEvent,
 } from './helpers/contest-type-world';
-import { removeLeague, removePlayers, removeTestSlot, removeUser } from './helpers/journey-teardown';
+import { removeLeague, removeTestSlot, removeUser } from './helpers/journey-teardown';
 import { allowedActions, offeredActions, openHealthyScreen, type Surface, type ViewerReads } from './helpers/screen-actions';
 import { e2eEmail, e2eLeagueCode, e2eName, e2eUsername, newRunId } from './helpers/test-marker';
 import { generatePassword } from './helpers/user-session';
@@ -107,7 +107,7 @@ test.afterAll(async ({ playwright }, testInfo) => {
     for (const slot of created.slots) {
       await attempt(log, `test slot "${slot.label}"`, () => removeTestSlot(api, headers, slot.sportLeagueId, slot.id, slot.label, log));
     }
-    await attempt(log, 'teams', () => removePlayers(api, headers, e2eName('Screens', created.runId ?? ''), log));
+    // Each test slot's removal takes its test teams with it.
     for (const user of created.users) await attempt(log, `user ${user.username}`, () => removeUser(api, headers, user, log));
   } finally {
     await api.dispose();

@@ -189,7 +189,6 @@ export function createContestHandlers(contestService: ContestService) {
       return reply.send(toContestEntryListResponse({
         contestId: request.params.contestId,
         entries: result.entries,
-        picksRevealed: result.picksRevealed,
       }));
     } catch (err) {
       if (err instanceof ContestNotFoundError) {
@@ -221,13 +220,11 @@ export function createContestHandlers(contestService: ContestService) {
         contestId: request.params.contestId,
         entryId: request.params.entryId,
         userId,
-        picksRevealed: result.picksRevealed,
       }, 'contest entry detail route completed');
       return reply.send(
         toContestEntryDetailResponse(
           request.params.contestId,
           result.entry,
-          result.picksRevealed,
         ),
       );
     } catch (err) {

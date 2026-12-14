@@ -228,7 +228,6 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
     expect([withTiebreaker.tiebreakerMatchId, withTiebreaker.tiebreakerValue, withTiebreaker.canSubmit]).toEqual([game2.id, 141, true]);
     const submitted = expectDefined((await submitGamePicks({ client: commissioner.client, path: week })).data);
     expect(submitted.status).toBe(ContestEntryStatus.SUBMITTED);
-    expect(submitted.submittedAt).not.toBeNull();
 
     // Before any kickoff the member sees none of the commissioner's picks.
     const hidden = expectDefined((await getGamePicks({ client: member.client, path: week })).data);

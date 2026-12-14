@@ -30,7 +30,7 @@ export const ParticipantDtoSchema = z.object({
   abbreviation: z.string().nullable().optional().describe('A team\'s abbreviation as its feed sends it (KC); null for a player and for a team its feed gives none. A player\'s team and position are their roster row\'s.'),
   status: ParticipantStatusDtoSchema.describe('Current participant lifecycle or availability status.'),
   // Kept so a stored leaderboard keeps its shape across a deploy (rules/service-rules.md *Response Rules*).
-  externalIds: StringRecordSchema.describe('Deprecated (#2040): always empty; removed after 2027-03-01. A participant\'s feed ids are its provider mappings.'),
+  externalIds: StringRecordSchema.optional().describe('Deprecated (#2040): always empty. Optional since #3137 and removed by #3212 once #3137 has deployed (a stored leaderboard carries it). A participant\'s feed ids are its provider mappings.'),
   createdAt: DateTimeSchema.describe('When the participant record was created.'),
   updatedAt: DateTimeSchema.describe('When the participant record was last updated.'),
 }).describe('Participant summary returned by participant-search and detail APIs.');

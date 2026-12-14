@@ -28,7 +28,7 @@ describe('the events contest setup offers a format on', () => {
   });
 
   it('trusts the API over the event\'s own readiness flags, listing a format the API opens even on an event that reads as not ready', () => {
-    const opened = buildSportEvent({ ...BASKETBALL, contestEligible: false, readinessReasons: ['EVENT_STARTED'], contestOpenings: openingsBeforeStart(BASKETBALL) });
+    const opened = buildSportEvent({ ...BASKETBALL, contestEligible: false, contestOpenings: openingsBeforeStart(BASKETBALL) });
     expect(contestEventsFor([opened], ContestType.PICK_EM)).toHaveLength(1);
   });
 

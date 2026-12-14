@@ -15,8 +15,10 @@ function readEventFieldCacheTtlMs(env: NodeJS.ProcessEnv): number {
 }
 
 /**
- * The fields this container read lately (#1163), one cache for every field service, so every
- * contest on an event shares its field. The events routes and ingestion forget an event's field
- * when they write to it.
+ * The fields this container reads (#1163), one cache for every field service: index.ts builds it
+ * once and hands it to each, so every contest on an event shares its field. The events routes and
+ * ingestion forget an event's field when they write to it.
  */
-export const eventFieldCache: EventFieldCache = new ReadCache(readEventFieldCacheTtlMs(process.env));
+export function createEventFieldCache(env: NodeJS.ProcessEnv): EventFieldCache {
+  return new ReadCache(readEventFieldCacheTtlMs(env));
+}

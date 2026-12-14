@@ -35,7 +35,6 @@ export const RosterPickPreviewResponseSchema = z.object({
   contestType: z.enum([ContestType.TIERED, ContestType.BUDGET_PICK]),
   rosterSize: z.number().int().describe('How many picks an entry makes under these rules: the tiers used times picks per tier, or the budget roster.'),
   selectionGroups: z.array(SelectionGroupDtoSchema).describe('The field as members pick from it: one group per tier, or the whole field dearest first in a budget setup. The trial picks are marked selected.'),
-  availableParticipantIds: z.array(z.uuid()).describe('The field rows that can be picked: every row not withdrawn.'),
   pickCount: z.number().int().describe('How many of the trial picks are in the event\'s field.'),
   isComplete: z.boolean().describe('Whether the trial picks make a lineup an entry could submit: the full roster, each tier\'s picks, and in a budget setup within the salary cap.'),
   lineupSummary: SelectionBudgetLineupSummaryDtoSchema.nullable().describe('A budget setup\'s spend of the trial picks against the event\'s salary cap; null in a tiered setup.'),

@@ -114,7 +114,6 @@ export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): G
     survivor: null,
     voidedPicks: [],
     status: 'DRAFT',
-    submittedAt: null,
     picksCloseInRound: null,
     ownEntry: true,
     canSubmit: false,
@@ -193,11 +192,10 @@ export function pickEmEntryFixture(entryId: string, overrides: Partial<ContestEn
     contestId: 'contest-1',
     squadId,
     squadName,
-    entryNumber: 1,
     name,
     slots: [
-      { contestSeasonSlotId: 'contest-slot-week-1', status: 'DRAFT' as const, submittedAt: null },
-      { contestSeasonSlotId: 'contest-slot-week-2', status: week2, submittedAt: week2 === 'SUBMITTED' ? '2099-09-02T12:00:00.000Z' : null },
+      { contestSeasonSlotId: 'contest-slot-week-1', status: 'DRAFT' as const },
+      { contestSeasonSlotId: 'contest-slot-week-2', status: week2 },
     ],
     tiebreakerValue: null,
     picksCount: 0,
@@ -206,7 +204,6 @@ export function pickEmEntryFixture(entryId: string, overrides: Partial<ContestEn
   });
   return {
     contestId: 'contest-1',
-    picksRevealed: false,
     entry: entryId === 'entry-1'
       ? entry('entry-1', 'squad-1', 'Morgan’s Madness', 'Morgan’s Picks', 'SUBMITTED')
       : entry(entryId, 'squad-2', 'Derek’s Great Golf Guys', 'Chalk All The Way', 'DRAFT'),
@@ -350,7 +347,6 @@ export function playoffSurvivorFixture(overrides: Partial<GamePicksResponse> = {
     sportEventId: 'playoffs',
     contestSeasonSlotId: `slot-round-${String(round)}`,
     status: round === 1 ? 'SUBMITTED' : 'DRAFT',
-    submittedAt: round === 1 ? '2099-09-01T12:00:00.000Z' : null,
     gameCount: games.length,
     pickedCount: games.filter((each) => each.pick !== null).length,
     survivor: {
@@ -373,7 +369,7 @@ export function playoffSurvivorContestFixture(overrides: Partial<ContestDto> = {
     coveredSlots: PLAYOFF_ROUND_SLOTS.map((slot, index) => ({
       contestSeasonSlotId: `slot-round-${String(index + 1)}`, seasonSlotId: slot.seasonSlotId, slotDefinitionId: `def-${slot.slotKind}`,
       key: slot.slotKind, name: slot.name, slotKind: slot.slotKind, weekNumber: null, status: index === 0 ? 'COMPLETED' as const : 'SCHEDULED' as const,
-      startsAt: null, endsAt: null, sportEventId: 'playoffs', entrySlotId: `slot-round-${String(index + 1)}`, competitionCode: 'POST', competitionName: null,
+      startsAt: null, endsAt: null, sportEventId: 'playoffs', entrySlotId: `slot-round-${String(index + 1)}`, competitionCode: 'POST',
     })),
     // Round 1 is played: the API opens the contest's pages on round 2.
     currentSlotId: PLAYOFF_ROUND_SLOTS[1].seasonSlotId,

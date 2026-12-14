@@ -162,7 +162,6 @@ export function gamePicksFixture(overrides: Partial<GamePicksResponse> = {}): Ga
     survivor: null,
     voidedPicks: [],
     status: 'DRAFT',
-    submittedAt: null,
     picksCloseInRound: null,
     ownEntry: true,
     canSubmit: false,
@@ -250,9 +249,8 @@ export function bracketEntryFixture(entryId: string, overrides: Partial<ContestE
     contestId: 'contest-1',
     squadId,
     squadName,
-    entryNumber: 1,
     name,
-    slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT' as const, submittedAt: null }],
+    slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT' as const }],
     tiebreakerValue: null,
     picksCount: 0,
     createdAt: '2099-03-01T12:00:00.000Z',
@@ -260,7 +258,6 @@ export function bracketEntryFixture(entryId: string, overrides: Partial<ContestE
   });
   return {
     contestId: 'contest-1',
-    picksRevealed: false,
     entry: entryId === 'entry-1'
       ? entry('entry-1', 'squad-1', 'Morgan’s Madness', 'Derek’s Bracket')
       : entry(entryId, 'squad-2', 'Derek’s Great Golf Guys', 'Chalk All The Way'),

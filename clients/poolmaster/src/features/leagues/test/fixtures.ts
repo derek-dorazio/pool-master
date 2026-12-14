@@ -52,7 +52,6 @@ type LeagueSquadFixture = Pick<
   SquadDto,
   | 'id'
   | 'leagueId'
-  | 'createdBy'
   | 'name'
   | 'iconKey'
   | 'isActive'
@@ -103,7 +102,6 @@ type GeneratedInviteLinkFixture = Pick<
   | 'inviteCode'
   | 'inviteType'
   | 'status'
-  | 'maxUses'
   | 'currentUses'
   | 'invitedBy'
   | 'emailStatus'
@@ -164,7 +162,6 @@ const baseSquadMember: LeagueSquadMemberFixture = {
 const baseLeagueSquad: LeagueSquadFixture = {
   id: 'team-1',
   leagueId: 'league-1',
-  createdBy: 'user-1',
   name: 'Casey Crushers',
   iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
   isActive: true,
@@ -202,7 +199,6 @@ const baseGeneratedInviteLink: GeneratedInviteLinkFixture = {
   inviteCode: 'invite-abc',
   inviteType: 'LINK',
   status: 'PENDING',
-  maxUses: 1,
   currentUses: 0,
   invitedBy: 'user-1',
   emailStatus: null,

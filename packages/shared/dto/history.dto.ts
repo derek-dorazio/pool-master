@@ -156,7 +156,6 @@ export const PerpetualTrophyPlateDtoSchema = z.object({
   seasonId: z.uuid().describe('The Season the plate is for.'),
   seasonName: z.string().describe('The Season\'s name, such as "2025-26".'),
   year: z.number().int().describe('The Season\'s championship year, which orders the plates.'),
-  contestIds: z.array(z.uuid()).describe('The Season\'s contests on the trophy, usually one; the one completed last first.'),
   winners: z.array(ChampionshipSquadDtoSchema).describe('Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed.'),
 }).describe('One plate of a perpetual trophy: a Season\'s winners.');
 export type PerpetualTrophyPlateDto = z.infer<typeof PerpetualTrophyPlateDtoSchema>;
@@ -165,7 +164,6 @@ export const PerpetualTrophyDtoSchema = z.object({
   templateId: z.uuid().describe('The contest setup (template) the trophy\'s contests are made from: with `slotDefinitionIds`, the trophy\'s key.'),
   slotDefinitionIds: z.array(z.uuid()).describe('For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone.'),
   name: z.string().describe('The trophy\'s name, built by the API: what it is run on (the slot\'s proper name, else its event, else its sports league) and then its setup\'s name, such as "Masters Tiered: 1 golfer per tier", so two setups on one slot never share a name.'),
-  templateName: z.string().describe('The contest setup\'s name, the end of the trophy\'s name.'),
   sportLeagueName: z.string(),
   contestType: z.enum(ContestType),
   plates: z.array(PerpetualTrophyPlateDtoSchema).describe('Newest Season first; a Season the league did not run it has no plate.'),

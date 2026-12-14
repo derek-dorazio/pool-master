@@ -114,7 +114,6 @@ function toPerpetualTrophySummaryDto(view: Omit<PerpetualTrophyView, 'plates'>):
     templateId: view.templateId,
     slotDefinitionIds: [...view.slotDefinitionIds],
     name: view.name,
-    templateName: view.templateName,
     sportLeagueName: view.sportLeagueName,
     contestType: view.contestType,
   };
@@ -125,7 +124,6 @@ function toPerpetualPlateDto(plate: PerpetualPlateView): PerpetualTrophyPlateDto
     seasonId: plate.seasonId,
     seasonName: plate.seasonName,
     year: plate.year,
-    contestIds: [...plate.contestIds],
     winners: plate.winners.map(toChampionshipSquadDto),
   };
 }

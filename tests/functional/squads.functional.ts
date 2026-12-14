@@ -311,7 +311,7 @@ describe('SDK Functional: Squads', () => {
     });
 
     const commissionerTeam = commissionerSquads.data?.squads.find(
-      (squad) => squad.createdBy === commissioner.userId,
+      (squad) => squad.members.some((member) => member.userId === commissioner.userId),
     );
 
     expect(commissionerTeam).toBeDefined();

@@ -106,7 +106,6 @@ const AuthTokensDtoSchema = z.object({
   accessToken: z.string().describe('Short-lived bearer token used for authenticated API requests.'),
   refreshToken: z.string().describe('Longer-lived token that can be exchanged for a fresh access token.'),
   csrfToken: z.string().describe('Anti-CSRF token that must be echoed on state-changing browser requests.'),
-  expiresIn: z.number().describe('Access-token lifetime in seconds from the time it was issued.'),
 }).describe('Authentication token bundle returned after login or registration.');
 export type AuthTokensDto = z.infer<typeof AuthTokensDtoSchema>;
 

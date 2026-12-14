@@ -185,7 +185,6 @@ describe('cup mappers', () => {
 
     expect(dto).toMatchObject({
       id: 'cup-pga',
-      cupDefinitionId: 'pga-season',
       nameKind: CupName.SEASON,
       properName: null,
       name: '2026 PGA Tour Season Cup',
@@ -266,17 +265,17 @@ describe('cup mappers', () => {
     });
   });
 
-  it('projects a cup with the live contests it counts and each squad\'s projected place, points gained and movement', () => {
+  it('projects a cup with the live contests it counts and each squad\'s projected place, points and movement', () => {
     const view: CupProjectionView = {
       cup: pgaCup,
       contests: [buildCupContest({ id: 'open', name: 'Open Pool', status: ContestStatus.ACTIVE, completedAt: null })],
-      standings: [{ squad: birdies, position: 1, tied: false, displayPosition: '1', points: 300, gained: 120, movement: 2 }],
+      standings: [{ squad: birdies, position: 1, tied: false, displayPosition: '1', points: 300, movement: 2 }],
     };
 
     expect(toCupProjectionDto(view)).toEqual({
       cupId: 'cup-pga',
       contests: [{ contestId: 'open', name: 'Open Pool' }],
-      standings: [{ squadId: 'squad-birdies', position: 1, tied: false, displayPosition: '1', points: 300, gained: 120, movement: 2 }],
+      standings: [{ squadId: 'squad-birdies', position: 1, tied: false, displayPosition: '1', points: 300, movement: 2 }],
     });
   });
 });
@@ -407,8 +406,8 @@ describe('history mappers', () => {
       ],
       years: [],
       plates: [{
-        trophy: { templateId: 'masters-tiered', slotDefinitionIds: ['masters'], name: 'Masters Tiered', templateName: 'Tiered majors pool', sportLeagueName: 'PGA Tour', contestType: ContestType.TIERED },
-        plate: { seasonId: 's-2026', seasonName: '2026', year: 2026, contestIds: ['masters-2026'], winners: [{ squadId: 'squad-eagles', squadName: 'Eagles', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }] },
+        trophy: { templateId: 'masters-tiered', slotDefinitionIds: ['masters'], name: 'Masters Tiered', sportLeagueName: 'PGA Tour', contestType: ContestType.TIERED },
+        plate: { seasonId: 's-2026', seasonName: '2026', year: 2026, winners: [{ squadId: 'squad-eagles', squadName: 'Eagles', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }] },
       }],
     });
   });
@@ -470,12 +469,11 @@ describe('history mappers', () => {
       templateId: trophy.templateId,
       slotDefinitionIds: trophy.slotDefinitionIds,
       name: trophy.name,
-      templateName: trophy.templateName,
       sportLeagueName: trophy.sportLeagueName,
       contestType: trophy.contestType,
       plates: [
-        { seasonId: 's-2026', seasonName: '2026', year: 2026, contestIds: ['masters-2026'], winners: [{ squadId: 'squad-eagles', squadName: 'Eagles', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }] },
-        { seasonId: 's-2025', seasonName: '2025', year: 2025, contestIds: ['masters-2025'], winners: [] },
+        { seasonId: 's-2026', seasonName: '2026', year: 2026, winners: [{ squadId: 'squad-eagles', squadName: 'Eagles', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }] },
+        { seasonId: 's-2025', seasonName: '2025', year: 2025, winners: [] },
       ],
     });
   });

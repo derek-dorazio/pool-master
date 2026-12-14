@@ -8,6 +8,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { EmailService } from '../email';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { createEventFieldReader } from '../events/wiring';
+import type { EventFieldCache } from '../events/event-field-cache';
 import type { EventFieldReads } from '../events/event-field-reader';
 import { ContestSettlementService, type ContestSettlementDeps } from './contest-settlement-service';
 import type { BracketStandingsReadDeps } from './bracket-standings';
@@ -77,6 +78,7 @@ export interface ContestPorts {
 /** The bracket, pick'em (with a ranked pick'em's polls, #2165) and survivor reads, plus the batched match read the season leaderboards take (#762). */
 function createContestLeaderboardReadDeps(
   ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'gamePlayerScores' | 'pollRanks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEvents'>,
+  fieldCache: EventFieldCache,
 ): BracketStandingsReadDeps & {
   eventParticipants: EventFieldReads;
   matches: SportEventRoundMatchRepository;
@@ -84,7 +86,7 @@ function createContestLeaderboardReadDeps(
   polls: PollRankReader;
 } {
   return {
-    eventParticipants: createEventFieldReader(ports),
+    eventParticipants: createEventFieldReader(ports, fieldCache),
     compositeTotals: ports.gamePlayerScores,
     configurations: ports.contestConfigurations,
     entries: ports.contestEntries,
@@ -106,13 +108,15 @@ export function createContestService(
     planEntitlements: PlanEntitlementsService;
     /** The app's one tier service (#3004). */
     tiers: ContestServiceDeps['tiers'];
+    /** The app's one event field cache, built in index.ts (#1163). */
+    fieldCache: EventFieldCache;
     email?: EmailService;
     appBaseUrl?: string;
   },
 ): ContestService {
   return new ContestService({
     now: systemClock,
-    ...createContestLeaderboardReadDeps(ports),
+    ...createContestLeaderboardReadDeps(ports, options.fieldCache),
     contests: ports.contests,
     standings: ports.contestEntryStandings,
     slotStandings: ports.contestEntrySlotStandings,
@@ -151,11 +155,13 @@ export function createContestSettlementService(
     findings: FinalBoxScoreWaitDeps['findings'];
     /** The app's one championship service (#3004): settlement records each squad's finish through it. */
     championship: ContestSettlementDeps['championship'];
+    /** The app's one event field cache, built in index.ts (#1163). */
+    fieldCache: EventFieldCache;
   },
 ): ContestSettlementService {
   return new ContestSettlementService({
     now: systemClock,
-    ...createContestLeaderboardReadDeps(ports),
+    ...createContestLeaderboardReadDeps(ports, options.fieldCache),
     sportEvents: ports.sportEvents,
     contests: ports.contests,
     standings: ports.contestEntryStandings,

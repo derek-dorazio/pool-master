@@ -234,6 +234,5 @@ test('a synced postseason\'s bracket, playoff survivor, rosters, squares and Clu
       const holder = board.boxes.find((box) => box.rowIndex === row && box.columnIndex === column);
       expect(moment.contestEntryId).toBe(holder?.contestEntryId ?? null);
     }
-    expect(board.entries.reduce((sum, entry) => sum + entry.periodsWon, 0)).toBe(board.winners.filter((moment) => moment.contestEntryId !== null).length);
   }
 });

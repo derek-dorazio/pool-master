@@ -78,7 +78,6 @@ const NFL_WEEK = {
   startDate: '2099-09-10T17:00:00.000Z',
   participantCount: 32,
   readinessStatus: 'CONTEST_ELIGIBLE',
-  readinessReasons: [],
   contestEligible: true,
   tierCount: 0,
   rounds: 1,
@@ -316,7 +315,7 @@ describe('League › Contest types', () => {
       ...NFL_WEEK, id: 'march-madness', sport: 'BASKETBALL', slotDefinitionIds: [sportSlotId('BASKETBALL')], name: 'March Madness', participantCount: 64, rounds: 6, sportLeagueId: NCAA_MEN,
     };
     const MARCH_MADNESS_UNDER_WAY = {
-      ...MARCH_MADNESS, status: 'IN_PROGRESS', readinessStatus: 'EVENT_STARTED', readinessReasons: ['EVENT_STARTED'], contestEligible: false,
+      ...MARCH_MADNESS, status: 'IN_PROGRESS', readinessStatus: 'EVENT_STARTED', contestEligible: false,
       contestOpenings: openingsUnderWay({ sport: 'BASKETBALL', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' }),
     };
 

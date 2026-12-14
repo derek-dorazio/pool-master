@@ -22,7 +22,19 @@ import type { ParticipantScore } from '../contests/contest-leaderboard-calculato
 import type { SportEventParticipantView } from '../events/sport-event-participant-service';
 import type { LiveScorePersistenceResult } from '../ingestion/core/score-publisher';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
-import type { EventPorts } from '../events/wiring';
+import type {
+  ContestRepository,
+  FieldGameRepository,
+  ParticipantProviderMappingRepository,
+  ParticipantRepository,
+  SlotStatusRepository,
+  SportEventParticipantRepository,
+  SportEventRepository,
+  SportEventRoundMatchGameRepository,
+  SportEventRoundMatchRepository,
+  SportEventRoundRepository,
+  SportLeagueSeasonRepository,
+} from '@poolmaster/shared/db';
 
 /** What picks an event's scoring family off it: its sport, and its sport league's family when not the sport's (#934). */
 export type ScoringFamilyEvent = Pick<SportEvent, 'sport' | 'scoringFamily'>;
@@ -31,7 +43,19 @@ export type ScoringFamilyEvent = Pick<SportEvent, 'sport' | 'scoringFamily'>;
 export type FieldScoringEvent = ScoringFamilyEvent & Pick<SportEvent, 'roundCount' | 'status' | 'slotDefinitions'>;
 
 /** The ports a family's live-score writer reads and writes, as the composition root names them (#3004). */
-export type LiveScoreWritePorts = Pick<EventPorts, 'contests' | 'fieldGames' | 'participantProviderMappings' | 'participants' | 'slotStatuses' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEvents' | 'sportLeagueSeasons'>;
+export interface LiveScoreWritePorts {
+  readonly contests: ContestRepository;
+  readonly fieldGames: FieldGameRepository;
+  readonly participantProviderMappings: ParticipantProviderMappingRepository;
+  readonly participants: ParticipantRepository;
+  readonly slotStatuses: SlotStatusRepository;
+  readonly sportEventParticipants: SportEventParticipantRepository;
+  readonly sportEventRoundMatchGames: SportEventRoundMatchGameRepository;
+  readonly sportEventRoundMatches: SportEventRoundMatchRepository;
+  readonly sportEventRounds: SportEventRoundRepository;
+  readonly sportEvents: SportEventRepository;
+  readonly sportLeagueSeasons: SportLeagueSeasonRepository;
+}
 
 export interface LiveScoreWriteDeps {
   ports: LiveScoreWritePorts;

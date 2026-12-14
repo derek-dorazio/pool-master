@@ -618,17 +618,12 @@
           "csrfToken": {
             "type": "string",
             "description": "Anti-CSRF token that must be echoed on state-changing browser requests."
-          },
-          "expiresIn": {
-            "type": "number",
-            "description": "Access-token lifetime in seconds from the time it was issued."
           }
         },
         "required": [
           "accessToken",
           "refreshToken",
-          "csrfToken",
-          "expiresIn"
+          "csrfToken"
         ],
         "additionalProperties": false,
         "description": "Authentication token bundle returned after login or registration."
@@ -927,17 +922,12 @@
               "csrfToken": {
                 "type": "string",
                 "description": "Anti-CSRF token that must be echoed on state-changing browser requests."
-              },
-              "expiresIn": {
-                "type": "number",
-                "description": "Access-token lifetime in seconds from the time it was issued."
               }
             },
             "required": [
               "accessToken",
               "refreshToken",
-              "csrfToken",
-              "expiresIn"
+              "csrfToken"
             ],
             "additionalProperties": false,
             "description": "Authentication token bundle returned after login or registration."
@@ -964,17 +954,12 @@
           "csrfToken": {
             "type": "string",
             "description": "Anti-CSRF token that must be echoed on state-changing browser requests."
-          },
-          "expiresIn": {
-            "type": "number",
-            "description": "Access-token lifetime in seconds from the time it was issued."
           }
         },
         "required": [
           "accessToken",
           "refreshToken",
-          "csrfToken",
-          "expiresIn"
+          "csrfToken"
         ],
         "additionalProperties": false,
         "description": "Token refresh response carrying the rotated access, refresh and CSRF tokens."
@@ -4781,10 +4766,6 @@
             "type": "string",
             "format": "uuid"
           },
-          "createdBy": {
-            "type": "string",
-            "format": "uuid"
-          },
           "name": {
             "type": "string",
             "description": "Squad display name."
@@ -5022,7 +5003,6 @@
         "required": [
           "id",
           "leagueId",
-          "createdBy",
           "name",
           "iconKey",
           "isActive",
@@ -5045,10 +5025,6 @@
                 "format": "uuid"
               },
               "leagueId": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "createdBy": {
                 "type": "string",
                 "format": "uuid"
               },
@@ -5289,7 +5265,6 @@
             "required": [
               "id",
               "leagueId",
-              "createdBy",
               "name",
               "iconKey",
               "isActive",
@@ -5321,10 +5296,6 @@
                   "format": "uuid"
                 },
                 "leagueId": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "createdBy": {
                   "type": "string",
                   "format": "uuid"
                 },
@@ -5565,7 +5536,6 @@
               "required": [
                 "id",
                 "leagueId",
-                "createdBy",
                 "name",
                 "iconKey",
                 "isActive",
@@ -9412,12 +9382,6 @@
             ],
             "description": "Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock."
           },
-          "maxUses": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991,
-            "description": "Maximum accepted joins allowed for the invitation."
-          },
           "currentUses": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -9438,21 +9402,6 @@
               "null"
             ],
             "format": "date-time"
-          },
-          "acceptedAt": {
-            "description": "When the invitation was accepted, if applicable.",
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          },
-          "acceptedBy": {
-            "description": "User ID that accepted the invite, when known.",
-            "type": [
-              "string",
-              "null"
-            ]
           },
           "emailStatus": {
             "description": "Where the latest email of an email invite stands; null for a join link, which has no email, and for an email invite whose email is over 30 days old, once the outbox has deleted it.",
@@ -9505,7 +9454,6 @@
           "inviteCode",
           "inviteType",
           "status",
-          "maxUses",
           "currentUses",
           "invitedBy",
           "emailStatus",
@@ -10889,12 +10837,6 @@
                   ],
                   "description": "Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock."
                 },
-                "maxUses": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991,
-                  "description": "Maximum accepted joins allowed for the invitation."
-                },
                 "currentUses": {
                   "type": "integer",
                   "minimum": -9007199254740991,
@@ -10915,21 +10857,6 @@
                     "null"
                   ],
                   "format": "date-time"
-                },
-                "acceptedAt": {
-                  "description": "When the invitation was accepted, if applicable.",
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "format": "date-time"
-                },
-                "acceptedBy": {
-                  "description": "User ID that accepted the invite, when known.",
-                  "type": [
-                    "string",
-                    "null"
-                  ]
                 },
                 "emailStatus": {
                   "description": "Where the latest email of an email invite stands; null for a join link, which has no email, and for an email invite whose email is over 30 days old, once the outbox has deleted it.",
@@ -10982,7 +10909,6 @@
                 "inviteCode",
                 "inviteType",
                 "status",
-                "maxUses",
                 "currentUses",
                 "invitedBy",
                 "emailStatus",
@@ -11271,12 +11197,6 @@
                 ],
                 "description": "Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock."
               },
-              "maxUses": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991,
-                "description": "Maximum accepted joins allowed for the invitation."
-              },
               "currentUses": {
                 "type": "integer",
                 "minimum": -9007199254740991,
@@ -11297,21 +11217,6 @@
                   "null"
                 ],
                 "format": "date-time"
-              },
-              "acceptedAt": {
-                "description": "When the invitation was accepted, if applicable.",
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "format": "date-time"
-              },
-              "acceptedBy": {
-                "description": "User ID that accepted the invite, when known.",
-                "type": [
-                  "string",
-                  "null"
-                ]
               },
               "emailStatus": {
                 "description": "Where the latest email of an email invite stands; null for a join link, which has no email, and for an email invite whose email is over 30 days old, once the outbox has deleted it.",
@@ -11364,7 +11269,6 @@
               "inviteCode",
               "inviteType",
               "status",
-              "maxUses",
               "currentUses",
               "invitedBy",
               "emailStatus",
@@ -11427,12 +11331,6 @@
                   ],
                   "description": "Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock."
                 },
-                "maxUses": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991,
-                  "description": "Maximum accepted joins allowed for the invitation."
-                },
                 "currentUses": {
                   "type": "integer",
                   "minimum": -9007199254740991,
@@ -11453,21 +11351,6 @@
                     "null"
                   ],
                   "format": "date-time"
-                },
-                "acceptedAt": {
-                  "description": "When the invitation was accepted, if applicable.",
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "format": "date-time"
-                },
-                "acceptedBy": {
-                  "description": "User ID that accepted the invite, when known.",
-                  "type": [
-                    "string",
-                    "null"
-                  ]
                 },
                 "emailStatus": {
                   "description": "Where the latest email of an email invite stands; null for a join link, which has no email, and for an email invite whose email is over 30 days old, once the outbox has deleted it.",
@@ -11520,7 +11403,6 @@
                 "inviteCode",
                 "inviteType",
                 "status",
-                "maxUses",
                 "currentUses",
                 "invitedBy",
                 "emailStatus",
@@ -11591,12 +11473,6 @@
                 ],
                 "description": "Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is never stored; show this value rather than comparing expiresAt with the clock."
               },
-              "maxUses": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991,
-                "description": "Maximum accepted joins allowed for the invitation."
-              },
               "currentUses": {
                 "type": "integer",
                 "minimum": -9007199254740991,
@@ -11617,21 +11493,6 @@
                   "null"
                 ],
                 "format": "date-time"
-              },
-              "acceptedAt": {
-                "description": "When the invitation was accepted, if applicable.",
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "format": "date-time"
-              },
-              "acceptedBy": {
-                "description": "User ID that accepted the invite, when known.",
-                "type": [
-                  "string",
-                  "null"
-                ]
               },
               "emailStatus": {
                 "description": "Where the latest email of an email invite stands; null for a join link, which has no email, and for an email invite whose email is over 30 days old, once the outbox has deleted it.",
@@ -11684,7 +11545,6 @@
               "inviteCode",
               "inviteType",
               "status",
-              "maxUses",
               "currentUses",
               "invitedBy",
               "emailStatus",
@@ -11861,21 +11721,6 @@
               "null"
             ],
             "format": "uuid"
-          },
-          "acceptedBy": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
-          "acceptedAt": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time",
-            "description": "ISO 8601 datetime string."
           },
           "expiresAt": {
             "type": [
@@ -12083,21 +11928,6 @@
                   "null"
                 ],
                 "format": "uuid"
-              },
-              "acceptedBy": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "format": "uuid"
-              },
-              "acceptedAt": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "format": "date-time",
-                "description": "ISO 8601 datetime string."
               },
               "expiresAt": {
                 "type": [
@@ -12314,21 +12144,6 @@
                     "null"
                   ],
                   "format": "uuid"
-                },
-                "acceptedBy": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "format": "uuid"
-                },
-                "acceptedAt": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "format": "date-time",
-                  "description": "ISO 8601 datetime string."
                 },
                 "expiresAt": {
                   "type": [
@@ -12955,52 +12770,6 @@
       "ContestScoringBoundsDto": {
         "type": "object",
         "properties": {
-          "unplayedRoundToPar": {
-            "type": "object",
-            "properties": {
-              "min": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991,
-                "description": "The lowest value taken."
-              },
-              "max": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991,
-                "description": "The highest value taken."
-              }
-            },
-            "required": [
-              "min",
-              "max"
-            ],
-            "additionalProperties": false,
-            "description": "The range of what an unplayed golf round scores against par."
-          },
-          "finishPlaces": {
-            "type": "object",
-            "properties": {
-              "min": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991,
-                "description": "The lowest value taken."
-              },
-              "max": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991,
-                "description": "The highest value taken."
-              }
-            },
-            "required": [
-              "min",
-              "max"
-            ],
-            "additionalProperties": false,
-            "description": "The range of how many finishing places score."
-          },
           "placePoints": {
             "type": "object",
             "properties": {
@@ -13118,8 +12887,6 @@
           }
         },
         "required": [
-          "unplayedRoundToPar",
-          "finishPlaces",
           "placePoints",
           "didNotFinishPoints",
           "pointsPerWin",
@@ -16669,11 +16436,11 @@
             "description": "Current participant lifecycle or availability status."
           },
           "externalIds": {
+            "description": "Deprecated (#2040): always empty. Optional since #3137 and removed by #3212 once #3137 has deployed (a stored leaderboard carries it). A participant's feed ids are its provider mappings.",
             "type": "object",
             "additionalProperties": {
               "type": "string"
-            },
-            "description": "Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings."
+            }
           },
           "createdAt": {
             "type": "string",
@@ -16693,7 +16460,6 @@
           "name",
           "participantType",
           "status",
-          "externalIds",
           "createdAt",
           "updatedAt"
         ],
@@ -16792,11 +16558,11 @@
                   "description": "Current participant lifecycle or availability status."
                 },
                 "externalIds": {
+                  "description": "Deprecated (#2040): always empty. Optional since #3137 and removed by #3212 once #3137 has deployed (a stored leaderboard carries it). A participant's feed ids are its provider mappings.",
                   "type": "object",
                   "additionalProperties": {
                     "type": "string"
-                  },
-                  "description": "Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings."
+                  }
                 },
                 "createdAt": {
                   "type": "string",
@@ -16816,7 +16582,6 @@
                 "name",
                 "participantType",
                 "status",
-                "externalIds",
                 "createdAt",
                 "updatedAt"
               ],
@@ -16906,11 +16671,11 @@
                 "description": "Current participant lifecycle or availability status."
               },
               "externalIds": {
+                "description": "Deprecated (#2040): always empty. Optional since #3137 and removed by #3212 once #3137 has deployed (a stored leaderboard carries it). A participant's feed ids are its provider mappings.",
                 "type": "object",
                 "additionalProperties": {
                   "type": "string"
-                },
-                "description": "Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings."
+                }
               },
               "createdAt": {
                 "type": "string",
@@ -16930,7 +16695,6 @@
               "name",
               "participantType",
               "status",
-              "externalIds",
               "createdAt",
               "updatedAt"
             ],
@@ -27500,18 +27264,6 @@
             ],
             "description": "Contest-setup readiness right now."
           },
-          "readinessReasons": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "EVENT_NOT_RELEASED",
-                "FIELD_NOT_LOADED",
-                "EVENT_STARTED"
-              ]
-            },
-            "description": "Why the event is or is not contest-eligible right now: not released yet (DRAFT), no field loaded, or already started."
-          },
           "contestEligible": {
             "type": "boolean",
             "description": "Whether a contest can be created on the event right now: it is released, its field is loaded, and it has not started."
@@ -28689,7 +28441,6 @@
           "pricing",
           "tierLayout",
           "readinessStatus",
-          "readinessReasons",
           "contestEligible",
           "contestOpenings",
           "tiersLocked",
@@ -29131,18 +28882,6 @@
                     "EVENT_STARTED"
                   ],
                   "description": "Contest-setup readiness right now."
-                },
-                "readinessReasons": {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "enum": [
-                      "EVENT_NOT_RELEASED",
-                      "FIELD_NOT_LOADED",
-                      "EVENT_STARTED"
-                    ]
-                  },
-                  "description": "Why the event is or is not contest-eligible right now: not released yet (DRAFT), no field loaded, or already started."
                 },
                 "contestEligible": {
                   "type": "boolean",
@@ -30321,7 +30060,6 @@
                 "pricing",
                 "tierLayout",
                 "readinessStatus",
-                "readinessReasons",
                 "contestEligible",
                 "contestOpenings",
                 "tiersLocked",
@@ -30712,18 +30450,6 @@
                   "EVENT_STARTED"
                 ],
                 "description": "Contest-setup readiness right now."
-              },
-              "readinessReasons": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "EVENT_NOT_RELEASED",
-                    "FIELD_NOT_LOADED",
-                    "EVENT_STARTED"
-                  ]
-                },
-                "description": "Why the event is or is not contest-eligible right now: not released yet (DRAFT), no field loaded, or already started."
               },
               "contestEligible": {
                 "type": "boolean",
@@ -31902,7 +31628,6 @@
               "pricing",
               "tierLayout",
               "readinessStatus",
-              "readinessReasons",
               "contestEligible",
               "contestOpenings",
               "tiersLocked",
@@ -33376,11 +33101,11 @@
                 "description": "Current participant lifecycle or availability status."
               },
               "externalIds": {
+                "description": "Deprecated (#2040): always empty. Optional since #3137 and removed by #3212 once #3137 has deployed (a stored leaderboard carries it). A participant's feed ids are its provider mappings.",
                 "type": "object",
                 "additionalProperties": {
                   "type": "string"
-                },
-                "description": "Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings."
+                }
               },
               "createdAt": {
                 "type": "string",
@@ -33400,7 +33125,6 @@
               "name",
               "participantType",
               "status",
-              "externalIds",
               "createdAt",
               "updatedAt"
             ],
@@ -33873,11 +33597,11 @@
                       "description": "Current participant lifecycle or availability status."
                     },
                     "externalIds": {
+                      "description": "Deprecated (#2040): always empty. Optional since #3137 and removed by #3212 once #3137 has deployed (a stored leaderboard carries it). A participant's feed ids are its provider mappings.",
                       "type": "object",
                       "additionalProperties": {
                         "type": "string"
-                      },
-                      "description": "Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings."
+                      }
                     },
                     "createdAt": {
                       "type": "string",
@@ -33897,7 +33621,6 @@
                     "name",
                     "participantType",
                     "status",
-                    "externalIds",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -34497,11 +34220,11 @@
                     "description": "Current participant lifecycle or availability status."
                   },
                   "externalIds": {
+                    "description": "Deprecated (#2040): always empty. Optional since #3137 and removed by #3212 once #3137 has deployed (a stored leaderboard carries it). A participant's feed ids are its provider mappings.",
                     "type": "object",
                     "additionalProperties": {
                       "type": "string"
-                    },
-                    "description": "Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings."
+                    }
                   },
                   "createdAt": {
                     "type": "string",
@@ -34521,7 +34244,6 @@
                   "name",
                   "participantType",
                   "status",
-                  "externalIds",
                   "createdAt",
                   "updatedAt"
                 ],
@@ -39080,254 +38802,6 @@
             ],
             "description": "OPEN: a contest of the offering can be created now. NOT_YET: its event is not released or its field is not loaded. An offering that can no longer open is left out."
           },
-          "openingReason": {
-            "description": "Why it is NOT_YET (EVENT_NOT_RELEASED or FIELD_NOT_LOADED); null when OPEN.",
-            "type": [
-              "string",
-              "null"
-            ],
-            "enum": [
-              "EVENT_NOT_RELEASED",
-              "FIELD_NOT_LOADED",
-              "FIELD_NOT_DECIDED",
-              "BRACKET_NOT_SET",
-              "PICKS_NOT_TIERED",
-              "EVENT_STARTED",
-              "NO_GAME_LEFT",
-              null
-            ]
-          },
-          "defaultScoring": {
-            "anyOf": [
-              {
-                "description": "A contest's participant scoring definition with its settings. The definition must be the one the contest's setup scores by; omitted, the contest takes its setup's settings.",
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "scoringDefinition": {
-                        "type": "string",
-                        "enum": [
-                          "STROKES_TO_PAR_TOTAL"
-                        ]
-                      },
-                      "settings": {
-                        "type": "object",
-                        "properties": {
-                          "unplayedRoundToPar": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 20,
-                            "description": "What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule."
-                          }
-                        },
-                        "required": [
-                          "unplayedRoundToPar"
-                        ],
-                        "additionalProperties": false,
-                        "description": "To-par total settings: what an unplayed round scores against par."
-                      }
-                    },
-                    "required": [
-                      "scoringDefinition",
-                      "settings"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "scoringDefinition": {
-                        "type": "string",
-                        "enum": [
-                          "FINISH_POSITION_POINTS"
-                        ]
-                      },
-                      "settings": {
-                        "type": "object",
-                        "properties": {
-                          "places": {
-                            "minItems": 1,
-                            "maxItems": 50,
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "place": {
-                                  "type": "integer",
-                                  "minimum": 1,
-                                  "maximum": 50,
-                                  "description": "The finishing place, 1 the winner."
-                                },
-                                "points": {
-                                  "type": "integer",
-                                  "minimum": 0,
-                                  "maximum": 1000,
-                                  "description": "What that place scores."
-                                }
-                              },
-                              "required": [
-                                "place",
-                                "points"
-                              ],
-                              "additionalProperties": false,
-                              "description": "The points one finishing place scores."
-                            },
-                            "description": "What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1."
-                          },
-                          "didNotFinishPoints": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 1000,
-                            "description": "What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0."
-                          }
-                        },
-                        "required": [
-                          "places",
-                          "didNotFinishPoints"
-                        ],
-                        "additionalProperties": false,
-                        "description": "Finish-position points settings: what each place scores and the \"did not finish\" value."
-                      }
-                    },
-                    "required": [
-                      "scoringDefinition",
-                      "settings"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "scoringDefinition": {
-                        "type": "string",
-                        "enum": [
-                          "KNOCKOUT_ROUND_POINTS"
-                        ]
-                      },
-                      "settings": {
-                        "type": "object",
-                        "properties": {
-                          "pointsPerWin": {
-                            "type": "integer",
-                            "minimum": 1,
-                            "maximum": 1000,
-                            "description": "What a win in the contest's first covered round scores."
-                          },
-                          "roundMultiplier": {
-                            "type": "integer",
-                            "minimum": 1,
-                            "maximum": 4,
-                            "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
-                          },
-                          "upsetBonusPerSeed": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 100,
-                            "description": "What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed."
-                          }
-                        },
-                        "required": [
-                          "pointsPerWin",
-                          "roundMultiplier",
-                          "upsetBonusPerSeed"
-                        ],
-                        "additionalProperties": false,
-                        "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
-                      }
-                    },
-                    "required": [
-                      "scoringDefinition",
-                      "settings"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "scoringDefinition": {
-                        "type": "string",
-                        "enum": [
-                          "COMPOSITE_TOTAL"
-                        ]
-                      },
-                      "settings": {
-                        "type": "object",
-                        "properties": {},
-                        "additionalProperties": false,
-                        "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
-                      }
-                    },
-                    "required": [
-                      "scoringDefinition",
-                      "settings"
-                    ],
-                    "additionalProperties": false
-                  }
-                ]
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "scoringDefinition": {
-                    "type": "string",
-                    "enum": [
-                      "CORRECT_PICK"
-                    ]
-                  },
-                  "settings": {
-                    "description": "A pick'em's settings; null for a survivor, which scores survival, not points.",
-                    "type": [
-                      "object",
-                      "null"
-                    ],
-                    "properties": {
-                      "pointsPerWin": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 1000,
-                        "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
-                      },
-                      "pickBasis": {
-                        "type": "string",
-                        "enum": [
-                          "STRAIGHT_UP",
-                          "AGAINST_THE_SPREAD"
-                        ],
-                        "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
-                      }
-                    },
-                    "required": [
-                      "pointsPerWin",
-                      "pickBasis"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
-                "required": [
-                  "scoringDefinition",
-                  "settings"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "scoringDefinition": {
-                    "type": "string",
-                    "enum": [
-                      "SQUARES_PERIOD_WIN"
-                    ]
-                  }
-                },
-                "required": [
-                  "scoringDefinition"
-                ],
-                "additionalProperties": false
-              }
-            ],
-            "description": "The template's scoring, which a contest made from the offering starts with (#2018)."
-          },
           "teams": {
             "type": "array",
             "items": {
@@ -39366,8 +38840,6 @@
           "startsAt",
           "endsAt",
           "opening",
-          "openingReason",
-          "defaultScoring",
           "teams"
         ],
         "additionalProperties": false,
@@ -39461,254 +38933,6 @@
                   ],
                   "description": "OPEN: a contest of the offering can be created now. NOT_YET: its event is not released or its field is not loaded. An offering that can no longer open is left out."
                 },
-                "openingReason": {
-                  "description": "Why it is NOT_YET (EVENT_NOT_RELEASED or FIELD_NOT_LOADED); null when OPEN.",
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "enum": [
-                    "EVENT_NOT_RELEASED",
-                    "FIELD_NOT_LOADED",
-                    "FIELD_NOT_DECIDED",
-                    "BRACKET_NOT_SET",
-                    "PICKS_NOT_TIERED",
-                    "EVENT_STARTED",
-                    "NO_GAME_LEFT",
-                    null
-                  ]
-                },
-                "defaultScoring": {
-                  "anyOf": [
-                    {
-                      "description": "A contest's participant scoring definition with its settings. The definition must be the one the contest's setup scores by; omitted, the contest takes its setup's settings.",
-                      "anyOf": [
-                        {
-                          "type": "object",
-                          "properties": {
-                            "scoringDefinition": {
-                              "type": "string",
-                              "enum": [
-                                "STROKES_TO_PAR_TOTAL"
-                              ]
-                            },
-                            "settings": {
-                              "type": "object",
-                              "properties": {
-                                "unplayedRoundToPar": {
-                                  "type": "integer",
-                                  "minimum": 0,
-                                  "maximum": 20,
-                                  "description": "What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule."
-                                }
-                              },
-                              "required": [
-                                "unplayedRoundToPar"
-                              ],
-                              "additionalProperties": false,
-                              "description": "To-par total settings: what an unplayed round scores against par."
-                            }
-                          },
-                          "required": [
-                            "scoringDefinition",
-                            "settings"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "scoringDefinition": {
-                              "type": "string",
-                              "enum": [
-                                "FINISH_POSITION_POINTS"
-                              ]
-                            },
-                            "settings": {
-                              "type": "object",
-                              "properties": {
-                                "places": {
-                                  "minItems": 1,
-                                  "maxItems": 50,
-                                  "type": "array",
-                                  "items": {
-                                    "type": "object",
-                                    "properties": {
-                                      "place": {
-                                        "type": "integer",
-                                        "minimum": 1,
-                                        "maximum": 50,
-                                        "description": "The finishing place, 1 the winner."
-                                      },
-                                      "points": {
-                                        "type": "integer",
-                                        "minimum": 0,
-                                        "maximum": 1000,
-                                        "description": "What that place scores."
-                                      }
-                                    },
-                                    "required": [
-                                      "place",
-                                      "points"
-                                    ],
-                                    "additionalProperties": false,
-                                    "description": "The points one finishing place scores."
-                                  },
-                                  "description": "What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1."
-                                },
-                                "didNotFinishPoints": {
-                                  "type": "integer",
-                                  "minimum": 0,
-                                  "maximum": 1000,
-                                  "description": "What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0."
-                                }
-                              },
-                              "required": [
-                                "places",
-                                "didNotFinishPoints"
-                              ],
-                              "additionalProperties": false,
-                              "description": "Finish-position points settings: what each place scores and the \"did not finish\" value."
-                            }
-                          },
-                          "required": [
-                            "scoringDefinition",
-                            "settings"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "scoringDefinition": {
-                              "type": "string",
-                              "enum": [
-                                "KNOCKOUT_ROUND_POINTS"
-                              ]
-                            },
-                            "settings": {
-                              "type": "object",
-                              "properties": {
-                                "pointsPerWin": {
-                                  "type": "integer",
-                                  "minimum": 1,
-                                  "maximum": 1000,
-                                  "description": "What a win in the contest's first covered round scores."
-                                },
-                                "roundMultiplier": {
-                                  "type": "integer",
-                                  "minimum": 1,
-                                  "maximum": 4,
-                                  "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
-                                },
-                                "upsetBonusPerSeed": {
-                                  "type": "integer",
-                                  "minimum": 0,
-                                  "maximum": 100,
-                                  "description": "What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed."
-                                }
-                              },
-                              "required": [
-                                "pointsPerWin",
-                                "roundMultiplier",
-                                "upsetBonusPerSeed"
-                              ],
-                              "additionalProperties": false,
-                              "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
-                            }
-                          },
-                          "required": [
-                            "scoringDefinition",
-                            "settings"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "scoringDefinition": {
-                              "type": "string",
-                              "enum": [
-                                "COMPOSITE_TOTAL"
-                              ]
-                            },
-                            "settings": {
-                              "type": "object",
-                              "properties": {},
-                              "additionalProperties": false,
-                              "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
-                            }
-                          },
-                          "required": [
-                            "scoringDefinition",
-                            "settings"
-                          ],
-                          "additionalProperties": false
-                        }
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "scoringDefinition": {
-                          "type": "string",
-                          "enum": [
-                            "CORRECT_PICK"
-                          ]
-                        },
-                        "settings": {
-                          "description": "A pick'em's settings; null for a survivor, which scores survival, not points.",
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "pointsPerWin": {
-                              "type": "integer",
-                              "minimum": 1,
-                              "maximum": 1000,
-                              "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
-                            },
-                            "pickBasis": {
-                              "type": "string",
-                              "enum": [
-                                "STRAIGHT_UP",
-                                "AGAINST_THE_SPREAD"
-                              ],
-                              "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
-                            }
-                          },
-                          "required": [
-                            "pointsPerWin",
-                            "pickBasis"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      "required": [
-                        "scoringDefinition",
-                        "settings"
-                      ],
-                      "additionalProperties": false
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "scoringDefinition": {
-                          "type": "string",
-                          "enum": [
-                            "SQUARES_PERIOD_WIN"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "scoringDefinition"
-                      ],
-                      "additionalProperties": false
-                    }
-                  ],
-                  "description": "The template's scoring, which a contest made from the offering starts with (#2018)."
-                },
                 "teams": {
                   "type": "array",
                   "items": {
@@ -39747,8 +38971,6 @@
                 "startsAt",
                 "endsAt",
                 "opening",
-                "openingReason",
-                "defaultScoring",
                 "teams"
               ],
               "additionalProperties": false,
@@ -40862,52 +40084,6 @@
           "scoringBounds": {
             "type": "object",
             "properties": {
-              "unplayedRoundToPar": {
-                "type": "object",
-                "properties": {
-                  "min": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991,
-                    "description": "The lowest value taken."
-                  },
-                  "max": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991,
-                    "description": "The highest value taken."
-                  }
-                },
-                "required": [
-                  "min",
-                  "max"
-                ],
-                "additionalProperties": false,
-                "description": "The range of what an unplayed golf round scores against par."
-              },
-              "finishPlaces": {
-                "type": "object",
-                "properties": {
-                  "min": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991,
-                    "description": "The lowest value taken."
-                  },
-                  "max": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991,
-                    "description": "The highest value taken."
-                  }
-                },
-                "required": [
-                  "min",
-                  "max"
-                ],
-                "additionalProperties": false,
-                "description": "The range of how many finishing places score."
-              },
               "placePoints": {
                 "type": "object",
                 "properties": {
@@ -41025,8 +40201,6 @@
               }
             },
             "required": [
-              "unplayedRoundToPar",
-              "finishPlaces",
               "placePoints",
               "didNotFinishPoints",
               "pointsPerWin",
@@ -41194,20 +40368,9 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
-          "sportLeagueCompetitionId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The competition the slot is in (#2153); a template's slots all sit in one."
-          },
           "competitionCode": {
             "type": "string",
             "description": "That competition's code, such as REGULAR or CFP; nothing parses it."
-          },
-          "competitionOrderIndex": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991,
-            "description": "That competition's place in its phase."
           },
           "phase": {
             "type": "string",
@@ -41234,9 +40397,7 @@
           "name",
           "slotKind",
           "weekNumber",
-          "sportLeagueCompetitionId",
           "competitionCode",
-          "competitionOrderIndex",
           "phase",
           "matchFormat"
         ],
@@ -41311,20 +40472,9 @@
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
                 },
-                "sportLeagueCompetitionId": {
-                  "type": "string",
-                  "format": "uuid",
-                  "description": "The competition the slot is in (#2153); a template's slots all sit in one."
-                },
                 "competitionCode": {
                   "type": "string",
                   "description": "That competition's code, such as REGULAR or CFP; nothing parses it."
-                },
-                "competitionOrderIndex": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 9007199254740991,
-                  "description": "That competition's place in its phase."
                 },
                 "phase": {
                   "type": "string",
@@ -41351,9 +40501,7 @@
                 "name",
                 "slotKind",
                 "weekNumber",
-                "sportLeagueCompetitionId",
                 "competitionCode",
-                "competitionOrderIndex",
                 "phase",
                 "matchFormat"
               ],
@@ -42012,52 +41160,6 @@
           "scoringBounds": {
             "type": "object",
             "properties": {
-              "unplayedRoundToPar": {
-                "type": "object",
-                "properties": {
-                  "min": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991,
-                    "description": "The lowest value taken."
-                  },
-                  "max": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991,
-                    "description": "The highest value taken."
-                  }
-                },
-                "required": [
-                  "min",
-                  "max"
-                ],
-                "additionalProperties": false,
-                "description": "The range of what an unplayed golf round scores against par."
-              },
-              "finishPlaces": {
-                "type": "object",
-                "properties": {
-                  "min": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991,
-                    "description": "The lowest value taken."
-                  },
-                  "max": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991,
-                    "description": "The highest value taken."
-                  }
-                },
-                "required": [
-                  "min",
-                  "max"
-                ],
-                "additionalProperties": false,
-                "description": "The range of how many finishing places score."
-              },
               "placePoints": {
                 "type": "object",
                 "properties": {
@@ -42175,8 +41277,6 @@
               }
             },
             "required": [
-              "unplayedRoundToPar",
-              "finishPlaces",
               "placePoints",
               "didNotFinishPoints",
               "pointsPerWin",
@@ -43079,52 +42179,6 @@
               "scoringBounds": {
                 "type": "object",
                 "properties": {
-                  "unplayedRoundToPar": {
-                    "type": "object",
-                    "properties": {
-                      "min": {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991,
-                        "description": "The lowest value taken."
-                      },
-                      "max": {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991,
-                        "description": "The highest value taken."
-                      }
-                    },
-                    "required": [
-                      "min",
-                      "max"
-                    ],
-                    "additionalProperties": false,
-                    "description": "The range of what an unplayed golf round scores against par."
-                  },
-                  "finishPlaces": {
-                    "type": "object",
-                    "properties": {
-                      "min": {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991,
-                        "description": "The lowest value taken."
-                      },
-                      "max": {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991,
-                        "description": "The highest value taken."
-                      }
-                    },
-                    "required": [
-                      "min",
-                      "max"
-                    ],
-                    "additionalProperties": false,
-                    "description": "The range of how many finishing places score."
-                  },
                   "placePoints": {
                     "type": "object",
                     "properties": {
@@ -43242,8 +42296,6 @@
                   }
                 },
                 "required": [
-                  "unplayedRoundToPar",
-                  "finishPlaces",
                   "placePoints",
                   "didNotFinishPoints",
                   "pointsPerWin",
@@ -43471,20 +42523,9 @@
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
-                      "sportLeagueCompetitionId": {
-                        "type": "string",
-                        "format": "uuid",
-                        "description": "The competition the slot is in (#2153); a template's slots all sit in one."
-                      },
                       "competitionCode": {
                         "type": "string",
                         "description": "That competition's code, such as REGULAR or CFP; nothing parses it."
-                      },
-                      "competitionOrderIndex": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 9007199254740991,
-                        "description": "That competition's place in its phase."
                       },
                       "phase": {
                         "type": "string",
@@ -43511,9 +42552,7 @@
                       "name",
                       "slotKind",
                       "weekNumber",
-                      "sportLeagueCompetitionId",
                       "competitionCode",
-                      "competitionOrderIndex",
                       "phase",
                       "matchFormat"
                     ],
@@ -44172,52 +43211,6 @@
                 "scoringBounds": {
                   "type": "object",
                   "properties": {
-                    "unplayedRoundToPar": {
-                      "type": "object",
-                      "properties": {
-                        "min": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991,
-                          "description": "The lowest value taken."
-                        },
-                        "max": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991,
-                          "description": "The highest value taken."
-                        }
-                      },
-                      "required": [
-                        "min",
-                        "max"
-                      ],
-                      "additionalProperties": false,
-                      "description": "The range of what an unplayed golf round scores against par."
-                    },
-                    "finishPlaces": {
-                      "type": "object",
-                      "properties": {
-                        "min": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991,
-                          "description": "The lowest value taken."
-                        },
-                        "max": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991,
-                          "description": "The highest value taken."
-                        }
-                      },
-                      "required": [
-                        "min",
-                        "max"
-                      ],
-                      "additionalProperties": false,
-                      "description": "The range of how many finishing places score."
-                    },
                     "placePoints": {
                       "type": "object",
                       "properties": {
@@ -44335,8 +43328,6 @@
                     }
                   },
                   "required": [
-                    "unplayedRoundToPar",
-                    "finishPlaces",
                     "placePoints",
                     "didNotFinishPoints",
                     "pointsPerWin",
@@ -46512,20 +45503,9 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
-                    "sportLeagueCompetitionId": {
-                      "type": "string",
-                      "format": "uuid",
-                      "description": "The competition the slot is in (#2153); a template's slots all sit in one."
-                    },
                     "competitionCode": {
                       "type": "string",
                       "description": "That competition's code, such as REGULAR or CFP; nothing parses it."
-                    },
-                    "competitionOrderIndex": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 9007199254740991,
-                      "description": "That competition's place in its phase."
                     },
                     "phase": {
                       "type": "string",
@@ -46552,9 +45532,7 @@
                     "name",
                     "slotKind",
                     "weekNumber",
-                    "sportLeagueCompetitionId",
                     "competitionCode",
-                    "competitionOrderIndex",
                     "phase",
                     "matchFormat"
                   ],
@@ -47213,52 +46191,6 @@
               "scoringBounds": {
                 "type": "object",
                 "properties": {
-                  "unplayedRoundToPar": {
-                    "type": "object",
-                    "properties": {
-                      "min": {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991,
-                        "description": "The lowest value taken."
-                      },
-                      "max": {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991,
-                        "description": "The highest value taken."
-                      }
-                    },
-                    "required": [
-                      "min",
-                      "max"
-                    ],
-                    "additionalProperties": false,
-                    "description": "The range of what an unplayed golf round scores against par."
-                  },
-                  "finishPlaces": {
-                    "type": "object",
-                    "properties": {
-                      "min": {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991,
-                        "description": "The lowest value taken."
-                      },
-                      "max": {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991,
-                        "description": "The highest value taken."
-                      }
-                    },
-                    "required": [
-                      "min",
-                      "max"
-                    ],
-                    "additionalProperties": false,
-                    "description": "The range of how many finishing places score."
-                  },
                   "placePoints": {
                     "type": "object",
                     "properties": {
@@ -47376,8 +46308,6 @@
                   }
                 },
                 "required": [
-                  "unplayedRoundToPar",
-                  "finishPlaces",
                   "placePoints",
                   "didNotFinishPoints",
                   "pointsPerWin",
@@ -49732,13 +48662,6 @@
             "type": "string",
             "description": "The competition the slot is in, such as REGULAR or CFP; nothing parses it."
           },
-          "competitionName": {
-            "description": "That competition's name, such as \"Bowls\", when it has one.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "closesAt": {
             "description": "When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.",
             "type": [
@@ -49769,8 +48692,7 @@
           "endsAt",
           "sportEventId",
           "entrySlotId",
-          "competitionCode",
-          "competitionName"
+          "competitionCode"
         ],
         "additionalProperties": false,
         "description": "One Season slot a contest covers (#2014): what a screen names it by, its status, the event that plays it and, on the one-contest read, its pick window (#2016)."
@@ -49790,20 +48712,11 @@
               "SUBMITTED"
             ],
             "description": "DRAFT until the owner submits complete picks for this slot; only a SUBMITTED slot counts on the leaderboard, in standings and at settlement (#481, per event since #713, per slot since #2016)."
-          },
-          "submittedAt": {
-            "description": "When the slot's picks were submitted; null while a draft.",
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
           }
         },
         "required": [
           "contestSeasonSlotId",
-          "status",
-          "submittedAt"
+          "status"
         ],
         "additionalProperties": false,
         "description": "An entry's status on one covered slot of its contest (#2016): \"submit week 6\". Pick'em and survivor entries have one per covered slot; every other entry one, for its contest's first covered slot."
@@ -49816,7 +48729,7 @@
             "description": "The event."
           },
           "totalScore": {
-            "description": "The entry's score in the event: the sum of its counting picks' contest scores there, or, for an event it missed, a missed lineup's score (golf: 80 strokes a round for each counted pick). Null until a pick is scored.",
+            "description": "Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The entry's score in the event: the sum of its counting picks' contest scores there, or, for an event it missed, a missed lineup's score (golf: 80 strokes a round for each counted pick). Null until a pick is scored.",
             "type": [
               "integer",
               "null"
@@ -49850,7 +48763,6 @@
         },
         "required": [
           "sportEventId",
-          "totalScore",
           "totalScoreText",
           "position",
           "displayPosition"
@@ -50123,13 +49035,6 @@
                   "type": "string",
                   "description": "The competition the slot is in, such as REGULAR or CFP; nothing parses it."
                 },
-                "competitionName": {
-                  "description": "That competition's name, such as \"Bowls\", when it has one.",
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
                 "closesAt": {
                   "description": "When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.",
                   "type": [
@@ -50160,8 +49065,7 @@
                 "endsAt",
                 "sportEventId",
                 "entrySlotId",
-                "competitionCode",
-                "competitionName"
+                "competitionCode"
               ],
               "additionalProperties": false,
               "description": "One Season slot a contest covers (#2014): what a screen names it by, its status, the event that plays it and, on the one-contest read, its pick window (#2016)."
@@ -50410,11 +49314,6 @@
           "squadName": {
             "type": "string"
           },
-          "entryNumber": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
           "name": {
             "type": "string"
           },
@@ -50435,20 +49334,11 @@
                     "SUBMITTED"
                   ],
                   "description": "DRAFT until the owner submits complete picks for this slot; only a SUBMITTED slot counts on the leaderboard, in standings and at settlement (#481, per event since #713, per slot since #2016)."
-                },
-                "submittedAt": {
-                  "description": "When the slot's picks were submitted; null while a draft.",
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "format": "date-time"
                 }
               },
               "required": [
                 "contestSeasonSlotId",
-                "status",
-                "submittedAt"
+                "status"
               ],
               "additionalProperties": false,
               "description": "An entry's status on one covered slot of its contest (#2016): \"submit week 6\". Pick'em and survivor entries have one per covered slot; every other entry one, for its contest's first covered slot."
@@ -50502,12 +49392,6 @@
                 "participantName": {
                   "type": "string"
                 },
-                "participantStatus": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
                 "pickedAt": {
                   "type": "string",
                   "format": "date-time",
@@ -50532,7 +49416,6 @@
           "contestId",
           "squadId",
           "squadName",
-          "entryNumber",
           "name",
           "slots",
           "picksCount",
@@ -50560,12 +49443,6 @@
           },
           "participantName": {
             "type": "string"
-          },
-          "participantStatus": {
-            "type": [
-              "string",
-              "null"
-            ]
           },
           "pickedAt": {
             "type": "string",
@@ -50597,7 +49474,7 @@
         "type": "object",
         "properties": {
           "scoreToPar": {
-            "description": "The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.",
+            "description": "Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.",
             "type": [
               "integer",
               "null"
@@ -50623,7 +49500,6 @@
           }
         },
         "required": [
-          "scoreToPar",
           "scoreToParText",
           "unplayedRoundNumbers"
         ],
@@ -50656,8 +49532,8 @@
             "maximum": 9007199254740991
           },
           "isCounting": {
-            "type": "boolean",
-            "description": "Whether this pick currently counts toward the entry's total under the counting rule."
+            "description": "Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). Whether this pick currently counts toward the entry's total under the counting rule.",
+            "type": "boolean"
           },
           "isDropped": {
             "type": "boolean",
@@ -50671,7 +49547,7 @@
             ],
             "properties": {
               "scoreToPar": {
-                "description": "The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.",
+                "description": "Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.",
                 "type": [
                   "integer",
                   "null"
@@ -50697,7 +49573,6 @@
               }
             },
             "required": [
-              "scoreToPar",
               "scoreToParText",
               "unplayedRoundNumbers"
             ],
@@ -50986,7 +49861,6 @@
           "sportEventParticipantId",
           "pickedAt",
           "slot",
-          "isCounting",
           "isDropped",
           "golf",
           "race",
@@ -51008,10 +49882,10 @@
             "description": "Entry display name."
           },
           "entryNumber": {
+            "description": "Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). Entry number, for squads allowed several entries.",
             "type": "integer",
             "minimum": 1,
-            "maximum": 9007199254740991,
-            "description": "Entry number, for squads allowed several entries."
+            "maximum": 9007199254740991
           },
           "squadId": {
             "type": "string",
@@ -51042,19 +49916,19 @@
             ]
           },
           "countingPickLimit": {
+            "description": "Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). How many picks count toward the shown event's score under the counting rule: its N.",
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991,
-            "description": "How many picks count toward the shown event's score under the counting rule: its N."
+            "maximum": 9007199254740991
           },
           "scoredPickCount": {
+            "description": "Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). How many of the entry's picks in the shown event currently have an event standing.",
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991,
-            "description": "How many of the entry's picks in the shown event currently have an event standing."
+            "maximum": 9007199254740991
           },
           "totalScore": {
-            "description": "The entry's contest total, in the unit of the response's scoring definition (a golf to-par total, a race's points): the sum of its scores in the events it submitted (#713). In a one-event contest, that event's score. Null until a pick is scored.",
+            "description": "Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The entry's contest total, in the unit of the response's scoring definition (a golf to-par total, a race's points): the sum of its scores in the events it submitted (#713). In a one-event contest, that event's score. Null until a pick is scored.",
             "type": [
               "integer",
               "null"
@@ -51079,7 +49953,7 @@
                   "description": "The event."
                 },
                 "totalScore": {
-                  "description": "The entry's score in the event: the sum of its counting picks' contest scores there, or, for an event it missed, a missed lineup's score (golf: 80 strokes a round for each counted pick). Null until a pick is scored.",
+                  "description": "Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The entry's score in the event: the sum of its counting picks' contest scores there, or, for an event it missed, a missed lineup's score (golf: 80 strokes a round for each counted pick). Null until a pick is scored.",
                   "type": [
                     "integer",
                     "null"
@@ -51113,7 +49987,6 @@
               },
               "required": [
                 "sportEventId",
-                "totalScore",
                 "totalScoreText",
                 "position",
                 "displayPosition"
@@ -51151,8 +50024,8 @@
                   "maximum": 9007199254740991
                 },
                 "isCounting": {
-                  "type": "boolean",
-                  "description": "Whether this pick currently counts toward the entry's total under the counting rule."
+                  "description": "Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). Whether this pick currently counts toward the entry's total under the counting rule.",
+                  "type": "boolean"
                 },
                 "isDropped": {
                   "type": "boolean",
@@ -51166,7 +50039,7 @@
                   ],
                   "properties": {
                     "scoreToPar": {
-                      "description": "The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.",
+                      "description": "Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.",
                       "type": [
                         "integer",
                         "null"
@@ -51192,7 +50065,6 @@
                     }
                   },
                   "required": [
-                    "scoreToPar",
                     "scoreToParText",
                     "unplayedRoundNumbers"
                   ],
@@ -51481,7 +50353,6 @@
                 "sportEventParticipantId",
                 "pickedAt",
                 "slot",
-                "isCounting",
                 "isDropped",
                 "golf",
                 "race",
@@ -51497,15 +50368,11 @@
         "required": [
           "entryId",
           "entryName",
-          "entryNumber",
           "squadId",
           "squadName",
           "position",
           "tied",
           "displayPosition",
-          "countingPickLimit",
-          "scoredPickCount",
-          "totalScore",
           "totalScoreText",
           "events",
           "picks"
@@ -51611,8 +50478,8 @@
             "description": "The participant scoring definition this leaderboard was ranked by. Positions are already ranked and direction-free, and every score comes with its text as this definition shows it."
           },
           "levelScoreText": {
-            "type": "string",
-            "description": "A score of 0 as the scoring definition shows it (\"E\" to par, \"0\" points): what a live board shows for every entry while none has a score yet."
+            "description": "Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). A score of 0 as the scoring definition shows it (\"E\" to par, \"0\" points): what a live board shows for every entry while none has a score yet.",
+            "type": "string"
           },
           "standsLevel": {
             "type": "boolean",
@@ -51657,7 +50524,7 @@
             "description": "Whether the contest scores an upset bonus (#1748): a knockout contest whose bonus rule is on, so a client shows each pick's bonus in its own column even before any team has earned one. False for every other contest."
           },
           "unplayedRoundToPar": {
-            "description": "What each round a golfer did not play adds to their contest score, in strokes over par: the contest's setting, so a client states it in its footnote and shows an unplayed round as this to-par. Null for a contest not scored by golf's to-par total.",
+            "description": "Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). What each round a golfer did not play adds to their contest score, in strokes over par: the contest's setting, so a client states it in its footnote and shows an unplayed round as this to-par. Null for a contest not scored by golf's to-par total.",
             "type": [
               "integer",
               "null"
@@ -51827,11 +50694,11 @@
                       "description": "Current participant lifecycle or availability status."
                     },
                     "externalIds": {
+                      "description": "Deprecated (#2040): always empty. Optional since #3137 and removed by #3212 once #3137 has deployed (a stored leaderboard carries it). A participant's feed ids are its provider mappings.",
                       "type": "object",
                       "additionalProperties": {
                         "type": "string"
-                      },
-                      "description": "Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings."
+                      }
                     },
                     "createdAt": {
                       "type": "string",
@@ -51851,7 +50718,6 @@
                     "name",
                     "participantType",
                     "status",
-                    "externalIds",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -52215,10 +51081,10 @@
                   "description": "Entry display name."
                 },
                 "entryNumber": {
+                  "description": "Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). Entry number, for squads allowed several entries.",
                   "type": "integer",
                   "minimum": 1,
-                  "maximum": 9007199254740991,
-                  "description": "Entry number, for squads allowed several entries."
+                  "maximum": 9007199254740991
                 },
                 "squadId": {
                   "type": "string",
@@ -52249,19 +51115,19 @@
                   ]
                 },
                 "countingPickLimit": {
+                  "description": "Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). How many picks count toward the shown event's score under the counting rule: its N.",
                   "type": "integer",
                   "minimum": 0,
-                  "maximum": 9007199254740991,
-                  "description": "How many picks count toward the shown event's score under the counting rule: its N."
+                  "maximum": 9007199254740991
                 },
                 "scoredPickCount": {
+                  "description": "Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). How many of the entry's picks in the shown event currently have an event standing.",
                   "type": "integer",
                   "minimum": 0,
-                  "maximum": 9007199254740991,
-                  "description": "How many of the entry's picks in the shown event currently have an event standing."
+                  "maximum": 9007199254740991
                 },
                 "totalScore": {
-                  "description": "The entry's contest total, in the unit of the response's scoring definition (a golf to-par total, a race's points): the sum of its scores in the events it submitted (#713). In a one-event contest, that event's score. Null until a pick is scored.",
+                  "description": "Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The entry's contest total, in the unit of the response's scoring definition (a golf to-par total, a race's points): the sum of its scores in the events it submitted (#713). In a one-event contest, that event's score. Null until a pick is scored.",
                   "type": [
                     "integer",
                     "null"
@@ -52286,7 +51152,7 @@
                         "description": "The event."
                       },
                       "totalScore": {
-                        "description": "The entry's score in the event: the sum of its counting picks' contest scores there, or, for an event it missed, a missed lineup's score (golf: 80 strokes a round for each counted pick). Null until a pick is scored.",
+                        "description": "Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The entry's score in the event: the sum of its counting picks' contest scores there, or, for an event it missed, a missed lineup's score (golf: 80 strokes a round for each counted pick). Null until a pick is scored.",
                         "type": [
                           "integer",
                           "null"
@@ -52320,7 +51186,6 @@
                     },
                     "required": [
                       "sportEventId",
-                      "totalScore",
                       "totalScoreText",
                       "position",
                       "displayPosition"
@@ -52358,8 +51223,8 @@
                         "maximum": 9007199254740991
                       },
                       "isCounting": {
-                        "type": "boolean",
-                        "description": "Whether this pick currently counts toward the entry's total under the counting rule."
+                        "description": "Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). Whether this pick currently counts toward the entry's total under the counting rule.",
+                        "type": "boolean"
                       },
                       "isDropped": {
                         "type": "boolean",
@@ -52373,7 +51238,7 @@
                         ],
                         "properties": {
                           "scoreToPar": {
-                            "description": "The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.",
+                            "description": "Deprecated (#3137): no client reads it; optional and still written so a task on older code can serve a board stored under this format, removed by #3212 once #3137 has deployed (rules/service-rules.md, Response Rules). The golfer's score in this contest against par: their event total, with every round they did not play scored as the leaderboard's unplayedRoundToPar. Differs from the event standing's eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.",
                             "type": [
                               "integer",
                               "null"
@@ -52399,7 +51264,6 @@
                           }
                         },
                         "required": [
-                          "scoreToPar",
                           "scoreToParText",
                           "unplayedRoundNumbers"
                         ],
@@ -52688,7 +51552,6 @@
                       "sportEventParticipantId",
                       "pickedAt",
                       "slot",
-                      "isCounting",
                       "isDropped",
                       "golf",
                       "race",
@@ -52704,15 +51567,11 @@
               "required": [
                 "entryId",
                 "entryName",
-                "entryNumber",
                 "squadId",
                 "squadName",
                 "position",
                 "tied",
                 "displayPosition",
-                "countingPickLimit",
-                "scoredPickCount",
-                "totalScore",
                 "totalScoreText",
                 "events",
                 "picks"
@@ -52739,11 +51598,9 @@
           "scoringFamily",
           "boardLayout",
           "scoringDefinitionId",
-          "levelScoreText",
           "standsLevel",
           "countingRule",
           "upsetBonus",
-          "unplayedRoundToPar",
           "unplayedRoundToParText",
           "currentRound",
           "roundNumbers",
@@ -53010,13 +51867,6 @@
                       "type": "string",
                       "description": "The competition the slot is in, such as REGULAR or CFP; nothing parses it."
                     },
-                    "competitionName": {
-                      "description": "That competition's name, such as \"Bowls\", when it has one.",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
                     "closesAt": {
                       "description": "When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.",
                       "type": [
@@ -53047,8 +51897,7 @@
                     "endsAt",
                     "sportEventId",
                     "entrySlotId",
-                    "competitionCode",
-                    "competitionName"
+                    "competitionCode"
                   ],
                   "additionalProperties": false,
                   "description": "One Season slot a contest covers (#2014): what a screen names it by, its status, the event that plays it and, on the one-contest read, its pick window (#2016)."
@@ -53513,13 +52362,6 @@
                         "type": "string",
                         "description": "The competition the slot is in, such as REGULAR or CFP; nothing parses it."
                       },
-                      "competitionName": {
-                        "description": "That competition's name, such as \"Bowls\", when it has one.",
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
                       "closesAt": {
                         "description": "When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.",
                         "type": [
@@ -53550,8 +52392,7 @@
                       "endsAt",
                       "sportEventId",
                       "entrySlotId",
-                      "competitionCode",
-                      "competitionName"
+                      "competitionCode"
                     ],
                     "additionalProperties": false,
                     "description": "One Season slot a contest covers (#2014): what a screen names it by, its status, the event that plays it and, on the one-contest read, its pick window (#2016)."
@@ -53814,11 +52655,6 @@
               "squadName": {
                 "type": "string"
               },
-              "entryNumber": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 9007199254740991
-              },
               "name": {
                 "type": "string"
               },
@@ -53839,20 +52675,11 @@
                         "SUBMITTED"
                       ],
                       "description": "DRAFT until the owner submits complete picks for this slot; only a SUBMITTED slot counts on the leaderboard, in standings and at settlement (#481, per event since #713, per slot since #2016)."
-                    },
-                    "submittedAt": {
-                      "description": "When the slot's picks were submitted; null while a draft.",
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "format": "date-time"
                     }
                   },
                   "required": [
                     "contestSeasonSlotId",
-                    "status",
-                    "submittedAt"
+                    "status"
                   ],
                   "additionalProperties": false,
                   "description": "An entry's status on one covered slot of its contest (#2016): \"submit week 6\". Pick'em and survivor entries have one per covered slot; every other entry one, for its contest's first covered slot."
@@ -53906,12 +52733,6 @@
                     "participantName": {
                       "type": "string"
                     },
-                    "participantStatus": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
                     "pickedAt": {
                       "type": "string",
                       "format": "date-time",
@@ -53936,7 +52757,6 @@
               "contestId",
               "squadId",
               "squadName",
-              "entryNumber",
               "name",
               "slots",
               "picksCount",
@@ -53961,10 +52781,6 @@
             "type": "string",
             "description": "Contest that owns the entry."
           },
-          "picksRevealed": {
-            "type": "boolean",
-            "description": "Whether any of the contest's events has its picks visible to non-owners: once the contest is live and that event has started, or once a random draw has dealt."
-          },
           "entry": {
             "type": "object",
             "properties": {
@@ -53979,11 +52795,6 @@
               },
               "squadName": {
                 "type": "string"
-              },
-              "entryNumber": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 9007199254740991
               },
               "name": {
                 "type": "string"
@@ -54005,20 +52816,11 @@
                         "SUBMITTED"
                       ],
                       "description": "DRAFT until the owner submits complete picks for this slot; only a SUBMITTED slot counts on the leaderboard, in standings and at settlement (#481, per event since #713, per slot since #2016)."
-                    },
-                    "submittedAt": {
-                      "description": "When the slot's picks were submitted; null while a draft.",
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "format": "date-time"
                     }
                   },
                   "required": [
                     "contestSeasonSlotId",
-                    "status",
-                    "submittedAt"
+                    "status"
                   ],
                   "additionalProperties": false,
                   "description": "An entry's status on one covered slot of its contest (#2016): \"submit week 6\". Pick'em and survivor entries have one per covered slot; every other entry one, for its contest's first covered slot."
@@ -54072,12 +52874,6 @@
                     "participantName": {
                       "type": "string"
                     },
-                    "participantStatus": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
                     "pickedAt": {
                       "type": "string",
                       "format": "date-time",
@@ -54102,7 +52898,6 @@
               "contestId",
               "squadId",
               "squadName",
-              "entryNumber",
               "name",
               "slots",
               "picksCount",
@@ -54115,7 +52910,6 @@
         },
         "required": [
           "contestId",
-          "picksRevealed",
           "entry"
         ],
         "additionalProperties": false,
@@ -54177,11 +52971,6 @@
                 "squadName": {
                   "type": "string"
                 },
-                "entryNumber": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 9007199254740991
-                },
                 "name": {
                   "type": "string"
                 },
@@ -54202,20 +52991,11 @@
                           "SUBMITTED"
                         ],
                         "description": "DRAFT until the owner submits complete picks for this slot; only a SUBMITTED slot counts on the leaderboard, in standings and at settlement (#481, per event since #713, per slot since #2016)."
-                      },
-                      "submittedAt": {
-                        "description": "When the slot's picks were submitted; null while a draft.",
-                        "type": [
-                          "string",
-                          "null"
-                        ],
-                        "format": "date-time"
                       }
                     },
                     "required": [
                       "contestSeasonSlotId",
-                      "status",
-                      "submittedAt"
+                      "status"
                     ],
                     "additionalProperties": false,
                     "description": "An entry's status on one covered slot of its contest (#2016): \"submit week 6\". Pick'em and survivor entries have one per covered slot; every other entry one, for its contest's first covered slot."
@@ -54269,12 +53049,6 @@
                       "participantName": {
                         "type": "string"
                       },
-                      "participantStatus": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
                       "pickedAt": {
                         "type": "string",
                         "format": "date-time",
@@ -54299,7 +53073,6 @@
                 "contestId",
                 "squadId",
                 "squadName",
-                "entryNumber",
                 "name",
                 "slots",
                 "picksCount",
@@ -54370,10 +53143,6 @@
             "type": "number",
             "description": "Total number of entries in the contest."
           },
-          "picksRevealed": {
-            "type": "boolean",
-            "description": "Whether any of the contest's events has its picks visible to non-owners: once the contest is live and that event has started, or once a random draw has dealt."
-          },
           "entries": {
             "type": "array",
             "items": {
@@ -54390,11 +53159,6 @@
                 },
                 "squadName": {
                   "type": "string"
-                },
-                "entryNumber": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 9007199254740991
                 },
                 "name": {
                   "type": "string"
@@ -54416,20 +53180,11 @@
                           "SUBMITTED"
                         ],
                         "description": "DRAFT until the owner submits complete picks for this slot; only a SUBMITTED slot counts on the leaderboard, in standings and at settlement (#481, per event since #713, per slot since #2016)."
-                      },
-                      "submittedAt": {
-                        "description": "When the slot's picks were submitted; null while a draft.",
-                        "type": [
-                          "string",
-                          "null"
-                        ],
-                        "format": "date-time"
                       }
                     },
                     "required": [
                       "contestSeasonSlotId",
-                      "status",
-                      "submittedAt"
+                      "status"
                     ],
                     "additionalProperties": false,
                     "description": "An entry's status on one covered slot of its contest (#2016): \"submit week 6\". Pick'em and survivor entries have one per covered slot; every other entry one, for its contest's first covered slot."
@@ -54483,12 +53238,6 @@
                       "participantName": {
                         "type": "string"
                       },
-                      "participantStatus": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
                       "pickedAt": {
                         "type": "string",
                         "format": "date-time",
@@ -54513,7 +53262,6 @@
                 "contestId",
                 "squadId",
                 "squadName",
-                "entryNumber",
                 "name",
                 "slots",
                 "picksCount",
@@ -54529,7 +53277,6 @@
         "required": [
           "contestId",
           "total",
-          "picksRevealed",
           "entries"
         ],
         "additionalProperties": false,
@@ -54788,12 +53535,6 @@
               "description": "Historical pick row shown in selection-room history."
             }
           },
-          "availableParticipantIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
           "selectedEntryId": {
             "type": [
               "string",
@@ -55026,7 +53767,6 @@
           "myEntryId",
           "entries",
           "pickHistories",
-          "availableParticipantIds",
           "askedEntryHidden",
           "tiebreaker",
           "isComplete"
@@ -56291,13 +55031,6 @@
             ],
             "description": "The entry's status on this entry slot: DRAFT while picking, SUBMITTED once every game is picked and submitted. Only a submitted week counts."
           },
-          "submittedAt": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          },
           "picksCloseInRound": {
             "description": "A bracket that starts after the event's opening round (a second-chance bracket, #721): its first round, whose first game closes the picks; that round's games are in `games`. Null for a bracket that starts with the event, whose picks close at the event's start, and in a pick'em or survivor pool (#3076). A client words the close from this and works out no round of its own.",
             "type": [
@@ -56971,7 +55704,6 @@
           "slate",
           "survivor",
           "status",
-          "submittedAt",
           "picksCloseInRound",
           "ownEntry",
           "canSubmit",
@@ -57208,14 +55940,6 @@
             },
             "description": "The field as members pick from it: one group per tier, or the whole field dearest first in a budget setup. The trial picks are marked selected."
           },
-          "availableParticipantIds": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "The field rows that can be picked: every row not withdrawn."
-          },
           "pickCount": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -57286,7 +56010,6 @@
           "contestType",
           "rosterSize",
           "selectionGroups",
-          "availableParticipantIds",
           "pickCount",
           "isComplete",
           "lineupSummary"
@@ -75818,12 +74541,6 @@
             "maximum": 9007199254740991,
             "description": "How many boxes the entry holds."
           },
-          "periodsWon": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991,
-            "description": "How many scoring moments its boxes won so far."
-          },
           "displayPosition": {
             "description": "Its settled place, \"T1\" when shared; null until the contest is Final.",
             "type": [
@@ -75837,7 +74554,6 @@
           "entryName",
           "squadId",
           "boxCount",
-          "periodsWon",
           "displayPosition"
         ],
         "additionalProperties": false,
@@ -76647,12 +75363,6 @@
                   "maximum": 9007199254740991,
                   "description": "How many boxes the entry holds."
                 },
-                "periodsWon": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 9007199254740991,
-                  "description": "How many scoring moments its boxes won so far."
-                },
                 "displayPosition": {
                   "description": "Its settled place, \"T1\" when shared; null until the contest is Final.",
                   "type": [
@@ -76666,7 +75376,6 @@
                 "entryName",
                 "squadId",
                 "boxCount",
-                "periodsWon",
                 "displayPosition"
               ],
               "additionalProperties": false,
@@ -77092,11 +75801,6 @@
             "type": "string",
             "description": "The sports league, such as \"PGA TOUR\"."
           },
-          "cupDefinitionId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Which of the sports league's cups it is."
-          },
           "nameKind": {
             "type": "string",
             "enum": [
@@ -77519,7 +76223,6 @@
           "championshipYear",
           "sportLeagueId",
           "sportLeagueName",
-          "cupDefinitionId",
           "nameKind",
           "properName",
           "name",
@@ -77564,11 +76267,6 @@
                 "sportLeagueName": {
                   "type": "string",
                   "description": "The sports league, such as \"PGA TOUR\"."
-                },
-                "cupDefinitionId": {
-                  "type": "string",
-                  "format": "uuid",
-                  "description": "Which of the sports league's cups it is."
                 },
                 "nameKind": {
                   "type": "string",
@@ -77992,7 +76690,6 @@
                 "championshipYear",
                 "sportLeagueId",
                 "sportLeagueName",
-                "cupDefinitionId",
                 "nameKind",
                 "properName",
                 "name",
@@ -78312,12 +77009,6 @@
             "maximum": 9007199254740991,
             "description": "Points if the live contests ended now (tenths), the counted contests' included."
           },
-          "gained": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991,
-            "description": "Points the live contests would add (tenths)."
-          },
           "movement": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -78331,7 +77022,6 @@
           "tied",
           "displayPosition",
           "points",
-          "gained",
           "movement"
         ],
         "additionalProperties": false,
@@ -78413,12 +77103,6 @@
                   "maximum": 9007199254740991,
                   "description": "Points if the live contests ended now (tenths), the counted contests' included."
                 },
-                "gained": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991,
-                  "description": "Points the live contests would add (tenths)."
-                },
                 "movement": {
                   "type": "integer",
                   "minimum": -9007199254740991,
@@ -78432,7 +77116,6 @@
                 "tied",
                 "displayPosition",
                 "points",
-                "gained",
                 "movement"
               ],
               "additionalProperties": false,
@@ -78510,12 +77193,6 @@
                       "maximum": 9007199254740991,
                       "description": "Points if the live contests ended now (tenths), the counted contests' included."
                     },
-                    "gained": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991,
-                      "description": "Points the live contests would add (tenths)."
-                    },
                     "movement": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -78529,7 +77206,6 @@
                     "tied",
                     "displayPosition",
                     "points",
-                    "gained",
                     "movement"
                   ],
                   "additionalProperties": false,
@@ -80851,20 +79527,9 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
-                    "sportLeagueCompetitionId": {
-                      "type": "string",
-                      "format": "uuid",
-                      "description": "The competition the slot is in (#2153); a template's slots all sit in one."
-                    },
                     "competitionCode": {
                       "type": "string",
                       "description": "That competition's code, such as REGULAR or CFP; nothing parses it."
-                    },
-                    "competitionOrderIndex": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 9007199254740991,
-                      "description": "That competition's place in its phase."
                     },
                     "phase": {
                       "type": "string",
@@ -80891,9 +79556,7 @@
                     "name",
                     "slotKind",
                     "weekNumber",
-                    "sportLeagueCompetitionId",
                     "competitionCode",
-                    "competitionOrderIndex",
                     "phase",
                     "matchFormat"
                   ],
@@ -81552,52 +80215,6 @@
               "scoringBounds": {
                 "type": "object",
                 "properties": {
-                  "unplayedRoundToPar": {
-                    "type": "object",
-                    "properties": {
-                      "min": {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991,
-                        "description": "The lowest value taken."
-                      },
-                      "max": {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991,
-                        "description": "The highest value taken."
-                      }
-                    },
-                    "required": [
-                      "min",
-                      "max"
-                    ],
-                    "additionalProperties": false,
-                    "description": "The range of what an unplayed golf round scores against par."
-                  },
-                  "finishPlaces": {
-                    "type": "object",
-                    "properties": {
-                      "min": {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991,
-                        "description": "The lowest value taken."
-                      },
-                      "max": {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991,
-                        "description": "The highest value taken."
-                      }
-                    },
-                    "required": [
-                      "min",
-                      "max"
-                    ],
-                    "additionalProperties": false,
-                    "description": "The range of how many finishing places score."
-                  },
                   "placePoints": {
                     "type": "object",
                     "properties": {
@@ -81715,8 +80332,6 @@
                   }
                 },
                 "required": [
-                  "unplayedRoundToPar",
-                  "finishPlaces",
                   "placePoints",
                   "didNotFinishPoints",
                   "pointsPerWin",
@@ -81802,23 +80417,6 @@
               "NOT_YET"
             ],
             "description": "OPEN: Create contest would take the contest on the next slot's event now. NOT_YET: the event is still to open (not released, field not loaded, or a bracket's teams not set); show when it is expected from its start date."
-          },
-          "waitingFor": {
-            "description": "What a NOT_YET offer waits for: EVENT_NOT_RELEASED, FIELD_NOT_LOADED or BRACKET_NOT_SET. Null when OPEN.",
-            "type": [
-              "string",
-              "null"
-            ],
-            "enum": [
-              "EVENT_NOT_RELEASED",
-              "FIELD_NOT_LOADED",
-              "FIELD_NOT_DECIDED",
-              "BRACKET_NOT_SET",
-              "PICKS_NOT_TIERED",
-              "EVENT_STARTED",
-              "NO_GAME_LEFT",
-              null
-            ]
           },
           "nextSlot": {
             "type": "object",
@@ -81986,7 +80584,6 @@
           "sortOrder",
           "isPrimary",
           "state",
-          "waitingFor",
           "nextSlot",
           "closesAt",
           "scoringProfile"
@@ -82118,11 +80715,6 @@
             "type": "string",
             "description": "The sport league as screens away from its sport's own pages name it, such as \"NFL\"."
           },
-          "sportLeagueCompetitionSlotId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The slot definition the page shows (#2010, #2050), such as the NFL's conference championships: each Season has a slot of it, and every offer is shown with the next one not yet over."
-          },
           "offers": {
             "type": "array",
             "items": {
@@ -82200,20 +80792,9 @@
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
                           },
-                          "sportLeagueCompetitionId": {
-                            "type": "string",
-                            "format": "uuid",
-                            "description": "The competition the slot is in (#2153); a template's slots all sit in one."
-                          },
                           "competitionCode": {
                             "type": "string",
                             "description": "That competition's code, such as REGULAR or CFP; nothing parses it."
-                          },
-                          "competitionOrderIndex": {
-                            "type": "integer",
-                            "minimum": 1,
-                            "maximum": 9007199254740991,
-                            "description": "That competition's place in its phase."
                           },
                           "phase": {
                             "type": "string",
@@ -82240,9 +80821,7 @@
                           "name",
                           "slotKind",
                           "weekNumber",
-                          "sportLeagueCompetitionId",
                           "competitionCode",
-                          "competitionOrderIndex",
                           "phase",
                           "matchFormat"
                         ],
@@ -82901,52 +81480,6 @@
                     "scoringBounds": {
                       "type": "object",
                       "properties": {
-                        "unplayedRoundToPar": {
-                          "type": "object",
-                          "properties": {
-                            "min": {
-                              "type": "integer",
-                              "minimum": -9007199254740991,
-                              "maximum": 9007199254740991,
-                              "description": "The lowest value taken."
-                            },
-                            "max": {
-                              "type": "integer",
-                              "minimum": -9007199254740991,
-                              "maximum": 9007199254740991,
-                              "description": "The highest value taken."
-                            }
-                          },
-                          "required": [
-                            "min",
-                            "max"
-                          ],
-                          "additionalProperties": false,
-                          "description": "The range of what an unplayed golf round scores against par."
-                        },
-                        "finishPlaces": {
-                          "type": "object",
-                          "properties": {
-                            "min": {
-                              "type": "integer",
-                              "minimum": -9007199254740991,
-                              "maximum": 9007199254740991,
-                              "description": "The lowest value taken."
-                            },
-                            "max": {
-                              "type": "integer",
-                              "minimum": -9007199254740991,
-                              "maximum": 9007199254740991,
-                              "description": "The highest value taken."
-                            }
-                          },
-                          "required": [
-                            "min",
-                            "max"
-                          ],
-                          "additionalProperties": false,
-                          "description": "The range of how many finishing places score."
-                        },
                         "placePoints": {
                           "type": "object",
                           "properties": {
@@ -83064,8 +81597,6 @@
                         }
                       },
                       "required": [
-                        "unplayedRoundToPar",
-                        "finishPlaces",
                         "placePoints",
                         "didNotFinishPoints",
                         "pointsPerWin",
@@ -83151,23 +81682,6 @@
                     "NOT_YET"
                   ],
                   "description": "OPEN: Create contest would take the contest on the next slot's event now. NOT_YET: the event is still to open (not released, field not loaded, or a bracket's teams not set); show when it is expected from its start date."
-                },
-                "waitingFor": {
-                  "description": "What a NOT_YET offer waits for: EVENT_NOT_RELEASED, FIELD_NOT_LOADED or BRACKET_NOT_SET. Null when OPEN.",
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "enum": [
-                    "EVENT_NOT_RELEASED",
-                    "FIELD_NOT_LOADED",
-                    "FIELD_NOT_DECIDED",
-                    "BRACKET_NOT_SET",
-                    "PICKS_NOT_TIERED",
-                    "EVENT_STARTED",
-                    "NO_GAME_LEFT",
-                    null
-                  ]
                 },
                 "nextSlot": {
                   "type": "object",
@@ -83335,7 +81849,6 @@
                 "sortOrder",
                 "isPrimary",
                 "state",
-                "waitingFor",
                 "nextSlot",
                 "closesAt",
                 "scoringProfile"
@@ -83359,7 +81872,6 @@
           "redirectTo",
           "sportLeagueId",
           "sportLeagueName",
-          "sportLeagueCompetitionSlotId",
           "offers"
         ],
         "additionalProperties": false,
@@ -83492,11 +82004,6 @@
                 "type": "string",
                 "description": "The sport league as screens away from its sport's own pages name it, such as \"NFL\"."
               },
-              "sportLeagueCompetitionSlotId": {
-                "type": "string",
-                "format": "uuid",
-                "description": "The slot definition the page shows (#2010, #2050), such as the NFL's conference championships: each Season has a slot of it, and every offer is shown with the next one not yet over."
-              },
               "offers": {
                 "type": "array",
                 "items": {
@@ -83574,20 +82081,9 @@
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
                               },
-                              "sportLeagueCompetitionId": {
-                                "type": "string",
-                                "format": "uuid",
-                                "description": "The competition the slot is in (#2153); a template's slots all sit in one."
-                              },
                               "competitionCode": {
                                 "type": "string",
                                 "description": "That competition's code, such as REGULAR or CFP; nothing parses it."
-                              },
-                              "competitionOrderIndex": {
-                                "type": "integer",
-                                "minimum": 1,
-                                "maximum": 9007199254740991,
-                                "description": "That competition's place in its phase."
                               },
                               "phase": {
                                 "type": "string",
@@ -83614,9 +82110,7 @@
                               "name",
                               "slotKind",
                               "weekNumber",
-                              "sportLeagueCompetitionId",
                               "competitionCode",
-                              "competitionOrderIndex",
                               "phase",
                               "matchFormat"
                             ],
@@ -84275,52 +82769,6 @@
                         "scoringBounds": {
                           "type": "object",
                           "properties": {
-                            "unplayedRoundToPar": {
-                              "type": "object",
-                              "properties": {
-                                "min": {
-                                  "type": "integer",
-                                  "minimum": -9007199254740991,
-                                  "maximum": 9007199254740991,
-                                  "description": "The lowest value taken."
-                                },
-                                "max": {
-                                  "type": "integer",
-                                  "minimum": -9007199254740991,
-                                  "maximum": 9007199254740991,
-                                  "description": "The highest value taken."
-                                }
-                              },
-                              "required": [
-                                "min",
-                                "max"
-                              ],
-                              "additionalProperties": false,
-                              "description": "The range of what an unplayed golf round scores against par."
-                            },
-                            "finishPlaces": {
-                              "type": "object",
-                              "properties": {
-                                "min": {
-                                  "type": "integer",
-                                  "minimum": -9007199254740991,
-                                  "maximum": 9007199254740991,
-                                  "description": "The lowest value taken."
-                                },
-                                "max": {
-                                  "type": "integer",
-                                  "minimum": -9007199254740991,
-                                  "maximum": 9007199254740991,
-                                  "description": "The highest value taken."
-                                }
-                              },
-                              "required": [
-                                "min",
-                                "max"
-                              ],
-                              "additionalProperties": false,
-                              "description": "The range of how many finishing places score."
-                            },
                             "placePoints": {
                               "type": "object",
                               "properties": {
@@ -84438,8 +82886,6 @@
                             }
                           },
                           "required": [
-                            "unplayedRoundToPar",
-                            "finishPlaces",
                             "placePoints",
                             "didNotFinishPoints",
                             "pointsPerWin",
@@ -84525,23 +82971,6 @@
                         "NOT_YET"
                       ],
                       "description": "OPEN: Create contest would take the contest on the next slot's event now. NOT_YET: the event is still to open (not released, field not loaded, or a bracket's teams not set); show when it is expected from its start date."
-                    },
-                    "waitingFor": {
-                      "description": "What a NOT_YET offer waits for: EVENT_NOT_RELEASED, FIELD_NOT_LOADED or BRACKET_NOT_SET. Null when OPEN.",
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "enum": [
-                        "EVENT_NOT_RELEASED",
-                        "FIELD_NOT_LOADED",
-                        "FIELD_NOT_DECIDED",
-                        "BRACKET_NOT_SET",
-                        "PICKS_NOT_TIERED",
-                        "EVENT_STARTED",
-                        "NO_GAME_LEFT",
-                        null
-                      ]
                     },
                     "nextSlot": {
                       "type": "object",
@@ -84709,7 +83138,6 @@
                     "sortOrder",
                     "isPrimary",
                     "state",
-                    "waitingFor",
                     "nextSlot",
                     "closesAt",
                     "scoringProfile"
@@ -84733,7 +83161,6 @@
               "redirectTo",
               "sportLeagueId",
               "sportLeagueName",
-              "sportLeagueCompetitionSlotId",
               "offers"
             ],
             "additionalProperties": false,
@@ -84913,11 +83340,6 @@
                   "type": "string",
                   "description": "The sport league as screens away from its sport's own pages name it, such as \"NFL\"."
                 },
-                "sportLeagueCompetitionSlotId": {
-                  "type": "string",
-                  "format": "uuid",
-                  "description": "The slot definition the page shows (#2010, #2050), such as the NFL's conference championships: each Season has a slot of it, and every offer is shown with the next one not yet over."
-                },
                 "offers": {
                   "type": "array",
                   "items": {
@@ -84995,20 +83417,9 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
                                 },
-                                "sportLeagueCompetitionId": {
-                                  "type": "string",
-                                  "format": "uuid",
-                                  "description": "The competition the slot is in (#2153); a template's slots all sit in one."
-                                },
                                 "competitionCode": {
                                   "type": "string",
                                   "description": "That competition's code, such as REGULAR or CFP; nothing parses it."
-                                },
-                                "competitionOrderIndex": {
-                                  "type": "integer",
-                                  "minimum": 1,
-                                  "maximum": 9007199254740991,
-                                  "description": "That competition's place in its phase."
                                 },
                                 "phase": {
                                   "type": "string",
@@ -85035,9 +83446,7 @@
                                 "name",
                                 "slotKind",
                                 "weekNumber",
-                                "sportLeagueCompetitionId",
                                 "competitionCode",
-                                "competitionOrderIndex",
                                 "phase",
                                 "matchFormat"
                               ],
@@ -85696,52 +84105,6 @@
                           "scoringBounds": {
                             "type": "object",
                             "properties": {
-                              "unplayedRoundToPar": {
-                                "type": "object",
-                                "properties": {
-                                  "min": {
-                                    "type": "integer",
-                                    "minimum": -9007199254740991,
-                                    "maximum": 9007199254740991,
-                                    "description": "The lowest value taken."
-                                  },
-                                  "max": {
-                                    "type": "integer",
-                                    "minimum": -9007199254740991,
-                                    "maximum": 9007199254740991,
-                                    "description": "The highest value taken."
-                                  }
-                                },
-                                "required": [
-                                  "min",
-                                  "max"
-                                ],
-                                "additionalProperties": false,
-                                "description": "The range of what an unplayed golf round scores against par."
-                              },
-                              "finishPlaces": {
-                                "type": "object",
-                                "properties": {
-                                  "min": {
-                                    "type": "integer",
-                                    "minimum": -9007199254740991,
-                                    "maximum": 9007199254740991,
-                                    "description": "The lowest value taken."
-                                  },
-                                  "max": {
-                                    "type": "integer",
-                                    "minimum": -9007199254740991,
-                                    "maximum": 9007199254740991,
-                                    "description": "The highest value taken."
-                                  }
-                                },
-                                "required": [
-                                  "min",
-                                  "max"
-                                ],
-                                "additionalProperties": false,
-                                "description": "The range of how many finishing places score."
-                              },
                               "placePoints": {
                                 "type": "object",
                                 "properties": {
@@ -85859,8 +84222,6 @@
                               }
                             },
                             "required": [
-                              "unplayedRoundToPar",
-                              "finishPlaces",
                               "placePoints",
                               "didNotFinishPoints",
                               "pointsPerWin",
@@ -85946,23 +84307,6 @@
                           "NOT_YET"
                         ],
                         "description": "OPEN: Create contest would take the contest on the next slot's event now. NOT_YET: the event is still to open (not released, field not loaded, or a bracket's teams not set); show when it is expected from its start date."
-                      },
-                      "waitingFor": {
-                        "description": "What a NOT_YET offer waits for: EVENT_NOT_RELEASED, FIELD_NOT_LOADED or BRACKET_NOT_SET. Null when OPEN.",
-                        "type": [
-                          "string",
-                          "null"
-                        ],
-                        "enum": [
-                          "EVENT_NOT_RELEASED",
-                          "FIELD_NOT_LOADED",
-                          "FIELD_NOT_DECIDED",
-                          "BRACKET_NOT_SET",
-                          "PICKS_NOT_TIERED",
-                          "EVENT_STARTED",
-                          "NO_GAME_LEFT",
-                          null
-                        ]
                       },
                       "nextSlot": {
                         "type": "object",
@@ -86130,7 +84474,6 @@
                       "sortOrder",
                       "isPrimary",
                       "state",
-                      "waitingFor",
                       "nextSlot",
                       "closesAt",
                       "scoringProfile"
@@ -86154,7 +84497,6 @@
                 "redirectTo",
                 "sportLeagueId",
                 "sportLeagueName",
-                "sportLeagueCompetitionSlotId",
                 "offers"
               ],
               "additionalProperties": false,
@@ -91519,10 +89861,6 @@
                       "type": "string",
                       "description": "The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as \"Masters Tiered: 1 golfer per tier\", so two setups on one slot never share a name."
                     },
-                    "templateName": {
-                      "type": "string",
-                      "description": "The contest setup's name, the end of the trophy's name."
-                    },
                     "sportLeagueName": {
                       "type": "string"
                     },
@@ -91544,7 +89882,6 @@
                     "templateId",
                     "slotDefinitionIds",
                     "name",
-                    "templateName",
                     "sportLeagueName",
                     "contestType"
                   ],
@@ -91568,14 +89905,6 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
                       "description": "The Season's championship year, which orders the plates."
-                    },
-                    "contestIds": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "format": "uuid"
-                      },
-                      "description": "The Season's contests on the trophy, usually one; the one completed last first."
                     },
                     "winners": {
                       "type": "array",
@@ -91712,7 +90041,6 @@
                     "seasonId",
                     "seasonName",
                     "year",
-                    "contestIds",
                     "winners"
                   ],
                   "additionalProperties": false,
@@ -92414,10 +90742,6 @@
                           "type": "string",
                           "description": "The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as \"Masters Tiered: 1 golfer per tier\", so two setups on one slot never share a name."
                         },
-                        "templateName": {
-                          "type": "string",
-                          "description": "The contest setup's name, the end of the trophy's name."
-                        },
                         "sportLeagueName": {
                           "type": "string"
                         },
@@ -92439,7 +90763,6 @@
                         "templateId",
                         "slotDefinitionIds",
                         "name",
-                        "templateName",
                         "sportLeagueName",
                         "contestType"
                       ],
@@ -92463,14 +90786,6 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
                           "description": "The Season's championship year, which orders the plates."
-                        },
-                        "contestIds": {
-                          "type": "array",
-                          "items": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "description": "The Season's contests on the trophy, usually one; the one completed last first."
                         },
                         "winners": {
                           "type": "array",
@@ -92607,7 +90922,6 @@
                         "seasonId",
                         "seasonName",
                         "year",
-                        "contestIds",
                         "winners"
                       ],
                       "additionalProperties": false,
@@ -93830,14 +92144,6 @@
             "maximum": 9007199254740991,
             "description": "The Season's championship year, which orders the plates."
           },
-          "contestIds": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "The Season's contests on the trophy, usually one; the one completed last first."
-          },
           "winners": {
             "type": "array",
             "items": {
@@ -93973,7 +92279,6 @@
           "seasonId",
           "seasonName",
           "year",
-          "contestIds",
           "winners"
         ],
         "additionalProperties": false,
@@ -94002,10 +92307,6 @@
                 "type": "string",
                 "description": "The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as \"Masters Tiered: 1 golfer per tier\", so two setups on one slot never share a name."
               },
-              "templateName": {
-                "type": "string",
-                "description": "The contest setup's name, the end of the trophy's name."
-              },
               "sportLeagueName": {
                 "type": "string"
               },
@@ -94027,7 +92328,6 @@
               "templateId",
               "slotDefinitionIds",
               "name",
-              "templateName",
               "sportLeagueName",
               "contestType"
             ],
@@ -94051,14 +92351,6 @@
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
                 "description": "The Season's championship year, which orders the plates."
-              },
-              "contestIds": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "description": "The Season's contests on the trophy, usually one; the one completed last first."
               },
               "winners": {
                 "type": "array",
@@ -94195,7 +92487,6 @@
               "seasonId",
               "seasonName",
               "year",
-              "contestIds",
               "winners"
             ],
             "additionalProperties": false,
@@ -94228,10 +92519,6 @@
           "name": {
             "type": "string",
             "description": "The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as \"Masters Tiered: 1 golfer per tier\", so two setups on one slot never share a name."
-          },
-          "templateName": {
-            "type": "string",
-            "description": "The contest setup's name, the end of the trophy's name."
           },
           "sportLeagueName": {
             "type": "string"
@@ -94268,14 +92555,6 @@
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991,
                   "description": "The Season's championship year, which orders the plates."
-                },
-                "contestIds": {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "description": "The Season's contests on the trophy, usually one; the one completed last first."
                 },
                 "winners": {
                   "type": "array",
@@ -94412,7 +92691,6 @@
                 "seasonId",
                 "seasonName",
                 "year",
-                "contestIds",
                 "winners"
               ],
               "additionalProperties": false,
@@ -94425,7 +92703,6 @@
           "templateId",
           "slotDefinitionIds",
           "name",
-          "templateName",
           "sportLeagueName",
           "contestType",
           "plates"
@@ -94457,10 +92734,6 @@
                 "name": {
                   "type": "string",
                   "description": "The trophy's name, built by the API: what it is run on (the slot's proper name, else its event, else its sports league) and then its setup's name, such as \"Masters Tiered: 1 golfer per tier\", so two setups on one slot never share a name."
-                },
-                "templateName": {
-                  "type": "string",
-                  "description": "The contest setup's name, the end of the trophy's name."
                 },
                 "sportLeagueName": {
                   "type": "string"
@@ -94497,14 +92770,6 @@
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
                         "description": "The Season's championship year, which orders the plates."
-                      },
-                      "contestIds": {
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "format": "uuid"
-                        },
-                        "description": "The Season's contests on the trophy, usually one; the one completed last first."
                       },
                       "winners": {
                         "type": "array",
@@ -94641,7 +92906,6 @@
                       "seasonId",
                       "seasonName",
                       "year",
-                      "contestIds",
                       "winners"
                     ],
                     "additionalProperties": false,
@@ -94654,7 +92918,6 @@
                 "templateId",
                 "slotDefinitionIds",
                 "name",
-                "templateName",
                 "sportLeagueName",
                 "contestType",
                 "plates"

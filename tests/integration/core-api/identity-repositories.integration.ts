@@ -8,15 +8,13 @@
  * Each access rule from docs/DOMAIN-OPERATIONS.md that motivated a method is asserted
  * here, because "the port exists" was exactly the state that produced the problem.
  */
-import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import { randomUUID } from 'node:crypto';
 import {
   getAppPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
   getPrisma,
-  createTestUser,
-} from '../helpers';
+  createTestUser, leagueMembershipCache } from '../helpers';
 import {
   lockActiveRootAdmins,
   PrismaLeagueInvitationRepository,
