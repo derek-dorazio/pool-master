@@ -25,32 +25,6 @@ export const QueryKeys = {
     slotField: (sportEventId: QueryKeyId, seasonSlotId: QueryKeyId) => ['poolmaster', 'sport-events', sportEventId, 'field', seasonSlotId] as const,
     slotTiers: (sportEventId: QueryKeyId, seasonSlotId: QueryKeyId) => ['poolmaster', 'sport-events', sportEventId, 'tiers', seasonSlotId] as const,
   },
-  contests: {
-    /** One league's contests. */
-    byLeague: (leagueId: QueryKeyId) => ['poolmaster', 'league-contests', leagueId] as const,
-    /** One year's finished contests (#1161); under the league's list key, so invalidating it covers them. */
-    finished: (leagueId: QueryKeyId, year: number | null) => ['poolmaster', 'league-contests', leagueId, 'finished', year] as const,
-    /** The years a league has finished contests in (#1161). */
-    finishedYears: (leagueId: QueryKeyId) => ['poolmaster', 'league-contests', leagueId, 'finished-years'] as const,
-    detail: (contestId: QueryKeyId) => ['poolmaster', 'contest', contestId] as const,
-    /** A contest's leaderboard, opened on one of its events when one is named (#713). */
-    leaderboard: (contestId: QueryKeyId, sportEventId?: QueryKeyId) =>
-      sportEventId === undefined
-        ? (['poolmaster', 'contest', contestId, 'leaderboard'] as const)
-        : (['poolmaster', 'contest', contestId, 'leaderboard', sportEventId] as const),
-    /** A bracket contest's leaderboard (#721): its own read, not the roster leaderboard. */
-    bracketLeaderboard: (contestId: QueryKeyId) => ['poolmaster', 'contest', contestId, 'bracket-leaderboard'] as const,
-    /** A pick'em contest's season leaderboard (#718): its own read, every week at once. */
-    pickEmLeaderboard: (contestId: QueryKeyId) => ['poolmaster', 'contest', contestId, 'pick-em-leaderboard'] as const,
-    survivorLeaderboard: (contestId: QueryKeyId) => ['poolmaster', 'contest', contestId, 'survivor-leaderboard'] as const,
-    /** A squares contest's board (#711): its boxes, numbers and winners. */
-    squaresBoard: (contestId: QueryKeyId) => ['poolmaster', 'contest', contestId, 'squares-board'] as const,
-  },
-  managedContests: {
-    all: ['poolmaster', 'managed-contest'] as const,
-    byLeagueAndContest: (leagueId: QueryKeyId, contestId: QueryKeyId) =>
-      ['poolmaster', 'managed-contest', leagueId, contestId] as const,
-  },
   /**
    * `listContestConfigTemplates` — one global read (A11), so no pool league in the key. A sport
    * league (`sportLeagueId`) is a filter, not a tenant.
@@ -71,29 +45,6 @@ export const QueryKeys = {
     byLeague: (leagueId: QueryKeyId) => ['poolmaster', 'contest-offerings', leagueId] as const,
     /** A template's offering on one Season slot for a league, with the league's contest already on it (#2693). */
     atSlot: (leagueId: QueryKeyId, templateId: QueryKeyId, seasonSlotId: QueryKeyId) => ['poolmaster', 'contest-offerings', leagueId, 'at-slot', templateId, seasonSlotId] as const,
-  },
-  contestEntries: {
-    byContest: (contestId: QueryKeyId) => ['poolmaster', 'contest-entries', contestId] as const,
-    /** One entry (#1197); under its contest's key, so invalidating the contest's entries covers it. */
-    detail: (contestId: QueryKeyId, entryId: QueryKeyId) => ['poolmaster', 'contest-entries', contestId, entryId] as const,
-    /** Every league's "my entries" (#1197): what an entry write invalidates without knowing the league. */
-    allMine: ['poolmaster', 'contest-entries', 'mine'] as const,
-    /** The viewer's entries across one league's current contests (#1197). */
-    mine: (leagueId: QueryKeyId) => ['poolmaster', 'contest-entries', 'mine', leagueId] as const,
-  },
-  selectionStates: {
-    /** Every entry's room in one contest: what a draw changes all at once. */
-    byContest: (contestId: QueryKeyId) => ['poolmaster', 'selection-state', contestId] as const,
-    /** One entry's room, on one of the contest's events when one is named (#713). */
-    detail: (contestId: QueryKeyId, entryId: QueryKeyId, sportEventId?: QueryKeyId) =>
-      sportEventId === undefined
-        ? (['poolmaster', 'selection-state', contestId, entryId] as const)
-        : (['poolmaster', 'selection-state', contestId, entryId, sportEventId] as const),
-  },
-  /** A prediction contest entry's game picks on one of its entry slots (#2016): a bracket's picks (#721), a pick'em week's (#718). */
-  gamePicks: {
-    detail: (contestId: QueryKeyId, entryId: QueryKeyId, contestSeasonSlotId: QueryKeyId) =>
-      ['poolmaster', 'game-picks', contestId, entryId, contestSeasonSlotId] as const,
   },
   /** One sport league: a bracket's own round names (#706), and its Seasons (#2003). */
   sportLeagues: {

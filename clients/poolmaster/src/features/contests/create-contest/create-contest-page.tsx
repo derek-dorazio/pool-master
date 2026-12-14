@@ -25,6 +25,9 @@ import { CreateContestNameSection } from './create-contest-name-section';
 import { CreateContestRulesSection } from './create-contest-rules-section';
 import { useCreateContestForm } from './use-create-contest-form';
 import { sportLeaguesUsedReads } from '@/features/plans/use-sport-leagues-used';
+import { leagueContestReads } from '../use-league-contests-query';
+import { contestReads } from '../use-contest-query';
+import { managedContestReads } from '../use-managed-contest-query';
 
 /**
  * Commissioner tools › Contests › Create contest: one page in four numbered sections. Event,
@@ -133,9 +136,9 @@ export function CreateContestPage() {
       void navigate(buildLeagueAdminContestPath(leagueCode, savedContestId));
     },
     invalidates: (savedContestId) => [
-      QueryKeys.contests.byLeague(league?.id),
-      QueryKeys.contests.detail(savedContestId),
-      QueryKeys.managedContests.all,
+      ...(league ? leagueContestReads(league.id) : []),
+      ...contestReads(savedContestId),
+      ...managedContestReads(savedContestId),
       ...(league ? sportLeaguesUsedReads(league.id) : []),
       // Start asks the league's offerings whether it already has the contest (#2693).
       QueryKeys.contestOfferings.all,

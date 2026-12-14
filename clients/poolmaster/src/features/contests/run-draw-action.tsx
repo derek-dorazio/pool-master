@@ -5,9 +5,11 @@ import { runContestDraw } from '@/lib/api';
 import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { Notice, Button, ConfirmDialog } from '@/features/shared/ui';
-import { entryWriteKeys } from './use-contest-entries';
+import { entryWriteReads } from './use-contest-entries';
+import { leagueContestReads } from './use-league-contests-query';
+import { managedContestReads } from './use-managed-contest-query';
+import { selectionStateReads } from './use-selection-state';
 
 /**
  * "Run draw": the commissioner's one-way deal of a random-draw contest. It deals every entry its
@@ -45,10 +47,10 @@ export function RunDrawAction({
     // The draw submits every entry with its dealt golfers, closes entries and reveals the picks,
     // so every entry's room, the entry list and the standings all change.
     invalidates: [
-      QueryKeys.selectionStates.byContest(contestId),
-      ...entryWriteKeys(contestId),
-      QueryKeys.contests.byLeague(leagueId),
-      QueryKeys.managedContests.all,
+      ...selectionStateReads(contestId),
+      ...entryWriteReads({ id: contestId, leagueId }),
+      ...leagueContestReads(leagueId),
+      ...managedContestReads(contestId),
     ],
     onError: (error) => {
       const payload = { action: 'contest.draw.failed', data: { leagueId, contestId }, err: error };

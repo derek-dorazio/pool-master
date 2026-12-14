@@ -5,8 +5,9 @@ import { updateContestConfiguration } from '@/lib/api';
 import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { ConfirmDialog, FormField, Input } from '@/features/shared/ui';
+import { contestReads } from './use-contest-query';
+import { managedContestReads } from './use-managed-contest-query';
 
 /**
  * "Change boxes per team" (#711, #2695): an open squares contest's one setting that changes until
@@ -47,7 +48,7 @@ export function SquaresBoxLimitDialog({
       logger.info({ action: 'contest.boxLimit.succeeded', data: { leagueCode, contestId } }, 'Changed squares box limit');
       onOpenChange(false);
     },
-    invalidates: [QueryKeys.contests.detail(contestId), QueryKeys.managedContests.all],
+    invalidates: [...contestReads(contestId), ...managedContestReads(contestId)],
     onError: (error) => {
       const payload = { action: 'contest.boxLimit.failed', data: { leagueCode, contestId }, err: error };
       if (error instanceof ApiError) {
