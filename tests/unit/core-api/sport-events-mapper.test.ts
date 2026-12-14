@@ -116,7 +116,6 @@ describe('SportEvent readiness on the wire', () => {
       status: 'DRAFT',
       adminCounts: { untieredParticipantCount: 5 },
       readinessStatus: 'NOT_RELEASED',
-      readinessReasons: ['EVENT_NOT_RELEASED'],
       contestEligible: false,
     });
   });
@@ -125,7 +124,6 @@ describe('SportEvent readiness on the wire', () => {
     expect(mapSportEventToDto(summary(event(), 0), new Date())).toMatchObject({
       participantCount: 0,
       readinessStatus: 'PENDING_FIELD',
-      readinessReasons: ['FIELD_NOT_LOADED'],
       contestEligible: false,
     });
   });

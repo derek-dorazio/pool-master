@@ -495,7 +495,7 @@ describe('SDK Functional: Roster Selection', () => {
     expect(stateResponse.data.myEntryId).toBe(fixture.commissionerEntryId);
     expect(stateResponse.data.rosterSize).toBe(1);
     expect(stateResponse.data.pickHistories).toHaveLength(0);
-    expect(stateResponse.data.availableParticipantIds).toEqual(
+    expect(stateResponse.data.selectionGroups?.flatMap((group) => group.participants.map((row) => row.sportEventParticipantId))).toEqual(
       expect.arrayContaining([fixture.firstEventParticipantId, fixture.secondEventParticipantId]),
     );
 
@@ -535,7 +535,7 @@ describe('SDK Functional: Roster Selection', () => {
         price: 3200,
       }),
     );
-    expect(afterPickStateResponse.data.availableParticipantIds).toEqual(
+    expect(afterPickStateResponse.data.selectionGroups?.flatMap((group) => group.participants.map((row) => row.sportEventParticipantId))).toEqual(
       expect.arrayContaining([fixture.firstEventParticipantId, fixture.secondEventParticipantId]),
     );
   });
@@ -690,7 +690,6 @@ describe('SDK Functional: Roster Selection', () => {
         isSelected: false,
       }),
     );
-    expect(stateResponse.data.availableParticipantIds).toContain(fixture.sportEventParticipantId);
     expect(stateResponse.data.pickHistories).toHaveLength(0);
 
     const submitResponse = await selectContestPick({
@@ -750,7 +749,6 @@ describe('SDK Functional: Roster Selection', () => {
       }),
     );
     expect(afterPickStateResponse.data.isComplete).toBe(true);
-    expect(afterPickStateResponse.data.availableParticipantIds).toContain(fixture.sportEventParticipantId);
     expect(afterPickStateResponse.data.selectionGroups?.[0]?.selectedParticipantIds).toEqual([
       fixture.sportEventParticipantId,
     ]);

@@ -69,7 +69,6 @@ export function sportEventFixture(overrides: Partial<SportEventDto> = {}): Sport
     pricing,
     tierLayout: null,
     readinessStatus: 'NOT_RELEASED',
-    readinessReasons: ['EVENT_NOT_RELEASED', 'FIELD_NOT_LOADED'],
     contestEligible: false,
     contestOpenings: [
       { contestType: 'TIERED', opening: 'NOT_YET', tierSetKind: 'FIELD', reason: 'EVENT_NOT_RELEASED' },

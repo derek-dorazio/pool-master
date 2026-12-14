@@ -62,8 +62,8 @@ describe('eventOfFirstSlot and eventOfLastSlot', () => {
 describe('entryEventStatus', () => {
   const entry = {
     slots: [
-      { contestSeasonSlotId: 'slot-week-1', status: 'SUBMITTED' as const, submittedAt: '2026-09-05T00:00:00.000Z' },
-      { contestSeasonSlotId: 'slot-week-2', status: 'DRAFT' as const, submittedAt: null },
+      { contestSeasonSlotId: 'slot-week-1', status: 'SUBMITTED' as const },
+      { contestSeasonSlotId: 'slot-week-2', status: 'DRAFT' as const },
     ],
   };
   // Each week's covered slot names the entry slot its picks are kept on (18.A0).
@@ -93,7 +93,7 @@ describe('entrySlotStatus and entryCurrentSlotStatus', () => {
   const { coveredSlots } = coverageOfEvents({ sportEvents: ['week-1', 'week-2'].map((sportEventId) => buildContestSportEvent({ sportEventId })) });
   const [week1, week2] = coveredSlots;
   const entry = {
-    slots: [{ contestSeasonSlotId: week1.entrySlotId, status: 'SUBMITTED' as const, submittedAt: '2026-09-05T00:00:00.000Z' }],
+    slots: [{ contestSeasonSlotId: week1.entrySlotId, status: 'SUBMITTED' as const }],
   };
 
   it('reads the entry\'s status on the slot\'s own entry slot, and DRAFT for a slot it has no row on or no slot', () => {

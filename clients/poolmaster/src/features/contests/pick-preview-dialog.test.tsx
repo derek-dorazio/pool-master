@@ -61,7 +61,6 @@ function rosterPreview(selected: readonly string[] = []): RosterPickPreviewRespo
       tier(1, [['sep-scheffler', 'Scottie Scheffler'], ['sep-mcilroy', 'Rory McIlroy']]),
       tier(2, [['sep-aberg', 'Ludvig Aberg'], ['sep-morikawa', 'Collin Morikawa']]),
     ],
-    availableParticipantIds: ['sep-scheffler', 'sep-mcilroy', 'sep-aberg', 'sep-morikawa'],
     pickCount: selected.length,
     isComplete: selected.length === 2,
     lineupSummary: null,

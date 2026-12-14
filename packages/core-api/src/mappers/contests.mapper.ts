@@ -88,7 +88,6 @@ export interface ContestEntryParticipantRow {
   sportEventId: string;
   participantId: string;
   participantName: string;
-  participantStatus?: string | null;
   pickedAt: Date;
 }
 
@@ -215,7 +214,6 @@ function toContestCoveredSlotDto(contest: Pick<ContestRow, 'contestType' | 'cove
     // A covered slot always has its entry slot: itself, or the contest's first.
     entrySlotId: entrySlotOfCoveredSlot(contest, slot.contestSeasonSlotId) ?? slot.contestSeasonSlotId,
     competitionCode: slot.competitionCode,
-    competitionName: slot.competitionName,
     ...(pickWindow === undefined ? {} : {
       closesAt: pickWindow.closesAt?.toISOString() ?? null,
       isOpen: pickWindow.isOpen,
@@ -350,12 +348,10 @@ export function toContestEntryDto(
     contestId: entry.contestId,
     squadId: entry.squadId,
     squadName: squad.name,
-    entryNumber: entry.entryNumber,
     name: entry.name,
     slots: entry.slots.map((slot) => ({
       contestSeasonSlotId: slot.contestSeasonSlotId,
       status: slot.status,
-      submittedAt: slot.submittedAt?.toISOString() ?? null,
     })),
     tiebreakerValue: entry.tiebreakerValue,
     picksCount: entry.picksCount,
@@ -378,7 +374,6 @@ export function toContestEntryParticipantDetailDto(
     sportEventId: participant.sportEventId,
     participantId: participant.participantId,
     participantName: participant.participantName,
-    participantStatus: participant.participantStatus ?? null,
     pickedAt: participant.pickedAt.toISOString(),
   };
 }
@@ -386,20 +381,17 @@ export function toContestEntryParticipantDetailDto(
 export function toContestEntryDetailResponse(
   contestId: string,
   entry: ContestEntryDto,
-  picksRevealed: boolean,
 ): ContestEntryDetailResponse {
-  return { contestId, picksRevealed, entry };
+  return { contestId, entry };
 }
 
 export function toContestEntryListResponse(input: {
   contestId: string;
   entries: ContestEntryDto[];
-  picksRevealed: boolean;
 }): ContestEntryListResponse {
   return {
     contestId: input.contestId,
     total: input.entries.length,
-    picksRevealed: input.picksRevealed,
     entries: input.entries,
   };
 }

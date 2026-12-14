@@ -10,7 +10,7 @@ import {
   listSportLeagues,
   releaseEvent,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestOpening, ContestOpeningReason, ContestType, Sport } from '@poolmaster/shared/domain';
+import { ContestOpening, ContestType, Sport } from '@poolmaster/shared/domain';
 import { ContestOfferingAtSlotResponseSchema, ContestOfferingListResponseSchema } from '@poolmaster/shared/dto';
 import type { Client } from '@poolmaster/shared/generated/hey-api/client';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent } from './builders';
@@ -105,9 +105,9 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
     const onReleased = offerings.filter((offering) => offering.sportEventId === released);
     const onDraft = offerings.filter((offering) => offering.sportEventId === draft);
     expect(new Set(onReleased.map((offering) => offering.contestType))).toEqual(new Set([ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW]));
-    expect(onReleased.every((offering) => offering.opening === ContestOpening.OPEN && offering.openingReason === null)).toBe(true);
+    expect(onReleased.every((offering) => offering.opening === ContestOpening.OPEN)).toBe(true);
     expect(onDraft.length).toBe(onReleased.length);
-    expect(onDraft.every((offering) => offering.opening === ContestOpening.NOT_YET && offering.openingReason === ContestOpeningReason.EVENT_NOT_RELEASED)).toBe(true);
+    expect(onDraft.every((offering) => offering.opening === ContestOpening.NOT_YET)).toBe(true);
     // Soonest first: the released race's offerings come before the later draft's.
     expect(offerings.findIndex((offering) => offering.sportEventId === draft)).toBeGreaterThan(offerings.findIndex((offering) => offering.sportEventId === released));
 

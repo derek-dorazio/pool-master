@@ -4,7 +4,7 @@
  * readers on to.
  */
 import { TEST_SCORING } from '../../support/scoring-fixtures';
-import { ContestOpeningReason, EventPageOfferState, ContestType, Sport, SportStat, type EventPage, type EventPageOffer, TemplateCoverageMode } from '@poolmaster/shared/domain';
+import { EventPageOfferState, ContestType, Sport, SportStat, type EventPage, type EventPageOffer, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import { toEventPageDto } from '../../../packages/core-api/src/mappers/event-pages.mapper';
 
 const STAMP = new Date('2026-10-01T00:00:00.000Z');
@@ -41,20 +41,20 @@ const OFFER: EventPageOffer = {
 };
 
 describe('toEventPageDto (#2042)', () => {
-  it('answers a page with its stored segments and the path built from them, its sport\'s name, its sport league and slot definition (#2050), and each offer\'s next slot with its own dates (null while undated) and whether it has started (#2623)', () => {
+  it('answers a page with its stored segments and the path built from them, its sport\'s name, its sport league (#2050), and each offer\'s next slot with its own dates (null while undated) and whether it has started (#2623)', () => {
     const dto = toEventPageDto({
       page: CURRENT,
       offers: [{
-        offer: OFFER, state: EventPageOfferState.OPEN, waitingFor: null, closesAt: STAMP, scoringProfile: null, pollRankCount: null,
+        offer: OFFER, state: EventPageOfferState.OPEN, closesAt: STAMP, scoringProfile: null, pollRankCount: null,
         nextSlot: { seasonSlotId: 'cw-slot-2027', sportEventId: 'cw-2027', name: 'Conference Championships', weekName: null, championshipYear: 2027, startDate: STAMP, endDate: new Date('2026-10-02T00:00:00.000Z'), hasStarted: true },
       }, {
-        offer: { ...OFFER, id: 'tiered-open-ended' }, state: EventPageOfferState.NOT_YET, waitingFor: ContestOpeningReason.FIELD_NOT_LOADED, closesAt: STAMP, scoringProfile: null, pollRankCount: null,
+        offer: { ...OFFER, id: 'tiered-open-ended' }, state: EventPageOfferState.NOT_YET, closesAt: STAMP, scoringProfile: null, pollRankCount: null,
         nextSlot: { seasonSlotId: 'cw-slot-2028', sportEventId: 'cw-2028', name: 'Conference Championships', weekName: null, championshipYear: 2028, startDate: null, endDate: null, hasStarted: false },
       }],
     });
 
-    expect([dto.sportName, dto.sportUrlSegment, dto.urlSegment, dto.path, dto.redirectTo, dto.sportLeagueName, dto.sportLeagueCompetitionSlotId, dto.offers.map((offer) => [offer.nextSlot.seasonSlotId, offer.nextSlot.startDate, offer.nextSlot.endDate, offer.nextSlot.hasStarted, offer.waitingFor])])
-      .toEqual(['Football', 'football', 'championship-weekend', '/play/football/nfl/championship-weekend', null, 'Championship Weekend', 'conference-championships', [['cw-slot-2027', STAMP.toISOString(), '2026-10-02T00:00:00.000Z', true, null], ['cw-slot-2028', null, null, false, 'FIELD_NOT_LOADED']]]);
+    expect([dto.sportName, dto.sportUrlSegment, dto.urlSegment, dto.path, dto.redirectTo, dto.sportLeagueName, dto.offers.map((offer) => [offer.nextSlot.seasonSlotId, offer.nextSlot.startDate, offer.nextSlot.endDate, offer.nextSlot.hasStarted])])
+      .toEqual(['Football', 'football', 'championship-weekend', '/play/football/nfl/championship-weekend', null, 'Championship Weekend', [['cw-slot-2027', STAMP.toISOString(), '2026-10-02T00:00:00.000Z', true], ['cw-slot-2028', null, null, false]]]);
   });
 
   it('answers each offer\'s cutoff as given, and a composite-scored offer\'s scoring profile code with its weights in order, null for any other', () => {
@@ -65,8 +65,8 @@ describe('toEventPageDto (#2042)', () => {
     const dto = toEventPageDto({
       page: CURRENT,
       offers: [
-        { offer: OFFER, state: EventPageOfferState.OPEN, waitingFor: null, closesAt, scoringProfile: profile, pollRankCount: null, nextSlot },
-        { offer: { ...OFFER, id: 'plain' }, state: EventPageOfferState.OPEN, waitingFor: null, closesAt, scoringProfile: null, pollRankCount: null, nextSlot },
+        { offer: OFFER, state: EventPageOfferState.OPEN, closesAt, scoringProfile: profile, pollRankCount: null, nextSlot },
+        { offer: { ...OFFER, id: 'plain' }, state: EventPageOfferState.OPEN, closesAt, scoringProfile: null, pollRankCount: null, nextSlot },
       ],
     });
 

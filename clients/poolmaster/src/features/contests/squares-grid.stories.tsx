@@ -28,7 +28,7 @@ const BEFORE_DRAW: SquaresGridBoard = {
   columnTeamName: 'Eagles',
   boxes: BOXES,
   digits: null,
-  entries: NAMES.map((entryName, index) => ({ contestEntryId: `e${index}`, entryName, squadId: `s${index}`, boxCount: 0, periodsWon: 0, displayPosition: null })),
+  entries: NAMES.map((entryName, index) => ({ contestEntryId: `e${index}`, entryName, squadId: `s${index}`, boxCount: 0, displayPosition: null })),
   liveBox: null,
   periods: { unit: 'QUARTER', count: 4 },
   winners: [],

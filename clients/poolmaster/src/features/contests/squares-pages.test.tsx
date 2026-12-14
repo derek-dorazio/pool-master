@@ -159,8 +159,8 @@ describe('Squares board', () => {
       board: squaresBoardFixture({
         boxes: [{ rowIndex: 1, columnIndex: 1, contestEntryId: 'entry-2', entryName: 'Big Hitters' }],
         entries: [
-          { contestEntryId: 'entry-1', entryName: 'Bay Hawks', squadId: 'squad-1', boxCount: 0, periodsWon: 0, displayPosition: null },
-          { contestEntryId: 'entry-2', entryName: 'Big Hitters', squadId: 'squad-2', boxCount: 1, periodsWon: 0, displayPosition: null },
+          { contestEntryId: 'entry-1', entryName: 'Bay Hawks', squadId: 'squad-1', boxCount: 0, displayPosition: null },
+          { contestEntryId: 'entry-2', entryName: 'Big Hitters', squadId: 'squad-2', boxCount: 1, displayPosition: null },
         ],
       }),
     });

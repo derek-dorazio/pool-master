@@ -93,7 +93,6 @@ describe('events routes', () => {
           providerMappings: [],
           sport: Sport.GOLF,
           readinessStatus: 'CONTEST_ELIGIBLE',
-          readinessReasons: [],
           contestEligible: true,
         }),
       );
@@ -150,7 +149,7 @@ describe('events routes', () => {
     });
 
     try {
-      type EventList = { events: Array<{ id: string; status: string; readinessStatus: string; readinessReasons: string[] }> };
+      type EventList = { events: Array<{ id: string; status: string; readinessStatus: string }> };
       // A draft can take no contest yet, so it is in its Season's list, not the sport's offerable one.
       const draftSeasonId = (await prisma.sportEvent.findUniqueOrThrow({ where: { id: notReleasedEventId }, select: { sportLeagueSeasonId: true } })).sportLeagueSeasonId;
       const adminSeasonRes = await getApp().inject({
@@ -170,11 +169,9 @@ describe('events routes', () => {
       expect(adminSeasonRes.json<EventList>().events.find((event) => event.id === notReleasedEventId)).toMatchObject({
         status: 'DRAFT',
         readinessStatus: 'NOT_RELEASED',
-        readinessReasons: ['EVENT_NOT_RELEASED', 'FIELD_NOT_LOADED'],
       });
       expect(adminEvents.find((event) => event.id === lockedEventId)).toMatchObject({
         readinessStatus: 'EVENT_STARTED',
-        readinessReasons: ['EVENT_STARTED'],
       });
 
       const viewerRes = await getApp().inject({

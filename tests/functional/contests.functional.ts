@@ -315,7 +315,6 @@ describe('SDK Functional: Contests and Entries', () => {
     });
 
     expect(entryResponse.data.contestId).toBe(contestId);
-    expect(entryResponse.data.entry.entryNumber).toBe(1);
   });
 
   it('runs managed contest entry lifecycle against an imported event-backed field and rejects participants from another event', async () => {
@@ -412,7 +411,6 @@ describe('SDK Functional: Contests and Entries', () => {
       expect.objectContaining({
         participantId: selectedParticipant.participantId,
         participantName: selectedParticipant.participantName,
-        participantStatus: 'ACTIVE',
       }),
     ]);
 
@@ -614,7 +612,6 @@ describe('SDK Functional: Contests and Entries', () => {
     expect(enterResponse.data.contestId).toBe(contestId);
     // The fixture contest covers no slot yet, so the entry holds no slot status.
     expect(enterResponse.data.entry.slots).toEqual([]);
-    expect(enterResponse.data.entry.entryNumber).toBe(1);
 
     const secondEnterResponse = await enterContest({
       throwOnError: false,
@@ -707,7 +704,6 @@ describe('SDK Functional: Contests and Entries', () => {
     expect(reenterResponse.data).toBeDefined();
     expect(reenterResponse.data.contestId).toBe(contestId);
     expect(reenterResponse.data.entry.slots).toEqual([]);
-    expect(reenterResponse.data.entry.entryNumber).toBe(1);
   });
 
   it('re-enters a multi-entry contest after leaving it, numbering the new entry past the one the team still holds', async () => {
@@ -729,9 +725,9 @@ describe('SDK Functional: Contests and Entries', () => {
     const reenterResponse = await enterContest({ throwOnError: false, client: commissioner.client, path: { contestId } });
 
     expect(reenterResponse.response?.status).toBe(201);
-    expect(reenterResponse.data?.entry.entryNumber).toBe(3);
     const entries = await listContestEntries({ client: commissioner.client, path: { contestId } });
-    expect(entries.data.entries.map((entry) => entry.entryNumber).sort((a, b) => a - b)).toEqual([2, 3]);
+    // A default entry name is the team's name and the entry's number.
+    expect(entries.data.entries.map((entry) => entry.name.slice(entry.squadName.length + 1)).sort()).toEqual(['2', '3']);
   });
 
   it('renames a team-owned contest entry and rejects duplicate names through the generated SDK', async () => {
@@ -972,7 +968,6 @@ describe('SDK Functional: Contests and Entries', () => {
       expect.objectContaining({
         participantId: participant.id,
         participantName: participant.name,
-        participantStatus: 'ACTIVE',
       }),
     ]);
   });
@@ -1245,7 +1240,6 @@ describe('SDK Functional: Contests and Entries', () => {
         entryId: memberEntryId,
       },
     });
-    expect(preEventNonOwnerResponse.data.picksRevealed).toBe(false);
     expect(preEventNonOwnerResponse.data.entry.id).toBe(memberEntryId);
     expect(preEventNonOwnerResponse.data.entry.picksCount).toBe(1);
     expect(preEventNonOwnerResponse.data.entry.participants).toBeUndefined();
@@ -1258,7 +1252,6 @@ describe('SDK Functional: Contests and Entries', () => {
         entryId: memberEntryId,
       },
     });
-    expect(preEventOwnerResponse.data.picksRevealed).toBe(false);
     expect(preEventOwnerResponse.data.entry.picksCount).toBe(1);
     expect(preEventOwnerResponse.data.entry.participants?.length).toBe(1);
     expect(preEventOwnerResponse.data.entry.participants?.[0]?.participantId).toBe(participant.id);
@@ -1283,15 +1276,13 @@ describe('SDK Functional: Contests and Entries', () => {
         entryId: memberEntryId,
       },
     });
-    expect(postEventNonOwnerResponse.data.picksRevealed).toBe(true);
     expect(postEventNonOwnerResponse.data.entry.picksCount).toBe(1);
     expect(postEventNonOwnerResponse.data.entry.participants?.length).toBe(1);
     expect(postEventNonOwnerResponse.data.entry.participants?.[0]?.participantId).toBe(participant.id);
   });
 
   // pool-master-dxd.13 — listContestEntries must mirror the same redaction
-  // contract: pre-event-start the response carries picksRevealed=false,
-  // entries[].participants is omitted for non-owning entries, and the
+  // contract: pre-event-start entries[].participants is omitted for non-owning entries, and the
   // requester's own entries still bundle participants. Post-event-start
   // every entry includes participants[].
   it('listContestEntries redacts non-owner picks pre-event and reveals all picks once contest moves past OPEN', async () => {
@@ -1393,14 +1384,12 @@ describe('SDK Functional: Contests and Entries', () => {
     expect(submitted.count).toBe(1);
 
     // Pre-event-start, member's perspective:
-    // - picksRevealed=false at the response level.
     // - the member's own entry has participants[].
     // - the commissioner's entry has picksCount but no participants[].
     const preEventListResponse = await listContestEntriesOp({
       client: member.client,
       path: { contestId },
     });
-    expect(preEventListResponse.data.picksRevealed).toBe(false);
     const preEntries = preEventListResponse.data.entries;
     const preMemberEntry = preEntries.find((entry) => entry.id === memberEntryId);
     const preCommissionerEntry = preEntries.find((entry) => entry.id === commissionerEntryId);
@@ -1426,7 +1415,6 @@ describe('SDK Functional: Contests and Entries', () => {
       client: member.client,
       path: { contestId },
     });
-    expect(postEventListResponse.data.picksRevealed).toBe(true);
     const postEntries = postEventListResponse.data.entries;
     expect(postEntries.find((entry) => entry.id === memberEntryId)?.participants?.length).toBe(1);
     expect(postEntries.find((entry) => entry.id === commissionerEntryId)?.participants?.length).toBe(1);

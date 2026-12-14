@@ -49,12 +49,9 @@ export function mapLeagueInvitationToDto(
     inviteType: invitation.inviteType,
     // Where it stands as it is read, expiry included (#2411): the web app shows this, never the clock.
     status: invitationStateOf(invitation, now),
-    maxUses: invitation.maxUses,
     currentUses: invitation.currentUses,
     invitedBy: invitation.invitedBy,
     expiresAt: invitation.expiresAt?.toISOString() ?? null,
-    acceptedAt: invitation.acceptedAt?.toISOString() ?? null,
-    acceptedBy: invitation.acceptedBy ?? null,
     emailStatus: emailState?.status ?? null,
     emailSkipReason: emailState?.skipReason ?? null,
     createdAt: invitation.createdAt.toISOString(),

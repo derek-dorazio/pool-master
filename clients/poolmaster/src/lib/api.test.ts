@@ -312,7 +312,7 @@ describe('poolmaster API client correlation headers', () => {
           return json({ error: { code: 'INVALID_REFRESH_TOKEN', message: 'Invalid or expired refresh token' } }, 401);
         }
         sessionValid = true;
-        return json({ accessToken: 'access-2', refreshToken: 'refresh-2', csrfToken: 'csrf-2', expiresIn: 900 }, 200);
+        return json({ accessToken: 'access-2', refreshToken: 'refresh-2', csrfToken: 'csrf-2' }, 200);
       }
       if (!sessionValid) {
         return json({ error: { code: 'AUTH_ACCESS_TOKEN_INVALID', message: 'Invalid or expired access token' } }, 401);

@@ -326,11 +326,11 @@ describe('SDK Functional: one journey per sport and contest type', () => {
         else expect(new Set(picked).size).toBe(drawnRosterSize);
         expect(entry.picks.some((pick) => scoreOf(pick) !== null)).toBe(true);
         expect(entry.totalScore).toBe(expectedTotal(entry, board.countingRule.count, direction));
-        expect(entry.picks.filter((pick) => pick.isCounting)).toHaveLength(Math.min(board.countingRule.count, entry.scoredPickCount));
+        expect(entry.picks.filter((pick) => pick.isCounting)).toHaveLength(Math.min(board.countingRule.count, expectDefined(entry.scoredPickCount)));
       }
       // Best total first, and the positions follow the totals.
       const [first, second] = board.entries;
-      expect(compareScores(direction, first.totalScore, second.totalScore)).toBeLessThanOrEqual(0);
+      expect(compareScores(direction, first.totalScore ?? null, second.totalScore ?? null)).toBeLessThanOrEqual(0);
       expect(expectDefined(first.position)).toBeLessThanOrEqual(expectDefined(second.position));
       expect(first.position === second.position).toBe(first.totalScore === second.totalScore);
 

@@ -114,7 +114,6 @@ const SCHEDULED_EVENT = {
   endDate: null,
   participantCount: 144,
   readinessStatus: 'CONTEST_ELIGIBLE',
-  readinessReasons: [],
   contestEligible: true,
   isTestData: false,
   syncKinds: ['FIELD'],
@@ -306,7 +305,7 @@ describe('RootAdminRunEventSyncPage', () => {
     const inPlay = {
       providerMappings: [{ providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE', externalId: '7' }],
       sport: 'GOLF', venue: null, location: null, status: 'IN_PROGRESS', startDate: '2026-04-27T16:00:00.000Z', endDate: null,
-      participantCount: 144, readinessStatus: 'STARTED', readinessReasons: [], contestEligible: false, isTestData: false,
+      participantCount: 144, readinessStatus: 'STARTED', contestEligible: false, isTestData: false,
     };
     const scoresOpen = { ...inPlay, id: 'event-scores', name: 'Scores Open', syncKinds: ['FIELD', 'SCORES'] };
     const fieldOnlyOpen = { ...inPlay, id: 'event-field-only', name: 'Field Only Open', syncKinds: ['FIELD'] };
@@ -333,7 +332,6 @@ describe('RootAdminRunEventSyncPage', () => {
       endDate: null,
       participantCount: 144,
       readinessStatus: 'CONTEST_ELIGIBLE',
-      readinessReasons: [],
       contestEligible: true,
       isTestData: false,
       syncKinds: ['FIELD'],

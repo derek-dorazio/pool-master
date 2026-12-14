@@ -220,7 +220,6 @@ describe('CommissionerNotices', () => {
           endsAt: first.slot.endsAt,
           opening: released ? ContestOpening.OPEN : ContestOpening.NOT_YET,
           openingReason: released ? null : ContestOpeningReason.EVENT_NOT_RELEASED,
-          defaultScoring: offered.scoring,
           teams: [],
         }];
       });
