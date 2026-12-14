@@ -2,7 +2,7 @@ import { isRoundlessPostseason, Sport, StartPrecision } from '../../../../packag
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { nhlGameListSchema, nhlTeamListSchema, type NhlGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nhl-contract';
 import { toNhlPlayoffGame, toNhlPlayoffTeam } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nhl-mapping';
-import { toPlayoffSeriesGames } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
+import { toPlayoffSeriesGames, hasTeams } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { toPlayoffsEvent } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
 import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
@@ -30,7 +30,7 @@ const florida = rowAt(nhlTeamListSchema.parse(readBalldontlieFixture('nhl', 'tea
 
 describe('NHL playoffs league', () => {
   it('groups a real postseason\'s games into its 15 series, one per pair of teams, with no round counted from them', () => {
-    const series = toPlayoffSeriesGames(postseason2024.map((game) => toNhlPlayoffGame(game, BALLDONTLIE_PATHS.nhl.games)));
+    const series = toPlayoffSeriesGames(postseason2024.map((game) => toNhlPlayoffGame(game, BALLDONTLIE_PATHS.nhl.games)).filter(hasTeams));
 
     expect(series).toHaveLength(15);
   });
@@ -100,14 +100,14 @@ describe('toNhlPlayoffGame', () => {
   });
 
   it('gives each series one play marked the postseason with no round and its two teams, from Game 1 to its last game, so the events sync places it by the bracket match they hold and never by a counted round', () => {
-    const event = toPlayoffsEvent(Sport.HOCKEY, '2024', { series: postseason2024.map((game) => toNhlPlayoffGame(game, BALLDONTLIE_PATHS.nhl.games)), playIn: [] });
+    const event = toPlayoffsEvent(Sport.HOCKEY, '2024', { series: postseason2024.map((game) => toNhlPlayoffGame(game, BALLDONTLIE_PATHS.nhl.games)).filter(hasTeams), playIn: [] });
     expect(event.providerSlots).toHaveLength(15);
     expect(event.providerSlots.every((play) => isRoundlessPostseason(play.place) && play.teams?.length === 2)).toBe(true);
     expect(event.providerSlots.at(-1)?.endsAt).toEqual(event.endDate);
   });
 
   it('makes a full postseason, sixteen teams to a Stanley Cup Final won four games to two, an event of 2025', () => {
-    const event = toPlayoffsEvent(Sport.HOCKEY, '2024', { series: postseason2024.map((game) => toNhlPlayoffGame(game, BALLDONTLIE_PATHS.nhl.games)), playIn: [] });
+    const event = toPlayoffsEvent(Sport.HOCKEY, '2024', { series: postseason2024.map((game) => toNhlPlayoffGame(game, BALLDONTLIE_PATHS.nhl.games)).filter(hasTeams), playIn: [] });
     expect(event).toMatchObject({
       externalId: '2024',
       sport: Sport.HOCKEY,

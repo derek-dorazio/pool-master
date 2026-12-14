@@ -6,6 +6,7 @@ import {
   toEplFieldParticipants,
   toEplGameScoreUpdates,
   toEplGamesEvent,
+  toEplScheduledGames,
   toEplSeasonEvents,
   toEplTeamParticipant,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/epl-mapping';
@@ -61,6 +62,16 @@ describe('a Premier League matchweek as an event', () => {
     const undated: SoccerMatch = { ...brentfordLeeds, date: undefined };
     expect(() => matchweekEvent([undated])).toThrow(BalldontlieContractError);
     expect(() => matchweekEvent([undated])).toThrow('match 900114 has no date');
+  });
+});
+
+describe('a Premier League match listed before its teams are known (#3252)', () => {
+  const listedEarly: SoccerMatch = { ...cityFulham, home_team_id: undefined, away_team_id: undefined, status_state: CompetitionStatusState.SCHEDULED };
+
+  it('passes on the match with its place and no teams, adding no team to the field, and refuses one naming one team only', () => {
+    expect(toEplScheduledGames([listedEarly])).toEqual([expect.objectContaining({ games: [{ providerGameId: String(cityFulham.id), gameNumber: 1 }], slotPlace: reg(11), teams: null })]);
+    expect(toEplFieldParticipants(Sport.SOCCER, [listedEarly], teams2026, BALLDONTLIE_PATHS.epl.teams)).toEqual([]);
+    expect(() => toEplScheduledGames([{ ...listedEarly, home_team_id: cityFulham.home_team_id }])).toThrow(`has no away_team_id`);
   });
 });
 

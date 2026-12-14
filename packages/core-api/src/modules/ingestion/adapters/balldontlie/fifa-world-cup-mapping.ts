@@ -140,19 +140,20 @@ export function toWorldCupGameScoreUpdates(matches: readonly FifaMatch[]): GameS
  * Each match read with both teams decided (#2341, #2241): a knockout match with its place, which
  * puts it in the event's round whose Season slot the place maps to, and a group match with none,
  * which the slate places in the matchday whose window holds its kickoff. Its slot says neutral
- * site (#2154), the hosts' included.
+ * site (#2154), the hosts' included. A match with neither team decided yet is passed on with none
+ * (#3252), for its kickoff; one with one team decided is left out, the knockout's normal state
+ * while the other side's tie is still to play.
  */
 export function toWorldCupScheduledGames(matches: readonly FifaMatch[]): ProviderScheduledGame[] {
   return matches.flatMap((match) => {
     const slotPlace = gamePlaceOf(WORLD_CUP_MATCHES_ENDPOINT, match);
     const home = match.home_team?.id;
     const away = match.away_team?.id;
-    if (home === undefined || away === undefined) return [];
+    if ((home === undefined) !== (away === undefined)) return [];
     return [{
       games: [{ providerGameId: String(required(match.id, WORLD_CUP_MATCHES_ENDPOINT.path, 'a match', 'id')), gameNumber: 1 }],
       ...(slotPlace !== null && { slotPlace }),
-      homeTeamExternalId: participantFeedId(home),
-      awayTeamExternalId: participantFeedId(away),
+      teams: home === undefined || away === undefined ? null : { homeExternalId: participantFeedId(home), awayExternalId: participantFeedId(away) },
       scheduledAt: match.datetime ? { at: new Date(match.datetime), precision: StartPrecision.DATE_TIME } : null,
     }];
   });

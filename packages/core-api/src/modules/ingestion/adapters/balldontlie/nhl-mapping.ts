@@ -12,9 +12,10 @@
 import { BalldontlieContractError, type BalldontlieClient } from './balldontlie-client';
 import { nhlGameListSchema, nhlPlayerListSchema, nhlStartInstantSchema, nhlTeamListSchema, type NhlGame, type NhlPlayer, type NhlTeam } from './nhl-contract';
 import { readRoster, type VendorRosterRow } from './roster-read';
-import { type PlayoffGame, type PlayoffTeam } from './series-playoffs';
+import { listedPlayoffGame, type ListedPlayoffGame, type PlayoffGame, type PlayoffTeam } from './series-playoffs';
 import type { PlayoffsSource, SeriesLeaguePaths } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
+import { listedTeamsOf, statusHasStarted } from './competition-status';
 import { POSTSEASON_FLAG_REQUEST } from './provider-slot-places';
 import { StartPrecision } from '@poolmaster/shared/domain';
 
@@ -50,19 +51,19 @@ function nhlGameStart(game: NhlGame, path: string, row: string): Pick<PlayoffGam
   return { start: Date.parse(time), startPrecision: StartPrecision.DATE_TIME };
 }
 
-export function toNhlPlayoffGame(game: NhlGame, path: string): PlayoffGame {
+/** A game with both its teams, or none while the league lists it before they are known (#3252). */
+export function toNhlPlayoffGame(game: NhlGame, path: string): ListedPlayoffGame {
   const row = `game ${game.id === undefined ? '(no id)' : String(game.id)}`;
-  return {
+  const teams = listedTeamsOf(game.home_team, game.away_team, { path, game: row, homeField: 'home_team', awayField: 'away_team' }, statusHasStarted(game.status_state));
+  return listedPlayoffGame({
     id: required(game.id, path, row, 'id'),
     season: required(game.season, path, row, 'season'),
     postseason: required(game.postseason, path, row, 'postseason'),
     ...nhlGameStart(game, path, row),
-    home: toNhlPlayoffTeam(required(game.home_team, path, row, 'home_team'), path),
-    away: toNhlPlayoffTeam(required(game.away_team, path, row, 'away_team'), path),
     state: game.status_state,
     homeScore: game.home_score ?? null,
     awayScore: game.away_score ?? null,
-  };
+  }, teams === null ? null : { home: toNhlPlayoffTeam(teams.home, path), away: toNhlPlayoffTeam(teams.away, path) });
 }
 
 

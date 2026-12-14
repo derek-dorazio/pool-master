@@ -6,7 +6,7 @@ import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec
 import { ncaaFullBracket } from '../../../support/ncaa-full-bracket';
 import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
-import { mappedSeasonTypes } from '../../../support/provider-places';
+import { mappedSeasonTypes, post } from '../../../support/provider-places';
 
 /**
  * The adapter's NCAA basketball tournament reads, men's and women's, against a fake BALLDONTLIE
@@ -161,7 +161,9 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
 
       // Two First Four games in this bracket: 62 teams placed straight into the round of 64, and 4 who play in.
       expect(detail?.participants).toHaveLength(66);
-      expect(detail?.games).toHaveLength(32);
+      expect(detail?.games?.filter((game) => game.teams !== null)).toHaveLength(32);
+      // Each later round's game the bracket lists before its teams are decided comes with none (#3252), for its kickoff.
+      expect(detail?.games?.filter((game) => game.teams === null).map((game) => game.slotPlace)).toEqual([post(3), post(4), post(5), post(6), post(7)]);
     });
 
     it('gives a women\'s tournament its games and no bracket, as the men\'s', async () => {
@@ -299,7 +301,7 @@ describe('BalldontlieAdapter (NCAA basketball conference tournaments, read by th
 
     const detail = await harness.adapter.getEventDetails('2025', feedScope('ncaab', '2025', [], undefined, { span: SPAN }));
 
-    expect(detail?.games?.map((game) => [game.games[0].providerGameId, game.homeTeamExternalId, game.awayTeamExternalId, game.slotPlace])).toEqual([
+    expect(detail?.games?.map((game) => [game.games[0].providerGameId, game.teams?.homeExternalId, game.teams?.awayExternalId, game.slotPlace])).toEqual([
       ['9001102', '3103', '3104', undefined],
       ['9001103', '3101', '3103', undefined],
     ]);

@@ -1,4 +1,5 @@
-import { ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
+import type { ProviderScheduledGame } from '../../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
@@ -190,10 +191,19 @@ describe('an NCAA men\'s tournament\'s games from the vendor\'s bracket (#1728)'
   const firstFourPlayed = ncaabBracketListSchema.parse({ data: ncaaFullBracket({ firstFourFinal: true }) }).data;
 
   it('gives every game with both teams coded by the vendor\'s own round, the First Four\'s included and no round counted from it, a First Four side\'s game once its winner shows in it', () => {
-    const games = toNcaaScheduledGames(whole);
-    expect(games.map((game) => game.slotPlace)).toEqual([post(1), post(1), ...Array.from({ length: 30 }, () => post(2))]);
-    expect(toNcaaScheduledGames(firstFourPlayed)).toHaveLength(34);
-    expect(toNcaaScheduledGames(womens2025).map((game) => game.slotPlace)).toEqual([post(0), post(1), post(1), post(6)]);
+    const paired = (games: ProviderScheduledGame[]) => games.filter((game) => game.teams !== null);
+    expect(paired(toNcaaScheduledGames(whole)).map((game) => game.slotPlace)).toEqual([post(1), post(1), ...Array.from({ length: 30 }, () => post(2))]);
+    expect(paired(toNcaaScheduledGames(firstFourPlayed))).toHaveLength(34);
+    expect(paired(toNcaaScheduledGames(womens2025)).map((game) => game.slotPlace)).toEqual([post(0), post(1), post(1), post(6)]);
+  });
+
+  it('gives a later round\'s game with neither team decided yet with no teams, its round and its kickoff (#3252), and leaves out one with one team decided, the bracket\'s state while the other side is still to play', () => {
+    const teamless = toNcaaScheduledGames(whole).filter((game) => game.teams === null);
+    expect(teamless.map((game) => game.slotPlace)).toEqual([post(3), post(4), post(5), post(6), post(7)]);
+    const [final] = whole.filter((game) => game.round === 7);
+    const oneSide = { ...final, home_team: { id: 101, seed: '1', name: 'Duke' } };
+    expect(toNcaaScheduledGames([oneSide])).toEqual([]);
+    expect(toNcaaScheduledGames([final])).toEqual([{ games: [{ providerGameId: String(final.game_id), gameNumber: 1 }], slotPlace: post(7), teams: null, scheduledAt: final.date ? { at: new Date(final.date), precision: StartPrecision.DATE_TIME } : null }]);
   });
 });
 
