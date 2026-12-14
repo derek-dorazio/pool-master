@@ -68,9 +68,10 @@ cannot, and the proposal says why.
    starts at zero findings and takes no markers and no list.
 
 New code adds no allow marker of any word, under an old rule or a new one. The markers and lists
-that exist are decided by their tickets (`workflow-rules.md` §3 *Allow markers*). The one list a
-change may still add to is the retired-names registry, which is a countdown of work an open
-ticket owns and is deleted when its epic closes (`workflow-rules.md` §1 *Grounding a plan in
+that exist are decided by their tickets (`workflow-rules.md` §3 *Allow markers*). The only lists a
+change may still add to are the retired-names registry, which is a countdown of work an open
+ticket owns and is deleted when its epic closes, and a new sport's one definition export in the
+frozen sport registry (`workflow-rules.md` §1 *Grounding a plan in
 code before it is reviewed*).
 
 npm workspaces link every package at the repository root, so "package A may not import package B"

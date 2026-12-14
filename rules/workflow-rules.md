@@ -222,7 +222,9 @@ retires or moves a fact:
   entry goes when the epic closes (*When an epic closes*). This file is a countdown of work an
   open ticket owns, not an exception list: every entry names its ticket, only counts down and
   is deleted at the epic's close, so it stands under `architecture-principles.md` principle 8.
-  It is the one use of `baseline-raises.json` a new change may make.
+  A new change may declare two things in `baseline-raises.json` and nothing else: a retired
+  name, and a new sport's one definition export in `scripts/sport-registry-frozen.json` (the
+  `add-sport` skill). Neither excuses a finding.
 - **Re-map owners after every split.** When a ticket is split or merged, one pass checks that
   each plan line and each reader hit has exactly one owning ticket. A line that was carried
   "by slices 7 and 8" is carried by neither.
