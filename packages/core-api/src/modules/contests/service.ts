@@ -1497,12 +1497,11 @@ export class ContestService {
       : [];
     const gameRowIds = weekGameFieldRowIds(currentWeekMatches.map(({ match }) => match));
     const gameRows = gameRowIds.length === 0 ? [] : await this.deps.fieldRows.findByIds(gameRowIds);
-    const participantById = new Map((await this.deps.participants.findByIds([...new Set([...missedParticipantIds, ...gameRows.map((row) => row.participantId)])]))
-      .map((participant) => [participant.id, participant]));
-    const teamLabelOf = new Map([...missedParticipantIds].flatMap((participantId) => {
-      const participant = participantById.get(participantId);
-      return participant === undefined ? [] : [[participantId, participant.shortName ?? participant.name] as const];
-    }));
+    const participants = await this.deps.participants.findByIds([...new Set([...missedParticipantIds, ...gameRows.map((row) => row.participantId)])]);
+    const participantById = new Map(participants.map((participant) => [participant.id, participant]));
+    const teamLabelOf = new Map(participants
+      .filter((participant) => missedParticipantIds.has(participant.id))
+      .map((participant) => [participant.id, participant.shortName ?? participant.name]));
     const teamOf = teamByFieldRow(new Map(gameRows.map((row) => [row.id, gamePickTeamOf(row, participantById.get(row.participantId))])));
     const currentWeekGames = currentWeekMatches.map(({ match, kickoff, kickoffScheduled }) => ({
       sportEventRoundMatchId: match.id,
