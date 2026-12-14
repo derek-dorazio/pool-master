@@ -47,7 +47,8 @@ import { championshipModule } from './modules/championship/routes';
 import { championshipYearsAdminModule } from './modules/championship/year-admin-routes';
 import { ChampionshipYearAdminService } from './modules/championship/year-admin-service';
 import { historyModule } from './modules/history/routes';
-import { createYearReviewService } from './modules/history/wiring';
+import { HistoryService } from './modules/history/service';
+import { YearReviewService } from './modules/history/year-review-service';
 import { contestManagementModule } from './modules/contest-management/routes';
 import { contestConfigTemplatesModule } from './modules/contest-config-templates/routes';
 import { eventsModule } from './modules/events/routes';
@@ -62,7 +63,8 @@ import { ChampionshipYearSettleScheduler } from './modules/championship/year-set
 import { ChampionshipYearCheck } from './modules/championship/year-check-service';
 import { CupCrowningService } from './modules/cups/cup-crowning-service';
 import { ProviderRemapService } from './modules/ingestion/remap/provider-remap-service';
-import { createCupService } from './modules/cups/wiring';
+import { CupService } from './modules/cups/service';
+import { createEventPageService } from './modules/event-pages/wiring';
 import { createChampionshipService } from './modules/championship/wiring';
 import { sportsModule } from './modules/sports/routes';
 import { sportLeaguesModule } from './modules/sport-leagues/routes';
@@ -166,6 +168,7 @@ import { ProviderRateLimitWatch } from './modules/ingestion/findings/provider-ra
 import { ParticipantService } from './modules/participants/service';
 import { registerConfiguredProviders, type SportDataProviderFactory } from './modules/ingestion/core/provider-wiring';
 import { createContestService, createContestSettlementService } from './modules/contests/wiring';
+import { createContestOpeningReader } from './modules/contest-management/wiring';
 import { rebuildLeaderboardsJobHandler } from './modules/contests/leaderboard-rebuild-job-requests';
 import { settleContestJobHandler } from './modules/contests/settle-slot-job-requests';
 import { buildPlayerTierSetsJobHandler } from './modules/events/player-tier-sets-job';
@@ -351,14 +354,58 @@ export function buildApp(options: BuildAppOptions = {}) {
     logger: app.log,
   });
   // A league's championship year closes once nothing in it is unfinished (#2021), on the close jobs' handlers.
-  const championshipYears = new ChampionshipYearCloseService({ now: systemClock, years: adapters.leagueChampionshipYears, standings: createChampionshipService(prisma, app.log), domainEvents, logger: app.log });
+  const championshipService = createChampionshipService(prisma, app.log);
+  const championshipYears = new ChampionshipYearCloseService({ now: systemClock, years: adapters.leagueChampionshipYears, standings: championshipService, domainEvents, logger: app.log });
+  // The one cup service (#841): the cups routes, contest creation, a league's history and the crowning job all read cups through it.
+  const cupService = new CupService({
+    now: systemClock,
+    cups: adapters.cups,
+    leagues: adapters.leagues,
+    pointsProfiles: adapters.pointsProfiles,
+    liveContests: leaderboardRebuilder,
+    squads: adapters.squads,
+    sportLeagues: adapters.sportLeagues,
+    logger: app.log,
+  });
+  // A league's past (#837), for its routes and the year's review.
+  const historyService = new HistoryService({
+    finishes: adapters.championships,
+    squads: adapters.squads,
+    leagues: adapters.leagues,
+    championship: championshipService,
+    cups: cupService,
+    closedYears: adapters.leagueChampionshipYears,
+    contests: adapters.contests,
+    now: systemClock,
+    logger: app.log,
+  });
   // A closed year's review goes out by itself (#2666), on its own job.
-  const yearReviews = createYearReviewService(prisma, { email, planEntitlements, logger: app.log });
+  const yearReviews = new YearReviewService({
+    history: historyService,
+    leagues: adapters.leagues,
+    memberships: adapters.leagueMemberships,
+    squadMemberships: adapters.squadMemberships,
+    users: adapters.users,
+    appBaseUrl,
+    email,
+    planEntitlements,
+    logger: app.log,
+  });
+  // The public event pages (#1007), for their routes and the commissioner notices that link to them.
+  const eventPageService = createEventPageService({
+    now: systemClock,
+    pages: adapters.eventPages,
+    openingReader: () => createContestOpeningReader(prisma),
+    clutchCardOffering: adapters.clutchCardOfferings,
+    polls: adapters.pollRanks,
+    scoringProfiles: adapters.platformScoringProfiles,
+    logger: app.log,
+  });
   // Cups crown on their own (#2036), and a correction to a crowned cup's contest is a finding.
   const cupCrowning = new CupCrowningService({
     now: systemClock,
     cups: adapters.cups,
-    standings: createCupService(prisma, app.log, planEntitlements),
+    standings: cupService,
     findings: syncFindings,
     jobs: backgroundJobs,
     logger: app.log,
@@ -410,7 +457,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   // Each league's Premium preview ending reminder is a job the preview notices sweep queues (#2852).
   const planPreviewNotices = createPlanPreviewNotices(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements });
   // Each league's commissioner notices are a job the commissioner notices sweep queues (#2850).
-  const commissionerNotices = createCommissionerNotices(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
+  const commissionerNotices = createCommissionerNotices(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, eventPages: eventPageService });
   // Live standings have no sweep: a results write queues its event's job, which queues each live contest's (#2849).
   const liveStandings = createLiveStandings(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements });
   // Each draft event's warning runs as its own job, which the sweep queues (#2917).
@@ -793,18 +840,19 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(squadsModule, { prefix: '/api/v1/leagues/:id/squads', email, memberJoined });
   app.register(invitationsModule, { prefix: '/api/v1/invitations', email, memberJoined });
   app.register(teamInvitationsModule, { prefix: '/api/v1/team-invitations', email, memberJoined, signInRateLimit });
-  app.register(contestsModule, { prefix: '/api/v1/leagues/:id/contests', email, planEntitlements, domainEvents });
+  app.register(contestsModule, { prefix: '/api/v1/leagues/:id/contests', email, planEntitlements, domainEvents, cupService });
   app.register(contestManagementModule, {
     prefix: '/api/v1/leagues/:id/contest-management',
     email,
     planEntitlements,
     domainEvents,
+    cupService,
   });
   app.register(contestsByIdModule, { prefix: '/api/v1/contests', email, planEntitlements });
   // A closed championship year needs PAST_YEARS on the routes that read one (#2021).
-  app.register(cupsModule, { prefix: '/api/v1/leagues/:id/cups', planEntitlements, closedYears: adapters.leagueChampionshipYears });
+  app.register(cupsModule, { prefix: '/api/v1/leagues/:id/cups', planEntitlements, closedYears: adapters.leagueChampionshipYears, cupService, cups: adapters.cups, leagueMemberships: adapters.leagueMemberships });
   app.register(championshipModule, { prefix: '/api/v1/leagues/:id/championship', planEntitlements, closedYears: adapters.leagueChampionshipYears });
-  app.register(historyModule, { prefix: '/api/v1/leagues/:id/history', planEntitlements, closedYears: adapters.leagueChampionshipYears });
+  app.register(historyModule, { prefix: '/api/v1/leagues/:id/history', planEntitlements, closedYears: adapters.leagueChampionshipYears, historyService, leagueMemberships: adapters.leagueMemberships });
   app.register(contestConfigTemplatesModule, { prefix: '/api/v1/contest-config-templates', cdn });
   app.register(eventsModule, {
     prefix: '/api/v1/events',
@@ -837,7 +885,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(platformPointsProfilesModule, { prefix: '/api/v1/points-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
   app.register(championshipYearsAdminModule, { prefix: '/api/v1/championship-years', championshipYearsAdmin: new ChampionshipYearAdminService({ now: systemClock, years: adapters.championshipYears }) });
   app.register(platformChampionshipProfilesModule, { prefix: '/api/v1/championship-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
-  app.register(eventPagesModule, { prefix: '/api/v1/event-pages' });
+  app.register(eventPagesModule, { prefix: '/api/v1/event-pages', eventPageService });
   app.register(participantsModule, { prefix: '/api/v1/participants', domainEvents });
   app.register(platformModule, { prefix: '/api/v1/platform', ingestionConfigService, platformSettingsService, cdn });
   app.register(emailTestModule, { prefix: '/api/v1/platform/email', emailTest });

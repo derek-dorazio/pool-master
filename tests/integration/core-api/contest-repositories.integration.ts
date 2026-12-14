@@ -21,6 +21,7 @@ import { integrationSettlementWiring,
   cleanupTestData,
   createTestUser,
   getAppPrisma,
+  integrationEventPages,
   getPrisma,
   integrationBackgroundJobs,
   setupIntegrationTests,
@@ -2650,6 +2651,7 @@ describe('Commissioner notices, a job per league (#2850)', () => {
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
       appBaseUrl: 'https://app.example.test',
       logger: fakeLogger(),
+      eventPages: integrationEventPages(),
     });
   }
 
