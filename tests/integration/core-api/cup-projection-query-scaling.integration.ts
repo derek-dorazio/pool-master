@@ -260,7 +260,7 @@ function projectionCase(seedContest: LiveContestSeed) {
     rowsShown: (response: Response) => {
       const { projection } = okBody(response, CupProjectionResponseSchema);
       // The first team leads every live contest, so each one reached its leaderboard read.
-      expect(expectDefined(projection.standings[0]).gained).toBeGreaterThan(expectDefined(projection.standings[1]).gained);
+      expect(expectDefined(projection.standings[0]).points).toBeGreaterThan(expectDefined(projection.standings[1]).points);
       return projection.contests.length;
     },
   };

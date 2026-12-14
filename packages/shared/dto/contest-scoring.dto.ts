@@ -24,8 +24,6 @@ const boundsSchema = (what: string) => z.object({
 }).describe(`The range of ${what}.`);
 
 export const ContestScoringBoundsDtoSchema = z.object({
-  unplayedRoundToPar: boundsSchema('what an unplayed golf round scores against par'),
-  finishPlaces: boundsSchema('how many finishing places score'),
   placePoints: boundsSchema('what one finishing place scores'),
   didNotFinishPoints: boundsSchema('what a runner that did not finish scores'),
   pointsPerWin: boundsSchema('what a win in the first covered round scores'),

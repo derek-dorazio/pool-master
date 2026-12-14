@@ -129,7 +129,6 @@ describe('SDK Functional: Leagues', () => {
     });
 
     expect(commissionerSquads.data?.squads).toHaveLength(1);
-    expect(commissionerSquads.data?.squads[0]?.createdBy).toBe(commissioner.userId);
     expect(commissionerSquads.data?.squads[0]?.memberCount).toBe(1);
     expect(commissionerSquads.data?.squads[0]?.name).toBe(
       `${commissioner.firstName} ${commissioner.lastName}`,
@@ -338,7 +337,6 @@ describe('SDK Functional: Leagues', () => {
     expect(invitationResponse.data?.invitation.inviteCode).toBeTruthy();
     expect(invitationResponse.data?.invitation.status).toBe('PENDING');
     expect(invitationResponse.data?.invitation.currentUses).toBe(0);
-    expect(invitationResponse.data?.invitation.maxUses).toBe(1);
     expect(invitationResponse.data?.invitation.invitedBy).toBe(commissioner.userId);
 
     const acceptResponse = await acceptInvitation({

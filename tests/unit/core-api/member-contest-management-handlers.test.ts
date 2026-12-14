@@ -170,7 +170,7 @@ describe('contest management handlers', () => {
     const reply = await callHandler(handlers.listOfferings, stubRequest({ params: { id: 'league-1' } }));
 
     expect(listOfferings).toHaveBeenCalledWith();
-    expect(reply.body).toEqual({ offerings: [{ ...offering, startsAt: '2027-04-08T12:00:00.000Z', endsAt: null }], events, sports: [Sport.FOOTBALL, Sport.GOLF] });
+    expect(reply.body).toEqual({ offerings: [{ ...offering, openingReason: undefined, startsAt: '2027-04-08T12:00:00.000Z', endsAt: null }], events, sports: [Sport.FOOTBALL, Sport.GOLF] });
   });
 
   it('lists the league\'s favorite sport leagues\' events first and its sports in picker order, reading the order for the league asked about (#2722)', async () => {

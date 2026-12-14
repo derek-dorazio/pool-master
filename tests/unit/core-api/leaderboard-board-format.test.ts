@@ -84,6 +84,8 @@ const SHAPE_HASH_BY_FORMAT: Readonly<Record<number, string>> = {
   37: 'b4104126d741153b596f6c28fb8529513fb7fcaf4f0dd98e46a7db95c0096dd1',
   // #3140: a contest board names the round columns it shows (roundNumbers), in round order.
   38: 'ced32e7f5aef57c0a3117eb66c0ceda8936c03d585c8ac24193e9dcdae7bb7cd',
+  // #3137: ten fields no client reads become optional (still written), so #3212 can remove them once this deploys.
+  39: 'e5805ad1929eb8a5c6a7df1de7c2a969a576578e5e69380c940bc6ce0fae44bd',
 };
 
 const LEADERBOARD_RESPONSES = ['ContestLeaderboardResponse', 'BracketLeaderboardResponse', 'PickEmLeaderboardResponse', 'SurvivorLeaderboardResponse'];

@@ -248,7 +248,7 @@ describe('Bracket contest entry page', () => {
     primeMocks({ gamePicks: gamePicksFixture({ games: filled }) });
     saveGamePicksMock.mockResolvedValue({ data: gamePicksFixture({ games: filled, tiebreakerValue: 141, canSubmit: true }) });
     submitGamePicksMock.mockResolvedValue({
-      data: gamePicksFixture({ games: filled, tiebreakerValue: 141, status: 'SUBMITTED', submittedAt: '2099-03-02T12:00:00.000Z' }),
+      data: gamePicksFixture({ games: filled, tiebreakerValue: 141, status: 'SUBMITTED' }),
     });
     renderBracketEntry();
 

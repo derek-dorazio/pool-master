@@ -30,13 +30,13 @@ function renderEntries(contestId: string, status: ContestStatus | undefined) {
 describe('useContestEntriesQuery', () => {
   beforeEach(() => {
     listContestEntriesMock.mockReset();
-    listContestEntriesMock.mockResolvedValue({ data: { entries: [], picksRevealed: true } });
+    listContestEntriesMock.mockResolvedValue({ data: { entries: [] } });
   });
 
   it('reads the one contest\'s entries and whether its picks are revealed', async () => {
     const { result } = renderEntries('contest-1', ContestStatus.OPEN);
 
-    await waitFor(() => expect(result.current.data).toEqual({ entries: [], picksRevealed: true }));
+    await waitFor(() => expect(result.current.data).toEqual({ entries: [] }));
     expect(listContestEntriesMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1' } }));
   });
 
@@ -76,7 +76,7 @@ describe('useMyContestEntries', () => {
       data: {
         entries: [
           buildContestEntry({ id: 'a-1', contestId: 'contest-a' }),
-          buildContestEntry({ id: 'a-2', contestId: 'contest-a', entryNumber: 2 }),
+          buildContestEntry({ id: 'a-2', contestId: 'contest-a' }),
           buildContestEntry({ id: 'b-1', contestId: 'contest-b' }),
         ],
         places: [

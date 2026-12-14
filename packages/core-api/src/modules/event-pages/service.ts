@@ -13,7 +13,6 @@ import {
   offeredTemplates,
   playerPickLeagueIds,
   ScoringDefinition,
-  type ContestOpeningReason,
   EventPageOfferState,
   type EventPage,
   type EventPageLookup,
@@ -38,8 +37,6 @@ export class EventPageNotFoundError extends Error {
 export interface EventPageOfferView {
   offer: EventPageOffer;
   state: EventPageOfferState;
-  /** What a NOT_YET offer waits for (`ContestOpeningReason`); null when OPEN. */
-  waitingFor: ContestOpeningReason | null;
   nextSlot: EventPageNextSlot;
   /** When the setup's cutoff on the slot's event falls, after which this offer no longer shows as it does now. */
   closesAt: Date;
@@ -218,10 +215,10 @@ async function showOffer(
       contestType: offer.template.contestType,
       ...(slotDefinitionId !== undefined && { startSlot: { seasonSlotId: nextSlot.seasonSlotId, slotDefinitionId } }),
     };
-    const { opening, reason, closesAt } = await askOpening(nextSlot.sportEventId, setup);
+    const { opening, closesAt } = await askOpening(nextSlot.sportEventId, setup);
     if (opening !== ContestOpening.CLOSED && closesAt !== null) {
       const state = opening === ContestOpening.OPEN ? EventPageOfferState.OPEN : EventPageOfferState.NOT_YET;
-      return { offer, state, waitingFor: reason, nextSlot, closesAt };
+      return { offer, state, nextSlot, closesAt };
     }
   }
   return null;

@@ -53,7 +53,7 @@ describe('pool-master-rop.78.11 auth session cache', () => {
   it('pool-master-rop.78.11 clears auth server-state without a Zustand mirror', () => {
     const queryClient = createQueryClient();
     queryClient.setQueryData(AUTH_ME_QUERY_KEY, buildUser());
-    queryClient.setQueryData(AUTH_REFRESH_QUERY_KEY, { expiresIn: 900 });
+    queryClient.setQueryData(AUTH_REFRESH_QUERY_KEY, { csrfToken: 'csrf' });
 
     clearAuthSession(queryClient);
 

@@ -112,7 +112,6 @@ export function toSelectionStateResponse(view: SelectionView): SelectionStateRes
     tiebreaker: view.tiebreaker,
     selectionGroups: view.selectionGroups.map(toSelectionGroupDto),
     pickHistories: view.picks.map(toPickHistoryDto),
-    availableParticipantIds: view.availableSportEventParticipantIds,
     isComplete: view.isComplete,
     lineupSummary: view.lineupSummary,
   };
@@ -137,7 +136,6 @@ export function toRosterPickPreviewResponse(preview: LineupPreview): RosterPickP
     contestType: preview.contestType,
     rosterSize: preview.rosterSize,
     selectionGroups: preview.selectionGroups.map(toSelectionGroupDto),
-    availableParticipantIds: preview.availableSportEventParticipantIds,
     pickCount: preview.pickCount,
     isComplete: preview.isComplete,
     lineupSummary: preview.lineupSummary,

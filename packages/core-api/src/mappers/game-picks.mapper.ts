@@ -80,7 +80,6 @@ export function toGamePicksResponse(view: GamePicksView): GamePicksResponse {
     slate: slateDto(view.slate),
     survivor: view.survivor,
     status: view.status,
-    submittedAt: view.submittedAt?.toISOString() ?? null,
     picksCloseInRound: view.picksCloseInRound,
     ownEntry: view.ownEntry,
     canSubmit: view.canSubmit,

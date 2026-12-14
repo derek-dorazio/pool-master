@@ -150,7 +150,6 @@ function buildEntry(overrides: Partial<{
   squadId: string;
   squadName: string;
   name: string;
-  entryNumber: number;
   picksCount: number;
   status: 'DRAFT' | 'SUBMITTED';
   participants: Array<{
@@ -167,13 +166,11 @@ function buildEntry(overrides: Partial<{
     contestId: 'contest-1',
     squadId: overrides.squadId ?? 'squad-1',
     squadName: overrides.squadName ?? 'Birdie Hunters',
-    entryNumber: overrides.entryNumber ?? 1,
     name: overrides.name ?? 'Birdie Hunters Entry 1',
     // A one-event contest: the entry's status on its event's entry slot (#713, #2016).
     slots: [{
       contestSeasonSlotId: 'contest-slot-event-1',
       status: overrides.status ?? 'SUBMITTED',
-      submittedAt: (overrides.status ?? 'SUBMITTED') === 'SUBMITTED' ? '2026-04-15T00:00:00.000Z' : null,
     }],
     tiebreakerValue: null,
     picksCount: overrides.picksCount ?? 0,
@@ -185,7 +182,6 @@ function buildEntry(overrides: Partial<{
 
 function primeMocks(opts?: {
   contestStatus?: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
-  picksRevealed?: boolean;
   entries?: ReturnType<typeof buildEntry>[];
   myTeamId?: string;
   role?: 'MEMBER' | 'COMMISSIONER';
@@ -218,8 +214,7 @@ function primeMocks(opts?: {
   salaryCap?: number;
 }) {
   const contestStatus = opts?.contestStatus ?? 'OPEN';
-  const picksRevealed = opts?.picksRevealed ?? (contestStatus !== 'OPEN' && contestStatus !== 'DRAFT');
-  const entries = opts?.entries ?? [];
+    const entries = opts?.entries ?? [];
   const myTeamId = opts?.myTeamId ?? 'squad-1';
   const myEntries = entries.filter((entry) => entry.squadId === myTeamId);
 
@@ -305,7 +300,6 @@ function primeMocks(opts?: {
     data: {
       contestId: 'contest-1',
       total: entries.length,
-      picksRevealed,
       entries,
     },
   });
@@ -360,7 +354,7 @@ const PICKS = [
 ];
 
 const MINE = buildEntry({ id: 'entry-1', squadId: 'squad-1', name: 'Birdie Hunters 1', picksCount: 2, participants: PICKS });
-const MY_DRAFT = buildEntry({ id: 'entry-2', squadId: 'squad-1', name: 'Birdie Hunters 2', entryNumber: 2, picksCount: 1, status: 'DRAFT', participants: [] });
+const MY_DRAFT = buildEntry({ id: 'entry-2', squadId: 'squad-1', name: 'Birdie Hunters 2', picksCount: 1, status: 'DRAFT', participants: [] });
 const THEIRS = buildEntry({ id: 'entry-3', squadId: 'squad-other', squadName: 'Other Team', name: 'Other Team 1', picksCount: 6 });
 
 describe('ContestEntryListPage — a contest\'s page while entries are open', () => {

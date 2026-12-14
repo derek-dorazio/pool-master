@@ -119,7 +119,7 @@ test('a synced golf tournament\'s roster contests are set up in two leagues, pic
       };
       expect([26, 27, 28, 29].map(outcome)).toEqual([['ELIMINATED', 'FINISHED'], ['ELIMINATED', 'FINISHED'], ['WITHDRAWN', 'DID_NOT_FINISH'], ['WITHDRAWN', 'DISQUALIFIED']]);
       expect([1, 2].map((index) => byName(golfers[index])?.standing?.displayPosition)).toEqual(['T2', 'T2']);
-      for (const entry of entries) totals.set(entry.entryId, entry.totalScore);
+      for (const entry of entries) totals.set(entry.entryId, entry.totalScore ?? null);
       if (contest === budget) {
         const worst = new Set(castLeague.leans.filter(([, lean]) => lean === 'WORST').map(([member]) => member.squadId));
         expect(entries.filter((entry) => worst.has(entry.squadId)).some((entry) => entry.picks.some((pick) => (pick.golf?.unplayedRoundNumbers.length ?? 0) > 0))).toBe(true);
