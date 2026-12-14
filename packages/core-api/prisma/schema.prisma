@@ -6596,7 +6596,7 @@ model SportLeagueSeasonCompetitionSeedGroup {
   /// Source: FK (SportLeagueCompetitionSeedGroup). Write: ONCE.
   seedGroupId                    String   @map("seed_group_id") @db.Uuid
   /// The group's name this Season, as the league publishes it: East, Fort Worth 1. Never translated.
-  /// Source: ADMIN (the root admin's Season seed group names PUT, the set-bracket-seeds skill). Write: UPDATED.
+  /// Source: ADMIN (`seedGroupNames` on the root admin's Season slot bracket seats PUT, the set-bracket-seeds skill). Write: UPDATED.
   name                           String   @db.VarChar(100)
   createdAt                      DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                      DateTime @updatedAt @map("updated_at") @db.Timestamptz
