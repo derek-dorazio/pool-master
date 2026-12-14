@@ -6,10 +6,6 @@ import test from 'node:test';
 import { ScenarioStore } from './scenario-store';
 import { loadTourSeedScenarios } from './tour-seeds';
 
-/* eslint-disable @typescript-eslint/no-floating-promises --
- * node:test registers top-level tests unawaited; see scenario-store.test.ts for why these
- * are not prefixed with `void`. */
-
 const scenarioDir = resolve(process.cwd(), 'contest-feed-scenarios');
 const minuteMs = 60 * 1000;
 

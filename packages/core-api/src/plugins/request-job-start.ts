@@ -38,8 +38,7 @@ export function actsAs(request: FastifyRequest, trigger: PersonJobTrigger): void
  * Callback style for the same reason as the read memo: every later hook and the handler run
  * inside the scope.
  */
-// eslint-disable-next-line @typescript-eslint/require-await -- registered like the other plugins.
-async function requestJobStartPlugin(fastify: FastifyInstance): Promise<void> {
+function requestJobStartPlugin(fastify: FastifyInstance): void {
   fastify.addHook('onRequest', (request, _reply, done) => {
     runWithJobStartSource(
       () => {
