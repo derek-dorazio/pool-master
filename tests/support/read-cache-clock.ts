@@ -6,7 +6,7 @@
  */
 import { jest } from '@jest/globals';
 import type { PrismaClient } from '@prisma/client';
-import { readEventFieldCacheTtlMs } from '../../packages/core-api/src/modules/events/event-field-cache';
+import { readCacheTtlMs } from '../../packages/core-api/src/core/read-cache';
 
 export function passReadCacheTtl(): void {
   jest.useFakeTimers({
@@ -15,7 +15,7 @@ export function passReadCacheTtl(): void {
       'requestIdleCallback', 'cancelIdleCallback', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval',
       'setTimeout', 'clearTimeout',
     ],
-    now: Date.now() + readEventFieldCacheTtlMs(process.env) + 1,
+    now: Date.now() + readCacheTtlMs(process.env, 'EVENT_FIELD_CACHE_TTL_MS') + 1,
   });
 }
 

@@ -27,8 +27,7 @@ import { integrationSettlementWiring,
   setupIntegrationTests,
   teardownIntegrationTests,
   integrationSyncFindings,
-  endJobAnswer,
-} from '../helpers';
+  endJobAnswer, integrationAdapters, integrationContestService, integrationOfferings, integrationTiers } from '../helpers';
 import { fixtureSeasonId, freshEventEdition, keyedSlotDefinitionId } from '../../support/event-edition';
 import { mockFn } from '../../support/mock-fn';
 import { eventLocksAt } from '../../support/lock-rows';
@@ -211,7 +210,7 @@ async function byEvent(entry: ContestEntry) {
  */
 function entryReminderSweeps(options: Pick<Parameters<typeof createEntryReminders>[1], 'email' | 'readConfig'>) {
   const jobs = integrationBackgroundJobs();
-  const reminders = createEntryReminders(getAppPrisma(), { ...options, jobs: jobs.queue, appBaseUrl: 'https://app.example.test' });
+  const reminders = createEntryReminders(integrationAdapters(), { tiers: integrationTiers(), ...options, jobs: jobs.queue, appBaseUrl: 'https://app.example.test' });
   // One runner for every sweep, each job run at the time of the sweep that queued it.
   let sweptAt = new Date(0);
   const runner = jobs.runWith({ CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(reminders, () => sweptAt) });
@@ -2255,9 +2254,9 @@ describe('EventLifecycleService — starting an event\'s contests on the ports (
     await submitEntryEvent(alphaEntry.id, event.id, new Date());
     const send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }));
     const jobs = integrationBackgroundJobs();
-    const lifecycle = createEventLifecycleService(getAppPrisma(), { now: () => new Date(), domainEvents: testDomainEvents({ queue: jobs.queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(), goLiveJobs: jobs.queue });
-    const emailJobs = createContestEmailJobs(getAppPrisma(), {
-      notices: createContestNotices(getAppPrisma(), {
+    const lifecycle = createEventLifecycleService(integrationAdapters(), { now: () => new Date(), domainEvents: testDomainEvents({ queue: jobs.queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(), goLiveJobs: jobs.queue });
+    const emailJobs = createContestEmailJobs(integrationAdapters(), {
+      notices: createContestNotices(integrationAdapters(), { tiers: integrationTiers(),
         email: emailServiceOver({ providerName: 'smtp', send }),
         appBaseUrl: 'https://app.example.test',
         logger: fakeLogger(),
@@ -2347,16 +2346,16 @@ describe('EventLifecycleService — an event cancelled under a contest (#845 C7)
     await submitEntryEvent(entry.id, event.id, new Date());
     const send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }));
     const jobs = integrationBackgroundJobs();
-    const notices = createContestNotices(getAppPrisma(), {
+    const notices = createContestNotices(integrationAdapters(), { tiers: integrationTiers(),
       email: emailServiceOver({ providerName: 'smtp', send }),
       jobs: jobs.queue,
       appBaseUrl: 'https://app.example.test',
       logger: fakeLogger(),
     });
-    const emailJobs = createContestEmailJobs(getAppPrisma(), { notices, logger: fakeLogger() });
-    const lifecycle = createEventLifecycleService(getAppPrisma(), { now: () => new Date(),
+    const emailJobs = createContestEmailJobs(integrationAdapters(), { notices, logger: fakeLogger() });
+    const lifecycle = createEventLifecycleService(integrationAdapters(), { now: () => new Date(),
       domainEvents: testDomainEvents({ queue: jobs.queue, sportEventChanged: notices }),
-      contestSettlement: createContestSettlementService(getAppPrisma(), fakeLogger(), { domainEvents: testDomainEvents({ queue: jobs.queue, sportEventChanged: notices }), ...integrationSettlementWiring() }),
+      contestSettlement: createContestSettlementService(integrationAdapters(), fakeLogger(), { domainEvents: testDomainEvents({ queue: jobs.queue, sportEventChanged: notices }), ...integrationSettlementWiring() }),
       jobs: jobs.queue,
       findings: integrationSyncFindings(),
       goLiveJobs: jobs.queue,
@@ -2389,7 +2388,7 @@ describe('EventLifecycleService — an event cancelled under a contest (#845 C7)
 describe('Live standings, a job per live contest (#2849)', () => {
   function liveStandings() {
     const jobs = integrationBackgroundJobs();
-    return createLiveStandings(getAppPrisma(), {
+    return createLiveStandings(integrationAdapters(), { leaderboards: integrationContestService(),
       email: emailServiceOver({ providerName: 'smtp', send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' })) }),
       jobs: jobs.queue,
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
@@ -2501,7 +2500,7 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
     const { league, event } = await createLeagueAndEvent();
     const contests = await Promise.all(['One', 'Two', 'Three'].map((name) => createContest(league.id, event.id, `${name} Sweep Pool`, ContestStatus.OPEN)));
     const jobs = integrationBackgroundJobs();
-    const reminders = createEntryReminders(getAppPrisma(), {
+    const reminders = createEntryReminders(integrationAdapters(), { tiers: integrationTiers(),
       email: emailServiceOver({ providerName: 'smtp', send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' })) }),
       jobs: jobs.queue,
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
@@ -2528,7 +2527,7 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
   it('CONTEST_ENTRY_REMINDERS [run-twice]: a contest\'s check run again at the same time sends no second reminder and leaves its next check as the first run set it', async () => {
     const { open, before } = await remindedContest('Twice Checked Pool');
     const send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }));
-    const reminders = createEntryReminders(getAppPrisma(), {
+    const reminders = createEntryReminders(integrationAdapters(), { tiers: integrationTiers(),
       email: emailServiceOver({ providerName: 'smtp', send }),
       jobs: integrationBackgroundJobs().queue,
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
@@ -2645,7 +2644,7 @@ describe('Commissioner notices, a job per league (#2850)', () => {
   const NOW = new Date('2026-06-03T00:00:00.000Z');
 
   function commissionerNotices(send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }))) {
-    return createCommissionerNotices(getAppPrisma(), {
+    return createCommissionerNotices(integrationAdapters(), { offerings: integrationOfferings(),
       email: emailServiceOver({ providerName: 'smtp', send }),
       jobs: integrationBackgroundJobs().queue,
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),

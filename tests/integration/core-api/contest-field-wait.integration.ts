@@ -24,8 +24,7 @@ import {
   getPrisma,
   integrationEventLifecycle,
   setupIntegrationTests,
-  teardownIntegrationTests,
-} from '../helpers';
+  teardownIntegrationTests, integrationAdapters } from '../helpers';
 import { createEventOnRoundSlots, freshEventEdition } from '../../support/event-edition';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
@@ -86,7 +85,7 @@ async function knockout() {
 describe('createContestOpeningReader.isSlotFieldDecided against Postgres (#2015)', () => {
   it('reads a slot whose every game has both teams as decided, and one with a game still waiting for a team as not, until that team is placed', async () => {
     const { event, semifinalSlot, finalSlot, decideFinal } = await knockout();
-    const reader = createContestOpeningReader(getAppPrisma());
+    const reader = createContestOpeningReader(integrationAdapters());
 
     expect(await reader.isSlotFieldDecided(event.id, semifinalSlot)).toBe(true);
     expect(await reader.isSlotFieldDecided(event.id, finalSlot)).toBe(false);
@@ -96,7 +95,7 @@ describe('createContestOpeningReader.isSlotFieldDecided against Postgres (#2015)
 
   it('keeps a tiered contest starting at the final waiting for its teams while a bracket and pick\'em open, and opens a tiered contest starting at the semifinals', async () => {
     const { event, semifinalStart, finalStart } = await knockout();
-    const reader = createContestOpeningReader(getAppPrisma());
+    const reader = createContestOpeningReader(integrationAdapters());
     const now = new Date();
     const open = (contestType: ContestType, startSlot: typeof finalStart) => contestOpening(reader, event.id, { contestType, startSlot }, now);
 

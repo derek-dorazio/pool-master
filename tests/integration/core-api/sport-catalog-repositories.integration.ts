@@ -4,8 +4,7 @@ import {
   getAppPrisma,
   getPrisma,
   setupIntegrationTests,
-  teardownIntegrationTests,
-} from '../helpers';
+  teardownIntegrationTests, integrationTiers } from '../helpers';
 import { eventRows } from '../leaves-others';
 import { writeGolfRounds } from '../golf-rounds';
 import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
@@ -31,7 +30,6 @@ import { linkTestSlot, oneEventSlotId } from '../../support/test-slots';
 import { syncLeagueTo } from '../../support/league-sync';
 import { expectDefined } from '../../support/expect-defined';
 import { seasonTeamIdOf } from '../../support/season-team';
-import { createSportEventTierService } from '../../../packages/core-api/src/modules/events/wiring';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import { createEventRounds } from '../../support/slotted-events';
@@ -1135,7 +1133,7 @@ describe('SportEvent core repositories', () => {
     ]);
     const [before, after] = await (async () => {
       const first = await read();
-      await createSportEventTierService(getAppPrisma()).valueSyncedField(expectDefined(await new PrismaSportEventRepository(getAppPrisma()).findById(event.id) ?? undefined, 'event'));
+      await integrationTiers().valueSyncedField(expectDefined(await new PrismaSportEventRepository(getAppPrisma()).findById(event.id) ?? undefined, 'event'));
       return [first, await read()] as const;
     })().finally(() => getPrisma().contestConfigTemplate.deleteMany({ where: { id: template.id } }));
 
@@ -1182,7 +1180,7 @@ describe('SportEvent core repositories', () => {
     ]);
     const [before, after] = await (async () => {
       const first = await read();
-      await createSportEventTierService(getAppPrisma()).valueSyncedField(expectDefined(await new PrismaSportEventRepository(getAppPrisma()).findById(event.id) ?? undefined, 'event'));
+      await integrationTiers().valueSyncedField(expectDefined(await new PrismaSportEventRepository(getAppPrisma()).findById(event.id) ?? undefined, 'event'));
       return [first, await read()] as const;
     })().finally(() => getPrisma().contestConfigTemplate.deleteMany({ where: { id: template.id } }));
 
