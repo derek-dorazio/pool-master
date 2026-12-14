@@ -590,8 +590,10 @@ function feedOfEvent(
     placedGames: ReadonlyArray<{ externalId: string }>;
   } }>,
 ): { participants: SportEventDetail['participants']; games: SportEventDetail['games']; fieldFromFeed: boolean; fromPlacedGames: boolean } {
+  // A seats-fed field is its seats' (10h.2d); its games are the feed's, and the slate reads only those
+  // its seated teams play after their seats were set (#3175).
   if (slots.some(({ seasonSlot }) => seasonSlot.definition.competition.fieldSource === PrismaCompetitionFieldSource.SEATS)) {
-    return { participants: detail.participants, games: [], fieldFromFeed: false, fromPlacedGames: false };
+    return { participants: detail.participants, games: detail.games, fieldFromFeed: false, fromPlacedGames: false };
   }
   const restOfPhase = slots.some(({ seasonSlot }) => seasonSlot.definition.providerMappings.some((mapping) => placesByConfirmedGames(mapping.matchType)));
   if (!restOfPhase) return { participants: detail.participants, games: detail.games, fieldFromFeed: true, fromPlacedGames: false };

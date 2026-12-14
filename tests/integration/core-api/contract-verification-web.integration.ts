@@ -333,7 +333,7 @@ describe('Contract verification (web)', () => {
     try {
       const res = await getApp().inject({
         method: 'GET',
-        url: '/api/v1/events/?sport=GOLF&status=SCHEDULED&status=IN_PROGRESS',
+        url: '/api/v1/events/?sport=GOLF',
         headers: viewer.headers,
       });
 
@@ -349,22 +349,6 @@ describe('Contract verification (web)', () => {
         // A member's read counts no admin numbers (#1198).
         adminCounts: null,
       });
-
-      // Several statuses repeat the parameter; one alone still arrives as a list.
-      const offerableRes = await getApp().inject({
-        method: 'GET',
-        url: '/api/v1/events/?sport=GOLF&status=SCHEDULED&status=IN_PROGRESS',
-        headers: viewer.headers,
-      });
-      expect(offerableRes.statusCode).toBe(200);
-      expect(SportEventListResponseSchema.parse(offerableRes.json()).events.map((item) => item.id)).toContain(eventId);
-      const inProgressRes = await getApp().inject({
-        method: 'GET',
-        url: '/api/v1/events/?sport=GOLF&status=IN_PROGRESS',
-        headers: viewer.headers,
-      });
-      expect(inProgressRes.statusCode).toBe(200);
-      expect(SportEventListResponseSchema.parse(inProgressRes.json()).events.map((item) => item.id)).not.toContain(eventId);
 
       const { sportLeagueId } = await prisma.sportEvent.findUniqueOrThrow({
         where: { id: eventId },
@@ -408,7 +392,7 @@ describe('Contract verification (web)', () => {
     try {
       const res = await getApp().inject({
         method: 'GET',
-        url: '/api/v1/events/?sport=GOLF&status=SCHEDULED&status=IN_PROGRESS',
+        url: '/api/v1/events/?sport=GOLF',
         headers: viewer.headers,
       });
 

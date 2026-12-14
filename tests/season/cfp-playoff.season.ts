@@ -162,8 +162,11 @@ test('a synced fixed playoff with first-round byes, placed by date windows, is s
   // Each round: the root admin moves its window to now and the vendor brings its games into it, the
   // better seed wins, the scores sync reads it, and the vendor schedules the next round's games from
   // the bracket as it now stands (a bye seed's first game).
+  // Two rounds' windows never overlap, so a round's moved window starts once the last one's ends.
+  let lastWindowEnd = 0;
   for (let round = 0; round < ROUNDS.length; round += 1) {
-    const moved = Date.now();
+    const moved = Math.max(Date.now(), lastWindowEnd);
+    lastWindowEnd = moved + MOVED_WINDOW_MS;
     await must(setSeasonSlotWindow({ client: active.admin, path: { seasonSlotId: roundSlots[round].id }, body: { startsAt: new Date(moved).toISOString(), endsAt: new Date(moved + MOVED_WINDOW_MS).toISOString(), status: 'CONFIRMED' } }), `Move ${roundSlots[round].key}'s window to now`);
     const thisRound = games;
     await kickOffNow(active, league, [eventId], (to) => world.bringForward(thisRound, to), new Date(moved + KICKOFF_INTO_WINDOW_MS));

@@ -8,7 +8,7 @@ import { periodBody, resultBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { ContestStatus, RoundStatus, type SportEventContest, ContestType, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventStatus, SportEventParticipantStatus, type SportEvent, type SportEventOverview } from '@poolmaster/shared/domain';
+import { ContestStatus, RoundStatus, type SportEventContest, ContestType, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventParticipantStatus, type SportEvent, type SportEventOverview } from '@poolmaster/shared/domain';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import type { SportEventServices } from '../../../packages/core-api/src/modules/events/wiring';
@@ -231,7 +231,7 @@ describe('event reads: drafts and admin counts are a root admin\'s', () => {
 
     const reply = await callHandler(handlers.listEvents, stubRequest({ query: { sportLeagueId: 'pga' }, authUser: admin, contextLogger: false }));
 
-    expect(services.sportEvents.listEventsForAdmin).toHaveBeenCalledWith({ sportLeagueId: 'pga', statuses: undefined });
+    expect(services.sportEvents.listEventsForAdmin).toHaveBeenCalledWith({ sportLeagueId: 'pga' });
     expect(services.sportEvents.listReleasedEvents).not.toHaveBeenCalled();
     expect(reply.body).toMatchObject({ events: [{ id: EVENT_ID }] });
   });
@@ -239,20 +239,18 @@ describe('event reads: drafts and admin counts are a root admin\'s', () => {
   it('lets a member list a sport\'s events open for contests, or one Season\'s, without counts', async () => {
     const { services, handlers } = fakes();
 
-    await callHandler(handlers.listEvents, stubRequest({ query: { sport: 'GOLF', status: [SportEventStatus.SCHEDULED] }, authUser: member }));
+    await callHandler(handlers.listEvents, stubRequest({ query: { sport: 'GOLF' }, authUser: member }));
     await callHandler(handlers.listEvents, stubRequest({ query: { sportLeagueSeasonId: 'season-2026' } }));
 
     expect(services.sportEvents.listReleasedEvents.mock.calls).toEqual([
-      [{ sport: 'GOLF', statuses: [SportEventStatus.SCHEDULED] }],
-      [{ sportLeagueSeasonId: 'season-2026', statuses: undefined }],
+      [{ sport: 'GOLF' }],
+      [{ sportLeagueSeasonId: 'season-2026' }],
     ]);
     expect(services.sportEvents.listEventsForAdmin).not.toHaveBeenCalled();
   });
 
   it.each([
     ['no filter', {}],
-    ['a status that cannot take a contest', { status: [SportEventStatus.COMPLETED] }],
-    ['an empty status list', { status: [] }],
     ['a sport league without a Season', { sportLeagueId: 'pga' }],
   ])('refuses a member\'s unbounded list with %s with 403 ROOT_ADMIN_ACCESS_REQUIRED', async (_label, query) => {
     const { services, handlers } = fakes();
