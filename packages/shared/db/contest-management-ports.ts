@@ -30,13 +30,15 @@ export interface ContestConfigTemplateRepository {
   findById(id: string): Promise<ContestConfigTemplate | null>;
   /**
    * The contest types each sport league offers (#2020): those of its active templates, in the
-   * league's own order (each type's first template by sort order, then name). A league with no
+   * league's own order (each type where its first template sits: defaults first, then by sort
+   * order, then name), the order its templates are listed in (#3140). A league with no
    * active template has no entry. One read, however many leagues.
    */
   findOfferedContestTypes(sportLeagueIds: readonly string[]): Promise<Map<string, ContestType[]>>;
   /*
    * The template reads below are one per question a caller asks (#2984); each lists in the same
-   * order, by sport, sport league, sort order, name and key, and none forks its where.
+   * order, the catalog's (#3140): the platform's sport league order (sport, league place, league
+   * name), then each league's defaults first, then sort order, name and key. None forks its where.
    */
   /** One sport league's own templates, switched on or off: the root admin League page. */
   findOfLeague(sportLeagueId: string): Promise<ContestConfigTemplate[]>;

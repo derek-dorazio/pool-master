@@ -120,10 +120,11 @@ export function defaultPresetOf<Preset extends Pick<ContestConfigTemplateDto, 'i
 }
 
 /**
- * The format an event's sport league starts on: the format of its first default by sort order
- * among the ones the page creates and the event can take (#802: a league has a default for each
- * format, and sorts the one to start on first, such as Formula 1's budget contest, #625). Null when
- * the league has no default, and the format chosen stays.
+ * The format an event's sport league starts on: the format of its first default among the ones the
+ * page creates and the event can take (#802: a league has a default for each format, and sorts the
+ * one to start on first, such as Formula 1's budget contest, #625). The API lists templates defaults
+ * first, by sort order (#3140), so the first listed is it. Null when the league has no default, and
+ * the format chosen stays.
  */
 export function leagueStartingFormatOf(
   templates: ContestConfigTemplateDto[],
@@ -131,7 +132,6 @@ export function leagueStartingFormatOf(
 ): CreatableContestType | null {
   const formats = templates
     .filter((template) => template.isDefault)
-    .sort((left, right) => left.sortOrder - right.sortOrder)
     .map((template) => template.contestType)
     .filter((format): format is CreatableContestType => hasWebEntryScreen(format) && isAvailable(format));
   return formats.at(0) ?? null;

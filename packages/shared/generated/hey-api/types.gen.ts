@@ -18531,6 +18531,9 @@ export type ListContestConfigTemplatesQuery = {
  * Available seeded contest templates for commissioner create flow.
  */
 export type ContestConfigTemplateListResponse = {
+    /**
+     * In the catalog order: the platform's sport league order (by sport, then each league's place among its sport's, then name), then each league's defaults first, then by sort order, name and key. A league's formats come in the order of SportLeagueDto.contestTypes, each led by its default. A client keeps this order.
+     */
     templates: Array<{
         /**
          * Seeded contest template identifier.
