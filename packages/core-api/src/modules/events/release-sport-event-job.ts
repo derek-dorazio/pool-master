@@ -16,7 +16,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { ReleaseCheckDto } from '@poolmaster/shared/dto/events.dto';
 import { mapReleaseCheckToDto } from '../../mappers/sport-events.mapper';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 
 export const ReleaseSportEventJobPayloadSchema = z.object({
@@ -29,7 +29,7 @@ export type ReleaseSportEventJobPayload = z.infer<typeof ReleaseSportEventJobPay
  * waiting for its first try, so a sweep that finds the event again before it runs queues nothing
  * more.
  */
-export function releaseSportEventJob(jobs: Pick<BackgroundJobQueue, 'request'>, sportEventId: string): BackgroundJobRequest {
+export function releaseSportEventJob(jobs: JobRequests, sportEventId: string): BackgroundJobRequest {
   return jobs.request(BackgroundJobType.RELEASE_SPORT_EVENT, { sportEventId }, {
     dedupeKey: `${BackgroundJobType.RELEASE_SPORT_EVENT}:${sportEventId}`,
   });

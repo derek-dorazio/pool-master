@@ -364,9 +364,16 @@ provider loops, the email sender), and prod runs more than one task. So that a j
 - **Every job request names a dedupe key** (#3015), built from the ids of what the job is
   about (`<TYPE>:<id>`), so a double-submitted request, a retried write or a second sweep before
   the first job runs queues nothing more: the waiting job absorbs it. Where a second job does no
-  harm (each carries ids the other does not, and running twice changes nothing), the line before
-  the request says why: `// No dedupe: <reason>`. `poolmaster/job-request-dedupe-key` (ESLint)
-  refuses a request with neither.
+  harm (each carries ids the other does not, and running twice changes nothing), the request
+  passes `dedupeKey: null` and the line before says why. The type holds it:
+  `BackgroundJobOptions.dedupeKey` is required, so a request that names neither does not compile.
+- **A job never calls the queue** (#3152). A handler whose run queues jobs (its own next run, or
+  one job per contest, cup or league of its subject) builds the requests with `JobRequests` and
+  answers them in `QueuesJobs`; the runner writes them with the job's outcome in one unit of
+  work, so a try that throws or loses its claim queues none. Its next run is a request for its
+  own type, with its own payload, time and dedupe key. A handler holds `JobRequests`, which
+  builds and writes nothing; `JobStarter` (`enqueueAll`, `enqueueRequestReturning`) is for what
+  starts work with no write behind it: a sweep, an admin or webhook route, and the runner.
 - **A job payload holds only ids, the moment of the change and who asked** (#3014): the ids of
   its subject, the time the change happened (`settleAt`, `ratedAt`) and the person or run that
   asked. It holds no feed data and no fact a row already holds: the job reads those as it runs.

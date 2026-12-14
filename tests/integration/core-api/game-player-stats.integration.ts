@@ -25,7 +25,7 @@ import { syncLeagueTo } from '../../support/league-sync';
 import { createMatchRow } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { seasonTeamIdOf } from '../../support/season-team';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSettlementWiring, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, createTestUser } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSettlementWiring, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, createTestUser, endJobAnswer } from '../helpers';
 import { EventBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/event-box-score-sync';
 import { PrismaProviderSyncRunRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-run-repository';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
@@ -35,6 +35,8 @@ import { createContestSettlementService } from '../../../packages/core-api/src/m
 import { ScoreGamePlayersJobPayloadSchema } from '../../../packages/core-api/src/modules/player-scores/score-game-players-job';
 import { createSlottedEvent, createEventRounds } from '../../support/slotted-events';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import { RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
+import { settleContestJobHandler } from '../../../packages/core-api/src/modules/contests/settle-slot-job-requests';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -477,9 +479,10 @@ describe('a Clutch Card settles only after its Games\' box scores are read after
   it('leaves a Clutch Card live and asks for a box score read at once while its final Game has no box score read since its final, then settles it once one is read and scored', async () => {
     const { league, gameIds, sportEventId, contest } = await weekPlayed();
 
-    const waiting = await settlement().settleContest(contest.id, { settleAt: FINAL_AT });
+    // The SETTLE_CONTEST job, as the runner ends it: it waits, and the read it asks for is queued.
+    const waiting = await endJobAnswer(settleContestJobHandler(settlement())({ contestId: contest.id, settleAt: FINAL_AT.toISOString() }));
 
-    expect(waiting).toMatchObject({ completed: false, slotsSettled: 0, recheckAt: expect.any(Date) });
+    expect(waiting).toBeInstanceOf(RunAgainLater);
     expect((await getPrisma().contest.findUniqueOrThrow({ where: { id: contest.id }, select: { status: true } })).status).toBe(ContestStatus.ACTIVE);
     const reads = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SYNC_EVENT_BOX_SCORES, sportEventId }, select: { payload: true } });
     expect(reads.map((job) => job.payload)).toEqual([{ sportLeagueId: league.id, sportEventId, sportEventRoundMatchGameIds: [...gameIds].sort() }]);
@@ -492,13 +495,13 @@ describe('a Clutch Card settles only after its Games\' box scores are read after
     expect(marked.find((game) => game.id === gameIds[0])?.finalBoxScoreAt).toEqual(expect.any(Date));
     // The feed sent no line for the second Game, so it is still waited on.
     expect(marked.find((game) => game.id === gameIds[1])?.finalBoxScoreAt).toBeNull();
-    await expect(settlement().settleContest(contest.id, { settleAt: FINAL_AT })).resolves.toMatchObject({ completed: false, recheckAt: expect.any(Date) });
+    await expect(settlement().settleContest(contest.id, { settleAt: FINAL_AT })).resolves.toMatchObject({ completed: false, waiting: { recheckAt: expect.any(Date) } });
 
     const { sync: both } = boxScoreSync(() => [...line(), { providerGameId: '7002', playerExternalId: '100', playerName: 'Chief 0', teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.PASSING_YARDS, value: 0 }] }]);
     await both.syncGames(league.id, gameIds);
     await runScoringJobs(league.id);
 
-    await expect(settlement().settleContest(contest.id, { settleAt: FINAL_AT })).resolves.toMatchObject({ completed: true, recheckAt: null });
+    await expect(settlement().settleContest(contest.id, { settleAt: FINAL_AT })).resolves.toMatchObject({ completed: true, waiting: null });
   });
 
   it('keeps a Game\'s first final read\'s time when it is read again, and never marks a Game read before its final', async () => {

@@ -7,7 +7,7 @@
 
 import { z } from 'zod';
 import { BackgroundJobType } from '@poolmaster/shared/domain';
-import type { BackgroundJobOptions, BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { BackgroundJobOptions, JobRequests } from '../background-jobs/background-job-queue';
 import type { BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 import type { DomainEventType } from '../domain-events/domain-event';
@@ -33,7 +33,7 @@ export type SyncLeagueEventsJobPayload = z.infer<typeof SyncLeagueEventsJobPaylo
  * admin asking for one Season (last season, say) gets a job of their own.
  */
 export function syncLeagueEventsJob(
-  jobs: Pick<BackgroundJobQueue, 'request'>,
+  jobs: JobRequests,
   payload: SyncLeagueEventsJobPayload,
   options: Omit<BackgroundJobOptions, 'dedupeKey'>,
 ): BackgroundJobRequest {

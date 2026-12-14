@@ -26,6 +26,7 @@ import { integrationSettlementWiring,
   setupIntegrationTests,
   teardownIntegrationTests,
   integrationSyncFindings,
+  endJobAnswer,
 } from '../helpers';
 import { fixtureSeasonId, freshEventEdition, keyedSlotDefinitionId } from '../../support/event-edition';
 import { mockFn } from '../../support/mock-fn';
@@ -2400,9 +2401,9 @@ describe('Live standings, a job per live contest (#2849)', () => {
     const standings = liveStandings();
     const now = new Date('2026-06-01T12:00:00.000Z');
 
-    const { statements: oneLive } = await recordStatements(() => standings.queueEventContests(one.event.id, now));
-    const { statements: threeLive } = await recordStatements(() => standings.queueEventContests(three.event.id, now));
-    await standings.queueEventContests(three.event.id, now);
+    const { statements: oneLive } = await recordStatements(() => endJobAnswer(standings.queueEventContests(one.event.id, now)));
+    const { statements: threeLive } = await recordStatements(() => endJobAnswer(standings.queueEventContests(three.event.id, now)));
+    await endJobAnswer(standings.queueEventContests(three.event.id, now));
 
     // One read of the event's contests and one insert of their checks, whether one is live or three.
     expect(statementCounts(threeLive)).toEqual(statementCounts(oneLive));
@@ -2417,8 +2418,8 @@ describe('Live standings, a job per live contest (#2849)', () => {
     const standings = liveStandings();
     const now = new Date('2026-06-01T12:00:00.000Z');
 
-    await standings.queueEventContests(event.id, now);
-    await expectSecondRunWritesNothing(() => standings.queueEventContests(event.id, now));
+    await endJobAnswer(standings.queueEventContests(event.id, now));
+    await expectSecondRunWritesNothing(() => endJobAnswer(standings.queueEventContests(event.id, now)));
   });
 
   it('CONTEST_LIVE_STANDINGS [run-twice]: a live contest\'s check with nothing due writes nothing, run once or twice', async () => {

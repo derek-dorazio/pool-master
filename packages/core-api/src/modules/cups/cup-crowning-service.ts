@@ -12,9 +12,9 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { CupRepository } from '@poolmaster/shared/db';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 import { CupStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type Cup } from '@poolmaster/shared/domain';
-import { DISCARD_BACKGROUND_JOB, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
+import { DISCARD_BACKGROUND_JOB, QueuesJobs, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { CUP_CROWNING_GRACE_MS, CrownDueCupsOf, crownCupJob, type CrownDueCupsJobPayload, type FlagCrownedCupCorrectionJobPayload } from './cup-crowning-job-requests';
 import type { CupService } from './service';
@@ -25,7 +25,7 @@ export interface CupCrowningServiceDeps {
   standings: Pick<CupService, 'ensureCups' | 'crowningOf' | 'crowningHoldOf' | 'cupsCountingContest' | 'openCupsCoveringSlot'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfCup'>;
   /** The queue a slot's run puts its cups' runs on (#2915). */
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  jobs: JobRequests;
   now: Clock;
   logger?: Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn'>;
 }
@@ -67,10 +67,11 @@ export class CupCrowningService {
       }
       case CrownDueCupsOf.SEASON_SLOT: {
         const cups = await this.deps.standings.openCupsCoveringSlot(payload.seasonSlotId);
-        // poolmaster-allow-direct-job: a finished slot's job fans out one crowning job per cup covering it (#2915)
-        const queued = await this.deps.jobs.enqueueAll(cups.map((cup) => crownCupJob(this.deps.jobs, cup)));
-        this.deps.logger?.info({ action: 'cup.crown.slotQueued', data: { seasonSlotId: payload.seasonSlotId, cups: cups.length, queued } }, 'Queued a crowning job for each open cup covering a finished slot');
-        return queued === 0 ? DISCARD_BACKGROUND_JOB : { changedCount: queued };
+        // One crowning job per open cup covering the finished slot (#2915).
+        return new QueuesJobs(cups.map((cup) => crownCupJob(this.deps.jobs, cup)), (queued) => {
+          this.deps.logger?.info({ action: 'cup.crown.slotQueued', data: { seasonSlotId: payload.seasonSlotId, cups: cups.length, queued } }, 'Queued a crowning job for each open cup covering a finished slot');
+          return queued === 0 ? DISCARD_BACKGROUND_JOB : { changedCount: queued };
+        });
       }
       case CrownDueCupsOf.CUP: {
         // A run that changes nothing leaves no row (#1865): a cup gone, crowned, or not due with nothing holding it.

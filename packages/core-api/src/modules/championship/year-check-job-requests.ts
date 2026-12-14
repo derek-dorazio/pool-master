@@ -7,7 +7,7 @@
 
 import { z } from 'zod';
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 
 /** The year to check. */
 export const CheckChampionshipYearJobPayloadSchema = z.object({
@@ -19,7 +19,7 @@ export type CheckChampionshipYearJobPayload = z.infer<typeof CheckChampionshipYe
  * The check of one due year. Its dedupe key holds one such job per year still waiting for its
  * first try, so an hourly run that finds the year again before it runs queues nothing more.
  */
-export function checkChampionshipYearJob(jobs: Pick<BackgroundJobQueue, 'request'>, championshipYear: number): BackgroundJobRequest {
+export function checkChampionshipYearJob(jobs: JobRequests, championshipYear: number): BackgroundJobRequest {
   return jobs.request(BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR, { championshipYear }, {
     dedupeKey: `${BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR}:${String(championshipYear)}`,
   });
