@@ -750,7 +750,7 @@ describe('SportEventTierService — prices and the contest-side read', () => {
     const unplaced = store.addToField(event.id, 'p-2');
     await store.valuationRepo().assignTiers(store.tierSetSlotOf(event.id), [
       { sportEventParticipantId: placed.id, sportEventSlotTierId: expectDefined(tier2).id, tierOrderIndex: 1, source: 'MANUAL' },
-      { sportEventParticipantId: unplaced.id, sportEventSlotTierId: null, tierOrderIndex: null, source: 'MANUAL' },
+      { sportEventParticipantId: unplaced.id, sportEventSlotTierId: null, tierOrderIndex: 2, source: 'MANUAL' },
     ]);
     const tiers = store.tierRepo();
     const valuations = store.valuationRepo();
