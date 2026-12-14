@@ -79,7 +79,13 @@ export function toContestRules(row: RulesConfigurationRow): ContestRules {
  * `lives` and reuse, and a pick'em's `rankedTopN`, are stored as given: `ContestRules` always
  * carries them (`storedContestRules` writes them in from a request), so this adapter invents none.
  */
-function settingsCreate(rules: ContestRules): Omit<Prisma.ContestRulesConfigurationCreateInput, 'contestType'> {
+/**
+ * A rules configuration's rows, named by its own relations only, so no write of it can reach a
+ * model with a status transition table through the template or contest it hangs from (#3223).
+ */
+type RulesSettingsCreate = Pick<Prisma.ContestRulesConfigurationCreateInput, 'tierPicks' | 'budgetPick' | 'randomDraw' | 'pickEm' | 'survivor' | 'squares'>;
+
+function settingsCreate(rules: ContestRules): RulesSettingsCreate {
   switch (rules.contestType) {
     case ContestType.TIERED:
     case ContestType.CLUTCH_CARD:
@@ -107,7 +113,7 @@ function settingsCreate(rules: ContestRules): Omit<Prisma.ContestRulesConfigurat
 }
 
 /** A new rules configuration holding these rules, as one nested create. */
-export function rulesConfigurationCreate(rules: ContestRules): Prisma.ContestRulesConfigurationCreateInput {
+export function rulesConfigurationCreate(rules: ContestRules): RulesSettingsCreate & Pick<Prisma.ContestRulesConfigurationCreateInput, 'contestType'> {
   return { contestType: rules.contestType, ...settingsCreate(rules) };
 }
 

@@ -10,6 +10,7 @@
 
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { MatchEnding, MatchStatus, MatchStatusMove } from '@poolmaster/shared/domain';
+import type { WithoutStatus } from './without-status';
 
 /** A Match row to create: its status is always named, never left to the schema default. */
 export type MatchCreateRow = Prisma.SportEventRoundMatchCreateManyInput & { status: MatchStatus };
@@ -85,4 +86,30 @@ export async function moveGamesWhere(tx: Prisma.TransactionClient, where: Prisma
     select: { id: true },
   });
   return rows.map((row) => row.id);
+}
+
+/** A write of a Match's columns other than its status. */
+export type MatchColumns = WithoutStatus<Prisma.SportEventRoundMatchUncheckedUpdateManyInput>;
+
+/** A write of a Game's columns other than its status. */
+export type GameColumns = WithoutStatus<Prisma.SportEventRoundMatchGameUncheckedUpdateManyInput>;
+
+/** Writes one Match's other columns; answers the unsent statement, for an array-form transaction. */
+export function updateMatch(db: PrismaClient | Prisma.TransactionClient, id: string, data: MatchColumns): Prisma.PrismaPromise<{ id: string }> {
+  return db.sportEventRoundMatch.update({ where: { id }, data, select: { id: true } });
+}
+
+/** Writes the other columns of the Matches the caller's filter picks; answers the unsent statement. */
+export function updateMatchesWhere(db: PrismaClient | Prisma.TransactionClient, where: Prisma.SportEventRoundMatchWhereInput, data: MatchColumns): Prisma.PrismaPromise<Prisma.BatchPayload> {
+  return db.sportEventRoundMatch.updateMany({ where, data });
+}
+
+/** Writes one Game's other columns; answers the unsent statement. */
+export function updateGame(db: PrismaClient | Prisma.TransactionClient, id: string, data: GameColumns): Prisma.PrismaPromise<{ id: string }> {
+  return db.sportEventRoundMatchGame.update({ where: { id }, data, select: { id: true } });
+}
+
+/** Writes the other columns of the Games the caller's filter picks; answers the unsent statement. */
+export function updateGamesWhere(db: PrismaClient | Prisma.TransactionClient, where: Prisma.SportEventRoundMatchGameWhereInput, data: GameColumns): Prisma.PrismaPromise<Prisma.BatchPayload> {
+  return db.sportEventRoundMatchGame.updateMany({ where, data });
 }

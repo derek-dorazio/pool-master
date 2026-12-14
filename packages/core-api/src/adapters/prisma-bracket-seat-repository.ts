@@ -8,6 +8,7 @@
 
 import { PrismaParticipantType, PrismaPredictionVoidReason, type Prisma, type PrismaClient } from '@prisma/client';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
+import { updateMatch, updateMatchesWhere } from './match-status';
 import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketSeats, PlayInMatchAdvances, PlayInSeatPickVoids, SeasonSeatGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView } from '@poolmaster/shared/db';
 import { CompetitionFieldSource, PlayInLinkTargetKind, ProviderPlayoffSeeds, SlotKind, SportEventStatus, type BracketSeat, type PlayInLink } from '@poolmaster/shared/domain';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
@@ -409,9 +410,9 @@ async function writePlayInLinks(
     });
   }
   // A match's advance side is unique, so every re-applied match is cleared before any is set.
-  if (matchIds.length > 0) await tx.sportEventRoundMatch.updateMany({ where: { id: { in: matchIds } }, data: cleared });
+  if (matchIds.length > 0) await updateMatchesWhere(tx, { id: { in: matchIds } }, cleared);
   for (const { sportEventRoundMatchId, ...columns } of advances) {
-    // poolmaster-allow-query-in-loop: one update per play-in match a link correction re-applies, four at most
-    await tx.sportEventRoundMatch.update({ where: { id: sportEventRoundMatchId }, data: columns });
+    // One update per play-in match a link correction re-applies, four at most
+    await updateMatch(tx, sportEventRoundMatchId, columns);
   }
 }
