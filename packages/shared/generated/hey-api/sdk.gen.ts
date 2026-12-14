@@ -1303,7 +1303,7 @@ export const listRecords = <ThrowOnError extends boolean = true>(options: Option
 /**
  * Get a squad's history
  *
- * A squad's whole history for its squad page: its contest medals all time (its championship rows' 1sts, 2nds and 3rds summed over every year), its trophy shelf (league championships finished 1st to 3rd in years that are over, and crowned cups' trophies), and its year, as `getSquadYear` reads it, for every year the league has a championship or a cup season in, newest first. A league whose plan lacks PAST_YEARS gets only the current year; each year's championship row is null without CHAMPIONSHIP, and its cup rows empty without CUP_STANDINGS. A squad of another league is 404 SQUAD_NOT_FOUND. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has TROPHY_SHELF (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+ * A squad's whole history for its squad page: its contest medals all time (its championship rows' 1sts, 2nds and 3rds summed over every year), its trophy shelf (league championships finished 1st to 3rd in years that are over, and crowned cups' trophies), every perpetual trophy plate its name is on (newest Season first, as `listPerpetualTrophies` names the plates), and its year, as `getSquadYear` reads it, for every year the league has a championship or a cup season in, newest first. A league whose plan lacks PAST_YEARS gets only the current year; each year's championship row is null without CHAMPIONSHIP, and its cup rows empty without CUP_STANDINGS. A squad of another league is 404 SQUAD_NOT_FOUND. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has TROPHY_SHELF (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
  */
 export const getSquadHistory = <ThrowOnError extends boolean = true>(options: Options<GetSquadHistoryData, ThrowOnError>): RequestResult<GetSquadHistoryResponses, GetSquadHistoryErrors, ThrowOnError> => (options.client ?? client).get<GetSquadHistoryResponses, GetSquadHistoryErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1661,7 +1661,7 @@ export const autoAssignEventSlotTiers = <ThrowOnError extends boolean = true>(op
 /**
  * Replace a sport event slot's tier assignments
  *
- * The drag-and-drop save of the slot's set, all or none. Returns the field with the slot's valuations. 409 SPORT_EVENT_TIERS_LOCKED once the set is locked: the event's tier-set slot (its first slot holding a set) at release, any other slot once it starts. 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+ * Saves the slot's whole set of tier assignments, all or none. Returns the field with the slot's valuations. 409 SPORT_EVENT_TIERS_LOCKED once the set is locked: the event's tier-set slot (its first slot holding a set) at release, any other slot once it starts. 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set. Root admin only. No screen calls it yet. It is kept because it is the only writer of a hand-placed tier, until the Field tab gets its correction or hand-placed tiers are retired. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
  */
 export const replaceEventSlotTierAssignments = <ThrowOnError extends boolean = true>(options: Options<ReplaceEventSlotTierAssignmentsData, ThrowOnError>): RequestResult<ReplaceEventSlotTierAssignmentsResponses, ReplaceEventSlotTierAssignmentsErrors, ThrowOnError> => (options.client ?? client).put<ReplaceEventSlotTierAssignmentsResponses, ReplaceEventSlotTierAssignmentsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -2666,7 +2666,7 @@ export const updateSettingsGroup = <ThrowOnError extends boolean = true>(options
 /**
  * List recent changes to a settings group
  *
- * Returns the group's most recent saved changes, newest first, with who made each. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+ * Returns the group's most recent saved changes, newest first, with who made each. Root admin API with no screen, kept on purpose: this is the settings audit, read by calling the API. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
  */
 export const listSettingsGroupHistory = <ThrowOnError extends boolean = true>(options: Options<ListSettingsGroupHistoryData, ThrowOnError>): RequestResult<ListSettingsGroupHistoryResponses, ListSettingsGroupHistoryErrors, ThrowOnError> => (options.client ?? client).get<ListSettingsGroupHistoryResponses, ListSettingsGroupHistoryErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

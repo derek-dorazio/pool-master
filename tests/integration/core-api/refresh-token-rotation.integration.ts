@@ -8,6 +8,7 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import {
+  getApp,
   getAppPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
@@ -158,6 +159,33 @@ describe('refresh-token reuse (#1229)', () => {
     await expect(service.refresh(next.refreshToken)).rejects.toMatchObject({ code: 'INVALID_REFRESH_TOKEN' });
     const live = await getPrisma().refreshToken.count({ where: { sessionId: session.sessionId, revokedAt: null } });
     expect(live).toBe(0);
+  });
+
+  it('ends the session for good when the reused token comes back through the refresh route, though the route answers 401 and rolls its own writes back', async () => {
+    const service = buildAuthService();
+    const { user } = await createTestUser();
+    const session = await service.issueSessionForUser(user.id);
+    const next = await service.refresh(session.refreshToken);
+    await getPrisma().refreshToken.update({
+      where: { tokenHash: sha256(session.refreshToken) },
+      data: { rotatedAt: new Date(Date.now() - 60_000) },
+    });
+
+    const replay = await getApp().inject({
+      method: 'POST',
+      url: '/api/v1/auth/refresh',
+      payload: { refreshToken: session.refreshToken },
+    });
+
+    expect(replay.statusCode).toBe(401);
+    const live = await getPrisma().refreshToken.count({ where: { sessionId: session.sessionId, revokedAt: null } });
+    expect(live).toBe(0);
+    const thief = await getApp().inject({
+      method: 'POST',
+      url: '/api/v1/auth/refresh',
+      payload: { refreshToken: next.refreshToken },
+    });
+    expect(thief.statusCode).toBe(401);
   });
 
   it('[leaves-others] AuthService.refresh ends only the session the reused token belongs to, so the same member stays signed in on their other devices', async () => {

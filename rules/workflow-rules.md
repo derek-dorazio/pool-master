@@ -279,12 +279,17 @@ not tell what was being asked, and each answer moved further from the settled de
   raised, not bridged*); a logic issue in the code. None of them is
   fixed by changing the model unless the question shows, as its own Model issue, that the
   model is wrong.
-- **Search the decision record before asking.** A question goes to the owner only after a
-  search shows the owner has not already answered it. In one planning round, questions about
+- **Search the decision record before asking.** A question goes to the owner, and a ticket is
+  filed from a findings document, only after a search shows the owner has not already answered
+  it. In one planning round, questions about
   squares on NBA play-in games and on soccer went to the owner when the record already said
   squares run on football and the March Madness final only, never on series, soccer or
   hockey (see `docs/CONTEST-TEMPLATE-GUIDELINES.md` for the rule itself; this list is only an
   illustration). Search, at the least:
+  - the decisions log, the open issue labelled `decisions-log`
+    (`gh api -X GET search/issues -f q='repo:<repo> label:decisions-log <terms> in:comments'`),
+    which holds one line per owner decision (*Decisions are written once, where the thing
+    lives, and logged*);
   - `docs/CONTEST-TEMPLATE-GUIDELINES.md` (which contest types each league offers, and why);
   - the `///` comments in `schema.prisma` for every table the question touches;
   - `rules/domain-model-concepts.md`, for concepts that span tables and product choices for now
@@ -370,6 +375,53 @@ To make the trace possible, a plan lists the settled decisions it builds on, eac
 (*Plan file structure*), and a decision the owner settles mid-epic is added to that list in
 the same turn.
 
+### Decisions are written once, where the thing lives, and logged
+
+A decision that lives only in a closed ticket's comments gets asked again. In one week the
+owner was asked whether to keep the settings history route four days after deciding to keep
+it: a scan row written before the decision still read "no screen calls it", the route itself
+said nothing, and the session that turned the row into a ticket never opened the closed
+ticket where the answer was. The same happened with a route kept as the only writer of a
+hand-placed tier. Four things stop it, and all four are required.
+
+- **Write the decision at its home, in the same turn it is made.** The home is where the next
+  reader of the thing will look, not where the conversation happened:
+
+  | The decision is about | Its home |
+  |---|---|
+  | A route (kept with no screen, kept for root admins, answers a certain way on purpose) | The route's API `description`, or a typed annotation on the route that is rendered into it, so it is in the OpenAPI document and the generated SDK |
+  | A table, column, key or enum | Its `///` comment in `schema.prisma` |
+  | A concept across tables, or a product choice that holds for now | `rules/domain-model-concepts.md` |
+  | How we work | This file |
+  | A convention for code not yet written | The matching `rules/*.md` |
+  | How the system is built, with an alternative rejected | An ADR |
+
+  The API and the model are the documentation of record: a reader of the OpenAPI document or
+  the schema alone must be able to tell a deliberate choice from an oversight. A decision made
+  before its code exists is written at its home by the PR that builds it, and the ticket says
+  so in its checklist. The session that hears the decision opens that PR, or adds that line,
+  before its turn ends.
+- **Add one line to the decisions log.** The log is the open issue labelled `decisions-log`.
+  Each decision of the owner's is one comment there, added in the same turn: the time, the
+  kind (*Name the kind of every question*, or Process), the subject in the words someone
+  would search for (the route path, the model, the screen, the ticket), the decision, its
+  home and its source. The log is an index, not a second copy: the home holds the rule, and
+  the line says where. A decision that changes an earlier one is a new line naming the line
+  it replaces.
+- **Mark a decided finding in the document that raised it.** When the owner decides a scan or
+  review finding, its row in the findings document gains `Decided: <keep | fix | drop>
+  (#ticket, date)` in the same turn. A later reader of the row sees the answer beside the
+  finding, and a later scan reports the finding as decided, not as new.
+- **A question, or a ticket filed from an older finding, goes through one gate.** The session
+  that runs the project's intake (the coordinator, where threads are used) passes a question
+  to the owner, or lets a ticket be filed from a findings document, whatever its age, only
+  with the search shown: the words searched, in the log and in closed tickets, and what came back.
+  No search, no question. A hit is written into the plan or ticket as the answer, with its
+  source, and nothing is asked.
+
+A reviewer who finds a decision cited in a PR, a plan or a ticket checks that its home says
+it and that the log has its line, and asks for whichever is missing.
+
 ### Wide scans report; they file nothing
 
 A review sees one diff, so it cannot see a fact worked out in five places or a helper
@@ -381,7 +433,11 @@ the owner asks, to find what reviews let through. The `wide-scan` skill sequence
   outranks a finding from reading it (§1 there).
 - **The output is a findings document, and nothing else.** A scan changes no code and files
   no ticket. The owner reads the findings and decides which become work; a finding the owner
-  defers stays in the next scan's report.
+  defers stays in the next scan's report, and one the owner has decided is marked so in the
+  document and is not raised again (*Decisions are written once, where the thing lives, and
+  logged*).
+- **A scan checks the decisions log before it reports.** A finding whose subject has a line in
+  the log is reported with that line as its verdict.
 - **Every finding is one issue of one kind** (*Name the kind of every question*), with the
   real case that goes wrong, a fix in the same kind and a verdict (real defect, acceptable,
   or already ticketed).

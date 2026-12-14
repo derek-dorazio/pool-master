@@ -115,7 +115,7 @@ describe('history handlers', () => {
   const service = {
     getPerpetualTrophies: jest.fn((..._args: unknown[]) => Promise.resolve([])),
     getRecords: jest.fn((..._args: unknown[]) => Promise.resolve([])),
-    getSquadHistory: jest.fn((..._args: unknown[]) => Promise.resolve({ squad: eagles, medals: { firsts: 0, seconds: 0, thirds: 0, topTens: 0 }, trophies: [], years: [squadYear(thisYear), squadYear(2001)] })),
+    getSquadHistory: jest.fn((..._args: unknown[]) => Promise.resolve({ squad: eagles, medals: { firsts: 0, seconds: 0, thirds: 0, topTens: 0 }, trophies: [], years: [squadYear(thisYear), squadYear(2001)], plates: [] })),
     getSquadYear: jest.fn((..._args: unknown[]) => Promise.resolve({ ...squadYear(thisYear), cups: [{ view: cupView, contestsCounted: 1, standing: {
       squad: eagles, position: 1, tied: false, displayPosition: '1', points: 12, wins: 0, podiums: 0, contestsCounted: 1, movement: null, pointsAfter: [12], trophy: null,
     } }] })),

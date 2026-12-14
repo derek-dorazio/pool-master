@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import {
   Sport,
   SportEventStatus,
-  isUrlSegment,
+  URL_SEGMENT_PATTERN,
 } from '@poolmaster/shared/domain';
 import { PrismaEventPageRepository } from '../../../packages/core-api/src/adapters';
 import { createContestOpeningReader } from '../../../packages/core-api/src/modules/contest-management/wiring';
@@ -62,7 +62,7 @@ describe('Seeded event pages', () => {
 
     expect(rows.length).toBeGreaterThan(0);
     const problems = rows.flatMap((page) => [
-      ...(isUrlSegment(page.urlSegment) ? [] : [`${page.urlSegment}: not a valid URL segment`]),
+      ...(URL_SEGMENT_PATTERN.test(page.urlSegment) ? [] : [`${page.urlSegment}: not a valid URL segment`]),
       ...(page.offers.filter((offer) => offer.isPrimary).length === 1 ? [] : [`${page.urlSegment}: not exactly one primary offer`]),
       ...page.offers.flatMap((offer) => [
         ...(offer.template.active ? [] : [`${page.urlSegment}: ${offer.template.templateKey} is inactive`]),

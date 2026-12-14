@@ -241,21 +241,12 @@ export function resolveDefaultLeagueCode(leagues: LeagueDto[]) {
   return leagues.length === 1 ? leagues[0]?.leagueCode ?? null : null;
 }
 
-function getLeagueCreatedAtTime(league: LeagueDto) {
-  return league.createdAt ? Date.parse(league.createdAt) : 0;
-}
-
-export function sortLeaguesNewestFirst(leagues: LeagueDto[]) {
-  return [...leagues].sort((left, right) => getLeagueCreatedAtTime(right) - getLeagueCreatedAtTime(left));
-}
-
 // An inactive league stays in the selector for its commissioner, who is the one who can act
-// on it; for everyone else it drops out.
+// on it; for everyone else it drops out. The API lists leagues newest first (#3140), and the
+// selector keeps that order.
 export function getLeagueSelectorOptions(
   leagues: LeagueDto[],
   commissionerLeagueIds: ReadonlySet<string>,
 ) {
-  return sortLeaguesNewestFirst(
-    leagues.filter((league) => league.isActive || commissionerLeagueIds.has(league.id)),
-  );
+  return leagues.filter((league) => league.isActive || commissionerLeagueIds.has(league.id));
 }

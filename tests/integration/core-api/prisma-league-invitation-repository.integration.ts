@@ -57,17 +57,19 @@ describe('PrismaLeagueInvitationRepository', () => {
     await expect(repo.findById(used.id)).resolves.toMatchObject({ status: InvitationStatus.ACCEPTED });
   });
 
-  it('renews a pending invitation\'s code and expiry only, and answers null for one no longer pending without changing it', async () => {
+  it('[leaves-others] renews a pending invitation\'s code and expiry only (PrismaLeagueInvitationRepository.renewPending), answers null for one no longer pending without changing it, and leaves another pending one alone', async () => {
     const { league, commissioner } = await createLeague('Invite Renews');
     const repo = new PrismaLeagueInvitationRepository(getAppPrisma());
     const pending = await repo.create(linkInvitation(league.id, commissioner.id, 5));
     const revoked = await repo.create(linkInvitation(league.id, commissioner.id, 5));
     await repo.revokePending(revoked.id);
+    const neighbour = await repo.create(linkInvitation(league.id, commissioner.id, 5));
     const terms = { inviteCode: `RENEW${league.id.slice(0, 7)}`, expiresAt: new Date('2030-01-01T00:00:00.000Z') };
 
     await expect(repo.renewPending(pending.id, terms)).resolves.toMatchObject({ id: pending.id, status: InvitationStatus.PENDING, maxUses: 5, ...terms });
     await expect(repo.renewPending(revoked.id, { ...terms, inviteCode: `RENEX${league.id.slice(0, 7)}` })).resolves.toBeNull();
     await expect(repo.findById(revoked.id)).resolves.toMatchObject({ status: InvitationStatus.REVOKED, inviteCode: revoked.inviteCode });
+    await expect(repo.findById(neighbour.id)).resolves.toMatchObject({ status: InvitationStatus.PENDING, inviteCode: neighbour.inviteCode, expiresAt: neighbour.expiresAt });
   });
 
   it('counts a use given a stale copy of the invitation by reading the row again, and refuses one once the reread shows it used up', async () => {

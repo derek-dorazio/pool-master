@@ -15,8 +15,7 @@ import { SquadRecords } from './record-book';
 import { isChampionshipYearClosed, openChampionshipYears, parseChampionshipYearParam } from './championship-year';
 import { SquadYearSection } from './squad-year-section';
 import { describeSquadTrophy, describeSquadYearLine, isChampionshipTrophy, squadYearsPlaced } from './squad-year-view';
-import { platesWonBy } from './perpetual-trophy-view';
-import { useChampionshipCalendarQuery, usePerpetualTrophiesQuery, useSquadHistoryQuery, useSquadYearQuery } from './use-championship-query';
+import { useChampionshipCalendarQuery, useSquadHistoryQuery, useSquadYearQuery } from './use-championship-query';
 
 /**
  * A squad's results on its squad page (#872, mockup E): the year picked (`?year=`, by default the
@@ -55,7 +54,7 @@ export function SquadHistorySection({
     setSearchParams(next === currentYear ? {} : { year: String(next) }, { replace: true });
   };
   const placedYears = hasPastYears ? squadYearsPlaced(historyQuery.data?.years ?? []) : [];
-  const plates = platesWonBy(usePerpetualTrophiesQuery(hasShelf ? leagueId : '').data ?? [], squad.id);
+  const plates = historyQuery.data?.plates ?? [];
 
   const trophies = historyQuery.data?.trophies ?? [];
   return (
