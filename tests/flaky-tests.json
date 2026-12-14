@@ -64,6 +64,14 @@
       "firstSeen": "2026-12-14",
       "fixBy": "2026-12-28",
       "cause": "Once in about 23 local paired runs (beside screen-matches-api.e2e.ts, PR 3219 before its #3228 fix) a write act 3 waits on did not answer within 20 s: page.waitForResponse timed out; step, call and whether the request was sent not captured (traces were off). 26 paired runs green since the #3228 fix (ffc52f6). CI now keeps a retried test's trace for the next one."
+    },
+    {
+      "file": "tests/season/ncaa-men-tournament.season.ts",
+      "test": "the men's NCAA tournament, a synced single-game tournament with play-ins and named regions, is seated, set up in two leagues with every contest it offers, picked round by round, played, settled, corrected and re-settled through the API",
+      "ticket": 3330,
+      "firstSeen": "2026-12-14",
+      "fixBy": "2026-12-28",
+      "cause": "A member's survivor picks answered 429 RATE_LIMITED (journey.ts:414): the journey tries picks one after another for one member and can pass the app's 300-requests-a-minute member limit (#3227) on a fast runner. PR 3327 run 49413192618; green on its re-run and on main."
     }
   ]
 }
