@@ -280,7 +280,7 @@ not tell what was being asked, and each answer moved further from the settled de
   fixed by changing the model unless the question shows, as its own Model issue, that the
   model is wrong.
 - **Search the decision record before asking.** A question goes to the owner, and a ticket is
-  filed from an older finding, only after a search shows the owner has not already answered
+  filed from a findings document, only after a search shows the owner has not already answered
   it. In one planning round, questions about
   squares on NBA play-in games and on soccer went to the owner when the record already said
   squares run on football and the March Madness final only, never on series, soccer or
@@ -389,7 +389,7 @@ hand-placed tier. Four things stop it, and all four are required.
 
   | The decision is about | Its home |
   |---|---|
-  | A route (kept with no screen, kept for root admins, answers a certain way on purpose) | The route's API `description`, so it is in the OpenAPI document and the generated SDK |
+  | A route (kept with no screen, kept for root admins, answers a certain way on purpose) | The route's API `description`, or a typed annotation on the route that is rendered into it, so it is in the OpenAPI document and the generated SDK |
   | A table, column, key or enum | Its `///` comment in `schema.prisma` |
   | A concept across tables, or a product choice that holds for now | `rules/domain-model-concepts.md` |
   | How we work | This file |
@@ -414,8 +414,8 @@ hand-placed tier. Four things stop it, and all four are required.
   finding, and a later scan reports the finding as decided, not as new.
 - **A question, or a ticket filed from an older finding, goes through one gate.** The session
   that runs the project's intake (the coordinator, where threads are used) passes a question
-  to the owner, or lets a ticket from a finding more than a day old be filed, only with the
-  search shown: the words searched, in the log and in closed tickets, and what came back.
+  to the owner, or lets a ticket be filed from a findings document, whatever its age, only
+  with the search shown: the words searched, in the log and in closed tickets, and what came back.
   No search, no question. A hit is written into the plan or ticket as the answer, with its
   source, and nothing is asked.
 
