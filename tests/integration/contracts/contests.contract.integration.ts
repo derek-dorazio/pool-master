@@ -247,15 +247,15 @@ describeRepositoryContract<ContestsWorld>(
       });
     });
 
-    describe('ContestRepository.transitionStatus', () => {
+    describe('ContestRepository.moveStatus', () => {
       it('[leaves-others] makes its guarded move of the contest only from one of the statuses named, leaving another contest', async () => {
         const w = world();
         const league = await w.league();
         const event = await w.event({ startDate: at(48) });
         const draft = await w.contest(league, [event.id], { status: ContestStatus.DRAFT });
         const other = await w.contest(league, [event.id], { status: ContestStatus.DRAFT });
-        expect(await w.contests.transitionStatus(draft, { from: [ContestStatus.DRAFT], to: ContestStatus.OPEN, openedAt: NOW })).toBe(true);
-        expect(await w.contests.transitionStatus(draft, { from: [ContestStatus.DRAFT], to: ContestStatus.ACTIVE })).toBe(false);
+        expect(await w.contests.moveStatus([draft], { from: [ContestStatus.DRAFT], to: ContestStatus.OPEN, openedAt: NOW })).toEqual([draft]);
+        expect(await w.contests.moveStatus([draft], { from: [ContestStatus.DRAFT], to: ContestStatus.OPEN, openedAt: NOW })).toEqual([]);
         expect([(await w.contests.findById(draft))?.status, (await w.contests.findById(other))?.status]).toEqual([ContestStatus.OPEN, ContestStatus.DRAFT]);
       });
     });

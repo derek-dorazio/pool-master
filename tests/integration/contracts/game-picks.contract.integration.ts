@@ -23,6 +23,7 @@ import {
   type Contest,
   type SportEventRoundMatch,
   StartPrecision,
+  contestEntryStatusMoveTo,
 } from '@poolmaster/shared/domain';
 import {
   PrismaContestEntryRepository,
@@ -395,7 +396,7 @@ describeRepositoryContract<PicksWorld>(
             return {
               saves: [{ sportEventRoundMatchId: week.game(1).id, sportEventParticipantId: expectDefined(sideParticipantId(week.game(1), 1)), fedSeasonSeatId: null, sideNumber: 1, confidence: 5 }],
               clearedMatchIds: [week.game(2).id],
-              slotStatus: ContestEntryStatus.SUBMITTED,
+              slotStatus: contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED),
             };
           },
         });
