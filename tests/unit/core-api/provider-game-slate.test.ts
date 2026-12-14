@@ -24,7 +24,7 @@ import { dateOnly, timed } from '../../support/timed-starts';
 
 const PROVIDER = 'balldontlie';
 /** An event none of whose slots has a bracket seat: only a one-round event loads the provider's games. */
-const NO_SEATS = { seatedBracket: () => Promise.resolve({ kind: 'NONE' as const }), followLoadedBracket: () => Promise.resolve() };
+const NO_SEATS = { seatedBracket: () => Promise.resolve({ kind: 'NONE' as const }), followLoadedBracket: () => Promise.resolve(), isSeatsFed: () => Promise.resolve(false) };
 /** The seats a slate reads, as a test stands them in. */
 type ProviderGameSlateDepsSeats = ProviderGameSlateDeps['seats'];
 /** The provider's ids for the regular-season week and the postseason the tests sync. */
@@ -544,7 +544,7 @@ describe('ProviderGameSlateService', () => {
       };
       const seats = {
         seatedBracket: () => Promise.resolve({ kind: 'SEATED' as const, bracket: seatedShape.map((match) => bracketInputOf(match, rowOf)), fieldSeats: null }),
-        followLoadedBracket: () => Promise.resolve(),
+        followLoadedBracket: () => Promise.resolve(), isSeatsFed: () => Promise.resolve(false),
       };
       let sequence = 0;
       const bracket = new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
@@ -895,7 +895,7 @@ describe('ProviderGameSlateService', () => {
     });
 
     it('writes no round from the feed for an event with bracket seats, even while they cannot be read: its bracket is its seats\' alone', async () => {
-      const { sync, rows } = tournamentSetup({ seats: () => ({ seatedBracket: () => Promise.resolve({ kind: 'UNREADABLE' as const }), followLoadedBracket: () => Promise.resolve() }) });
+      const { sync, rows } = tournamentSetup({ seats: () => ({ seatedBracket: () => Promise.resolve({ kind: 'UNREADABLE' as const }), followLoadedBracket: () => Promise.resolve(), isSeatsFed: () => Promise.resolve(false) }) });
 
       await expect(sync([...GROUP_STAGE, ...ROUND_OF_32])).resolves.toMatchObject({ outcome: 'UNCHANGED' });
 
@@ -920,7 +920,7 @@ describe('ProviderGameSlateService', () => {
             },
           ],
         }),
-        followLoadedBracket: () => Promise.resolve(),
+        followLoadedBracket: () => Promise.resolve(), isSeatsFed: () => Promise.resolve(false),
       });
       const EMPTY_SEATS = [{ home: null, away: null }, { home: null, away: null }];
 
@@ -928,7 +928,7 @@ describe('ProviderGameSlateService', () => {
         let filled: { home: string | null; away: string | null }[] = EMPTY_SEATS;
         const { sync, rows, field } = tournamentSetup({ knockout: [SlotKind.SEMIFINAL, SlotKind.FINAL], seats: (rowOf) => ({
           seatedBracket: (...args) => seatedKnockout(filled === EMPTY_SEATS ? EMPTY_SEATS : [{ home: rowOf.Argentina, away: rowOf.Japan }, { home: rowOf.France, away: rowOf.Brazil }])().seatedBracket(...args),
-          followLoadedBracket: () => Promise.resolve(),
+          followLoadedBracket: () => Promise.resolve(), isSeatsFed: () => Promise.resolve(false),
         }) });
 
         await expect(sync(GROUP_STAGE)).resolves.toMatchObject({ outcome: 'LOADED', matchCount: 9 });

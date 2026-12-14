@@ -8,12 +8,11 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestType, ProviderCode, ScoringDefinition, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { PrismaPlatformScoringProfileRepository } from '../../../packages/core-api/src/adapters';
-import { createEventPageService } from '../../../packages/core-api/src/modules/event-pages/wiring';
 import { freshEventEdition, keyedSlotDefinitionId, seasonSlotOfDefinition } from '../../support/event-edition';
 import { syncLeagueTo } from '../../support/league-sync';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationEventPages, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { createEventOnSlots } from '../../support/slotted-events';
 import { uniqueTestSlotLabel } from '../../support/test-slots';
@@ -106,7 +105,7 @@ async function page(sportLeagueId: string, options: { daysAhead: number; withTie
 
 /** The scratch pages this file made, as the service lists them. */
 async function listed(contestType?: ContestType) {
-  const views = await createEventPageService(getAppPrisma()).listUpcomingPages(Sport.FOOTBALL, contestType);
+  const views = await integrationEventPages().listUpcomingPages(Sport.FOOTBALL, contestType);
   return views.filter((view) => view.page.urlSegment.startsWith(URL_SEGMENT_PREFIX));
 }
 

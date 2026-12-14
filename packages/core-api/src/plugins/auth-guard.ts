@@ -13,7 +13,7 @@
  */
 
 import fp from 'fastify-plugin';
-import jwt, { type JwtPayload } from 'jsonwebtoken';
+import { verify, type JwtPayload } from 'jsonwebtoken';
 import type { FastifyInstance, FastifyReply, FastifyRequest, RouteOptions } from 'fastify';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { readJwtSecret } from '../core/config';
@@ -91,13 +91,13 @@ function readRequestAccessToken(request: FastifyRequest): string | undefined {
  * Verifies an access token and returns the user it names. Throws when it is invalid or expired,
  * or when it does not name a user (#153).
  *
- * `jwt.verify` returns `string | JwtPayload`, whose `sub` and `email` are optional. A
+ * `verify` returns `string | JwtPayload`, whose `sub` and `email` are optional. A
  * signature-valid token without them used to become an authenticated request with an `undefined`
  * user id, which Prisma reads as "omit this filter" — a widened query rather than an error. Every
  * caller turns the throw into a 401.
  */
 function verifyAccessToken(accessToken: string, jwtSecret: string): AuthUser {
-  const payload = jwt.verify(accessToken, jwtSecret);
+  const payload = verify(accessToken, jwtSecret);
   if (typeof payload === 'string') {
     throw new Error('Access token payload is not an object');
   }

@@ -95,6 +95,15 @@ export class BracketSeatService {
   constructor(private readonly deps: BracketSeatServiceDeps) {}
 
   /**
+   * Whether an event's competition's field comes from its seats (10h.2d): its feed lists the
+   * league's other games too, so the slate reads only the games its seated teams play (#3175).
+   */
+  async isSeatsFed(sportEventId: string): Promise<boolean> {
+    const data = await this.deps.seats.findForEvent(sportEventId);
+    return data?.fieldSource === CompetitionFieldSource.SEATS;
+  }
+
+  /**
    * A draft's bracket from its Season's seats, on its field sync: the generic rule lays the seats a
    * root admin set onto the event's rounds. The sync seats no team (10h.2c.4). NONE for an event
    * with no seats; UNREADABLE for seats whose shape the rule cannot read, with an ERROR finding. The

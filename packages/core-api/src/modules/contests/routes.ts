@@ -30,14 +30,14 @@ import {
   createGetLeaguePlanUsageHandler,
   createListSportLeaguesUsedHandler,
 } from './handler';
-import { createContestManagementService } from '../contest-management/wiring';
+import { createContestManagementService, type CupsForContestsOptions } from '../contest-management/wiring';
 import type { DomainEventsModuleOptions } from '../domain-events';
 import { getAppPrisma } from '../../core/prisma-context';
 import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
 import type { PlanModuleOptions } from '../plans/routes';
 import { AccessRole } from '../../plugins/route-access';
 
-export function contestsModule(fastify: FastifyInstance, opts: MailModuleOptions & PlanModuleOptions & DomainEventsModuleOptions): void {
+export function contestsModule(fastify: FastifyInstance, opts: MailModuleOptions & PlanModuleOptions & DomainEventsModuleOptions & CupsForContestsOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
   const prisma = getAppPrisma(fastify);
@@ -50,7 +50,7 @@ export function contestsModule(fastify: FastifyInstance, opts: MailModuleOptions
     appBaseUrl: readApplicationBaseUrl(process.env),
   });
   const handlers = createContestHandlers(contestService);
-  const contestManagementService = createContestManagementService(prisma, fastify.log, opts.planEntitlements, { domainEvents: opts.domainEvents });
+  const contestManagementService = createContestManagementService(prisma, fastify.log, opts.planEntitlements, { domainEvents: opts.domainEvents, cupService: opts.cupService });
   const createContest = createCreateContestHandler(contestService, contestManagementService);
   const listSportLeaguesUsed = createListSportLeaguesUsedHandler(contestManagementService);
   const getLeaguePlanUsage = createGetLeaguePlanUsageHandler(contestService, contestManagementService, opts.planEntitlements);
