@@ -8,8 +8,6 @@ import {
   Button,
   formatDateTimeDisplay,
   FormField,
-  HelpTip,
-  PageHeader,
   SectionCard,
   Select,
   type DisplayPreferences,
@@ -29,6 +27,7 @@ import { useSportLeaguesOfSportQuery } from './use-sport-catalog';
 import { seasonIdOrCurrent, useSportLeagueSeasonsQuery } from '@/features/contests/use-sport-league-seasons';
 import { useSportLeagueOverviewsQuery } from './use-sport-league-overviews';
 import { ProviderSyncKind, type EventSyncKind, type Sport } from '@poolmaster/shared/domain';
+import { ManagePageHeader } from './manage-page-header';
 
 function formatEventOptionLabel(event: SportEventDto, displayPreferences: DisplayPreferences) {
   const participantText = `${event.participantCount} participants`;
@@ -185,15 +184,16 @@ export function RootAdminRunEventSyncPage() {
       className="space-y-6"
       data-testid="root-admin-run-event-sync-page"
     >
-      <PageHeader
+      <ManagePageHeader
         testId="root-admin-run-event-sync-header"
         title="Run event sync"
-        titleAside={(
-          <HelpTip label="About running an event sync" testId="root-admin-run-event-sync-help">
+        help={(
+          <>
             Use this action when a synced event needs a targeted refresh of its field or live
             scores.
-          </HelpTip>
+          </>
         )}
+        helpLabel="About running an event sync"
       />
 
       <SectionCard padded title="Event to sync">

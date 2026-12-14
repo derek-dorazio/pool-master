@@ -149,7 +149,7 @@ const SEASONS = [
 ];
 
 function sync(kind: SportLeagueSyncDto['kind']): SportLeagueSyncDto {
-  return { kind, health: 'OK', mode: 'SCHEDULE', lastRun: null };
+  return { kind, health: 'OK', mode: 'SCHEDULE', offReason: null, lastRun: null };
 }
 
 function event(overrides: Partial<SportLeagueEventOverviewDto>): SportLeagueEventOverviewDto {
@@ -334,14 +334,16 @@ describe('League page', () => {
     mockLogger.child.mockReturnValue(mockLogger);
   });
 
-  it('heads a synced league with its name, On, sync health and provider, opens on Events, with no Tools tab', async () => {
+  it('heads a synced league with its name, On beside a sync chip that names itself, its provider, opens on Events, with no Tools tab', async () => {
     listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
     renderLeaguePage('/manage/sports/basketball/leagues/nba');
 
     // The first render loads the page's modules, which is slow on a loaded runner.
     expect(await screen.findByRole('heading', { level: 1, name: 'NBA' }, { timeout: 5_000 })).toBeInTheDocument();
+    const status = await screen.findByTestId('root-admin-league-status');
+    expect(within(status).getByText('On')).toBeInTheDocument();
+    expect(within(status).getByText('Syncs: OK')).toBeInTheDocument();
     const facts = await screen.findByTestId('root-admin-league-facts');
-    expect(within(facts).getByText('OK')).toBeInTheDocument();
     expect(within(facts).getByText('BALLDONTLIE')).toBeInTheDocument();
     expect(tabLabels()).toEqual(['Events', 'Participants', 'Activity', 'Contest templates', 'Structure']);
     // The league's bare address opens its Events tab.

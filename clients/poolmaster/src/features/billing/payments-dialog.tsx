@@ -38,6 +38,7 @@ export function PaymentsDialog({ group, onClose }: { group: BillingSettingsGroup
 
   return (
     <DetailEditModal
+      editLabel={displayString('page.billing.paymentsTurnOnOrOff')}
       {...modalProps}
       facts={[
         { id: 'payments', label: displayString('page.billing.paymentHistoryPayments'), value: group.value.paymentsEnabled ? 'On' : 'Off', testId: `${testId}-payments` },

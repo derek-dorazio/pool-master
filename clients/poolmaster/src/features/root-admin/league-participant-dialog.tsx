@@ -88,6 +88,7 @@ export function LeagueParticipantDialog({
 
   return (
     <DetailEditModal
+      editLabel="Change name, short name, country and rank"
       {...dialog.modalProps(saveMutation)}
       canSave={form.formState.isValid && form.formState.isDirty}
       errorFallback="We could not save this participant."

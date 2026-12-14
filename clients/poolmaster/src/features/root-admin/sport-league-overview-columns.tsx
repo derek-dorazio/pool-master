@@ -84,6 +84,7 @@ export function sportLeagueOverviewColumns({
       header: 'Sport league',
       meta: {
         info: 'The real-world league or tour. ⚙ opens its settings.',
+        pinned: 'start',
         type: { kind: 'text' },
       },
       cell: ({ row }) => (
@@ -101,22 +102,6 @@ export function sportLeagueOverviewColumns({
         </span>
       ),
     }),
-    columnHelper.accessor(providerText, {
-      id: 'provider',
-      header: 'Provider',
-      meta: {
-        info: 'Where this sport league\'s data comes from.',
-        type: { kind: 'enum' },
-      },
-    }),
-    columnHelper.accessor('syncHealth', {
-      header: 'Sync health',
-      meta: {
-        info: 'OK: the last run of every sync (event list, field, live scores and results) worked. ERROR: at least one failed; Issues says which. NOT RUN YET: on, but no run so far. OFF: the league is off or has no provider.',
-        type: { kind: 'enum', order: SportLeagueSyncHealthOrder, label: (health) => enumLabel('SportLeagueSyncHealth', health as SportLeagueSyncHealth) },
-      },
-      cell: ({ getValue }) => <SyncHealthChip health={getValue()} />,
-    }),
     columnHelper.accessor((overview) => overview.issues.map((issue) => issue.type), {
       id: 'issues',
       header: 'Issues',
@@ -131,6 +116,31 @@ export function sportLeagueOverviewColumns({
       },
       sortingFn: byTotalIssues,
       cell: ({ row }) => <SportLeagueIssueChips onOpenSyncRun={onOpenSyncRun} overview={row.original} />,
+    }),
+    columnHelper.accessor('syncHealth', {
+      header: 'Sync health',
+      meta: {
+        info: 'OK: the last run of every sync (event list, field, live scores and results) worked. ERROR: at least one failed; Issues says which. NOT RUN YET: on, but no run so far. OFF: the league is off or has no provider.',
+        type: { kind: 'enum', order: SportLeagueSyncHealthOrder, label: (health) => enumLabel('SportLeagueSyncHealth', health as SportLeagueSyncHealth) },
+      },
+      cell: ({ getValue }) => <SyncHealthChip health={getValue()} />,
+    }),
+    columnHelper.accessor((overview) => (overview.isActive ? LEAGUE_STATUS.ON : LEAGUE_STATUS.OFF), {
+      id: 'status',
+      header: 'Status',
+      meta: {
+        info: 'On: offered to customers and synced. Off: hidden and not synced. Starts filtered to On.',
+        type: { kind: 'enum', values: LEAGUE_STATUS_OPTIONS, initial: [LEAGUE_STATUS.ON] },
+      },
+      cell: ({ getValue }) => <OnOffChip on={getValue() === LEAGUE_STATUS.ON} />,
+    }),
+    columnHelper.accessor(providerText, {
+      id: 'provider',
+      header: 'Provider',
+      meta: {
+        info: 'Where this sport league\'s data comes from.',
+        type: { kind: 'enum' },
+      },
     }),
     columnHelper.accessor((overview): DateRangeValue | null => overview.season, {
       id: 'season',
@@ -153,15 +163,6 @@ export function sportLeagueOverviewColumns({
         info: 'Events this sport league holds, past and upcoming.',
         type: { kind: 'number' },
       },
-    }),
-    columnHelper.accessor((overview) => (overview.isActive ? LEAGUE_STATUS.ON : LEAGUE_STATUS.OFF), {
-      id: 'status',
-      header: 'Status',
-      meta: {
-        info: 'On: offered to customers and synced. Off: hidden and not synced. Starts filtered to On.',
-        type: { kind: 'enum', values: LEAGUE_STATUS_OPTIONS, initial: [LEAGUE_STATUS.ON] },
-      },
-      cell: ({ getValue }) => <OnOffChip on={getValue() === LEAGUE_STATUS.ON} />,
     }),
   ];
 }

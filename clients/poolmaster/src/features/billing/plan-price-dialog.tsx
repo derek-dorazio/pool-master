@@ -74,6 +74,7 @@ export function PlanPriceDialog({
 
   return (
     <DetailEditModal
+      editLabel={displayString('page.billing.priceDialogChangePrice')}
       {...modalProps}
       facts={[
         { id: 'yearly', label: displayString('page.billing.planPriceColumnsYearly'), value: formatMoneyCents(row.yearlyCents, locale), testId: `${testId}-yearly` },

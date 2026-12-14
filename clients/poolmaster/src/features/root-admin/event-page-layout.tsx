@@ -5,7 +5,6 @@ import { Outlet, useLocation, useParams } from 'react-router';
 import {
   Button,
   formatDateDisplay,
-  PageHeader,
   PageTabs,
   QueryState,
   StatusBadge,
@@ -29,6 +28,7 @@ import { failedJobCount, useActivity } from './use-activity';
 import { useSportEventOverviewQuery } from './use-event-page';
 import { useSportLeaguesOfSportQuery } from './use-sport-catalog';
 import { useSportEventQuery } from './use-sport-event';
+import { ManagePageHeader } from './manage-page-header';
 
 /**
  * /manage/sports/:sport/events/:eventId, an event's own page (#1890), laid out as the League
@@ -103,7 +103,9 @@ function LoadedEventPage({ event }: { event: SportEventDto }) {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <ManagePageHeader
+        help="One event of a sport league: its field, slots, rounds, matches, contests and jobs. The chips say its status, whether its syncs run and what needs a root admin."
+        helpLabel="About this event"
         actions={<PageSettingsButton name={eventName} onClick={() => setSettingsOpen(true)} testId="root-admin-event-settings" />}
         breadcrumbs={[
           { href: SPORTS_PATH, label: 'Sports' },
@@ -113,7 +115,6 @@ function LoadedEventPage({ event }: { event: SportEventDto }) {
         ]}
         meta={(
           <span className="inline-flex flex-wrap items-center gap-2" data-testid="root-admin-event-facts">
-            {overview === undefined ? null : <SyncHealthChip health={overview.syncHealth} />}
             {overview === undefined || headerIssues(overview).length === 0 ? null : (
               <SportLeagueIssueChips
                 onOpenSyncRun={setOpenSyncRunId}
@@ -136,9 +137,12 @@ function LoadedEventPage({ event }: { event: SportEventDto }) {
           </span>
         )}
         status={(
-          <StatusBadge tone={sportEventStatusTone(event.status)}>
-            {formatSportEventStatus(event.status)}
-          </StatusBadge>
+          <span className="inline-flex items-center gap-2" data-testid="root-admin-event-status">
+            <StatusBadge tone={sportEventStatusTone(event.status)}>
+              {formatSportEventStatus(event.status)}
+            </StatusBadge>
+            {overview === undefined ? null : <SyncHealthChip health={overview.syncHealth} named />}
+          </span>
         )}
         tabs={<PageTabs aria-label="Event views" items={items} variant="link" />}
         testId="root-admin-event-header"

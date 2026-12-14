@@ -54,6 +54,7 @@ export function PlanRowDialog<V extends FieldValues>({
 
   return (
     <DetailEditModal
+      editLabel="Change for each plan"
       {...modalProps}
       facts={facts}
       title={mode === 'view' ? name : `${name} · Edit`}

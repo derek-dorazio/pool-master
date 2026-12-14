@@ -515,6 +515,10 @@ export const enUS = {
       SCHEDULE: 'Schedule',
       WEBHOOK: 'Webhook',
     },
+    SportLeagueSyncOffReason: {
+      LEAGUE_OFF: 'Off: the sport league is off',
+      NO_PROVIDER: 'Off: no provider',
+    },
     SportLeagueIssueTargetType: {
       SYNC_RUN: 'Sync run',
       SPORT_EVENT: 'Sport event',
@@ -2508,6 +2512,7 @@ export const enUS = {
       paymentsLoadTheLatest: 'Load the latest settings',
       paymentsAnUnknownAdmin: 'an unknown admin',
       paymentsPaymentsEdit: 'Payments · Edit',
+      paymentsTurnOnOrOff: 'Turn payments on or off',
       paymentsOffCommissionersExpand: 'Off: commissioners expand contests free and nothing is charged. On: expanding needs checkout, which is not built yet, so expansions are refused until it is.',
       paymentsAboutPayments: 'About payments',
       planPriceSubscription: 'Subscription',
@@ -2528,6 +2533,7 @@ export const enUS = {
       expansionFullAt_other: 'This contest is full at {{n}} entries.',
       paymentsUpdatedByOn: '{{name}} on',
       priceDialogEditTitle: '{{label}} · Edit',
+      priceDialogChangePrice: 'Change price',
       priceDialogEntriesIncluded: 'Entries included: {{entries}} (set in Plans)',
       priceDialogRemoveBand: 'Remove band {{number}}',
       priceDialogSaveFailed: "We could not save {{label}}'s prices.",

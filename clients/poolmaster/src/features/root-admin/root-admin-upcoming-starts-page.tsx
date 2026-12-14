@@ -4,8 +4,6 @@ import { assertNever, StartWatchAction } from '@poolmaster/shared/domain';
 import {
   Chip,
   DataGrid,
-  HelpTip,
-  PageHeader,
   QueryState,
   RowActionsMenu,
   SectionCard,
@@ -30,6 +28,7 @@ import {
   type UpcomingStartRow,
 } from './upcoming-starts-rows';
 import { useSyncEventScores, useSyncLeagueSchedule, useUpcomingStartsQuery } from './use-upcoming-starts';
+import { ManagePageHeader } from './manage-page-header';
 
 /** The dialog open over the grid, for one line. */
 type OpenDialog = { kind: 'kickoff' | 'waive' | 'window' | 'games'; row: UpcomingStartRow };
@@ -79,19 +78,20 @@ export function RootAdminUpcomingStartsPage() {
 
   return (
     <section className="space-y-6" data-testid="root-admin-upcoming-starts-page">
-      <PageHeader
+      <ManagePageHeader
         tabs={<SportsPageTabs active="upcoming-starts" />}
         testId="root-admin-upcoming-starts-header"
-        title="Sports"
-        titleAside={(
-          <HelpTip label="About upcoming starts" testId="root-admin-upcoming-starts-help">
+        title="Upcoming starts"
+        help={(
+          <>
             Every synced Season slot and Game posted to start soon or started lately, and anything
             holding an open start finding whatever its start. Red lines, pinned to
             the top, need a look now: no start time posted, or a start passed with the feed still
             saying scheduled. Each line&apos;s ⋯ holds what can be done about it. The page reads it again
             every minute.
-          </HelpTip>
+          </>
         )}
+        helpLabel="About upcoming starts"
       />
       <SectionCard
         padded

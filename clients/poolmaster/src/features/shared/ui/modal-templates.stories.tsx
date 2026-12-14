@@ -92,6 +92,7 @@ function DetailEditDemo() {
   const [days, setDays] = useState("3");
   return (
     <DetailEditModal
+      editLabel="Change settings"
       facts={[
         { id: "status", label: "Status", value: "On" },
         { id: "auto-release", label: "Auto release", value: `${days} days before start` },
@@ -132,6 +133,7 @@ const VIEW_ONLY = {
 export const DetailEditWithViewActions: StoryObj = {
   render: () => (
     <DetailEditModal
+      editLabel="Change settings"
       facts={[
         { id: "audience", label: "Audience", value: "Members" },
         { id: "status", label: "Status", value: "On" },
@@ -154,6 +156,7 @@ export const DetailEditWithViewActions: StoryObj = {
 export const DetailEditWithActions: StoryObj = {
   render: () => (
     <DetailEditModal
+      editLabel="Change settings"
       actions={[
         { id: "reset", name: "Reset password", description: "Emails them a link to set a new password.", control: <Button size="sm" variant="secondary">Reset password</Button> },
         { id: "deactivate", name: "Deactivate", description: "Signs them out and blocks sign-in. Reversible.", control: <Button size="sm" variant="danger">Deactivate</Button> },

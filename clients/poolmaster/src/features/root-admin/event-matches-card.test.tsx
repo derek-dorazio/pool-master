@@ -166,7 +166,7 @@ describe('The Event page\'s Matches grid', () => {
     const dialog = await openMatch(1, 1);
     expect(within(dialog).getByTestId('root-admin-event-match-dialog-score')).toHaveTextContent('80–61');
     expect(within(dialog).getByTestId('root-admin-event-match-dialog-winner')).toHaveTextContent('(1) Duke');
-    expect(within(dialog).getByTestId('root-admin-event-match-dialog-settled')).not.toHaveTextContent('Not yet');
+    expect(within(dialog).getByTestId('root-admin-event-match-dialog-last-result')).not.toHaveTextContent('Not yet');
     expect(within(dialog).queryByRole('button', { name: /settle/i })).not.toBeInTheDocument();
   });
 
@@ -211,6 +211,6 @@ describe('The Event page\'s Matches grid', () => {
     expect(within(dialog).getByTestId('root-admin-event-match-dialog-starts')).toHaveTextContent('Not announced');
     expect(within(dialog).getByTestId('root-admin-event-match-dialog-score')).toHaveTextContent('None yet');
     expect(within(dialog).getByTestId('root-admin-event-match-dialog-winner')).toHaveTextContent('Not decided');
-    expect(within(dialog).getByTestId('root-admin-event-match-dialog-settled')).toHaveTextContent('Not yet');
+    expect(within(dialog).getByTestId('root-admin-event-match-dialog-last-result')).toHaveTextContent('Not yet');
   });
 });

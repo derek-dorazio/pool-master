@@ -43,7 +43,7 @@ export function eventRoundColumns() {
       meta: { info: 'Results recorded in it: finished matches, or participants\' finished rounds.', type: { kind: 'number' } },
     }),
     columnHelper.accessor('completedAt', {
-      header: 'Settled',
+      header: 'Last result',
       meta: { info: 'When its last result came in. Blank until it completes.', type: { kind: 'datetime', direction: 'past' } },
     }),
   ];

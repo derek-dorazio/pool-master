@@ -40,6 +40,7 @@ export function SeasonLeadDialog({ days, onClose }: { days: number; onClose: () 
 
   return (
     <DetailEditModal
+      editLabel="Change lead days"
       canSave={form.formState.isValid && form.formState.isDirty}
       error={saveMutation.error}
       errorFallback="We could not save the Season lead."

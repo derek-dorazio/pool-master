@@ -51,6 +51,7 @@ export function LeagueContestTemplateDialog({ onClose, template }: { onClose: ()
 
   return (
     <DetailEditModal
+      editLabel="Change status and default"
       {...dialog.modalProps(saveMutation)}
       canSave={form.formState.isDirty}
       errorFallback="We could not save this contest template."

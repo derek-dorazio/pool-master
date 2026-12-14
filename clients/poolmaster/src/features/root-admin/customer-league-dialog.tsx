@@ -72,6 +72,7 @@ export function CustomerLeagueDialog({ league, onClose }: { league: CustomerLeag
 
   return (
     <DetailEditModal
+      editLabel="Change plan or preview"
       actions={[{
         id: 'open-league',
         name: 'Open league',

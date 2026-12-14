@@ -10680,6 +10680,11 @@ export interface components {
              * @enum {string}
              */
             mode: "SCHEDULE" | "WEBHOOK";
+            /**
+             * @description Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.
+             * @enum {string|null}
+             */
+            offReason: "LEAGUE_OFF" | "NO_PROVIDER" | null;
             /** @description Its latest run; null before any. */
             lastRun: {
                 /**
@@ -10729,6 +10734,11 @@ export interface components {
                  * @enum {string}
                  */
                 mode: "SCHEDULE" | "WEBHOOK";
+                /**
+                 * @description Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.
+                 * @enum {string|null}
+                 */
+                offReason: "LEAGUE_OFF" | "NO_PROVIDER" | null;
                 /** @description Its latest run; null before any. */
                 lastRun: {
                     /**
@@ -11137,6 +11147,11 @@ export interface components {
                  * @enum {string}
                  */
                 mode: "SCHEDULE" | "WEBHOOK";
+                /**
+                 * @description Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.
+                 * @enum {string|null}
+                 */
+                offReason: "LEAGUE_OFF" | "NO_PROVIDER" | null;
                 /** @description Its latest run; null before any. */
                 lastRun: {
                     /**
@@ -11322,6 +11337,11 @@ export interface components {
                      * @enum {string}
                      */
                     mode: "SCHEDULE" | "WEBHOOK";
+                    /**
+                     * @description Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.
+                     * @enum {string|null}
+                     */
+                    offReason: "LEAGUE_OFF" | "NO_PROVIDER" | null;
                     /** @description Its latest run; null before any. */
                     lastRun: {
                         /**

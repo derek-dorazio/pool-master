@@ -2112,6 +2112,23 @@ export const SportLeagueSyncModeOrder = explicitOrder<SportLeagueSyncMode>({
   [SportLeagueSyncMode.WEBHOOK]: 1,
 });
 
+/**
+ * Why a sport league's sync is off (its health OFF), on the League and event pages' Syncs cards:
+ * the sport league is switched off, or no provider syncs it. The overview's health rule decides it.
+ */
+export const SportLeagueSyncOffReason = {
+  /** The sport league is off, whatever its provider. */
+  LEAGUE_OFF: 'LEAGUE_OFF',
+  /** The sport league is on, but no provider league syncs it. */
+  NO_PROVIDER: 'NO_PROVIDER',
+} as const;
+export type SportLeagueSyncOffReason = (typeof SportLeagueSyncOffReason)[keyof typeof SportLeagueSyncOffReason];
+/** The order the overview's health rule checks them in. */
+export const SportLeagueSyncOffReasonOrder = explicitOrder<SportLeagueSyncOffReason>({
+  [SportLeagueSyncOffReason.LEAGUE_OFF]: 0,
+  [SportLeagueSyncOffReason.NO_PROVIDER]: 1,
+});
+
 /** What an issue item opens (#1847). */
 export const SportLeagueIssueTargetType = {
   /** A provider sync run, on the run log. */

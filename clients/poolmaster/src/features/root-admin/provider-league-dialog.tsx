@@ -66,6 +66,7 @@ export function ProviderLeagueDialog({ league, onClose, ranges }: {
 
   return (
     <DetailEditModal
+      editLabel="Change game and webhook minutes"
       {...modalProps(updateMutation)}
       errorFallback="We could not save this league."
       facts={facts}

@@ -100,16 +100,17 @@ export function EventRoundDialog({
     },
     { id: 'results', label: 'Results', value: row.resultCount, testId: `${testId}-results` },
     {
-      id: 'settled',
-      label: 'Settled',
+      id: 'lastResult',
+      label: 'Last result',
       value: formatDateTimeDisplay(row.completedAt, preferences, 'Not yet'),
-      testId: `${testId}-settled`,
+      testId: `${testId}-last-result`,
     },
   ];
   const modal = dialog.modalProps(saveMutation);
 
   return (
     <DetailEditModal
+      editLabel="Change start and end"
       {...modal}
       canSave={form.formState.isValid && form.formState.isDirty}
       errorFallback="We could not save this round's schedule."

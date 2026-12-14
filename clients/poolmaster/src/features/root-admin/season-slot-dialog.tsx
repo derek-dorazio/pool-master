@@ -61,6 +61,7 @@ export function SeasonSlotDialog({ onClose, slot, sportLeagueId, timeZone }: { o
   return (
     <DisplayPreferencesContext.Provider value={preferences}>
     <DetailEditModal
+      editLabel="Change window"
       {...modal}
       canSave={isValid && isDirty}
       errorFallback="We could not save the slot's window."

@@ -98,7 +98,7 @@ const PLAYER_ROW: SportEventPlayerFieldRow = {
 
 const EVENT_OVERVIEW: SportEventOverview = {
   syncHealth: 'OK',
-  syncs: [{ kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', lastRun: null }],
+  syncs: [{ kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', offReason: null, lastRun: null }],
   issues: [],
   releaseMode: 'AUTO',
   releaseAt: AT,

@@ -13,7 +13,7 @@ const slotColumns = [
   columnHelper.accessor((slot) => slotLabel(slot), {
     id: 'slot',
     header: 'Slot',
-    meta: { info: 'A week, a knockout round or a recurring tournament: its own name, else the word for its kind. ⤢ opens it.', type: { kind: 'text' } },
+    meta: { info: 'A week, a knockout round or a recurring tournament: its own name, else the word for its kind. ⤢ opens it.', pinned: 'start', type: { kind: 'text' } },
     cell: ({ getValue }) => <Text variant="strong">{getValue()}</Text>,
   }),
   columnHelper.accessor('phase', {

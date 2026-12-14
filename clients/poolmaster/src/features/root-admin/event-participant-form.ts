@@ -46,6 +46,13 @@ export function participantValuesOf(entry: EventFieldEntry, tiers: readonly Spor
 /** What the dialog may correct: tier and price until release; rank and seed only where no feed sets them. */
 export type ParticipantEditable = { tierAndPrice: boolean; orderValues: boolean };
 
+/** The Edit button's words: what the form corrects, so the view says it before the form opens. */
+export function participantEditLabel(editable: ParticipantEditable): string {
+  if (editable.tierAndPrice && editable.orderValues) return 'Change tier and price, correct seed and rank';
+  if (editable.tierAndPrice) return 'Change tier and price';
+  return 'Correct seed and rank';
+}
+
 /**
  * The one patch a Save sends, or null when nothing changed: each value only when it changed
  * (blank clears), and the move into another tier, which the server places last in it, all in

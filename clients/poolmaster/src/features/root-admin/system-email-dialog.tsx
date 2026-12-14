@@ -81,6 +81,7 @@ export function SystemEmailDialog({ email, group, onClose }: { email: SystemEmai
 
   return (
     <DetailEditModal
+      editLabel="Turn on or off"
       facts={facts}
       isPending={settings.saveMutation.isPending}
       mode={mode}

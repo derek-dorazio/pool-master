@@ -32,6 +32,7 @@ import {
   participantCorrection,
   participantSchema,
   participantValuesOf,
+  participantEditLabel,
   type ParticipantEditable,
   type ParticipantValues,
 } from './event-participant-form';
@@ -127,6 +128,7 @@ export function EventParticipantDialog({
   return (
     <>
       <DetailEditModal
+        editLabel={participantEditLabel(editable)}
         {...modal}
         canSave={form.formState.isValid && form.formState.isDirty}
         errorFallback="We could not save these corrections."

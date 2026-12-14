@@ -79,6 +79,7 @@ export function CustomerUserDialog({ onClose, user }: { onClose: () => void; use
   return (
     <>
       <DetailEditModal
+        editLabel="Change name or role"
         actions={actions}
         canSave={form.formState.isValid && form.formState.isDirty}
         error={saveMutation.error}
