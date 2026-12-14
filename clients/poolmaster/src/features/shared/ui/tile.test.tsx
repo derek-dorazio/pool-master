@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Tile } from "./tile";
+import { PanelCard, Tile } from "./tile";
 
 describe("pool-master-3lo.2 / pool-master-fo5.4: shared Tile primitive", () => {
   it("rule: renders a semantic surface variant with caller-provided attributes", () => {
@@ -53,8 +53,8 @@ describe("pool-master-3lo.2 / pool-master-fo5.4: shared Tile primitive", () => {
     expect(screen.getByTestId("tile")).not.toHaveClass("rounded-2xl");
   });
 
-  it("draws the larger panel corner only when a hero asks for it", () => {
-    render(<Tile data-testid="tile" radius="panel" variant="inverse">Up next</Tile>);
+  it("draws the larger panel corner only as a PanelCard", () => {
+    render(<PanelCard data-testid="tile" variant="inverse">Up next</PanelCard>);
 
     expect(screen.getByTestId("tile")).toHaveClass("rounded-2xl");
     expect(screen.getByTestId("tile")).not.toHaveClass("rounded-lg");

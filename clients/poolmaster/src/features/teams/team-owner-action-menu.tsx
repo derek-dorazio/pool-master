@@ -135,7 +135,7 @@ export function TeamOwnerActionMenu({
                 {displayString('page.teams.ownerOnlyInactivate', { owner: ownerName })}
               </Text>
               <LinkButton
-                className="mt-3"
+                placement={{ spaceAbove: true }}
                 onClick={closeDialog}
                 size="sm"
                 to={buildLeagueAdminTeamPath(leagueCode, teamId)}

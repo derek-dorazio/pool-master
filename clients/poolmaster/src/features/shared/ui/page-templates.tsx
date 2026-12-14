@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "./class-names";
 import { Heading } from "./heading";
-import { Tile } from "./tile";
+import { PanelCard } from "./tile";
 
 export type PublicInviteJoinPageProps = {
   children: ReactNode;
@@ -27,7 +27,7 @@ export function PublicInviteJoinPage({
       className={cn("mx-auto flex min-h-screen w-full max-w-3xl items-center px-4 py-10", className)}
       data-testid={testId}
     >
-      <Tile className="w-full" padding="lg" radius="panel">
+      <PanelCard className="w-full" padding="lg">
         <Heading level={1} variant="page">
           {title}
         </Heading>
@@ -39,7 +39,7 @@ export function PublicInviteJoinPage({
             {secondaryAction}
           </div>
         ) : null}
-      </Tile>
+      </PanelCard>
     </main>
   );
 }

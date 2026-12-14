@@ -2,15 +2,15 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
-import { TabbedCard } from "./tabbed-card";
+import { PanelTabbedCard, TabbedCard } from "./tabbed-card";
 
-function Harness({ initial = "login", radius }: { initial?: string; radius?: "panel" | "sm" }) {
+function Harness({ initial = "login", panel = false }: { initial?: string; panel?: boolean }) {
   const [value, setValue] = useState(initial);
+  const Card = panel ? PanelTabbedCard : TabbedCard;
   return (
-    <TabbedCard
+    <Card
       aria-label="Sign in or create account"
       onValueChange={setValue}
-      radius={radius}
       tabs={[
         { label: "Sign in", value: "login", testId: "tab-login", content: <p>Sign-in form</p> },
         { label: "Create account", value: "register", testId: "tab-register", content: <p>Create account form</p> },
@@ -51,11 +51,11 @@ describe("TabbedCard", () => {
     expect(screen.getByRole("tabpanel")).toHaveTextContent("Sign-in form");
   });
 
-  it("takes the one 8px content corner unless it is a panel that stands apart", () => {
+  it("takes the one 8px content corner, and the panel corner only as a PanelTabbedCard", () => {
     const { rerender } = render(<Harness />);
     expect(screen.getByTestId("card")).toHaveClass("rounded-lg");
 
-    rerender(<Harness radius="panel" />);
+    rerender(<Harness panel />);
     expect(screen.getByTestId("card")).toHaveClass("rounded-2xl");
   });
 });
