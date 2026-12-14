@@ -6,6 +6,7 @@
  * `/epl/v2`.
  */
 import { pagedRoute, type FakeRequest, type FakeRoute } from '../../support/balldontlie-fake-api';
+import { shiftStarts } from './starts';
 
 export interface SoccerTeamRow {
   id: number;
@@ -58,6 +59,11 @@ export class SoccerWorld {
     const match: SoccerMatchRow = { id: this.nextMatchId++, season, round, date: at.toISOString(), home, away, state: 'scheduled', homeScore: null, awayScore: null };
     this.matches.push(match);
     return match;
+  }
+
+  /** The vendor brings the matches forward, the earliest to kick off at `to`, keeping their gaps; answers the last kickoff. */
+  bringForward(matches: readonly SoccerMatchRow[], to: Date): Date {
+    return shiftStarts(matches, to, (match) => new Date(match.date), (match, at) => { match.date = at.toISOString(); });
   }
 
   /** Plays a match to full time with the score. */

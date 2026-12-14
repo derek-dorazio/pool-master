@@ -359,7 +359,7 @@ export type EffectiveTierDto = z.infer<typeof EffectiveTierDtoSchema>;
 export const ContestManagementSportEventDtoSchema = z.object({
   sportEventId: z.string().describe('One event the contest covers.'),
   effectiveTiers: z.array(EffectiveTierDtoSchema).describe(
-    "Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured.",
+    "Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3), Tier 1 first in tier-number order, which a client keeps (#3140). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured.",
   ),
   tieredRosterChoices: z.array(TieredRosterChoiceDtoSchema).describe('The picks per tier the tiered contest may take on these tiers (#2107), as on SportEventDto.tieredRosterChoices. Empty for any other format, and while the tiers are not all filled.'),
 }).describe('One event of a managed contest, with the tiers it inherits from it (#713).');

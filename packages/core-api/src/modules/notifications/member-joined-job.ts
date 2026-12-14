@@ -7,7 +7,7 @@
 
 import { z } from 'zod';
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 
 export const MemberJoinedNextDayJobPayloadSchema = z.object({
   leagueId: z.string().min(1),
@@ -21,7 +21,7 @@ export type MemberJoinedNextDayJobPayload = z.infer<typeof MemberJoinedNextDayJo
  * still waiting for its first try, so a sweep that finds the league again before it runs queues
  * nothing more.
  */
-export function memberJoinedNextDayJob(jobs: Pick<BackgroundJobQueue, 'request'>, payload: MemberJoinedNextDayJobPayload): BackgroundJobRequest {
+export function memberJoinedNextDayJob(jobs: JobRequests, payload: MemberJoinedNextDayJobPayload): BackgroundJobRequest {
   return jobs.request(BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS, payload, {
     dedupeKey: `${BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS}:${payload.leagueId}:${payload.day}`,
   });

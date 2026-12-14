@@ -7,7 +7,7 @@
 
 import { z } from 'zod';
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 
 export const SportEventStillDraftEmailsJobPayloadSchema = z.object({
   sportEventId: z.string().min(1),
@@ -19,7 +19,7 @@ export type SportEventStillDraftEmailsJobPayload = z.infer<typeof SportEventStil
  * waiting per event and day, so a sweep that finds the draft again before the job runs queues
  * nothing more.
  */
-export function sportEventStillDraftEmailsJob(jobs: Pick<BackgroundJobQueue, 'request'>, sportEventId: string, day: string): BackgroundJobRequest {
+export function sportEventStillDraftEmailsJob(jobs: JobRequests, sportEventId: string, day: string): BackgroundJobRequest {
   return jobs.request(BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS, { sportEventId }, {
     dedupeKey: `${BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS}:${sportEventId}:${day}`,
   });

@@ -159,7 +159,7 @@ describe('survivorDetailWeeks', () => {
 });
 
 describe('survivorEarlierLabel', () => {
-  it('names a run of earlier weeks by their first and last weeks\' names, and a playoff\'s earlier rounds as rounds', () => {
+  it('names a run of earlier weeks, listed newest first as the opened entry lists them, by their first and last weeks\' names, and a playoff\'s earlier rounds as rounds', () => {
     expect(survivorEarlierLabel([week(6), week(1)])).toBe('Week 1 – Week 6');
     expect(survivorEarlierLabel([week(1)])).toBe('Week 1');
     // A contest from NFL Week 5: its first three weeks are Weeks 5 to 7, not 1 to 3.

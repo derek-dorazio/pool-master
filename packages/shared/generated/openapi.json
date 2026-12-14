@@ -425,6 +425,20 @@
             "x-transform": [
               "trim"
             ]
+          },
+          "username": {
+            "description": "Updated login username, unique across usernames AND emails because login accepts either (409 ACCOUNT_USERNAME_TAKEN). Left out, it is unchanged.",
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 100,
+            "pattern": "^\\S+$",
+            "x-transform": [
+              "trim"
+            ]
+          },
+          "isRootAdmin": {
+            "description": "Whether the user holds the platform root-admin role after the save. Root admin only (403 otherwise); the platform keeps at least one root admin (409 ACCOUNT_LAST_ROOT_ADMIN), and a demotion revokes the user's sessions. Left out, it is unchanged.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -433,27 +447,7 @@
           "lastName"
         ],
         "additionalProperties": false,
-        "description": "Profile update payload. Sent by the user themselves or by a root admin (access rule A6)."
-      },
-      "UserUsernameUpdateRequest": {
-        "type": "object",
-        "properties": {
-          "username": {
-            "type": "string",
-            "minLength": 3,
-            "maxLength": 100,
-            "pattern": "^\\S+$",
-            "description": "Updated unique login username.",
-            "x-transform": [
-              "trim"
-            ]
-          }
-        },
-        "required": [
-          "username"
-        ],
-        "additionalProperties": false,
-        "description": "Username update payload."
+        "description": "Profile update payload: every field of one save, written together or not at all (#3132). Sent by the user themselves or by a root admin (access rule A6)."
       },
       "UserPreferencesUpdateRequest": {
         "type": "object",
@@ -579,20 +573,6 @@
         ],
         "additionalProperties": false,
         "description": "Permanent-delete confirmation payload."
-      },
-      "SetUserRootAdminRequest": {
-        "type": "object",
-        "properties": {
-          "isRootAdmin": {
-            "type": "boolean",
-            "description": "Whether the target user should hold the platform-level root-admin role after the change."
-          }
-        },
-        "required": [
-          "isRootAdmin"
-        ],
-        "additionalProperties": false,
-        "description": "Root-admin role-change payload."
       },
       "SetUserStatusRequest": {
         "type": "object",
@@ -3548,6 +3528,29 @@
         ],
         "additionalProperties": false,
         "description": "A league's new plan."
+      },
+      "UpdateCustomerLeaguePlanRequest": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "description": "The plan to move the league to, any plan a root admin may pick. Left out, the plan is unchanged.",
+            "type": "string",
+            "enum": [
+              "FREE",
+              "PRO",
+              "PREMIUM",
+              "PLATINUM"
+            ]
+          },
+          "extendRenewalMonths": {
+            "description": "How many months from now the league's gifted plan runs to, as extendLeaguePlanRenewal. Left out, the renewal date is unchanged.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 24
+          }
+        },
+        "additionalProperties": false,
+        "description": "A root admin's save of one league on Customers › Leagues (#3132): its plan and its gifted plan's end, written together or not at all."
       },
       "ExtendPlanRenewalRequest": {
         "type": "object",
@@ -39968,7 +39971,7 @@
               "additionalProperties": false,
               "description": "One inherited event tier and its participant assignments."
             },
-            "description": "Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured."
+            "description": "Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3), Tier 1 first in tier-number order, which a client keeps (#3140). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured."
           },
           "tieredRosterChoices": {
             "type": "array",
@@ -40099,7 +40102,7 @@
                     "additionalProperties": false,
                     "description": "One inherited event tier and its participant assignments."
                   },
-                  "description": "Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured."
+                  "description": "Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3), Tier 1 first in tier-number order, which a client keeps (#3140). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured."
                 },
                 "tieredRosterChoices": {
                   "type": "array",
@@ -42316,7 +42319,7 @@
                         "additionalProperties": false,
                         "description": "One inherited event tier and its participant assignments."
                       },
-                      "description": "Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured."
+                      "description": "Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3), Tier 1 first in tier-number order, which a client keeps (#3140). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured."
                     },
                     "tieredRosterChoices": {
                       "type": "array",
@@ -51677,6 +51680,15 @@
             ],
             "additionalProperties": false
           },
+          "roundNumbers": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "description": "The rounds the board shows a column for, in round order (#3140): every round a field row has, and each round a withdrawn golfer's pick counts as unplayed. A client draws these columns and never works them out from the field."
+          },
           "participants": {
             "type": "array",
             "items": {
@@ -52718,6 +52730,7 @@
           "unplayedRoundToPar",
           "unplayedRoundToParText",
           "currentRound",
+          "roundNumbers",
           "participants",
           "entries",
           "asOf"
@@ -56851,7 +56864,7 @@
               "additionalProperties": false,
               "description": "One game of the event with the entry's pick on it."
             },
-            "description": "The entry slot's games in game-number order: a pick'em or survivor week's own slot's, a bracket's covered rounds'. Cancelled games are left out: they are not picked. In a pick'em or survivor pool so are games postponed or moved to another week (#2016)."
+            "description": "The entry slot's games in the order its pick screen lists them (#3140), which a client keeps: a bracket by round then match, a pick'em or survivor week by kickoff, then round and match. They are a pick'em or survivor week's own slot's, a bracket's covered rounds'. Cancelled games are left out: they are not picked. In a pick'em or survivor pool so are games postponed or moved to another week (#2016)."
           },
           "voidedPicks": {
             "type": "array",
@@ -57920,7 +57933,7 @@
               "additionalProperties": false,
               "description": "One game of the event with the trial pick on it."
             },
-            "description": "The games an entry would pick, in game-number order: cancelled games left out."
+            "description": "The games an entry would pick, in the order its pick screen lists them (#3140): a bracket by round then match, a pick'em or survivor week by kickoff, then round and match. A client keeps this order. Cancelled games are left out."
           }
         },
         "required": [
@@ -71255,47 +71268,6 @@
         "additionalProperties": false,
         "description": "What a Re-settle of a Season slot reaches."
       },
-      "SetSeasonSeedGroupNamesRequest": {
-        "type": "object",
-        "properties": {
-          "names": {
-            "minItems": 1,
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "seedGroupId": {
-                  "type": "string",
-                  "format": "uuid",
-                  "description": "A seed group of the slot's competition that takes a name each Season (SeasonSlotSeatGroupDto.id)."
-                },
-                "name": {
-                  "description": "Its name this Season as the league publishes it (\"East\"), or null to clear it.",
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "minLength": 1,
-                  "maxLength": 100,
-                  "x-transform": [
-                    "trim"
-                  ]
-                }
-              },
-              "required": [
-                "seedGroupId",
-                "name"
-              ],
-              "additionalProperties": false
-            },
-            "description": "The groups to name, each once; groups left out keep their name."
-          }
-        },
-        "required": [
-          "names"
-        ],
-        "additionalProperties": false
-      },
       "SeasonSeedGroupListResponse": {
         "type": "object",
         "properties": {
@@ -72135,6 +72107,7 @@
         "type": "object",
         "properties": {
           "seats": {
+            "description": "The seats to set, each once; seats left out keep their team. Left out, no seat changes, so a released event's slot (409 SPORT_EVENT_BRACKET_LOCKED for seats) can still have its group names corrected.",
             "minItems": 1,
             "type": "array",
             "items": {
@@ -72167,8 +72140,39 @@
                 "participantId"
               ],
               "additionalProperties": false
-            },
-            "description": "The seats to set, each once; seats left out keep their team."
+            }
+          },
+          "seedGroupNames": {
+            "description": "Seed groups to name this Season, each once, written before the seats; groups left out keep their name.",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "seedGroupId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "A seed group of the slot's competition that takes a name each Season (SeasonSlotSeatGroupDto.id)."
+                },
+                "name": {
+                  "description": "Its name this Season as the league publishes it (\"East\"), or null to clear it.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "x-transform": [
+                    "trim"
+                  ]
+                }
+              },
+              "required": [
+                "seedGroupId",
+                "name"
+              ],
+              "additionalProperties": false
+            }
           },
           "teamsSetAt": {
             "description": "When the bracket was announced, for a past Season's seats (the test data file carries it): each seat whose team changes takes it. Left out, the time of this write. A game between two seated teams is their match's game only if it kicks off after both were set, so a past Season's games link only when this is stated.",
@@ -72176,9 +72180,6 @@
             "format": "date-time"
           }
         },
-        "required": [
-          "seats"
-        ],
         "additionalProperties": false
       },
       "PlayInLinkDto": {
@@ -99012,111 +99013,13 @@
         "tags": [
           "Users"
         ],
-        "description": "Updates email, first name and last name. One operation for either caller — the subject themselves or a root admin (A6). The email must be unique across account emails and usernames. Who may call: ACCOUNT_OWNER, ROOT_ADMIN.",
+        "description": "Updates every field of one profile save together (#3132): email, first name and last name, and optionally the login username and the root-admin role, written in one transaction so a refused part leaves nothing written. One operation for either caller — the subject themselves or a root admin (A6). The email and username must each be unique across account emails and usernames, because login accepts either (409 ACCOUNT_EMAIL_TAKEN, ACCOUNT_USERNAME_TAKEN). `isRootAdmin` is root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED); self-demotion is permitted, the platform keeps an administrator (409 ACCOUNT_LAST_ROOT_ADMIN), and a demotion revokes the user's sessions so the removed authority cannot be used until re-login. Who may call: ACCOUNT_OWNER, ROOT_ADMIN.",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/UserProfileUpdateRequest"
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^(me|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
-            },
-            "in": "path",
-            "name": "userId",
-            "required": true,
-            "description": "`me` for the authenticated caller, or a user id."
-          }
-        ],
-        "x-roles": [
-          "ACCOUNT_OWNER",
-          "ROOT_ADMIN"
-        ],
-        "responses": {
-          "200": {
-            "description": "Single-user response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UserResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/users/{userId}/username": {
-      "put": {
-        "operationId": "updateUserUsername",
-        "summary": "Update a user login username",
-        "tags": [
-          "Users"
-        ],
-        "description": "Updates the login username after confirming it is unique across usernames AND emails, because login accepts either. Who may call: ACCOUNT_OWNER, ROOT_ADMIN.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UserUsernameUpdateRequest"
               }
             }
           }
@@ -100006,113 +99909,6 @@
         }
       }
     },
-    "/api/v1/users/{userId}/root-admin": {
-      "post": {
-        "operationId": "setUserRootAdmin",
-        "summary": "Grant or revoke the root-admin role",
-        "tags": [
-          "Users"
-        ],
-        "description": "Root admin only (A6). Self-demotion is permitted: the only rule is that the platform keeps an administrator, which the last-root-admin guard enforces for every caller. A demotion also revokes the subject's sessions so the removed authority cannot be used until re-login. Who may call: ROOT_ADMIN. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetUserRootAdminRequest"
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^(me|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
-            },
-            "in": "path",
-            "name": "userId",
-            "required": true,
-            "description": "`me` for the authenticated caller, or a user id."
-          }
-        ],
-        "x-roles": [
-          "ROOT_ADMIN"
-        ],
-        "responses": {
-          "200": {
-            "description": "Minimal success response envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/version/": {
       "get": {
         "operationId": "getVersion",
@@ -100885,6 +100681,112 @@
             }
           },
           "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/leagues/{id}/customer-plan": {
+      "put": {
+        "operationId": "updateCustomerLeaguePlan",
+        "summary": "Save a league's plan and gifted plan end as root admin",
+        "tags": [
+          "Leagues"
+        ],
+        "description": "Root admin only: the one save of a league on Customers › Leagues (#3132). Moves the league to `plan` as updateLeaguePlan does (any plan, `commissionerSelectable` or not), then extends its gifted plan to `extendRenewalMonths` from now as extendLeaguePlanRenewal does, each only when sent, in one transaction: a refused part leaves the league as it was. Returns the league as the save leaves it. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE when a plan is sent for an inactive league; 404 LEAGUE_NOT_FOUND; 409 LEAGUE_PLAN_CHANGED when someone else changed the plan during this save. Who may call: ROOT_ADMIN. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCustomerLeaguePlanRequest"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "x-roles": [
+          "ROOT_ADMIN"
+        ],
+        "responses": {
+          "200": {
+            "description": "Single-league response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeagueResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
             "description": "Standard API error envelope.",
             "content": {
               "application/json": {
@@ -110657,7 +110559,7 @@
         "tags": [
           "Events"
         ],
-        "description": "A root admin sets seats on one Season slot from the published bracket (#2053), all or none, before or after an event plays it: each to one of the Season's `teams`, or empty. Seats left out keep their team. The events sync places a series in the slot of the match its teams hold, so setting the first round's seats lets the postseason's event be made. Where an event plays the slot, its field rows are read with the seats' seeds (a seat is a seed's one home) and its BRACKET_SEATS_EMPTY finding follows. The change and who made it are logged. 404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot, BRACKET_SEAT_TEAM_NOT_IN_SEASON for a team that is not one of the Season's, BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat's conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition's seats, BRACKET_SEAT_FED_BY_PLAY_IN for a team on a seat a play-in link fills, BRACKET_SEATS_SET_IN_FUTURE for a `teamsSetAt` after now. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
+        "description": "A root admin sets seats on one Season slot from the published bracket (#2053), all or none, before or after an event plays it: each to one of the Season's `teams`, or empty. The same save may name seed groups of the slot's competition this Season (10h.2f, `seedGroupNames`, #3132), written first in the one transaction: a March Madness region's name from the committee's bracket (\"East\"), or a women's regional's host city. Only a group that takes a name each Season (`namedPerSeason`) takes one; a seated event's SEATS_FILLED ready check waits for every such name. A name can be corrected at any time, release included (send names without `seats`): every match read shows the new name at once, since nothing copies it. A null name clears it; groups left out keep theirs. Seats left out keep their team. The events sync places a series in the slot of the match its teams hold, so setting the first round's seats lets the postseason's event be made. Where an event plays the slot, its field rows are read with the seats' seeds (a seat is a seed's one home) and its BRACKET_SEATS_EMPTY finding follows. The change and who made it are logged. 404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot, BRACKET_SEAT_TEAM_NOT_IN_SEASON for a team that is not one of the Season's, BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat's conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition's seats, BRACKET_SEAT_FED_BY_PLAY_IN for a team on a seat a play-in link fills, BRACKET_SEATS_SET_IN_FUTURE for a `teamsSetAt` after now, SEED_GROUP_LISTED_TWICE, SEED_GROUP_NOT_IN_COMPETITION, SEED_GROUP_NOT_NAMED_PER_SEASON for a group whose name holds every Season. A refused part leaves nothing written. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {
@@ -110936,112 +110838,6 @@
             }
           },
           "404": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/events/season-slots/{seasonSlotId}/seed-group-names": {
-      "put": {
-        "operationId": "setSeasonSeedGroupNames",
-        "summary": "Name a Season slot's seed groups this Season",
-        "tags": [
-          "Events"
-        ],
-        "description": "A root admin names seed groups of the slot's competition for its Season (10h.2f), all or none: a March Madness region's name from the committee's bracket (\"East\"), or a women's regional's host city. Only a group that takes a name each Season (`namedPerSeason`) takes one; a seated event's SEATS_FILLED ready check waits for every such name. A name can be corrected at any time, release included: every match read shows the new name at once, since nothing copies it. A null name clears it; groups left out keep theirs. Answers every group of the competition. The change and who made it are logged. One statement per group named. 404 SEASON_SLOT_NOT_FOUND. 422 SEED_GROUP_LISTED_TWICE, SEED_GROUP_NOT_IN_COMPETITION, SEED_GROUP_NOT_NAMED_PER_SEASON for a group whose name holds every Season. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetSeasonSeedGroupNamesRequest"
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "seasonSlotId",
-            "required": true
-          }
-        ],
-        "x-roles": [
-          "ROOT_ADMIN"
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SeasonSeedGroupListResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "422": {
             "description": "Standard API error envelope.",
             "content": {
               "application/json": {
@@ -115437,7 +115233,6 @@
             "description": "The page's stored URL segment, unique site-wide, such as championship-weekend."
           }
         ],
-        "deprecated": true,
         "security": [],
         "x-roles": [
           "PUBLIC"

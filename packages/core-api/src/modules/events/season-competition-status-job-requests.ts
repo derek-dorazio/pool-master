@@ -8,7 +8,7 @@
 
 import { z } from 'zod';
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 
@@ -33,7 +33,7 @@ export const RefreshSeasonPhaseStatusJobPayloadSchema = z.object({
 });
 
 /** One refresh waiting per target: `target` is the id the payload names (a competition, or an event). */
-function competitionRefresh(jobs: Pick<BackgroundJobQueue, 'request'>, payload: RefreshSeasonCompetitionStatusJobPayload, target: string): BackgroundJobRequest {
+function competitionRefresh(jobs: JobRequests, payload: RefreshSeasonCompetitionStatusJobPayload, target: string): BackgroundJobRequest {
   return jobs.request(BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS, payload, {
     dedupeKey: `${BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS}:${payload.of}:${target}`,
   });

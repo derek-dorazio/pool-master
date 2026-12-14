@@ -54,6 +54,7 @@ import { golfRound, golfStanding } from '../../support/golf-rounds';
 import { expectDefined } from '../../support/expect-defined';
 import { buildCoveredSlot, buildSportLeague, buildSportEventParticipantView } from '../../factories';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { endOfAnswer } from '../../support/job-answers';
 
 /** The covered slot an event's standings are kept on in the contest (#2016): the event's first. */
 function slotOf(world: InMemoryContestWorld, contestId: string, sportEventId: string): string {
@@ -1418,6 +1419,9 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     const queuedChecks = () => jobRows.rows
       .filter((job) => job.type === BackgroundJobType.CONTEST_LIVE_STANDINGS)
       .map((job) => ({ contestId: ContestLiveStandingsJobPayloadSchema.parse(job.payload).contestId, runAt: job.runAt }));
+    /** The event's job as the runner ends it: the checks it answers are written to the job table. */
+    const queueEventContests = async (service: LiveStandings, sportEventId: string, now: Date) =>
+      endOfAnswer(await service.queueEventContests(sportEventId, now), (requests) => jobRows.enqueueAll(requests));
 
     it('queues one check per live contest on the event, due a buffer after the write, and none for a contest not live, a squares board or another event', async () => {
       const { league, masters, contest } = liveMasters();
@@ -1426,7 +1430,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       const elsewhere = world.addSportEvent({ startDate: ROUND_1_DONE, status: SportEventStatus.IN_PROGRESS });
       world.addContest(league.id, { status: ContestStatus.ACTIVE, sportEventIds: [elsewhere.id] });
 
-      const answer = await standings().service.queueEventContests(masters.id, ROUND_1_DONE);
+      const answer = await queueEventContests(standings().service, masters.id, ROUND_1_DONE);
 
       expect(answer).toEqual({ changedCount: 1, result: { contestCount: 1 } });
       expect(queuedChecks()).toEqual([{ contestId: contest.id, runAt: after(ROUND_1_DONE, 30) }]);
@@ -1438,9 +1442,9 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       const service = standings().service;
 
       // Two writes 10 and 50 seconds into a minute, each due a buffer later rounded up to the next whole minute.
-      await service.queueEventContests(masters.id, new Date(ROUND_1_DONE.getTime() + 10_000));
-      await service.queueEventContests(masters.id, new Date(ROUND_1_DONE.getTime() + 50_000));
-      await service.queueEventContests(masters.id, after(ROUND_1_DONE, 5));
+      await queueEventContests(service, masters.id, new Date(ROUND_1_DONE.getTime() + 10_000));
+      await queueEventContests(service, masters.id, new Date(ROUND_1_DONE.getTime() + 50_000));
+      await queueEventContests(service, masters.id, after(ROUND_1_DONE, 5));
 
       expect(queuedChecks()).toEqual([
         { contestId: contest.id, runAt: after(ROUND_1_DONE, 31) },
@@ -1451,7 +1455,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     it('leaves no row for an event with no live contest', async () => {
       const quiet = world.addSportEvent({ startDate: ROUND_1_DONE, status: SportEventStatus.IN_PROGRESS });
 
-      await expect(standings().service.queueEventContests(quiet.id, ROUND_1_DONE)).resolves.toBe(DISCARD_BACKGROUND_JOB);
+      await expect(queueEventContests(standings().service, quiet.id, ROUND_1_DONE)).resolves.toBe(DISCARD_BACKGROUND_JOB);
       expect(queuedChecks()).toEqual([]);
     });
   });
@@ -1474,7 +1478,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     }).drain();
     // The round's last score write queued its event's job (`tellLiveStandingsOnResultsChangedHandler`).
     const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart });
-    await queue.enqueueAll([queue.request(BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, { sportEventId: masters.id }, { runAt: now })]);
+    await queue.enqueueAll([queue.request(BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, { sportEventId: masters.id }, { dedupeKey: null, runAt: now })]);
 
     await run();
     expect(outbox.rows).toHaveLength(0);
@@ -1504,7 +1508,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       now: () => now,
     }).drain();
     const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart });
-    await queue.enqueueAll([queue.request(BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, { sportEventId: masters.id }, { runAt: now })]);
+    await queue.enqueueAll([queue.request(BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, { sportEventId: masters.id }, { dedupeKey: null, runAt: now })]);
     await run();
 
     // The check runs the moment it was queued for, as the runner would pick it up.

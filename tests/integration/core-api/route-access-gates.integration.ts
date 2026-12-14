@@ -105,7 +105,7 @@ describe('user routes gated to the account\'s own user (#2825)', () => {
     ['GET', '', undefined, 'USER_READ_FORBIDDEN'],
     ['GET', '/email-preferences', undefined, 'USER_READ_FORBIDDEN'],
     ['GET', '/payments', undefined, 'USER_READ_FORBIDDEN'],
-    ['PUT', '/username', { username: 'taken-over' }, 'USER_WRITE_FORBIDDEN'],
+    ['PUT', '/profile', { email: 'taken-over@example.com', firstName: 'Taken', lastName: 'Over', username: 'taken-over' }, 'USER_WRITE_FORBIDDEN'],
     ['POST', '/disable', undefined, 'USER_WRITE_FORBIDDEN'],
   ] as const)('refuses another user calling %s /users/:userId%s with 403 %s, leaving the account as it was', async (method, suffix, payload, code) => {
     const before = await getPrisma().user.findUniqueOrThrow({ where: { id: other.user.id } });

@@ -74,7 +74,9 @@ export type GamePeriodScoreUpdate = z.infer<typeof GamePeriodScoreUpdateSchema>;
 /**
  * GAME — one head-to-head game as the provider reports it (#1496). Each side is the provider's
  * team id, resolved to the match's side through the team's provider mapping, so a provider that
- * lists the teams the other way round from the match still scores the right side.
+ * lists the teams the other way round from the match still scores the right side. Home and away
+ * are the feed's own words and exist only at this boundary: the game-score writer maps them to the
+ * match's numbered sides, and nothing past it reads them.
  */
 export const GameScoreUpdateSchema = z.object({
   providerGameId: z.string().min(1).describe('Provider-side game identifier; the Game mapped to it takes its score (#2007).'),

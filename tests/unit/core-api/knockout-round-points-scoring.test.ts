@@ -1,9 +1,8 @@
 import { expectDefined } from '../../support/expect-defined';
-import { homeAwayOf, legacyMatch } from '../../support/match-sides';
+import { homeAwayOf, legacyMatch, MatchSide } from '../../support/match-sides';
 import { sportPlay } from '../../support/sport-play';
 import {
   MatchEnding,
-  MatchSide,
   MatchStatus,
   SportEventParticipantStatus,
   ScoringFamily,

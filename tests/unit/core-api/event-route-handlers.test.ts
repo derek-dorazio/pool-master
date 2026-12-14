@@ -3,12 +3,12 @@
  * the root admin's counts, the dates a body's ISO strings become, what each write answers with,
  * and the status each provider sync refusal is sent with.
  */
-import { legacyMatch, homeAwayPeriod } from '../../support/match-sides';
+import { homeAwayPeriod, legacyMatch, MatchSide } from '../../support/match-sides';
 import { periodBody, resultBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { ContestStatus, RoundStatus, type SportEventContest, ContestType, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventStatus, SportEventParticipantStatus, type SportEvent, type SportEventOverview, MatchSide } from '@poolmaster/shared/domain';
+import { ContestStatus, RoundStatus, type SportEventContest, ContestType, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventStatus, SportEventParticipantStatus, type SportEvent, type SportEventOverview } from '@poolmaster/shared/domain';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import type { SportEventServices } from '../../../packages/core-api/src/modules/events/wiring';
@@ -181,6 +181,7 @@ function fakes() {
     seats: {
       seasonSlotSeats: fn(SEASON_SLOT_SEATS),
       setSeasonSlotSeats: fn(SEASON_SLOT_SEATS),
+      setSeasonSeedGroupNames: fn([]),
       loadProviderSeeds: fn(SEASON_SLOT_SEATS),
       setPlayInLinks: fn({ ...SEASON_SLOT_SEATS, playInLinks: [{ slotId: 'slot-1', matchNumber: 1, outcome: PlayInOutcome.WINNER, target: { kind: PlayInLinkTargetKind.SEAT, seatId: 'seat-1' } }] }),
       setSeasonTeams: fn([{ participantId: 'p1', name: 'Aces', conferenceId: 'conf-1', divisionId: null }]),
@@ -702,6 +703,29 @@ describe('a Season slot\'s bracket seats', () => {
     for (const answer of [set, loaded]) {
       expect(answer.body).toEqual({ slot: expect.objectContaining({ seasonSlotId: 'slot-1', providerSeeds: ProviderPlayoffSeeds.SENT, seats: [expect.objectContaining({ id: 'seat-1', participantId: 'p1' })] }) });
     }
+  });
+
+  it('names the seed groups before setting the seats when one save sends both', async () => {
+    const { handlers, services } = fakes();
+    const seats = [{ seatId: 'seat-1', participantId: 'p1' }];
+    const seedGroupNames = [{ seedGroupId: 'region-1', name: 'South' }];
+
+    await callHandler(handlers.setSeasonSlotBracketSeats, stubRequest({ params: slotParams, body: { seedGroupNames, seats }, authUser: admin }));
+
+    expect(services.seats.setSeasonSeedGroupNames).toHaveBeenCalledWith('slot-1', seedGroupNames, admin.userId);
+    expect(services.seats.setSeasonSlotSeats).toHaveBeenCalledTimes(1);
+    expect(services.seats.setSeasonSeedGroupNames.mock.invocationCallOrder[0]).toBeLessThan(services.seats.setSeasonSlotSeats.mock.invocationCallOrder[0] ?? 0);
+  });
+
+  it('names the seed groups without touching the seats when a save sends only names, answering the slot as it stands', async () => {
+    const { handlers, services } = fakes();
+
+    const answer = await callHandler(handlers.setSeasonSlotBracketSeats, stubRequest({ params: slotParams, body: { seedGroupNames: [{ seedGroupId: 'region-1', name: null }] }, authUser: admin }));
+
+    expect(services.seats.setSeasonSeedGroupNames).toHaveBeenCalledTimes(1);
+    expect(services.seats.setSeasonSlotSeats).not.toHaveBeenCalled();
+    expect(services.seats.seasonSlotSeats).toHaveBeenCalledWith('slot-1');
+    expect(answer.body).toEqual({ slot: expect.objectContaining({ seasonSlotId: 'slot-1' }) });
   });
 
   it('answers a root admin\'s play-in links as the slot then stands, each link with its one target, written as the signed-in root admin', async () => {

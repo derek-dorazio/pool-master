@@ -1,6 +1,6 @@
 import { legacyMatch, squaresGameOf } from '../../support/match-sides';
 import { activateEventContestsJob } from '../../../packages/core-api/src/modules/events/event-contests-job-requests';
-import { DISCARD_BACKGROUND_JOB, RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
+import { DISCARD_BACKGROUND_JOB, RunAgainLater, type BackgroundJobAnswer } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import type { ContestRepository, ContestStatusTransition } from '@poolmaster/shared/db';
 import {
   BackgroundJobType,
@@ -36,6 +36,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { mockFn } from '../../support/mock-fn';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { slotOfRound } from '../../support/round-slots';
+import { endOfAnswer } from '../../support/job-answers';
 
 
 const STARTED_EVENT_START = new Date('2026-05-02T20:00:00.000Z');
@@ -107,11 +108,18 @@ function lifecycleService(
 ): EventLifecycleService {
   const queue = jobs ?? startedJobs();
   const domainEvents = testDomainEvents({ queue, sportEventChanged: notice });
-  return new EventLifecycleService({ ...contests, goLiveJobs: queue }, sportEvents, domainEvents, {
+  const service = new EventLifecycleService({ ...contests, goLiveJobs: queue }, sportEvents, domainEvents, {
     contestSettlement: settlement ?? NO_SETTLE_JOBS.contestSettlement,
     jobs: queue,
     slots: { findBySportEvent: async (sportEventId) => [{ seasonSlotId: 'season-slot-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status: slotStatus, isTestData: false, feedFinal: true, matchStatuses: [] }].filter(() => sportEventId === 'sport-event-1') },
   }, () => clockAt ?? new Date(), logger);
+  // Each job as the runner ends it: the jobs it answers are written through the queue, in one insert.
+  const ended = <Payload>(answer: (payload: Payload) => Promise<BackgroundJobAnswer>) =>
+    async (payload: Payload) => endOfAnswer(await answer(payload), (requests) => queue.enqueueAll(requests));
+  service.settleSlotContests = ended(service.settleSlotContests.bind(service));
+  service.settleFinishedGameContests = ended(service.settleFinishedGameContests.bind(service));
+  service.activateEventContests = ended(service.activateEventContests.bind(service));
+  return service;
 }
 
 /** The "Contest is live" job one contest's move writes. */
@@ -496,7 +504,7 @@ describe('EventLifecycleService — the job that settles a finished slot\'s cont
     const answer = await lifecycleService(contests, seededEvents({ status: SportEventStatus.COMPLETED }).sportEvents, fakeLogger(), jobs, fakeSettlement()).settleSlotContests(payload());
 
     expect(answer).toEqual(new RunAgainLater(new Date(now.getTime() + 60_000), '1 contest(s) not live yet'));
-    expect(enqueueAll.mock.calls).toEqual([[[settleContestRow('contest-2', settleAt)]], [[activateJob]]]);
+    expect(enqueueAll.mock.calls).toEqual([[[settleContestRow('contest-2', settleAt), activateJob]]]);
     expect(contests.contests.transitionStatuses).not.toHaveBeenCalled();
     expect(contests.findings.raise).toHaveBeenCalledWith([expect.objectContaining({
       kind: ProviderSyncFindingKind.CONTEST_NOT_LIVE_AT_SETTLE,

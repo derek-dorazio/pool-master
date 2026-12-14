@@ -7,7 +7,6 @@
 import { ParticipantStandingStatus } from '@poolmaster/shared/domain';
 import { displayString, enumLabel, sportWord, type SportWordSource } from '@poolmaster/shared/display-strings';
 import type { SportEventParticipantDto } from '@/lib/api';
-import { resolveRoundNumbers } from '../contest-leaderboard-rounds';
 import type { LeaderboardDetailCell, ScoringFamilyUi } from './types';
 
 /**
@@ -48,16 +47,11 @@ export function formatThru(participant: SportEventParticipantDto, sport: SportWo
 
 export const strokePlayUi: ScoringFamilyUi = {
   leaderboard(response, sport) {
-    // A withdrawn golfer's unplayed rounds can fall on rounds nobody has played yet, so those get
-    // columns too.
+    // The round columns are the API's (#3140), a withdrawn golfer's unplayed rounds among them.
+    const { roundNumbers } = response;
     const unplayedRoundNumbers = response.entries.flatMap((entry) =>
       entry.picks.flatMap((pick) => pick.golf?.unplayedRoundNumbers ?? []),
     );
-    const fieldRoundNumbers = resolveRoundNumbers(response.participants);
-    const roundNumbers = [...new Set([
-      ...fieldRoundNumbers,
-      ...unplayedRoundNumbers,
-    ])].sort((left, right) => left - right);
     // What each unplayed round counts as, against par: the contest's setting (#478).
     const unplayedCell = response.unplayedRoundToParText;
 

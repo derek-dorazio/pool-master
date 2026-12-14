@@ -231,29 +231,9 @@ export interface paths {
         get?: never;
         /**
          * Update a user profile
-         * @description Updates email, first name and last name. One operation for either caller — the subject themselves or a root admin (A6). The email must be unique across account emails and usernames. Who may call: ACCOUNT_OWNER, ROOT_ADMIN.
+         * @description Updates every field of one profile save together (#3132): email, first name and last name, and optionally the login username and the root-admin role, written in one transaction so a refused part leaves nothing written. One operation for either caller — the subject themselves or a root admin (A6). The email and username must each be unique across account emails and usernames, because login accepts either (409 ACCOUNT_EMAIL_TAKEN, ACCOUNT_USERNAME_TAKEN). `isRootAdmin` is root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED); self-demotion is permitted, the platform keeps an administrator (409 ACCOUNT_LAST_ROOT_ADMIN), and a demotion revokes the user's sessions so the removed authority cannot be used until re-login. Who may call: ACCOUNT_OWNER, ROOT_ADMIN.
          */
         put: operations["updateUserProfile"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/users/{userId}/username": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Update a user login username
-         * @description Updates the login username after confirming it is unique across usernames AND emails, because login accepts either. Who may call: ACCOUNT_OWNER, ROOT_ADMIN.
-         */
-        put: operations["updateUserUsername"];
         post?: never;
         delete?: never;
         options?: never;
@@ -419,26 +399,6 @@ export interface paths {
          */
         put: operations["setUserStatus"];
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/users/{userId}/root-admin": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Grant or revoke the root-admin role
-         * @description Root admin only (A6). Self-demotion is permitted: the only rule is that the platform keeps an administrator, which the last-root-admin guard enforces for every caller. A demotion also revokes the subject's sessions so the removed authority cannot be used until re-login. Who may call: ROOT_ADMIN. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
-         */
-        post: operations["setUserRootAdmin"];
         delete?: never;
         options?: never;
         head?: never;
@@ -637,6 +597,26 @@ export interface paths {
          * @description Root admin only (#986). Moves the league's renewal date out to `months` from now, logged with who made it, from which date and to which; a date already later is kept and nothing is logged. A league below the gifted plan (`previewPlan` on listLeaguePlans) moves up to it, logged as a GIFT_RESTORED plan change (#2417); one at or above it keeps its plan. Returns the league with its new `planRenewsAt` and `giftEndsAt`. 404 LEAGUE_NOT_FOUND for a missing league. Who may call: ROOT_ADMIN. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["extendLeaguePlanRenewal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leagues/{id}/customer-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save a league's plan and gifted plan end as root admin
+         * @description Root admin only: the one save of a league on Customers › Leagues (#3132). Moves the league to `plan` as updateLeaguePlan does (any plan, `commissionerSelectable` or not), then extends its gifted plan to `extendRenewalMonths` from now as extendLeaguePlanRenewal does, each only when sent, in one transaction: a refused part leaves the league as it was. Returns the league as the save leaves it. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE when a plan is sent for an inactive league; 404 LEAGUE_NOT_FOUND; 409 LEAGUE_PLAN_CHANGED when someone else changed the plan during this save. Who may call: ROOT_ADMIN. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+         */
+        put: operations["updateCustomerLeaguePlan"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2673,7 +2653,7 @@ export interface paths {
         get: operations["getSeasonSlotBracketSeats"];
         /**
          * Set a Season slot's bracket seats
-         * @description A root admin sets seats on one Season slot from the published bracket (#2053), all or none, before or after an event plays it: each to one of the Season's `teams`, or empty. Seats left out keep their team. The events sync places a series in the slot of the match its teams hold, so setting the first round's seats lets the postseason's event be made. Where an event plays the slot, its field rows are read with the seats' seeds (a seat is a seed's one home) and its BRACKET_SEATS_EMPTY finding follows. The change and who made it are logged. 404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot, BRACKET_SEAT_TEAM_NOT_IN_SEASON for a team that is not one of the Season's, BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat's conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition's seats, BRACKET_SEAT_FED_BY_PLAY_IN for a team on a seat a play-in link fills, BRACKET_SEATS_SET_IN_FUTURE for a `teamsSetAt` after now. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+         * @description A root admin sets seats on one Season slot from the published bracket (#2053), all or none, before or after an event plays it: each to one of the Season's `teams`, or empty. The same save may name seed groups of the slot's competition this Season (10h.2f, `seedGroupNames`, #3132), written first in the one transaction: a March Madness region's name from the committee's bracket ("East"), or a women's regional's host city. Only a group that takes a name each Season (`namedPerSeason`) takes one; a seated event's SEATS_FILLED ready check waits for every such name. A name can be corrected at any time, release included (send names without `seats`): every match read shows the new name at once, since nothing copies it. A null name clears it; groups left out keep theirs. Seats left out keep their team. The events sync places a series in the slot of the match its teams hold, so setting the first round's seats lets the postseason's event be made. Where an event plays the slot, its field rows are read with the seats' seeds (a seat is a seed's one home) and its BRACKET_SEATS_EMPTY finding follows. The change and who made it are logged. 404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot, BRACKET_SEAT_TEAM_NOT_IN_SEASON for a team that is not one of the Season's, BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat's conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition's seats, BRACKET_SEAT_FED_BY_PLAY_IN for a team on a seat a play-in link fills, BRACKET_SEATS_SET_IN_FUTURE for a `teamsSetAt` after now, SEED_GROUP_LISTED_TWICE, SEED_GROUP_NOT_IN_COMPETITION, SEED_GROUP_NOT_NAMED_PER_SEASON for a group whose name holds every Season. A refused part leaves nothing written. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         put: operations["setSeasonSlotBracketSeats"];
         post?: never;
@@ -2716,26 +2696,6 @@ export interface paths {
          */
         get: operations["getSeasonSeedGroups"];
         put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/events/season-slots/{seasonSlotId}/seed-group-names": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Name a Season slot's seed groups this Season
-         * @description A root admin names seed groups of the slot's competition for its Season (10h.2f), all or none: a March Madness region's name from the committee's bracket ("East"), or a women's regional's host city. Only a group that takes a name each Season (`namedPerSeason`) takes one; a seated event's SEATS_FILLED ready check waits for every such name. A name can be corrected at any time, release included: every match read shows the new name at once, since nothing copies it. A null name clears it; groups left out keep theirs. Answers every group of the competition. The change and who made it are logged. One statement per group named. 404 SEASON_SLOT_NOT_FOUND. 422 SEED_GROUP_LISTED_TWICE, SEED_GROUP_NOT_IN_COMPETITION, SEED_GROUP_NOT_NAMED_PER_SEASON for a group whose name holds every Season. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
-         */
-        put: operations["setSeasonSeedGroupNames"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3637,7 +3597,6 @@ export interface paths {
         };
         /**
          * Get an event page by its address before the league was in it
-         * @deprecated
          * @description One event page by the address pages had before #2466, the sport's URL segment then the page's, which shared links and link previews still carry. The page's URL segment is unique site-wide, so this finds the one page; its `path` is the address to move to. Active or retired: a retired page has no offers and names the page its URL redirects to, if any. Each offer carries its slot definition's next Season slot that can still take the contest (the one under way, else the soonest upcoming), with the event that owns it, and whether Create contest would take it now (OPEN) or later (NOT_YET); an offer with no such slot is left out. 404 EVENT_PAGE_NOT_FOUND when no page has that address. Public: no session is needed, and it holds nothing about any league or user. Who may call: PUBLIC.
          */
         get: operations["getEventPageAtSportAddress"];
@@ -4770,7 +4729,7 @@ export interface components {
                 createdAt?: string;
             };
         };
-        /** @description Profile update payload. Sent by the user themselves or by a root admin (access rule A6). */
+        /** @description Profile update payload: every field of one save, written together or not at all (#3132). Sent by the user themselves or by a root admin (access rule A6). */
         UserProfileUpdateRequest: {
             /**
              * Format: email
@@ -4781,11 +4740,10 @@ export interface components {
             firstName: string;
             /** @description Updated last name. */
             lastName: string;
-        };
-        /** @description Username update payload. */
-        UserUsernameUpdateRequest: {
-            /** @description Updated unique login username. */
-            username: string;
+            /** @description Updated login username, unique across usernames AND emails because login accepts either (409 ACCOUNT_USERNAME_TAKEN). Left out, it is unchanged. */
+            username?: string;
+            /** @description Whether the user holds the platform root-admin role after the save. Root admin only (403 otherwise); the platform keeps at least one root admin (409 ACCOUNT_LAST_ROOT_ADMIN), and a demotion revokes the user's sessions. Left out, it is unchanged. */
+            isRootAdmin?: boolean;
         };
         /** @description Preferences update payload. Omitted fields are untouched; null clears a field. */
         UserPreferencesUpdateRequest: {
@@ -4828,11 +4786,6 @@ export interface components {
              * @description Email confirmation required before permanently deleting the inactive account. Matched after trimming and lowercasing.
              */
             email: string;
-        };
-        /** @description Root-admin role-change payload. */
-        SetUserRootAdminRequest: {
-            /** @description Whether the target user should hold the platform-level root-admin role after the change. */
-            isRootAdmin: boolean;
         };
         /** @description Root-admin status-change payload. */
         SetUserStatusRequest: {
@@ -5774,6 +5727,16 @@ export interface components {
              * @enum {string}
              */
             plan: "FREE" | "PRO" | "PREMIUM" | "PLATINUM";
+        };
+        /** @description A root admin's save of one league on Customers › Leagues (#3132): its plan and its gifted plan's end, written together or not at all. */
+        UpdateCustomerLeaguePlanRequest: {
+            /**
+             * @description The plan to move the league to, any plan a root admin may pick. Left out, the plan is unchanged.
+             * @enum {string}
+             */
+            plan?: "FREE" | "PRO" | "PREMIUM" | "PLATINUM";
+            /** @description How many months from now the league's gifted plan runs to, as extendLeaguePlanRenewal. Left out, the renewal date is unchanged. */
+            extendRenewalMonths?: number;
         };
         /** @description How far to extend a gifted plan: its renewal date moves to this many months from now, and never earlier than it is. */
         ExtendPlanRenewalRequest: {
@@ -17653,7 +17616,7 @@ export interface components {
         ContestManagementSportEventDto: {
             /** @description One event the contest covers. */
             sportEventId: string;
-            /** @description Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured. */
+            /** @description Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3), Tier 1 first in tier-number order, which a client keeps (#3140). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured. */
             effectiveTiers: {
                 /** @description Stable per-event tier key. */
                 tierKey: string;
@@ -17691,7 +17654,7 @@ export interface components {
             sportEvents: {
                 /** @description One event the contest covers. */
                 sportEventId: string;
-                /** @description Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured. */
+                /** @description Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3), Tier 1 first in tier-number order, which a client keeps (#3140). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured. */
                 effectiveTiers: {
                     /** @description Stable per-event tier key. */
                     tierKey: string;
@@ -18334,7 +18297,7 @@ export interface components {
                 sportEvents: {
                     /** @description One event the contest covers. */
                     sportEventId: string;
-                    /** @description Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured. */
+                    /** @description Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3), Tier 1 first in tier-number order, which a client keeps (#3140). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured. */
                     effectiveTiers: {
                         /** @description Stable per-event tier key. */
                         tierKey: string;
@@ -21071,6 +21034,8 @@ export interface components {
                 /** @description Whether that round has finished: no participant is still playing it. */
                 isComplete: boolean;
             } | null;
+            /** @description The rounds the board shows a column for, in round order (#3140): every round a field row has, and each round a withdrawn golfer's pick counts as unplayed. A client draws these columns and never works them out from the field. */
+            roundNumbers: number[];
             /** @description The shown event's field, as the event publishes it: in seed order, unseeded last. Picks point into it by sportEventParticipantId. */
             participants: {
                 /**
@@ -22700,7 +22665,7 @@ export interface components {
             points: number | null;
             /** @description Points so far plus what every pick still pending is worth: the most the entry can still reach. Null where points is. */
             maxPossiblePoints: number | null;
-            /** @description The entry slot's games in game-number order: a pick'em or survivor week's own slot's, a bracket's covered rounds'. Cancelled games are left out: they are not picked. In a pick'em or survivor pool so are games postponed or moved to another week (#2016). */
+            /** @description The entry slot's games in the order its pick screen lists them (#3140), which a client keeps: a bracket by round then match, a pick'em or survivor week by kickoff, then round and match. They are a pick'em or survivor week's own slot's, a bracket's covered rounds'. Cancelled games are left out: they are not picked. In a pick'em or survivor pool so are games postponed or moved to another week (#2016). */
             games: {
                 /** Format: uuid */
                 sportEventRoundMatchId: string;
@@ -23053,7 +23018,7 @@ export interface components {
              * @description The game an entry's tiebreaker would guess the total points of: a bracket's final, a pick'em week's last game. Null where there is none.
              */
             tiebreakerMatchId: string | null;
-            /** @description The games an entry would pick, in game-number order: cancelled games left out. */
+            /** @description The games an entry would pick, in the order its pick screen lists them (#3140): a bracket by round then match, a pick'em or survivor week by kickoff, then round and match. A client keeps this order. Cancelled games are left out. */
             games: {
                 /** Format: uuid */
                 sportEventRoundMatchId: string;
@@ -27699,18 +27664,6 @@ export interface components {
             /** @description Whether the slot can be re-settled: false when contests cover it and every one is in a closed year, which a Re-settle refuses with 409 CHAMPIONSHIP_YEAR_CLOSED. A slot no contest covers can be re-settled, which resolves its findings. */
             canResettle: boolean;
         };
-        SetSeasonSeedGroupNamesRequest: {
-            /** @description The groups to name, each once; groups left out keep their name. */
-            names: {
-                /**
-                 * Format: uuid
-                 * @description A seed group of the slot's competition that takes a name each Season (SeasonSlotSeatGroupDto.id).
-                 */
-                seedGroupId: string;
-                /** @description Its name this Season as the league publishes it ("East"), or null to clear it. */
-                name: string | null;
-            }[];
-        };
         SeasonSeedGroupListResponse: {
             /** @description Every seed group of the slot's competition, in bracket order, with its name this Season. */
             groups: {
@@ -28046,8 +27999,8 @@ export interface components {
             };
         };
         SetSeasonSlotBracketSeatsRequest: {
-            /** @description The seats to set, each once; seats left out keep their team. */
-            seats: {
+            /** @description The seats to set, each once; seats left out keep their team. Left out, no seat changes, so a released event's slot (409 SPORT_EVENT_BRACKET_LOCKED for seats) can still have its group names corrected. */
+            seats?: {
                 /**
                  * Format: uuid
                  * @description One of the slot's seats (SeasonSlotSeatDto.id).
@@ -28063,6 +28016,16 @@ export interface components {
                  * @description On a seat whose group the Season sets (`groupSetPerSeason`), its group, one of the slot's `groups`, set with the team (422 BRACKET_SEAT_GROUP_REQUIRED for one without the other), or null with a null team to empty it. Left out or null on every other seat (422 BRACKET_SEAT_GROUP_FIXED otherwise).
                  */
                 seedGroupId?: string | null;
+            }[];
+            /** @description Seed groups to name this Season, each once, written before the seats; groups left out keep their name. */
+            seedGroupNames?: {
+                /**
+                 * Format: uuid
+                 * @description A seed group of the slot's competition that takes a name each Season (SeasonSlotSeatGroupDto.id).
+                 */
+                seedGroupId: string;
+                /** @description Its name this Season as the league publishes it ("East"), or null to clear it. */
+                name: string | null;
             }[];
             /**
              * Format: date-time
@@ -35772,78 +35735,6 @@ export interface operations {
             };
         };
     };
-    updateUserUsername: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description `me` for the authenticated caller, or a user id. */
-                userId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UserUsernameUpdateRequest"];
-            };
-        };
-        responses: {
-            /** @description Single-user response. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserResponse"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-        };
-    };
     updateUserPreferences: {
         parameters: {
             query?: never;
@@ -36396,87 +36287,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserResponse"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-        };
-    };
-    setUserRootAdmin: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description `me` for the authenticated caller, or a user id. */
-                userId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SetUserRootAdminRequest"];
-            };
-        };
-        responses: {
-            /** @description Minimal success response envelope. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SuccessResponse"];
                 };
             };
             /** @description Standard API error envelope. */
@@ -37112,6 +36922,86 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    updateCustomerLeaguePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCustomerLeaguePlanRequest"];
+            };
+        };
+        responses: {
+            /** @description Single-league response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeagueResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44219,86 +44109,6 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-        };
-    };
-    setSeasonSeedGroupNames: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                seasonSlotId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SetSeasonSeedGroupNamesRequest"];
-            };
-        };
-        responses: {
-            /** @description Default Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SeasonSeedGroupListResponse"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            422: {
                 headers: {
                     [name: string]: unknown;
                 };

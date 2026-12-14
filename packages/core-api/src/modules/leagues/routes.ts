@@ -305,6 +305,27 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
     handler: league.extendLeaguePlanRenewal,
   });
 
+  fastify.put('/:id/customer-plan', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
+    schema: {
+      tags: ['Leagues'],
+      summary: 'Save a league\'s plan and gifted plan end as root admin',
+      description:
+        'Root admin only: the one save of a league on Customers › Leagues (#3132). Moves the league to `plan` as updateLeaguePlan does (any plan, `commissionerSelectable` or not), then extends its gifted plan to `extendRenewalMonths` from now as extendLeaguePlanRenewal does, each only when sent, in one transaction: a refused part leaves the league as it was. Returns the league as the save leaves it. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE when a plan is sent for an inactive league; 404 LEAGUE_NOT_FOUND; 409 LEAGUE_PLAN_CHANGED when someone else changed the plan during this save.',
+      operationId: 'updateCustomerLeaguePlan',
+      body: schemaRef('UpdateCustomerLeaguePlanRequest'),
+      response: {
+        200: schemaRef('LeagueResponse'),
+        400: schemaRef('ErrorEnvelope'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
+        409: schemaRef('ErrorEnvelope'),
+      },
+    },
+    handler: league.updateCustomerLeaguePlan,
+  });
+
   fastify.get('/:id/favorite-sport-leagues', {
     schema: {
       tags: ['Leagues'],

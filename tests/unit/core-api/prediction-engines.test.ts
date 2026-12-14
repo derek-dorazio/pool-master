@@ -4,14 +4,14 @@
  * (#721), whose later games offer the entry's own picked winners. Whether a guess is owed is the contest's tiebreaker, checked by the prediction service.
  */
 import { expect } from '@jest/globals';
-import { MatchSide, PickEmMode, PickOutcome, ContestType, SlotKind, type ContestScoringSettings } from '@poolmaster/shared/domain';
+import { PickEmMode, PickOutcome, ContestType, SlotKind, type ContestScoringSettings } from '@poolmaster/shared/domain';
 import { PickWindow } from '../../../packages/core-api/src/modules/contests/entry-window';
 import { bracketPredictionEngine } from '../../../packages/core-api/src/modules/selections/prediction-engines/bracket';
 import { pickEmPredictionEngine } from '../../../packages/core-api/src/modules/selections/prediction-engines/pick-em';
 import { PredictionIssueKind } from '../../../packages/core-api/src/modules/selections/prediction-engines/prediction-engine';
 import { getPredictionEngine } from '../../../packages/core-api/src/modules/selections/prediction-engines/registry';
 import { expectDefined } from '../../support/expect-defined';
-import { homeAndAwayOf } from '../../support/match-sides';
+import { homeAndAwayOf, MatchSide } from '../../support/match-sides';
 import { EIGHT_SEEDS, NONE_WITHDRAWN, bracketPick, eightTeamBracket, withResults } from '../../support/bracket-fixtures';
 import { CORRECT_PICK_SCORING, PICK_EM_SCORING } from '../../support/scoring-fixtures';
 
@@ -273,5 +273,24 @@ describe('picks in each engine name a team (#2016)', () => {
 
     expect(resolved.kept.map((each) => each.sportEventRoundMatchId)).toEqual(['m1', 'm2']);
     expect(resolved.stranded.map((each) => each.sportEventRoundMatchId)).toEqual(['m99']);
+  });
+});
+
+describe('the order each engine lists a week\'s games in (#3140)', () => {
+  const at = (iso: string, roundNumber: number, matchNumber: number) => ({ kickoff: new Date(iso), match: { roundNumber, matchNumber } });
+  const SUNDAY_LATE = at('2027-09-12T20:25:00.000Z', 1, 1);
+  const SUNDAY_EARLY = at('2027-09-12T17:00:00.000Z', 1, 3);
+  const SUNDAY_EARLY_TOO = at('2027-09-12T17:00:00.000Z', 1, 2);
+  const placeOf = (game: { match: { roundNumber: number; matchNumber: number } }) => `${String(game.match.roundNumber)}-${String(game.match.matchNumber)}`;
+
+  it('lists a pick\'em or survivor week by kickoff, games kicking off together by round then match', () => {
+    for (const contestType of [ContestType.PICK_EM, ContestType.SURVIVOR] as const) {
+      expect([SUNDAY_LATE, SUNDAY_EARLY, SUNDAY_EARLY_TOO].sort(getPredictionEngine(contestType).compareGames).map(placeOf)).toEqual(['1-2', '1-3', '1-1']);
+    }
+  });
+
+  it('lists a bracket by round then match, whatever the kickoffs', () => {
+    const final = at('2027-04-05T01:00:00.000Z', 2, 1);
+    expect([final, SUNDAY_LATE, SUNDAY_EARLY, SUNDAY_EARLY_TOO].sort(bracketPredictionEngine.compareGames).map(placeOf)).toEqual(['1-1', '1-2', '1-3', '2-1']);
   });
 });

@@ -12,11 +12,11 @@
  * routes in any encapsulation context can resolve them.
  */
 import fp from 'fastify-plugin';
+import type { FastifyInstance } from 'fastify';
 import { registeredSchemas } from '@poolmaster/shared/dto/schema-registry';
 import { zodToJsonSchema } from '@poolmaster/shared/dto/json-schema';
 
-// eslint-disable-next-line @typescript-eslint/require-await -- fastify-plugin expects an async signature
-export const schemaComponentsPlugin = fp(async (fastify) => {
+export const schemaComponentsPlugin = fp((fastify: FastifyInstance) => {
   for (const { name, schema } of registeredSchemas()) {
     // Idempotent: every route module registers this plugin so it is self-contained,
     // and `addSchema` throws on a duplicate $id. Skipping an already-present schema

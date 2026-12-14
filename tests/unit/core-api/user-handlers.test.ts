@@ -25,7 +25,6 @@ function userService(overrides: Partial<UserService> = {}) {
     readUser: jest.fn((_actor: unknown, userId: string) => answer(userId)),
     writableUser: jest.fn((_actor: unknown, userId: string) => answer(userId)),
     updateProfile: jest.fn((_actor: unknown, userId: string, ..._rest: unknown[]) => answer(userId)),
-    updateUsername: jest.fn((_actor: unknown, userId: string, ..._rest: unknown[]) => answer(userId)),
     updatePreferences: jest.fn((_actor: unknown, userId: string, ..._rest: unknown[]) => answer(userId)),
     changeOwnPassword: jest.fn((..._args: unknown[]) => Promise.resolve()),
     resetPassword: jest.fn((..._args: unknown[]) => Promise.resolve({ outcome: 'SENT' })),
@@ -90,18 +89,16 @@ describe('user handlers: the actor and the subject', () => {
 });
 
 describe('user handlers: reads and profile writes', () => {
-  it('updates the caller\'s profile, username and preferences, answering with the user', async () => {
+  it('updates the caller\'s profile (username and role riding with it) and preferences, answering with the user', async () => {
     const fake = userService();
     const handlers = handlersOver(fake);
     const request = (body: unknown) => stubRequest({ params: { userId: 'me' }, body, authUser: me });
 
-    const profile = await callHandler(handlers.updateProfile, request({ firstName: 'Ada' }));
-    await callHandler(handlers.updateUsername, request({ username: 'ada' }));
+    const profile = await callHandler(handlers.updateProfile, request({ firstName: 'Ada', username: 'ada', isRootAdmin: false }));
     await callHandler(handlers.updatePreferences, request({ colorScheme: 'DARK' }));
 
     expect(profile.body).toMatchObject({ user: { id: 'user-1' } });
-    expect(fake.updateProfile).toHaveBeenCalledWith(actorOf(me), 'user-1', { firstName: 'Ada' });
-    expect(fake.updateUsername).toHaveBeenCalledWith(actorOf(me), 'user-1', 'ada');
+    expect(fake.updateProfile).toHaveBeenCalledWith(actorOf(me), 'user-1', { firstName: 'Ada', username: 'ada', isRootAdmin: false });
     expect(fake.updatePreferences).toHaveBeenCalledWith(actorOf(me), 'user-1', { colorScheme: 'DARK' });
   });
 
@@ -181,14 +178,5 @@ describe('user handlers: credentials and lifecycle', () => {
     expect(deletedSelf).toMatchObject({ body: { success: true }, headers: { 'set-cookie': expect.any(Array) as unknown } });
     expect(deletedOther.headers['set-cookie']).toBeUndefined();
     expect(fake.deleteUser).toHaveBeenCalledWith(actorOf(me), 'user-1', 'user-1@example.test');
-  });
-
-  it('sets whether a user is a root admin', async () => {
-    const fake = userService();
-
-    const reply = await callHandler(handlersOver(fake).setRootAdmin, stubRequest({ params: { userId: 'user-2' }, body: { isRootAdmin: true }, authUser: admin }));
-
-    expect(fake.setRootAdmin).toHaveBeenCalledWith(actorOf(admin), 'user-2', true);
-    expect(reply.body).toEqual({ success: true });
   });
 });

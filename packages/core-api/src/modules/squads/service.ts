@@ -22,7 +22,7 @@ import { forgetReads, ReadMemoKey } from '../../core/request-read-memo';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import { toSquadDetailsDto, toSquadMembershipDto } from '../../mappers/squads.mapper';
 import { activeSquadConflictError, SquadNotFoundError, SquadOperationError, squadNameTakenError } from './errors';
-import { chosenSquadName, editSquadDetails, resolveAvailableDefaultSquadName } from './squad-name';
+import { chosenSquadName, createUnderDefaultSquadName, editSquadDetails } from './squad-name';
 import {
   inactivateLeagueMemberUnit,
   requireCommissionerLeft,
@@ -120,31 +120,21 @@ export class SquadService {
     await this.ensureUserCanJoinLeagueSquad(leagueId, userId);
 
     const user = await this.requireUser(userId);
-    // #202 — squad names are unique per league. A name the user typed is refused at the
-    // database's key when taken (below, #3151); the default name must not be able to block them,
-    // so it disambiguates.
+    // #202: team names are unique per league. A name the user typed is refused at the database's
+    // key when taken (below, #3151); the default name must not be able to block them, so a taken
+    // default name moves to the next one (#3158).
     const requestedName = input.name?.trim();
-    let name: string;
-    if (requestedName) {
-      name = requestedName;
-    } else {
-      name = await resolveAvailableDefaultSquadName(
-        this.squadRepo,
-        leagueId,
-        user.firstName,
-        user.lastName,
-      );
-    }
     // One transaction (#2628): a failed owner write, such as a double submit's second insert,
     // leaves no team behind with no owner holding its name.
     const squad = await this.membershipTransaction.run(async (repos) => {
-      const created = await repos.squads.create({
+      const createNamed = (name: string) => repos.squads.create({
         leagueId,
         createdBy: userId,
         name,
         iconKey: input.iconKey ?? TeamIconKey.CAPTAIN_SMILE_FIELD,
         isActive: true,
       });
+      const created = requestedName ? await createNamed(requestedName) : await createUnderDefaultSquadName(user, createNamed);
       await repos.squadMemberships.create({
         squadId: created.id,
         leagueId,
@@ -157,7 +147,7 @@ export class SquadService {
       // The name is taken, by an earlier team or one sent at the same moment, or the member's one
       // team per league is (#2869, #3151).
       const taken = takenKeyOf(error);
-      if (taken === UniqueKey.SQUAD_NAME) throw squadNameTakenError(name);
+      if (taken === UniqueKey.SQUAD_NAME && requestedName) throw squadNameTakenError(requestedName);
       if (taken === UniqueKey.SQUAD_MEMBERSHIP) throw activeSquadConflictError();
       throw error;
     });

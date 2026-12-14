@@ -6,7 +6,7 @@ import { displayString } from '@poolmaster/shared/display-strings';
  */
 
 import type { RoundName } from '@poolmaster/shared/domain';
-import type { ContestLeaderboardResponse, SportEventParticipantDto } from '@/lib/api';
+import type { ContestLeaderboardResponse } from '@/lib/api';
 
 /**
  * The current-round header cue, or null when there is no round to name yet. Which round the field
@@ -21,20 +21,4 @@ export function formatCurrentRoundLabel(
     return null;
   }
   return round.isComplete ? displayString('page.contests.roundsComplete', { round: roundName(round.roundNumber) }) : displayString('page.contests.roundsInProgress', { round: roundName(round.roundNumber) });
-}
-
-/**
- * The rounds the field has, read off it rather than assumed: an admin-authored tournament sets
- * its own rounds, and a field with no rounds yet has none.
- */
-export function resolveRoundNumbers(
-  participants: readonly SportEventParticipantDto[],
-): number[] {
-  const roundNumbers = new Set<number>();
-  for (const participant of participants) {
-    for (const round of participant.rounds) {
-      roundNumbers.add(round.roundNumber);
-    }
-  }
-  return [...roundNumbers].sort((left, right) => left - right);
 }

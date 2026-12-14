@@ -6,7 +6,7 @@
 
 import { z } from 'zod';
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import type { BackgroundJobOptions, BackgroundJobQueue } from '../../background-jobs/background-job-queue';
+import type { BackgroundJobOptions, JobRequests } from '../../background-jobs/background-job-queue';
 
 export const SyncEventBoxScoresJobPayloadSchema = z.object({
   sportLeagueId: z.uuid(),
@@ -17,7 +17,7 @@ export type SyncEventBoxScoresJobPayload = z.infer<typeof SyncEventBoxScoresJobP
 
 /** The job reading one event's due box scores. Its dedupe key holds one such job waiting per event. */
 export function syncEventBoxScoresJob(
-  jobs: Pick<BackgroundJobQueue, 'request'>,
+  jobs: JobRequests,
   payload: SyncEventBoxScoresJobPayload,
   options: Omit<BackgroundJobOptions, 'dedupeKey'>,
 ): BackgroundJobRequest {

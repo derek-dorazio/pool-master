@@ -13,7 +13,7 @@ import {
   type JobStart,
   type ProviderCode,
 } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { EventSyncKind } from './core/sync-orchestrator';
 
 /** Which run an event sync job records (#3014). */
@@ -65,7 +65,7 @@ export type EventSyncWait = (typeof EventSyncWait)[keyof typeof EventSyncWait];
  * kind and wait, keyed by our own ids.
  */
 export function eventSyncJob(
-  jobs: Pick<BackgroundJobQueue, 'request'>,
+  jobs: JobRequests,
   kind: EventSyncKind,
   payload: EventSyncJobPayload,
   options: { start: JobStart; providerCode: ProviderCode; runAt?: Date; wait?: EventSyncWait },

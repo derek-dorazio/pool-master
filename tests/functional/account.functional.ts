@@ -9,7 +9,6 @@ import {
   refreshToken,
   updateUserPreferences,
   updateUserProfile,
-  updateUserUsername,
 } from '@poolmaster/shared/generated/hey-api';
 import { buildRegisteredUser } from './builders';
 import {
@@ -38,6 +37,7 @@ describe('SDK Functional: Account Lifecycle', () => {
     const updatedEmail = createFunctionalEmail('updated-account-profile');
     const updatedUsername = `updated-account-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
+    // One save (#3132): the name, the email and the username in one request.
     const profileResponse = await updateUserProfile({
       client: cookieClient,
       path: { userId: 'me' },
@@ -45,22 +45,14 @@ describe('SDK Functional: Account Lifecycle', () => {
         email: updatedEmail,
         firstName: 'Updated',
         lastName: 'Person',
+        username: updatedUsername,
       },
     });
 
     expect(profileResponse.data?.user.email).toBe(updatedEmail);
     expect(profileResponse.data?.user.firstName).toBe('Updated');
     expect(profileResponse.data?.user.lastName).toBe('Person');
-
-    const usernameResponse = await updateUserUsername({
-      client: cookieClient,
-      path: { userId: 'me' },
-      body: {
-        username: updatedUsername,
-      },
-    });
-
-    expect(usernameResponse.data?.user.username).toBe(updatedUsername);
+    expect(profileResponse.data?.user.username).toBe(updatedUsername);
 
     const preferencesResponse = await updateUserPreferences({
       client: cookieClient,

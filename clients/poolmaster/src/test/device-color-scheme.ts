@@ -31,25 +31,48 @@ function notifyListeners() {
   }
 }
 
+/** A query list answering from the device's setting and the window's width. */
+class FakeMediaQueryList implements MediaQueryList {
+  readonly media: string;
+  onchange: MediaQueryList['onchange'] = null;
+  private readonly isDarkQuery: boolean;
+  private readonly minWidth: string | undefined;
+
+  constructor(query: string) {
+    this.media = query;
+    this.isDarkQuery = query.includes('prefers-color-scheme: dark');
+    this.minWidth = /min-width:\s*(\d+)px/.exec(query)?.[1];
+  }
+
+  get matches() {
+    if (this.minWidth !== undefined) return deviceWidth >= Number(this.minWidth);
+    return this.isDarkQuery && deviceIsDark;
+  }
+
+  addEventListener(_type: string, listener: Listener | null) {
+    listen(this, listener);
+  }
+
+  removeEventListener(_type: string, listener: Listener | null) {
+    unlisten(listener);
+  }
+
+  /** The older form of `addEventListener('change', ...)`, which MediaQueryList still declares. */
+  addListener(listener: Listener | null) {
+    listen(this, listener);
+  }
+
+  removeListener(listener: Listener | null) {
+    unlisten(listener);
+  }
+
+  dispatchEvent() {
+    return true;
+  }
+}
+
 function mediaQueryList(query: string): MediaQueryList {
-  const isDarkQuery = query.includes('prefers-color-scheme: dark');
-  const minWidth = /min-width:\s*(\d+)px/.exec(query)?.[1];
-  const list: MediaQueryList = {
-    get matches() {
-      if (minWidth !== undefined) return deviceWidth >= Number(minWidth);
-      return isDarkQuery && deviceIsDark;
-    },
-    media: query,
-    onchange: null,
-    addEventListener: (_type: string, listener: Listener | null) => listen(list, listener),
-    removeEventListener: (_type: string, listener: Listener | null) => unlisten(listener),
-    // eslint-disable-next-line @typescript-eslint/no-deprecated -- MediaQueryList still declares it, and older Safari only has it.
-    addListener: (listener: Listener | null) => listen(list, listener),
-    // eslint-disable-next-line @typescript-eslint/no-deprecated -- the pair of addListener above.
-    removeListener: (listener: Listener | null) => unlisten(listener),
-    dispatchEvent: () => true,
-  };
-  return list;
+  return new FakeMediaQueryList(query);
 }
 
 export function installDeviceColorScheme() {

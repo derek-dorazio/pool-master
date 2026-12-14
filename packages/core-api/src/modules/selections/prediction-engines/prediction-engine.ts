@@ -9,16 +9,33 @@
  * be submitted.
  */
 
-import type {
-  ContestScoring,
-  ContestRules,
-  PredictionContestType,
-  SportEventRoundMatch,
-  SurvivorWeekOutcome,
+import {
+  compareMatchPlaces,
+  type ContestScoring,
+  type ContestRules,
+  type PredictionContestType,
+  type SportEventRoundMatch,
+  type SurvivorWeekOutcome,
 } from '@poolmaster/shared/domain';
 import type { PickWindow } from '../../contests/entry-window';
 import type { BracketScore, FedSeat, PredictedSides } from '../../scoring-families/head-to-head/bracket-picks';
 import type { ReseedBye } from '../../events/bracket-reseed';
+
+/** What a pick screen's game is ordered by: its kickoff and its place in the event. */
+export interface PickScreenGameOrder {
+  kickoff: Date;
+  match: Pick<SportEventRoundMatch, 'roundNumber' | 'matchNumber'>;
+}
+
+/** A bracket's games in bracket order: round, then match. */
+export function byBracketPlace(left: PickScreenGameOrder, right: PickScreenGameOrder): number {
+  return compareMatchPlaces(left.match, right.match);
+}
+
+/** A week's games as a schedule lists them: by kickoff, then by place. */
+export function byKickoffThenPlace(left: PickScreenGameOrder, right: PickScreenGameOrder): number {
+  return left.kickoff.getTime() - right.kickoff.getTime() || compareMatchPlaces(left.match, right.match);
+}
 
 /** What stops a week's picks being submitted. */
 export const PredictionIssueKind = {
@@ -125,6 +142,12 @@ export interface PredictionEngine {
    * game is no pick of the week. A bracket's postponed game is still played, so its picks stand.
    */
   readonly voidsPicksOfUnplayedGames: boolean;
+
+  /**
+   * The order the pick screen lists a week's games in (#3140), which the API sends and a client
+   * keeps: a bracket by its place (round, then match), a weekly pool by kickoff, then place.
+   */
+  readonly compareGames: (left: PickScreenGameOrder, right: PickScreenGameOrder) => number;
 
   /**
    * The game whose total points the entry's tiebreaker guesses (#717): the game its slot names as
