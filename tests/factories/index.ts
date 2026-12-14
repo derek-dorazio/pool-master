@@ -482,6 +482,8 @@ export function buildContestManagementDetailDto(overrides: Partial<ContestManage
     leagueId: 'league-1',
     sportEvents: [{ sportEventId: 'event-1', effectiveTiers: [], tieredRosterChoices: [] }],
     picksByTier: true,
+    tierCount: 0,
+    rosterSize: null,
     name: 'Masters Pool 2026',
     status: ContestStatus.DRAFT,
     configuration: { id: `config-${id}`, contestId: id, maxEntriesPerSquad: 1, contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },

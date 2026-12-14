@@ -23,6 +23,8 @@ import {
   sportVocabulary,
   contestSetChoice,
   picksByTier,
+  contestTierCounts,
+  isPicksByTierRules,
 } from '@poolmaster/shared/domain';
 import { displayString } from '@poolmaster/shared/display-strings';
 import { ContestCutoffKind, contestCutoff, cutoffTiming } from '../contests/entry-window';
@@ -101,7 +103,7 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
     sportEvents,
     firstEvent: first,
     sportLeagueName: sportLeague?.name ?? '',
-    rules: (locale) => formatContestRules(rules, configuration.scoring, tierCount, sportVocabulary(sportDefinition, locale).participant, salaryCap, locale),
+    rules: (locale) => formatContestRules(rules, configuration.scoring, contestTierCounts(tierCount, isPicksByTierRules(rules) ? rules.picksPerTier : null), sportVocabulary(sportDefinition, locale).participant, salaryCap, locale),
     entriesPerMember: (locale) => formatEntriesPerTeamSentence(configuration.maxEntriesPerSquad, locale),
     closesAt,
   };

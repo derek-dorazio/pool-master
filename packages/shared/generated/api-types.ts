@@ -17530,6 +17530,10 @@ export interface components {
             }[];
             /** @description Whether its entries pick by tier (#2054): a tiered contest or a Clutch Card, whose tiers sportEvents carry. False for any other contest type. */
             picksByTier: boolean;
+            /** @description How many tiers the set the contest picks from has (#3162): every event of a contest that picks by tier has the same number. 0 while it has none, and for a contest that does not pick by tier. */
+            tierCount: number;
+            /** @description The roster an entry fills (#3162): tierCount times the picks per tier, for a contest that picks by tier. Null while its set has no tiers, and for any other contest type. */
+            rosterSize: number | null;
             /** @description Contest display name. */
             name: string;
             /** @enum {string} */
@@ -18127,6 +18131,10 @@ export interface components {
                 }[];
                 /** @description Whether its entries pick by tier (#2054): a tiered contest or a Clutch Card, whose tiers sportEvents carry. False for any other contest type. */
                 picksByTier: boolean;
+                /** @description How many tiers the set the contest picks from has (#3162): every event of a contest that picks by tier has the same number. 0 while it has none, and for a contest that does not pick by tier. */
+                tierCount: number;
+                /** @description The roster an entry fills (#3162): tierCount times the picks per tier, for a contest that picks by tier. Null while its set has no tiers, and for any other contest type. */
+                rosterSize: number | null;
                 /** @description Contest display name. */
                 name: string;
                 /** @enum {string} */
