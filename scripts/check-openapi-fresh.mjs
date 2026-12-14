@@ -112,6 +112,13 @@ function compareDirectories(committedDir, generatedDir, label, differences) {
   }
 }
 
+/** packages/shared/openapi-ts.config.ts, the one generator config (Node strips its types). */
+async function loadGeneratorConfig() {
+  const configUrl = pathToFileURL(resolve(root, 'packages/shared/openapi-ts.config.ts')).href;
+  const { default: config } = await import(configUrl);
+  return config;
+}
+
 async function main() {
   const tempRoot = mkdtempSync(join(tmpdir(), 'poolmaster-openapi-check-'));
   try {
@@ -123,7 +130,9 @@ async function main() {
     });
 
     await withTimeout(
-      createClient({ input: tempOpenApi, output: { path: tempGenerated } }),
+      // The committed config's own plugins (throwOnError among them), so the check generates
+      // exactly what `npm run api:generate` does; only the input and output move.
+      createClient({ ...(await loadGeneratorConfig()), input: tempOpenApi, output: { path: tempGenerated } }),
       STEP_TIMEOUT_MS,
       'hey-api client generation',
     );

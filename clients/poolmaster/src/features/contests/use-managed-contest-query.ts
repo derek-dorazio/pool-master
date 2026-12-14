@@ -1,6 +1,5 @@
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { getContestConfiguration, type ContestManagementDetailDto } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 
 /**
@@ -14,10 +13,6 @@ export function useManagedContestQuery(leagueId: string | undefined, contestId: 
       const response = await getContestConfiguration({
         path: { id: leagueId, contestId },
       });
-
-      if (!response.data?.contest) {
-        throwApiError(response.error, 'Managed contest response is missing data.');
-      }
 
       return response.data.contest;
     } : skipToken,

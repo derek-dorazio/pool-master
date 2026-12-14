@@ -70,9 +70,10 @@ several are scanner-enforced, so a miss fails CI rather than review.
   If a dependency-array lint rule tells you to depend on the whole query object, the rule
   is wrong here and the code is right. Suppress it inline with a comment naming that rule
   section; do not widen the deps.
-- **Error handling.** Throw through the shared `ApiError` / `throwApiError` helper in
-  `clients/poolmaster/src/lib/errors.ts`, and read messages back through
-  `extractErrorMessage`. Do not fork a local copy of that helper —
+- **Error handling.** SDK calls throw on refusal, already coded as `ApiError` by the client's
+  interceptor (`rules/react-ui-rules.md` §3 *Required Patterns*): read `response.data` with no
+  guard, and read messages back through `extractErrorMessage` from
+  `clients/poolmaster/src/lib/errors.ts`. Do not fork a local copy of that helper —
   the `poolmaster/no-duplicate-extract-error-message` lint rule exists because it has happened.
 
 ## UX defaults

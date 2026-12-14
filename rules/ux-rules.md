@@ -92,8 +92,8 @@ Use those conventions as the starting point, but bias toward a consumer app:
     the dialog stays open.
   - No description line under a dialog's title unless it says what will happen
     ("Sam Lee will no longer be an owner of Incubus").
-  - The `poolmaster/no-raw-modal` ESLint rule fails feature code that renders
-    the raw `Modal` or Radix's dialog root; only `shared/ui` draws them.
+  - The dialog frame is private to `shared/ui`'s dialog types (#3163): feature
+    code has no raw `Modal` to import, and does not draw Radix's dialog itself.
 - **Settings sections: see it, then Edit** (#1597). A page of someone's settings
   (My account; league settings as they move over) shows every setting as it
   stands, never behind a dialog: a `SectionCard` per group with `edit`, its rows
@@ -612,15 +612,15 @@ administration area (root admin included), reusing the same shared components.
 
     Pages never draw their own rounded box (#1591). A box that holds content
     is a `SectionCard` (titled) or a `Tile` (untitled), both with the one 8px
-    content corner. `Tile`'s only other corner is `radius="panel"`, for a
-    panel that stands apart from the content: a navy hero (the league home's `HeroTile`
+    content corner. The only other corner is `PanelCard` (and
+    `PanelTabbedCard`), for a panel that stands apart from the content: a navy hero (the league home's `HeroTile`
     and the contest lifecycle panel's), the signed-out home's sign-in card,
     the invite join card (`PublicInviteJoinPage`) and the event pages' own
     panels: the photo hero, an event page's offer cards and next-up card,
     and the Start page's card (#1638). The Coming up cards are content, on member pages
-    too, and keep the content corner. The ESLint rule `poolmaster/no-panel-corner` fails
-    `radius="panel"` anywhere else (#1697); its ignores in `eslint.config.js`
-    are this list, so a new panel adds its file to both in the same PR. A box telling the user something
+    too, and keep the content corner. `Tile` has no corner prop (#3163), so a
+    panel is one a reviewer sees by name; a new panel is added to this list in
+    the same PR. A box telling the user something
     they must know is a `Notice`, and a clickable box is a `Button` or a link
     row; a choice in a dialog is a `ConfirmDialog` with Cancel and its one
     action. `npm run rules:check:card-corners` counts `rounded-2xl`,

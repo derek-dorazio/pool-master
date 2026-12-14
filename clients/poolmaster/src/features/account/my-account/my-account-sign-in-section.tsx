@@ -4,7 +4,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { type z } from 'zod';
 import { UserPasswordChangeRequestSchema } from '@poolmaster/shared/dto';
 import { changeUserPassword } from '@/lib/api';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { Button, FormField, FormModal, PasswordInput, SectionCard, SectionRow, SectionRows, showToast } from '@/features/shared/ui';
 import { SELF_USER_ID } from '../user-routing';
@@ -30,9 +30,6 @@ export function MyAccountSignInSection() {
   const mutation = useInvalidatingMutation({
     mutationFn: async (values: PasswordFormValues) => {
       const response = await changeUserPassword({ path: { userId: SELF_USER_ID }, body: values });
-      if (!response.data?.success) {
-        throwApiError(response.error, 'Password-change response is missing data.');
-      }
       return response.data;
     },
     onSuccess: () => {

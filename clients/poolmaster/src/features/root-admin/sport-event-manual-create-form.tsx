@@ -18,7 +18,7 @@ import {
   useDisplayPreferences,
 } from '@/features/shared/ui';
 import { useSportLeagueSeasonsQuery } from '@/features/contests/use-sport-league-seasons';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -83,9 +83,6 @@ export function SportEventManualCreateForm({
           autoLifecycleEnabled: values.autoLifecycleEnabled,
         },
       });
-      if (!response.data?.event.id) {
-        throwApiError(response.error, `The ${event.one} creation response is missing data.`);
-      }
       return response.data.event;
     },
     invalidates: [QueryKeys.rootAdmin.manageSport.events, QueryKeys.sportLeagues.seasons(edition.sportLeagueId)],

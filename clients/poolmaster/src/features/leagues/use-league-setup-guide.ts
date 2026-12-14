@@ -5,7 +5,6 @@ import {
   getLeagueSetupGuide,
   type LeagueSetupGuideDto,
 } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 
@@ -18,9 +17,6 @@ export function useLeagueSetupGuideQuery(leagueId: string, { enabled }: { enable
     queryKey: QueryKeys.leagueSetupGuide.byLeague(leagueId),
     queryFn: async (): Promise<LeagueSetupGuideDto> => {
       const response = await getLeagueSetupGuide({ path: { id: leagueId } });
-      if (!response.data?.guide) {
-        throwApiError(response.error, 'League setup guide response is missing data.');
-      }
       return response.data.guide;
     },
     enabled: enabled && Boolean(leagueId),
@@ -33,9 +29,6 @@ export function useConfirmLeagueSetupSettings(leagueId: string) {
   return useInvalidatingMutation({
     mutationFn: async (): Promise<LeagueSetupGuideDto> => {
       const response = await confirmLeagueSetupSettings({ path: { id: leagueId } });
-      if (!response.data?.guide) {
-        throwApiError(response.error, 'Confirming league settings did not return the guide.');
-      }
       return response.data.guide;
     },
     invalidates: [QueryKeys.leagueSetupGuide.byLeague(leagueId)],
@@ -47,9 +40,6 @@ export function useDismissLeagueSetupGuide(leagueId: string) {
   return useInvalidatingMutation({
     mutationFn: async (): Promise<LeagueSetupGuideDto> => {
       const response = await dismissLeagueSetupGuide({ path: { id: leagueId } });
-      if (!response.data?.guide) {
-        throwApiError(response.error, 'Dismissing the setup guide did not return the guide.');
-      }
       return response.data.guide;
     },
     invalidates: [QueryKeys.leagueSetupGuide.byLeague(leagueId)],

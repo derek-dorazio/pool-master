@@ -7,7 +7,6 @@ import { updateCustomerLeaguePlan, type CustomerLeagueDto } from '@/lib/api';
 import { buildLeaguePath } from '@/features/leagues/league-routing';
 import { commissionerNames } from './customer-league-columns';
 import { DateDisplay, DetailEditModal, FormField, LinkButton, Select, showToast } from '@/features/shared/ui';
-import { throwApiError } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { PREVIEW_EXTEND_MONTHS, previewExtendMonthsLabel } from '@/features/plans/preview-extend-months';
@@ -36,14 +35,13 @@ export function CustomerLeagueDialog({ league, onClose }: { league: CustomerLeag
   const saveMutation = useInvalidatingMutation({
     // One request (#3132): the plan and the preview's end are saved together or not at all.
     mutationFn: async ({ extendMonths, plan }: CustomerLeagueChange) => {
-      const response = await updateCustomerLeaguePlan({
+      await updateCustomerLeaguePlan({
         path: { id: league.id },
         body: {
           ...(plan !== null ? { plan } : {}),
           ...(extendMonths !== null ? { extendRenewalMonths: extendMonths } : {}),
         },
       });
-      if (!response.data) throwApiError(response.error, 'League plan save response is missing data.');
     },
     onSuccess: () => {
       showToast({ title: `Saved ${league.name}`, tone: 'success' });

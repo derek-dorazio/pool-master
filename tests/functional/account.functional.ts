@@ -49,10 +49,10 @@ describe('SDK Functional: Account Lifecycle', () => {
       },
     });
 
-    expect(profileResponse.data?.user.email).toBe(updatedEmail);
-    expect(profileResponse.data?.user.firstName).toBe('Updated');
-    expect(profileResponse.data?.user.lastName).toBe('Person');
-    expect(profileResponse.data?.user.username).toBe(updatedUsername);
+    expect(profileResponse.data.user.email).toBe(updatedEmail);
+    expect(profileResponse.data.user.firstName).toBe('Updated');
+    expect(profileResponse.data.user.lastName).toBe('Person');
+    expect(profileResponse.data.user.username).toBe(updatedUsername);
 
     const preferencesResponse = await updateUserPreferences({
       client: cookieClient,
@@ -64,9 +64,9 @@ describe('SDK Functional: Account Lifecycle', () => {
       },
     });
 
-    expect(preferencesResponse.data?.user.timezone).toBe('America/New_York');
-    expect(preferencesResponse.data?.user.locale).toBe('en-US');
-    expect(preferencesResponse.data?.user.timeFormat).toBe('12H');
+    expect(preferencesResponse.data.user.timezone).toBe('America/New_York');
+    expect(preferencesResponse.data.user.locale).toBe('en-US');
+    expect(preferencesResponse.data.user.timeFormat).toBe('12H');
 
     const passwordResponse = await changeUserPassword({
       client: cookieClient,
@@ -78,7 +78,7 @@ describe('SDK Functional: Account Lifecycle', () => {
       },
     });
 
-    expect(passwordResponse.data?.success).toBe(true);
+    expect(passwordResponse.data.success).toBe(true);
 
     const loginWithOldPassword = await loginUser({
       throwOnError: false,
@@ -102,8 +102,8 @@ describe('SDK Functional: Account Lifecycle', () => {
       },
     });
 
-    expect(loginWithNewPassword.data?.user.firstName).toBe('Updated');
-    expect(loginWithNewPassword.data?.user.lastName).toBe('Person');
+    expect(loginWithNewPassword.data.user.firstName).toBe('Updated');
+    expect(loginWithNewPassword.data.user.lastName).toBe('Person');
   });
 
   it('saves the Appearance choice, reads it back on the account, and clears it to no choice', async () => {
@@ -111,19 +111,19 @@ describe('SDK Functional: Account Lifecycle', () => {
     const cookieClient = createCookieSessionClient(user.login.tokens);
 
     const before = await getUser({ client: cookieClient, path: { userId: 'me' } });
-    expect(before.data?.user.colorScheme).toBeUndefined();
+    expect(before.data.user.colorScheme).toBeUndefined();
 
     const saved = await updateUserPreferences({ client: cookieClient, path: { userId: 'me' }, body: { colorScheme: 'DARK' } });
-    expect(saved.data?.user.colorScheme).toBe('DARK');
+    expect(saved.data.user.colorScheme).toBe('DARK');
 
     const reread = await getUser({ client: cookieClient, path: { userId: 'me' } });
-    expect(reread.data?.user.colorScheme).toBe('DARK');
+    expect(reread.data.user.colorScheme).toBe('DARK');
 
     const otherSave = await updateUserPreferences({ client: cookieClient, path: { userId: 'me' }, body: { timeFormat: '24H' } });
-    expect(otherSave.data?.user.colorScheme).toBe('DARK');
+    expect(otherSave.data.user.colorScheme).toBe('DARK');
 
     const cleared = await updateUserPreferences({ client: cookieClient, path: { userId: 'me' }, body: { colorScheme: null } });
-    expect(cleared.data?.user.colorScheme).toBeUndefined();
+    expect(cleared.data.user.colorScheme).toBeUndefined();
   });
 
   it('rejects an Appearance value that is not Match my device, Light or Dark', async () => {
@@ -132,6 +132,7 @@ describe('SDK Functional: Account Lifecycle', () => {
 
     // The SDK's types refuse the value, so the request goes through the client it wraps.
     const response = await cookieClient.put({
+      throwOnError: false,
       security: [{ scheme: 'bearer', type: 'http' }],
       url: '/api/v1/users/{userId}/preferences',
       path: { userId: 'me' },
@@ -153,15 +154,15 @@ describe('SDK Functional: Account Lifecycle', () => {
       path: { userId: 'me' },
     });
 
-    expect(inactivateResponse.data?.user.id).toBe(user.userId);
-    expect(inactivateResponse.data?.user.status).toBe('INACTIVE');
+    expect(inactivateResponse.data.user.id).toBe(user.userId);
+    expect(inactivateResponse.data.user.status).toBe('INACTIVE');
 
     const currentUserResponse = await getUser({
       client: user.client,
       path: { userId: 'me' },
     });
 
-    expect(currentUserResponse.data?.user.status).toBe('INACTIVE');
+    expect(currentUserResponse.data.user.status).toBe('INACTIVE');
 
     // A9: an inactive account still signs in, because reactivating or deleting it needs a
     // session. The session that inactivated it is kept too.
@@ -173,13 +174,13 @@ describe('SDK Functional: Account Lifecycle', () => {
       },
     });
 
-    expect(loginResponse.data?.user.status).toBe('INACTIVE');
+    expect(loginResponse.data.user.status).toBe('INACTIVE');
 
     const refreshResponse = await refreshToken({
       client: cookieClient,
     });
 
-    expect(refreshResponse.data?.accessToken).toBeTruthy();
+    expect(refreshResponse.data.accessToken).toBeTruthy();
 
     const wrongDeleteResponse = await deleteUser({
       throwOnError: false,
@@ -203,7 +204,7 @@ describe('SDK Functional: Account Lifecycle', () => {
       },
     });
 
-    expect(deleteResponse.data?.success).toBe(true);
+    expect(deleteResponse.data.success).toBe(true);
 
     const meAfterDelete = await getUser({
       throwOnError: false,
@@ -245,14 +246,14 @@ describe('SDK Functional: Account Lifecycle', () => {
       },
     });
 
-    expect(createLeagueResponse.data?.league.id).toBeTruthy();
+    expect(createLeagueResponse.data.league.id).toBeTruthy();
 
     const inactivateResponse = await disableUser({
       client: cookieClient,
       path: { userId: 'me' },
     });
 
-    expect(inactivateResponse.data?.user.status).toBe('INACTIVE');
+    expect(inactivateResponse.data.user.status).toBe('INACTIVE');
 
     const blockedDeleteResponse = await deleteUser({
       throwOnError: false,
@@ -273,13 +274,13 @@ describe('SDK Functional: Account Lifecycle', () => {
       path: { userId: 'me' },
     });
 
-    expect(reactivateResponse.data?.user.status).toBe('ACTIVE');
+    expect(reactivateResponse.data.user.status).toBe('ACTIVE');
 
     const refreshedProfile = await getUser({
       client: user.client,
       path: { userId: 'me' },
     });
 
-    expect(refreshedProfile.data?.user.status).toBe('ACTIVE');
+    expect(refreshedProfile.data.user.status).toBe('ACTIVE');
   });
 });

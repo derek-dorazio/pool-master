@@ -1,6 +1,5 @@
 import { updateIngestionSchedule, type IngestionScheduleConfigPatch } from '@/lib/api';
 import { showToast } from '@/features/shared/ui';
-import { throwApiError } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 
@@ -18,9 +17,6 @@ export function useIngestionScheduleSave({
   return useInvalidatingMutation({
     mutationFn: async (patch: IngestionScheduleConfigPatch) => {
       const response = await updateIngestionSchedule({ body: patch });
-      if (!response.data) {
-        throwApiError(response.error, 'Sync schedule update response is missing data.');
-      }
       return response.data;
     },
     onSuccess: () => {

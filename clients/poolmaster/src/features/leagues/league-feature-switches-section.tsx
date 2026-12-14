@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/shared/display-strings';
 import { LeagueFeatureSwitch, PlanFeature } from '@poolmaster/shared/domain';
 import { useQueryClient } from '@tanstack/react-query';
 import { updateLeagueFeatureSwitches, type LeagueDto, type UpdateLeagueFeatureSwitchesRequest } from '@/lib/api';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { Notice, SectionBody, SectionCard, SectionRow, SectionRows, Switch } from '@/features/shared/ui';
@@ -27,9 +27,6 @@ export function LeagueFeatureSwitchesSection({ league }: { league: LeagueDto }) 
   const mutation = useInvalidatingMutation({
     mutationFn: async (body: UpdateLeagueFeatureSwitchesRequest) => {
       const response = await updateLeagueFeatureSwitches({ path: { id: league.id }, body });
-      if (!response.data?.league) {
-        throwApiError(response.error, 'Feature switches response is missing data.');
-      }
       return response.data.league;
     },
     onSuccess: (updated) => {

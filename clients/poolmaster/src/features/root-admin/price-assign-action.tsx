@@ -13,7 +13,7 @@ import {
   Input,
   Select,
 } from '@/features/shared/ui';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { valuationWriteKeys } from './use-sport-event';
@@ -107,9 +107,6 @@ export function PriceAssignAction({
   const mutation = useInvalidatingMutation({
     mutationFn: async (pricing: AutoAssignSportEventPricesRequest) => {
       const response = await autoAssignEventSlotPrices({ path: { eventId, seasonSlotId }, body: pricing });
-      if (response.error) {
-        throwApiError(response.error);
-      }
       return response.data;
     },
     // Prices land on the field's valuations; the tournament carries its pricing and readiness.

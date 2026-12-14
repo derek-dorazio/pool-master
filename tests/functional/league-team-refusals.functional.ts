@@ -50,7 +50,7 @@ async function leagueWithMember() {
 /** `user` joins the league by a fresh invite link. */
 async function join(commissioner: RegisteredUserContext, leagueId: string, user: RegisteredUserContext): Promise<void> {
   const link = await generateInviteLink({ client: commissioner.client, path: { id: leagueId }, body: {} });
-  const accepted = await acceptInvitation({ throwOnError: false, client: user.client, body: { inviteCode: link.data?.invitation.inviteCode as string } });
+  const accepted = await acceptInvitation({ throwOnError: false, client: user.client, body: { inviteCode: link.data.invitation.inviteCode } });
   expect(accepted.response?.status).toBeLessThan(300);
 }
 
@@ -60,7 +60,7 @@ describe('League invitation refusals (#2687)', () => {
     const { league, commissioner } = await buildLeagueWithCommissioner();
     const joiner = await buildRegisteredUser();
     const link = await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: {} });
-    const code = link.data?.invitation.inviteCode as string;
+    const code = link.data.invitation.inviteCode;
     await revokeInviteLink({ client: commissioner.client, path: { id: league.id, code } });
 
     const accepted = await acceptInvitation({ throwOnError: false, client: joiner.client, body: { inviteCode: code } });
@@ -74,7 +74,7 @@ describe('League invitation refusals (#2687)', () => {
     const someoneElse = await buildRegisteredUser();
     const sent = await sendLeagueInvitations({ client: commissioner.client, path: { id: league.id }, body: { emails: [createFunctionalEmail('invitee')] } });
 
-    const accepted = await acceptInvitation({ throwOnError: false, client: someoneElse.client, body: { inviteCode: sent.data?.sent[0]?.inviteCode as string } });
+    const accepted = await acceptInvitation({ throwOnError: false, client: someoneElse.client, body: { inviteCode: sent.data.sent[0]?.inviteCode } });
 
     expectFunctionalError(accepted, { status: 400, code: 'LEAGUE_INVITATION_EMAIL_MISMATCH' });
     expect(await getFunctionalPrisma().leagueMembership.count({ where: { leagueId: league.id, userId: someoneElse.userId } })).toBe(0);
@@ -84,7 +84,7 @@ describe('League invitation refusals (#2687)', () => {
     const { league, commissioner, member } = await leagueWithMember();
     const link = await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: {} });
 
-    const accepted = await acceptInvitation({ throwOnError: false, client: member.client, body: { inviteCode: link.data?.invitation.inviteCode as string } });
+    const accepted = await acceptInvitation({ throwOnError: false, client: member.client, body: { inviteCode: link.data.invitation.inviteCode } });
 
     expectFunctionalError(accepted, { status: 400, code: 'LEAGUE_ALREADY_MEMBER' });
   });
@@ -95,7 +95,7 @@ describe('League invitation refusals (#2687)', () => {
     const link = await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: {} });
     await inactivateLeague({ client: commissioner.client, path: { id: league.id } });
 
-    const accepted = await acceptInvitation({ throwOnError: false, client: joiner.client, body: { inviteCode: link.data?.invitation.inviteCode as string } });
+    const accepted = await acceptInvitation({ throwOnError: false, client: joiner.client, body: { inviteCode: link.data.invitation.inviteCode } });
     const ownerInvite = await createSquadOwnerInvitation({ throwOnError: false, client: commissioner.client, path: { id: league.id, squadId: commissionerTeamId }, body: { email: createFunctionalEmail('inactive') } });
 
     expectFunctionalError(accepted, { status: 400, code: 'LEAGUE_INACTIVE' });
@@ -171,7 +171,7 @@ describe('Team refusals and owner routes (#2687)', () => {
     const ownCase = await updateLeagueSquad({ client: member.client, path: { id: league.id, squadId: memberTeamId }, body: { name: own.name.toLowerCase() } });
 
     expectFunctionalError(otherCase, { status: 400, code: 'SQUAD_NAME_TAKEN' });
-    expect(ownCase.data?.squad.name).toBe(own.name.toLowerCase());
+    expect(ownCase.data.squad.name).toBe(own.name.toLowerCase());
   });
 
   it('adds back a team\'s own active owner as a no-op, refuses adding another team\'s owner, removes a co-owner, and refuses removing the last owner with SQUAD_OWNER_REMOVE_REQUIRES_MULTIPLE_OWNERS', async () => {
@@ -179,7 +179,7 @@ describe('Team refusals and owner routes (#2687)', () => {
     const coOwner = await buildRegisteredUser();
     const invited = await createSquadOwnerInvitation({ client: member.client, path: { id: league.id, squadId: memberTeamId }, body: { email: coOwner.email } });
     expectMatchesSchema(TeamOwnerInvitationResponseSchema, invited.data);
-    expect(invited.data?.invitation.status).toBe('ACCEPTED');
+    expect(invited.data.invitation.status).toBe('ACCEPTED');
 
     const again = await addSquadOwner({ throwOnError: false, client: member.client, path: { id: league.id, squadId: memberTeamId }, body: { userId: coOwner.userId } });
     const other = await addSquadOwner({ throwOnError: false, client: member.client, path: { id: league.id, squadId: memberTeamId }, body: { userId: commissioner.userId } });
@@ -240,7 +240,7 @@ describe('Team owner invitation refusals (#2687)', () => {
     const coOwner = await buildRegisteredUser();
     const invited = await createSquadOwnerInvitation({ client: commissioner.client, path: { id: league.id, squadId: commissionerTeamId }, body: { email: coOwner.email } });
 
-    const revoked = await revokeSquadOwnerInvitation({ throwOnError: false, client: commissioner.client, path: { id: league.id, invitationId: invited.data?.invitation.id as string } });
+    const revoked = await revokeSquadOwnerInvitation({ throwOnError: false, client: commissioner.client, path: { id: league.id, invitationId: invited.data.invitation.id } });
 
     expectFunctionalError(revoked, { status: 400, code: 'SQUAD_OWNER_INVITATION_NOT_PENDING' });
   });
@@ -249,7 +249,7 @@ describe('Team owner invitation refusals (#2687)', () => {
     const { league, commissioner, commissionerTeamId } = await leagueWithMember();
     const email = createFunctionalEmail('pending');
     const invited = await createSquadOwnerInvitation({ client: commissioner.client, path: { id: league.id, squadId: commissionerTeamId }, body: { email } });
-    const inviteCode = invited.data?.invitation.inviteCode as string;
+    const inviteCode = invited.data.invitation.inviteCode;
     const someoneElse = await buildRegisteredUser();
 
     const mismatched = await acceptTeamOwnerInvitation({ throwOnError: false, client: someoneElse.client, body: { inviteCode } });

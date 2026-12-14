@@ -14,7 +14,7 @@ import {
   Text,
   Textarea,
 } from '@/features/shared/ui';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { buildInviteUrl, describeInviteResults, joinedCount, splitEmailList } from './invites-page-helpers';
@@ -40,9 +40,6 @@ export function InvitesPageInvitePeopleSection({ invitationsKey, isInactiveLeagu
         path: { id: leagueId },
         body: { emails },
       });
-      if (!response.data) {
-        throwApiError(response.error, 'Invitation send response is missing data.');
-      }
       return response.data;
     },
     onSuccess: (result) => {
@@ -57,9 +54,6 @@ export function InvitesPageInvitePeopleSection({ invitationsKey, isInactiveLeagu
   const inviteLinkMutation = useInvalidatingMutation({
     mutationFn: async () => {
       const response = await generateInviteLink({ path: { id: leagueId }, body: {} });
-      if (!response.data?.invitation) {
-        throwApiError(response.error, 'Invite link generation did not return an invitation.');
-      }
       return response.data.invitation;
     },
     invalidates: [invitationsKey, QueryKeys.leagueSetupGuide.byLeague(leagueId)],

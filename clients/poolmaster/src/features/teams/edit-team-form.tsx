@@ -4,7 +4,6 @@ import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { type SquadDto, updateLeagueSquad } from '@/lib/api';
 import { FormPage } from '@/features/shared/ui';
-import { throwApiError } from '@/lib/errors';
 import { formPageSave } from '@/lib/form-page-save';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -43,9 +42,6 @@ export function EditTeamForm({
         path: { id: leagueId, squadId: team.id },
         body: { name: values.name, iconKey: values.iconKey },
       });
-      if (!response.data?.squad) {
-        throwApiError(response.error, 'Team update response is missing data.');
-      }
       return response.data.squad;
     },
     onSuccess: () => {

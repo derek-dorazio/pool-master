@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { updateContestEntry } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { entryWriteKeys } from './use-contest-entries';
@@ -15,9 +14,6 @@ export function useEntryName({ contestId, entryId, savedName }: { contestId: str
   const rename = useInvalidatingMutation({
     mutationFn: async (name: string) => {
       const response = await updateContestEntry({ path: { contestId, entryId }, body: { name } });
-      if (!response.data?.entry) {
-        throwApiError(response.error, 'Contest entry rename response is missing data.');
-      }
       return response.data.entry;
     },
     onSuccess: () => setDraft(null),

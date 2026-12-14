@@ -2316,6 +2316,7 @@ export const enUS = {
       startBody: 'You\'ll be the commissioner. Next we\'ll help you invite members, check your settings and set up your first contest.',
     },
     shared: {
+      answerUnexpected: 'The server sent an answer we did not expect. Please try again.',
       cupPoints_one: '{{n}} point',
       cupPoints_other: '{{n}} points',
       ordinalOne: '{{n}}st',
@@ -2572,7 +2573,6 @@ export const enUS = {
       contestExpansionWeCouldNot3: 'We could not give that expansion. Please try again.',
       paymentHistoryWeCouldNot: 'We could not load the payments right now.',
       paymentHistoryWeCouldNot2: 'We could not load your payments right now.',
-      paymentsPaymentsSettings: 'Payments settings',
       paymentsPaymentsAreOn: 'Payments are on',
       paymentsPaymentsAreOff: 'Payments are off',
       paymentsLastChangedBy: 'Last changed by',

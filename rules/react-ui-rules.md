@@ -70,6 +70,13 @@ Examples:
   - very small app-local convenience helpers if truly needed
 - If the generated contract is wrong, fix the backend DTO/route schema and regenerate. Do not invent local replacement contracts.
 - Render the API's answer as it arrives. See *The web never reworks an API answer*, below.
+- Read `response.data` straight. The SDK throws on every refusal (`throwOnError` is set once in
+  the generator config, so `data` is typed present), and `lib/api.ts` holds the one error
+  interceptor: a refusal arrives as `ApiError` with the envelope's code, a 2xx with no body as
+  `ApiUnexpectedAnswerError`. Screens read both through `extractErrorMessage` / `hasErrorCode`.
+- An auth-lifecycle call (login, logout, register, the session refresh) passes
+  `meta: AUTH_LIFECYCLE`, so its 401 is its answer and never starts a refresh. Nothing matches
+  request URLs.
 - Do not create alternative API object shapes that drift from the exported contract just to make components easier to write.
 
 ### Banned Patterns
@@ -82,6 +89,8 @@ Examples:
   questions
 - `as any`, `as unknown as`, or manual shape rewriting to bypass generated types
 - Continuing to use legacy manual-client helpers when generated SDK operations now exist
+- A call-site check for missing data or a returned `error` (`if (!response.data) …`,
+  `response.data ?? …`, re-throwing `response.error`): the client already threw
 - Any domain value written in web code or imported from a shared constant: option lists,
   ranges, limits, defaults, thresholds, penalties or scoring numbers. The API returns them;
   the web app owns only display strings and pure layout constants
@@ -525,15 +534,11 @@ accumulate.
   `score-total` (condensed), and a leaderboard's `DataGrid` takes `headerTone="scoreboard"`
   (navy header, gold column names). A `Button` or `LinkButton` used as a row or card, not as a button, takes
   `layout="row"` (sentence case, full width, left aligned, wraps; colour still comes from
-  `variant`), and a dropdown menu entry is a `MenuItem`. The `poolmaster/no-button-row-override`
-  ESLint rule flags a hand-typed `normal-case` or `tracking-normal` in their `className`. Beyond
-  that, a `Button`, `LinkButton` or `MenuItem`'s `className` only places it (margin, width, flex
-  or grid placement, visibility): `poolmaster/no-button-style-override` fails a class that sets
-  its height, padding, corner, colour, border, ring, outline, opacity, letter spacing or type
-  (#1615); `h-full` and `min-h-0` are placement and pass. A look the props don't offer is a new
-  variant in `shared/ui/button.tsx`. `eslint-rules/button-style-baseline.json` counts the
-  overrides each file still restyling one may have, per file, so a listed file cannot add one;
-  it only shrinks.
+  `variant`), and a dropdown menu entry is a `MenuItem`. A `Button`, `LinkButton` or `MenuItem`
+  takes no `className` at all (#1615, #3163): its look is `variant`, `size` and `layout`, and
+  where it sits is the typed `placement` prop (width, space above or after, row end, no shrink,
+  sitting in a line of text). A look the props don't offer is a new variant in
+  `shared/ui/button.tsx`; a placement they don't offer is a new `placement` field there.
 - **Text styles live in the shared parts; pages pick a part.** A title is a `Heading`, the small
   uppercase line over one is an `Eyebrow`, and every other piece of text is a `Text`: `body`
   (running text), `meta` (the muted line under a name: counts, dates, a team line), `caption`

@@ -3,7 +3,6 @@ import { formatContestTypeName } from '@poolmaster/shared/domain';
 import { useForm } from 'react-hook-form';
 import { DetailEditModal, FormField, Select, showToast, type Fact } from '@/features/shared/ui';
 import { updateContestConfigTemplate, type ContestConfigTemplateDto } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -26,7 +25,6 @@ export function LeagueContestTemplateDialog({ onClose, template }: { onClose: ()
   const saveMutation = useInvalidatingMutation({
     mutationFn: async (values: TemplateValues) => {
       const response = await updateContestConfigTemplate({ path: { templateId: template.id }, body: contestTemplateUpdateBody(current, values) });
-      if (!response.data?.template) throwApiError(response.error, 'Contest template update response is missing data.');
       return response.data.template;
     },
     invalidates: [QueryKeys.contestConfigTemplates.all],

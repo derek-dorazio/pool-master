@@ -144,7 +144,7 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
     });
     const eventId = expectDefined(event.data, JSON.stringify(event.error)).event.id;
     created.sportEventIds.add(eventId);
-    expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: teamIds } })).data?.added).toBe(TEAMS.length);
+    expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: teamIds } })).data.added).toBe(TEAMS.length);
     // Release asks every event for its roster setup too: seeds, tiers and prices.
     expect((await setFieldRows({
       client: a,
@@ -251,7 +251,7 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
     expect([edited.error, edited.response?.status]).toEqual([undefined, 200]);
     // An edit that sends no scoring keeps the contest's pick basis (#2018).
     expect(expectDefined(edited.data).contest.scoring).toEqual({ scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 1, pickBasis: GamePickBasis.AGAINST_THE_SPREAD } });
-    expect((await openContest({ client: alice.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+    expect((await openContest({ client: alice.client, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
     const entryOf = async (client: Client) => expectDefined((await enterContest({ client, path: { contestId } })).data).entry.id;
     const entries = { alice: await entryOf(alice.client), bob: await entryOf(bob.client) };
     const contestSeasonSlotId = await readEntrySlotId(alice.client, contestId, eventId);
@@ -267,14 +267,14 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
       [bob.client, entries.bob, 'away', 120],
     ] as const) {
       await saveGamePicks({ client, path: path(entryId), body: { picks: [1, 2, 3, 4].map((matchNumber) => pick(matchNumber, side)), tiebreakerValue } });
-      expect((await submitGamePicks({ client, path: path(entryId) })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
+      expect((await submitGamePicks({ client, path: path(entryId) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
     }
 
     // A picked game's spread is fixed: a correction now would change picks already made.
     expectFunctionalError(await setSpread(1, -4), { status: 409, code: 'MATCH_SPREAD_LOCKED' });
 
     // --- The week plays and settles against the spread ------------------------------------------
-    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
     for (const [matchNumber, homeScore, awayScore] of [[1, 70, 67], [2, 60, 64], [3, 73, 70], [4, 80, 70]] as const) {
       const recorded = await recordEventMatchResult({
         throwOnError: false,
@@ -304,7 +304,7 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
       [4, PickOutcome.BUSTED, 0],
     ]);
 
-    expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     const board = expectMatchesSchema(PickEmLeaderboardResponseSchema, (await getPickEmLeaderboard({ client: bob.client, path: { contestId } })).data);
     expect(board).toMatchObject({ mode: PickEmMode.STRAIGHT_UP, againstTheSpread: true });
     expect(board.entries.map((entry) => [entry.entryId, entry.displayPosition, entry.totalPoints])).toEqual([

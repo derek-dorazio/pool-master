@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { TierProfileType, TierProfileTypeOrder } from '@poolmaster/shared/domain';
 import { deletePlatformTierProfile, type PlatformTierProfileDto } from '@/lib/api';
 import { Button, DataGrid, QueryState, RowActionsMenu, SectionCard } from '@/features/shared/ui';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { ProfileDeleteDialog } from './profile-delete-dialog';
 import { ProfileDialog, type ProfileDialogState } from './profile-dialog';
@@ -129,8 +129,7 @@ export function PlatformTierProfilesSection() {
           name={deleting.name}
           onClose={() => setDeleting(null)}
           remove={async () => {
-            const response = await deletePlatformTierProfile({ path: { profileId: deleting.id } });
-            if (response.error) throwApiError(response.error, 'Tier profile delete failed.');
+            await deletePlatformTierProfile({ path: { profileId: deleting.id } });
           }}
           testId="root-admin-tier-profile-delete"
         />

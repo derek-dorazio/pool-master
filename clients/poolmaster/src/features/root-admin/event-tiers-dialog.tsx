@@ -4,7 +4,6 @@ import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { replaceEventSlotTiers, type SportEventDto, type SportEventTierDto } from '@/lib/api';
 import { eventNameLabel, tierLabel } from '@poolmaster/shared/display-strings';
 import { Button, FormField, FormModal, FormSection, Select, showToast, Text } from '@/features/shared/ui';
-import { throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -53,8 +52,7 @@ export function EventTiersDialog({
 
   const saveMutation = useInvalidatingMutation({
     mutationFn: async (submitted: EventTiersValues) => {
-      const response = await replaceEventSlotTiers({ path: { eventId: event.id, seasonSlotId }, body: eventTiersRequestBody(submitted, stranded) });
-      if (!response.data?.tiers) throwApiError(response.error, 'The tiers response is missing data.');
+      await replaceEventSlotTiers({ path: { eventId: event.id, seasonSlotId }, body: eventTiersRequestBody(submitted, stranded) });
     },
     invalidates: [...fieldWriteKeys(event.id), QueryKeys.rootAdmin.manageSport.eventOverview(event.id)],
     onSuccess: () => {

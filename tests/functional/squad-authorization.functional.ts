@@ -46,9 +46,9 @@ async function joinLeague(commissioner: RegisteredUserContext, leagueId: string,
   });
   const accepted = await acceptInvitation({
     client: user.client,
-    body: { inviteCode: inviteLink.data?.invitation.inviteCode as string },
+    body: { inviteCode: inviteLink.data.invitation.inviteCode },
   });
-  expect(accepted.data?.membership.userId).toBe(user.userId);
+  expect(accepted.data.membership.userId).toBe(user.userId);
 }
 
 async function squadOf(leagueId: string, userId: string) {
@@ -261,9 +261,9 @@ describe('SDK Functional: co-owner invitation route authorization (#2410)', () =
 
     const byOwner = await revokeSquadOwnerInvitation({ client: owner.client, path: { id: league.id, invitationId: ownerInvite } });
     const byCommissioner = await revokeSquadOwnerInvitation({ client: commissioner.client, path: { id: league.id, invitationId: otherInvite } });
-    const byRootAdmin = await revokeSquadOwnerInvitation({ client: outsider.client, path: { id: league.id, invitationId: third.data?.invitation.id as string } });
+    const byRootAdmin = await revokeSquadOwnerInvitation({ client: outsider.client, path: { id: league.id, invitationId: third.data.invitation.id } });
 
-    expect([byOwner, byCommissioner, byRootAdmin].map((response) => response.data?.invitation.status)).toEqual(['REVOKED', 'REVOKED', 'REVOKED']);
+    expect([byOwner, byCommissioner, byRootAdmin].map((response) => response.data.invitation.status)).toEqual(['REVOKED', 'REVOKED', 'REVOKED']);
   });
 
   it('answers 404 for an invitation that is not in the path\'s league', async () => {

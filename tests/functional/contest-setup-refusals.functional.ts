@@ -95,7 +95,7 @@ async function markedReleased(client: Client, event: { sportLeagueId: string; na
   const eventId = expectDefined(made.data, `event ${event.name}`).event.id;
   created.sportEventIds.add(eventId);
   if (event.driverIds) {
-    expect((await addEventParticipants({ client, path: { eventId }, body: { participantIds: [...event.driverIds] } })).data?.added).toBe(event.driverIds.length);
+    expect((await addEventParticipants({ client, path: { eventId }, body: { participantIds: [...event.driverIds] } })).data.added).toBe(event.driverIds.length);
   }
   await getFunctionalPrisma().sportEvent.update({ where: { id: eventId }, data: { status: SportEventStatus.SCHEDULED } });
   return eventId;
@@ -201,7 +201,7 @@ describe('SDK Functional: Create contest refuses a contest its events or rules c
   it('refuses to delete a contest once it is open, which keeps it open', async () => {
     const made = await createContest({ client: commissioner, path: { id: leagueId }, body: tiered([races.first], { name: `Open ${RUN}` }) });
     const contestId = expectDefined(made.data, 'the tiered contest').contest.id;
-    expect((await openContest({ client: commissioner, path: { id: leagueId, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+    expect((await openContest({ client: commissioner, path: { id: leagueId, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
 
     expectFunctionalError(await deleteContest({ throwOnError: false, client: commissioner, path: { contestId } }), { status: 400, code: 'CONTEST_DELETE_STATUS_INVALID' });
     expect(expectDefined((await getContest({ client: commissioner, path: { contestId } })).data).contest.status).toBe(ContestStatus.OPEN);
@@ -328,6 +328,7 @@ describe('SDK Functional: a root admin\'s change to a contest type is refused wh
     expectFunctionalError(
       // The SDK's types refuse a scoring the template's sport has no use for, so the request goes through the client it wraps.
       await a.put({
+        throwOnError: false,
         security: [{ scheme: 'bearer', type: 'http' }],
         url: '/api/v1/contest-config-templates/{templateId}',
         path: { templateId: nascarTiered.id },

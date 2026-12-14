@@ -5,8 +5,8 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { RegisterRequestSchema } from "@poolmaster/shared/dto";
-import { registerUser, registerWithTeamOwnerInvitation } from "@/lib/api";
-import { ApiError, extractErrorMessage, throwApiError } from "@/lib/errors";
+import { AUTH_LIFECYCLE, registerUser, registerWithTeamOwnerInvitation } from "@/lib/api";
+import { ApiError, extractErrorMessage } from "@/lib/errors";
 import { getLogger } from "@/lib/logger";
 import { useInvalidatingMutation } from "@/lib/mutation-hooks";
 import { requestMaxLength, requestMinLength } from "@/features/shared/ui/request-bounds";
@@ -126,11 +126,8 @@ export function SignUpForm({
       };
       const response = await signUpWithDisplayPreferences(values.timezone, (preferences) =>
         mode.kind === "account"
-          ? registerUser({ body: { ...account, email: values.email, ...preferences } })
+          ? registerUser({ body: { ...account, email: values.email, ...preferences }, meta: AUTH_LIFECYCLE })
           : registerWithTeamOwnerInvitation({ body: { ...account, inviteCode: mode.inviteCode, ...preferences } }));
-      if (!response.data?.user) {
-        throwApiError(response.error, "Registration response is missing data.");
-      }
       return response.data.user;
     },
     onMutate: () => {
@@ -237,7 +234,7 @@ export function SignUpForm({
         />
       </FormField>
 
-      <Button className="w-full" data-testid="sign-up-submit" disabled={mutation.isPending} type="submit">
+      <Button placement={{ width: "full" }} data-testid="sign-up-submit" disabled={mutation.isPending} type="submit">
         {mutation.isPending ? pendingLabel : submitLabel}
       </Button>
     </form>

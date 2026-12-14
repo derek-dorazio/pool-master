@@ -132,7 +132,7 @@ describe('SDK Functional: Basketball knockout scoring', () => {
       created.participantIds.add(id);
       teamIds.push(id);
     }
-    expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: teamIds } })).data?.added).toBe(4);
+    expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: teamIds } })).data.added).toBe(4);
     await setFieldRows({
       client: a,
       path: { eventId },
@@ -194,7 +194,7 @@ describe('SDK Functional: Basketball knockout scoring', () => {
     const contest = await createContest({ throwOnError: false, client: commissioner.client, path: { id: league.id }, body: contestBody(SCORING) });
     expect(contest.response?.status).toBe(201);
     const contestId = expectDefined(contest.data).contest.id;
-    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
 
     const enterWith = async (client: typeof a, lineup: string[]) => {
       const entryId = expectMatchesSchema(ContestEntryResponseSchema, (await enterContest({ client, path: { contestId } })).data).entry.id;
@@ -222,7 +222,7 @@ describe('SDK Functional: Basketball knockout scoring', () => {
     expect(FIELD.map((team) => seeds.get(`${team.name} ${RUN}`))).toEqual(FIELD.map((team) => team.seed));
 
     // --- The tournament tips off and the results go in ------------------------------------------
-    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
     expectFunctionalError(
       await recordEventMatchResult({ throwOnError: false, client: a, path: { eventId, roundNumber: 2, matchNumber: 1 }, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: null, awayScore: null }) }),
       { status: 422, code: 'MATCH_SIDES_NOT_SET' },
@@ -298,7 +298,7 @@ describe('SDK Functional: Basketball knockout scoring', () => {
     expect(withHomeAwayRead(expectDefined(expectDefined(corrected.data).matches.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 2 }))))).toMatchObject({ status: MatchStatus.COMPLETED, awayScore: 73 });
 
     // --- Settled ------------------------------------------------------------------------------
-    expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     expect(expectDefined((await getContest({ client: member.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
     expect(await totalsOf()).toEqual({ [entryId]: 31 });
     const settled = await getFunctionalPrisma().contestEntryStanding.findUniqueOrThrow({ where: { contestEntryId: entryId } });

@@ -96,19 +96,18 @@ export function extractErrorMessage(
 }
 
 /**
- * Wraps an SDK error payload as a real `Error` so `throw`ing it gives normal
- * `instanceof Error` and Promise-rejection semantics. A payload that is the
- * backend error envelope contributes its code, message and details; anything
- * else (a proxy's HTML page, an empty body) leaves them unset. The message is
- * for logs: screens show `extractErrorMessage`, which reads the code.
+ * An SDK refusal as a real `Error`, made once by the client's error interceptor (`lib/api.ts`),
+ * so every rejected SDK call throws one. A payload that is the backend error envelope contributes
+ * its code, message and details; anything else (a proxy's HTML page) leaves them unset. The
+ * message is for logs: screens show `extractErrorMessage`, which reads the code.
  */
 export class ApiError extends Error {
   readonly code?: string;
   readonly details?: unknown;
 
-  constructor(payload: unknown, fallback?: string) {
+  constructor(payload: unknown) {
     const envelope = isErrorEnvelope(payload) ? payload.error : undefined;
-    super(envelope?.message ?? fallback ?? DEFAULT_FALLBACK);
+    super(envelope?.message ?? DEFAULT_FALLBACK);
     this.name = 'ApiError';
     this.code = envelope?.code;
     this.details = envelope?.details;
@@ -116,25 +115,18 @@ export class ApiError extends Error {
 }
 
 /**
- * Throws an SDK response's `error` field as a real `Error`. Generated SDK
- * calls type `response.error` as the error envelope object, not `Error` --
- * `throw response.error` throws a plain object.
- *
- * - Already a real `Error` (e.g. a network failure the client didn't wrap):
- *   re-thrown unchanged.
- * - No payload at all: throws a plain `Error` with `fallback` as its message.
- * - Any other payload: throws `ApiError`, leaving message resolution to
- *   whatever calls `extractErrorMessage` downstream instead of baking this
- *   throw site's diagnostic `fallback` in as if it were the backend's message.
+ * A 2xx answer with an empty body where the API declares one (every 2xx but 204): thrown by the
+ * client's response interceptor, so no call site checks for missing data. Its message is the
+ * display string screens show.
  */
-export function throwApiError(payload: unknown, fallback?: string): never {
-  if (payload instanceof Error) {
-    throw payload;
+export class ApiUnexpectedAnswerError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super(displayString('page.shared.answerUnexpected'));
+    this.name = 'ApiUnexpectedAnswerError';
+    this.status = status;
   }
-  if (!payload) {
-    throw new Error(fallback ?? DEFAULT_FALLBACK);
-  }
-  throw new ApiError(payload, fallback);
 }
 
 const IssuePathsSchema = z.array(z.object({ path: z.array(z.union([z.string(), z.number()])) }));

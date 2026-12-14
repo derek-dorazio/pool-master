@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import { roundLabels } from '@poolmaster/shared/display-strings';
 import type { RoundName } from '@poolmaster/shared/domain';
 import { getSportLeague, listEventRounds, type SportEventRoundDto, type SportLeagueDto } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 
 /** A sport league's shared read; an empty `sportLeagueId` reads nothing. */
@@ -12,9 +11,6 @@ export function sportLeagueQueryOptions(sportLeagueId: string) {
     queryKey: QueryKeys.sportLeagues.detail(sportLeagueId),
     queryFn: async (): Promise<SportLeagueDto> => {
       const response = await getSportLeague({ path: { sportLeagueId } });
-      if (!response.data?.sportLeague) {
-        throwApiError(response.error, 'Sport league response is missing data.');
-      }
       return response.data.sportLeague;
     },
     enabled: sportLeagueId !== '',
@@ -33,9 +29,6 @@ export function sportEventRoundsQueryOptions(eventId: string) {
     queryKey: QueryKeys.rootAdmin.manageSport.rounds(eventId),
     queryFn: async (): Promise<SportEventRoundDto[]> => {
       const response = await listEventRounds({ path: { eventId } });
-      if (!response.data?.rounds) {
-        throwApiError(response.error, 'Event rounds response is missing data.');
-      }
       return response.data.rounds;
     },
     enabled: eventId !== '',

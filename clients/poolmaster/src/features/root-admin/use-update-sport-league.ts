@@ -1,5 +1,4 @@
 import { updateSportLeague, type UpdateSportLeagueData } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -41,9 +40,6 @@ export function useUpdateSportLeague<Variables = void>({
   return useInvalidatingMutation({
     mutationFn: async (variables: Variables) => {
       const response = await updateSportLeague({ path: { sportLeagueId }, body: toBody(variables) });
-      if (!response.data?.sportLeague) {
-        throwApiError(response.error, 'Sport league update response is missing data.');
-      }
       return response.data.sportLeague;
     },
     invalidates: SPORT_LEAGUE_WRITE_INVALIDATES,

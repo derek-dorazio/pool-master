@@ -7,7 +7,7 @@ import { hasErrorCode } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { previewOffer } from '@/features/plans/preview-offer';
 import { useLeaguePlansQuery } from '@/features/plans/use-league-plans-query';
-import { Breadcrumbs, Chip, cn, EmptyState, ErrorState, Eyebrow, formatDateDisplay, Heading, LinkButton, LoadingState, NumberedSteps, StickyActionBar, Tile, useDisplayPreferences } from '@/features/shared/ui';
+import { Breadcrumbs, Chip, cn, EmptyState, ErrorState, Eyebrow, formatDateDisplay, Heading, LinkButton, LoadingState, NumberedSteps, PanelCard, StickyActionBar, useDisplayPreferences } from '@/features/shared/ui';
 import { LandingDisclaimer } from './components/landing-disclaimer';
 import { LandingSection } from './components/landing-section';
 import { NextUpCard } from './components/next-up-card';
@@ -33,7 +33,7 @@ function OfferCard({ copy, offer, page, testId }: { copy: EventPageCopy; offer: 
   const offerCopy = eventPageOfferCopy(copy, offer);
   const isOpen = offer.state === EventPageOfferState.OPEN;
   return (
-    <Tile className={cn('flex flex-col gap-3', offer.isPrimary ? 'border-primary' : null)} data-testid={testId} padding="md" radius="panel">
+    <PanelCard className={cn('flex flex-col gap-3', offer.isPrimary ? 'border-primary' : null)} data-testid={testId} padding="md">
       <Heading level={3} variant="card" size="xl">{offerCopy.contestTypeName}</Heading>
       <p className="text-sm font-semibold text-foreground">{displayString('page.eventPages.eventStartsAs', { name: offer.template.name })}</p>
       <p className="text-sm text-muted-foreground">{offerCopy.line}</p>
@@ -54,7 +54,7 @@ function OfferCard({ copy, offer, page, testId }: { copy: EventPageCopy; offer: 
           </>
         )}
       </div>
-    </Tile>
+    </PanelCard>
   );
 }
 

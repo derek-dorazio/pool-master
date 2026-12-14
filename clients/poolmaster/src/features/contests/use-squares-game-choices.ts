@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { refetchFailed } from '@/features/shared/ui';
 import { listEventSquaresGames, type SportEventDto, type SquaresGameChoicesResponse } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { teamNamesById } from './squares-board';
 import { eventFieldQueryOptions } from './use-event-games';
@@ -12,9 +11,6 @@ function squaresGamesQueryOptions(eventId: string) {
     queryKey: QueryKeys.sportEvents.squaresGames(eventId),
     queryFn: async (): Promise<SquaresGameChoicesResponse> => {
       const response = await listEventSquaresGames({ path: { eventId } });
-      if (!response.data) {
-        throwApiError(response.error, 'Squares game choices response is missing data.');
-      }
       return response.data;
     },
     enabled: eventId !== '',

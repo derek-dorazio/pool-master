@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { getIngestionSchedule, type IngestionSchedule } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 
 /**
@@ -12,9 +11,6 @@ export function useIngestionScheduleQuery() {
     queryKey: QueryKeys.rootAdmin.ingestionSchedule,
     queryFn: async (): Promise<IngestionSchedule> => {
       const response = await getIngestionSchedule();
-      if (!response.data) {
-        throwApiError(response.error, 'Ingestion schedule response is missing data.');
-      }
       return response.data;
     },
     retry: false,

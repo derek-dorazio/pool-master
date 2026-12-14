@@ -76,7 +76,7 @@ push run does: `main-ci-health-issue` runs on both.
 ### Scheduled runs raise an issue when they fail
 
 Every workflow with a `schedule:` trigger (the full-season suite, known flaky tests, BALLDONTLIE
-feed drift, the QA e2e residue sweep) is watched by `.github/workflows/scheduled-run-alarm.yml`
+feed drift, the QA e2e residue sweep, the weekly CodeQL scan) is watched by `.github/workflows/scheduled-run-alarm.yml`
 (#3172). GitHub's `workflow_run` event starts it when one of them completes on `main`, scheduled
 or by hand, and it runs `scripts/ci-failure-report.mjs` against that run: a failure opens
 "Scheduled run failing: <workflow>" (or comments on the open one) with each failed job's redacted
@@ -199,6 +199,7 @@ Rules:
         - service-build
         - service-image-smoke
         - service-mock-provider-build
+        - season-suite
   ✓ Require code scanning results
       CodeQL: security alerts high or higher, other alerts errors
 
@@ -251,14 +252,14 @@ Expected output:
   "bypass_actors": [],
   "current_user_can_bypass": "never",
   "strict_status_checks": true,
-  "required_status_checks": ["changes", "all-contract-gates", "service-lint-typecheck", "service-unit-tests", "service-integration-tests", "service-functional-api-tests", "schema-migration-drift", "poolmaster-unit-tests", "poolmaster-build", "poolmaster-browser-e2e-local", "service-build", "service-image-smoke", "service-mock-provider-build"],
+  "required_status_checks": ["changes", "all-contract-gates", "service-lint-typecheck", "service-unit-tests", "service-integration-tests", "service-functional-api-tests", "schema-migration-drift", "poolmaster-unit-tests", "poolmaster-build", "poolmaster-browser-e2e-local", "service-build", "service-image-smoke", "service-mock-provider-build", "season-suite"],
   "allowed_merge_methods": ["squash"],
   "code_scanning": [{"tool": "CodeQL", "security_alerts_threshold": "high_or_higher", "alerts_threshold": "errors"}]
 }
 ```
 
 If `include` is empty the ruleset applies to nothing. If `bypass_actors` is not empty, or
-the `required_status_checks` list is missing any of the thirteen job names, the gates are
+the `required_status_checks` list is missing any of the fourteen job names, the gates are
 partially bypassed — fix before treating the configuration as complete.
 
 ### Why the marker check matters here
@@ -267,6 +268,38 @@ partially bypassed — fix before treating the configuration as complete.
 literal `<!-- review:triggers -->` marker and **warns** if missing (#284 — it
 used to fail). Because the ruleset refuses direct pushes, every change reaches
 the check; its value now depends on the warning being read.
+
+## CodeQL code scanning
+
+CodeQL is the one security scanner in the gate set. The `protect-main` ruleset refuses a merge
+while a PR adds a CodeQL security alert of high severity or worse, and only the repository owner
+can dismiss an alert.
+
+It runs as GitHub's advanced setup: `.github/workflows/codeql.yml` scans the JavaScript/TypeScript
+source and the workflow files on every PR, every push to `main` and once a week, with CodeQL's
+default query suite. It replaced GitHub's default setup (2026-12-14) because only a workflow can
+read a config file for a repository on a personal account. **Default setup must stay off** in
+Settings → Code security: GitHub refuses the workflow's results while it is on.
+
+`.github/codeql/codeql-config.yml` narrows the scan in two ways, and each carries its reason there:
+
+- **Test code is out of scope** (`tests/`, `*.test.ts`, `*.test.tsx`, `clients/poolmaster/e2e`).
+  It is never deployed. Application source, scripts, the generated SDK and workflows stay in scope.
+- **One query is excluded, `js/missing-rate-limiting`.** It does not check that a route is
+  limited: it looks for a rate-limit plugin registered on the same app variable, or a literal
+  `config.rateLimit` in one call form. It flagged routes this app does limit and would pass a
+  limiter that limits nothing.
+
+What holds that query's job today is narrower than the query's name. Root-admin-only routes are
+limited by `rootAdminRateLimitPlugin` and proven by
+`tests/integration/core-api/root-admin-rate-limit.integration.ts`; sign-in, sign-up, password reset and
+client logs have their own limits. **Other member routes and public reads have no request limit
+yet**, and nothing checks for one until #3227 lands (a limit declared with each route's access,
+asserted by the route table test).
+
+There is no baseline and no list of accepted alerts. An alert is fixed in code, or the owner
+dismisses it on GitHub with a reason. Excluding another query, or another path, is a change to a
+gate and takes an architecture review (`rules/architecture-principles.md` §6).
 
 ## Job DAG
 
@@ -1118,7 +1151,7 @@ release, the mock contest feed provider has its own suite, and the full-season s
 - **Residue sweep (#1401):** each spec's `afterAll` removes what it made, but a cancelled or timed-out run never reaches it. The **Sweep QA e2e residue** workflow (`.github/workflows/sweep-qa-e2e-residue.yml`, nightly at 08:00 UTC, about 3 AM Eastern, and by hand) runs `npm run e2e:sweep-residue --workspace @poolmaster/poolmaster` against QA with the e2e admin secrets. It removes, through the admin API and the teardown helpers, every run older than two hours (`SWEEP_MIN_AGE_HOURS`, or the dispatch input): leagues, then the run-labelled test slots of every sport league (#2075), each with its event and the test participants of its field that no other field holds, then any players left, and users (never a root admin). Seeded leagues stay. It refuses any site but QA and localhost, writes what it removed to the step summary, and fails the run when a removal fails. Queued emails to `@e2e.invalid` addresses stay. `residue-sweep.e2e.ts` leaves a run behind on purpose and sweeps it, and the `poolmaster-browser-e2e-local` job runs the sweep over the whole local stack after the suite.
 - **Concurrency:** `fullyParallel: true`, except `golden-journey.e2e.ts`, `racing-journey.e2e.ts`, `knockout-journey.e2e.ts`, `squares-journey.e2e.ts`, `bowl-games-journey.e2e.ts` and `contest-setup-journey.e2e.ts`, whose acts run serially in one worker because each consumes the one before it. No spec shares data with another; every name a run creates carries a run id computed inside the test body.
 - **Retries:** 1 in CI, 0 locally.
-- **Artifacts on failure:** trace, screenshot, video, in both jobs. A trace records every `fill()` value and request and response body, so the config's `globalTeardown` (`e2e/redact-artifacts.ts`) scrubs usernames, email addresses, passwords and session tokens out of everything in `test-results/` before the HTML reporter copies it. It is a denylist: text is redacted, recognised media is kept, and anything else — or a trace it cannot rewrite — is deleted rather than kept. It cannot scrub pixels: screenshots, video and the trace's filmstrip still show what was typed into the identifier field (password fields render masked).
+- **Artifacts on failure:** trace, screenshot, video, in both jobs. The local-stack job also uploads them, with the server logs and a 14-day retention, when the job passes but a test failed before passing on its retry (#3229): the failed attempt's trace is the evidence for that test's entry in `tests/flaky-tests.json`. A trace records every `fill()` value and request and response body, so the config's `globalTeardown` (`e2e/redact-artifacts.ts`) scrubs usernames, email addresses, passwords and session tokens out of everything in `test-results/` before the HTML reporter copies it. It is a denylist: text is redacted, recognised media is kept, and anything else — or a trace it cannot rewrite — is deleted rather than kept. It cannot scrub pixels: screenshots, video and the trace's filmstrip still show what was typed into the identifier field (password fields render masked).
 - **Local commands:**
   - `npm run test:poolmaster:browser-e2e` — run every spec
   - `npm run test:poolmaster:browser-e2e:smoke` — run only `@smoke`
@@ -1232,6 +1265,8 @@ The two suite-level thresholds are intentionally **regression floors**, not targ
 ```
 .github/workflows/ci.yml             — workflow definition
 .github/dependabot.yml               — weekly dependency update PRs
+.github/workflows/codeql.yml         — CodeQL code scanning (advanced setup)
+.github/codeql/codeql-config.yml     — what CodeQL scans, and the one excluded query
 package.json                         — npm script wiring (rules:check chain, api:check)
 scripts/rule-check-utils.mjs         — shared file-walk + reporting helpers
 eslint-rules/no-mocked-api.mjs       — gate 1 (migrated from scripts/)

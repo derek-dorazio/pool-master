@@ -4,7 +4,6 @@ import { useForm } from 'react-hook-form';
 import { updateUserProfile, type CustomerUserDto } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-context';
 import { ConfirmDialog, DateDisplay, DetailEditModal, FormField, Input, Select, showToast } from '@/features/shared/ui';
-import { throwApiError } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { useCustomerUserActions } from './customer-user-actions';
@@ -42,7 +41,7 @@ export function CustomerUserDialog({ onClose, user }: { onClose: () => void; use
     // One request (#3132): the name and the role are saved together or not at all.
     mutationFn: async ({ isRootAdmin, name: newName }: CustomerUserChange) => {
       // The profile write takes the email too; the account's own is sent unchanged.
-      const response = await updateUserProfile({
+      await updateUserProfile({
         path: { userId: user.id },
         body: {
           email: user.email,
@@ -50,7 +49,6 @@ export function CustomerUserDialog({ onClose, user }: { onClose: () => void; use
           ...(isRootAdmin !== null ? { isRootAdmin } : {}),
         },
       });
-      if (!response.data?.user) throwApiError(response.error, 'Profile update response is missing the user.');
     },
     onSuccess: () => {
       showToast({ title: `Saved ${name}`, tone: 'success' });

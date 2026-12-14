@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { ConfirmDialog } from "./confirm-dialog";
+import { ConfirmDialog } from "./modal-templates";
 
 describe("pool-master-dn4.2: shared ConfirmDialog primitive", () => {
   it("renders confirmation copy and dispatches cancel and confirm actions", () => {
