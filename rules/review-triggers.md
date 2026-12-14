@@ -509,6 +509,18 @@ Read every added or changed line for these, and report each one found:
     meant to fill. Name the scope that owns the fact and its definitive rows
     (`domain-model-conventions-rules.md` §17 *An admin entry draws its choices from data that
     exists before it*).
+13. **The web reworking an API answer** — in `clients/poolmaster/src`, a `sort`, `toSorted`,
+    `filter`, `reduce`, grouping, count or derived value applied to data a query returned,
+    or a request that sends the API a status list or other choice so the browser picks the
+    question. Blocking whenever the diff adds one. The one exception is rows handed, in the
+    API's order, to `DataGrid` for the user to sort and filter (`react-ui-rules.md` §3 *The
+    web never reworks an API answer*). The model home is a DTO field, a list the API sends in
+    display order, or a named read.
+14. **A new or widened lint rule, check, guard or allow marker** — a diff that adds one to
+    `eslint-rules/` or `scripts/`, or widens one's reach. Blocking unless its ticket carries the
+    architecture review's go (`workflow-rules.md` §2 *Architecture review before a cross-cutting
+    change*) and the step it uses is the first that can hold the rule
+    (`architecture-principles.md` §3 *How a rule is enforced*).
 
 For each finding, state **the model home it belongs in** (a column on a definition, a
 reference row, a mapping table, a field the API returns, one shared predicate) — "hard-coded"

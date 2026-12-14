@@ -106,6 +106,7 @@ export function toSelectionStateResponse(view: SelectionView): SelectionStateRes
     myEntryId: view.myEntryId,
     entries: view.entries.map(toSelectionEntryDto),
     selectedEntryId: view.selectedEntryId,
+    askedEntryHidden: view.askedEntryHidden,
     selectedEntryName: view.selectedEntryName,
     tiebreakerValue: view.tiebreakerValue,
     tiebreaker: view.tiebreaker,
