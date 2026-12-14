@@ -495,11 +495,19 @@ describe('sport data bracket', () => {
     ]);
   });
 
-  it('refuses a team named twice inside one group matchday, whose teams play once each', () => {
+  it('lets a team play two games of one group matchday, a round of games, raising nothing about it (#3265)', () => {
     const file = groupStageTestSeed();
     file.sportLeagues[0].events[0].matches[1].sides[0].player = 'ncaa-duke';
 
-    expect(problemsOf(file, groupStageKinds)).toContain('NCAA Men, Tournament: bracket: round 1 match 2 side 1 names the same field row as round 1 match 1 side 1.');
+    expect(problemsOf(file, groupStageKinds).filter((problem) => problem.includes('same field row'))).toEqual([]);
+  });
+
+  it('refuses a team on both sides of one game of a group matchday (#3265)', () => {
+    const file = groupStageTestSeed();
+    const [game] = file.sportLeagues[0].events[0].matches;
+    game.sides[1].player = game.sides[0].player;
+
+    expect(problemsOf(file, groupStageKinds)).toContain('NCAA Men, Tournament: bracket: round 1 match 1 side 2 names the same field row as round 1 match 1 side 1.');
   });
 
   it('reads a week\'s game left level with no winner (#787)', () => {
