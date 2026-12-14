@@ -178,7 +178,7 @@ describe('SDK Functional: bowl games (#2154)', () => {
     });
     expect(pickEm.response?.status).toBe(201);
     const pickEmId = expectDefined(pickEm.data).contest.id;
-    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId: pickEmId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId: pickEmId } })).data.contest.status).toBe(ContestStatus.OPEN);
     const pickEmEntryId = expectDefined((await enterContest({ client: member.client, path: { contestId: pickEmId } })).data).entry.id;
     const week = await entrySlotPath(member.client, pickEmId, pickEmEntryId, event.id);
     const games = expectDefined((await getGamePicks({ client: member.client, path: week })).data).games;
@@ -197,7 +197,7 @@ describe('SDK Functional: bowl games (#2154)', () => {
         tiebreakerValue: 20,
       },
     });
-    expect(saved.data?.canSubmit).toBe(true);
+    expect(saved.data.canSubmit).toBe(true);
     expect((await submitGamePicks({ throwOnError: false, client: member.client, path: week })).response?.status).toBe(200);
 
     // --- Squares on one bowl game --------------------------------------------------------------------
@@ -226,13 +226,13 @@ describe('SDK Functional: bowl games (#2154)', () => {
     });
     expect([sweepstakes.error, sweepstakes.response?.status]).toEqual([undefined, 201]);
     const sweepstakesId = expectDefined(sweepstakes.data).contest.id;
-    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId: sweepstakesId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId: sweepstakesId } })).data.contest.status).toBe(ContestStatus.OPEN);
     const drawEntryIds = [
       expectDefined((await enterContest({ client: commissioner.client, path: { contestId: sweepstakesId } })).data).entry.id,
       expectDefined((await enterContest({ client: member.client, path: { contestId: sweepstakesId } })).data).entry.id,
     ];
     const drawn = await runContestDraw({ client: commissioner.client, path: { contestId: sweepstakesId } });
-    expect(drawn.data?.entries.map((entry) => entry.status)).toEqual(['SUBMITTED', 'SUBMITTED']);
+    expect(drawn.data.entries.map((entry) => entry.status)).toEqual(['SUBMITTED', 'SUBMITTED']);
     const dealt = await getFunctionalPrisma().contestEntryPick.findMany({ where: { entryId: { in: drawEntryIds } }, select: { entryId: true, sportEventParticipantId: true } });
     expect(dealt).toHaveLength(2);
 
@@ -240,12 +240,12 @@ describe('SDK Functional: bowl games (#2154)', () => {
     const kickedOff = new Date(Date.now() - 60 * 60 * 1000);
     await moveEventStart(getFunctionalPrisma(), event.id, kickedOff);
     await getFunctionalPrisma().sportEventRoundMatch.updateMany({ where: { sportEventId: event.id }, data: { scheduledDate: kickedOff, scheduledDatePrecision: StartPrecision.DATE_TIME } });
-    expect((await setEventSlotsStatus(a, event.id, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, event.id, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
     for (const [index, bowl] of BOWLS.entries()) {
       const recorded = await recordEventMatchResult({ throwOnError: false, client: a, path: { eventId: event.id, roundNumber: 1, matchNumber: index + 1 }, body: resultBody({ winnerSide: MatchSide.AWAY, homeScore: bowl.homeScore, awayScore: bowl.awayScore }) });
       expect([recorded.error, recorded.response?.status]).toEqual([undefined, 200]);
     }
-    expect((await setEventSlotsStatus(a, event.id, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, event.id, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     expect(expectDefined((await getContest({ client: member.client, path: { contestId: pickEmId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
     const settled = await getFunctionalPrisma().contestEntryStanding.findUniqueOrThrow({ where: { contestEntryId: pickEmEntryId } });
     expect(settled.totalScore).toBe(1);

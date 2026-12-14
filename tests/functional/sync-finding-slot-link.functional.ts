@@ -69,8 +69,8 @@ describe('SDK Functional: linking a tournament name to an existing slot', () => 
     const linked = await linkProviderSyncFindingSlot({ client: admin.client, path: { findingId }, body: { slotDefinitionId } });
     const again = await linkProviderSyncFindingSlot({ throwOnError: false, client: admin.client, path: { findingId }, body: { slotDefinitionId } });
 
-    expect(choices.data?.slots).toEqual([expect.objectContaining({ slotDefinitionId, slotKind: 'TOURNAMENT', patterns: ['the memorial tournament'] })]);
-    expect(linked.data?.finding).toMatchObject({ id: findingId, status: ProviderSyncFindingStatus.RESOLVED, actions: [ProviderSyncFindingAction.REOPEN] });
+    expect(choices.data.slots).toEqual([expect.objectContaining({ slotDefinitionId, slotKind: 'TOURNAMENT', patterns: ['the memorial tournament'] })]);
+    expect(linked.data.finding).toMatchObject({ id: findingId, status: ProviderSyncFindingStatus.RESOLVED, actions: [ProviderSyncFindingAction.REOPEN] });
     expect(await getFunctionalPrisma().sportLeagueCompetitionSlotProviderMapping.findMany({
       where: { sportLeagueCompetitionSlotId: slotDefinitionId, sportLeagueProviderMappingId },
       select: { matchType: true, providerValue: true },

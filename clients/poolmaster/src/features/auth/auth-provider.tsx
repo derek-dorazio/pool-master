@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { logoutUser } from '@/lib/api';
+import { AUTH_LIFECYCLE, logoutUser } from '@/lib/api';
 import { useAppliedColorScheme } from '@/lib/color-scheme';
 import { getLogger } from '@/lib/logger';
 import { DisplayPreferencesContext, displayPreferencesOf } from '@/features/shared/ui';
@@ -166,7 +166,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         'Clearing authenticated session',
       );
 
-      const logoutResponse = await logoutUser().catch((error: unknown) => {
+      await logoutUser({ meta: AUTH_LIFECYCLE }).catch((error: unknown) => {
         logger.warn(
           {
             action: 'auth.logout.failed',
@@ -176,15 +176,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         );
         return null;
       });
-      if (logoutResponse?.error) {
-        logger.warn(
-          {
-            action: 'auth.logout.failed',
-            err: logoutResponse.error,
-          },
-          'Logout request failed; clearing local session anyway',
-        );
-      }
       clearAuthSession(queryClient);
       forgetSignedInUserId();
       logger.info(

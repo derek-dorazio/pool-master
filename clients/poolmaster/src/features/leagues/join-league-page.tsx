@@ -32,7 +32,7 @@ import { getTeamIconOption, TEAM_ICON_OPTIONS } from '@/features/teams/team-icon
 import { TeamAvatar } from '@/features/teams/team-avatar';
 import { QueryKeys } from '@/lib/query-keys';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { ApiError, extractErrorMessage, hasErrorCode, throwApiError } from '@/lib/errors';
+import { ApiError, extractErrorMessage, hasErrorCode } from '@/lib/errors';
 
 export function JoinLeaguePage() {
   const { inviteCode = '' } = useParams<{ inviteCode: string }>();
@@ -101,10 +101,6 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
         },
       });
 
-      if (!response.data?.membership) {
-        throwApiError(response.error, 'Invitation acceptance response is missing data.');
-      }
-
       return {
         membership: response.data.membership,
         leagueCode: invitationQuery.data?.league.leagueCode,
@@ -154,7 +150,7 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
         err: error,
       };
 
-      // ApiError wraps every SDK rejection (see throwApiError) so it is
+      // ApiError wraps every SDK rejection (the client's error interceptor, lib/api.ts) so it is
       // always `instanceof Error`; check for it explicitly rather than
       // `error instanceof Error` to keep distinguishing an expected API
       // rejection from a genuine unexpected exception.

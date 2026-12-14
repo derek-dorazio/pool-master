@@ -17,7 +17,6 @@ import {
   Textarea,
   useMutationActionWorkflow,
 } from '@/features/shared/ui';
-import { throwApiError } from '@/lib/errors';
 import { syncLeagueCaches } from './league-cache';
 import { LEAGUE_ICON_OPTIONS } from './league-icon-catalog';
 import { LeagueIcon } from './league-icon';
@@ -54,9 +53,6 @@ export function EditLeagueDialog({ league, onClose, open }: { league: LeagueDto;
           iconKey: values.iconKey,
         },
       });
-      if (!response.data?.league) {
-        throwApiError(response.error, 'League update response is missing data.');
-      }
       return response.data.league;
     },
     onSuccess: (updated) => {

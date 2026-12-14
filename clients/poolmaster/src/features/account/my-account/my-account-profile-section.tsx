@@ -5,7 +5,6 @@ import { useForm, useWatch } from 'react-hook-form';
 import { type z } from 'zod';
 import { UserProfileUpdateRequestSchema } from '@poolmaster/shared/dto';
 import { updateUserProfile, type UserDto } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { AUTH_ME_QUERY_KEY, setAuthSessionUser } from '@/features/auth/auth-session-cache';
@@ -59,9 +58,6 @@ export function MyAccountProfileSection({ user }: { user: UserDto }) {
         path: { userId: SELF_USER_ID },
         body: { ...profile, ...(renames ? { username: nextUsername } : {}) },
       });
-      if (!response.data?.user) {
-        throwApiError(response.error, 'Profile update response is missing data.');
-      }
       setAuthSessionUser(queryClient, response.data.user);
     },
     onSuccess: () => {

@@ -1,6 +1,6 @@
 import { ConfirmDialog, useMutationActionWorkflow } from '@/features/shared/ui';
 import { retryActivityJob, type ActivityJobDto } from '@/lib/api';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { jobTitle } from './activity-labels';
 
@@ -12,8 +12,7 @@ import { jobTitle } from './activity-labels';
 export function ActivityRetryDialog({ job, onClose }: { job: ActivityJobDto; onClose: () => void }) {
   const retry = useMutationActionWorkflow({
     action: async () => {
-      const response = await retryActivityJob({ path: { jobId: job.id } });
-      if (!response.data?.job) throwApiError(response.error, 'Retry response is missing data.');
+      await retryActivityJob({ path: { jobId: job.id } });
     },
     invalidateQueries: [QueryKeys.rootAdmin.activity],
     onClose,

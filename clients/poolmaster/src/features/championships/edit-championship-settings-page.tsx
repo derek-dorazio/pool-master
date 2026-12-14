@@ -7,7 +7,6 @@ import { Navigate, useNavigate, useParams } from 'react-router';
 import { z } from 'zod';
 import { UpdateLeagueCupSettingsRequestSchema } from '@poolmaster/shared/dto';
 import { updateLeagueCupSettings, type ChampionshipProfilesResponse, type LeagueDto } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { formPageSave } from '@/lib/form-page-save';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -156,9 +155,6 @@ function ChampionshipSettingsForm({ currentYear, league, profiles }: { currentYe
           hallOfLameVisible: values.hallOfLameVisible,
         },
       });
-      if (!response.data?.league) {
-        throwApiError(response.error, 'Championship settings response is missing data.');
-      }
       return response.data.league;
     },
     onSuccess: (updated) => {

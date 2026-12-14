@@ -12,7 +12,6 @@ import {
   sportVocabulary,
 } from '@poolmaster/shared/domain';
 import { listContestConfigTemplates, type ContestConfigTemplateDto, type LeagueDto, type SportEventDto } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { useAuth } from '@/features/auth/auth-context';
 import { useSportContestTypesQuery, useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
@@ -224,9 +223,6 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
       const response = await listContestConfigTemplates({
         query: { sportLeagueId, slotDefinitionIds },
       });
-      if (!response.data?.templates) {
-        throwApiError(response.error, 'Contest template response is missing data.');
-      }
       return response.data.templates;
     },
     enabled: Boolean(league?.id) && selectedEvent !== null,

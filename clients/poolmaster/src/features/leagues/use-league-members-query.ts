@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { listLeagueMembers, type LeagueMembershipDto } from '@/lib/api';
 import { QueryKeys } from '@/lib/query-keys';
-import { throwApiError } from '@/lib/errors';
 
 /**
  * A league's member roster, indexed by user (#202): League settings names the commissioners from
@@ -18,10 +17,6 @@ export function useLeagueMembersQuery(leagueId: string) {
     queryKey: QueryKeys.leagues.members(leagueId),
     queryFn: async (): Promise<LeagueMembershipDto[]> => {
       const response = await listLeagueMembers({ path: { id: leagueId } });
-      if (!response.data?.members) {
-        throwApiError(response.error, 'League members response is missing data.');
-      }
-
       return response.data.members;
     },
     enabled: Boolean(leagueId),

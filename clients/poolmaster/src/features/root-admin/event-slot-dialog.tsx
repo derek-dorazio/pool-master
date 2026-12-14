@@ -24,7 +24,7 @@ import {
   type DisplayPreferences,
   type Fact,
 } from '@/features/shared/ui';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -74,8 +74,7 @@ export function EventSlotDialog({ eventId, onClose, slot }: { eventId: string; o
   const dialog = useDetailEditDialog(form, current, onClose);
   const saveMutation = useInvalidatingMutation({
     mutationFn: async (values: TiebreakerValues) => {
-      const response = await chooseEventSlotTiebreakerGame({ path: { eventId, seasonSlotId: slot.id }, body: { gameId: values.gameId } });
-      if (!response.data?.slot) throwApiError(response.error, 'The tiebreaker game response is missing data.');
+      await chooseEventSlotTiebreakerGame({ path: { eventId, seasonSlotId: slot.id }, body: { gameId: values.gameId } });
     },
     invalidates: [QueryKeys.rootAdmin.manageSport.slotTiebreakers(eventId)],
     onSuccess: () => dialog.saved(),
@@ -86,8 +85,7 @@ export function EventSlotDialog({ eventId, onClose, slot }: { eventId: string; o
   const [statusTarget, setStatusTarget] = useState<SeasonSlotStatus | null>(null);
   const statusMutation = useInvalidatingMutation({
     mutationFn: async (toStatus: SeasonSlotStatus) => {
-      const response = await setEventSlotStatus({ path: { eventId, seasonSlotId: slot.id }, body: { toStatus } });
-      if (!response.data?.event) throwApiError(response.error, 'The slot status response is missing data.');
+      await setEventSlotStatus({ path: { eventId, seasonSlotId: slot.id }, body: { toStatus } });
     },
     invalidates: [...eventWriteKeys(eventId), QueryKeys.rootAdmin.manageSport.events],
     onSuccess: () => setStatusTarget(null),

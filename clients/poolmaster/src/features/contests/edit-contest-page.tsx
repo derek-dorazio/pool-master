@@ -13,7 +13,7 @@ import {
   type SportEventDto,
 } from '@/lib/api';
 import type { ContestConfigurationRequest } from '@poolmaster/shared/dto';
-import { ApiError, extractErrorMessage, throwApiError } from '@/lib/errors';
+import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -151,13 +151,10 @@ function EditContestForm({
         throw new Error(parsed.error);
       }
       // One write (#2626): the rules and the name land together or not at all.
-      const configurationResponse = await updateContestConfiguration({
+      await updateContestConfiguration({
         path: { id: leagueId, contestId: contest.id },
         body: { ...parsed.configuration, name: submitted.contestName.trim() },
       });
-      if (!configurationResponse.data?.contest) {
-        throwApiError(configurationResponse.error, 'Contest update response is missing data.');
-      }
     },
     onSuccess: () => {
       logger.info({ action: 'contest.save.succeeded', data: { leagueCode, contestId: contest.id } }, 'Saved contest');

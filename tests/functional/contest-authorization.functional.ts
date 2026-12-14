@@ -58,10 +58,10 @@ async function buildContestWithMemberAndOutsider(status: 'DRAFT' | 'OPEN' = 'OPE
   });
   const accepted = await acceptInvitation({
     client: member.client,
-    body: { inviteCode: inviteLink.data?.invitation.inviteCode as string },
+    body: { inviteCode: inviteLink.data.invitation.inviteCode },
   });
-  expect(accepted.data?.membership.userId).toBe(member.userId);
-  expect(accepted.data?.membership.role).toBe('MEMBER');
+  expect(accepted.data.membership.userId).toBe(member.userId);
+  expect(accepted.data.membership.role).toBe('MEMBER');
 
   const { contestId } = await seedContestFixture(league.id, {
     name: 'Authorization Contest',
@@ -132,7 +132,7 @@ describe('SDK Functional: contest reads and entry access (#291)', () => {
   it('refuses a user outside the league each newly gated read', async () => {
     const { commissioner, outsider, league, contestId } = await buildContestWithMemberAndOutsider();
     const entered = await enterContest({ client: commissioner.client, path: { contestId } });
-    const entryId = entered.data?.entry.id as string;
+    const entryId = entered.data.entry.id;
     expect(entryId).toBeTruthy();
 
     const reads = {
@@ -161,7 +161,7 @@ describe('SDK Functional: contest reads and entry access (#291)', () => {
   it('still serves those reads to a league member', async () => {
     const { commissioner, member, league, contestId } = await buildContestWithMemberAndOutsider();
     const entered = await enterContest({ client: commissioner.client, path: { contestId } });
-    const entryId = entered.data?.entry.id as string;
+    const entryId = entered.data.entry.id;
 
     expect((await listContestEntries({ throwOnError: false, client: member.client, path: { contestId } })).response?.status).toBe(200);
     expect((await getContestEntry({ throwOnError: false, client: member.client, path: { contestId, entryId } })).response?.status).toBe(200);

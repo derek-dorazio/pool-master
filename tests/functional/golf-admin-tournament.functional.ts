@@ -271,10 +271,10 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     // --- Rankings, seeds and the field come from the feed (#2008) ----------------
     // The sport league's ranking upload and the event's field upload are gone, so even a root admin gets 404.
     const removedRoutes = await Promise.all([
-      c.post({ url: '/api/v1/sport-leagues/{sportLeagueId}/participants/rankings/upload/preview', path: { sportLeagueId }, body: { rows: [{ participantId: oversizedTarget.participantId, ranking: 1 }] }, headers: { 'Content-Type': 'application/json' } }),
-      c.post({ url: '/api/v1/sport-leagues/{sportLeagueId}/participants/rankings/upload', path: { sportLeagueId }, body: { rows: [{ participantId: oversizedTarget.participantId, ranking: 1 }] }, headers: { 'Content-Type': 'application/json' } }),
-      c.post({ url: '/api/v1/events/{eventId}/participants/upload/preview', path: { eventId }, body: { rows: [{ participantId: oversizedTarget.participantId, ranking: 1 }] }, headers: { 'Content-Type': 'application/json' } }),
-      c.post({ url: '/api/v1/events/{eventId}/participants/upload', path: { eventId }, body: { rows: [{ participantId: oversizedTarget.participantId, ranking: 1 }] }, headers: { 'Content-Type': 'application/json' } }),
+      c.post({ throwOnError: false, url: '/api/v1/sport-leagues/{sportLeagueId}/participants/rankings/upload/preview', path: { sportLeagueId }, body: { rows: [{ participantId: oversizedTarget.participantId, ranking: 1 }] }, headers: { 'Content-Type': 'application/json' } }),
+      c.post({ throwOnError: false, url: '/api/v1/sport-leagues/{sportLeagueId}/participants/rankings/upload', path: { sportLeagueId }, body: { rows: [{ participantId: oversizedTarget.participantId, ranking: 1 }] }, headers: { 'Content-Type': 'application/json' } }),
+      c.post({ throwOnError: false, url: '/api/v1/events/{eventId}/participants/upload/preview', path: { eventId }, body: { rows: [{ participantId: oversizedTarget.participantId, ranking: 1 }] }, headers: { 'Content-Type': 'application/json' } }),
+      c.post({ throwOnError: false, url: '/api/v1/events/{eventId}/participants/upload', path: { eventId }, body: { rows: [{ participantId: oversizedTarget.participantId, ranking: 1 }] }, headers: { 'Content-Type': 'application/json' } }),
     ]);
     expect(removedRoutes.map((removed) => removed.response?.status)).toEqual([404, 404, 404, 404]);
     const unchangedField = await listEventParticipants({ client: c, path: { eventId } });
@@ -337,7 +337,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
 
     // --- Release for contests (#431): DRAFT -> SCHEDULED, then the tiers lock ---
     // The generic status move is gone (#2013): an event moves with its slots, so the route answers 404.
-    const gone = await c.post({ url: '/api/v1/events/{eventId}/transition', path: { eventId }, body: { toStatus: 'SCHEDULED' }, headers: { 'Content-Type': 'application/json' } });
+    const gone = await c.post({ throwOnError: false, url: '/api/v1/events/{eventId}/transition', path: { eventId }, body: { toStatus: 'SCHEDULED' }, headers: { 'Content-Type': 'application/json' } });
     expect(gone.response?.status).toBe(404);
     const released = await releaseEvent({ throwOnError: false, client: c, path: { eventId } });
     expect(released.response?.status).toBe(200);

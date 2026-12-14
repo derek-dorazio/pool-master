@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { deleteContest } from '@/lib/api';
-import { ApiError, extractErrorMessage, throwApiError } from '@/lib/errors';
+import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -32,10 +32,7 @@ export function DeleteContestDialog({
   const logger = getLogger().child({ feature: 'delete-contest-dialog' });
   const deleteContestMutation = useInvalidatingMutation({
     mutationFn: async () => {
-      const response = await deleteContest({ path: { contestId } });
-      if (response.error) {
-        throwApiError(response.error);
-      }
+      await deleteContest({ path: { contestId } });
     },
     onSuccess: () => {
       logger.info({ action: 'contest.delete.succeeded', data: { leagueCode, contestId } }, 'Deleted contest');

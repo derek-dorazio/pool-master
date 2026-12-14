@@ -1,6 +1,5 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { getLeagueSquad, type SquadDto } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 
 /**
@@ -13,10 +12,6 @@ function leagueSquadQueryOptions(leagueId: string, squadId: string | null) {
     queryKey: QueryKeys.leagueTeams.detail(leagueId, squadId ?? ''),
     queryFn: async (): Promise<SquadDto> => {
       const response = await getLeagueSquad({ path: { id: leagueId, squadId: squadId ?? '' } });
-
-      if (!response.data?.squad) {
-        throwApiError(response.error, 'Team response is missing data.');
-      }
 
       return response.data.squad;
     },

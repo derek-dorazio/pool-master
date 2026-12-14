@@ -11,7 +11,6 @@ import {
 } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-context';
 import { QueryKeys } from '@/lib/query-keys';
-import { throwApiError } from '@/lib/errors';
 import { rememberRecentLeagueCode } from './league-routing';
 import { seedLeagueContext } from './league-cache';
 
@@ -82,10 +81,6 @@ export function useLeagueContext(leagueCode: string): UseLeagueContextResult {
     fetch: async () => {
       const response = await getLeagueByCode({ path: { leagueCode } });
 
-      if (!response.data?.league) {
-        throwApiError(response.error, 'League context response is missing data.');
-      }
-
       return response.data;
     },
   });
@@ -107,10 +102,6 @@ export function useLeagueContextById(leagueId: string | undefined): UseLeagueCon
     enabled: Boolean(leagueId),
     fetch: async () => {
       const response = await getLeague({ path: { id: leagueId as string } });
-
-      if (!response.data?.league) {
-        throwApiError(response.error, 'League context response is missing data.');
-      }
 
       return response.data;
     },

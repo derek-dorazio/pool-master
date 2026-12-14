@@ -21,7 +21,7 @@ import {
   useDisplayPreferences,
   type Fact,
 } from '@/features/shared/ui';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -77,8 +77,7 @@ export function EventParticipantDialog({
   const invalidates = [...fieldWriteKeys(event.id), QueryKeys.rootAdmin.manageSport.eventOverview(event.id)];
 
   const patchField = async (patch: EventFieldPatch) => {
-    const response = await updateEventParticipants({ path: { eventId: event.id }, body: { participants: [patch] } });
-    if (!response.data?.participants) throwApiError(response.error, 'Field save response is missing data.');
+    await updateEventParticipants({ path: { eventId: event.id }, body: { participants: [patch] } });
   };
 
   const saveMutation = useInvalidatingMutation({

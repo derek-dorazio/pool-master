@@ -129,7 +129,7 @@ async function releasedWeek(a: Client, sportLeagueId: string, teamIds: readonly 
   });
   const eventId = expectDefined(event.data, JSON.stringify(event.error)).event.id;
   created.sportEventIds.add(eventId);
-  expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: [...teamIds] } })).data?.added).toBe(TEAMS.length);
+  expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: [...teamIds] } })).data.added).toBe(TEAMS.length);
   // Release asks every event for its roster setup too: seeds, tiers and prices.
   expect((await setFieldRows({
     client: a,
@@ -243,7 +243,7 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     });
     expect([contest.error, contest.response?.status]).toEqual([undefined, 201]);
     const contestId = expectDefined(contest.data).contest.id;
-    expect((await openContest({ client: alice.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+    expect((await openContest({ client: alice.client, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
     const entryOf = async (client: Client) => expectDefined((await enterContest({ client, path: { contestId } })).data).entry.id;
     const entries = { alice: await entryOf(alice.client), bob: await entryOf(bob.client), cara: await entryOf(cara.client) };
     const path = (week: { eventId: string }, entryId: string) => ({ contestId, entryId, contestSeasonSlotId: entrySlotIdOf(expectDefined(contest.data).contest, week.eventId) });
@@ -273,14 +273,14 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
       body: { picks: [week1.pick(1, 'home', 4), week1.pick(2, 'home', 3), week1.pick(3, 'home', 2), week1.pick(4, 'away', 1)], tiebreakerValue: 140 },
     })).data);
     expect(aliceWeek1).toMatchObject({ mode: PickEmMode.CONFIDENCE, gameCount: 4, pickedCount: 4, tiebreakerMatchId: week1.gameId(4), tiebreakerValue: 140, canSubmit: true });
-    expect((await submitGamePicks({ client: alice.client, path: path(week1, entries.alice) })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
+    expect((await submitGamePicks({ client: alice.client, path: path(week1, entries.alice) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
     // Bob: Duke 3, Houston 4, Purdue 1, Colgate 2; tiebreaker 125.
     await saveGamePicks({
       client: bob.client,
       path: path(week1, entries.bob),
       body: { picks: [week1.pick(1, 'home', 3), week1.pick(2, 'home', 4), week1.pick(3, 'home', 1), week1.pick(4, 'away', 2)], tiebreakerValue: 125 },
     });
-    expect((await submitGamePicks({ client: bob.client, path: path(week1, entries.bob) })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
+    expect((await submitGamePicks({ client: bob.client, path: path(week1, entries.bob) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
     // Cara: Vermont 4, Houston 1, Akron 3, Baylor 2; she forgets her tiebreaker at first.
     const caraWeek1 = expectMatchesSchema(GamePicksResponseSchema, (await saveGamePicks({
       client: cara.client,
@@ -290,7 +290,7 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     expect(caraWeek1).toMatchObject({ pickedCount: 4, tiebreakerMatchId: week1.gameId(4), tiebreakerValue: null, canSubmit: false });
     expectFunctionalError(await submitGamePicks({ throwOnError: false, client: cara.client, path: path(week1, entries.cara) }), { status: 409, code: 'PREDICTION_TIEBREAKER_MISSING' });
     await saveGamePicks({ client: cara.client, path: path(week1, entries.cara), body: { picks: [], tiebreakerValue: 150 } });
-    expect((await submitGamePicks({ client: cara.client, path: path(week1, entries.cara) })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
+    expect((await submitGamePicks({ client: cara.client, path: path(week1, entries.cara) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
 
     // Before kickoff no week has started: nobody has points or a place.
     expect(await weeks()).toEqual([[week1.eventId, false, false, null, [], 0], [week2.eventId, false, false, null, [], 0]]);
@@ -301,7 +301,7 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     });
 
     // --- Week 1 kicks off ---------------------------------------------------------------------------
-    expect((await setEventSlotsStatus(a, week1.eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, week1.eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
     expect(await contestStatus()).toBe(ContestStatus.ACTIVE);
     // A pick'em pool has its own leaderboard: the roster one refuses it.
     expectFunctionalError(await getContestLeaderboard({ throwOnError: false, client: bob.client, path: { contestId } }), { status: 400, code: 'CONTEST_FORMAT_MISMATCH' });
@@ -342,7 +342,7 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     });
 
     // --- Week 1 completes and settles; the contest goes on --------------------------------------
-    expect((await setEventSlotsStatus(a, week1.eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, week1.eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     expect(await contestStatus()).toBe(ContestStatus.ACTIVE);
     expect(await weeks()).toEqual([[week1.eventId, true, true, 136, [entries.alice], 3], [week2.eventId, false, false, null, [], 0]]);
     // The season places are by total points only: the week's tiebreaker does not split Alice and Bob there.
@@ -366,20 +366,20 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
       path: path(week2, entries.alice),
       body: { picks: [week2.pick(1, 'home', 1), week2.pick(2, 'home', 4), week2.pick(3, 'home', 3), week2.pick(4, 'home', 2)], tiebreakerValue: 100 },
     });
-    expect((await submitGamePicks({ client: alice.client, path: path(week2, entries.alice) })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
+    expect((await submitGamePicks({ client: alice.client, path: path(week2, entries.alice) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
     // Bob: Duke 4, Texas 3, Akron 1, Colgate 2; tiebreaker 115.
     await saveGamePicks({
       client: bob.client,
       path: path(week2, entries.bob),
       body: { picks: [week2.pick(1, 'home', 4), week2.pick(2, 'away', 3), week2.pick(3, 'away', 1), week2.pick(4, 'away', 2)], tiebreakerValue: 115 },
     });
-    expect((await submitGamePicks({ client: bob.client, path: path(week2, entries.bob) })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
+    expect((await submitGamePicks({ client: bob.client, path: path(week2, entries.bob) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
     // Cara picks two games and never submits.
     expect((await saveGamePicks({
       client: cara.client, path: path(week2, entries.cara), body: { picks: [week2.pick(1, 'home', 4), week2.pick(2, 'home', 3)] },
-    })).data?.status).toBe(ContestEntryStatus.DRAFT);
+    })).data.status).toBe(ContestEntryStatus.DRAFT);
 
-    expect((await setEventSlotsStatus(a, week2.eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, week2.eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
     // Still in draft at the week's first kickoff, Cara's week can no longer change or be submitted.
     expectFunctionalError(
       await saveGamePicks({ throwOnError: false, client: cara.client, path: path(week2, entries.cara), body: { picks: [week2.pick(3, 'home', 2)], tiebreakerValue: 110 } }),
@@ -420,7 +420,7 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     });
 
     // --- Week 2 completes: the last week, so the season settles and the contest completes ------
-    expect((await setEventSlotsStatus(a, week2.eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, week2.eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     expect(await contestStatus()).toBe(ContestStatus.COMPLETED);
     const finalBoard = {
       [entries.bob]: ['1', 13, [[7, '2', false], [6, '1', true]]],

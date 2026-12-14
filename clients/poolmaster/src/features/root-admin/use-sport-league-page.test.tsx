@@ -14,12 +14,13 @@ import {
 } from './use-sport-league-page';
 
 const refuse = () => vi.fn().mockResolvedValue({ error: { error: { code: 'SPORT_LEAGUE_NOT_FOUND', message: 'No such league.' } }, status: 404 });
+const listContestConfigTemplatesMock = refuse();
 
 bindApiMocks({
   listSportLeagueSyncs: refuse(),
   listSportLeagueEventOverviews: refuse(),
   listSportLeagueParticipantOverviews: refuse(),
-  listContestConfigTemplates: refuse(),
+  listContestConfigTemplates: listContestConfigTemplatesMock,
   getSportLeagueStructure: refuse(),
   listSportLeaguePositions: refuse(),
   listSportLeagueConferences: refuse(),
@@ -42,5 +43,19 @@ describe('the League page reads', () => {
     const { result } = renderHook(() => useRead('sport-league-1'), { wrapper });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
+  });
+});
+
+describe('the League page\'s contest templates', () => {
+  it('lists them by their order, and by name where two share one', async () => {
+    listContestConfigTemplatesMock.mockResolvedValueOnce({ data: { templates: [
+      { id: 'c', name: 'Weekly', sortOrder: 2 },
+      { id: 'b', name: 'Survivor', sortOrder: 1 },
+      { id: 'a', name: 'Pick em', sortOrder: 1 },
+    ] } });
+
+    const { result } = renderHook(() => useSportLeagueContestTemplatesQuery('sport-league-1'), { wrapper });
+
+    await waitFor(() => expect(result.current.data?.map((template) => template.id)).toEqual(['a', 'b', 'c']));
   });
 });
