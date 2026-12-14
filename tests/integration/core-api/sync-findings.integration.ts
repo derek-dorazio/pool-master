@@ -418,6 +418,25 @@ describe('the sync findings table', () => {
     await expect(prisma.providerSyncFinding.create({ data: { ...data, kind: ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED, seasonSlotId: slot } })).rejects.toThrow(/provider_sync_findings_season_slot_id_fkey/);
   });
 
+  it('counts the open findings of the severities asked, across leagues, leaving out a resolved or waived one and another severity', async () => {
+    const [league, otherLeague] = [await golfLeague(), await golfLeague()];
+    const provider = await balldontlie();
+    const { ERROR, WARNING, INFO } = ProviderSyncFindingSeverity;
+    const before = { actionable: await repository().countOpenOfSeverities([ERROR, WARNING]), info: await repository().countOpenOfSeverities([INFO]) };
+    await repository().raise([
+      unmapped(league.id, provider.id, 'g-error', ERROR),
+      unmapped(otherLeague.id, provider.id, 'g-warning', WARNING),
+      unmapped(league.id, provider.id, 'g-info', INFO),
+    ], NOW);
+    const [resolved] = await repository().raise([unmapped(league.id, provider.id, 'g-resolved', ERROR)], NOW);
+    const [waived] = await repository().raise([unmapped(league.id, provider.id, 'g-waived', WARNING)], NOW);
+    await getPrisma().providerSyncFinding.update({ where: { id: resolved.id }, data: { status: ProviderSyncFindingStatus.RESOLVED } });
+    await getPrisma().providerSyncFinding.update({ where: { id: waived.id }, data: { status: ProviderSyncFindingStatus.WAIVED, waiveNote: 'expected' } });
+
+    expect(await repository().countOpenOfSeverities([ERROR, WARNING]) - before.actionable).toBe(2);
+    expect(await repository().countOpenOfSeverities([INFO]) - before.info).toBe(1);
+  });
+
   it('refuses a waived finding with no note, as its check constraint says', async () => {
     const league = await golfLeague();
     const provider = await balldontlie();
