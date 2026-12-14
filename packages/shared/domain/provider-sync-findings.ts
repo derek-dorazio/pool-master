@@ -51,6 +51,8 @@ export interface ProviderSyncFindingSubject {
   seasonSlotId?: string | null;
   /** Our own cup the finding is about, for a kind that declares it (#2036); left out otherwise. */
   cupId?: string | null;
+  /** The root admin's override the finding is about, for a kind that declares it (#3281); left out otherwise. */
+  adminOverrideId?: string | null;
 }
 
 /** The sync raising a finding: its subject, how serious it is, and the feed's name for the value. */
@@ -205,10 +207,26 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.GAME_KICKOFF_MISSING]: [],
   [ProviderSyncFindingKind.GAME_NOT_STARTED_AT_KICKOFF]: [],
   [ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START]: [],
+  [ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE]: [ProviderSyncFindingAction.REMOVE_OVERRIDE, ProviderSyncFindingAction.KEEP_OVERRIDE],
+  [ProviderSyncFindingKind.ADMIN_FILL_REPLACED]: [ProviderSyncFindingAction.PUT_VALUE_BACK, ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL],
 };
 
+/**
+ * The kinds about a root admin's override (#3281): each is closed only by its own actions, which
+ * act on the override, so it is never resolved or waived by hand and never opened again. Either
+ * side may be right, and the record of the admin's decision lives on the override.
+ */
+const OVERRIDE_FINDING_KINDS: readonly ProviderSyncFindingKind[] = [ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, ProviderSyncFindingKind.ADMIN_FILL_REPLACED];
+
+/** Whether the kind is about a root admin's override, so only its own actions close it. */
+export function isOverrideFindingKind(kind: ProviderSyncFindingKind): boolean {
+  return OVERRIDE_FINDING_KINDS.includes(kind);
+}
+
 /** A subject column that names one of our own rows (#2347), as opposed to what the feed sent. */
-export type ProviderSyncFindingOwnSubject = 'participantId' | 'seasonSlotId' | 'cupId';
+export type ProviderSyncFindingOwnSubject = 'participantId' | 'seasonSlotId' | 'cupId' | 'adminOverrideId';
+
+const OWN_SUBJECT_COLUMNS = ['participantId', 'seasonSlotId', 'cupId', 'adminOverrideId'] as const satisfies readonly ProviderSyncFindingOwnSubject[];
 
 /**
  * Each kind's own-row subject columns (#2347): a kind about one of our rows names it here, and
@@ -286,6 +304,8 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.GAME_KICKOFF_MISSING]: [],
   [ProviderSyncFindingKind.GAME_NOT_STARTED_AT_KICKOFF]: [],
   [ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START]: ['seasonSlotId'],
+  [ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE]: ['adminOverrideId'],
+  [ProviderSyncFindingKind.ADMIN_FILL_REPLACED]: ['adminOverrideId'],
 };
 
 /**
@@ -307,7 +327,7 @@ const KIND_OPTIONAL_OWN_SUBJECTS: Readonly<Partial<Record<ProviderSyncFindingKin
 export function providerSyncFindingSubjectMismatch(raise: Pick<ProviderSyncFindingSubject, 'kind' | ProviderSyncFindingOwnSubject>): string | null {
   const declared = KIND_OWN_SUBJECTS[raise.kind];
   const optional = KIND_OPTIONAL_OWN_SUBJECTS[raise.kind] ?? [];
-  for (const column of ['participantId', 'seasonSlotId', 'cupId'] as const) {
+  for (const column of OWN_SUBJECT_COLUMNS) {
     const set = raise[column] !== undefined && raise[column] !== null;
     if (declared.includes(column) && !set) return `${raise.kind} names its ${column}, and the raise leaves it out`;
     if (!declared.includes(column) && !optional.includes(column) && set) return `${raise.kind} has no ${column}, and the raise sets one`;
@@ -321,6 +341,7 @@ export function providerSyncFindingSubjectMismatch(raise: Pick<ProviderSyncFindi
  * waived one can be opened again. The API sends these; the web app only draws them.
  */
 export function providerSyncFindingActions(finding: Pick<ProviderSyncFinding, 'kind' | 'status'>): ProviderSyncFindingAction[] {
+  if (isOverrideFindingKind(finding.kind)) return finding.status === ProviderSyncFindingStatus.OPEN ? [...KIND_ACTIONS[finding.kind]] : [];
   if (finding.status !== ProviderSyncFindingStatus.OPEN) return [ProviderSyncFindingAction.REOPEN];
   return [...KIND_ACTIONS[finding.kind], ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE];
 }

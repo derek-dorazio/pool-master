@@ -49,6 +49,8 @@ export * from './bracket-final';
 export * from './slot-tiebreaker';
 export * from './slot-status';
 export * from './season-competition-status';
+export * from './admin-override-status';
+export * from './admin-overrides';
 export * from './sport-rows';
 export * from './event-match-format';
 export * from './template-coverage';

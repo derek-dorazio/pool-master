@@ -478,7 +478,7 @@ async function raiseIn(tx: Prisma.TransactionClient, raises: readonly ProviderSy
     where: { OR: raises.map(subjectWhere) },
     select: {
       id: true, kind: true, sportLeagueId: true, sportEventId: true, providerId: true, providerValue: true, providerSeasonType: true, providerPlace: true,
-      syncKind: true, participantId: true, seasonSlotId: true, cupId: true, status: true,
+      syncKind: true, participantId: true, seasonSlotId: true, cupId: true, adminOverrideId: true, status: true,
     },
   });
   const existingByKey = new Map(existing.map((row) => [subjectKey({ ...row, providerSeasonPlace: seasonPlaceOfRow(row) }), row]));
@@ -571,8 +571,8 @@ function seasonPlaceOfRow(row: { providerSeasonType: ProviderSeasonType | null; 
 }
 
 /** A subject's own-row columns, null where it names none, as the row stores them. */
-function ownSubjectOf(subject: ProviderSyncFindingSubject): { participantId: string | null; seasonSlotId: string | null; cupId: string | null } {
-  return { participantId: subject.participantId ?? null, seasonSlotId: subject.seasonSlotId ?? null, cupId: subject.cupId ?? null };
+function ownSubjectOf(subject: ProviderSyncFindingSubject): { participantId: string | null; seasonSlotId: string | null; cupId: string | null; adminOverrideId: string | null } {
+  return { participantId: subject.participantId ?? null, seasonSlotId: subject.seasonSlotId ?? null, cupId: subject.cupId ?? null, adminOverrideId: subject.adminOverrideId ?? null };
 }
 
 /** A subject's parts in a fixed order, to match raises against rows read back in this call. */
@@ -581,7 +581,7 @@ function subjectKey(subject: ProviderSyncFindingSubject): string {
   return JSON.stringify([
     subject.kind, subject.sportLeagueId, subject.sportEventId, subject.providerId, subject.providerValue,
     subject.providerSeasonPlace?.seasonType ?? null, subject.providerSeasonPlace?.place ?? null, subject.syncKind ?? null,
-    own.participantId, own.seasonSlotId, own.cupId,
+    own.participantId, own.seasonSlotId, own.cupId, own.adminOverrideId,
   ]);
 }
 
