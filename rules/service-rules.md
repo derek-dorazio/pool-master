@@ -360,7 +360,7 @@ definition of done.
   A bump may only add fields, never remove or rename one: during a rolling deploy a task still
   on the older code serves the newer board, and drops only the fields its schema does not name.
 
-### An admin action answers its consequence before it is taken
+### A root admin action answers its consequence before it is taken
 
 A root admin action that changes state for others says what it will do, from the API, before
 the admin confirms it: a status move on a slot, event or match, settle and Re-settle, release,

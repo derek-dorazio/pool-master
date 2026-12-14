@@ -1061,7 +1061,7 @@ ticket never asks it again for one field: it reads the fact's policy, or propose
    saved by one writer, used by the sync and by the admin route alike. Its command carries a
    required source: the feed (provider and sync run), an admin (user and a required note) or the
    system (which calculation). A write with no source does not compile. The source's kind is
-   the enum `FactSource` (FEED, ADMIN, SYSTEM), and it is the one code the API sends wherever
+   the enum `FactSource` (FEED, ADMIN, SYSTEM; it lands with #3281), and it is the one code the API sends wherever
    it says where a value came from. An admin value's kind (FILL, CORRECTION) and its override's
    status are codes of their own, never folded into the source; the screen words all three
    (`ux-rules.md` §12 *League Pages and Commissioner Tools* item 18).
@@ -1094,8 +1094,8 @@ ticket never asks it again for one field: it reads the fact's policy, or propose
    holds for that one row, and every other row keeps following the feed.
 6. **The API states each action's consequence** (what the value becomes, whether a settled slot
    settles again) and the screen confirms it before acting. The screen works nothing out. The
-   contract is `service-rules.md` §4 *An admin action answers its consequence before it is
-   taken*, which holds for every admin action, not only overrides.
+   contract is `service-rules.md` §4 *A root admin action answers its consequence before it
+   is taken*, which holds for every root admin action, not only overrides.
 
 In transition: the facts move onto this rule one family at a time. Until a family's slice lands
 it keeps the mechanism it has today (`architecture-principles.md` §5 *In transition*, row G),

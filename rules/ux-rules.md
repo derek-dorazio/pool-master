@@ -666,8 +666,8 @@ administration area (root admin included), reusing the same shared components.
     events take their results through the admin API on a test slot.
 17. **A root admin confirm says what will happen.** Before an action that changes
     state for others, the `ConfirmDialog` shows the consequence the API sends
-    (`service-rules.md` §4 *An admin action answers its consequence before it is
-    taken*), one sentence per action family worded from display strings: "3
+    (`service-rules.md` §4 *A root admin action answers its consequence before
+    it is taken*), one sentence per action family worded from display strings: "3
     contests go live and 41 members are emailed", never "This will change the
     status". A consequence that depends on what the admin entered is fetched from
     its preview when they reach the confirm step. The screen counts nothing and
@@ -676,7 +676,7 @@ administration area (root admin included), reusing the same shared components.
     until its family gains one.
 18. **Where a value came from has three words.** The API sends three codes per
     value and the screen words each from display strings: its source
-    (`FactSource`: FEED is **Feed**, SYSTEM is **Worked out**, ADMIN is
+    (`FactSource`, which lands with #3281: FEED is **Feed**, SYSTEM is **Worked out**, ADMIN is
     **Admin**), the kind of an admin value (FILL is **Fill**, CORRECTION is
     **Correction**), and the override's status (a kept override shows **Kept**, a
     badge of its own). A screen never folds two codes into one word, and never
