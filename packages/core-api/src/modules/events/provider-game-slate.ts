@@ -423,6 +423,8 @@ export class ProviderGameSlateService {
    * moved game, which the score sync settles with GAME_MOVED); a seated match holds none yet.
    */
   private async withGameOneIds(event: SportEvent, providerCode: ProviderCode, matches: readonly BracketMatchInput[], slate: readonly SlateMatch[]): Promise<FeedBracketMatchInput[]> {
+    // Keyed by the slate entry itself: `matches` must be those same objects (filtered, never copied
+    // or spread), or every match would be written holding no id.
     const idOf = new Map<BracketMatchInput, string | null>(slate.map((entry) => [entry, entry.gameOneProviderId]));
     const ids = matches.flatMap((match) => {
       const id = idOf.get(match);
@@ -577,8 +579,8 @@ export class ProviderGameSlateService {
     const spreads = new Map<number, Map<string, { sideOne: string | null; spread: number }>>();
     // A pair its round held more than once carries no spread: which meeting it was on is not known by the pair (#3265).
     const meetings = new Map<string, number>();
-    for (const match of before) meetings.set(`${String(match.roundNumber)}:${pairKey(match)}`, (meetings.get(`${String(match.roundNumber)}:${pairKey(match)}`) ?? 0) + 1);
-    for (const match of before.filter((each) => meetings.get(`${String(each.roundNumber)}:${pairKey(each)}`) === 1)) {
+    for (const match of before) meetings.set(roundPairKey(match), (meetings.get(roundPairKey(match)) ?? 0) + 1);
+    for (const match of before.filter((each) => meetings.get(roundPairKey(each)) === 1)) {
       const spread = matchSpread(match);
       if (spread === null || !match.sides.every((side) => side.sportEventParticipantId !== null)) continue;
       const round = spreads.get(match.roundNumber) ?? new Map<string, { sideOne: string | null; spread: number }>();
@@ -588,8 +590,8 @@ export class ProviderGameSlateService {
     const carried: MatchPlace[] = [];
     const after = await this.deps.matches.findBySportEvent(event.id);
     const meetingsAfter = new Map<string, number>();
-    for (const match of after) meetingsAfter.set(`${String(match.roundNumber)}:${pairKey(match)}`, (meetingsAfter.get(`${String(match.roundNumber)}:${pairKey(match)}`) ?? 0) + 1);
-    for (const match of after.filter((each) => meetingsAfter.get(`${String(each.roundNumber)}:${pairKey(each)}`) === 1)) {
+    for (const match of after) meetingsAfter.set(roundPairKey(match), (meetingsAfter.get(roundPairKey(match)) ?? 0) + 1);
+    for (const match of after.filter((each) => meetingsAfter.get(roundPairKey(each)) === 1)) {
       const kept = spreads.get(match.roundNumber)?.get(pairKey(match));
       if (kept === undefined) continue;
       const spread = sideParticipantId(match, 1) === kept.sideOne ? kept.spread : 0 - kept.spread;
@@ -872,6 +874,11 @@ function gameOneId(game: ProviderScheduledGame): string {
 }
 
 /** A match's two teams, whichever side each is on. */
+/** A match's round and pair, as a map key only (never parsed): two meetings of one pair in a round share it. */
+function roundPairKey(match: { roundNumber: number; sides: readonly { sportEventParticipantId: string | null }[] }): string {
+  return `${String(match.roundNumber)}:${pairKey(match)}`;
+}
+
 function pairKey(match: { sides: readonly { sportEventParticipantId: string | null }[] }): string {
   return match.sides.map((side) => side.sportEventParticipantId ?? '-').sort().join('|');
 }
@@ -903,9 +910,8 @@ function sameBracket(stored: readonly SportEventRoundMatch[], bracket: readonly 
 function samePairings(stored: readonly SportEventRoundMatch[], slate: readonly BracketMatchInput[]): boolean {
   if (stored.length !== slate.length) return false;
   const counts = new Map<string, number>();
-  const keyOf = (match: { roundNumber: number; sides: readonly { sportEventParticipantId: string | null }[] }) => `${String(match.roundNumber)}:${pairKey(match)}`;
-  for (const match of stored) counts.set(keyOf(match), (counts.get(keyOf(match)) ?? 0) + 1);
-  for (const match of slate) counts.set(keyOf(match), (counts.get(keyOf(match)) ?? 0) - 1);
+  for (const match of stored) counts.set(roundPairKey(match), (counts.get(roundPairKey(match)) ?? 0) + 1);
+  for (const match of slate) counts.set(roundPairKey(match), (counts.get(roundPairKey(match)) ?? 0) - 1);
   return [...counts.values()].every((count) => count === 0);
 }
 
@@ -931,16 +937,15 @@ function storedMatchesOf(
   const holdingListedId = new Set(storedGames.flatMap((each) => (each.externalId !== null && listed.has(each.externalId) ? [each.game.sportEventRoundMatchId] : [])));
   const found = new Map<SlateMatch, SportEventRoundMatch>();
   const byTeams = new Map<string, SlateMatch[]>();
-  const placeKey = (match: { roundNumber: number; sides: readonly { sportEventParticipantId: string | null }[] }) => `${String(match.roundNumber)}:${pairKey(match)}`;
   for (const entry of entries) {
     const match = entry.feedGames.map((each) => matchOfId.get(each.providerGameId)).find((each) => each !== undefined);
     if (match !== undefined) found.set(entry, match);
-    else byTeams.set(placeKey(entry), [...(byTeams.get(placeKey(entry)) ?? []), entry]);
+    else byTeams.set(roundPairKey(entry), [...(byTeams.get(roundPairKey(entry)) ?? []), entry]);
   }
   const taken = new Set([...found.values()].map((match) => match.id));
   const ambiguous = new Set<SlateMatch>();
   for (const [key, games] of byTeams) {
-    const candidates = stored.filter((match) => placeKey(match) === key && !holdingListedId.has(match.id) && !taken.has(match.id));
+    const candidates = stored.filter((match) => roundPairKey(match) === key && !holdingListedId.has(match.id) && !taken.has(match.id));
     if (candidates.length === 0) continue;
     // One feed game and one stored match of its pair: that is its match; anything more is logged.
     const [game] = games;

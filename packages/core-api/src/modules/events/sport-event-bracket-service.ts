@@ -503,17 +503,19 @@ export class SportEventBracketService {
 
   /** A load as the repository writes it: an admin's matches, or a feed's with each Game 1's provider id (#3265). */
   private bracketWrite(load: readonly BracketMatchInput[] | FeedBracketLoad): readonly SportEventRoundMatchWrite[] | { providerCode: ProviderCode; matches: FeedMatchWrite[] } {
-    if (!('providerCode' in load)) return this.matchWrites(load);
-    const writes = this.matchWrites(load.matches);
-    return { providerCode: load.providerCode, matches: writes.map((write, index) => ({ ...write, gameOneExternalId: load.matches[index]?.gameOneExternalId ?? null })) };
+    if (!('providerCode' in load)) return this.matchWrites(load).map(({ write }) => write);
+    return { providerCode: load.providerCode, matches: this.matchWrites(load.matches).map(({ input, write }) => ({ ...write, gameOneExternalId: input.gameOneExternalId })) };
   }
 
-  /** The rows of matches about to be written, each with a new id and its links to the others' ids. */
-  private matchWrites(matches: readonly BracketMatchInput[]): SportEventRoundMatchWrite[] {
+  /**
+   * The rows of matches about to be written, each with a new id and its links to the others' ids,
+   * beside the input it was made from (so a feed match's Game 1 provider id joins its own row).
+   */
+  private matchWrites<Input extends BracketMatchInput>(matches: readonly Input[]): Array<{ input: Input; write: SportEventRoundMatchWrite }> {
     const newId = this.deps.newId ?? randomUUID;
     const now = this.deps.now();
     const idByPlace = new MatchPlaceMap(matches.map((match) => [match, newId()] as const));
-    return matches.map((match) => ({
+    return matches.map((match) => ({ input: match, write: {
       id: idByPlace.get(match) as string,
       roundNumber: match.roundNumber,
       matchNumber: match.matchNumber,
@@ -526,7 +528,7 @@ export class SportEventBracketService {
       advancesToSideNumber: match.advancesTo ? match.advancesTo.sideNumber : null,
       loserAdvancesToMatchId: match.loserAdvancesTo ? idByPlace.get(match.loserAdvancesTo) as string : null,
       loserAdvancesToSideNumber: match.loserAdvancesTo ? match.loserAdvancesTo.sideNumber : null,
-    }));
+    } }));
   }
 
   /**
