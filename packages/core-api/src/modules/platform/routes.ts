@@ -59,6 +59,7 @@ export function platformModule(fastify: FastifyInstance, opts: PlatformModuleOpt
 
   fastify.get('/settings', {
     access: { roles: [AccessRole.ROOT_ADMIN] },
+    noScreen: { decision: '#3081', why: 'A root admin reads every settings group at once by calling the API.' },
     schema: {
       tags: ['Platform'],
       summary: 'List settings groups',
@@ -128,10 +129,11 @@ export function platformModule(fastify: FastifyInstance, opts: PlatformModuleOpt
 
   fastify.get('/settings/:key/history', {
     access: { roles: [AccessRole.ROOT_ADMIN] },
+    noScreen: { decision: '#3081', why: 'It is the settings audit, and a root admin reads it by calling the API.' },
     schema: {
       tags: ['Platform'],
       summary: 'List recent changes to a settings group',
-      description: 'Returns the group\'s most recent saved changes, newest first, with who made each. Root admin API with no screen, kept on purpose: this is the settings audit, read by calling the API.',
+      description: 'Returns the group\'s most recent saved changes, newest first, with who made each.',
       operationId: 'listSettingsGroupHistory',
       params: settingsKeyParams,
       response: {

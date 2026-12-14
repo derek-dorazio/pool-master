@@ -7,7 +7,7 @@ import { registerSchema } from './schema-registry';
 import { ContestTiebreakerDtoSchema } from './contest-tiebreaker.dto';
 import { SportEventRoundSlotDtoSchema } from './bracket.dto';
 import { ContestEntryStatus, HomeAway, MatchStatus, PickEmMode, PickOutcome, PredictionVoidReason, ContestType, SportEventStatus, SurvivorWeekOutcome } from '../domain/enums';
-import { SURVIVOR_LIVES_MAX } from '../domain/contest-rules';
+import { SURVIVOR_LIVES_MAX, SurvivorContestRulesSchema } from '../domain/contest-rules';
 
 // --- Requests ---
 
@@ -309,6 +309,7 @@ export type SurvivorLeaderboardEntryDto = z.infer<typeof SurvivorLeaderboardEntr
 
 export const SurvivorLeaderboardResponseSchema = z.object({
   contestId: z.uuid(),
+  rules: SurvivorContestRulesSchema.describe('The contest\'s survivor rules, the ones its standings are worked out by (#3162): its lives and whether teams can be picked again. The board words its rules from these and assumes neither.'),
   currentWeekId: z.uuid().nullable().describe('The week the board opens on, by its `contestSeasonSlotId`: the latest week that has started, else the first. Null for a contest with no weeks.'),
   currentWeekLive: z.boolean().describe('Whether the current week is being played: it has started and is not yet decided.'),
   weeks: z.array(SurvivorLeaderboardWeekDtoSchema).describe('The contest\'s weeks in week order.'),

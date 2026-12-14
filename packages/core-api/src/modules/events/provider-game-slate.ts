@@ -30,6 +30,7 @@ import {
   isSportEventStatusFinished,
   requireProviderCodeOfSourceId,
   matchIsNeutralSite,
+  isRoundlessPostseason,
   samePlace,
   type ProviderDateSpan,
   type ProviderPlace,
@@ -305,12 +306,13 @@ export class ProviderGameSlateService {
    * shows "vs"; where a game names its place, the round of the Season slot each of the event's
    * places maps to (#2341), from its feed scope; and where a game names none, the round of the
    * slot a root admin confirmed it on (#2349, #2442), read only when a game carries no place, else
-   * the round of the calendar-week slot whose week holds its start (26.4d), else the round of the
+   * the round of the calendar-week slot whose week holds its start (26.4d; never for a game the feed
+   * marks as the postseason with no round, #3214), else the round of the
    * date-window slot whose window holds it (#2241), both from its feed scope, read whenever a game
    * is listed. A slot that plays several rounds maps no round.
    */
   private async eventRounds(sportEventId: string, input: ProviderGameSlateInput): Promise<Omit<EventRounds, 'seatsFed'>> {
-    const uncoded = input.games.some((game) => game.slotPlace === undefined);
+    const uncoded = input.games.some((game) => game.slotPlace === undefined || isRoundlessPostseason(game.slotPlace));
     const [rounds, scope, placed] = await Promise.all([
       this.deps.rounds.listRounds(sportEventId),
       input.games.length > 0 ? this.deps.sportEvents.findFeedScope(sportEventId, input.providerId) : Promise.resolve(null),
@@ -666,7 +668,8 @@ function seatedGamesOf(
 
 /**
  * The round a game's feed puts it in without its teams: by the place it names (#2341), else the slot
- * a root admin confirmed it on, else the calendar week, else the date window holding its start, each
+ * a root admin confirmed it on, else the calendar week (never for a roundless postseason game, #3214),
+ * else the date window holding its start, each
  * with whether the feed itself placed it. Undefined when none does: a game with its teams is then
  * found by the stored match they hold (`slateOf`), and one without stays out.
  */
@@ -678,9 +681,12 @@ function feedRoundOf(
   const { slotPlace } = game;
   if (slotPlace !== undefined) {
     const roundNumber = roundOfPlace.find(({ place }) => samePlace(place, slotPlace))?.roundNumber;
-    return roundNumber === undefined ? null : { roundNumber, byFeed: true };
+    if (roundNumber !== undefined) return { roundNumber, byFeed: true };
+    // A postseason game with no round no mapping names (a series', #3214) is placed as one with no
+    // place is, but never by the week its start falls in.
+    if (!isRoundlessPostseason(slotPlace)) return null;
   }
-  const confirmedOrWeek = confirmedRoundOf(game, roundOfGame) ?? spanRoundOf(game, roundOfWeek);
+  const confirmedOrWeek = confirmedRoundOf(game, roundOfGame) ?? (slotPlace === undefined ? spanRoundOf(game, roundOfWeek) : undefined);
   if (confirmedOrWeek !== undefined) return { roundNumber: confirmedOrWeek, byFeed: false };
   const byWindow = spanRoundOf(game, roundOfWindow);
   return byWindow === undefined ? undefined : { roundNumber: byWindow, byFeed: true };

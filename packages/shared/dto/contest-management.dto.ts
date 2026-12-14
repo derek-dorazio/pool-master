@@ -250,9 +250,8 @@ const ContestRulesLimitsDtoSchema = registerSchema('ContestRulesLimitsDto', z.ob
   picksPerEntryMax: z.number().int().min(1).describe('The most members of the field a random draw may deal one entry (RandomDrawContestRules.picksPerEntry).'),
   maxSquaresPerEntryMax: z.number().int().min(1).describe('The most boxes one squares entry may claim: the whole grid (SquaresContestRules.maxSquaresPerEntry).'),
   livesMax: z.number().int().min(1).describe('The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this.'),
-  livesDefault: z.number().int().min(1).describe('The lives a survivor entry has when the rules leave them out.'),
   rankedTopNMax: z.number().int().min(1).nullable().describe("The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered."),
-}).describe('The bounds and defaults of the rules a commissioner sets (#2107), the same ones the API checks the rules against.'));
+}).describe('The bounds of the rules a commissioner sets (#2107), the same ones the API checks the rules against.'));
 export type ContestRulesLimitsDto = z.infer<typeof ContestRulesLimitsDtoSchema>;
 
 const ContestTemplateSlotDtoSchema = z.object({
@@ -282,7 +281,7 @@ export const ContestConfigTemplateDtoSchema = z.object({
   isDefault: z.boolean().describe('Whether the template should be preselected in the create flow.'),
   active: z.boolean().describe('Whether the template is currently selectable.'),
   configuration: ContestRulesWithEntryLimitSchema.describe('The rules and entries-per-team limit a contest made from the template copies.'),
-  rulesLimits: ContestRulesLimitsDtoSchema.describe('The bounds and defaults of the rules a contest from the template may set (#2107).'),
+  rulesLimits: ContestRulesLimitsDtoSchema.describe('The bounds of the rules a contest from the template may set (#2107).'),
   fixedEntryLimit: z.number().int().min(1).nullable().describe('The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team\'s. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.'),
   scoring: ContestScoringDtoSchema.describe('How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.'),
   scoringBounds: ContestScoringBoundsDtoSchema.describe('The bounds of each scoring setting a contest from the template may set (#2018).'),
@@ -376,7 +375,7 @@ export const ContestManagementDetailDtoSchema = z.object({
     ContestStatus.COMPLETED,
   ]),
   configuration: ContestConfigurationDtoSchema.describe('Current commissioner-managed contest configuration.'),
-  rulesLimits: ContestRulesLimitsDtoSchema.describe('The bounds and defaults of the rules the commissioner may set on the contest (#2107).'),
+  rulesLimits: ContestRulesLimitsDtoSchema.describe('The bounds of the rules the commissioner may set on the contest (#2107).'),
   fixedEntryLimit: z.number().int().min(1).nullable().describe('The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team\'s. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.'),
   scoring: ContestScoringDtoSchema.describe('How the contest scores (#2018), copied from its template; its settings change with the rules while it is a draft.'),
   scoringBounds: ContestScoringBoundsDtoSchema.describe('The bounds of each scoring setting the commissioner may set on the contest (#2018).'),

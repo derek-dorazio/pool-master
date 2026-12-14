@@ -241,7 +241,7 @@ export function SurvivorLeaderboard({ contest }: { contest: ContestDto }) {
         </>
       )}
       summary={(
-        <span data-testid="survivor-leaderboard-rules">{describeSurvivorRules(null)}</span>
+        <span data-testid="survivor-leaderboard-rules">{describeSurvivorRules(board.rules)}</span>
       )}
     >
       <SeasonWeeksGrid

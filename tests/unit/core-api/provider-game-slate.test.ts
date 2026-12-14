@@ -151,6 +151,19 @@ describe('ProviderGameSlateService', () => {
     expect(await matchesNow()).toEqual([[1, field.Bears, field.Lions, KICKOFF.toISOString()]]);
   });
 
+  it('loads no game the feed marks as the postseason with no round into a week event, even one starting inside its week, and still loads the week\'s own games (#3214)', async () => {
+    const { service, event, field, store, matchesNow } = setup();
+    const week = { weekNumber: 26, startsAt: new Date(KICKOFF.getTime() - 24 * HOUR), endsAt: new Date(KICKOFF.getTime() + 6 * 24 * HOUR) };
+    store.feedScopes.set(event.id, { providerLeagueCode: 'nba', providerSeasonId: '2026', eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, seasonTypes: [], slotPlaces: [], windows: [], weeks: [{ seasonSlotId: store.eventSlotOf(event.id).id, week }] });
+    const regularGame = { ...game('g1', 'Bears', 'Lions', 0), slotPlace: undefined };
+    const playoffSeries = { ...game('g2', 'Packers', 'Vikings', 48), slotPlace: post() };
+
+    await expect(service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: [regularGame, playoffSeries] }))
+      .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 1 });
+
+    expect(await matchesNow()).toEqual([[1, field.Bears, field.Lions, KICKOFF.toISOString()]]);
+  });
+
   it('plays a week\'s games at a neutral site, neither side home, when its slot\'s definition says neutral site, and home and away when it does not', async () => {
     const neutral = setup({ neutralSite: true });
     await neutral.service.syncGames({ sportEventId: neutral.event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: WEEK });
@@ -724,6 +737,16 @@ describe('ProviderGameSlateService', () => {
       const unplaced = (game: ProviderScheduledGame): ProviderScheduledGame => ({ games: game.games, teams: game.teams, scheduledAt: game.scheduledAt });
 
       await sync([playoffGame('w1', 1, 2, 7, 3), playoffGame('w2', 1, 3, 6, 1), playoffGame('w3', 1, 4, 5, 5)].map(unplaced));
+
+      const firstRound = store.matchRows.filter((match) => match.roundNumber === 1).sort((left, right) => left.matchNumber - right.matchNumber);
+      expect(firstRound.map((match) => match.scheduledDate?.toISOString() ?? null)).toEqual([3, 1, 5].map((hours) => new Date(KICKOFF.getTime() + hours * HOUR).toISOString()));
+    });
+
+    it('gives a seated draft playoff\'s first-round matches their kickoffs from games the feed marks as the postseason with no round, found by the pair each seat holds (#3214)', async () => {
+      const { sync, store } = playoffSetup();
+      const markedPostseason = (game: ProviderScheduledGame): ProviderScheduledGame => ({ ...game, slotPlace: post() });
+
+      await sync([playoffGame('w1', 1, 2, 7, 3), playoffGame('w2', 1, 3, 6, 1), playoffGame('w3', 1, 4, 5, 5)].map(markedPostseason));
 
       const firstRound = store.matchRows.filter((match) => match.roundNumber === 1).sort((left, right) => left.matchNumber - right.matchNumber);
       expect(firstRound.map((match) => match.scheduledDate?.toISOString() ?? null)).toEqual([3, 1, 5].map((hours) => new Date(KICKOFF.getTime() + hours * HOUR).toISOString()));

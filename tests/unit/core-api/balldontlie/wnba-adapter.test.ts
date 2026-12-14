@@ -7,7 +7,7 @@ import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec
 import { ProviderLeagueRefusedError, ProviderLeagueUnknownError } from '../../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
-import { mappedSeasonTypes } from '../../../support/provider-places';
+import { mappedSeasonTypes, post } from '../../../support/provider-places';
 import { timed } from '../../../support/timed-starts';
 
 /**
@@ -133,7 +133,7 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
       expect(detail?.participants.every((participant) => participant.seed === undefined)).toBe(true);
       expect(detail).not.toHaveProperty('rounds');
       expect(detail?.games).toHaveLength(7);
-      // Las Vegas hosted Game 1 of the Finals; the slate finds the series' match by its two teams, and names no round.
+      // Las Vegas hosted Game 1 of the Finals; the slate finds the series' match by its two teams: the postseason, with no round (#3214).
       expect(detail?.games?.filter((game) => game.teams !== null && game.teams.homeExternalId === team(7) && game.teams.awayExternalId === team(10))).toEqual([
         {
           games: [
@@ -143,7 +143,7 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
             { providerGameId: '4252023', gameNumber: 3, startsAt: timed(new Date('2025-10-07T23:30:00.000Z')) },
             { providerGameId: '4252024', gameNumber: 4, startsAt: timed(new Date('2025-10-09T23:30:00.000Z')) },
           ],
-          teams: { homeExternalId: team(7), awayExternalId: team(10) }, scheduledAt: timed(new Date('2025-10-03T23:30:00.000Z')),
+          slotPlace: post(), teams: { homeExternalId: team(7), awayExternalId: team(10) }, scheduledAt: timed(new Date('2025-10-03T23:30:00.000Z')),
         },
       ]);
     });

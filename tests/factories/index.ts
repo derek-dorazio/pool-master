@@ -365,7 +365,7 @@ export function buildPickEmLeaderboard(overrides: Partial<PickEmLeaderboardRespo
 
 /** A survivor contest's leaderboard with no weeks and no entries. */
 export function buildSurvivorLeaderboard(overrides: Partial<SurvivorLeaderboardResponse> = {}): SurvivorLeaderboardResponse {
-  return { contestId: 'contest-1', currentWeekId: null, currentWeekLive: false, weeks: [], entries: [], ...overrides };
+  return { contestId: 'contest-1', rules: { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true }, currentWeekId: null, currentWeekLive: false, weeks: [], entries: [], ...overrides };
 }
 
 /** A league's squad (shown as a team): active, with the first team icon. */

@@ -16,7 +16,7 @@ import { SYNCED_SLOT_KEY_PREFIX } from '../support/test-slots';
 import type { FastifyInstance } from 'fastify';
 import { PrismaClient, type Prisma } from '@prisma/client';
 import { separateRelationLoads } from '../../packages/core-api/src/core/relation-load-strategy';
-import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, unitOfWorkClient } from '../../packages/core-api/src/core/unit-of-work';
+import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, unitOfWork, unitOfWorkClient } from '../../packages/core-api/src/core/unit-of-work';
 import { PrismaUnitOfWork } from '../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { unitOfWorkRoutes } from '../../packages/core-api/src/plugins/unit-of-work';
 import jwt from 'jsonwebtoken';
@@ -186,6 +186,7 @@ import { PredictionService } from '../../packages/core-api/src/modules/selection
 import { SquaresService } from '../../packages/core-api/src/modules/selections/squares-service';
 import { DrawReceipts } from '../../packages/core-api/src/modules/selections/draw-receipts';
 import type { FastifyBaseLogger } from 'fastify';
+import type { EmailChangeTransaction, UserRepository } from '@poolmaster/shared/db';
 import type { ContestService } from '../../packages/core-api/src/modules/contests/service';
 import { ContestEntryPickService } from '../../packages/core-api/src/modules/contest-entry-picks';
 import { LeaguePickerOrderReader } from '../../packages/core-api/src/modules/contest-management/picker-order';
@@ -306,6 +307,89 @@ export const integrationEventFieldCache = createEventFieldCache(process.env);
 
 export function integrationAdapters(prisma: PrismaClient = getAppPrisma()): Adapters {
   return buildAdapters(prisma, { leagueMembershipCache });
+}
+
+/**
+ * Runs `work` as a write route runs its handler: in one unit of work, which commits when `work`
+ * returns and rolls back when it throws. A test that calls a service directly wraps the call in
+ * this wherever the service's writes must land together or its row locks must hold, because a
+ * service opens no transaction of its own (#3004): its caller's unit of work is the transaction.
+ */
+export function asWriteRoute<Result>(work: () => Promise<Result>, prisma: PrismaClient = getAppPrisma()): Promise<Result> {
+  return unitOfWork(prisma, work, ROUTE_UNIT_OF_WORK);
+}
+
+/** The methods of a service that answer a promise: the ones a route awaits. */
+type AsyncMethodsOf<Service> = {
+  [Name in keyof Service as Service[Name] extends (...args: never[]) => Promise<unknown> ? Name : never]: Service[Name];
+};
+
+/**
+ * `service` as write routes call it: every method call is one unit of work (`asWriteRoute`). Only
+ * the methods that answer a promise are offered; a test calls any other on the service itself.
+ */
+export function asWriteRouteCalls<Service extends object>(service: Service, prisma: PrismaClient = getAppPrisma()): AsyncMethodsOf<Service> {
+  return new Proxy(service, {
+    get(target, name): unknown {
+      const method: unknown = Reflect.get(target, name, target);
+      if (typeof method !== 'function') return method;
+      return (...args: unknown[]) => asWriteRoute(async () => Reflect.apply(method, target, args) as unknown, prisma);
+    },
+  });
+}
+
+/** What `integrationAccountServices` takes from the test: where email goes, and any clock it sets. */
+export interface IntegrationAccountWiring {
+  email: EmailService;
+  appBaseUrl: string;
+  now: () => Date;
+  /** The email-change undo service's own clock, for a test that moves only the undo's time. */
+  undoNow: () => Date;
+  emailChanges: EmailChangeTransaction;
+  users: UserRepository;
+  logger: FastifyBaseLogger;
+}
+
+/** The sign-in, password reset, email-change undo and user services, as index.ts builds them (#3004). */
+export function integrationAccountServices(prisma: PrismaClient, wiring: Pick<IntegrationAccountWiring, 'email' | 'appBaseUrl'> & Partial<IntegrationAccountWiring>) {
+  const adapters = integrationAdapters(prisma);
+  const now = wiring.now ?? (() => new Date());
+  const users = wiring.users ?? adapters.users;
+  const { email, appBaseUrl, logger } = wiring;
+  const authService = new AuthService(users, adapters.refreshTokens, adapters.userCredentials, now, logger);
+  const passwordResetService = new PasswordResetService({
+    now,
+    users,
+    userCredentials: adapters.userCredentials,
+    passwordResetTokens: adapters.passwordResetTokens,
+    refreshTokens: adapters.refreshTokens,
+    email,
+    appBaseUrl,
+    ...(logger && { logger }),
+  });
+  const emailChangeUndoService = new EmailChangeUndoService({
+    now: wiring.undoNow ?? now,
+    users,
+    userCredentials: adapters.userCredentials,
+    emailChangeUndoTokens: adapters.emailChangeUndoTokens,
+    passwordResetTokens: adapters.passwordResetTokens,
+    refreshTokens: adapters.refreshTokens,
+    emailChanges: wiring.emailChanges ?? adapters.emailChangeTransaction,
+    email,
+    appBaseUrl,
+    ...(logger && { logger }),
+  });
+  const userService = new UserService(
+    users,
+    adapters.userCredentials,
+    adapters.refreshTokens,
+    adapters.passwordResetTokens,
+    new PasswordChangedNotifier(users, email, appBaseUrl, logger),
+    emailChangeUndoService,
+    passwordResetService,
+    now, logger,
+  );
+  return { authService, passwordResetService, emailChangeUndoService, userService };
 }
 
 /** The app's one tier service, as index.ts builds it (#3004). */
@@ -806,17 +890,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   // The account, league, team and invitation services, as index.ts builds them (#3004).
   const now = () => new Date();
   const appBaseUrl = readApplicationBaseUrl(process.env);
-  const authService = new AuthService(adapters.users, prisma, now, testApp.log);
-  const passwordResetService = new PasswordResetService({ now, users: adapters.users, prisma, email, appBaseUrl, logger: testApp.log });
-  const emailChangeUndoService = new EmailChangeUndoService({ now, users: adapters.users, prisma, emailChanges: adapters.emailChangeTransaction, email, appBaseUrl, logger: testApp.log });
-  const userService = new UserService(
-    adapters.users,
-    prisma,
-    new PasswordChangedNotifier(adapters.users, email, appBaseUrl, testApp.log),
-    emailChangeUndoService,
-    passwordResetService,
-    now, testApp.log,
-  );
+  const { authService, passwordResetService, emailChangeUndoService, userService } = integrationAccountServices(prisma, { email, appBaseUrl, now, logger: testApp.log });
   const paymentHistoryService = new PaymentHistoryService({ payments: adapters.leaguePayments, logger: testApp.log });
   const leagueService = new LeagueService({ now, membershipCache: leagueMembershipCache,
     leagues: adapters.leagues,

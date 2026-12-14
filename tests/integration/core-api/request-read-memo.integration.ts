@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { LeagueMembershipStatus, LeaguePlan, LeagueRole } from '@poolmaster/shared/domain';
 import {
   PrismaChampionshipProfileRepository,
-  PrismaEmailChangeTransaction,
   PrismaLeagueCupSettingsTransaction,
   PrismaLeagueJoinTransaction,
   PrismaLeagueMembershipRepository,
@@ -13,10 +12,7 @@ import {
   PrismaUserRepository,
 } from '../../../packages/core-api/src/adapters';
 import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
-import { UserService } from '../../../packages/core-api/src/modules/users/user-service';
-import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
-import { PasswordResetService } from '../../../packages/core-api/src/modules/auth/password-reset-service';
-import { EmailChangeUndoService } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
+import { type UserService } from '../../../packages/core-api/src/modules/users/user-service';
 import { emailServiceInto } from '../../support/email-service';
 import { runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
 import {
@@ -24,8 +20,11 @@ import {
   createTestUser,
   getAppPrisma,
   getPrisma,
+  integrationAccountServices,
+  leagueMembershipCache,
   setupIntegrationTests,
-  teardownIntegrationTests, leagueMembershipCache } from '../helpers';
+  teardownIntegrationTests,
+} from '../helpers';
 import { recordStatements, statementCounts } from '../statement-log';
 
 // The request read memo against Postgres (#1176, #1355): within one request the league, a member's
@@ -57,15 +56,7 @@ async function seedSquad(leagueId: string, createdBy: string) {
 }
 
 function userService(users: PrismaUserRepository): UserService {
-  const email = emailServiceInto();
-  const appBaseUrl = 'https://app.example.test';
-  return new UserService(
-    users,
-    getAppPrisma(),
-    new PasswordChangedNotifier(users, email, appBaseUrl),
-    new EmailChangeUndoService({ now: () => new Date(), users, prisma: getAppPrisma(), emailChanges: new PrismaEmailChangeTransaction(getAppPrisma()), email, appBaseUrl }),
-    new PasswordResetService({ now: () => new Date(), users, prisma: getAppPrisma(), email, appBaseUrl }), () => new Date(),
-  );
+  return integrationAccountServices(getAppPrisma(), { users, email: emailServiceInto(), appBaseUrl: 'https://app.example.test' }).userService;
 }
 
 describe('request read memo with the Prisma repositories (#1176)', () => {
