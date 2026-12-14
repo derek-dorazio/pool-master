@@ -199,6 +199,7 @@ Rules:
         - service-build
         - service-image-smoke
         - service-mock-provider-build
+        - season-suite
   ✓ Require code scanning results
       CodeQL: security alerts high or higher, other alerts errors
 
@@ -251,14 +252,14 @@ Expected output:
   "bypass_actors": [],
   "current_user_can_bypass": "never",
   "strict_status_checks": true,
-  "required_status_checks": ["changes", "all-contract-gates", "service-lint-typecheck", "service-unit-tests", "service-integration-tests", "service-functional-api-tests", "schema-migration-drift", "poolmaster-unit-tests", "poolmaster-build", "poolmaster-browser-e2e-local", "service-build", "service-image-smoke", "service-mock-provider-build"],
+  "required_status_checks": ["changes", "all-contract-gates", "service-lint-typecheck", "service-unit-tests", "service-integration-tests", "service-functional-api-tests", "schema-migration-drift", "poolmaster-unit-tests", "poolmaster-build", "poolmaster-browser-e2e-local", "service-build", "service-image-smoke", "service-mock-provider-build", "season-suite"],
   "allowed_merge_methods": ["squash"],
   "code_scanning": [{"tool": "CodeQL", "security_alerts_threshold": "high_or_higher", "alerts_threshold": "errors"}]
 }
 ```
 
 If `include` is empty the ruleset applies to nothing. If `bypass_actors` is not empty, or
-the `required_status_checks` list is missing any of the thirteen job names, the gates are
+the `required_status_checks` list is missing any of the fourteen job names, the gates are
 partially bypassed — fix before treating the configuration as complete.
 
 ### Why the marker check matters here
