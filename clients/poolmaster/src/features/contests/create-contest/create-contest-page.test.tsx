@@ -1362,6 +1362,39 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
     listEventsMock.mockReset();
   });
 
+  it('keeps the format the commissioner chose when the event\'s presets arrive after the choice, starting it on that format\'s own preset', async () => {
+    await primeDrawMocks();
+    // The chosen event's presets are held back until after the commissioner has chosen a format.
+    const templates: unknown = await listContestConfigTemplatesMock();
+    // The offerings are worked out from the templates up front, as the API answers them at once.
+    listContestOfferingsMock.mockResolvedValue(await offeringsServedFrom({
+      listEvents: listEventsMock.getMockImplementation(),
+      listTemplates: listContestConfigTemplatesMock.getMockImplementation(),
+      sports: SUPPORTED_SPORTS,
+    }));
+    const held: { release?: () => void } = {};
+    listContestConfigTemplatesMock.mockImplementation((options?: { query?: { slotDefinitionIds?: string[] } }) => (
+      (options?.query?.slotDefinitionIds ?? []).length === 0
+        ? Promise.resolve(templates)
+        : new Promise((resolve) => { held.release = () => resolve(templates); })
+    ));
+
+    renderCreateContestPage();
+
+    await waitFor(() => expect(screen.getByTestId('contest-event-event-1')).toBeChecked());
+    fireEvent.click(screen.getByTestId('contest-format-RANDOM_DRAW'));
+    expect(screen.getByTestId('contest-format-RANDOM_DRAW')).toBeChecked();
+
+    // The page asks for the event's presets once the event is chosen; they answer only now.
+    await waitFor(() => expect(held.release).toBeDefined());
+    await act(async () => { held.release?.(); await Promise.resolve(); });
+
+    await waitFor(() => expect(screen.getByTestId('contest-template-golf-random-draw-1')).toBeChecked());
+    expect(screen.getByTestId('contest-format-RANDOM_DRAW')).toBeChecked();
+    expect(screen.getByTestId('contest-format-TIERED')).not.toBeChecked();
+    expect(screen.getByLabelText('Golfers per entry')).toHaveValue(1);
+  });
+
   it('switches to Sweepstakes with its presets, and creates sweepstakes rules with golfers dealt per entry', async () => {
     await primeDrawMocks();
     createContestMock.mockResolvedValue({ data: { contest: { id: 'contest-draw' } } });

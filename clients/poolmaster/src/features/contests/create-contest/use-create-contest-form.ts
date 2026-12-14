@@ -74,6 +74,9 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   // default is applied when their presets arrive and again on switching back to them; while they
   // stay, Custom stays Custom.
   const defaultPresetAppliedFor = useRef<string | null>(null);
+  // The sport, sport league and slot definitions the commissioner chose a format for: a league's
+  // starting format arriving after that choice never replaces it (#3228).
+  const formatChosenFor = useRef<string | null>(null);
 
   const setFormValues = useCallback((next: Partial<CreateContestFormValues>) => {
     for (const [field, value] of Object.entries(next) as Array<[keyof CreateContestFormValues, CreateContestFormValues[keyof CreateContestFormValues]]>) {
@@ -305,6 +308,12 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     });
   }, [presetValues, presetsFor, setFormValues]);
 
+  // The commissioner's own choice of format, which stands over the league's starting format.
+  const chooseFormat = useCallback((format: CreatableContestType) => {
+    formatChosenFor.current = presetsKey;
+    selectFormat(format);
+  }, [presetsKey, selectFormat]);
+
   // A new sport starts over: its own events, then the format and preset its event starts on.
   const selectSport = useCallback((next: Sport) => {
     setFormValues({ sport: next, sportEventId: '', selectedTemplateId: '', startingSlotId: '' });
@@ -382,7 +391,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
       templatesQuery.data,
       (format) => !(format === ContestType.BUDGET_PICK && isBudgetUnavailable) && offeredContestTypes.includes(format),
     );
-    if (startingFormat && startingFormat !== form.getValues('contestType')) {
+    if (startingFormat && startingFormat !== form.getValues('contestType') && formatChosenFor.current !== presetsKey) {
       defaultPresetAppliedFor.current = presetsKey;
       selectFormat(startingFormat);
       return;
@@ -492,7 +501,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     salaryCap,
     scoringSettingsUi,
     scoresPicks,
-    selectFormat,
+    selectFormat: chooseFormat,
     selectPreset,
     selectSport,
     selectStartingSlot,
