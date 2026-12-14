@@ -59,7 +59,9 @@ Add each retired name to `scripts/retired-names.json` with its epic and owner ti
 `$owners` (`"epic #E: #T: <its model home>"`) and its count from step 2, then run `node scripts/check-retired-names.mjs` to confirm the
 count. A new entry is a new baseline key, so declare it in `scripts/baseline-raises.json` as
 `{ file, key, now, reason }` with reason "retired by #N"; the ratchet refuses it otherwise,
-and the reviewer sees the declaration in the diff. From then on `rules:check:retired-names` stops new
+and the reviewer sees the declaration in the diff. The registry is a countdown of work an open
+ticket owns, deleted when the epic closes, not an exception list
+(`rules/workflow-rules.md` §1 *Grounding a plan in code before it is reviewed*). From then on `rules:check:retired-names` stops new
 readers appearing while the slices are built; closing the epic removes its entries
 (`rules/workflow-rules.md` §1 *When an epic closes*). A new field or export in the sport registry is
 never part of a plan: the registry is frozen (`rules/architecture-rules.md` §4 *Sport

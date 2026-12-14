@@ -873,7 +873,7 @@ export const getInvitationPreview = <ThrowOnError extends boolean = false>(optio
 /**
  * Accept a league invitation using an invite code
  *
- * Accepts an invitation for the authenticated user and creates or reactivates a MEMBER membership in the target league. An email invitation can be accepted only by the account whose email it was sent to (400 `LEAGUE_INVITATION_EMAIL_MISMATCH`); an invite link can be used by anyone holding it. An inactive league refuses with 400 `LEAGUE_INACTIVE`. Who may call: SIGNED_IN.
+ * Accepts an invitation for the authenticated user and creates or reactivates a MEMBER membership in the target league. An email invitation can be accepted only by the account whose email it was sent to (400 `LEAGUE_INVITATION_EMAIL_MISMATCH`); an invite link can be used by anyone holding it. An inactive league refuses with 400 `LEAGUE_INACTIVE`. The joiner may send their team's name and icon (`teamName`, `teamIconKey`); the membership, the team and that name and icon are written in one transaction, so a name another team in the league holds (400 `SQUAD_NAME_TAKEN`) or a blank one (400 `SQUAD_NAME_REQUIRED`) refuses the whole join and nothing is written. Who may call: SIGNED_IN.
  */
 export const acceptInvitation = <ThrowOnError extends boolean = false>(options: Options<AcceptInvitationData, ThrowOnError>): RequestResult<AcceptInvitationResponses, AcceptInvitationErrors, ThrowOnError> => (options.client ?? client).post<AcceptInvitationResponses, AcceptInvitationErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

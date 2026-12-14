@@ -1,6 +1,6 @@
 ---
 name: scan-hard-coded-rules
-description: A periodic sweep of the PoolMaster codebase for rules that belong in the model — per-league facts in constants and branches, name matching, id strings built and parsed, picking by array position, and facts computed in more than one place — reported grouped by area, with where each lives today and the model home it should move to. Use on a schedule (monthly, or when an epic closes), before designing a model change, or when someone asks what is still hard-coded.
+description: A sweep of the PoolMaster codebase for rules that belong in the model — per-league facts in constants and branches, name matching, id strings built and parsed, picking by array position, and facts computed in more than one place — reported grouped by area, with where each lives today and the model home it should move to. Use when the owner asks for it, before designing a model change, or when someone asks what is still hard-coded.
 user-invocable: true
 allowed-tools: [Read, Grep, Glob, Bash, Write]
 ---

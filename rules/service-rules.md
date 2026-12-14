@@ -402,13 +402,14 @@ Rules:
 ## 5. Prisma and Persistence
 
 - Use Prisma for database access.
-- No raw SQL. Where Prisma's query API cannot express a query (a row lock, a `SKIP LOCKED`
-  queue claim, a Postgres advisory lock, a set-based update from `unnest` arrays or an
-  `array_remove` across rows), the tagged `$queryRaw` / `$executeRaw` carries
-  `// poolmaster-allow-raw-sql: <what Prisma can't express>` on the line before.
-  `$queryRawUnsafe`, `$executeRawUnsafe` and `Prisma.raw` are never used. `poolmaster/no-raw-sql` enforces
-  it, and a new marker is a raise of `eslint-rules/raw-sql-baseline.json` declared in
-  `scripts/baseline-raises.json`, so a reviewer sees each new raw query.
+- No raw SQL, and no raw SQL that writes data. The only raw statements are the concurrency
+  controls Prisma has no API for: a row lock, a `SKIP LOCKED` claim, a Postgres advisory lock
+  and a savepoint. They live in the lock code alone (the lock module, the claim helper, the job
+  lock and the unit of work), which is the only code given a Prisma client that has
+  `$queryRaw` / `$executeRaw`; every repository gets a client type without them (#3154,
+  `architecture-principles.md` §5 *In transition*). `$queryRawUnsafe`, `$executeRawUnsafe` and
+  `Prisma.raw` are never used. Until #3154 lands, `poolmaster/no-raw-sql` and its markers still
+  stand; no new raw statement and no new marker is added outside the lock code.
 - Keep persistence concerns out of handlers.
 - Keep Prisma row shapes from leaking directly into API responses.
 - When Prisma models change, update DTOs, mappers, route schemas, and tests in the same work.
