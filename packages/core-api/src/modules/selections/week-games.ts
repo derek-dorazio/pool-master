@@ -37,6 +37,16 @@ export function gamePickTeamOf(
   };
 }
 
+/** The field rows a week's games seat, each once; a side still to be decided seats none. */
+export function weekGameFieldRowIds(matches: readonly Pick<SportEventRoundMatch, 'sides'>[]): string[] {
+  return [...new Set(matches.flatMap((match) => match.sides.flatMap((side) => side.sportEventParticipantId ?? [])))];
+}
+
+/** A side's team by its field row, from `teams`: null for a side still to be decided. */
+export function teamByFieldRow(teams: ReadonlyMap<string, GamePickTeam>): (fieldRowId: string | null) => GamePickTeam | null {
+  return (fieldRowId) => (fieldRowId === null ? null : teams.get(fieldRowId) ?? null);
+}
+
 /** One side of a game as a week's games show it: where it plays game 1, its team, and its result. */
 export interface WeekGameSide {
   sideNumber: number;

@@ -130,7 +130,7 @@ import {
   type LeaderboardChanges,
   type LeaderboardRebuilds,
 } from './leaderboard-snapshots';
-import { gamePickTeamOf, weekGameKickoff, weekGameSidesOf } from '../selections/week-games';
+import { gamePickTeamOf, teamByFieldRow, weekGameFieldRowIds, weekGameKickoff, weekGameSidesOf } from '../selections/week-games';
 import { byKickoffThenPlace } from '../selections/prediction-engines/prediction-engine';
 import { loadPickEmPolls, loadPickEmScoring, loadPickEmWeekStandings, pickEmWeekGames, type PickEmWeekGames } from './pick-em-standings';
 import { boardCurrentWeek, contestWeeksOf } from './contest-weeks';
@@ -1495,7 +1495,7 @@ export class ContestService {
         .map((match) => ({ match, ...weekGameKickoff(match, currentWeek.event.startDate) }))
         .sort(byKickoffThenPlace)
       : [];
-    const gameRowIds = [...new Set(currentWeekMatches.flatMap(({ match }) => match.sides.flatMap((side) => side.sportEventParticipantId ?? [])))];
+    const gameRowIds = weekGameFieldRowIds(currentWeekMatches.map(({ match }) => match));
     const gameRows = gameRowIds.length === 0 ? [] : await this.deps.fieldRows.findByIds(gameRowIds);
     const participantById = new Map((await this.deps.participants.findByIds([...new Set([...missedParticipantIds, ...gameRows.map((row) => row.participantId)])]))
       .map((participant) => [participant.id, participant]));
@@ -1503,13 +1503,13 @@ export class ContestService {
       const participant = participantById.get(participantId);
       return participant === undefined ? [] : [[participantId, participant.shortName ?? participant.name] as const];
     }));
-    const teamOfRow = new Map(gameRows.map((row) => [row.id, gamePickTeamOf(row, participantById.get(row.participantId))]));
+    const teamOf = teamByFieldRow(new Map(gameRows.map((row) => [row.id, gamePickTeamOf(row, participantById.get(row.participantId))])));
     const currentWeekGames = currentWeekMatches.map(({ match, kickoff, kickoffScheduled }) => ({
       sportEventRoundMatchId: match.id,
       kickoff,
       kickoffScheduled,
       status: match.status,
-      sides: weekGameSidesOf(match, (fieldRowId) => (fieldRowId === null ? null : teamOfRow.get(fieldRowId) ?? null)),
+      sides: weekGameSidesOf(match, teamOf),
     }));
 
     const totals = new Map(rankContestTotals(

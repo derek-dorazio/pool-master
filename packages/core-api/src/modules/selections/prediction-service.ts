@@ -76,7 +76,7 @@ import {
   laterBracketFirstRound,
 } from '@poolmaster/shared/domain';
 import { slotLabel } from '@poolmaster/shared/display-strings';
-import { gamePickTeamOf, weekGameKickoff, weekGameSidesOf, type GamePickTeam, type WeekGameSide } from './week-games';
+import { gamePickTeamOf, teamByFieldRow, weekGameKickoff, weekGameSidesOf, type GamePickTeam, type WeekGameSide } from './week-games';
 import type {
   ContestConfigurationRepository,
   ContestEntryRoundMatchPredictionChange,
@@ -1393,7 +1393,7 @@ export class PredictionService {
     // A play-in team is in the event's field once seated (10h.2d), one row per participant.
     const teamByParticipantId = new Map(field.map((row) => [row.participantId, teamOf(row)]));
     return {
-      byField: (fieldId) => (fieldId === null ? null : teamByFieldId.get(fieldId) ?? null),
+      byField: teamByFieldRow(teamByFieldId),
       byParticipant: (participantId) => teamByParticipantId.get(participantId) ?? null,
     };
   }
