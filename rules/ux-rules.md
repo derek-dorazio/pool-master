@@ -393,7 +393,10 @@ administration area (root admin included), reusing the same shared components.
    entries marked where they fall, and offers a **My entries** switch while the viewer
    has an entry on it: on, the board lists only theirs, each at its real place, with
    search within them, kept in the address as `?mine=1` (`MyEntriesToggle`,
-   in `ScoreboardGrid` and the lineup board alike). A link can name one entry as
+   in `ScoreboardGrid` and the lineup board alike). The board is purpose-built UI, not a
+   `DataGrid`, so the API answers the switch and the search (`mine` and `search` on the
+   leaderboard read, #3173); the browser never filters the board's rows
+   (`rules/react-ui-rules.md` §3 *The web never reworks an API answer*). A link can name one entry as
    `?entry=<id>`, as emails do: the page opens on it (a lineup row expands, a bracket's
    dialog opens, a squares entry's boxes light up as the viewer's own do, a standings row is
    highlighted) and scrolls to it, and closing it drops `?entry=` from the address

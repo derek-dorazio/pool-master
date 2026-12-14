@@ -69,7 +69,7 @@ Examples:
   - base URL configuration
   - very small app-local convenience helpers if truly needed
 - If the generated contract is wrong, fix the backend DTO/route schema and regenerate. Do not invent local replacement contracts.
-- It is acceptable to derive UI-specific view data from generated/domain types when needed for presentation, sorting, grouping, or component ergonomics.
+- Render the API's answer as it arrives. See *The web never reworks an API answer*, below.
 - Do not create alternative API object shapes that drift from the exported contract just to make components easier to write.
 
 ### Banned Patterns
@@ -86,6 +86,48 @@ Examples:
   ranges, limits, defaults, thresholds, penalties or scoring numbers. The API returns them;
   the web app owns only display strings and pure layout constants
   (`rules/domain-model-conventions-rules.md` §17 *The web app holds no domain values*)
+
+### The web never reworks an API answer
+
+The screen shows what the API sends, in the order and shape it sends it (Derek, 2026-12-13;
+`rules/architecture-principles.md` §2 principle 4, *The web invents nothing*, states it; this
+section is how a screen keeps it).
+After a call returns, web code does not sort, group, filter, count, merge or derive from the
+answer to suit a screen. When a screen needs a different order, shape or fact, the API sends
+it: a field on the DTO, a list in display order, or a named read for the question. This is
+`rules/domain-model-conventions-rules.md` §17 *One computation per fact* across the
+backend/web boundary: a fact the web works out is a second computation of it, which drifts.
+
+- **The one exception: the user sorting and filtering a `DataGrid`.** A screen may load the
+  rows the API sent into the shared `DataGrid` (`features/shared/ui/data-grid.tsx`), whose
+  column sort, filters and search let the *user* reorder and narrow them. Rows enter the grid
+  in the API's order, with no sort or filter applied by the screen; a grid's default sort is
+  the API's order. A user choosing a view of the rows is not the screen deciding for them.
+- **Still allowed:** user-driven view state (which tab is open, which row is expanded, the
+  search text typed into a `DataGrid`); formatting a value for display (dates, numbers, money, display strings
+  through the shared formatters and the display-strings module) and pure layout (which
+  columns show at a width, splitting a list the API sent into rows of a fixed size). Ordering
+  an enum marked `alphabeticalOrder` by its display strings in the reader's language
+  (`rules/ux-rules.md` §16 item 9, *Sorting follows the words*) is allowed too: it orders an
+  enum the web imports from the contract, not an API answer, by words only the web holds.
+- **Not allowed, for example:** re-sorting a list by date, position or name; finding a
+  team's next game or the round it went out in by scanning a bracket; working out a plan
+  change's effects, whether a contest is full, or which years have a championship from
+  several lists; counting rows; filtering a list by status before
+  showing it; sending the API a list of statuses so the browser chooses the question.
+- **Commissioner lists that can grow use `DataGrid`.** Members, teams, invitations and
+  contests can reach thousands of rows in a large league, so a commissioner screen listing
+  them uses `DataGrid` (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools* item 7, *Lists scale*), unless the screen is
+  purpose-built UI such as a leaderboard, a board or a pick room. A small fixed list (a
+  league's commissioners, a team's owners) stays a plain list. A purpose-built screen that
+  offers a search or a filter (a leaderboard's search and **My entries** switch) sends it to
+  the API as a query parameter and shows the rows that come back; only `DataGrid` narrows
+  rows in the browser.
+- **Read models per resource, not per screen.** The API answers in display order with the
+  facts a screen shows, shaped per resource (a contest's leaderboard, a league's members),
+  so two screens showing the same resource read the same answer rather than each getting an
+  endpoint of its own.
+- **Review:** `rules/review-triggers.md` §9 item 13 reads every web diff for this.
 
 ### Low-Level Transport Exceptions
 
