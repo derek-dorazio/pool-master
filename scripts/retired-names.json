@@ -478,7 +478,8 @@
     "hasContestEventStarted": "epic #3017: #3129: the selection state's acceptsPicks, decided by the API at the covered slot",
     "isContestFull": "epic #3017: #3133: ContestDto.isFull, by contestHasEntryRoom",
     "contestCapacityCount": "epic #3017: #3133: ContestDto.isFull, by contestHasEntryRoom",
-    "teamGames": "epic #3017: #3140: the knockout pick's games, outInRoundNumber and nextGame, decided by the API's knockout record"
+    "teamGames": "epic #3017: #3140: the knockout pick's games, outInRoundNumber and nextGame, decided by the API's knockout record",
+    "resolveRoundNumbers": "epic #3017: #3140: ContestLeaderboardResponse.roundNumbers, the board's round columns from the API"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -957,5 +958,6 @@
   "hasContestEventStarted": 0,
   "isContestFull": 0,
   "contestCapacityCount": 0,
-  "teamGames": 0
+  "teamGames": 0,
+  "resolveRoundNumbers": 0
 }
