@@ -31,6 +31,8 @@ function fakeTx(options: {
   contestEntries?: Array<{ id: string }>;
   drawCreate?: () => Promise<{ drawnAt: Date }>;
 } = {}) {
+  // The entry's row for the slot as the status's one writer sees it: null while it has none.
+  let slotStatus: ContestEntryStatus | null = options.entry?.slots.at(0)?.status ?? null;
   return {
     $queryRaw: jest.fn(() => Promise.resolve([])),
     contestEntry: {
@@ -44,8 +46,22 @@ function fakeTx(options: {
       createMany: jest.fn(() => Promise.resolve({ count: 0 })),
     },
     contestEntrySlot: {
-      upsert: jest.fn(() => Promise.resolve({})),
-      updateMany: jest.fn(() => Promise.resolve({ count: 0 })),
+      // The guarded move: answers a row for each entry asked of when the row is in a status the move starts from.
+      updateManyAndReturn: jest.fn((args: {
+        where: { contestEntryId: { in: string[] }; contestSeasonSlotId?: string; status: { in: ContestEntryStatus[] } };
+        data: { status: ContestEntryStatus; submittedAt: Date | null };
+      }) => {
+        if (slotStatus === null || !args.where.status.in.includes(slotStatus)) return Promise.resolve([]);
+        slotStatus = args.data.status;
+        return Promise.resolve(args.where.contestEntryId.in.map((contestEntryId) => ({
+          contestEntryId, contestSeasonSlotId: args.where.contestSeasonSlotId ?? 'contest-slot-1', ...args.data,
+        })));
+      }),
+      createMany: jest.fn(() => {
+        if (slotStatus !== null) return Promise.resolve({ count: 0 });
+        slotStatus = ContestEntryStatus.DRAFT;
+        return Promise.resolve({ count: 1 });
+      }),
     },
     contest: { findUnique: jest.fn(() => Promise.resolve(options.contest === undefined ? null : options.contest)) },
     contestSeasonSlot: { findMany: jest.fn(() => Promise.resolve([{ id: 'covered-slot-1', seasonSlot: { definition: { key: 'round-1', slotKind: 'ROUND_OF_16', weekNumber: null, competition: { id: 'competition-1', code: 'PLAYOFFS', orderIndex: 0, phase: { phase: 'POSTSEASON' } } }, eventSlot: { sportEventId: 'event-1' } } }])) },
@@ -89,10 +105,15 @@ describe('ContestEntryPickService.changeEntryPick', () => {
       status: ContestEntryStatus.DRAFT,
       picksChanged: true,
     });
-    expect(tx.contestEntrySlot.upsert).toHaveBeenCalledWith({
-      where: { contestEntryId_contestSeasonSlotId: { contestEntryId: 'entry-1', contestSeasonSlotId: 'contest-slot-1' } },
-      create: { contestEntryId: 'entry-1', contestId: 'contest-1', contestSeasonSlotId: 'contest-slot-1', status: ContestEntryStatus.SUBMITTED, submittedAt: AT },
-      update: { status: ContestEntryStatus.SUBMITTED, submittedAt: AT },
+    // The entry had no row for the slot: the row is written, then moved by the guarded write.
+    expect(tx.contestEntrySlot.createMany).toHaveBeenCalledWith({
+      data: [{ contestEntryId: 'entry-1', contestId: 'contest-1', contestSeasonSlotId: 'contest-slot-1' }],
+      skipDuplicates: true,
+    });
+    expect(tx.contestEntrySlot.updateManyAndReturn).toHaveBeenLastCalledWith({
+      where: { contestEntryId: { in: ['entry-1'] }, contestSeasonSlotId: 'contest-slot-1', status: { in: [ContestEntryStatus.DRAFT] } },
+      data: { status: ContestEntryStatus.SUBMITTED, submittedAt: AT },
+      select: { contestEntryId: true, contestSeasonSlotId: true, status: true, submittedAt: true },
     });
     expect(logger.info).toHaveBeenCalledWith(
       { action: 'contestEntryPick.change.success', data: { entryId: 'entry-1', contestId: 'contest-1', removedPickId: 'pick-old', addedSportEventParticipantId: 'sep-new' } },
@@ -116,7 +137,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
 
     expect(result).toEqual({ picksChanged: true, status: ContestEntryStatus.SUBMITTED, submittedAt, statusChanged: false });
     expect(tx.contestEntryPick.create).not.toHaveBeenCalled();
-    expect(tx.contestEntrySlot.upsert).not.toHaveBeenCalled();
+    expect(tx.contestEntrySlot.updateManyAndReturn).not.toHaveBeenCalled();
     expect(logger.info.mock.calls[0]?.[0]).toMatchObject({ data: { entryId: 'entry-1', contestId: 'contest-1', removedPickId: 'pick-old', addedSportEventParticipantId: null } });
   });
 
@@ -176,7 +197,11 @@ describe('ContestEntryPickService.settleEntryEvent', () => {
 
     expect(settle).toHaveBeenCalledWith({ picks: [{ id: 'pick-old', sportEventParticipantId: 'sep-old', participantId: 'p-old', lineupSlot: 1 }], status: ContestEntryStatus.DRAFT });
     expect(result).toEqual({ picksChanged: false, status: ContestEntryStatus.SUBMITTED, submittedAt: AT, statusChanged: true });
-    expect(tx.contestEntrySlot.upsert).toHaveBeenCalledTimes(1);
+    expect(tx.contestEntrySlot.updateManyAndReturn).toHaveBeenLastCalledWith({
+      where: { contestEntryId: { in: ['entry-1'] }, contestSeasonSlotId: 'contest-slot-1', status: { in: [ContestEntryStatus.DRAFT] } },
+      data: { status: ContestEntryStatus.SUBMITTED, submittedAt: AT },
+      select: { contestEntryId: true, contestSeasonSlotId: true, status: true, submittedAt: true },
+    });
   });
 });
 
@@ -221,9 +246,10 @@ describe('ContestEntryPickService.recordDraw', () => {
         { entryId: 'entry-2', sportEventParticipantId: 'sep-d', lineupSlot: 2, pickSequence: 4, isAutoPicked: true },
       ],
     });
-    expect(tx.contestEntrySlot.updateMany).toHaveBeenCalledWith({
-      where: { contestEntryId: { in: ['entry-1', 'entry-2'] } },
+    expect(tx.contestEntrySlot.updateManyAndReturn).toHaveBeenCalledWith({
+      where: { contestEntryId: { in: ['entry-1', 'entry-2'] }, status: { in: [ContestEntryStatus.DRAFT] } },
       data: { status: ContestEntryStatus.SUBMITTED, submittedAt: DRAWN_AT },
+      select: { contestEntryId: true, contestSeasonSlotId: true, status: true, submittedAt: true },
     });
     expect(logger.info).toHaveBeenCalledWith(
       { action: 'contestEntryPick.recordDraw.success', data: { contestId: 'contest-1', entryCount: 2, fieldSize: 4 } },

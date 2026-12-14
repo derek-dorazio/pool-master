@@ -14,6 +14,7 @@ import {
   sideParticipantId,
   entrySlotIdsOf,
   StartPrecision,
+  contestEntryStatusMoveTo,
 } from '@poolmaster/shared/domain';
 import type { SportEventRoundMatch } from '@poolmaster/shared/domain';
 import {
@@ -190,7 +191,7 @@ async function submitHomePicks(entryId: string, sportEventId: string, games: rea
       confidence: null,
     })),
     clearedMatchIds: [],
-    slotStatus: ContestEntryStatus.SUBMITTED,
+    slotStatus: contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED),
     at,
   });
 }

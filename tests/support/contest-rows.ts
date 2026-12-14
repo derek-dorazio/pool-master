@@ -59,7 +59,11 @@ export async function contestOnEvents(prisma: Db, sportEventIds: readonly string
 }
 
 /** A fixture contest as tests describe it: on its events, its Season and covered slots worked out. */
-export type ContestOnEvents = Omit<ContestCreate, 'sportLeagueSeasonId' | 'seasonSlotIds' | 'championshipYear' | 'configuration'> & { sportEventIds: readonly string[] };
+export type ContestOnEvents = Omit<ContestCreate, 'sportLeagueSeasonId' | 'seasonSlotIds' | 'championshipYear' | 'configuration'> & {
+  sportEventIds: readonly string[];
+  /** The status the fixture's row is written in: a row written straight to the database, not a move. */
+  status: Contest['status'];
+};
 
 /**
  * A fixture contest row covering its events whole, written straight to the database with no plan

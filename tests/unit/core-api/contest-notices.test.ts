@@ -835,7 +835,7 @@ describe('ContestNotices', () => {
       const commissioner = member(league.id, 'Casey', { role: LeagueRole.COMMISSIONER });
 
       await writeChangedJobs(masters, { kind: ContestEventChangeKind.CANCELLED });
-      await world.contestRepo().transitionStatus(season.id, { from: [ContestStatus.ACTIVE], to: ContestStatus.COMPLETED });
+      await world.contestRepo().moveStatus([season.id], { from: [ContestStatus.ACTIVE], to: ContestStatus.COMPLETED });
       await runEventChangedJobs();
 
       expect(recipientIds()).toEqual([commissioner.user.id]);

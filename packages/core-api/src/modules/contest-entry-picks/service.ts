@@ -6,7 +6,7 @@
  */
 
 import { Prisma, type PrismaClient } from '@prisma/client';
-import { ContestEntryStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, contestEntryStatusMoveTo, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   ContestDrawRecordInput,
@@ -16,7 +16,7 @@ import type {
   LockedEntryEvent,
   LockedEntryPick,
 } from './types';
-import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder, insertBackgroundJobs, lockContestEntryRow, lockContestRow } from '../../adapters';
+import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder, insertBackgroundJobs, lockContestEntryRow, lockContestRow, moveEntrySlotStatus, moveEntrySlotStatusOf } from '../../adapters';
 import { forgettingReads, ReadMemoKey } from '../../core/request-read-memo';
 import { mayFailOnConstraint } from '../../core/unit-of-work';
 
@@ -203,10 +203,7 @@ export class ContestEntryPickService {
       });
 
       // A random draw keeps one row per entry (#2016), so that row is the one submitted.
-      await tx.contestEntrySlot.updateMany({
-        where: { contestEntryId: { in: [...dealtEntryIds] } },
-        data: { status: ContestEntryStatus.SUBMITTED, submittedAt: draw.drawnAt },
-      });
+      await moveEntrySlotStatus(tx, { contestEntryIds: [...dealtEntryIds] }, contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED), draw.drawnAt);
       // Every entry is submitted, so the follow-ups of those moves commit with the draw (#1969).
       await insertBackgroundJobs(tx, input.jobs ?? []);
       return draw.drawnAt;
@@ -275,10 +272,8 @@ async function readEventPicks(tx: Prisma.TransactionClient, entryId: string, spo
 
 /**
  * Writes the status `settle` chose, when it differs, with the move's follow-up `jobs` (#1969); a
- * SUBMITTED event is stamped `at`.
- *
- * Unguarded: the entry is locked (`locked`), and the status written is the one `settle` chose from
- * the status read behind that lock.
+ * SUBMITTED event is stamped `at`. The write is the status's one writer's (#3160), a declared
+ * move guarded by the status it starts from.
  */
 async function settleStatus(
   tx: Prisma.TransactionClient,
@@ -290,12 +285,14 @@ async function settleStatus(
   if (next === null || next === locked.status) {
     return { status: locked.status, submittedAt: locked.submittedAt, statusChanged: false };
   }
-  const submittedAt = next === ContestEntryStatus.SUBMITTED ? at : null;
-  await tx.contestEntrySlot.upsert({
-    where: { contestEntryId_contestSeasonSlotId: { contestEntryId: locked.entryId, contestSeasonSlotId: locked.contestSeasonSlotId } },
-    create: { contestEntryId: locked.entryId, contestId: locked.contestId, contestSeasonSlotId: locked.contestSeasonSlotId, status: next, submittedAt },
-    update: { status: next, submittedAt },
-  });
+  const moved = await moveEntrySlotStatusOf(
+    tx,
+    { contestEntryId: locked.entryId, contestId: locked.contestId, contestSeasonSlotId: locked.contestSeasonSlotId },
+    contestEntryStatusMoveTo(next),
+    at,
+  );
+  // The entry is locked and `next` differs from the status read behind that lock, so the move wins.
+  if (moved === null) throw new Error(`Entry ${locked.entryId} is not in a status its move to ${next} starts from.`);
   await insertBackgroundJobs(tx, jobs);
-  return { status: next, submittedAt, statusChanged: true };
+  return { status: moved.status, submittedAt: moved.submittedAt, statusChanged: true };
 }

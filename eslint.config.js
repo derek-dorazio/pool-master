@@ -532,7 +532,16 @@ export default tseslint.config(
   {
     files: ['packages/core-api/src/**/*.ts'],
     plugins: { poolmaster },
-    rules: { 'poolmaster/guarded-status-writes': 'error' },
+    rules: {
+      'poolmaster/guarded-status-writes': ['error', {
+        // One entry per transition table in packages/shared/domain: its Prisma model, its status
+        // column, and the one adapter file that writes it. The rule refuses to run without one.
+        owners: {
+          CONTEST_STATUS_MOVES: { model: 'contest', column: 'status', file: 'packages/core-api/src/adapters/prisma-contest-repository.ts' },
+          CONTEST_ENTRY_STATUS_MOVES: { model: 'contestEntrySlot', column: 'status', file: 'packages/core-api/src/adapters/contest-entry-slot-status.ts' },
+        },
+      }],
+    },
   },
   {
     // Backend source reads "now" one way: from the Clock its dependencies hand it; only the

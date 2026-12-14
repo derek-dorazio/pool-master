@@ -715,14 +715,29 @@ model's unique keys (read from the Prisma DMMF) with a plain value.
   typed edit lists the columns it may change (`Partial<Pick<Squad, 'name' | 'iconKey'>>`), and
   only columns the schema's `///` marks writable after create. `poolmaster/no-catch-all-updates`
   holds this in `packages/shared/db/*ports.ts`.
-- **A status column moves only through a guarded write.** A write that sets a status (a column
+- **A lifecycle status has one transition table, one move method and one writer.** The table
+  lives in `packages/shared/domain` (`X_STATUS_MOVES`, `as const satisfies StatusMoves<Status>`,
+  with the status a row is created in beside it), and the move type is derived from it
+  (`status-moves.ts`: `StatusMove`, `FromsInto`), so a move the table does not declare does not
+  compile. The repository port has one `moveStatus` method taking that move: a guarded write
+  (`where status in from`) that answers what it moved. No other port input carries the column,
+  and create names no status (the adapter writes the initial one). A list of "statuses X may
+  happen from" is read from the table (`fromsInto`, `isDeclaredStatusMove`), never written beside
+  it. Inside the adapters, the column is written only in its owner's file: a second adapter that
+  must move it calls the owner's function inside its own transaction (`moveEntrySlotStatus` in
+  `adapters/contest-entry-slot-status.ts` is the example). `poolmaster/guarded-status-writes`
+  holds the owner file, with no marker and no exception, and refuses to run when a table has no
+  owner named. Contest and contest entry slot status are held this way; the other statuses
+  follow (#3160), and until each has its table the next bullet holds it.
+- **A status column with no table yet moves only through a guarded write.** A write that sets a status (a column
   named `status` or `…Status`) names the status it moves from in its `where` (`updateMany`, or
   `updateManyAndReturn` to answer the row), so a request that read the row before another
   committed matches nothing instead of overwriting it, and the method answers whether its move
   won (null or false); the caller refuses the loser with its typed error. Where a status is not a
   state the row moves through by request (the feed's value replacing the last one, an attribute
   an admin sets to anything, rows already locked in the same transaction), the method's JSDoc
-  says so on a line starting `Unguarded:` with the reason, and review holds the reason.
+  says so on a line starting `Unguarded:` with the reason, and review holds the reason. New code
+  adds no `Unguarded:` line: it gives the status a table.
   `poolmaster/guarded-status-writes` holds this in `packages/core-api/src`. The defect it
   prevents: an invitation revoke read PENDING, an accept committed, and the revoke's write by id
   left the invitation REVOKED with the invitee seated (#2981).

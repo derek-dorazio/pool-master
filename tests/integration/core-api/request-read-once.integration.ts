@@ -513,15 +513,15 @@ async function squaresContestUnderWay(options: { gameFinished: boolean; contests
 
 /** Fails `contestId`'s first move to COMPLETED, as a lost connection would; restore it after. */
 function failSecondContestCompletionOnce(contestId: string | undefined) {
-  const transitionStatus = PrismaContestRepository.prototype.transitionStatus;
+  const moveStatus = PrismaContestRepository.prototype.moveStatus;
   let failed = false;
-  return jest.spyOn(PrismaContestRepository.prototype, 'transitionStatus')
-    .mockImplementation(async function (this: PrismaContestRepository, id, transition) {
-      if (!failed && id === contestId && transition.to === ContestStatus.COMPLETED) {
+  return jest.spyOn(PrismaContestRepository.prototype, 'moveStatus')
+    .mockImplementation(async function (this: PrismaContestRepository, ids, move) {
+      if (!failed && contestId !== undefined && ids.includes(contestId) && move.to === ContestStatus.COMPLETED) {
         failed = true;
         throw new Error('connection lost');
       }
-      return transitionStatus.call(this, id, transition);
+      return moveStatus.call(this, ids, move);
     });
 }
 

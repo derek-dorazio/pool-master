@@ -2051,9 +2051,13 @@ ruleTester.run('no-catch-all-updates', noCatchAllUpdates, {
   ],
 });
 
+// One tabled status for the cases below: the rule reads the real tables from shared domain unless told.
+const STATUS_OWNERS = [{ tables: ['POOL_STATUS_MOVES'], owners: { POOL_STATUS_MOVES: { model: 'pool', column: 'status', file: 'src/adapters/prisma-pool-repository.ts' } } }];
+const withStatusOwners = (cases) => cases.map((each) => ({ ...(typeof each === 'string' ? { code: each } : each), options: STATUS_OWNERS }));
+
 // #2982: a write that sets a status column says which status it moves from, or its JSDoc says why not.
 ruleTester.run('guarded-status-writes', guardedStatusWrites, {
-  valid: [
+  valid: withStatusOwners([
     // Guarded: only while still PENDING.
     'class R { async revokePending(id) { return this.prisma.invitation.updateManyAndReturn({ where: { id, status: "PENDING" }, data: { status: "REVOKED" } }); } }',
     // A status read from a list of states it may move from.
@@ -2070,8 +2074,8 @@ ruleTester.run('guarded-status-writes', guardedStatusWrites, {
     'class R { async move(id, s, from) { await this.prisma.job.updateMany({ where: { id, ...(from && { status: from }) }, data: { ...(s && { status: s }) } }); } }',
     // A guarded upsert: its update sets no status.
     'class R { async touch(key) { await this.prisma.slot.upsert({ where: { key }, create: { key, status: "DRAFT" }, update: { seenAt: new Date() } }); } }',
-  ],
-  invalid: [
+  ]),
+  invalid: withStatusOwners([
     {
       code: 'class R { async revoke(id) { await this.prisma.invitation.update({ where: { id }, data: { status: "REVOKED" } }); } }',
       errors: [{ messageId: 'unguarded' }],
@@ -2106,8 +2110,70 @@ ruleTester.run('guarded-status-writes', guardedStatusWrites, {
       code: 'class R {\n  /**\n   * Unguarded:\n   */\n  async run(id) { await this.prisma.job.update({ where: { id }, data: { status: "RUNNING" } }); }\n}',
       errors: [{ messageId: 'emptyReason' }],
     },
-  ],
+  ]),
 });
+
+// #3160: a status with a transition table is written only in its owner's adapter file.
+ruleTester.run('guarded-status-writes (a status with a transition table)', guardedStatusWrites, {
+  valid: withStatusOwners([
+    // The owner's file moves it and creates it.
+    { filename: '/repo/packages/core-api/src/adapters/prisma-pool-repository.ts', code: 'class R { async moveStatus(ids, move) { return this.prisma.pool.updateManyAndReturn({ where: { id: { in: ids }, status: { in: move.from } }, data: { status: move.to } }); } }' },
+    { filename: '/repo/packages/core-api/src/adapters/prisma-pool-repository.ts', code: 'class R { async create(pool) { return this.prisma.pool.create({ data: { name: pool.name, status: INITIAL } }); } }' },
+    // Another file writes the model's other columns, and creates a row with no status.
+    { filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts', code: 'class R { async rename(id, name) { await this.prisma.pool.update({ where: { id }, data: { name } }); } }' },
+    { filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts', code: 'class R { async add(tx, rows) { await tx.pool.createMany({ data: rows.map((row) => ({ name: row.name })) }); } }' },
+    // Another file reads by the status.
+    { filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts', code: 'class R { async open() { return this.prisma.pool.findMany({ where: { status: "OPEN" } }); } }' },
+    // A model with no table is not this half's.
+    { filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts', code: 'class R { async add(name) { return this.prisma.squad.create({ data: { name, status: "ACTIVE" } }); } }' },
+  ]),
+  invalid: withStatusOwners([
+    // A guarded move in another file is still a second writer.
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
+      code: 'class R { async open(id) { await this.prisma.pool.updateMany({ where: { id, status: "DRAFT" }, data: { status: "OPEN" } }); } }',
+      errors: [{ messageId: 'notOwner' }],
+    },
+    // No JSDoc line excuses it.
+    {
+      filename: '/repo/packages/core-api/src/modules/pools/service.ts',
+      code: 'class S {\n  /** Unguarded: the pool is locked. */\n  async open(tx, id) { await tx.pool.update({ where: { id }, data: { status: "OPEN" } }); }\n}',
+      errors: [{ messageId: 'notOwner' }],
+    },
+    // A create that names the status, a list of rows, and both halves of an upsert.
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
+      code: 'class R { async add(name) { return this.prisma.pool.create({ data: { name, status: "OPEN" } }); } }',
+      errors: [{ messageId: 'notOwner' }],
+    },
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
+      code: 'class R { async addAll(tx) { await tx.pool.createMany({ data: [{ name: "a" }, { name: "b", status: "OPEN" }] }); } }',
+      errors: [{ messageId: 'notOwner' }],
+    },
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
+      code: 'class R { async settle(tx, key, next) { await tx.pool.upsert({ where: { key }, create: { key }, update: { ...(next && { status: next }) } }); } }',
+      errors: [{ messageId: 'notOwner' }],
+    },
+  ]),
+});
+
+// A transition table with no owner stops the lint run: the rule cannot hold a column nobody owns.
+{
+  let refused = null;
+  try {
+    new RuleTester().run('guarded-status-writes (a table with no owner)', guardedStatusWrites, {
+      valid: [{ code: 'const a = 1;', options: [{ tables: ['POOL_STATUS_MOVES', 'ENTRY_STATUS_MOVES'], owners: STATUS_OWNERS[0].owners }] }],
+      invalid: [],
+    });
+  } catch (error) {
+    refused = error;
+  }
+  if (!String(refused?.message).includes('ENTRY_STATUS_MOVES in packages/shared/domain has no owner')) {
+    throw new Error(`guarded-status-writes should refuse a table with no owner; got: ${String(refused?.message)}`);
+  }
+}
 
 ruleTester.run('job-payload-shape', jobPayloadShape, {
   valid: [

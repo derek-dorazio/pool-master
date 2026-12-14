@@ -32,6 +32,8 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import {
   ContestEntryStatus,
+  contestEntryStatusMoveTo,
+  type ContestEntryStatusMove,
   ContestStatus,
   PickEmMode,
   PredictionVoidReason,
@@ -703,7 +705,7 @@ export class PredictionService {
           );
           throw this.weekIssueError(current, issue);
         }
-        return { saves: [], clearedMatchIds: [], slotStatus: ContestEntryStatus.SUBMITTED, jobs: followUps.jobs };
+        return { saves: [], clearedMatchIds: [], slotStatus: contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED), jobs: followUps.jobs };
       },
     });
     const submitted = this.withLockedWeek(context, week);
@@ -803,7 +805,7 @@ export class PredictionService {
       return false;
     }
     const { written } = await this.writeWeek(context, (current) => ({ after: current.predictions, saves: [], clearedMatchIds: [] }));
-    return written?.slotStatus === ContestEntryStatus.DRAFT;
+    return written?.slotStatus?.to === ContestEntryStatus.DRAFT;
   }
 
   /**
@@ -832,17 +834,17 @@ export class PredictionService {
         const submitted = contestEntrySlotStatus(current.entry, current.entrySlotId) === ContestEntryStatus.SUBMITTED;
         const tiebreakerValue = change.tiebreakerValue === undefined ? contestEntrySlotTiebreaker(current.entry, current.entrySlotId) : change.tiebreakerValue;
         const issue = this.findWeekIssues(current, change.after, tiebreakerValue).at(0);
-        let slotStatus: ContestEntryStatus | null = null;
+        let slotStatus: ContestEntryStatusMove | null = null;
         if (submitted && issue) {
           if (hasSportEventStarted(current.window, current.now)) {
             throw this.weekIssueError(current, issue);
           }
-          slotStatus = ContestEntryStatus.DRAFT;
+          slotStatus = contestEntryStatusMoveTo(ContestEntryStatus.DRAFT);
         }
         return { saves: change.saves, clearedMatchIds: change.clearedMatchIds, slotStatus, tiebreakerValue: change.tiebreakerValue, jobs: slotStatus ? followUps.jobs : [] };
       },
     });
-    if (written?.slotStatus === ContestEntryStatus.DRAFT) {
+    if (written?.slotStatus?.to === ContestEntryStatus.DRAFT) {
       this.deps.logger?.info(
         { action: 'prediction.returnedToDraft', data: { entryId: context.entry.id, sportEventId: context.sportEvent.id, contestSeasonSlotId: context.entrySlotId } },
         'Sent a submitted week back to draft after a change it no longer passes',
