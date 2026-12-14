@@ -38,7 +38,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { SyncLeagueEventsOf, syncLeagueEventsJob } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { SCHEDULE_START } from '../../../packages/core-api/src/core/job-start';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
-import { testDomainEvents } from '../../support/domain-events';
+import { endOfAnswer, jobsOfAnswer } from '../../support/job-answers';
 
 // A sport league's events sync (#1819, #2003): what its job does with the provider's events for
 // each Season it reads, the run it records, how a failure ends it, and the two triggers (the
@@ -182,7 +182,6 @@ function build(options: {
     findings,
     runLedger: new ProviderSyncRunLedger(syncRuns, options.ownClock ? () => new Date() : () => now, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) }),
     jobs: queue,
-    domainEvents: testDomainEvents({ queue }),
     logger,
     ...(options.ownClock ? {} : { now: () => now }),
   });
@@ -365,7 +364,7 @@ describe('LeagueEventsSync', () => {
       expect(full.seasonSchedule.listRegularSeasonGames).not.toHaveBeenCalled();
     });
 
-    it('makes the newest week with no event, and queues the field sync of each named week whose event has no Game yet and the scores sync of each whose event has its Games, which no schedule would read', async () => {
+    it('makes the newest week with no event, and answers the field sync of each named week whose event has no Game yet and the scores sync of each whose event has its Games, which no schedule would read, for the runner to queue with its outcome', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const own = seasonsOf();
       const nba = syncedLeague(seasons, { name: 'NBA' }, own);
@@ -374,12 +373,12 @@ describe('LeagueEventsSync', () => {
         { seasonSlotId: 'week-3', sportLeagueSeasonId: own.current.id, week, event: null },
         { seasonSlotId: 'week-2', sportLeagueSeasonId: own.current.id, week: { ...week, weekNumber: 2 }, event: { sportEventId: EVENT_2, hasGames: true } },
       ];
-      const { sync, sportEvents, jobs } = build({ leagues: [nba], seasons, ratingWeeks, regularSeasonGames: [game], wakes: false });
+      const { sync, sportEvents } = build({ leagues: [nba], seasons, ratingWeeks, regularSeasonGames: [game], wakes: false });
 
-      await sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: nba.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+      const answer = await sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: nba.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
       expect([...(importInputs(sportEvents).at(0)?.ratingSlotIds ?? [])]).toEqual(['week-3']);
-      expect(jobs.rows.map((row) => [row.type, row.sportEventId, row.trigger])).toEqual([
+      expect(jobsOfAnswer(answer).map((request) => [request.type, request.sportEventId, request.start.trigger])).toEqual([
         [BackgroundJobType.SYNC_EVENT_FIELD, EVENT_4, JobTrigger.SYSTEM],
         [BackgroundJobType.SYNC_EVENT_SCORES, EVENT_2, JobTrigger.SYSTEM],
       ]);
@@ -393,12 +392,12 @@ describe('LeagueEventsSync', () => {
         { seasonSlotId: 'week-3', sportLeagueSeasonId: own.current.id, week, event: { sportEventId: EVENT_3, hasGames: true } },
         { seasonSlotId: 'week-2', sportLeagueSeasonId: own.current.id, week: { ...week, weekNumber: 2 }, event: { sportEventId: EVENT_2, hasGames: false } },
       ];
-      const { sync, seasonSchedule, jobs } = build({ leagues: [nba], seasons, ratingWeeks, regularSeasonGames: [game], wakes: false });
+      const { sync, seasonSchedule } = build({ leagues: [nba], seasons, ratingWeeks, regularSeasonGames: [game], wakes: false });
 
-      await sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: nba.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+      const answer = await sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: nba.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
       expect(seasonSchedule.listRegularSeasonGames).not.toHaveBeenCalled();
-      expect(jobs.rows.map((row) => [row.type, row.sportEventId])).toEqual([[BackgroundJobType.SYNC_EVENT_SCORES, EVENT_3], [BackgroundJobType.SYNC_EVENT_FIELD, EVENT_2]]);
+      expect(jobsOfAnswer(answer).map((request) => [request.type, request.sportEventId])).toEqual([[BackgroundJobType.SYNC_EVENT_SCORES, EVENT_3], [BackgroundJobType.SYNC_EVENT_FIELD, EVENT_2]]);
     });
   });
 
@@ -729,21 +728,20 @@ describe('LeagueEventsSync', () => {
       expect(Math.max(...findings.raiseOfSource.mock.invocationCallOrder)).toBeLessThan(findings.resolveOfLeagueOfSourceNotSeenSince.mock.invocationCallOrder[resolveCall]);
     });
 
-    it('queues one TELL_SETTLED_EVENT_START job per event whose held-back start settled, in every Season it read, written with the run\'s completion (#3150)', async () => {
+    it('answers one TELL_SETTLED_EVENT_START job per event whose held-back start settled, in every Season it read, for the runner to queue with its outcome (#3150, #3152)', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const pga = syncedLeague(seasons);
       const [first, second, third] = [randomUUID(), randomUUID(), randomUUID()];
       const keepProviderEventsCurrent = jest.fn()
         .mockResolvedValueOnce({ changes: [], settledStartEventIds: [first, second] })
         .mockResolvedValue({ changes: [], settledStartEventIds: [third] });
-      const { sync, jobs, syncRuns } = build({ leagues: [pga], seasons, keepProviderEventsCurrent });
+      const { sync } = build({ leagues: [pga], seasons, keepProviderEventsCurrent });
 
-      await sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: pga.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+      const answer = await sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: pga.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
-      const told = jobs.rows.filter((row) => row.type === BackgroundJobType.TELL_SETTLED_EVENT_START);
-      expect(told.map((row) => row.payload)).toEqual([first, second, third].map((sportEventId) => ({ sportEventId })));
-      const completing = syncRuns.update.mock.calls.filter(([, update]) => update.status === ProviderSyncRunStatus.COMPLETED);
-      expect(completing.map(([, , followUps]) => followUps?.length)).toEqual([3]);
+      const told = jobsOfAnswer(answer).filter((request) => request.type === BackgroundJobType.TELL_SETTLED_EVENT_START);
+      expect(told.map((request) => [request.payload, request.dedupeKey])).toEqual([first, second, third]
+        .map((sportEventId) => [{ sportEventId }, `${BackgroundJobType.TELL_SETTLED_EVENT_START}:${sportEventId}`]));
     });
 
     it('raises EVENT_START_FLAPPING for an event the feed moved again so soon after members were told that no email went, and a full run resolves those it did not raise again (#1735)', async () => {
@@ -1131,7 +1129,7 @@ describe('LeagueEventsSync', () => {
       }));
       const { sync, syncRuns } = build({ leagues: [pga], seasons, importProviderSeason });
 
-      const result = await sync.run({ of: SyncLeagueEventsOf.SEASON, sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+      const result = await endOfAnswer(await sync.run({ of: SyncLeagueEventsOf.SEASON, sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE }));
 
       expect(result).toMatchObject({ changedCount: 0, result: { skipped: 2, alreadyStarted: 1 } });
       expect(syncRuns.rows[0]?.stats).toMatchObject({ skipped: 2, alreadyStarted: 1 });

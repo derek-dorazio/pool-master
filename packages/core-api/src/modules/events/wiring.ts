@@ -70,6 +70,7 @@ import { PrismaSportEventContestReader } from '../../adapters/prisma-sport-event
 import { PrismaSportLeagueSeasonRepository } from '../../adapters/prisma-sport-league-season-repository';
 import { PrismaBracketSeatRepository } from '../../adapters/prisma-bracket-seat-repository';
 import { PrismaSlotStatusRepository } from '../../adapters/prisma-slot-status-repository';
+import { PrismaBackgroundJobRepository } from '../../adapters/prisma-background-job-repository';
 import { SettledSlotCorrections } from '../scoring-families/settled-slot-corrections';
 import { BracketSeatService } from './bracket-seat-service';
 import { SportEventTierService } from './sport-event-tier-service';
@@ -481,7 +482,7 @@ export function createEventLifecycleService(
     },
     new PrismaSportEventRepository(prisma),
     options.domainEvents,
-    { contestSettlement: options.contestSettlement, jobs: options.jobs, slots: new PrismaSlotStatusRepository(prisma) },
+    { contestSettlement: options.contestSettlement, jobs: options.jobs, activeJobs: new PrismaBackgroundJobRepository(prisma), slots: new PrismaSlotStatusRepository(prisma) },
     options.now,
     options.logger,
   );
