@@ -4,7 +4,7 @@
  */
 import { Prisma, type PrismaClient } from '@prisma/client';
 import type { ProviderSettingsRepository } from '@poolmaster/shared/db';
-import type { ProviderLeagueSettings, ProviderLeagueSettingsUpdate, ProviderSettings, ProviderSettingsUpdate } from '@poolmaster/shared/domain';
+import type { ProviderCode, ProviderLeagueSettings, ProviderLeagueSettingsUpdate, ProviderSettings, ProviderSettingsUpdate } from '@poolmaster/shared/domain';
 
 const PROVIDER_INCLUDE = {
   leagues: { include: { sport: { select: { sport: true } } }, orderBy: { code: 'asc' } },
@@ -73,5 +73,11 @@ export class PrismaProviderSettingsRepository implements ProviderSettingsReposit
     if (count === 0) return null;
     const row = await this.prisma.providerLeague.findUniqueOrThrow({ where: { id: leagueId }, include: { sport: { select: { sport: true } } } });
     return toProviderLeague(row);
+  }
+
+  async findIdsByCodes(codes: readonly ProviderCode[]): Promise<Map<ProviderCode, string>> {
+    if (codes.length === 0) return new Map();
+    const rows = await this.prisma.provider.findMany({ where: { code: { in: [...new Set(codes)] } }, select: { id: true, code: true } });
+    return new Map(rows.map((row) => [row.code, row.id]));
   }
 }

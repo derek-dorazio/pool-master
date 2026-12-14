@@ -584,7 +584,7 @@ describe('mock contest feed provider event-first verification', () => {
   it('pool-master-rop.68.1.3 bridges the real mock provider into adapter ingestion persistence, each golfer\'s ranking taken from the field', async () => {
     const prisma = getPrisma();
     const adapter = new MockContestFeedAdapter(mockProvider.baseUrl);
-    const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents(), () => new Date());
+    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date());
 
     const events = await adapter.getUpcomingEvents(Sport.GOLF, {
       from: new Date('2026-04-01T00:00:00.000Z'),
@@ -671,7 +671,7 @@ describe('mock contest feed provider event-first verification', () => {
   it('loads the provider field into an event mapped to the provider without overwriting its admin-authored header, schedule or status', async () => {
     const prisma = getPrisma();
     const adapter = new MockContestFeedAdapter(mockProvider.baseUrl);
-    const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents(), () => new Date());
+    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date());
     const detail = await adapter.getEventDetails(eventExternalId);
     expect(detail).not.toBeNull();
 
@@ -708,7 +708,7 @@ describe('mock contest feed provider event-first verification', () => {
     const provider = new MockContestFeedAdapter(mockProvider.baseUrl);
     const registry = new ProviderRegistry();
     registry.register(provider);
-    const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents(), () => new Date());
+    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date());
     const syncRunLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(getAppPrisma()), () => new Date());
     const configReader = {
       getConfig: async () => syncVerificationConfig,
@@ -856,12 +856,12 @@ describe('mock contest feed provider event-first verification', () => {
       findings: integrationSyncFindings(),
       goLiveJobs: backgroundJobs.queue,
     });
-    const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents(), () => new Date());
+    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date());
     const syncRunLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(getAppPrisma()), () => new Date());
     const eventSyncJobs = integrationEventSyncJobs(registry, {
       onEventDetail: (detail, scope) => persistence.persistEventDetailWithDiagnostics(detail, scope),
       onLiveScores: async (result, scope) =>
-        publishLiveScoreUpdate(result, { sportEventId: scope.sportEventId }, { now: () => new Date(), prisma, ports: integrationAdapters(prisma), providerId: scope.providerId, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings() }),
+        publishLiveScoreUpdate(result, { sportEventId: scope.sportEventId }, { now: () => new Date(), ports: integrationAdapters(prisma), providerId: scope.providerId, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings() }),
     });
     const rootAdmin = await createTestUser({
       displayName: 'Golf Live E2E Root Admin',
@@ -1056,7 +1056,7 @@ describe('mock contest feed provider event-first verification', () => {
     const getEventDetailsSpy = jest.spyOn(provider, 'getEventDetails');
     registry.register(provider);
 
-    const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents(), () => new Date());
+    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date());
     const feeds = new EventFeedSync(registry, {
       onEventDetail: (detail, scope) => persistence.persistEventDetailWithDiagnostics(detail, scope),
       onLiveScores: async () => emptyLiveScorePersistenceResult(),

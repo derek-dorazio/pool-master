@@ -7,8 +7,7 @@
  * division codes place the team through the league's conference provider mappings.
  */
 
-import { randomUUID } from 'node:crypto';
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { BracketSeatRepository, ConferenceCodes, SeasonTeamRow } from '@poolmaster/shared/db';
 import {
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
@@ -34,7 +33,10 @@ export interface SeasonTeamWrite {
 }
 
 type Finding = SeasonTeamWrite['findings'][number];
-type Placement = { conferenceId: string | null; divisionId: string | null };
+type Placement = Omit<SeasonTeamRow, 'participantId'>;
+
+/** What a Season team write reads and writes through. */
+export type SeasonTeamPorts = Pick<BracketSeatRepository, 'findConferenceCodesAt' | 'addSeasonTeams'>;
 
 const NOTHING: SeasonTeamWrite = { created: 0, findings: [], placedCodes: { conference: [], division: [] } };
 
@@ -51,8 +53,8 @@ export function seasonTeamIdsOfGames(games: Iterable<{ readonly teams: readonly 
 
 /**
  * Writes the Season rows of the teams that have none, in a fixed number of statements whatever the
- * number of teams: the league's conferences with their codes at this provider in one read, the
- * teams' rows in the Season in one, and the new rows in one `createMany`.
+ * number of teams: the league's conferences with their codes at this provider in one read, then
+ * the teams' new rows (`BracketSeatRepository.addSeasonTeams`).
  *
  * The first write stands (#2336): a team's row, its conference and division included, is never
  * changed by a later sync. The feed's team object is the team as it is today, not as it was that
@@ -71,40 +73,25 @@ export function seasonTeamIdsOfGames(games: Iterable<{ readonly teams: readonly 
  * no game of the Season names (a folded franchise, an all-star side) gets no row and raises nothing.
  */
 export async function writeSeasonTeams(
-  prisma: PrismaClient,
+  seasonTeams: SeasonTeamPorts,
   input: { sportLeagueId: string; sportLeagueSeasonId: string; providerSourceId: string; teams: readonly SeasonTeamOfFeed[]; playing: ReadonlySet<string> },
 ): Promise<SeasonTeamWrite> {
   const { sportLeagueId, sportLeagueSeasonId, providerSourceId, playing } = input;
   const teams = input.teams.filter(({ participant }) => playing.has(participant.externalId));
   if (teams.length === 0) return NOTHING;
 
-  const providerCode = requireProviderCodeOfSourceId(providerSourceId);
-  const atProvider = { sportLeagueProviderMapping: { providerLeague: { provider: { code: providerCode } } } };
-  const conferences = await prisma.sportLeagueConference.findMany({
-    where: { sportLeagueId },
-    select: {
-      id: true,
-      name: true,
-      providerCodes: { where: atProvider, select: { providerCode: true, sportLeagueProviderMappingId: true } },
-      divisions: { select: { id: true, providerCodes: { where: atProvider, select: { providerCode: true, sportLeagueProviderMappingId: true } } } },
-    },
-  });
+  const conferences = await seasonTeams.findConferenceCodesAt(sportLeagueId, requireProviderCodeOfSourceId(providerSourceId));
 
   const { wanted, findings, placedCodes } = conferences.length === 0
     ? { wanted: new Map(teams.map(({ participantId }) => [participantId, { conferenceId: null, divisionId: null }] as const)), findings: [], placedCodes: NOTHING.placedCodes }
     : placeByCodes(sportLeagueId, conferences, teams);
   if (wanted.size === 0) return { ...NOTHING, findings, placedCodes };
 
-  const existing = new Set((await prisma.sportLeagueSeasonTeam.findMany({
-    where: { sportLeagueSeasonId, participantId: { in: [...wanted.keys()] } },
-    select: { participantId: true },
-  })).map((row) => row.participantId));
-  const created: Prisma.SportLeagueSeasonTeamCreateManyInput[] = [...wanted]
-    .filter(([participantId]) => !existing.has(participantId))
-    .map(([participantId, row]) => ({ id: randomUUID(), sportLeagueId, sportLeagueSeasonId, participantId, ...row }));
-  // A concurrent sync of the same Season may have written a row since the read: its first write stands too.
-  if (created.length > 0) await prisma.sportLeagueSeasonTeam.createMany({ data: created, skipDuplicates: true });
-  return { created: created.length, findings, placedCodes };
+  const created = await seasonTeams.addSeasonTeams(
+    { sportLeagueId, sportLeagueSeasonId },
+    [...wanted].map(([participantId, row]) => ({ participantId, ...row })),
+  );
+  return { created, findings, placedCodes };
 }
 
 /**
@@ -113,12 +100,7 @@ export async function writeSeasonTeams(
  */
 function placeByCodes(
   sportLeagueId: string,
-  conferences: ReadonlyArray<{
-    id: string;
-    name: string;
-    providerCodes: ReadonlyArray<{ providerCode: string; sportLeagueProviderMappingId: string }>;
-    divisions: ReadonlyArray<{ id: string; providerCodes: ReadonlyArray<{ providerCode: string; sportLeagueProviderMappingId: string }> }>;
-  }>,
+  conferences: readonly ConferenceCodes[],
   teams: readonly SeasonTeamOfFeed[],
 ): Pick<SeasonTeamWrite, 'findings' | 'placedCodes'> & { wanted: Map<string, Placement> } {
   const conferenceByCode = new Map(conferences.flatMap((conference) => conference.providerCodes.map((code) => [code.providerCode, {
