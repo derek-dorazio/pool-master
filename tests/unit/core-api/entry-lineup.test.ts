@@ -2,7 +2,7 @@
  * #3140 — an entry's picks as its lineup shows them: each pick's tier or price from its event's
  * set, in lineup order, and a budget entry's spend in each event against that event's cap.
  */
-import { ContestType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { ContestType, LineupValue, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { ContestEntryPickWithParticipant } from '@poolmaster/shared/db';
 import { entryLineup } from '../../../packages/core-api/src/modules/contests/entry-lineup';
 import type { EventPickValues } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
@@ -44,6 +44,7 @@ describe('entryLineup (#3140)', () => {
       ['Amy', 2, null],
       ['Cal', null, null],
     ]);
+    expect(lineup.lineupValue).toBe(LineupValue.TIER);
     expect(lineup.spends).toEqual([]);
   });
 
@@ -64,6 +65,7 @@ describe('entryLineup (#3140)', () => {
       ['Amy', 7_500, null],
       ['Eve', null, null],
     ]);
+    expect(lineup.lineupValue).toBe(LineupValue.PRICE);
     expect(lineup.spends).toEqual([
       { sportEventId: 'event-1', spent: 0.3, salaryCap: 50_000 },
       { sportEventId: 'event-2', spent: 7_500, salaryCap: null },
@@ -78,6 +80,7 @@ describe('entryLineup (#3140)', () => {
     );
 
     expect(lineup.participants.map((row) => [row.pickId, row.tierNumber, row.price])).toEqual([['a', null, null], ['c', null, null], ['b', null, null]]);
+    expect(lineup.lineupValue).toBeNull();
     expect(lineup.spends).toEqual([]);
   });
 

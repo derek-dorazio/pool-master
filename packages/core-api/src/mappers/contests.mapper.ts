@@ -28,6 +28,7 @@ import type { EventWeekName,
   ContestStatus,
   ParticipantScoringDefinitionId,
   ContestType,
+  LineupValue,
   SportEventStatus } from '@poolmaster/shared/domain';
 import type { ContestEntryTotals } from '@poolmaster/shared/db';
 import {
@@ -352,7 +353,7 @@ export function toContestFinishedYearsResponse(years: readonly number[]): Contes
 export function toContestEntryDto(
   entry: ContestEntryRow,
   squad: { name: string },
-  lineup: { participants: readonly ContestEntryParticipantRow[]; spends: readonly ContestEntrySpendRow[] } | null = null,
+  lineup: { lineupValue: LineupValue | null; participants: readonly ContestEntryParticipantRow[]; spends: readonly ContestEntrySpendRow[] } | null = null,
 ): ContestEntryDto {
   return {
     id: entry.id,
@@ -369,6 +370,7 @@ export function toContestEntryDto(
     createdAt: entry.createdAt.toISOString(),
     updatedAt: entry.updatedAt.toISOString(),
     ...(lineup !== null && {
+      lineupValue: lineup.lineupValue,
       participants: lineup.participants.map(toContestEntryParticipantDetailDto),
       spends: lineup.spends.map((spend) => ({ sportEventId: spend.sportEventId, spent: spend.spent, salaryCap: spend.salaryCap })),
     }),

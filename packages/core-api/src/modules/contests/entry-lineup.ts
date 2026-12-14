@@ -1,10 +1,12 @@
-import { ContestType, lineupSpent, type Contest } from '@poolmaster/shared/domain';
+import { ContestType, LineupValue, lineupSpent, type Contest } from '@poolmaster/shared/domain';
 import type { ContestEntryPickWithParticipant } from '@poolmaster/shared/db';
 import type { ContestEntryParticipantRow, ContestEntrySpendRow } from '../../mappers/contests.mapper';
 import type { EventPickValues } from '../events/sport-event-tier-service';
 
 /** An entry's shown picks as its lineup shows them (#3140), and a budget entry's spend in each event it has picks in. */
 export interface EntryLineup {
+  /** The value each pick shows (`lineupValueShown`), so a client heads the column without knowing contest types. */
+  lineupValue: LineupValue | null;
   participants: ContestEntryParticipantRow[];
   spends: ContestEntrySpendRow[];
 }
@@ -13,12 +15,12 @@ export interface EntryLineup {
  * What a pick shows beside its name, by how the contest is picked (#1740): a tiered pick its tier,
  * a budget pick its price, and any other pick nothing, since a draw dealt it or it is no lineup.
  */
-export function lineupValueShown(contestType: ContestType): 'tier' | 'price' | null {
+export function lineupValueShown(contestType: ContestType): LineupValue | null {
   switch (contestType) {
     case ContestType.TIERED:
-      return 'tier';
+      return LineupValue.TIER;
     case ContestType.BUDGET_PICK:
-      return 'price';
+      return LineupValue.PRICE;
     case ContestType.RANDOM_DRAW:
     case ContestType.CLUTCH_CARD:
     case ContestType.PICK_EM:
@@ -51,12 +53,12 @@ export function entryLineup(
         participantId: pick.participant.participantId,
         participantName: pick.participant.participantName,
         pickedAt: pick.pickedAt,
-        tierNumber: shown === 'tier' ? value?.tierNumber ?? null : null,
-        price: shown === 'price' ? value?.price ?? null : null,
+        tierNumber: shown === LineupValue.TIER ? value?.tierNumber ?? null : null,
+        price: shown === LineupValue.PRICE ? value?.price ?? null : null,
       };
     })
     .sort(compareLineupPicks(contest.sportEventIds));
-  const spends = shown !== 'price' ? [] : contest.sportEventIds.flatMap((sportEventId) => {
+  const spends = shown !== LineupValue.PRICE ? [] : contest.sportEventIds.flatMap((sportEventId) => {
     const inEvent = participants.filter((pick) => pick.sportEventId === sportEventId);
     return inEvent.length === 0 ? [] : [{
       sportEventId,
@@ -64,7 +66,7 @@ export function entryLineup(
       salaryCap: values.get(sportEventId)?.salaryCap ?? null,
     }];
   });
-  return { participants, spends };
+  return { lineupValue: shown, participants, spends };
 }
 
 /**

@@ -221,7 +221,7 @@ function EntryRow({
           {contest.contestType === ContestType.PICK_EM ? (
             currentSlot?.sportEventId ? <PickEmEntryPicks contest={contest} entryId={entry.id} slot={{ ...currentSlot, sportEventId: currentSlot.sportEventId }} /> : null
           ) : (
-            <EntryLineupPicks contestType={contest.contestType} entryId={entry.id} noun={contestRosterParticipantNoun(contest)} picks={picks} />
+            <EntryLineupPicks entryId={entry.id} lineupValue={entry.lineupValue ?? null} noun={contestRosterParticipantNoun(contest)} picks={picks} />
           )}
         </ExpandableRow>
       ) : (

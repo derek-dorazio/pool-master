@@ -1,6 +1,6 @@
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
-import { BoardLayout, ContestEntryStatus, ContestType, MatchSideOutcome, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { BoardLayout, ContestEntryStatus, ContestType, LineupValue, MatchSideOutcome, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { ContestLeaderboardResponseSchema } from '@poolmaster/shared/dto';
 import {
   type ContestSportEventRow,
@@ -451,8 +451,9 @@ describe('contest entry mappers', () => {
     expect(dto.slots.map((slot) => Object.keys(slot).sort())).toEqual([['contestSeasonSlotId', 'status'], ['contestSeasonSlotId', 'status']]);
   });
 
-  it('shows an entry\'s picks when given, each with its field row, when it was picked, its tier and price, and the entry\'s spends', () => {
+  it('shows an entry\'s picks when given, each with its field row, when it was picked, its tier and price, the value its picks show, and the entry\'s spends', () => {
     const dto = toContestEntryDto({ ...row, tiebreakerValue: 140 }, { name: 'Squad' }, {
+      lineupValue: LineupValue.PRICE,
       participants: [
         { pickId: 'p1', sportEventParticipantId: 'sep-1', sportEventId: 'event-1', participantId: 'x1', participantName: 'One', pickedAt: CREATED, tierNumber: null, price: 12_000 },
         {
@@ -474,6 +475,7 @@ describe('contest entry mappers', () => {
       ['sep-1', CREATED.toISOString(), null, 12_000],
       ['sep-2', CREATED.toISOString(), 2, null],
     ]);
+    expect(dto.lineupValue).toBe(LineupValue.PRICE);
     expect(dto.spends).toEqual([{ sportEventId: 'event-1', spent: 12_000, salaryCap: 50_000 }]);
   });
 

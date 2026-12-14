@@ -49396,6 +49396,18 @@
               "description": "Contest entry participant detail. Picks remain pointers to event participants; scores are returned by the contest leaderboard endpoint."
             }
           },
+          "lineupValue": {
+            "description": "The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "TIER",
+              "PRICE",
+              null
+            ]
+          },
           "spends": {
             "description": "In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.",
             "type": "array",
@@ -52833,6 +52845,18 @@
                   "description": "Contest entry participant detail. Picks remain pointers to event participants; scores are returned by the contest leaderboard endpoint."
                 }
               },
+              "lineupValue": {
+                "description": "The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "TIER",
+                  "PRICE",
+                  null
+                ]
+              },
               "spends": {
                 "description": "In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.",
                 "type": "array",
@@ -53023,6 +53047,18 @@
                   "additionalProperties": false,
                   "description": "Contest entry participant detail. Picks remain pointers to event participants; scores are returned by the contest leaderboard endpoint."
                 }
+              },
+              "lineupValue": {
+                "description": "The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "TIER",
+                  "PRICE",
+                  null
+                ]
               },
               "spends": {
                 "description": "In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.",
@@ -53248,6 +53284,18 @@
                     "additionalProperties": false,
                     "description": "Contest entry participant detail. Picks remain pointers to event participants; scores are returned by the contest leaderboard endpoint."
                   }
+                },
+                "lineupValue": {
+                  "description": "The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "TIER",
+                    "PRICE",
+                    null
+                  ]
                 },
                 "spends": {
                   "description": "In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.",
@@ -53487,6 +53535,18 @@
                     "additionalProperties": false,
                     "description": "Contest entry participant detail. Picks remain pointers to event participants; scores are returned by the contest leaderboard endpoint."
                   }
+                },
+                "lineupValue": {
+                  "description": "The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "TIER",
+                    "PRICE",
+                    null
+                  ]
                 },
                 "spends": {
                   "description": "In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.",

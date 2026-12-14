@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LineupValue } from '@poolmaster/shared/domain';
 import { bindApiMocks } from '@/test/msw-api';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 import { ContestEntryListPage } from './contest-entry-list-page';
@@ -163,6 +164,7 @@ function buildEntry(overrides: Partial<{
     price: number | null;
   }> | undefined;
   spends: Array<{ sportEventId: string; spent: number; salaryCap: number | null }>;
+  lineupValue: LineupValue | null;
 }> = {}) {
   return {
     id: overrides.id ?? 'entry-1',
@@ -179,7 +181,7 @@ function buildEntry(overrides: Partial<{
     picksCount: overrides.picksCount ?? 0,
     createdAt: '2026-04-15T00:00:00.000Z',
     updatedAt: '2026-04-15T00:00:00.000Z',
-    ...(overrides.participants !== undefined ? { participants: overrides.participants, spends: overrides.spends ?? [] } : {}),
+    ...(overrides.participants !== undefined ? { lineupValue: overrides.lineupValue ?? null, participants: overrides.participants, spends: overrides.spends ?? [] } : {}),
   };
 }
 
@@ -477,9 +479,9 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     scroll.mockRestore();
   });
 
-  it('opens the viewer\'s tiered entry to its picks in the API\'s lineup order, each with the tier the API gives, reading nothing of the event, and closes it again', async () => {
+  it('opens the viewer\'s tiered entry to its picks in the API\'s lineup order, each with the tier the API gives under the heading for the value the API says they show, reading nothing of the event, and closes it again', async () => {
     const [rory, scottie] = PICKS;
-    primeMocks({ entries: [buildEntry({ ...MINE, participants: [{ ...scottie, tierNumber: 1 }, { ...rory, tierNumber: 2 }], spends: [] })] });
+    primeMocks({ entries: [buildEntry({ ...MINE, lineupValue: LineupValue.TIER, participants: [{ ...scottie, tierNumber: 1 }, { ...rory, tierNumber: 2 }], spends: [] })] });
 
     renderContestBoard();
 
@@ -500,7 +502,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
   it('shows a budget entry\'s picks in the API\'s order with their prices, and the spend the API gives of the cap on its status line', async () => {
     const [rory, scottie] = PICKS;
     primeMocks({
-      entries: [buildEntry({ ...MINE, participants: [{ ...rory, price: 12_000 }, { ...scottie, price: 9_500 }], spends: [{ sportEventId: 'event-1', spent: 21_500, salaryCap: 50_000 }] })],
+      entries: [buildEntry({ ...MINE, lineupValue: LineupValue.PRICE, participants: [{ ...rory, price: 12_000 }, { ...scottie, price: 9_500 }], spends: [{ sportEventId: 'event-1', spent: 21_500, salaryCap: 50_000 }] })],
       contestType: 'BUDGET_PICK',
     });
 

@@ -20422,6 +20422,11 @@ export interface components {
                 /** @description In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given. */
                 price: number | null;
             }[];
+            /**
+             * @description The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.
+             * @enum {string|null}
+             */
+            lineupValue?: "TIER" | "PRICE" | null;
             /** @description In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is. */
             spends?: {
                 /**
@@ -21564,6 +21569,11 @@ export interface components {
                     /** @description In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given. */
                     price: number | null;
                 }[];
+                /**
+                 * @description The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.
+                 * @enum {string|null}
+                 */
+                lineupValue?: "TIER" | "PRICE" | null;
                 /** @description In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is. */
                 spends?: {
                     /**
@@ -21634,6 +21644,11 @@ export interface components {
                     /** @description In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given. */
                     price: number | null;
                 }[];
+                /**
+                 * @description The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.
+                 * @enum {string|null}
+                 */
+                lineupValue?: "TIER" | "PRICE" | null;
                 /** @description In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is. */
                 spends?: {
                     /**
@@ -21715,6 +21730,11 @@ export interface components {
                     /** @description In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given. */
                     price: number | null;
                 }[];
+                /**
+                 * @description The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.
+                 * @enum {string|null}
+                 */
+                lineupValue?: "TIER" | "PRICE" | null;
                 /** @description In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is. */
                 spends?: {
                     /**
@@ -21800,6 +21820,11 @@ export interface components {
                     /** @description In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given. */
                     price: number | null;
                 }[];
+                /**
+                 * @description The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.
+                 * @enum {string|null}
+                 */
+                lineupValue?: "TIER" | "PRICE" | null;
                 /** @description In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is. */
                 spends?: {
                     /**

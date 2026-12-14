@@ -8,6 +8,7 @@ import {
   ContestEntryStatus,
   ContestStatus,
   ContestFormat,
+  LineupValue,
   MatchSideOutcome,
   ParticipantScoringDefinitionIdSchema,
   ParticipantType,
@@ -184,6 +185,7 @@ export const ContestEntryDtoSchema = z.object({
   createdAt: z.iso.datetime().describe('When the contest entry was created.'),
   updatedAt: z.iso.datetime().describe('When the contest entry was last updated.'),
   participants: z.array(ContestEntryParticipantDetailDtoSchema).optional().describe('The entry\'s picked participants, each naming its event, in lineup order (#3140): by the contest\'s event order, then tier 1 first, then the dearest first, a pick with no tier or price after those with one, then by name; a client keeps this order. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.'),
+  lineupValue: z.enum(LineupValue).nullable().optional().describe('The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.'),
   spends: z.array(ContestEntrySpendDtoSchema).optional().describe('In a budget contest, the entry\'s spend in each of the contest\'s events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.'),
 }).describe('A contest entry: the one shape every entry read and write returns (#248 collapsed the summary and detail variants, which differed by `participants`).');
 export type ContestEntryDto = z.infer<typeof ContestEntryDtoSchema>;

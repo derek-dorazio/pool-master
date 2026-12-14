@@ -3149,6 +3149,18 @@
       "key": "contestCapacityCount",
       "now": 0,
       "reason": "retired by #3133"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "useLineupPickValues",
+      "now": 0,
+      "reason": "retired by #3140"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "lineupSpend",
+      "now": 0,
+      "reason": "retired by #3140"
     }
   ]
 }

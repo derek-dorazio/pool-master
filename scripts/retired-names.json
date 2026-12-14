@@ -484,7 +484,9 @@
     "orderCurrentContests": "epic #3017: #3140: listContests answers the current contests in the one order every screen lists them (inCurrentContestOrder)",
     "compareContestRows": "epic #3017: #3140: the commissioner Contests table keeps listContests' order",
     "byFeaturedOrder": "epic #3017: #3140: the API lists templates in the catalog order, each league's defaults first",
-    "bySportLeagueDisplayOrder": "epic #3017: #3140: listSportLeagues answers in the platform's sport league order"
+    "bySportLeagueDisplayOrder": "epic #3017: #3140: listSportLeagues answers in the platform's sport league order",
+    "useLineupPickValues": "epic #3017: #3140: ContestEntryDto participants carry tierNumber/price in lineup order, spends per event",
+    "lineupSpend": "epic #3017: #3140: ContestEntryDto participants carry tierNumber/price in lineup order, spends per event"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -969,5 +971,7 @@
   "orderCurrentContests": 0,
   "compareContestRows": 0,
   "byFeaturedOrder": 0,
-  "bySportLeagueDisplayOrder": 0
+  "bySportLeagueDisplayOrder": 0,
+  "useLineupPickValues": 0,
+  "lineupSpend": 0
 }

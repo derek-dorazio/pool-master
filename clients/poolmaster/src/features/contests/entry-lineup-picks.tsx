@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import { ContestType, formatDollars, type SportNoun } from '@poolmaster/shared/domain';
+import { LineupValue, formatDollars, type SportNoun } from '@poolmaster/shared/domain';
 import type { ContestEntryParticipantDetailDto } from '@/lib/api';
 import { Text } from '@/features/shared/ui';
 import { upperFirst } from '@/lib/upper-first';
@@ -7,19 +7,14 @@ import { upperFirst } from '@/lib/upper-first';
 /** The name track takes the slack; the value track is the leaderboard's total track. */
 const GRID_COLUMNS = 'minmax(6rem,1fr) minmax(48px,auto)';
 
-/** The value column's heading: a tiered lineup's tiers, a budget lineup's prices, and none for any other. */
-function valueHeading(contestType: ContestType) {
-  switch (contestType) {
-    case ContestType.TIERED:
+/** The value column's heading, for the value the API says the picks show (#3140); none when they show none. */
+function valueHeading(lineupValue: LineupValue | null) {
+  switch (lineupValue) {
+    case LineupValue.TIER:
       return displayString('page.contests.lineupTier');
-    case ContestType.BUDGET_PICK:
+    case LineupValue.PRICE:
       return displayString('page.contests.lineupPrice');
-    case ContestType.RANDOM_DRAW:
-    case ContestType.CLUTCH_CARD:
-    case ContestType.PICK_EM:
-    case ContestType.BRACKET:
-    case ContestType.SQUARES:
-    case ContestType.SURVIVOR:
+    case null:
       return null;
   }
 }
@@ -37,13 +32,14 @@ function pickValue(pick: ContestEntryParticipantDetailDto) {
  * contest, its price in a budget one, and nothing beside it in a random draw. No scores yet.
  */
 export function EntryLineupPicks({
-  contestType,
   entryId,
+  lineupValue,
   noun,
   picks,
 }: {
-  contestType: ContestType;
   entryId: string;
+  /** The value the API says each pick shows (`ContestEntryDto.lineupValue`). */
+  lineupValue: LineupValue | null;
   noun: SportNoun;
   /** The entry's picks in the event shown, in the API's lineup order, each with its tier or price (#3140). */
   picks: readonly ContestEntryParticipantDetailDto[];
@@ -51,7 +47,7 @@ export function EntryLineupPicks({
   if (picks.length === 0) {
     return <Text as="p" className="px-4 py-3" tone="muted" variant="meta">{displayString('page.contests.lineupNoPicks')}</Text>;
   }
-  const heading = valueHeading(contestType);
+  const heading = valueHeading(lineupValue);
   return (
     <div className="divide-y divide-border" data-testid={`contest-entry-picks-${entryId}`}>
       <div

@@ -21384,6 +21384,10 @@ export type ContestEntryDto = {
         price: number | null;
     }>;
     /**
+     * The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.
+     */
+    lineupValue?: 'TIER' | 'PRICE' | null;
+    /**
      * In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.
      */
     spends?: Array<{
@@ -23007,6 +23011,10 @@ export type ContestEntryResponse = {
             price: number | null;
         }>;
         /**
+         * The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.
+         */
+        lineupValue?: 'TIER' | 'PRICE' | null;
+        /**
          * In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.
          */
         spends?: Array<{
@@ -23097,6 +23105,10 @@ export type ContestEntryDetailResponse = {
              */
             price: number | null;
         }>;
+        /**
+         * The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.
+         */
+        lineupValue?: 'TIER' | 'PRICE' | null;
         /**
          * In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.
          */
@@ -23210,6 +23222,10 @@ export type MyContestEntriesResponse = {
              */
             price: number | null;
         }>;
+        /**
+         * The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.
+         */
+        lineupValue?: 'TIER' | 'PRICE' | null;
         /**
          * In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.
          */
@@ -23330,6 +23346,10 @@ export type ContestEntryListResponse = {
              */
             price: number | null;
         }>;
+        /**
+         * The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.
+         */
+        lineupValue?: 'TIER' | 'PRICE' | null;
         /**
          * In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.
          */
