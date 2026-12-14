@@ -2096,7 +2096,7 @@ export interface paths {
         };
         /**
          * List sport events
-         * @description One list of sport events, never paged: one Season's (`sportLeagueSeasonId`), one sport league's across its Seasons (`sportLeagueId`), or a sport's events in some statuses (`sport` with `status`). Exactly one is named, so the list never reads every event: 400 SPORT_EVENT_FILTER_REQUIRED otherwise. A root admin may read any of the three. Any other signed-in user, for contest setup, may list only one Season's events or a sport's in the statuses that can still take a contest (SCHEDULED, IN_PROGRESS), only of sport leagues switched on: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise (#1348). Each event carries its loaded field size, contest-setup readiness and tier count; a root admin's list also carries each event's adminCounts. DRAFT events (not yet released for contests) are listed for a root admin only. Who may call: SIGNED_IN.
+         * @description One list of sport events, never paged: one Season's (`sportLeagueSeasonId`), one sport league's across its Seasons (`sportLeagueId`), or a sport's events a contest can be made on now (`sport`), soonest first. Exactly one is named, so the list never reads every event: 400 SPORT_EVENT_FILTER_REQUIRED otherwise. A root admin may read any of the three. Any other signed-in user, for contest setup, may list one Season's events or a sport's events a contest can be made on, only of sport leagues switched on; naming a sport league's whole list answers 403 ROOT_ADMIN_ACCESS_REQUIRED (#1348). Each event carries its loaded field size, contest-setup readiness and tier count; a root admin's list also carries each event's adminCounts. DRAFT events (not yet released for contests) are listed for a root admin only. Who may call: SIGNED_IN.
          */
         get: operations["listEvents"];
         put?: never;
@@ -14166,15 +14166,13 @@ export interface components {
              */
             updatedAt: string;
         };
-        /** @description Which events to list: exactly one of a Season, a sport league, or a sport with statuses; 400 SPORT_EVENT_FILTER_REQUIRED otherwise. */
+        /** @description Which events to list: exactly one of a Season, a sport league, or a sport; 400 SPORT_EVENT_FILTER_REQUIRED otherwise. */
         SportEventListQuery: {
             /**
-             * @description A sport's events in the `status` statuses (both required together): what contest setup chooses from.
+             * @description A sport's events a contest can be made on now, soonest first: what contest setup chooses from. The API decides which events qualify (not finished or called off; for anyone but a root admin, also released and only of sport leagues switched on).
              * @enum {string}
              */
             sport?: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
-            /** @description With `sport` only: events in one of these lifecycle statuses; repeat the parameter for several. Contest setup asks for the statuses an event can still take a contest in. */
-            status?: ("DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
             /**
              * Format: uuid
              * @description One sport league's events, every Season (root admin only).
@@ -41479,10 +41477,8 @@ export interface operations {
     listEvents: {
         parameters: {
             query?: {
-                /** @description A sport's events in the `status` statuses (both required together): what contest setup chooses from. */
+                /** @description A sport's events a contest can be made on now, soonest first: what contest setup chooses from. The API decides which events qualify (not finished or called off; for anyone but a root admin, also released and only of sport leagues switched on). */
                 sport?: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
-                /** @description With `sport` only: events in one of these lifecycle statuses; repeat the parameter for several. Contest setup asks for the statuses an event can still take a contest in. */
-                status?: ("DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
                 /** @description One sport league's events, every Season (root admin only). */
                 sportLeagueId?: string;
                 /** @description One Season's events (SportLeagueSeasonDto). */
