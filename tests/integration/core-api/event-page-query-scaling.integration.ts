@@ -101,7 +101,8 @@ async function seedPage(offers: number, displayOrder: number, first = 0) {
 /**
  * Another active NFL page with an event of its own. One page's answer reads the sport's other
  * pages too, for its next up (#3140), so each run has more than one event to read, as a real
- * sport does: the 2-offer run is not the only one reading a single event.
+ * sport does: the 2-offer run is not the only one reading a single event. How many other pages the
+ * sport has is the list GET's dimension, pinned by its 2-pages-vs-20 case above.
  */
 function seedSiblingPage() {
   return seedPage(1, 999);

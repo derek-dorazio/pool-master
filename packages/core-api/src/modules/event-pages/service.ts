@@ -249,24 +249,30 @@ export function eventPagesChangeAt(views: readonly EventPageView[]): Date | null
 function upcomingOf(views: readonly EventPageView[], contestType?: ContestType): EventPageView[] {
   return views
     .flatMap((view) => {
-      const dated = contestType === undefined
-        ? view.offers.filter(({ offer }) => offer.isPrimary)
-        : view.offers;
-      if (dated.length === 0) return [];
-      // An offer whose slot has no date yet sorts after every dated one (#2623).
-      return [{ view, startDate: Math.min(...dated.map(({ nextSlot }) => nextSlot.startDate?.getTime() ?? Infinity)) }];
+      const startDate = upcomingStartOf(view, contestType);
+      return startDate === null ? [] : [{ view, startDate }];
     })
     .sort((left, right) => (left.startDate === right.startDate ? 0 : left.startDate - right.startDate))
     .map(({ view }) => view);
 }
 
+/**
+ * When a page starts, as the upcoming pages are ordered by it: the soonest next slot of its primary
+ * offers (of every offer when listing by contest type), Infinity while none has a date (#2623), so
+ * it sorts after every dated page; null for a page with no such offer, which is never upcoming.
+ */
+function upcomingStartOf(view: EventPageView, contestType?: ContestType): number | null {
+  const dated = contestType === undefined ? view.offers.filter(({ offer }) => offer.isPrimary) : view.offers;
+  return dated.length === 0 ? null : Math.min(...dated.map(({ nextSlot }) => nextSlot.startDate?.getTime() ?? Infinity));
+}
+
 /** The page after `view` among the sport's other `upcoming` pages (soonest first), as `EventPageReadView.nextUp` says (#3140). */
 function nextUpAfter(view: EventPageView, upcoming: readonly EventPageView[]): EventPageView | null {
-  const startOf = (other: EventPageView) => other.offers.find(({ offer }) => offer.isPrimary)?.nextSlot.startDate ?? null;
-  const start = startOf(view);
+  // The same start the upcoming pages are ordered by: one computation of a page's start.
+  const start = upcomingStartOf(view) ?? Infinity;
   return upcoming.find((other) => {
-    if (start === null) return true;
-    const otherStart = startOf(other);
-    return otherStart !== null && otherStart > start;
+    if (start === Infinity) return true;
+    const otherStart = upcomingStartOf(other) ?? Infinity;
+    return otherStart !== Infinity && otherStart > start;
   }) ?? null;
 }
