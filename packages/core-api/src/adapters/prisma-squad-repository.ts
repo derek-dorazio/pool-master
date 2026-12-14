@@ -108,7 +108,7 @@ export class PrismaSquadRepository implements SquadRepository {
     return this.written(id, { isActive: true });
   }
 
-  private async written(id: string, data: Prisma.SquadUpdateInput): Promise<Squad> {
+  private async written(id: string, data: Prisma.SquadUncheckedUpdateManyInput): Promise<Squad> {
     return mapToSquad(await forgettingReads(ReadMemoKey.squad, () => this.prisma.squad.update({ where: { id }, data })));
   }
 

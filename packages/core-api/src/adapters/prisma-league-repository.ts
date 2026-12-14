@@ -198,7 +198,7 @@ export class PrismaLeagueRepository implements LeagueRepository {
     return this.written(id, { isActive: true });
   }
 
-  private async written(id: string, data: Prisma.LeagueUpdateInput): Promise<League> {
+  private async written(id: string, data: Prisma.LeagueUncheckedUpdateManyInput): Promise<League> {
     return mapToLeague(await forgettingReads(ReadMemoKey.league, () => this.prisma.league.update({ where: { id }, data })));
   }
 

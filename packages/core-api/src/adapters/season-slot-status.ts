@@ -37,7 +37,7 @@ export type SeasonSlotColumns = WithoutStatus<Prisma.SportLeagueSeasonCompetitio
 /** Creates one Season slot in its first status (the column's default). Answers it as `select` picks it. */
 export function createSeasonSlot<S extends Prisma.SportLeagueSeasonCompetitionSlotSelect>(
   db: PrismaClient | Prisma.TransactionClient,
-  data: WithoutStatus<Prisma.SportLeagueSeasonCompetitionSlotUncheckedCreateInput>,
+  data: WithoutStatus<Prisma.SportLeagueSeasonCompetitionSlotCreateManyInput>,
   select: S,
 ) {
   return db.sportLeagueSeasonCompetitionSlot.create({ data, select });

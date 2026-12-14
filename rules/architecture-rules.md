@@ -738,7 +738,11 @@ model's unique keys (read from the Prisma DMMF) with a plain value.
   is typed `WithoutStatus<…>` (`adapters/without-status.ts`), so a value carrying a status does
   not compile wherever it was built (`updateGame` in `adapters/match-status.ts`).
   `poolmaster/guarded-status-writes` holds the owner file without reading the data, with no
-  marker and no exception, and refuses to run when a table has no owner named. Contest, contest
+  marker and no exception, and refuses to run when a table has no owner named. Because it does
+  not read the data, a `create`, `update` or `upsert` whose data could hold a relation write
+  leading to a tabled model is written as an object literal at the call, or typed so that it
+  holds no such relation (a row of columns, a `*Many` input); a tabled model's delegate is never
+  kept in a variable, passed on or reached by a computed key outside its owner. Contest, contest
   entry slot, sport event, Season slot, Season competition and phase, Match and Game, account,
   league and squad membership, and league and team-owner invitation status are held this way; a
   status the feed or a root admin sets

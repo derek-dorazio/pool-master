@@ -1842,7 +1842,7 @@ ruleTester.run('guarded-status-writes (a status with a transition table)', guard
     // The owner's file moves it, creates it and writes its other columns.
     { filename: '/repo/packages/core-api/src/adapters/prisma-pool-repository.ts', code: 'class R { async moveStatus(ids, move) { return this.prisma.pool.updateManyAndReturn({ where: { id: { in: ids }, status: { in: move.from } }, data: { status: move.to } }); } }' },
     { filename: '/repo/packages/core-api/src/adapters/prisma-pool-repository.ts', code: 'class R { async create(pool) { return this.prisma.pool.create({ data: { name: pool.name, status: INITIAL } }); } }' },
-    { filename: '/repo/packages/core-api/src/adapters/prisma-pool-repository.ts', code: 'export function updatePool(db, id, data) { return db.pool.update({ where: { id }, data }); }' },
+    { filename: '/repo/packages/core-api/src/adapters/prisma-pool-repository.ts', code: 'export function updatePool(db, id, data) { return db.pool.updateMany({ where: { id }, data }); }' },
     // Another file calls the function the owner exports.
     { filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts', code: 'class R { async rename(tx, id, name) { await updatePool(tx, id, { name }); } }' },
     // Another file reads by the status, and deletes rows.
@@ -1881,7 +1881,39 @@ ruleTester.run('guarded-status-writes (a status with a transition table)', guard
       code: 'class R { async touch(tx, key) { await tx.pool.upsert({ where: { key }, create: { key }, update: { seenAt: NOW } }); } }',
       errors: [{ messageId: 'notOwner' }],
     },
+    // The owner's own create, update or upsert with data the rule cannot read: it could hold a
+    // nested write of another tabled model. A `*Many` write, which takes columns only, is the way.
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-pool-repository.ts',
+      code: 'export function updatePool(db, id, data) { return db.pool.update({ where: { id }, data }); }',
+      errors: [{ messageId: 'unreadData' }],
+    },
+    // The delegate kept in a variable, passed on, or reached by a computed key.
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
+      code: 'class R { async open(tx, id) { const pools = tx.pool; await pools.update({ where: { id }, data: { status: "OPEN" } }); } }',
+      errors: [{ messageId: 'aliasedDelegate' }],
+    },
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
+      code: 'class R { async open(id) { await this.prisma["pool"].update({ where: { id }, data: { status: "OPEN" } }); } }',
+      errors: [{ messageId: 'aliasedDelegate' }],
+    },
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
+      code: 'class R { async open(tx, id) { await writeVia(tx.pool, id); } }',
+      errors: [{ messageId: 'aliasedDelegate' }],
+    },
   ]),
+});
+
+// The aliasing check knows a client by its name without types: a row's relation of the same name is not a delegate.
+ruleTester.run('guarded-status-writes (a row named like a delegate)', guardedStatusWrites, {
+  valid: withStatusOwners([
+    { filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts', code: 'function f(row) { return toPool(row.pool); }' },
+    { filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts', code: 'class R { async read(tx, id) { return tx.pool.findUnique({ where: { id } }); } }' },
+  ]),
+  invalid: [],
 });
 
 // #3223: a tabled model written under a relation of another model's write is the owner's too. The
@@ -1910,18 +1942,83 @@ ruleTester.run('guarded-status-writes (nested writes)', guardedStatusWrites, {
   ].map((each) => ({ ...each, options: CONTEST_OWNERS })),
 });
 
+// A list relation at the end of its schema line (`competitions SportLeagueSeasonCompetition[]`),
+// and data the rule cannot read on a model whose relations reach a tabled one (#3223 review).
+const COMPETITION_OWNERS = [{ tables: ['SEASON_COMPETITION_STATUS_MOVES'], owners: { SEASON_COMPETITION_STATUS_MOVES: { model: ['sportLeagueSeasonCompetition', 'sportLeagueSeasonPhase'], column: 'status', file: 'src/adapters/season-competition-status.ts' } } }];
+ruleTester.run('guarded-status-writes (list relations and unread data)', guardedStatusWrites, {
+  valid: [
+    // A literal with literal spreads only.
+    { filename: '/repo/packages/core-api/src/adapters/prisma-season-repository.ts', code: 'class R { async name(tx, id, n) { await tx.sportLeagueSeason.update({ where: { id }, data: { ...(n && { label: n }) } }); } }' },
+    // A `*Many` write takes columns only, so its data need not be read.
+    { filename: '/repo/packages/core-api/src/adapters/prisma-season-repository.ts', code: 'class R { async touch(tx, where, data) { await tx.sportLeagueSeason.updateMany({ where, data }); } }' },
+  ].map((each) => ({ ...each, options: COMPETITION_OWNERS })),
+  invalid: [
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-season-repository.ts',
+      code: 'class R { async add(tx, id) { await tx.sportLeagueSeason.update({ where: { id }, data: { competitions: { create: [] } } }); } }',
+      errors: [{ messageId: 'nestedNotOwner' }],
+    },
+    // Data built elsewhere, a spread of a variable, an argument that is not a literal, and an upsert's create.
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-season-repository.ts',
+      code: 'class R { async add(tx, built) { await tx.sportLeagueSeason.create({ data: built }); } }',
+      errors: [{ messageId: 'unreadData' }],
+    },
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-season-repository.ts',
+      code: 'class R { async add(tx, built) { await tx.sportLeagueSeason.create({ data: { ...built } }); } }',
+      errors: [{ messageId: 'unreadData' }],
+    },
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-season-repository.ts',
+      code: 'class R { async change(tx, args) { await tx.sportLeagueSeason.update(args); } }',
+      errors: [{ messageId: 'unreadData' }],
+    },
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-season-repository.ts',
+      code: 'class R { async put(tx, key, row) { await tx.sportLeagueSeason.upsert({ where: { key }, create: row, update: {} }); } }',
+      errors: [{ messageId: 'unreadData' }],
+    },
+    // A nested write whose own data cannot be read, under a relation that leads on to a tabled model.
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-season-repository.ts',
+      code: 'class R { async add(tx, id, rows) { await tx.sportLeague.update({ where: { id }, data: { seasons: { create: rows } } }); } }',
+      errors: [{ messageId: 'unreadNested' }],
+    },
+  ].map((each) => ({ ...each, options: COMPETITION_OWNERS })),
+});
+
 // One table may cover two models (a match and its games): both are written only in the owner's file.
 const TWO_MODEL_OWNERS = [{ tables: ['MATCH_STATUS_MOVES'], owners: { MATCH_STATUS_MOVES: { model: ['match', 'matchGame'], column: 'status', file: 'src/adapters/match-status.ts' } } }];
 ruleTester.run('guarded-status-writes (one table, two models)', guardedStatusWrites, {
   valid: [
     { filename: '/repo/packages/core-api/src/adapters/match-status.ts', code: 'export async function moveGame(tx, ids, move) { await tx.matchGame.updateMany({ where: { id: { in: ids }, status: { in: move.from } }, data: { status: move.to } }); }' },
-    { filename: '/repo/packages/core-api/src/adapters/match-status.ts', code: 'export function updateGame(db, id, data) { return db.matchGame.update({ where: { id }, data }); }' },
+    { filename: '/repo/packages/core-api/src/adapters/match-status.ts', code: 'export function updateGame(db, id, data) { return db.matchGame.updateMany({ where: { id }, data }); }' },
   ].map((each) => ({ ...each, options: TWO_MODEL_OWNERS })),
   invalid: [
     { filename: '/repo/packages/core-api/src/adapters/prisma-match-repositories.ts', code: 'class R { async end(tx, id) { await tx.match.update({ where: { id }, data: { status: "COMPLETED" } }); } }', errors: [{ messageId: 'notOwner' }] },
     { filename: '/repo/packages/core-api/src/adapters/prisma-match-repositories.ts', code: 'class R { async end(tx, id) { await tx.matchGame.update({ where: { id }, data: { status: "COMPLETED" } }); } }', errors: [{ messageId: 'notOwner' }] },
     { filename: '/repo/packages/core-api/src/adapters/prisma-match-repositories.ts', code: 'class R { async score(tx, id, ending) { await tx.matchGame.update({ where: { id }, data: { ending } }); } }', errors: [{ messageId: 'notOwner' }] },
   ].map((each) => ({ ...each, options: TWO_MODEL_OWNERS })),
+});
+
+// With type information, data the rule cannot read is accepted when its type holds none of the
+// model's relations that reach a tabled model, and refused when it holds one.
+const statusTypedDeclarations = `
+  declare const tx: { sportLeagueSeason: { update(args: unknown): Promise<void> } };
+  declare const columns: { label: string; startsAt: Date };
+  declare const withRelation: { label: string; competitions: unknown };
+  declare const anything: any;
+`;
+typedRuleTester.run('guarded-status-writes (typed data)', guardedStatusWrites, {
+  valid: [
+    { code: `${statusTypedDeclarations} async function f() { await tx.sportLeagueSeason.update({ where: { id: 'a' }, data: columns }); }`, filename: typedFixture, options: COMPETITION_OWNERS },
+    { code: `${statusTypedDeclarations} async function f() { await tx.sportLeagueSeason.update({ where: { id: 'a' }, data: { ...columns, label: 'b' } }); }`, filename: typedFixture, options: COMPETITION_OWNERS },
+  ],
+  invalid: [
+    { code: `${statusTypedDeclarations} async function f() { await tx.sportLeagueSeason.update({ where: { id: 'a' }, data: withRelation }); }`, filename: typedFixture, options: COMPETITION_OWNERS, errors: [{ messageId: 'unreadData' }] },
+    { code: `${statusTypedDeclarations} async function f() { await tx.sportLeagueSeason.update({ where: { id: 'a' }, data: anything }); }`, filename: typedFixture, options: COMPETITION_OWNERS, errors: [{ messageId: 'unreadData' }] },
+  ],
 });
 
 // A transition table with no owner stops the lint run: the rule cannot hold a column nobody owns.

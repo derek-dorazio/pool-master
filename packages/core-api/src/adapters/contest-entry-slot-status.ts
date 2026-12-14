@@ -76,6 +76,31 @@ export async function moveEntrySlotStatusOf(
   return (await moveEntrySlotStatus(tx, asked, move, at)).at(0) ?? null;
 }
 
+/** An entry's row for a slot to create, with the tiebreaker a roster contest keeps on it. */
+export interface EntrySlotCreate extends EntrySlotKey {
+  tiebreakerValue?: number | null;
+}
+
+/**
+ * Creates a new entry's rows, each in the initial status (the column's default). Answers them as
+ * `select` picks them.
+ */
+export function createEntrySlotsAndReturn<S extends Prisma.ContestEntrySlotSelect>(
+  db: PrismaClient | Prisma.TransactionClient,
+  slots: readonly EntrySlotCreate[],
+  select: S,
+) {
+  return db.contestEntrySlot.createManyAndReturn({ data: [...slots], select });
+}
+
+/**
+ * Writes the tiebreaker on every row of one entry, which a roster contest keeps on its one row
+ * (#2016); their statuses do not move. Answers the unsent statement.
+ */
+export function writeEntryTiebreaker(db: PrismaClient | Prisma.TransactionClient, contestEntryId: string, tiebreakerValue: number | null): Prisma.PrismaPromise<Prisma.BatchPayload> {
+  return db.contestEntrySlot.updateMany({ where: { contestEntryId }, data: { tiebreakerValue } });
+}
+
 /**
  * Writes the entries' rows for these slots that are not written yet, each in the initial status
  * (the column's default); a row already written is left as it is.
