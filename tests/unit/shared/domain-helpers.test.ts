@@ -5,7 +5,7 @@ import {
   contestEntrySlotStatus,
   extendRules,
   findSportRow,
-  isUrlSegment,
+  URL_SEGMENT_PATTERN,
 } from '@poolmaster/shared/domain';
 import { UpdateContestEntryRequestSchema } from '../../../packages/shared/dto';
 
@@ -21,14 +21,14 @@ describe('findSportRow', () => {
   });
 });
 
-describe('isUrlSegment', () => {
+describe('URL_SEGMENT_PATTERN', () => {
   it('accepts lower case words and digits joined by single dashes and refuses capitals, doubled dashes, an end dash and an empty segment', () => {
-    expect(isUrlSegment('championship-weekend')).toBe(true);
-    expect(isUrlSegment('Championship-Weekend')).toBe(false);
-    expect(isUrlSegment('championship--weekend')).toBe(false);
-    expect(isUrlSegment('weekend-')).toBe(false);
-    expect(isUrlSegment('')).toBe(false);
-    expect(isUrlSegment('formula-1')).toBe(true);
+    expect(URL_SEGMENT_PATTERN.test('championship-weekend')).toBe(true);
+    expect(URL_SEGMENT_PATTERN.test('Championship-Weekend')).toBe(false);
+    expect(URL_SEGMENT_PATTERN.test('championship--weekend')).toBe(false);
+    expect(URL_SEGMENT_PATTERN.test('weekend-')).toBe(false);
+    expect(URL_SEGMENT_PATTERN.test('')).toBe(false);
+    expect(URL_SEGMENT_PATTERN.test('formula-1')).toBe(true);
   });
 });
 
