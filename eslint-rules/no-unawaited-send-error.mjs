@@ -15,6 +15,11 @@
  * Allowed: `await sendError(...)`, `return sendError(...)`, an arrow returning it, or any use of
  * the value. Handlers are covered as well as hooks — returning the reply is the convention there,
  * and there is no case in which discarding it is the intent.
+ *
+ * Rule: rules/service-rules.md §3 *Route Authorization*
+ * Why lint: the standard `@typescript-eslint/no-floating-promises` (on, through
+ * `strictTypeChecked`) treats `void sendError(...)` as a deliberately ignored promise, and that
+ * `void` is exactly the bug; the compiler sees a legal `void` expression.
  */
 const NAME = 'sendError';
 

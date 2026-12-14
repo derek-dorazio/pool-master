@@ -16,6 +16,10 @@
  * Grandfathered files sit on a shrink-only count (`eslint-rules/dto-shape-baseline.json`).
  * The generated file is read once per lint process; a checkout without it reports nothing, since
  * `api:check` owns that failure.
+ *
+ * Rule: rules/domain-model-conventions-rules.md §17 *The web app holds no domain values*
+ * Why lint until #3162: once the web depends on the contract package alone (move D), the shapes it
+ * may name are the generated ones; until then structural typing accepts a local copy of a DTO.
  */
 import { readFileSync } from 'node:fs';
 import { relative, resolve, sep } from 'node:path';

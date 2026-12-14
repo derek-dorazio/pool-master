@@ -9,6 +9,10 @@
  * parts that pass a radius on (`TabbedCard`) are both covered. A radius passed through from a
  * prop (`radius={radius}`) is the caller's choice and is checked where the caller writes it. It
  * cannot see "panel" held in a variable first (`const corner = 'panel'`); review catches that.
+ *
+ * Rule: rules/ux-rules.md §12 *League Pages and Commissioner Tools*
+ * Why lint until #3163: the panel corner will be reachable only through a `PanelCard` component;
+ * today Tile takes it as a prop.
  */
 /** Whether an expression is, or can be, the string "panel": a literal, or either branch of a ternary or `&&`/`||`. */
 function mayBePanel(expression) {
