@@ -31,7 +31,6 @@ export function PickOption({
   return (
     <Button
       aria-pressed={isPicked}
-      className="justify-between"
       data-testid={testId}
       data-used={isUsed || undefined}
       disabled={isBusy || isUsed}
@@ -44,7 +43,7 @@ export function PickOption({
       size="sm"
       variant={isPicked ? 'subtle' : 'secondary'}
     >
-      {children}
+      <span className="min-w-0 flex-1">{children}</span>
       {isPicked ? <Check aria-label={displayString('page.contests.optionYourPick')} size={16} /> : null}
       {isUsed && !isPicked ? <Text tone="muted" variant="caption">{displayString('page.contests.optionUsed', { where: usedIn })}</Text> : null}
     </Button>

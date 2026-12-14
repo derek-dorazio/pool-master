@@ -58,13 +58,24 @@ describe("pool-master-3lo.1: shared Button primitives", () => {
     expect(screen.getByRole("button", { name: "Ravens" })).toHaveClass("bg-primary/10", "normal-case");
   });
 
-  it("lets a caller's class win over the row layout, such as a centred grid cell", () => {
-    render(<Button className="h-12 justify-center" layout="row" size="sm">Box</Button>);
+  it("places itself only through typed placement props, which add margin and width but no look", () => {
+    render(<Button placement={{ atRowEnd: true, inLine: "md", noShrink: true, width: "fullOnPhone" }}>Edit</Button>);
 
-    const cell = screen.getByRole("button", { name: "Box" });
+    const button = screen.getByRole("button", { name: "Edit" });
 
-    expect(cell).toHaveClass("h-12", "justify-center");
-    expect(cell).not.toHaveClass("h-auto", "justify-start");
+    expect(button).toHaveClass("ml-auto", "-my-2", "shrink-0", "w-full", "sm:w-auto");
+    expect(button).toHaveClass("h-12", "bg-primary");
+  });
+
+  it("marks a chosen choice row, so the picked option stands out from the rest", () => {
+    const { rerender } = render(<Button isSelected={false} layout="row" variant="choice">Scottie Scheffler</Button>);
+    const row = () => screen.getByRole("button", { name: "Scottie Scheffler" });
+
+    expect(row()).not.toHaveAttribute("data-selected");
+    expect(row()).toHaveClass("data-[selected]:border-primary", "px-4", "py-3");
+
+    rerender(<Button isSelected layout="row" variant="choice">Scottie Scheffler</Button>);
+    expect(row()).toHaveAttribute("data-selected", "true");
   });
 
   it("draws a row link the same way as a row button", () => {
