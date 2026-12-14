@@ -557,6 +557,11 @@ export const LineupValue = {
   PRICE: 'PRICE',
 } as const;
 export type LineupValue = (typeof LineupValue)[keyof typeof LineupValue];
+/** The order the values are declared in. */
+export const LineupValueOrder = explicitOrder<LineupValue>({
+  [LineupValue.TIER]: 0,
+  [LineupValue.PRICE]: 1,
+});
 
 /**
  * Where one side played one Game (#2046): at home, away, or NONE at a neutral site. Stored per
