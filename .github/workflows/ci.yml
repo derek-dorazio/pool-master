@@ -195,7 +195,9 @@ jobs:
       # Type-aware ESLint over packages/, scripts/ and tests/ outgrew Node's default ~4 GB heap
       # on the runner (#787 slice 4: main itself was at the limit), so it gets 6 GB.
       # typescript-eslint 8.72 pushed one program over 6 GB too (#1184), so lint:service now
-      # lints packages/ + scripts/ and tests/ in two ESLint processes (peaks ~5.2 and ~4.1 GB).
+      # lints packages/ + scripts/ and tests/ in separate ESLint processes. tests/ reached 6.4 GB
+      # on 968e562 (#3323), so it is three: unit, integration and the rest (~4.3, ~3.7, ~5.3 GB),
+      # and packages/core-api (~5.5 GB) runs apart from the other packages + scripts/ (~2.6 GB).
       - name: service - lint
         run: npm run lint:service
         env:

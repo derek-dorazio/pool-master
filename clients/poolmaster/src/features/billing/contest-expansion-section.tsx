@@ -10,7 +10,8 @@ import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { Button, ErrorState, formatMoneyCents, formatNumber, FormField, Input, LoadingState, Notice, SectionBody, SectionCard, SectionNote, SectionRow, SectionRows, SectionStack, useDisplayPreferences } from '@/features/shared/ui';
-import { useContestExpansionQuery } from './use-contest-expansion-query';
+import { contestExpansionReads, useContestExpansionQuery } from './use-contest-expansion-query';
+import { paymentReads } from './use-payments-queries';
 
 /** "12 of 50", or "12, no limit". */
 function describeEntries(state: ContestExpansionResponse, locale: string): string {
@@ -47,10 +48,10 @@ export function ContestExpansionSection({
   const { locale } = useDisplayPreferences();
   const expansionQuery = useContestExpansionQuery(leagueId, contestId);
   const invalidates = [
-    QueryKeys.contestExpansions.detail(leagueId, contestId),
+    ...contestExpansionReads(leagueId, contestId),
     QueryKeys.contests.detail(contestId),
     QueryKeys.contests.byLeague(leagueId),
-    QueryKeys.payments.all,
+    ...paymentReads(leagueId),
   ];
 
   const expandMutation = useInvalidatingMutation({

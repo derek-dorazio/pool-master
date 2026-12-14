@@ -1,9 +1,8 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { useQuery } from '@tanstack/react-query';
-import type { EmailPreferencesResponse } from '@poolmaster/shared/dto';
 import { OptionalEmailCategory } from '@poolmaster/shared/domain';
-import { getUserEmailPreferences } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { getUserEmailPreferencesOptions, getUserEmailPreferencesQueryKey } from '@/lib/api';
+import { readsOf } from '@/lib/api-reads';
 import { SELF_USER_ID } from './user-routing';
 
 /**
@@ -39,17 +38,24 @@ export const EMAIL_CATEGORY_COPY: Record<OptionalEmailCategory, { description: s
   },
 };
 
-export const SELF_EMAIL_PREFERENCES_KEY = QueryKeys.emailPreferences.detail(SELF_USER_ID);
+const OWN_EMAIL_PREFERENCES = { path: { userId: SELF_USER_ID } };
 
-async function fetchOwnEmailPreferences(): Promise<EmailPreferencesResponse> {
-  const response = await getUserEmailPreferences({ path: { userId: SELF_USER_ID } });
-  return response.data;
+/**
+ * The signed-in member's switches: their one cache entry, holding the API's whole answer. Built
+ * when asked, since the generated key carries the client's base URL.
+ */
+export function ownEmailPreferencesQueryKey() {
+  return getUserEmailPreferencesQueryKey(OWN_EMAIL_PREFERENCES);
+}
+
+/** The signed-in user's email preferences read: what a profile write or an unsubscribe makes stale. */
+export function ownEmailPreferenceReads() {
+  return [readsOf(getUserEmailPreferencesQueryKey, OWN_EMAIL_PREFERENCES)];
 }
 
 export function useOwnEmailPreferences(enabled = true) {
   return useQuery({
-    queryKey: SELF_EMAIL_PREFERENCES_KEY,
-    queryFn: fetchOwnEmailPreferences,
+    ...getUserEmailPreferencesOptions(OWN_EMAIL_PREFERENCES),
     enabled,
   });
 }

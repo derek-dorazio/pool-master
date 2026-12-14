@@ -105,6 +105,12 @@ export interface ParticipantValuationView {
   price: number | null;
 }
 
+/** One event's pick values in its set (#3140): each valued field row's tier number and price, and the set's salary cap. */
+export interface EventPickValues {
+  byRowId: ReadonlyMap<string, { tierNumber: number | null; price: number | null }>;
+  salaryCap: number | null;
+}
+
 /** What a field sync's tiering did (#1822): made or found already made, kept as an admin edited them, or none because the event has no tiers. */
 export type SyncedTiers =
   | { result: 'MADE' | 'UNCHANGED'; basis: FieldOrderBasis; tierCount: number }
@@ -399,6 +405,30 @@ export class SportEventTierService {
         slot === undefined ? [] : tierGroups(setTiers(slot, tiers.filter((tier) => tier.sportEventSlotId === slot.id)), valuations, participantIdByEntry),
       ];
     }));
+  }
+
+  /**
+   * Each event's pick values in the set `choice` names (#3140): every valued row's tier number and
+   * price, and the set's salary cap, keyed by event; an event with no set is absent. One read of
+   * the slots, their tiers and their valuations however many events, and no field read.
+   */
+  async pickValuesForSportEvents(sportEventIds: readonly string[], choice?: TierSetChoice): Promise<Map<string, EventPickValues>> {
+    const slots = await this.tierSetSlots(sportEventIds, choice);
+    const slotIds = [...slots.values()].map((slot) => slot.id);
+    const [tiers, valuations] = await Promise.all([
+      this.deps.tiers.findBySlots(slotIds, setKindOf(choice)),
+      this.deps.valuations.findBySlots(slotIds, setKindOf(choice)),
+    ]);
+    const tierNumberById = new Map(tiers.map((tier) => [tier.id, tier.tierNumber]));
+    return new Map([...slots].map(([sportEventId, slot]) => [sportEventId, {
+      salaryCap: slot.pricing?.salaryCap ?? null,
+      byRowId: new Map(valuations
+        .filter((valuation) => valuation.sportEventSlotId === slot.id)
+        .map((valuation) => [valuation.sportEventParticipantId, {
+          tierNumber: valuation.sportEventSlotTierId === null ? null : tierNumberById.get(valuation.sportEventSlotTierId) ?? null,
+          price: valuation.price,
+        }])),
+    }]));
   }
 
   /**

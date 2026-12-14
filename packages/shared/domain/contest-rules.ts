@@ -403,6 +403,19 @@ export function toCents(dollars: number): number {
 }
 
 /**
+ * What a budget lineup's picks cost, in whole cents: the one sum the pick room judges a lineup
+ * against its cap by and every read shows (#93, #3140). A pick with no price adds nothing.
+ */
+export function lineupSpentCents(prices: readonly (number | null | undefined)[]): number {
+  return prices.reduce<number>((sum, price) => sum + (price === null || price === undefined ? 0 : toCents(price)), 0);
+}
+
+/** `lineupSpentCents` in dollars, as the entry reads show it. */
+export function lineupSpent(prices: readonly (number | null | undefined)[]): number {
+  return lineupSpentCents(prices) / 100;
+}
+
+/**
  * Whether a team holding `entryCount` entries may start another under the contest's most entries
  * per team (null: no limit). The one rule the entry create applies under the contest's lock and
  * the contest reads answer as `canEnter` (#2633).

@@ -1,6 +1,6 @@
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
-import { BoardLayout, ContestEntryStatus, ContestType, MatchSideOutcome, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { BoardLayout, ContestEntryStatus, ContestType, LineupValue, MatchSideOutcome, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { ContestLeaderboardResponseSchema } from '@poolmaster/shared/dto';
 import {
   type ContestSportEventRow,
@@ -451,21 +451,32 @@ describe('contest entry mappers', () => {
     expect(dto.slots.map((slot) => Object.keys(slot).sort())).toEqual([['contestSeasonSlotId', 'status'], ['contestSeasonSlotId', 'status']]);
   });
 
-  it('shows an entry\'s picks when given, each with its field row and when it was picked', () => {
-    const dto = toContestEntryDto({ ...row, tiebreakerValue: 140 }, { name: 'Squad' }, [
-      { pickId: 'p1', sportEventParticipantId: 'sep-1', sportEventId: 'event-1', participantId: 'x1', participantName: 'One', pickedAt: CREATED },
-      {
-        pickId: 'p2',
-        sportEventParticipantId: 'sep-2',
-        sportEventId: 'event-1',
-        participantId: 'x2',
-        participantName: 'Two',
-        pickedAt: CREATED,
-      },
-    ]);
+  it('shows an entry\'s picks when given, each with its field row, when it was picked, its tier and price, the value its picks show, and the entry\'s spends', () => {
+    const dto = toContestEntryDto({ ...row, tiebreakerValue: 140 }, { name: 'Squad' }, {
+      lineupValue: LineupValue.PRICE,
+      participants: [
+        { pickId: 'p1', sportEventParticipantId: 'sep-1', sportEventId: 'event-1', participantId: 'x1', participantName: 'One', pickedAt: CREATED, tierNumber: null, price: 12_000 },
+        {
+          pickId: 'p2',
+          sportEventParticipantId: 'sep-2',
+          sportEventId: 'event-1',
+          participantId: 'x2',
+          participantName: 'Two',
+          pickedAt: CREATED,
+          tierNumber: 2,
+          price: null,
+        },
+      ],
+      spends: [{ sportEventId: 'event-1', spent: 12_000, salaryCap: 50_000 }],
+    });
 
     expect(dto.tiebreakerValue).toBe(140);
-    expect(dto.participants?.map((pick) => [pick.sportEventParticipantId, pick.pickedAt])).toEqual([['sep-1', CREATED.toISOString()], ['sep-2', CREATED.toISOString()]]);
+    expect(dto.participants?.map((pick) => [pick.sportEventParticipantId, pick.pickedAt, pick.tierNumber, pick.price])).toEqual([
+      ['sep-1', CREATED.toISOString(), null, 12_000],
+      ['sep-2', CREATED.toISOString(), 2, null],
+    ]);
+    expect(dto.lineupValue).toBe(LineupValue.PRICE);
+    expect(dto.spends).toEqual([{ sportEventId: 'event-1', spent: 12_000, salaryCap: 50_000 }]);
   });
 
   it('wraps an entry for its single, detail, list and own-entries responses, the list counting its entries', () => {

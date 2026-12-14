@@ -6,7 +6,7 @@ import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { HelpTip, Notice, QueryState, SectionBody, SectionCard, SectionRow, SectionRows, Switch } from '@/features/shared/ui';
-import { EMAIL_CATEGORY_COPY, SELF_EMAIL_PREFERENCES_KEY, useOwnEmailPreferences } from '../email-preferences';
+import { EMAIL_CATEGORY_COPY, ownEmailPreferencesQueryKey, useOwnEmailPreferences } from '../email-preferences';
 import { SELF_USER_ID } from '../user-routing';
 
 type EmailPreferenceChange = { category: OptionalEmailCategory; enabled: boolean };
@@ -26,7 +26,7 @@ export function MyAccountNotificationsSection() {
       return response.data;
     },
     onSuccess: (preferences) => {
-      queryClient.setQueryData(SELF_EMAIL_PREFERENCES_KEY, preferences);
+      queryClient.setQueryData(ownEmailPreferencesQueryKey(), preferences);
     },
     onError: (error) => {
       logger.warn({ action: 'emailPreferences.update.failed', err: error }, 'Email preference update failed');
