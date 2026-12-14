@@ -99,7 +99,7 @@ import { providerLookupOf } from '../modules/ingestion/provider-lookup';
 import { setProviderCatalog } from '../adapters/provider-catalog';
 import { IngestionService } from '../modules/ingestion/ingestion-service';
 import { plansModule } from '../modules/plans/routes';
-import { PlanEntitlementsService } from '../modules/plans/plan-entitlements-service';
+import { createPlanEntitlements } from '../modules/plans/wiring';
 import { PLAN_SETTINGS } from '../modules/plans/plan-settings';
 import { BILLING_SETTINGS } from '../modules/billing/billing-settings';
 import { billingModule } from '../modules/billing/routes';
@@ -280,10 +280,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     logger: app.log,
   });
   // The one reader of PLAN_CONFIG: what each league's plan allows (#944).
-  const planEntitlements = new PlanEntitlementsService({
-    leagues: adapters.leagues,
-    readConfig: () => appSettings.get(PLAN_SETTINGS),
-  });
+  const planEntitlements = createPlanEntitlements(adapters, () => appSettings.get(PLAN_SETTINGS));
   // One email outbox for the whole app; EMAIL_CONFIG and the league's plan decide on every email whether it is queued.
   const { email, sender: emailSender, deliveryEvents, preferences: emailPreferences, test: emailTest, retention: emailRetention, systemEmails } = createEmailOutbox({
     ports: adapters,

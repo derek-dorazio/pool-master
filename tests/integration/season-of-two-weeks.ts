@@ -3,8 +3,6 @@
  * with two games, for the tests of a week being its covered slot (18.A0) and settling when its slot
  * completes (18.A). An OPEN straight-up pick'em contest covers both weeks, with one entry.
  */
-import { PrismaBracketSeatRepository } from '../../packages/core-api/src/adapters/prisma-bracket-seat-repository';
-import { PrismaPollRankReader } from '../../packages/core-api/src/adapters/prisma-poll-rank-reader';
 import { randomUUID } from 'node:crypto';
 import {
   BackgroundJobStatus,
@@ -19,18 +17,7 @@ import {
   entrySlotIdsOf,
   matchPlaceOf,
 } from '@poolmaster/shared/domain';
-import {
-  PrismaContestConfigurationRepository,
-  PrismaContestEntryRepository,
-  PrismaContestEntryRoundMatchPredictionRepository,
-  PrismaContestRepository,
-  PrismaParticipantRepository,
-  PrismaSportEventParticipantRepository,
-  PrismaSportEventRepository,
-  PrismaSportEventRoundMatchRepository,
-  PrismaSquadMembershipRepository,
-} from '../../packages/core-api/src/adapters';
-import { PredictionService } from '../../packages/core-api/src/modules/selections/prediction-service';
+import { buildPredictionService } from '../../packages/core-api/src/composition/services';
 import { automaticResettlesDueNow } from '../support/automatic-resettle';
 import { expectDefined } from '../support/expect-defined';
 import { expect } from '@jest/globals';
@@ -55,20 +42,9 @@ export const GAMES_PER_WEEK = 2;
 
 export function predictionService() {
   const prisma = getPrisma();
-  return new PredictionService({
+  return buildPredictionService(integrationAdapters(prisma), {
     now: () => new Date(),
-    seats: new PrismaBracketSeatRepository(prisma),
-    polls: new PrismaPollRankReader(prisma),
     domainEvents: testDomainEvents(),
-    contests: new PrismaContestRepository(prisma),
-    configurations: new PrismaContestConfigurationRepository(prisma),
-    entries: new PrismaContestEntryRepository(prisma),
-    squadMemberships: new PrismaSquadMembershipRepository(prisma),
-    sportEvents: new PrismaSportEventRepository(prisma),
-    matches: new PrismaSportEventRoundMatchRepository(prisma),
-    field: new PrismaSportEventParticipantRepository(prisma),
-    participants: new PrismaParticipantRepository(prisma),
-    predictions: new PrismaContestEntryRoundMatchPredictionRepository(prisma),
   });
 }
 
@@ -146,7 +122,7 @@ export async function seedSeasonOfTwoWeeks() {
       rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }),
     },
   });
-  const contest = expectDefined(await new PrismaContestRepository(prisma).findById(created.id));
+  const contest = expectDefined(await integrationAdapters(prisma).contests.findById(created.id));
   const entry = await prisma.contestEntry.create({
     data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: { create: entrySlotIdsOf(contest).map((contestSeasonSlotId) => ({ contestSeasonSlotId })) } },
   });
@@ -155,7 +131,7 @@ export async function seedSeasonOfTwoWeeks() {
   const weekInput = (slot: typeof week1Slot) => ({ contestId: contest.id, entryId: entry.id, contestSeasonSlotId: expectDefined(slot).contestSeasonSlotId, actorUserId: owner.userId });
   /** Each week's status on the entry's own row for it. */
   const statuses = async () => {
-    const stored = expectDefined(await new PrismaContestEntryRepository(prisma).findByIdWithSquad(entry.id));
+    const stored = expectDefined(await integrationAdapters(prisma).contestEntries.findByIdWithSquad(entry.id));
     return contest.coveredSlots.map((slot) => contestEntrySlotStatus(stored, slot.contestSeasonSlotId));
   };
   return { event, contest, entry, commissioner: seeded.commissioner, week1: { input: weekInput(week1Slot), ...expectDefined(weeks[0]) }, week2: { input: weekInput(week2Slot), ...expectDefined(weeks[1]) }, statuses };
@@ -168,7 +144,7 @@ export function homePicks(games: readonly Awaited<ReturnType<typeof createMatchR
 
 /** Every game of `gameIds` played, the home team winning 20-17. */
 export async function playGames(sportEventId: string, gameIds: readonly string[], completedAt = new Date()) {
-  const matches = new PrismaSportEventRoundMatchRepository(getAppPrisma());
+  const matches = integrationAdapters(getAppPrisma()).sportEventRoundMatches;
   const games = (await matches.findBySportEvent(sportEventId)).filter((game) => gameIds.includes(game.id));
   for (const game of games) {
     await matches.applyResult({ result: singleGameResult(game, { winnerSideNumber: HOME_SIDE, scores: [17, 20], completedAt }), sideFills: [], standings: [] });
@@ -221,7 +197,7 @@ export async function seasonPlayed(completedAt = new Date()) {
 
 /** The app's Match result writer, as the sync's game scores and a root admin's test results reach it. */
 export function matchResults() {
-  return createMatchResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings());
+  return createMatchResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), () => new Date());
 }
 
 /** Both weeks of the season completed through the root admin's slot status, and every job that followed run. */
@@ -239,7 +215,7 @@ export async function seasonSettled() {
  */
 export async function seasonResettled() {
   const season = await seasonSettled();
-  const game = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(season.event.id)).find((match) => match.id === season.week1.games[0]?.id));
+  const game = expectDefined((await integrationAdapters(getAppPrisma()).sportEventRoundMatches.findBySportEvent(season.event.id)).find((match) => match.id === season.week1.games[0]?.id));
   await matchResults().recordResult(season.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 24 }, { sideNumber: HOME_SIDE, score: 20 }] });
   await drainBackgroundJobs();
   await createTestUser({ displayName: 'Re-settle Twice Admin', isRootAdmin: true });
