@@ -48,19 +48,21 @@ function budgetRoom(selected: string[]): SelectionStateResponse {
 const budget = LINEUP_RULES[ContestType.BUDGET_PICK];
 
 describe('budget lineup rules on the entry page', () => {
-  it('adds a golfer and recounts the spend in cents, keeping the server\'s cheapest fill', () => {
-    const next = budget.applySelection(budgetRoom(['a']), 'b', 'entry-1');
+  it('adds a golfer at once but keeps the server\'s spend until the pick\'s answer brings the next one', () => {
+    const room = budgetRoom(['a']);
+    const next = budget.applySelection(room, 'b', 'entry-1');
 
     expect(next.selectionGroups?.[0]?.selectedParticipantIds).toEqual(['a', 'b']);
     expect(next.isComplete).toBe(true);
-    expect(next.lineupSummary).toMatchObject({ spent: 90.01, remaining: 9.99, isOverBudget: false, openSlots: 0, cheapestFill: 10 });
+    expect(next.lineupSummary).toEqual(room.lineupSummary);
   });
 
-  it('removes a held golfer when tapped again', () => {
-    const next = budget.applySelection(budgetRoom(['a', 'b']), 'a', 'entry-1');
+  it('removes a held golfer when tapped again, leaving the spend to the server', () => {
+    const room = budgetRoom(['a', 'b']);
+    const next = budget.applySelection(room, 'a', 'entry-1');
 
     expect(next.selectionGroups?.[0]?.selectedParticipantIds).toEqual(['b']);
-    expect(next.lineupSummary).toMatchObject({ spent: 40.01, openSlots: 1 });
+    expect(next.lineupSummary).toEqual(room.lineupSummary);
   });
 
   it('changes nothing for a new golfer on a full roster, since the server refuses that pick', () => {
