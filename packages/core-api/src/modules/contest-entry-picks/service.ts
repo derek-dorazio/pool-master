@@ -16,6 +16,9 @@ import type {
   LockedEntryEvent,
   LockedEntryPick,
 } from './types';
+// This service still holds Prisma (#3004). Move B slice 3 puts its transaction behind a port, and
+// these adapter imports, the entry status owner's two functions included, move there with it:
+// do not copy this import into another module.
 import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder, insertBackgroundJobs, lockContestEntryRow, lockContestRow, moveEntrySlotStatus, moveEntrySlotStatusOf } from '../../adapters';
 import { forgettingReads, ReadMemoKey } from '../../core/request-read-memo';
 import { mayFailOnConstraint } from '../../core/unit-of-work';
