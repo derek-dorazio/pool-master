@@ -53,8 +53,9 @@ suite, a browser journey, a person) outranks a finding from a code scan.
     concept in `domain-model-concepts.md`, a rule in one rules section. Everything else cites it.
 
 15. **One way in.** Every way of putting data into the product, a screen, a file upload, a
-    skill, a GitHub workflow, a script, a bulk load from a scrape or a screenshot, a provider
-    feed, calls the API, and the API calls the same service, so every entry is checked by the
+    skill, a GitHub workflow, a script, a bulk load from a scrape or a screenshot, calls a
+    route of the API, and a provider feed arrives through a job or a webhook the API itself
+    runs. Each of them calls the same service, so every entry is checked by the
     same validation and written by the same model, the same transaction, the same events, jobs
     and audit. A new way in is a new caller of an existing route. Where the caller cannot use
     that route as it is (a file instead of a form, a machine instead of a person), it gets its
@@ -120,7 +121,8 @@ schema.prisma (model, /// docs)
   composition root builds a database client; and a route file receives services and builds
   nothing, so a new route cannot bring its own writer. The only programs outside the API that
   connect to the database are the ones that run before it can: the migration runner and the
-  environment reset. They create no business data.
+  environment reset. A migration seeds setup facts only (definitions, Seasons, mappings,
+  template rows), never results, fields or member data.
 - **A way in for machines is still a route.** A bulk load, an upload or a pushed feed is a
   route with its own access role, whose handler hands the same service the same command a
   screen would, one item or many. Its results show in the same sync runs, findings and audit.
@@ -139,7 +141,7 @@ the right-hand column, and a slice of the move deletes that column when it lands
 | C. Route access (#3161) | `access` on every route, one enforcer | Per-route auth hook, public path list entry, authorization opt-out |
 | D. Web contract (#3162, epic #3017) | A contract entry holding the SDK, enums and display strings; the web depends on it alone | Web import of logic, limits or definitions from `@poolmaster/shared`; entry in the web shared-imports list |
 | E. One owner per state; services get no queue (#3152, #3160) | A transition table and one `move` method per status; computed columns written by their owner's method only; job fan-out and re-queue as return values | Write of a status or computed column outside its owner; queue call from a service; `poolmaster-allow-direct-job` or `poolmaster-allow-computed-write` marker |
-| F. One way in (owner 2026-12-14) | Every script, skill and workflow that enters or changes business data calls the API; the database credential is held by the API service and the migration runner alone | Script, skill step or workflow that opens a database connection to write business data (today: the test-user workflow's `bootstrap-users.mjs`, and the loaders the one-way-in tickets list); second parser, validator or writer for data a route already takes |
+| F. One way in (owner 2026-12-14) | Every script, skill and workflow that enters or changes business data calls the API; the database credential is held by the API service and the migration runner alone | Script, skill step or workflow that opens a database connection to write business data (today: the test-user workflow's `bootstrap-users.mjs`); second parser, validator or writer for data a route or the feed's writer already takes (today: the unused mock feed provider package, #1981, and the loader, paste-upload and test-only write paths the feed and admin framework's slices remove once ticketed) |
 
 Sections of other rules files that describe the old mechanisms (baselines and ratchets, allow
 markers, the raw-SQL marker, the web shared-imports list, the per-route gates) stay accurate
