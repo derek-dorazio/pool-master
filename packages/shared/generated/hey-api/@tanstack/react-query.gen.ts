@@ -1963,7 +1963,7 @@ export const listEventPagesQueryKey = (options?: Options<ListEventPagesData>) =>
 /**
  * List event pages
  *
- * The active event pages with a slot coming, of one sport or every sport, soonest first, each with its offers and their next Season slots: How to Play's and the welcome page's Coming up row, an event page's next up and the Clutch Card calendar. Public: no session is needed, and it holds nothing about any league or user. Who may call: PUBLIC. More than 600 requests a minute from one address answer 429 RATE_LIMITED.
+ * The active event pages with a slot coming, of one sport or every sport, soonest first, each with its offers and their next Season slots: How to Play's and the welcome page's Coming up row and the Clutch Card calendar (an event page's next up comes with the page, #3140). Public: no session is needed, and it holds nothing about any league or user. Who may call: PUBLIC. More than 600 requests a minute from one address answer 429 RATE_LIMITED.
  */
 export const listEventPagesOptions = (options?: Options<ListEventPagesData>) => queryOptions<ListEventPagesResponse, ListEventPagesError, ListEventPagesResponse, ReturnType<typeof listEventPagesQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -2003,7 +2003,7 @@ export const getEventPageAtSportAddressQueryKey = (options: Options<GetEventPage
 /**
  * Get an event page by its address before the league was in it
  *
- * One event page by the address pages had before #2466, the sport's URL segment then the page's, which shared links and link previews still carry. The page's URL segment is unique site-wide, so this finds the one page; its `path` is the address to move to. Active or retired: a retired page has no offers and names the page its URL redirects to, if any. Each offer carries its slot definition's next Season slot that can still take the contest (the one under way, else the soonest upcoming), with the event that owns it, and whether Create contest would take it now (OPEN) or later (NOT_YET); an offer with no such slot is left out. 404 EVENT_PAGE_NOT_FOUND when no page has that address. Public: no session is needed, and it holds nothing about any league or user. Who may call: PUBLIC. More than 600 requests a minute from one address answer 429 RATE_LIMITED.
+ * One event page by the address pages had before #2466, the sport's URL segment then the page's, which shared links and link previews still carry. The page's URL segment is unique site-wide, so this finds the one page; its `path` is the address to move to. It answers the page as the full address does, its `nextUp` too. Active or retired: a retired page has no offers and names the page its URL redirects to, if any. Each offer carries its slot definition's next Season slot that can still take the contest (the one under way, else the soonest upcoming), with the event that owns it, and whether Create contest would take it now (OPEN) or later (NOT_YET); an offer with no such slot is left out. 404 EVENT_PAGE_NOT_FOUND when no page has that address. Public: no session is needed, and it holds nothing about any league or user. Who may call: PUBLIC. More than 600 requests a minute from one address answer 429 RATE_LIMITED.
  */
 export const getEventPageAtSportAddressOptions = (options: Options<GetEventPageAtSportAddressData>) => queryOptions<GetEventPageAtSportAddressResponse, GetEventPageAtSportAddressError, GetEventPageAtSportAddressResponse, ReturnType<typeof getEventPageAtSportAddressQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
