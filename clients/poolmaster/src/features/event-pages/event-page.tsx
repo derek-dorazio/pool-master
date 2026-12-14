@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/shared/display-strings';
 import { useEffect, useMemo, useRef, type ReactElement } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { EventPageOfferState } from '@poolmaster/shared/domain';
-import type { EventPageDto, EventPageOfferDto } from '@/lib/api';
+import type { EventPageDto, EventPageOfferDto, EventPageResponse } from '@/lib/api';
 import { isAddressLeadingNowhere } from './event-page-address';
 import { getLogger } from '@/lib/logger';
 import { previewOffer } from '@/features/plans/preview-offer';
@@ -13,11 +13,10 @@ import { LandingSection } from './components/landing-section';
 import { NextUpCard } from './components/next-up-card';
 import { PhotoHero } from './components/photo-hero';
 import { StartButton } from './components/start-button';
-import { withPrimaryOffer } from './event-page-offers';
 import { EVENT_PAGE_ACTIONS, eventPageCopy, eventPageOfferCopy, SLOT_DATE_TO_BE_SET, type EventPageCopy } from './event-page-copy';
 import { buildHowToPlaySportPath } from './event-page-paths';
 import type { StartRequest } from './start-path';
-import { useEventPageAtSportAddressQuery, useEventPageQuery, useUpcomingEventPagesQuery } from './use-event-pages-query';
+import { useEventPageAtSportAddressQuery, useEventPageQuery } from './use-event-pages-query';
 
 /** The page's three steps to a running pool, as How to Play tells them. */
 function readySteps(): readonly { title: string; body: string }[] {
@@ -58,18 +57,13 @@ function OfferCard({ copy, offer, page, testId }: { copy: EventPageCopy; offer: 
   );
 }
 
-function EventPageContent({ page }: { page: EventPageDto }) {
+function EventPageContent({ page, nextUp }: { page: EventPageDto; nextUp: EventPageResponse['nextUp'] }) {
   const displayPreferences = useDisplayPreferences();
   const copy = eventPageCopy(page);
   const sportName = page.sportName;
   const primary = page.offers.find((offer) => offer.isPrimary);
   const plansQuery = useLeaguePlansQuery();
   const gift = plansQuery.data ? previewOffer(plansQuery.data, displayPreferences.locale) : null;
-  const sportPagesQuery = useUpcomingEventPagesQuery(page.sport);
-  // poolmaster-allow-list-lookup: the sport's few upcoming event pages, shown as what comes next
-  const nextUp = withPrimaryOffer((sportPagesQuery.data ?? []).filter((other) => other.id !== page.id))
-    .find(({ primary: other }) => primary === undefined || primary.nextSlot.startDate === null
-      || (other.nextSlot.startDate !== null && other.nextSlot.startDate > primary.nextSlot.startDate));
   const startRequest: StartRequest = { sportUrlSegment: page.sportUrlSegment, sportLeagueUrlSegment: page.sportLeagueUrlSegment, urlSegment: page.urlSegment, templateId: primary?.template.id ?? null };
   const hero = useRef<HTMLDivElement>(null);
 
@@ -117,9 +111,9 @@ function EventPageContent({ page }: { page: EventPageDto }) {
       {nextUp ? (
         <NextUpCard
           actionLabel={displayString('page.eventPages.eventSeeWaysTo')}
-          name={eventPageCopy(nextUp.page).name}
+          name={eventPageCopy(nextUp).name}
           testId="event-page-next-up"
-          to={nextUp.page.path}
+          to={nextUp.path}
         />
       ) : null}
 
@@ -169,11 +163,11 @@ export function EventPage() {
   if (pending !== null || !pageQuery.data) {
     return pending;
   }
-  const page = pageQuery.data;
+  const page = pageQuery.data.eventPage;
   if (!page.isActive) {
     return page.redirectTo ? <Navigate replace to={page.redirectTo.path} /> : <MovedPage />;
   }
-  return <EventPageContent page={page} />;
+  return <EventPageContent nextUp={pageQuery.data.nextUp} page={page} />;
 }
 
 /**
@@ -192,7 +186,7 @@ export function EventPageAtSportAddress() {
   if (pending !== null || !pageQuery.data) {
     return pending;
   }
-  return <Navigate replace to={pageQuery.data.path} />;
+  return <Navigate replace to={pageQuery.data.eventPage.path} />;
 }
 
 /** The loading line or the error while a page read has no answer yet; null once it has one. */

@@ -145,7 +145,7 @@ describe('BalldontlieAdapter (soccer: the Premier League)', () => {
         ['9', 'Fulham'],
       ]);
       expect(detail?.games).toHaveLength(5);
-      expect(detail?.games?.[0]).toMatchObject({ slotPlace: reg(11), homeTeamExternalId: '12', awayTeamExternalId: '9' });
+      expect(detail?.games?.[0]).toMatchObject({ slotPlace: reg(11), teams: { homeExternalId: '12', awayExternalId: '9' } });
       expect(detail?.games?.[0].games[0]?.providerGameId).toMatch(/^\d+$/);
       expect(detail?.games?.[0].scheduledAt?.at).toBeInstanceOf(Date);
       expect(requestLine(harness.api)).toEqual(['/epl/v2/matches?season=2026&per_page=100', '/epl/v2/teams?season=2026']);
@@ -238,7 +238,9 @@ describe('BalldontlieAdapter (soccer: the FIFA World Cup)', () => {
 
     expect(detail).toMatchObject({ externalId: '2026', sport: Sport.SOCCER });
     expect(detail?.participants.map((team) => team.name)).toEqual(['Argentina', 'France', 'Morocco', 'Spain']);
-    expect(detail?.games).toHaveLength(16);
+    expect(detail?.games?.filter((game) => game.teams !== null)).toHaveLength(16);
+    // The later knockout matches the feed lists before their teams are decided come with none (#3252), for their kickoffs.
+    expect(detail?.games?.filter((game) => game.teams === null)).toHaveLength(15);
     expect(detail?.games?.[0]).toMatchObject({ slotPlace: post(2) });
     expect(worldCupRequests(harness.api)).toEqual(['/fifa/worldcup/v1/matches?seasons[]=2026&per_page=100', '/fifa/worldcup/v1/teams?seasons[]=2026']);
   });

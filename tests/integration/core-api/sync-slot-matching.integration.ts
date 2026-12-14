@@ -1370,7 +1370,7 @@ describe('A root admin confirms a Season slot\'s games through the API, and the 
   ]);
   const put = (seasonSlotId: string | undefined, gameIds: readonly string[], viewer: TestUserResult) =>
     getApp().inject({ method: 'PUT', url: `/api/v1/events/season-slots/${seasonSlotId ?? ''}/games`, headers: viewer.headers, payload: { gameIds } });
-  const game = (id: string, home: string, away: string) => ({ games: [{ providerGameId: id, gameNumber: 1 }], homeTeamExternalId: home, awayTeamExternalId: away, scheduledAt: timed(new Date('2027-12-04T21:00:00Z')) });
+  const game = (id: string, home: string, away: string) => ({ games: [{ providerGameId: id, gameNumber: 1 }], teams: { homeExternalId: home, awayExternalId: away }, scheduledAt: timed(new Date('2027-12-04T21:00:00Z')) });
   const team = (externalId: string) => ({ externalId, providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, name: `Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE, metadata: {} });
 
   it('lists the Season\'s feed games with no code, proposing those in the slot\'s window, confirms the one listed, and the events sync then the field sync hand the slot\'s event exactly that game', async () => {
@@ -1929,8 +1929,8 @@ describe('the sync jobs run twice over the same feed', () => {
     ...weekFive(), idKind: ProviderEventIdKind.EVENT, externalId, providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, name: 'NFL Week 5', venue: undefined, endDate: undefined,
     participants: ['kc', 'buf', 'bal', 'pit'].map(team),
     games: [
-      { games: [{ providerGameId: 'g-kc-buf', gameNumber: 1 }], slotPlace: reg(5), homeTeamExternalId: 'buf', awayTeamExternalId: 'kc', scheduledAt: timed(new Date('2027-10-07T00:15:00Z')) },
-      { games: [{ providerGameId: 'g-bal-pit', gameNumber: 1 }], slotPlace: reg(5), homeTeamExternalId: 'pit', awayTeamExternalId: 'bal', scheduledAt: timed(new Date('2027-10-10T17:00:00Z')) },
+      { games: [{ providerGameId: 'g-kc-buf', gameNumber: 1 }], slotPlace: reg(5), teams: { homeExternalId: 'buf', awayExternalId: 'kc' }, scheduledAt: timed(new Date('2027-10-07T00:15:00Z')) },
+      { games: [{ providerGameId: 'g-bal-pit', gameNumber: 1 }], slotPlace: reg(5), teams: { homeExternalId: 'pit', awayExternalId: 'bal' }, scheduledAt: timed(new Date('2027-10-10T17:00:00Z')) },
     ],
   });
   /** A league whose week 5 the events sync made, and that week's event with the provider id it is linked by. */

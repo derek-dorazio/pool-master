@@ -19,9 +19,10 @@ import {
 } from './nba-contract';
 import { START_END_DATE_REQUEST } from './provider-slot-places';
 import { readRoster } from './roster-read';
-import { type PlayoffGame, type PlayoffTeam } from './series-playoffs';
+import { listedPlayoffGame, type ListedPlayoffGame, type PlayoffTeam } from './series-playoffs';
 import type { PlayoffsSource, SeriesLeaguePaths } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
+import { listedTeamsOf, statusHasStarted } from './competition-status';
 
 /** A field the document leaves optional but without which a row cannot be placed or scored. */
 function required<Value>(value: Value | undefined, path: string, row: string, field: string): Value {
@@ -47,26 +48,26 @@ export function toNbaPlayoffTeams(teams: readonly NbaTeam[], path: string): Play
   return teams.map((team) => toNbaPlayoffTeam(team, path));
 }
 
-export function toNbaPlayoffGame(game: NbaGame, path: string): PlayoffGame {
+/** A game with both its teams, or none while the league lists it before they are known (#3252). */
+export function toNbaPlayoffGame(game: NbaGame, path: string): ListedPlayoffGame {
   const row = `game ${game.id === undefined ? '(no id)' : String(game.id)}`;
+  const teams = listedTeamsOf(game.home_team, game.visitor_team, { path, game: row, homeField: 'home_team', awayField: 'visitor_team' }, statusHasStarted(game.status_state));
   // A game's tip-off, or its day where the league has not set the time yet. A day alone parses as
   // midnight UTC, so such a game sorts before that day's timed games. A day is enough for what reads
   // it: the event's first and last days, and which series starts last, the final starting days
   // after the last conference final.
   const start = game.datetime ?? required(game.date, path, row, 'date');
-  return {
+  return listedPlayoffGame({
     id: required(game.id, path, row, 'id'),
     season: required(game.season, path, row, 'season'),
     postseason: required(game.postseason, path, row, 'postseason'),
     start: Date.parse(start),
     // `datetime` is the tip-off; `date` alone is a day the league has not timed yet (#3068).
     startPrecision: game.datetime ? StartPrecision.DATE_TIME : StartPrecision.DATE,
-    home: toNbaPlayoffTeam(required(game.home_team, path, row, 'home_team'), path),
-    away: toNbaPlayoffTeam(required(game.visitor_team, path, row, 'visitor_team'), path),
     state: game.status_state,
     homeScore: game.home_team_score ?? null,
     awayScore: game.visitor_team_score ?? null,
-  };
+  }, teams === null ? null : { home: toNbaPlayoffTeam(teams.home, path), away: toNbaPlayoffTeam(teams.away, path) });
 }
 
 /**

@@ -50,10 +50,10 @@ async function slotKindsOf(providerLeagueCode: string, games: readonly ProviderS
 }
 
 describe('An NCAA tournament game is placed by its vendor round through the slot mappings (#2442)', () => {
-  it('places the men\'s First Four on the play-in slot and the round of 64 on its slot', async () => {
+  it('places the men\'s First Four on the play-in slot, the round of 64 on its slot, and each later round\'s game the vendor lists before its teams are known on that round\'s slot (#3252)', async () => {
     const games = toNcaaScheduledGames(ncaabBracketListSchema.parse({ data: ncaaFullBracket() }).data);
 
-    expect(await slotKindsOf('ncaab', games)).toEqual(['PLAY_IN', 'PLAY_IN', ...Array.from({ length: 30 }, () => 'ROUND_OF_64')]);
+    expect(await slotKindsOf('ncaab', games)).toEqual(['PLAY_IN', 'PLAY_IN', ...Array.from({ length: 30 }, () => 'ROUND_OF_64'), 'ROUND_OF_32', 'ROUND_OF_16', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL']);
   });
 
   it('places the men\'s championship, the vendor\'s last round, on the final', async () => {
