@@ -11,9 +11,9 @@ import '@poolmaster/shared/dto/errors.dto';
 import '@poolmaster/shared/dto/activity.dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { restrictToRootAdmin } from '../../core/root-admin-guard';
 import { toActivityJobDto } from '../../mappers';
 import type { ActivityService } from './activity-service';
+import { AccessRole } from '../../plugins/route-access';
 
 export interface ActivityModuleOptions {
   activity: ActivityService;
@@ -24,11 +24,11 @@ export const ACTIVITY_RETRIES_PER_MINUTE = 20;
 
 export function activityModule(fastify: FastifyInstance, opts: ActivityModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
-  restrictToRootAdmin(fastify);
 
   const envelope = schemaRef('ErrorEnvelope');
 
   fastify.get('/', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Activity'],
       summary: 'List background jobs for the Activity grid',
@@ -52,6 +52,7 @@ export function activityModule(fastify: FastifyInstance, opts: ActivityModuleOpt
   });
 
   fastify.post('/jobs/:jobId/retry', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Activity'],
       summary: 'Run a failed background job again',

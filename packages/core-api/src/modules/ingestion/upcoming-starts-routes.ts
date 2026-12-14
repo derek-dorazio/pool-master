@@ -8,10 +8,10 @@ import '@poolmaster/shared/dto/errors.dto';
 // Registers the named components this route $refs.
 import '@poolmaster/shared/dto/upcoming-starts.dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
-import { restrictToRootAdmin } from '../../core/root-admin-guard';
 import { toUpcomingStartsResponse } from '../../mappers/upcoming-starts.mapper';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import { type UpcomingStartsService } from './upcoming-starts-service';
+import { AccessRole } from '../../plugins/route-access';
 
 export interface UpcomingStartsModuleOptions {
   upcomingStarts: UpcomingStartsService;
@@ -19,11 +19,11 @@ export interface UpcomingStartsModuleOptions {
 
 export function upcomingStartsModule(fastify: FastifyInstance, opts: UpcomingStartsModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
-  restrictToRootAdmin(fastify);
 
   const envelope = schemaRef('ErrorEnvelope');
 
   fastify.get('/', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Ingestion'],
       summary: 'List upcoming starts',

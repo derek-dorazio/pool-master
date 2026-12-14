@@ -1,11 +1,11 @@
 /**
  * #193 — the contest routes reached by `:contestId` authorized nowhere: any signed-in user could
  * read, rename or delete any contest by id. Reads now require membership of the contest's league
- * (`requireMemberOfLeague`); writes require its commissioner (`requireCommissionerForContest`).
+ * (`LEAGUE_MEMBER` access); writes require its commissioner (`COMMISSIONER`, #3161).
  *
  * Real HTTP through the generated SDK against a spawned server, because a route-level gate is only
  * observable there. Each denial also re-reads the contest as its commissioner, so a 403 that still
- * wrote fails too. That is not hypothetical: `requireCommissionerForContest` sent its 403 without
+ * wrote fails too. That is not hypothetical: the contest commissioner gate sent its 403 without
  * awaiting the reply, so Fastify ran the handler anyway and the write landed behind the refusal —
  * on the four lifecycle routes it already guarded, as well as on the routes #193 gates with it.
  */

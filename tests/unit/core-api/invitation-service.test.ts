@@ -1,3 +1,5 @@
+import { takenKeyError } from '../../support/unique-key-taken';
+import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { expect } from '@jest/globals';
 import {
   InvitationService,
@@ -753,7 +755,6 @@ describe('InvitationService', () => {
         await service.acceptInvitation('valid-code', 'new-user', { name: '  Beer Bellies ', iconKey: TeamIconKey.TURBO_TURTLE_MIDNIGHT });
 
         expect(squadRepo.create).toHaveBeenCalledWith(expect.objectContaining({ name: 'Beer Bellies', iconKey: TeamIconKey.TURBO_TURTLE_MIDNIGHT }));
-        expect(squadRepo.findByLeagueAndName).toHaveBeenCalledTimes(1);
         expect(squadRepo.editDetails).not.toHaveBeenCalled();
       });
 
@@ -786,11 +787,11 @@ describe('InvitationService', () => {
         expect(squadRepo.editDetails).toHaveBeenCalledWith('former-squad', { name: 'Beer Bellies', iconKey: TeamIconKey.TURBO_TURTLE_MIDNIGHT });
       });
 
-      it('refuses a returning member\'s join with SQUAD_NAME_TAKEN when another team holds the name they chose for their old team', async () => {
-        const { service, squadRepo } = returning({ findByLeagueAndName: jest.fn().mockResolvedValue({ id: 'other-squad' }) });
+      it('refuses a returning member\'s join with SQUAD_NAME_TAKEN when the league\'s name key refuses the name they chose for their old team', async () => {
+        const { service, squadRepo } = returning({ editDetails: jest.fn().mockRejectedValue(await takenKeyError(UniqueKey.SQUAD_NAME)) });
 
         await expect(service.acceptInvitation('valid-code', 'new-user', { name: 'Taken' })).rejects.toMatchObject({ code: 'SQUAD_NAME_TAKEN' });
-        expect(squadRepo.editDetails).not.toHaveBeenCalled();
+        expect(squadRepo.editDetails).toHaveBeenCalledWith('former-squad', { name: 'Taken' });
       });
 
       it('writes nothing more to the team when neither a name nor a different icon is sent', async () => {
@@ -802,10 +803,8 @@ describe('InvitationService', () => {
         expect(squadRepo.editDetails).not.toHaveBeenCalled();
       });
 
-      it('refuses the join with SQUAD_NAME_TAKEN, inside its transaction, when another team holds the chosen name', async () => {
-        const squadRepo = createMockSquadRepo({
-          findByLeagueAndName: jest.fn().mockImplementation(async (_leagueId: string, name: string) => (name === 'Taken' ? { id: 'other-squad' } : null)),
-        });
+      it('refuses the join with SQUAD_NAME_TAKEN, inside its transaction, when the league\'s name key refuses the chosen name', async () => {
+        const squadRepo = createMockSquadRepo({ create: jest.fn().mockRejectedValue(await takenKeyError(UniqueKey.SQUAD_NAME)) });
         const { service } = joining(squadRepo);
 
         await expect(service.acceptInvitation('valid-code', 'new-user', { name: 'Taken' })).rejects.toMatchObject({ code: 'SQUAD_NAME_TAKEN' });
