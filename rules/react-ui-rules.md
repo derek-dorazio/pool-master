@@ -101,7 +101,8 @@ backend/web boundary: a fact the web works out is a second computation of it, wh
   column sort, filters and search let the *user* reorder and narrow them. Rows enter the grid
   in the API's order, with no sort or filter applied by the screen; a grid's default sort is
   the API's order. A user choosing a view of the rows is not the screen deciding for them.
-- **Still allowed:** formatting a value for display (dates, numbers, money, display strings
+- **Still allowed:** user-driven view state (which tab is open, which row is expanded, the
+  search text typed into a `DataGrid`); formatting a value for display (dates, numbers, money, display strings
   through the shared formatters and the display-strings module) and pure layout (which
   columns show at a width, splitting a list the API sent into rows of a fixed size). Ordering
   an enum marked `alphabeticalOrder` by its display strings in the reader's language
@@ -116,7 +117,14 @@ backend/web boundary: a fact the web works out is a second computation of it, wh
   contests can reach thousands of rows in a large league, so a commissioner screen listing
   them uses `DataGrid` (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools* item 7, *Lists scale*), unless the screen is
   purpose-built UI such as a leaderboard, a board or a pick room. A small fixed list (a
-  league's commissioners, a team's owners) stays a plain list.
+  league's commissioners, a team's owners) stays a plain list. A purpose-built screen that
+  offers a search or a filter (a leaderboard's search and **My entries** switch) sends it to
+  the API as a query parameter and shows the rows that come back; only `DataGrid` narrows
+  rows in the browser.
+- **Read models per resource, not per screen.** The API answers in display order with the
+  facts a screen shows, shaped per resource (a contest's leaderboard, a league's members),
+  so two screens showing the same resource read the same answer rather than each getting an
+  endpoint of its own.
 - **Review:** `rules/review-triggers.md` §9 item 13 reads every web diff for this.
 
 ### Low-Level Transport Exceptions
