@@ -9,7 +9,7 @@ import { QueryKeys } from '@/lib/query-keys';
  */
 export function useLeagueContestsQuery(leagueId: string) {
   return useQuery({
-    queryKey: QueryKeys.contests.list({ leagueId }),
+    queryKey: QueryKeys.contests.byLeague(leagueId),
     queryFn: async (): Promise<ContestDto[]> => {
       const response = await listContests({ path: { id: leagueId } });
 

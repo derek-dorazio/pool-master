@@ -17,7 +17,7 @@ import { withPrimaryOffer } from './event-page-offers';
 import { EVENT_PAGE_ACTIONS, eventPageCopy, eventPageOfferCopy, SLOT_DATE_TO_BE_SET, type EventPageCopy } from './event-page-copy';
 import { buildHowToPlaySportPath } from './event-page-paths';
 import type { StartRequest } from './start-path';
-import { useEventPageAtSportAddressQuery, useEventPageQuery, useEventPagesQuery } from './use-event-pages-query';
+import { useEventPageAtSportAddressQuery, useEventPageQuery, useUpcomingEventPagesQuery } from './use-event-pages-query';
 
 /** The page's three steps to a running pool, as How to Play tells them. */
 function readySteps(): readonly { title: string; body: string }[] {
@@ -65,7 +65,7 @@ function EventPageContent({ page }: { page: EventPageDto }) {
   const primary = page.offers.find((offer) => offer.isPrimary);
   const plansQuery = useLeaguePlansQuery();
   const gift = plansQuery.data ? previewOffer(plansQuery.data, displayPreferences.locale) : null;
-  const sportPagesQuery = useEventPagesQuery(page.sport, { upcoming: true });
+  const sportPagesQuery = useUpcomingEventPagesQuery(page.sport);
   // poolmaster-allow-list-lookup: the sport's few upcoming event pages, shown as what comes next
   const nextUp = withPrimaryOffer((sportPagesQuery.data ?? []).filter((other) => other.id !== page.id))
     .find(({ primary: other }) => primary === undefined || primary.nextSlot.startDate === null

@@ -1,5 +1,5 @@
 import type { ContestType, Sport } from '@poolmaster/shared/domain';
-import type { ContestConfigTemplateDto, SportLeagueDto, SportLeagueListResponse } from '@/lib/api';
+import type { ContestConfigTemplateDto, SportDto, SportLeagueDto, SportLeagueListResponse } from '@/lib/api';
 
 /**
  * One contest type on the contest types pages (#803): a format as one sport league offers it. It
@@ -23,13 +23,14 @@ export interface ContestCatalogLeague {
   tiles: ContestTypeTile[];
 }
 
-export interface ContestCatalogSport<Group> {
-  sport: Sport;
-  /** The sport's URL segment, its name in the page's link: `?sport=golf`. */
-  urlSegment: string;
-  name: string;
+/**
+ * One sport's section: the sport and its URL segment (its name in the page's link, `?sport=golf`)
+ * as the API sends a sport, its name as a sport league carries it, and the section's groups.
+ */
+export type ContestCatalogSport<Group> = Pick<SportDto, 'sport' | 'urlSegment'> & {
+  name: SportLeagueDto['sportName'];
   groups: Group[];
-}
+};
 
 /** The default first, then by sort order, then by key, so a page reads the same on every load. */
 function byFeaturedOrder(left: ContestConfigTemplateDto, right: ContestConfigTemplateDto) {

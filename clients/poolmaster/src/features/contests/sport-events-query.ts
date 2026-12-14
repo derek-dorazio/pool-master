@@ -1,5 +1,5 @@
 import type { Sport } from '@poolmaster/shared/domain';
-import { queryOptions, skipToken } from '@tanstack/react-query';
+import { queryOptions, skipToken, useQueries } from '@tanstack/react-query';
 import { listEvents, type SportEventDto } from '@/lib/api';
 import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
@@ -22,4 +22,9 @@ export function sportEventsQueryOptions(sport: Sport | null, enabled: boolean) {
     enabled,
     retry: false,
   });
+}
+
+/** Each sport's events a contest can still be made on, in `sports` order. */
+export function useSportEventsQueries(sports: readonly Sport[]) {
+  return useQueries({ queries: sports.map((sport) => sportEventsQueryOptions(sport, true)) });
 }

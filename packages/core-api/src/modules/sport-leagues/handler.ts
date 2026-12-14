@@ -8,7 +8,6 @@ import type {
   CreateTestSlotRequest,
   NextSportLeagueSeasonProposalResponse,
   SportLeagueListQuery,
-  SportLeagueParticipantListQuery,
   SportLeagueListResponse,
   SportLeagueParticipantRankingsRequest,
   SportLeagueEventOverviewListResponse,
@@ -188,10 +187,13 @@ export function buildSportLeagueHandlers(
       return reply.status(204).send();
     },
 
-    listParticipants: async (
-      request: FastifyRequest<SportLeagueParams & { Querystring: SportLeagueParticipantListQuery }>,
-    ): Promise<ParticipantListResponse> => {
-      const participants = await sportLeagues.listParticipants(request.params.sportLeagueId, request.query.testData ?? false);
+    listParticipants: async (request: FastifyRequest<SportLeagueParams>): Promise<ParticipantListResponse> => {
+      const participants = await sportLeagues.listParticipants(request.params.sportLeagueId);
+      return { participants: participants.map(mapParticipantToDto) };
+    },
+
+    listTestParticipants: async (request: FastifyRequest<SportLeagueParams>): Promise<ParticipantListResponse> => {
+      const participants = await sportLeagues.listTestParticipants(request.params.sportLeagueId);
       return { participants: participants.map(mapParticipantToDto) };
     },
 

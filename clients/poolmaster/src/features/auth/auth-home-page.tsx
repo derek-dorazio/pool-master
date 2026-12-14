@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { useEffect, useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -26,14 +26,8 @@ import {
   joinTeamHeadline,
   signInHeadline,
 } from "@/features/contest-types/public-headlines";
-import {
-  fetchInvitationPreview,
-  getInvitationPreviewQueryKey,
-} from "@/features/leagues/invitation-preview";
-import {
-  fetchTeamOwnerInvitationPreview,
-  getTeamOwnerInvitationPreviewQueryKey,
-} from "@/features/teams/team-owner-invitation-preview";
+import { useInvitationPreviewQuery } from "@/features/leagues/use-invitation-preview-query";
+import { useTeamOwnerInvitationPreviewQuery } from "@/features/teams/use-team-owner-invitation-preview-query";
 import { parseRouteState } from "@/routes/route-state";
 import { resolvePostAuthDestination } from "./post-auth-destination";
 import { ApiError, extractErrorMessage, throwApiError } from "@/lib/errors";
@@ -101,18 +95,8 @@ export function AuthHomePage() {
     () => parseTeamInviteCode(destination),
     [destination],
   );
-  const invitePreviewQuery = useQuery({
-    queryKey: getInvitationPreviewQueryKey(inviteCode ?? ""),
-    queryFn: () => fetchInvitationPreview(inviteCode ?? ""),
-    enabled: Boolean(inviteCode),
-    retry: false,
-  });
-  const teamInvitePreviewQuery = useQuery({
-    queryKey: getTeamOwnerInvitationPreviewQueryKey(teamInviteCode ?? ""),
-    queryFn: () => fetchTeamOwnerInvitationPreview(teamInviteCode ?? ""),
-    enabled: Boolean(teamInviteCode),
-    retry: false,
-  });
+  const invitePreviewQuery = useInvitationPreviewQuery(inviteCode);
+  const teamInvitePreviewQuery = useTeamOwnerInvitationPreviewQuery(teamInviteCode);
   // An event page's start (#1008) waits behind sign-up; the banner says what it is starting.
   const startRequest = useMemo(() => parseStartReturnPath(destination), [destination]);
   const inviteContext = invitePreviewQuery.data ?? null;

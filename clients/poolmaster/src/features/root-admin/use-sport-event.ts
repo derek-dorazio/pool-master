@@ -1,16 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
-import { getEventBracket, getSeasonSlotBracketSeats, getSeasonSlotGames, listEventPlayerField, listEventSlotTiebreakers } from '@/lib/api';
+import { getSeasonSlotBracketSeats, getSeasonSlotGames, listEventPlayerField, listEventSlotTiebreakers } from '@/lib/api';
 import { sportEventRoundsQueryOptions } from '@/features/contests/use-bracket-round-label';
 import type {
   SportEventPlayerFieldRowDto,
-  SportEventRoundMatchDto,
   SeasonSlotBracketSeatsDto,
   SeasonSlotGamesDto,
   SportEventSlotTiebreakerDto,
 } from '@/lib/api';
 import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
-import { eventFieldQueryOptions } from '@/features/contests/use-event-games';
+import { eventFieldQueryOptions, eventGamesQueryOptions } from '@/features/contests/use-event-games';
 import { sportEventQueryOptions } from '@/features/contests/use-contest-schedule';
 import { slotFieldQueryOptions, slotTiersQueryOptions } from '@/features/contests/use-lineup-pick-values';
 
@@ -141,16 +140,7 @@ export function useSeasonSlotBracketSeatsQuery(seasonSlotId: string) {
 
 /** A bracket event's matches in match-number order (#698); empty until its bracket is loaded. */
 export function useSportEventBracketQuery(eventId: string) {
-  return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.bracket(eventId),
-    queryFn: async (): Promise<SportEventRoundMatchDto[]> => {
-      const response = await getEventBracket({ path: { eventId } });
-      if (!response.data?.matches) {
-        throwApiError(response.error, 'Event bracket response is missing data.');
-      }
-      return response.data.matches;
-    },
-    enabled: eventId !== '',
-    retry: false,
-  });
+  // The one read of an event's games, under the key the contest pages use too (#3136); an event
+  // write's `sportEvents.detail` invalidation covers it.
+  return useQuery(eventGamesQueryOptions(eventId));
 }

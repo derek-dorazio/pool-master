@@ -1,7 +1,8 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
+import { useSelectionStateQuery } from './use-selection-state';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { getSelectionState, selectContestPick, submitContestEntry, unselectContestPick, updateContestEntry, type SelectionStateResponse } from '@/lib/api';
+import { selectContestPick, submitContestEntry, unselectContestPick, updateContestEntry, type SelectionStateResponse } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { ContestEntryStatus, ContestType } from '@poolmaster/shared/domain';
 import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
@@ -64,21 +65,7 @@ export function RosterContestEntryPage() {
 
   const entryQuery = useContestEntryQuery(contestId, entryId);
 
-  const selectionStateQuery = useQuery({
-    queryKey: selectionStateQueryKey,
-    queryFn: async (): Promise<SelectionState> => {
-      const response = await getSelectionState({
-        path: { contestId },
-        query: requestedEventId ? { entryId, sportEventId: requestedEventId } : { entryId },
-      });
-      if (!response.data) {
-        throwApiError(response.error, 'Selection state response is missing data.');
-      }
-      return response.data;
-    },
-    enabled: Boolean(contestId && entryId),
-    retry: false,
-  });
+  const selectionStateQuery = useSelectionStateQuery(contestId, entryId, requestedEventId ?? undefined);
 
   // The league is the URL's: every contest page lives under its league (#1393).
   const leagueCode = useContestLeagueCode();

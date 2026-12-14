@@ -13,11 +13,12 @@ import { accountActionError } from './my-account-helpers';
 
 type AccountDialog = 'lifecycle' | 'delete' | null;
 
-type AccountStatusResponse = { data?: { user?: UserDto }; error?: unknown };
+/** The SDK's own answer to inactivate or reactivate: no shape of our own to drift from it. */
+type AccountStatusCall = () => ReturnType<typeof disableUser<false>> | ReturnType<typeof enableUser<false>>;
 
 /** Inactivating or reactivating the account: the same call shape, session update and toast. */
 function useAccountStatusAction(
-  call: () => Promise<AccountStatusResponse>,
+  call: AccountStatusCall,
   missingDataMessage: string,
   successTitle: string,
   onClose: () => void,
@@ -54,13 +55,13 @@ export function MyAccountAccountSection({ user }: { user: UserDto }) {
   const isInactive = user.status !== UserStatus.ACTIVE;
 
   const inactivateAction = useAccountStatusAction(
-    async () => (await disableUser({ path: { userId: SELF_USER_ID } })),
+    () => disableUser({ path: { userId: SELF_USER_ID } }),
     'Inactivate-account response is missing data.',
     displayString('page.account.accountAccountInactivated'),
     () => setDialog(null),
   );
   const reactivateAction = useAccountStatusAction(
-    async () => (await enableUser({ path: { userId: SELF_USER_ID } })),
+    () => enableUser({ path: { userId: SELF_USER_ID } }),
     'Reactivate-account response is missing data.',
     displayString('page.account.accountAccountReactivated'),
     () => setDialog(null),

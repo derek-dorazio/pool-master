@@ -1,16 +1,12 @@
 import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { getProviderSyncRun } from '@/lib/api';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { ReadOnlyDetailModal } from '@/features/shared/ui';
-import { throwApiError } from '@/lib/errors';
-import { QueryKeys } from '@/lib/query-keys';
+import { useProviderSyncRunQuery } from './use-provider-sync-run-query';
 import { PRODUCT_NAME, ProviderSyncRunStatus } from '@poolmaster/shared/domain';
 import {
   formatJsonPayload,
   getDetailsSection,
   type ProviderSyncRun,
-  type ProviderSyncRunDetail,
 } from './root-admin-sync-utils';
 import { SyncRunDetail } from './sync-run-detail';
 import { buildRunEvidenceRows, formatEventValue } from './sync-run-status';
@@ -24,17 +20,7 @@ export function SyncRunDialog({
   run: ProviderSyncRun;
 }) {
   // The list carries each run's outcome only; its detailed diagnostics load when it is opened (#1174).
-  const runDetailQuery = useQuery({
-    queryKey: QueryKeys.rootAdmin.providerSyncRun(run.id),
-    queryFn: async (): Promise<ProviderSyncRunDetail> => {
-      const response = await getProviderSyncRun({ path: { syncRunId: run.id } });
-      if (!response.data) {
-        throwApiError(response.error, 'Provider sync run response is missing data.');
-      }
-      return response.data;
-    },
-    retry: false,
-  });
+  const runDetailQuery = useProviderSyncRunQuery(run.id);
   const runDetails = runDetailQuery.data?.details;
 
   const evidenceRows = useMemo(() => buildRunEvidenceRows(runDetails), [runDetails]);

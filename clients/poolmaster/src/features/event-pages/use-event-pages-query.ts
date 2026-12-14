@@ -61,15 +61,15 @@ export function useEventPageAtSportAddressQuery(sportUrlSegment: string | undefi
 }
 
 /**
- * The active event pages, of one sport or every sport. With `upcoming`, only the pages with an
- * slot coming, soonest first (#1202): the Coming up rows and an event page's next up. With
- * `contestType`, only that type's offers and the pages with one (#2507): the Clutch Card page.
+ * The active event pages with a slot coming, soonest first (#1202), of one sport or every sport:
+ * the Coming up rows and an event page's next up. With `contestType`, only that type's offers and
+ * the pages with one (#2507): the Clutch Card page.
  */
-export function useEventPagesQuery(sport?: Sport, { upcoming = false, contestType }: { upcoming?: boolean; contestType?: ContestType } = {}) {
+export function useUpcomingEventPagesQuery(sport: Sport | null, contestType: ContestType | null = null) {
   return useQuery({
-    queryKey: QueryKeys.eventPages.list(sport ?? null, upcoming, contestType ?? null),
+    queryKey: QueryKeys.eventPages.upcoming(sport, contestType),
     queryFn: async (): Promise<EventPageDto[]> => {
-      const response = await listEventPages({ query: { ...(sport ? { sport } : {}), ...(upcoming ? { upcoming } : {}), ...(contestType ? { contestType } : {}) } });
+      const response = await listEventPages({ query: { ...(sport ? { sport } : {}), ...(contestType ? { contestType } : {}) } });
       if (!response.data?.eventPages) {
         throwApiError(response.error, 'Event page list response is missing data.');
       }
