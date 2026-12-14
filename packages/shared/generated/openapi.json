@@ -51245,7 +51245,7 @@
             "type": "array",
             "items": {
               "type": "integer",
-              "minimum": -9007199254740991,
+              "minimum": 1,
               "maximum": 9007199254740991
             },
             "description": "The rounds the board shows a column for, in round order (#3140): every round a field row has, and each round a withdrawn golfer's pick counts as unplayed. A client draws these columns and never works them out from the field."
