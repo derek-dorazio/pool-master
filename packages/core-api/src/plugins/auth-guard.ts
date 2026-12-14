@@ -5,6 +5,8 @@
  *   route's config, and documents the route's session and roles in the API.
  * - `onRequest`, before validation: a root-admin-only route refuses everyone else with 401/403, so
  *   a non-admin's malformed request is not answered 400, which would tell them its shape.
+ * - `preValidation`: a signed delivery (`WEBHOOK_SIGNED`) is checked by the route's verifier once
+ *   its body is parsed and before its schema, so an unsigned caller learns nothing about its shape.
  * - `preHandler`: it verifies the access token and attaches the user, then checks the route's
  *   league, team or account role in its scope. A route open without a session skips both, reading
  *   an optional session where its reason says so.
@@ -30,6 +32,7 @@ import {
   declaredAccess,
   effectiveRoles,
   enforceScopedAccess,
+  verifyDelivery,
   isRootAdminOnly,
   readsOptionalSession,
   type RouteAccess,
@@ -204,6 +207,10 @@ function authGuardPlugin(fastify: FastifyInstance): void {
 
   fastify.addHook('onRequest', async (request: FastifyRequest, reply: FastifyReply) => {
     if (isRootAdminOnly(accessOf(request))) await admitRootAdmin(request, reply, jwtSecret);
+  });
+
+  fastify.addHook('preValidation', async (request: FastifyRequest, reply: FastifyReply) => {
+    await verifyDelivery(accessOf(request), request, reply);
   });
 
   fastify.decorateRequest('authUser', undefined);

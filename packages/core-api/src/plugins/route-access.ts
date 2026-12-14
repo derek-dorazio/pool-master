@@ -18,8 +18,8 @@
  *
  * The auth guard is the one enforcer (`auth-guard.ts`): at boot it refuses a route that declares
  * nothing (the handler-only `fastify.get(path, handler)` form, which the type cannot reach) and a
- * `PUBLIC` route whose path parameter is not a public address or a token; per request it reads the
- * session, checks the roles in the scope, and hands the handler what it resolved (the team actor,
+ * `PUBLIC` route whose path parameter is not a public address or a token; per request it checks a
+ * signed delivery's signature (`DeliveryVerifier`), reads the session, checks the roles in the scope, and hands the handler what it resolved (the team actor,
  * `requireSquadActor`). No route adds an access hook of its own.
  */
 import type {
@@ -34,7 +34,7 @@ export enum AccessRole {
   PUBLIC = 'PUBLIC',
   /** Anyone holding an invite code: the code in the request is the whole authority, and the service checks it. */
   INVITE_HOLDER = 'INVITE_HOLDER',
-  /** A provider's signed delivery: the route refuses any delivery whose signature is not this environment's. */
+  /** A provider's signed delivery: the route's `verify` refuses any delivery not signed for this environment. */
   WEBHOOK_SIGNED = 'WEBHOOK_SIGNED',
   /** Any signed-in user: what they get is their own, or a global object owned by no league (A11). */
   SIGNED_IN = 'SIGNED_IN',
@@ -77,11 +77,22 @@ export interface AccessScope<Kind extends ScopeKind = ScopeKind> {
   authorize(roles: readonly AccessRole[], request: FastifyRequest, reply: FastifyReply): Promise<void>;
 }
 
+/**
+ * How a `WEBHOOK_SIGNED` route checks a delivery's signature. `verify` admits the delivery, or
+ * sends the refusal (each route keeps its own 403 code) and returns; a refusal is never a throw.
+ * The auth guard calls it in `preValidation`: after the body is parsed, so a signature over the
+ * body can be checked, and before the body's schema, so an unsigned caller learns nothing about
+ * its shape.
+ */
+export interface DeliveryVerifier {
+  verify(request: FastifyRequest, reply: FastifyReply): Promise<void>;
+}
+
 /** Who may call a route: the roles, and for a league, team or account role the scope it is checked in. */
 export type RouteAccess =
   | { readonly roles: readonly [AccessRole.PUBLIC]; readonly reason: PublicReason }
   | { readonly roles: readonly [AccessRole.INVITE_HOLDER] }
-  | { readonly roles: readonly [AccessRole.WEBHOOK_SIGNED] }
+  | { readonly roles: readonly [AccessRole.WEBHOOK_SIGNED]; readonly verify: DeliveryVerifier }
   | { readonly roles: readonly [AccessRole.SIGNED_IN] }
   | { readonly roles: readonly [AccessRole.ROOT_ADMIN] }
   | { readonly roles: readonly [AccessRole.LEAGUE_MEMBER] | readonly [AccessRole.COMMISSIONER]; readonly scope: AccessScope<ScopeKind.LEAGUE> }
@@ -139,7 +150,7 @@ function hasPathParameter(url: string): boolean {
 /**
  * The route's `access`, checked as it is added. Throws, so the app does not start, on a route that
  * declares none or no roles, on a `PUBLIC` route with no reason, or with a reason its path
- * parameter rules out.
+ * parameter rules out, and on a `WEBHOOK_SIGNED` route with no verifier.
  */
 export function declaredAccess(routeOptions: RouteOptions): RouteAccess {
   const label = `${String(routeOptions.method)} ${routeOptions.url}`;
@@ -163,7 +174,16 @@ export function declaredAccess(routeOptions: RouteOptions): RouteAccess {
       throw new Error(`${label} has a path parameter, which addresses something someone owns: it needs a role, not PUBLIC for ${reason} (#3161).`);
     }
   }
+  if (roles.includes(AccessRole.WEBHOOK_SIGNED) && !('verify' in access)) {
+    throw new Error(`${label} is WEBHOOK_SIGNED without a verifier: name the DeliveryVerifier that checks its signature (#3161).`);
+  }
   return access;
+}
+
+/** Checks a signed delivery's signature before its body is validated; any other route has none. */
+export async function verifyDelivery(access: RouteAccess, request: FastifyRequest, reply: FastifyReply): Promise<void> {
+  if (!('verify' in access)) return;
+  await access.verify.verify(request, reply);
 }
 
 /**

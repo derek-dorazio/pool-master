@@ -23,7 +23,7 @@ import { checkBalldontlieSignature, readBalldontlieNotification, type Balldontli
 import type { ProviderNotificationService } from './provider-notifications';
 import type { ProviderSettingsStore } from './provider-settings-store';
 import type { ProviderWebhookSwitch } from './provider-webhook-switch';
-import { AccessRole } from '../../plugins/route-access';
+import { AccessRole, type DeliveryVerifier } from '../../plugins/route-access';
 
 export interface ProviderWebhooksModuleOptions {
   notifications: Pick<ProviderNotificationService, 'receive'>;
@@ -60,9 +60,31 @@ export function providerWebhooksModule(fastify: FastifyInstance, opts: ProviderW
 
   const { now } = opts;
 
+  /** Admits only a delivery signed, recently, with the provider's active endpoint secret. */
+  const signedWithEndpointSecret: DeliveryVerifier = {
+    async verify(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+      const logger = request.contextLogger ?? request.log;
+      const secret = opts.webhooks.activeSecret(ProviderCode.BALLDONTLIE);
+      const check = secret === undefined
+        ? 'NOT_CONFIGURED'
+        : checkBalldontlieSignature({
+            timestamp: singleHeader(request.headers['x-bdl-webhook-timestamp']),
+            signature: singleHeader(request.headers['x-bdl-webhook-signature']),
+            rawBody: rawBodies.get(request) ?? Buffer.alloc(0),
+          }, secret, now());
+      if (check === 'VALID') return;
+      logger.warn({
+        action: 'ingestion.balldontlieWebhook.unverified',
+        data: { reason: check, deliveryId: singleHeader(request.headers['x-bdl-webhook-id']) ?? null },
+      }, 'Refused a BALLDONTLIE webhook delivery without a valid, current signature');
+      await sendError(reply, 403, 'PROVIDER_WEBHOOK_UNVERIFIED', 'This delivery is not signed with the BALLDONTLIE endpoint secret.');
+    },
+  };
+
   fastify.post<{ Body: BalldontlieWebhookNotification }>('/balldontlie', {
     // #1498 — the delivery's HMAC signature under this environment's endpoint secret is its whole authority.
-    access: { roles: [AccessRole.WEBHOOK_SIGNED] },
+    // The auth guard runs the verifier before the body's schema, so an unsigned caller learns nothing about its shape.
+    access: { roles: [AccessRole.WEBHOOK_SIGNED], verify: signedWithEndpointSecret },
     bodyLimit: WEBHOOK_BODY_LIMIT_BYTES,
     schema: {
       tags: ['Ingestion'],
@@ -78,24 +100,6 @@ export function providerWebhooksModule(fastify: FastifyInstance, opts: ProviderW
         400: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
       },
-    },
-    // Checked before the body's schema, so an unsigned caller learns nothing about its shape.
-    preValidation: async (request: FastifyRequest, reply: FastifyReply) => {
-      const logger = request.contextLogger ?? request.log;
-      const secret = opts.webhooks.activeSecret(ProviderCode.BALLDONTLIE);
-      const check = secret === undefined
-        ? 'NOT_CONFIGURED'
-        : checkBalldontlieSignature({
-            timestamp: singleHeader(request.headers['x-bdl-webhook-timestamp']),
-            signature: singleHeader(request.headers['x-bdl-webhook-signature']),
-            rawBody: rawBodies.get(request) ?? Buffer.alloc(0),
-          }, secret, now());
-      if (check === 'VALID') return;
-      logger.warn({
-        action: 'ingestion.balldontlieWebhook.unverified',
-        data: { reason: check, deliveryId: singleHeader(request.headers['x-bdl-webhook-id']) ?? null },
-      }, 'Refused a BALLDONTLIE webhook delivery without a valid, current signature');
-      return sendError(reply, 403, 'PROVIDER_WEBHOOK_UNVERIFIED', 'This delivery is not signed with the BALLDONTLIE endpoint secret.');
     },
   }, async (request: FastifyRequest<{ Body: BalldontlieWebhookNotification }>, reply: FastifyReply) => {
     const logger = request.contextLogger ?? request.log;

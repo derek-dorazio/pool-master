@@ -127,6 +127,14 @@ describe('auth guard refuses to start on a route whose access it cannot enforce'
     expect(String(error)).toContain('GET /api/v1/anything is PUBLIC without a reason');
   });
 
+  it('refuses a WEBHOOK_SIGNED route with no verifier, so a delivery is never taken unchecked', async () => {
+    // Typed as a signed-in route, then turned WEBHOOK_SIGNED at run time, as plain JavaScript could.
+    const declared: { roles: [AccessRole.SIGNED_IN] } = { roles: [AccessRole.SIGNED_IN] };
+    Object.assign(declared.roles, [AccessRole.WEBHOOK_SIGNED]);
+    const error = await bootWith((app) => { app.post('/api/v1/provider-webhooks/anyone', { access: declared }, async () => ({})); });
+    expect(String(error)).toContain('POST /api/v1/provider-webhooks/anyone is WEBHOOK_SIGNED without a verifier');
+  });
+
   it('refuses a PUBLIC route whose path parameter would address something someone owns', async () => {
     const error = await bootWith((app) => {
       app.post('/api/v1/leagues/:id/logs', { access: { roles: [AccessRole.PUBLIC], reason: PublicReason.OPTIONAL_SESSION } }, async () => ({}));

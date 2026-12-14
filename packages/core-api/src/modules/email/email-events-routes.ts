@@ -10,12 +10,12 @@ import '@poolmaster/shared/dto/errors.dto';
 import '@poolmaster/shared/dto/common.dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-// Registers the named components this module's routes $ref (#192).
-import '@poolmaster/shared/dto/email-events.dto';
+// Registers the named components this module's routes $ref (#192); the verifier reads its schema.
+import { SnsMessageSchema } from '@poolmaster/shared/dto/email-events.dto';
 import { sendError } from '../../core/error-handler';
 import type { EmailDeliveryEvents } from './email-delivery-events';
 import { isSnsUrl, SNS_FETCH_TIMEOUT_MS, type SnsMessageVerifier } from './sns-message-verifier';
-import { AccessRole } from '../../plugins/route-access';
+import { AccessRole, type DeliveryVerifier } from '../../plugins/route-access';
 
 export interface EmailEventsModuleOptions {
   deliveryEvents: EmailDeliveryEvents;
@@ -39,10 +39,11 @@ export function emailEventsModule(fastify: FastifyInstance, opts: EmailEventsMod
   });
 
   const confirmSubscription = opts.confirmSubscription ?? visitSubscribeUrl;
+  const fromSesEventsTopic = snsDeliveryVerifier(opts);
 
   fastify.post<{ Body: SnsMessage }>('/ses-events', {
     // #844 — posted by Amazon SNS: the signature and this environment's topic are its whole authority.
-    access: { roles: [AccessRole.WEBHOOK_SIGNED] },
+    access: { roles: [AccessRole.WEBHOOK_SIGNED], verify: fromSesEventsTopic },
     schema: {
       tags: ['Email'],
       summary: 'Receive an SES delivery event from SNS',
@@ -59,14 +60,6 @@ export function emailEventsModule(fastify: FastifyInstance, opts: EmailEventsMod
   }, async (request: FastifyRequest<{ Body: SnsMessage }>, reply: FastifyReply) => {
     const logger = request.contextLogger ?? request.log;
     const message = request.body;
-    if (!opts.topicArn || message.TopicArn !== opts.topicArn || !(await opts.verifier.verify(message))) {
-      logger.warn({
-        action: 'email.deliveryEvent.unverified',
-        data: { type: message.Type, topicArn: message.TopicArn, configured: Boolean(opts.topicArn) },
-      }, 'Refused an SNS message that is not from this environment\'s SES events topic');
-      return sendError(reply, 403, 'EMAIL_EVENT_UNVERIFIED', 'This message is not from the SES events topic.');
-    }
-
     switch (message.Type) {
       case 'SubscriptionConfirmation': {
         if (!message.SubscribeURL || !isSnsUrl(message.SubscribeURL)) {
@@ -85,6 +78,26 @@ export function emailEventsModule(fastify: FastifyInstance, opts: EmailEventsMod
     }
     return reply.status(200).send({ success: true });
   });
+}
+
+/**
+ * Admits only a message signed by SNS for this environment's SES events topic. A body that is not
+ * an SNS message carries no signature, so it is refused the same way, before its shape is checked.
+ */
+function snsDeliveryVerifier(opts: Pick<EmailEventsModuleOptions, 'topicArn' | 'verifier'>): DeliveryVerifier {
+  return {
+    async verify(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+      const parsed = SnsMessageSchema.safeParse(request.body);
+      const message = parsed.success ? parsed.data : undefined;
+      if (opts.topicArn && message?.TopicArn === opts.topicArn && await opts.verifier.verify(message)) return;
+      const logger = request.contextLogger ?? request.log;
+      logger.warn({
+        action: 'email.deliveryEvent.unverified',
+        data: { type: message?.Type ?? null, topicArn: message?.TopicArn ?? null, configured: Boolean(opts.topicArn) },
+      }, 'Refused an SNS message that is not from this environment\'s SES events topic');
+      await sendError(reply, 403, 'EMAIL_EVENT_UNVERIFIED', 'This message is not from the SES events topic.');
+    },
+  };
 }
 
 async function visitSubscribeUrl(subscribeUrl: string): Promise<void> {

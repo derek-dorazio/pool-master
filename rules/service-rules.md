@@ -149,8 +149,10 @@ access is left to a hook a route adds, a list of paths, or a scan that reads the
     when sent, never required). A `PUBLIC` route whose path has a parameter may only be a public
     page's address or a token: the guard refuses `OPTIONAL_SESSION` there at boot.
   - `INVITE_HOLDER` (an invite code is the whole authority, checked by the service) and
-    `WEBHOOK_SIGNED` (a provider delivery the route refuses unless the signature is this
-    environment's). Like `PUBLIC`, these need no session.
+    `WEBHOOK_SIGNED` (a provider delivery; the route names a `DeliveryVerifier` in `verify`,
+    and the guard runs it after the body is parsed and before its schema, so no handler checks
+    its own signature and an unsigned caller learns nothing about the body's shape; the guard
+    refuses at boot a `WEBHOOK_SIGNED` route with none). Like `PUBLIC`, these need no session.
   - `SIGNED_IN`: any signed-in user. What they get is their own, or a global object owned by no
     league (access rule A11).
   - `LEAGUE_MEMBER` / `COMMISSIONER` with a league scope, `SQUAD_ACTOR` with a team scope,
