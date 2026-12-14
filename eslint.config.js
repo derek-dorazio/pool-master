@@ -145,8 +145,6 @@ export default tseslint.config(
       },
     },
     rules: {
-      '@typescript-eslint/no-empty-object-type': 'off',
-      '@typescript-eslint/no-require-imports': 'off',
 
       // #525 — `strictTypeChecked` (spread above) measured 1,254 findings over this lint
       // scope at its own options. These overrides are what made it adoptable; each says
@@ -918,22 +916,10 @@ export default tseslint.config(
       // text), so imports differing only in their query are not duplicates.
       'import-x/no-duplicates': ['error', { considerQueryString: true }],
 
-      // OFF -- the two CommonJS-interop rules. `tsconfig.base.json` sets
-      // `esModuleInterop: true`, which makes `import X from 'cjs-module'` correct
-      // and idiomatic; these rules predate that being the norm and report it as
-      // suspicious. Disabled explicitly, with the count each one would contribute,
-      // rather than left on and suppressed per site.
-
-      // 8 findings: `import bcrypt from 'bcryptjs'`, `import jwt from
-      // 'jsonwebtoken'`, `import ReactDOM from 'react-dom/client'` and similar.
-      // A CJS module has no ESM default export to find; `esModuleInterop`
-      // synthesises one, which is the whole point of the flag.
-      'import-x/default': 'off',
-
-      // 12 findings, every one of the form "`bcrypt` also has a named export
-      // `hash`". That is true and intended: the namespace-as-default import is
-      // how these libraries are meant to be consumed under `esModuleInterop`.
-      'import-x/no-named-as-default-member': 'off',
+      // ADOPTED (#2825): a CommonJS module's members are imported by name
+      // (`import { sign } from 'jsonwebtoken'`), not through a default `esModuleInterop` makes up.
+      'import-x/default': 'error',
+      'import-x/no-named-as-default-member': 'error',
 
       // ADOPTED at zero since #421. Its one finding was a resolver false positive
       // on `import { v4 } from 'uuid'` in modules/auth/auth-service.ts; that
