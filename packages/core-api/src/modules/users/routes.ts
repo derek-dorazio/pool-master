@@ -12,7 +12,6 @@
  * None of these responses carries viewer context — who is asking is not a property of the user
  * being read (access rule A8).
  */
-import { systemClock } from '../../core/clock';
 import type { FastifyInstance } from 'fastify';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
@@ -22,22 +21,19 @@ import '@poolmaster/shared/dto/email-preferences.dto';
 import '@poolmaster/shared/dto/billing.dto';
 // Registers ErrorEnvelope and SuccessResponse, which this module's routes $ref (#192).
 import '@poolmaster/shared/dto';
-import { getAppPrisma } from '../../core/prisma-context';
-import { PrismaEmailChangeTransaction, PrismaLeaguePaymentRepository, PrismaUserRepository } from '../../adapters';
 import { createUserHandlers } from './handler';
-import { UserService } from './user-service';
-import { PaymentHistoryService } from '../billing/payment-history-service';
-import { AuthService } from '../auth/auth-service';
-import { PasswordChangedNotifier } from '../auth/password-changed-notifier';
-import { EmailChangeUndoService } from '../auth/email-change-undo-service';
-import { PasswordResetService } from '../auth/password-reset-service';
-import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
+import type { UserService } from './user-service';
+import type { PaymentHistoryService } from '../billing/payment-history-service';
+import type { AuthService } from '../auth/auth-service';
 import type { EmailPreferencesService } from '../email/email-preferences-service';
 import { ME_OR_USER_ID_PATTERN } from '../../plugins/id-path-parameters';
 import { accountInPath } from './user-access';
 import { AccessRole } from '../../plugins/route-access';
 
-export interface UsersModuleOptions extends MailModuleOptions {
+export interface UsersModuleOptions {
+  userService: UserService;
+  authService: AuthService;
+  paymentHistoryService: PaymentHistoryService;
   emailPreferences: EmailPreferencesService;
 }
 
@@ -77,20 +73,7 @@ function withUserErrorResponses(
 export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const prisma = getAppPrisma(fastify);
-  const users = new PrismaUserRepository(prisma);
-  const appBaseUrl = readApplicationBaseUrl(process.env);
-  const service = new UserService(
-    users,
-    prisma,
-    new PasswordChangedNotifier(users, opts.email, appBaseUrl, fastify.log),
-    new EmailChangeUndoService({ now: systemClock, users, prisma, emailChanges: new PrismaEmailChangeTransaction(prisma), email: opts.email, appBaseUrl, logger: fastify.log }),
-    new PasswordResetService({ now: systemClock, users, prisma, email: opts.email, appBaseUrl, logger: fastify.log }),
-    systemClock, fastify.log,
-  );
-  const authService = new AuthService(users, prisma, systemClock, fastify.log);
-  const payments = new PaymentHistoryService({ payments: new PrismaLeaguePaymentRepository(prisma), logger: fastify.log });
-  const handlers = createUserHandlers(service, authService, opts.emailPreferences, payments);
+  const handlers = createUserHandlers(opts.userService, opts.authService, opts.emailPreferences, opts.paymentHistoryService);
 
   fastify.get('/:userId', {
     access: { roles: [AccessRole.ACCOUNT_OWNER, AccessRole.ROOT_ADMIN], scope: accountInPath },

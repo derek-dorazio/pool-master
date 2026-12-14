@@ -3,10 +3,8 @@
  * expansions (the #931 plan §4, §5). Commissioners read and expand; a root admin gives an
  * expansion free. Members never see prices, so nothing here is for them.
  */
-import { leagueMembershipCache } from '../../core/wiring';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type {
-  BillingConfig,
   ContestExpansionResponse,
   ExpandContestRequest,
   GrantContestExpansionRequest,
@@ -16,28 +14,16 @@ import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 // Registers the named components these routes $ref (#192).
 import '@poolmaster/shared/dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import {
-  PrismaContestExpansionRepository,
-  PrismaContestRepository,
-  PrismaLeagueMembershipRepository,
-  PrismaLeaguePaymentRepository,
-  PrismaLeagueRepository,
-} from '../../adapters';
-import { getAppPrisma } from '../../core/prisma-context';
 import { requireAuthUser } from '../../plugins/auth-guard';
-import { leagueFromPath, leagueScope } from '../leagues/permissions';
-import { createContestService } from '../contests/wiring';
-import type { PlanModuleOptions } from '../plans/routes';
+import { leagueFromPath, leagueScope, type LeagueScopedModuleOptions } from '../leagues/permissions';
 import { toLeaguePaymentListResponse } from '../../mappers/billing.mapper';
-import type { ContestExpandedNotices } from '../notifications/contest-expanded-notices';
-import { ContestExpansionService } from './contest-expansion-service';
-import { PaymentHistoryService } from './payment-history-service';
+import type { ContestExpansionService } from './contest-expansion-service';
+import type { PaymentHistoryService } from './payment-history-service';
 import { AccessRole } from '../../plugins/route-access';
 
-export interface BillingModuleOptions extends PlanModuleOptions {
-  /** BILLING_CONFIG as it stands now. */
-  readBillingConfig: () => BillingConfig;
-  contestExpanded: Pick<ContestExpandedNotices, 'tellExpanded'>;
+export interface BillingModuleOptions extends LeagueScopedModuleOptions {
+  contestExpansionService: ContestExpansionService;
+  paymentHistoryService: PaymentHistoryService;
 }
 
 type ContestParams = { Params: { id: string; contestId: string } };
@@ -50,20 +36,7 @@ const notFound = {
 export function billingModule(fastify: FastifyInstance, opts: BillingModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const prisma = getAppPrisma(fastify);
-  const membershipRepo = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
-  const expansions = new ContestExpansionService({
-    contests: new PrismaContestRepository(prisma),
-    leagues: new PrismaLeagueRepository(prisma),
-    expansions: new PrismaContestExpansionRepository(prisma),
-    planEntitlements: opts.planEntitlements,
-    entryWindow: createContestService(prisma, fastify.log, { planEntitlements: opts.planEntitlements }),
-    readConfig: opts.readBillingConfig,
-    expanded: opts.contestExpanded,
-    logger: fastify.log,
-  });
-
-  const history = new PaymentHistoryService({ payments: new PrismaLeaguePaymentRepository(prisma), logger: fastify.log });
+  const { leagueMemberships: membershipRepo, contestExpansionService: expansions, paymentHistoryService: history } = opts;
 
   fastify.get('/payments', {
     schema: {
