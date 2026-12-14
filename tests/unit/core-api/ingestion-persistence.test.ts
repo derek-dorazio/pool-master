@@ -367,9 +367,10 @@ describe('IngestionPersistence', () => {
       expect(domainEvents.collected).toContainEqual(expect.objectContaining({ type: DomainEventType.SPORT_EVENT_FIELD_SYNCED, games }));
     });
 
-    it('adds no feed team to the field of an event whose competition takes its field from its seats, and hands its games sync no feed game, so the bracket is its seats\' (10h.2d)', async () => {
+    it('adds no feed team to the field of an event whose competition takes its field from its seats, and hands its games sync the feed\'s games, which date the matches its seated teams play', async () => {
       const createField = jest.fn().mockResolvedValue([]);
       const domainEvents = new RecordingDomainEvents();
+      const games: SportEventDetail['games'] = [{ games: [{ providerGameId: 'semifinal-1', gameNumber: 1 }], homeTeamExternalId: 'team-a', awayTeamExternalId: 'team-b', scheduledAt: timed(new Date('2026-12-31T19:00:00.000Z')) }];
       const prisma = fieldSyncPrisma({
         externalId: 'golfer-01',
         eventRow: linkedRow(),
@@ -378,10 +379,10 @@ describe('IngestionPersistence', () => {
         createField,
       });
 
-      await new IngestionPersistence(asPrismaClient(prisma), domainEvents, () => new Date(), fakeLogger()).persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
+      await new IngestionPersistence(asPrismaClient(prisma), domainEvents, () => new Date(), fakeLogger()).persistEventDetailWithDiagnostics({ ...detail, games }, JOB_SCOPE);
 
       expect(createField).not.toHaveBeenCalled();
-      expect(domainEvents.collected).toContainEqual(expect.objectContaining({ type: DomainEventType.SPORT_EVENT_FIELD_SYNCED, games: [] }));
+      expect(domainEvents.collected).toContainEqual(expect.objectContaining({ type: DomainEventType.SPORT_EVENT_FIELD_SYNCED, games }));
     });
 
     it('forgets it too when writing the field fails partway, since some rows may have been written', async () => {
