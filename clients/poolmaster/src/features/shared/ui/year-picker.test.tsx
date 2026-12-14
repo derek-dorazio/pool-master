@@ -21,6 +21,14 @@ describe("YearPicker", () => {
     expect(picker).toHaveValue("2025");
   });
 
+  it("shows a year being read that the years offered leave out as its value, without offering it in the list", () => {
+    render(<YearPicker onChange={() => undefined} value={2023} years={[2026, 2025]} />);
+
+    const picker = screen.getByRole("combobox", { name: "Season" });
+    expect(picker).toHaveValue("2023");
+    expect(within(picker).getAllByRole("option", { hidden: false }).filter((option) => !(option as HTMLOptionElement).hidden).map((option) => option.textContent)).toEqual(["2026", "2025"]);
+  });
+
   it("hands the chosen year back as a number", () => {
     const onChange = vi.fn();
     render(<YearPicker onChange={onChange} value={2026} years={[2026, 2025]} />);

@@ -8,7 +8,6 @@ import {
   isChampionshipYearClosed,
   openChampionshipYears,
   parseChampionshipYearParam,
-  yearsOffered,
 } from './championship-year';
 
 const calendar: ChampionshipCalendarResponse = {
@@ -63,14 +62,6 @@ describe('championship year', () => {
   it('says nothing for a closed year, a year with nothing holding it, a year the calendar lacks, or before the calendar loads', () => {
     expect([2023, 2024, 2019].map((year) => describeYearClose(closingCalendar, year, US))).toEqual([null, null, null]);
     expect(describeYearClose(undefined, 2025, US)).toBeNull();
-  });
-
-  it('offers the years the API offers, as it lists them, keeping a year read that it leaves out in its place among them', () => {
-    expect(yearsOffered(calendar, 2025)).toEqual([2026, 2025, 2024]);
-    expect(yearsOffered(calendar, 2023)).toEqual([2026, 2025, 2024, 2023]);
-    expect(yearsOffered({ ...calendar, offeredYears: [2026, 2024] }, 2025)).toEqual([2026, 2025, 2024]);
-    expect(yearsOffered(calendar, 2027)).toEqual([2027, 2026, 2025, 2024]);
-    expect(yearsOffered(undefined, 2026)).toEqual([2026]);
   });
 
   it('reads a year as closed only when the calendar closed it, and lists the open years the picker marks Open', () => {

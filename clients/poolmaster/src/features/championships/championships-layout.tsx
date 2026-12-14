@@ -17,7 +17,6 @@ import {
   isChampionshipYearClosed,
   openChampionshipYears,
   parseChampionshipYearParam,
-  yearsOffered,
 } from './championship-year';
 import { useChampionshipCalendarQuery } from './use-championship-query';
 
@@ -91,7 +90,7 @@ export function ChampionshipsLayout() {
     ? 'race'
     : pathname.startsWith(paths.trophies) ? 'trophies' : 'championship';
   // The years to offer, for the league's plan, are the calendar's answer (#3135).
-  const years = yearsOffered(calendar, year);
+  const years = calendar.offeredYears;
   const isPastYearLocked = isClosed && !hasPastYears;
 
   return (

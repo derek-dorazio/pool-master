@@ -9,18 +9,6 @@ export function parseChampionshipYearParam(value: string | undefined): number | 
   return value && /^\d{4}$/.test(value) ? Number(value) : null;
 }
 
-/**
- * The years a year picker offers (#3135): the calendar's `offeredYears`, the API's one list for
- * the league's plan, newest first. The year being read is kept in the picker even when the list
- * leaves it out (a link to a year with nothing in it), in its place among the others.
- */
-export function yearsOffered(calendar: ChampionshipCalendarResponse | undefined, yearRead: number): number[] {
-  const offered = calendar?.offeredYears ?? [];
-  if (offered.includes(yearRead)) return offered;
-  const after = offered.findIndex((year) => year < yearRead);
-  return after === -1 ? [...offered, yearRead] : [...offered.slice(0, after), yearRead, ...offered.slice(after)];
-}
-
 /** Whether the league has closed the year (#2021), as the calendar says; a year it has nothing in is open. */
 export function isChampionshipYearClosed(calendar: ChampionshipCalendarResponse | undefined, year: number): boolean {
   return calendar?.years.some((row) => row.championshipYear === year && row.isClosed) ?? false;
