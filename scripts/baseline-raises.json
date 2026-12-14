@@ -3233,6 +3233,18 @@
       "key": "EventSlotsTab",
       "now": 2,
       "reason": "retired by #3284"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "useLineupPickValues",
+      "now": 0,
+      "reason": "retired by #3140"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "lineupSpend",
+      "now": 0,
+      "reason": "retired by #3140"
     }
   ]
 }

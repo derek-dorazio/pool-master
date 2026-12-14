@@ -83,7 +83,9 @@ export function errorCodeMessage(
  * `fallback` defaults to the generic "Something went wrong" sentence.
  */
 export function extractErrorMessage(
-  error: Error | null | undefined,
+  // Unknown, not Error: a generated read's options type its error as the API's error envelope,
+  // though what the client throws is the `ApiError` below, made from that envelope.
+  error: unknown,
   options?: ExtractErrorMessageOptions,
 ): string {
   const fallback = options?.fallback ?? DEFAULT_FALLBACK;
@@ -92,7 +94,7 @@ export function extractErrorMessage(
     return error.code !== undefined && isApiErrorCode(error.code) ? errorCodeMessage(error.code, options) : fallback;
   }
 
-  return error?.message || fallback;
+  return (error instanceof Error && error.message) || fallback;
 }
 
 /**

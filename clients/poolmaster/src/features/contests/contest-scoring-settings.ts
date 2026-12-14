@@ -46,9 +46,14 @@ export const EMPTY_SCORING_SETTINGS_VALUES: ScoringSettingsValues = {
   upsetBonusPerSeed: '',
 };
 
+/**
+ * The settings to send (null: none, so the contest takes its setup's), and the scoring the contest
+ * will have (`draft`: the form's settings, or the setup's where it takes none), or the first thing
+ * wrong with them.
+ */
 type ScoringSettingsResult =
-  | { scoring: ContestScoringRequest | null; error: null }
-  | { scoring: null; error: string };
+  | { scoring: ContestScoringRequest | null; draft: ContestScoring; error: null }
+  | { scoring: null; draft: null; error: string };
 
 export type ScoringSettingsFieldsProps = {
   /** The range of each setting, as the API checks it (`scoringBounds` on the chosen template). */
@@ -71,9 +76,9 @@ interface ScoringSettingsUi {
   toValues: (scoring: ContestScoring, current: ScoringSettingsValues) => ScoringSettingsValues;
   /**
    * The settings to send, or the first thing wrong with them. Null `scoring` sends none, and the
-   * contest takes its template's settings.
+   * contest takes its setup's settings (`setup`, the template's or the contest's), which `draft` then is.
    */
-  parse: (values: ScoringSettingsValues) => ScoringSettingsResult;
+  parse: (values: ScoringSettingsValues, setup: ContestScoring) => ScoringSettingsResult;
   /**
    * The sentence members read about how picks score, or null when the rules sentence says it all.
    * The contest's type says whether its scoring scores teams or an entry's predictions.
@@ -109,7 +114,7 @@ const finishPositionPointsUi: ScoringSettingsUi = {
   parse: (values) => {
     const points = parsePointsList(values.placePoints);
     if (points === null) {
-      return { scoring: null, error: displayString('page.contests.scoringPlacesFormat') };
+      return { scoring: null, draft: null, error: displayString('page.contests.scoringPlacesFormat') };
     }
     // The shared schema is the server's own check: its message is the one the form shows.
     const parsed = FinishPositionPointsSettingsSchema.safeParse({
@@ -120,15 +125,14 @@ const finishPositionPointsUi: ScoringSettingsUi = {
       const issue = parsed.error.issues.at(0);
       return {
         scoring: null,
+        draft: null,
         error: issue?.path.at(0) === 'didNotFinishPoints'
           ? displayString('page.contests.scoringDnfRange')
           : issue?.message ?? displayString('page.contests.scoringPlacesInvalid'),
       };
     }
-    return {
-      scoring: { scoringDefinition: ScoringDefinition.FINISH_POSITION_POINTS, settings: parsed.data },
-      error: null,
-    };
+    const scoring = { scoringDefinition: ScoringDefinition.FINISH_POSITION_POINTS, settings: parsed.data } as const;
+    return { scoring, draft: scoring, error: null };
   },
   describe: (scoring) => (scoring?.scoringDefinition === ScoringDefinition.FINISH_POSITION_POINTS
     ? displayString('page.contests.scoringByPlace', { points: scoring.settings.places.map(({ points }) => points).join(', ') })
@@ -163,13 +167,12 @@ const knockoutRoundPointsUi: ScoringSettingsUi = {
       const field = parsed.error.issues.at(0)?.path.at(0);
       return {
         scoring: null,
+        draft: null,
         error: typeof field === 'string' && field in KNOCKOUT_SETTING_ERRORS ? KNOCKOUT_SETTING_ERRORS[field]() : displayString('page.contests.scoringRoundsInvalid'),
       };
     }
-    return {
-      scoring: { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: parsed.data },
-      error: null,
-    };
+    const scoring = { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: parsed.data } as const;
+    return { scoring, draft: scoring, error: null };
   },
   describe: (scoring, contestType) => (scoring?.scoringDefinition === ScoringDefinition.KNOCKOUT_ROUND_POINTS
     ? describeKnockoutRoundPoints(scoring.settings, contestType)
@@ -191,12 +194,10 @@ function correctPickUi(pickBasis: GamePickBasis): ScoringSettingsUi {
       // The shared schema is the server's own check, with the API's bounds.
       const parsed = CorrectPickSettingsSchema.safeParse({ pointsPerWin: parseNumber(values.pointsPerWin), pickBasis });
       if (!parsed.success) {
-        return { scoring: null, error: displayString('page.contests.scoringCorrectPickRange') };
+        return { scoring: null, draft: null, error: displayString('page.contests.scoringCorrectPickRange') };
       }
-      return {
-        scoring: { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: parsed.data },
-        error: null,
-      };
+      const scoring = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: parsed.data } as const;
+      return { scoring, draft: scoring, error: null };
     },
     describe: () => null,
   };
@@ -210,7 +211,7 @@ function correctPickUi(pickBasis: GamePickBasis): ScoringSettingsUi {
 const noSettingsUi: ScoringSettingsUi = {
   Fields: null,
   toValues: (_scoring, current) => current,
-  parse: () => ({ scoring: null, error: null }),
+  parse: (_values, setup) => ({ scoring: null, draft: setup, error: null }),
   describe: () => null,
 };
 

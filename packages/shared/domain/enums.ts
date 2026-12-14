@@ -549,6 +549,21 @@ export const MatchSideOutcomeOrder = explicitOrder<MatchSideOutcome>({
 });
 
 /**
+ * The value a lineup shows beside each pick (#1740, #3140): a tiered contest's tier, a budget
+ * contest's price. Contest types whose picks show neither have none.
+ */
+export const LineupValue = {
+  TIER: 'TIER',
+  PRICE: 'PRICE',
+} as const;
+export type LineupValue = (typeof LineupValue)[keyof typeof LineupValue];
+/** The order the values are declared in. */
+export const LineupValueOrder = explicitOrder<LineupValue>({
+  [LineupValue.TIER]: 0,
+  [LineupValue.PRICE]: 1,
+});
+
+/**
  * Where one side played one Game (#2046): at home, away, or NONE at a neutral site. Stored per
  * Game, since home court alternates in a series; screens say "at" or "vs" from it.
  */

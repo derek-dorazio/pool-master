@@ -161,10 +161,10 @@ export function ManageContestPage() {
   const tierCount = managedContest.sportEvents.at(0)?.effectiveTiers.length ?? 0;
   const rules = formatContestRules(
     configuration,
+    managedContest.scoring,
     tierCount,
     sportVocabulary(event.sport).participant,
     managedContest.salaryCap,
-    managedContest.scoring,
   );
   const eventLabel = event.venue ? `${eventNameLabel(event)} · ${event.venue}` : eventNameLabel(event);
   const isMultiEvent = contest.sportEvents.length > 1;

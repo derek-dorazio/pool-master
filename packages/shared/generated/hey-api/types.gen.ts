@@ -21371,7 +21371,7 @@ export type ContestEntryDto = {
      */
     updatedAt: string;
     /**
-     * The entry's picked participants, each naming its event. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.
+     * The entry's picked participants, each naming its event, in lineup order (#3140): by the contest's event order, then tier 1 first, then the dearest first, a pick with no tier or price after those with one, then by name; a client keeps this order. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.
      */
     participants?: Array<{
         pickId: string;
@@ -21386,6 +21386,35 @@ export type ContestEntryDto = {
          * When the participant was added to the contest entry.
          */
         pickedAt: string;
+        /**
+         * In a tiered contest, the pick's tier (1 is the top) in the set its event's picks come from (#3140); null in any other contest, or for a pick in no tier. Show it as given.
+         */
+        tierNumber: number | null;
+        /**
+         * In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given.
+         */
+        price: number | null;
+    }>;
+    /**
+     * The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.
+     */
+    lineupValue?: 'TIER' | 'PRICE' | null;
+    /**
+     * In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.
+     */
+    spends?: Array<{
+        /**
+         * One of the contest's events the entry has picks in.
+         */
+        sportEventId: string;
+        /**
+         * What the entry's picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by.
+         */
+        spent: number;
+        /**
+         * The event's salary cap (#2050); null when its set has none.
+         */
+        salaryCap: number | null;
     }>;
 };
 
@@ -21405,6 +21434,32 @@ export type ContestEntryParticipantDetailDto = {
      * When the participant was added to the contest entry.
      */
     pickedAt: string;
+    /**
+     * In a tiered contest, the pick's tier (1 is the top) in the set its event's picks come from (#3140); null in any other contest, or for a pick in no tier. Show it as given.
+     */
+    tierNumber: number | null;
+    /**
+     * In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given.
+     */
+    price: number | null;
+};
+
+/**
+ * A budget entry's spend in one event (#3140).
+ */
+export type ContestEntrySpendDto = {
+    /**
+     * One of the contest's events the entry has picks in.
+     */
+    sportEventId: string;
+    /**
+     * What the entry's picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by.
+     */
+    spent: number;
+    /**
+     * The event's salary cap (#2050); null when its set has none.
+     */
+    salaryCap: number | null;
 };
 
 export type ParticipantScoringDefinitionId = 'STROKES_TO_PAR_TOTAL' | 'FINISH_POSITION_POINTS' | 'KNOCKOUT_ROUND_POINTS' | 'COMPOSITE_TOTAL';
@@ -22943,7 +22998,7 @@ export type ContestEntryResponse = {
          */
         updatedAt: string;
         /**
-         * The entry's picked participants, each naming its event. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.
+         * The entry's picked participants, each naming its event, in lineup order (#3140): by the contest's event order, then tier 1 first, then the dearest first, a pick with no tier or price after those with one, then by name; a client keeps this order. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.
          */
         participants?: Array<{
             pickId: string;
@@ -22958,6 +23013,35 @@ export type ContestEntryResponse = {
              * When the participant was added to the contest entry.
              */
             pickedAt: string;
+            /**
+             * In a tiered contest, the pick's tier (1 is the top) in the set its event's picks come from (#3140); null in any other contest, or for a pick in no tier. Show it as given.
+             */
+            tierNumber: number | null;
+            /**
+             * In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given.
+             */
+            price: number | null;
+        }>;
+        /**
+         * The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.
+         */
+        lineupValue?: 'TIER' | 'PRICE' | null;
+        /**
+         * In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.
+         */
+        spends?: Array<{
+            /**
+             * One of the contest's events the entry has picks in.
+             */
+            sportEventId: string;
+            /**
+             * What the entry's picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by.
+             */
+            spent: number;
+            /**
+             * The event's salary cap (#2050); null when its set has none.
+             */
+            salaryCap: number | null;
         }>;
     };
 };
@@ -23009,7 +23093,7 @@ export type ContestEntryDetailResponse = {
          */
         updatedAt: string;
         /**
-         * The entry's picked participants, each naming its event. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.
+         * The entry's picked participants, each naming its event, in lineup order (#3140): by the contest's event order, then tier 1 first, then the dearest first, a pick with no tier or price after those with one, then by name; a client keeps this order. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.
          */
         participants?: Array<{
             pickId: string;
@@ -23024,6 +23108,35 @@ export type ContestEntryDetailResponse = {
              * When the participant was added to the contest entry.
              */
             pickedAt: string;
+            /**
+             * In a tiered contest, the pick's tier (1 is the top) in the set its event's picks come from (#3140); null in any other contest, or for a pick in no tier. Show it as given.
+             */
+            tierNumber: number | null;
+            /**
+             * In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given.
+             */
+            price: number | null;
+        }>;
+        /**
+         * The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.
+         */
+        lineupValue?: 'TIER' | 'PRICE' | null;
+        /**
+         * In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.
+         */
+        spends?: Array<{
+            /**
+             * One of the contest's events the entry has picks in.
+             */
+            sportEventId: string;
+            /**
+             * What the entry's picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by.
+             */
+            spent: number;
+            /**
+             * The event's salary cap (#2050); null when its set has none.
+             */
+            salaryCap: number | null;
         }>;
     };
 };
@@ -23097,7 +23210,7 @@ export type MyContestEntriesResponse = {
          */
         updatedAt: string;
         /**
-         * The entry's picked participants, each naming its event. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.
+         * The entry's picked participants, each naming its event, in lineup order (#3140): by the contest's event order, then tier 1 first, then the dearest first, a pick with no tier or price after those with one, then by name; a client keeps this order. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.
          */
         participants?: Array<{
             pickId: string;
@@ -23112,6 +23225,35 @@ export type MyContestEntriesResponse = {
              * When the participant was added to the contest entry.
              */
             pickedAt: string;
+            /**
+             * In a tiered contest, the pick's tier (1 is the top) in the set its event's picks come from (#3140); null in any other contest, or for a pick in no tier. Show it as given.
+             */
+            tierNumber: number | null;
+            /**
+             * In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given.
+             */
+            price: number | null;
+        }>;
+        /**
+         * The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.
+         */
+        lineupValue?: 'TIER' | 'PRICE' | null;
+        /**
+         * In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.
+         */
+        spends?: Array<{
+            /**
+             * One of the contest's events the entry has picks in.
+             */
+            sportEventId: string;
+            /**
+             * What the entry's picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by.
+             */
+            spent: number;
+            /**
+             * The event's salary cap (#2050); null when its set has none.
+             */
+            salaryCap: number | null;
         }>;
     }>;
     /**
@@ -23192,7 +23334,7 @@ export type ContestEntryListResponse = {
          */
         updatedAt: string;
         /**
-         * The entry's picked participants, each naming its event. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.
+         * The entry's picked participants, each naming its event, in lineup order (#3140): by the contest's event order, then tier 1 first, then the dearest first, a pick with no tier or price after those with one, then by name; a client keeps this order. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.
          */
         participants?: Array<{
             pickId: string;
@@ -23207,6 +23349,35 @@ export type ContestEntryListResponse = {
              * When the participant was added to the contest entry.
              */
             pickedAt: string;
+            /**
+             * In a tiered contest, the pick's tier (1 is the top) in the set its event's picks come from (#3140); null in any other contest, or for a pick in no tier. Show it as given.
+             */
+            tierNumber: number | null;
+            /**
+             * In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given.
+             */
+            price: number | null;
+        }>;
+        /**
+         * The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.
+         */
+        lineupValue?: 'TIER' | 'PRICE' | null;
+        /**
+         * In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.
+         */
+        spends?: Array<{
+            /**
+             * One of the contest's events the entry has picks in.
+             */
+            sportEventId: string;
+            /**
+             * What the entry's picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by.
+             */
+            spent: number;
+            /**
+             * The event's salary cap (#2050); null when its set has none.
+             */
+            salaryCap: number | null;
         }>;
     }>;
 };

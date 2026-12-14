@@ -94,7 +94,7 @@ export function CreateContestPage() {
       if (parsed.error !== null) {
         throw new Error(parsed.error);
       }
-      const scoring = scoringSettingsUiFor(template.scoring).parse(submitted);
+      const scoring = scoringSettingsUiFor(template.scoring).parse(submitted, template.scoring);
       if (scoring.error !== null) {
         throw new Error(scoring.error);
       }
@@ -204,7 +204,7 @@ export function CreateContestPage() {
         || templatesQuery.isPending
         || draft.isSquaresGameMissing
         || draft.rulesError !== null
-        || draft.parsedScoring.error !== null
+        || draft.scoringError !== null
         || (values.contestType === ContestType.BUDGET_PICK && draft.isBudgetUnavailable)}
       onSubmit={(submitEvent) => {
         createMutation.reset();
@@ -271,7 +271,7 @@ export function CreateContestPage() {
         salaryCap={draft.salaryCap}
         ScoringFields={draft.scoringSettingsUi.Fields}
         scoringBounds={draft.scoringBounds}
-        scoringError={draft.parsedScoring.error}
+        scoringError={draft.scoringError}
         scoresPicks={draft.scoresPicks}
         sport={draft.sport}
         tierCount={draft.tierCount}
