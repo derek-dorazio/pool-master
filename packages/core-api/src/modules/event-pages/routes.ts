@@ -13,7 +13,7 @@ import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import { readPublicReadCacheTtlMs } from '../../core/public-cache';
 import { ReadCache } from '../../core/read-cache';
 import { createEventPageHandlers } from './handler';
-import type { EventPageService, EventPageView } from './service';
+import type { EventPageReadView, EventPageService, EventPageView } from './service';
 import { AccessRole, PublicReason } from '../../plugins/route-access';
 
 const TAGS = ['Event pages'];
@@ -51,7 +51,7 @@ export function eventPagesModule(fastify: FastifyInstance, opts: EventPagesModul
   const ttlMs = readPublicReadCacheTtlMs(process.env);
   const handlers = createEventPageHandlers(opts.eventPageService, {
     lists: new ReadCache<EventPageView[]>(ttlMs),
-    pages: new ReadCache<EventPageView>(ttlMs),
+    pages: new ReadCache<EventPageReadView>(ttlMs),
   }, systemClock);
 
   fastify.get('/', {
@@ -60,7 +60,7 @@ export function eventPagesModule(fastify: FastifyInstance, opts: EventPagesModul
     schema: {
       tags: TAGS,
       summary: 'List event pages',
-      description: `The active event pages with a slot coming, of one sport or every sport, soonest first, each with its offers and their next Season slots: How to Play's and the welcome page's Coming up row, an event page's next up and the Clutch Card calendar. ${PUBLIC}`,
+      description: `The active event pages with a slot coming, of one sport or every sport, soonest first, each with its offers and their next Season slots: How to Play's and the welcome page's Coming up row and the Clutch Card calendar (an event page's next up comes with the page, #3140). ${PUBLIC}`,
       operationId: 'listEventPages',
       querystring: schemaRef('EventPageListQuery'),
       response: { 200: schemaRef('EventPageListResponse') },
@@ -86,7 +86,7 @@ export function eventPagesModule(fastify: FastifyInstance, opts: EventPagesModul
     schema: {
       tags: TAGS,
       summary: 'Get an event page by its address before the league was in it',
-      description: `One event page by the address pages had before #2466, the sport's URL segment then the page's, which shared links and link previews still carry. The page's URL segment is unique site-wide, so this finds the one page; its \`path\` is the address to move to. ${PAGE_READ} 404 EVENT_PAGE_NOT_FOUND when no page has that address. ${PUBLIC}`,
+      description: `One event page by the address pages had before #2466, the sport's URL segment then the page's, which shared links and link previews still carry. The page's URL segment is unique site-wide, so this finds the one page; its \`path\` is the address to move to. It answers the page as the full address does, its \`nextUp\` too. ${PAGE_READ} 404 EVENT_PAGE_NOT_FOUND when no page has that address. ${PUBLIC}`,
       operationId: 'getEventPageAtSportAddress',
       // Kept for good: links shared before #2466 never expire. New code reads a page at its full address.
       params: SPORT_ADDRESS_PARAMS,

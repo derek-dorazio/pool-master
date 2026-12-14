@@ -63,6 +63,7 @@ export type EventPageDto = z.infer<typeof EventPageDtoSchema>;
 
 export const EventPageResponseSchema = z.object({
   eventPage: EventPageDtoSchema,
+  nextUp: EventPageDtoSchema.nullable().describe('The page to show as next up (#3140): the sport\'s first upcoming page, soonest first, whose primary offer\'s slot starts after this page\'s; when this page has no dated primary offer, the sport\'s soonest other upcoming page. Null for a retired page, or when nothing comes after it. Show it as given.'),
 }).describe('One event page.');
 export type EventPageResponse = z.infer<typeof EventPageResponseSchema>;
 

@@ -52,6 +52,16 @@ export interface EventPageView {
   offers: EventPageOfferView[];
 }
 
+/** One event page as its own address shows it: with the page that comes after it (#3140). */
+export interface EventPageReadView extends EventPageView {
+  /**
+   * The sport's next upcoming page after this one: the first, soonest first, whose primary offer's
+   * slot starts after this page's; with no dated primary offer here, the soonest other page. Null
+   * for a retired page, or when nothing comes after it.
+   */
+  nextUp: EventPageView | null;
+}
+
 /** Whether Create contest would take the setup on the event now, and its cutoff (`contestOpening`). */
 export type ContestOpeningAsk = (sportEventId: string, setup: ContestOpeningSetup) => Promise<ContestOpeningWindow>;
 
@@ -96,7 +106,7 @@ export class EventPageService {
     this.logger = deps.logger;
   }
 
-  async getPage(lookup: EventPageLookup): Promise<EventPageView> {
+  async getPage(lookup: EventPageLookup): Promise<EventPageReadView> {
     this.logger?.debug({ action: 'eventPages.get.enter', ...lookup }, 'Getting event page');
     const page = await this.pages.findByUrlSegments(lookup);
     if (page === null) {
@@ -104,9 +114,13 @@ export class EventPageService {
       throw new EventPageNotFoundError('There is no event page at that address.');
     }
     if (!page.isActive) {
-      return { page, offers: [] };
+      return { page, offers: [], nextUp: null };
     }
-    return { page, offers: await this.showOffers([page], await this.offeredOffers([page.id])) };
+    // The page and its sport's other active pages are read together, so its next up costs no more statements.
+    const others = (await this.pages.findActive(page.sport)).filter((other) => other.id !== page.id);
+    const views = await this.pageViews([page, ...others]);
+    const view = { page, offers: views.offersOf(page) };
+    return { ...view, nextUp: nextUpAfter(view, upcomingOf(others.map((other) => ({ page: other, offers: views.offersOf(other) })))) };
   }
 
   /**
@@ -117,29 +131,24 @@ export class EventPageService {
    */
   async listUpcomingPages(sport?: Sport, contestType?: ContestType): Promise<EventPageView[]> {
     this.logger?.debug({ action: 'eventPages.listUpcoming.enter', sport, contestType }, 'Listing upcoming event pages');
-    const views = await this.activePageViews(sport, contestType);
-    return views
-      .flatMap((view) => {
-        const dated = contestType === undefined
-          ? view.offers.filter(({ offer }) => offer.isPrimary)
-          : view.offers;
-        if (dated.length === 0) return [];
-        // An offer whose slot has no date yet sorts after every dated one (#2623).
-        return [{ view, startDate: Math.min(...dated.map(({ nextSlot }) => nextSlot.startDate?.getTime() ?? Infinity)) }];
-      })
-      .sort((left, right) => (left.startDate === right.startDate ? 0 : left.startDate - right.startDate))
-      .map(({ view }) => view);
+    return upcomingOf(await this.activePageViews(sport, contestType), contestType);
   }
 
   /** The active pages, by sport then display order, each with its shown offers (of `contestType` only, when named). */
   private async activePageViews(sport?: Sport, contestType?: ContestType): Promise<EventPageView[]> {
     const pages = await this.pages.findActive(sport);
+    const views = await this.pageViews(pages, contestType);
+    return pages
+      .map((page) => ({ page, offers: views.offersOf(page) }))
+      .filter((view) => contestType === undefined || view.offers.length > 0);
+  }
+
+  /** The pages' shown offers (of `contestType` only, when named), read together, each page's asked by `offersOf`. */
+  private async pageViews(pages: readonly EventPage[], contestType?: ContestType): Promise<{ offersOf: (page: EventPage) => EventPageOfferView[] }> {
     const offers = (await this.offeredOffers(pages.map((page) => page.id)))
       .filter((offer) => contestType === undefined || offer.template.contestType === contestType);
     const shown = await this.showOffers(pages, offers);
-    return pages
-      .map((page) => ({ page, offers: shown.filter(({ offer }) => offer.eventPageId === page.id) }))
-      .filter((view) => contestType === undefined || view.offers.length > 0);
+    return { offersOf: (page) => shown.filter(({ offer }) => offer.eventPageId === page.id) };
   }
 
   /**
@@ -231,4 +240,39 @@ async function showOffer(
 export function eventPagesChangeAt(views: readonly EventPageView[]): Date | null {
   const cutoffs = views.flatMap((view) => view.offers.map((offer) => offer.closesAt.getTime()));
   return cutoffs.length === 0 ? null : new Date(Math.min(...cutoffs));
+}
+
+/**
+ * The pages whose primary offer shows a slot coming (with `contestType`, any offer of it), soonest
+ * first; an offer whose slot has no date yet sorts after every dated one (#2623).
+ */
+function upcomingOf(views: readonly EventPageView[], contestType?: ContestType): EventPageView[] {
+  return views
+    .flatMap((view) => {
+      const startDate = upcomingStartOf(view, contestType);
+      return startDate === null ? [] : [{ view, startDate }];
+    })
+    .sort((left, right) => (left.startDate === right.startDate ? 0 : left.startDate - right.startDate))
+    .map(({ view }) => view);
+}
+
+/**
+ * When a page starts, as the upcoming pages are ordered by it: the soonest next slot of its primary
+ * offers (of every offer when listing by contest type), Infinity while none has a date (#2623), so
+ * it sorts after every dated page; null for a page with no such offer, which is never upcoming.
+ */
+function upcomingStartOf(view: EventPageView, contestType?: ContestType): number | null {
+  const dated = contestType === undefined ? view.offers.filter(({ offer }) => offer.isPrimary) : view.offers;
+  return dated.length === 0 ? null : Math.min(...dated.map(({ nextSlot }) => nextSlot.startDate?.getTime() ?? Infinity));
+}
+
+/** The page after `view` among the sport's other `upcoming` pages (soonest first), as `EventPageReadView.nextUp` says (#3140). */
+function nextUpAfter(view: EventPageView, upcoming: readonly EventPageView[]): EventPageView | null {
+  // The same start the upcoming pages are ordered by: one computation of a page's start.
+  const start = upcomingStartOf(view) ?? Infinity;
+  return upcoming.find((other) => {
+    if (start === Infinity) return true;
+    const otherStart = upcomingStartOf(other) ?? Infinity;
+    return otherStart !== Infinity && otherStart > start;
+  }) ?? null;
 }
