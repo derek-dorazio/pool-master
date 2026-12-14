@@ -90,8 +90,8 @@ export const TABLE_SCAN_ALLOWANCES: readonly TableScanAllowance[] = [
   },
   {
     table: 'provider_sync_findings',
-    sqlIncludes: 'FROM "public"."provider_sync_findings" WHERE 1=1 ORDER BY "public"."provider_sync_findings"."last_seen_at" DESC',
-    reason: "The root admin's Findings grid (#1999) loads every finding and filters on the client: no paging or server search in root admin "
+    sqlIncludes: 'FROM "public"."provider_sync_findings" WHERE 1=1 ORDER BY "public"."provider_sync_findings"."severity" ASC, "public"."provider_sync_findings"."last_seen_at" DESC',
+    reason: "The root admin's Findings grid (#1999; most serious first since #3308) loads every finding and filters on the client: no paging or server search in root admin "
       + '(Derek, 2026-11-18). Resolved findings are deleted after 90 days, so the table stays small; an index cannot narrow a read of every row.',
   },
 ];
