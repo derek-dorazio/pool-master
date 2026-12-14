@@ -200,6 +200,8 @@ function primeMocks(opts?: {
   planEntriesPerContest?: number;
   contestType?: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SQUARES' | 'SURVIVOR';
   allEntryCount?: number;
+  /** The API's isFull answer; worked out from the counts as the API would when not given. */
+  isFull?: boolean;
   /** Whether the API says the viewer can start an entry; while the contest has room unless given. */
   canEnter?: boolean;
   /** Whether the API says the viewer can withdraw their entry; no unless given. */
@@ -237,6 +239,8 @@ function primeMocks(opts?: {
         // Every team's entries, drafts included, as the cap counts them.
         allEntryCount: opts?.allEntryCount ?? entries.length,
         entriesPerContest: opts?.entriesPerContest ?? null,
+        // The API's answer (#3133): the cap reached by every team's entries, drafts included.
+        isFull: opts?.isFull ?? (opts?.entriesPerContest !== undefined && (opts.allEntryCount ?? entries.length) >= opts.entriesPerContest),
         canEnter: opts?.canEnter ?? (contestStatus === 'OPEN' && (opts?.entriesPerContest === undefined || (opts.allEntryCount ?? entries.length) < opts.entriesPerContest)),
         canWithdraw: opts?.canWithdraw ?? false,
         // The API's answer (#2881): an Open contest whose start is still ahead takes entries.
@@ -989,6 +993,15 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
       expect(screen.getByTestId('contest-board-total-count')).toHaveTextContent('2 of 2 entered');
       expect(screen.queryByTestId('contest-board-create-entry')).not.toBeInTheDocument();
       expect(screen.queryByTestId('contest-board-full-expand-link')).not.toBeInTheDocument();
+    });
+
+    it('says the contest is full on the API\'s isFull alone, though its counts still show room', async () => {
+      primeMocks({ entries: [THEIRS], allEntryCount: 1, entriesPerContest: 2, isFull: true, canEnter: false });
+
+      renderContestBoard();
+
+      expect(await screen.findByTestId('contest-board-full')).toHaveTextContent(/^This contest is full · 1 of 2$/);
+      expect(screen.queryByTestId('contest-board-create-entry')).not.toBeInTheDocument();
     });
 
     it('links a commissioner to expanding the full contest on its Commissioner tools page', async () => {
