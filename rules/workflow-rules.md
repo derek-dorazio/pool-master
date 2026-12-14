@@ -255,8 +255,9 @@ sections, each a list of lines the PR can tick:
   (`architecture-principles.md` §2 principle 3, *One computation per fact*).
 - **Facts**, on a ticket that changes only one side — one line saying why nothing on the
   other side changes. A web-only ticket also names each fact its screens show or decide and
-  the DTO field or route it reads it from. Web-only is for layout, copy and display strings;
-  a fact with no API source makes the ticket full stack, and it goes to `main`.
+  the DTO field or route it reads it from. Web-only is for layout, copy, display strings and
+  behaviour that decides no fact (interaction, accessibility, the user's own `DataGrid` sort
+  and filter); a fact with no API source makes the ticket full stack, and it goes to `main`.
 - **Tests** — for each Scope line, the layer or layers that prove it (unit, data
   integration, contract verification, functional API, web unit or MSW integration, browser
   journey: `testing-rules.md` §2 *Test Layers*), plus a pinned query-count case for each list
