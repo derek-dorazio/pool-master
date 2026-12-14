@@ -154,8 +154,11 @@ interface ForeignColumn {
 
 const quote = (name: string): string => `"${name.replace(/"/g, '""')}"`;
 
-/** A deterministic value for row `g` of a column of this type. */
-function valueFor(column: Column): string {
+/**
+ * A deterministic value for row `g` of a column of this type. A user-defined type is an enum, cycled
+ * through its values, or an extension's text type such as `citext`, given text.
+ */
+function valueFor(column: Column, enums: ReadonlySet<string>): string {
   const seed = `'${column.table_name}.${column.column_name}.' || g`;
   switch (column.data_type) {
     case 'uuid': return `md5(${seed})::uuid`;
@@ -166,7 +169,9 @@ function valueFor(column: Column): string {
     case 'date': return `(date '2025-01-01' + (g % 3000))`;
     case 'jsonb': case 'json': return `'{}'::${column.data_type}`;
     case 'ARRAY': return `'{}'::${quote(column.udt_name.replace(/^_/, ''))}[]`;
-    case 'USER-DEFINED': return `(enum_range(NULL::${quote(column.udt_name)}))[1 + g % array_length(enum_range(NULL::${quote(column.udt_name)}), 1)]`;
+    case 'USER-DEFINED': return enums.has(column.udt_name)
+      ? `(enum_range(NULL::${quote(column.udt_name)}))[1 + g % array_length(enum_range(NULL::${quote(column.udt_name)}), 1)]`
+      : `md5(${seed})::${quote(column.udt_name)}`;
     case 'character': return `left(md5(${seed}), ${String(column.character_maximum_length ?? 1)})`;
     default: return column.character_maximum_length === null
       ? `md5(${seed})`
@@ -195,11 +200,11 @@ function fillOrder(tables: string[], foreign: ForeignColumn[]): string[] {
 }
 
 /** The INSERT that brings `table` up to `wanted` rows, drawing each foreign key from its parent's rows. */
-function insertFor(table: string, columns: Column[], foreign: ForeignColumn[], first: number, last: number): string {
+function insertFor(table: string, columns: Column[], foreign: ForeignColumn[], enums: ReadonlySet<string>, first: number, last: number): string {
   const links = new Map(foreign.filter((link) => link.table_name === table).map((link) => [link.column_name, link]));
   const keySets = [...links.values()].map((link, index) => ({ link, alias: `k${String(index)}` }));
   const expressions = columns.map((column) => {
-    const own = valueFor(column);
+    const own = valueFor(column, enums);
     const keySet = keySets.find(({ link }) => link.column_name === column.column_name);
     const value = keySet === undefined
       ? own
@@ -241,6 +246,7 @@ async function fill(plan: PrismaClient): Promise<string[]> {
     JOIN pg_attribute parent_column ON parent_column.attrelid = parent.oid AND parent_column.attnum = pair.parent_number
     WHERE pg_constraint.contype = 'f' AND pg_constraint.connamespace = 'public'::regnamespace`);
   const tables = [...new Set(columns.map((column) => column.table_name))].filter((table) => !REFERENCE_TABLES.has(table));
+  const enums = new Set((await plan.$queryRawUnsafe<Array<{ name: string }>>("SELECT typname AS name FROM pg_type WHERE typtype = 'e'")).map((row) => row.name));
   const short: string[] = [];
 
   // Check constraints never change a plan here, and synthetic rows would break them.
@@ -263,7 +269,7 @@ async function fill(plan: PrismaClient): Promise<string[]> {
       let next = (await countOf(table)) + 1;
       for (let pass = 0, count = next - 1; pass < FILL_PASSES && count < wanted; pass += 1) {
         const last = next + (wanted - count) - 1;
-        await tx.$executeRawUnsafe(insertFor(table, tableColumns, foreign, next, last));
+        await tx.$executeRawUnsafe(insertFor(table, tableColumns, foreign, enums, next, last));
         next = last + 1;
         count = await countOf(table);
       }
