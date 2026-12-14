@@ -32,7 +32,7 @@ interface JobState {
 interface JobsWorld {
   jobs: BackgroundJobRepository;
   /** The stored job's state, or null when it is gone: read beside the port, never through it. */
-  state(id: string): Promise<JobState | null>;
+  state: (id: string) => Promise<JobState | null>;
 }
 
 function request(overrides: Partial<BackgroundJobRequest> = {}): BackgroundJobRequest {
