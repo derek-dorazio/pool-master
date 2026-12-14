@@ -1,24 +1,20 @@
 /**
  * The one construction of EventPageService (#1007).
  */
-import { systemClock } from '../../core/clock';
-import type { PrismaClient } from '@prisma/client';
-import type { FastifyBaseLogger } from 'fastify';
-import { PrismaClutchCardOfferingReader, PrismaEventPageRepository, PrismaPlatformScoringProfileRepository, PrismaPollRankReader } from '../../adapters';
-import { contestOpening } from '../contest-management/contest-opening';
-import { createContestOpeningReader } from '../contest-management/wiring';
-import { EventPageService } from './service';
+import { contestOpening, type ContestOpeningReader } from '../contest-management/contest-opening';
+import { EventPageService, type EventPageServiceDeps } from './service';
 
-export function createEventPageService(prisma: PrismaClient, logger?: FastifyBaseLogger): EventPageService {
-  return new EventPageService({ now: systemClock,
-    pages: new PrismaEventPageRepository(prisma),
+export interface EventPageServiceWiring extends Omit<EventPageServiceDeps, 'openings'> {
+  /** A reader for one page read (#1316): asked for once per read, so that read's events are read together. */
+  openingReader: () => ContestOpeningReader;
+}
+
+export function createEventPageService({ openingReader, ...deps }: EventPageServiceWiring): EventPageService {
+  return new EventPageService({
+    ...deps,
     openings: () => {
-      const reader = createContestOpeningReader(prisma);
+      const reader = openingReader();
       return (sportEventId, setup, now) => contestOpening(reader, sportEventId, setup, now);
     },
-    clutchCardOffering: new PrismaClutchCardOfferingReader(prisma),
-    polls: new PrismaPollRankReader(prisma),
-    scoringProfiles: new PrismaPlatformScoringProfileRepository(prisma),
-    logger,
   });
 }

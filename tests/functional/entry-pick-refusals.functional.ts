@@ -332,9 +332,10 @@ describe('SDK Functional: the game rooms\' refusals', () => {
     // Pick'em: a week has no play-in, so a pick naming a seat is refused and nothing is saved.
     const pickEm = await openedContest(c, league.id, { name: `Pick'em ${RUN}`, sportEventIds: [week], contestType: ContestType.PICK_EM, templateId: pickEmTemplate });
     const entry = expectDefined((await enterContest({ client: c, path: { contestId: pickEm } })).data).entry;
-    const slot = await db.contestSeasonSlot.findFirstOrThrow({ where: { contestId: pickEm }, select: { id: true } });
+    // The entry's own slot row: the week's one slot, the one its picks are saved on.
+    const { contestSeasonSlotId } = await db.contestEntrySlot.findFirstOrThrow({ where: { contestEntryId: entry.id }, select: { contestSeasonSlotId: true } });
     expectFunctionalError(await saveGamePicks({
-      client: c, path: { contestId: pickEm, entryId: entry.id, contestSeasonSlotId: slot.id },
+      client: c, path: { contestId: pickEm, entryId: entry.id, contestSeasonSlotId },
       body: { picks: [{ sportEventRoundMatchId: weekGame.matchId, fedSeasonSeatId: randomUUID() }] },
     }), { status: 422, code: 'PICK_SEAT_NOT_FED' });
     expect(await db.contestEntryPick.count({ where: { entryId: entry.id } })).toBe(0);

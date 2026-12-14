@@ -16,7 +16,7 @@
 
 import type { Clock } from '../../core/clock';
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
+import { sign, type JwtPayload } from 'jsonwebtoken';
 import { randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
@@ -386,8 +386,8 @@ export class AuthService {
     }, 'Issuing auth tokens');
     const now = Math.floor(this.now().getTime() / 1000);
 
-    const accessToken = jwt.sign(
-      { sub: userId, email, isRootAdmin, sid: sessionId, iat: now, exp: now + ACCESS_TOKEN_EXPIRY } satisfies jwt.JwtPayload,
+    const accessToken = sign(
+      { sub: userId, email, isRootAdmin, sid: sessionId, iat: now, exp: now + ACCESS_TOKEN_EXPIRY } satisfies JwtPayload,
       this.jwtSecret,
     );
 

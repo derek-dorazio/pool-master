@@ -38,7 +38,8 @@ import { fakeLogger } from '../../support/fake-logger';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
-import { contestOnEvents, contestTemplateId, coverEvents } from '../../support/contest-rows';
+import { contestOnEvents, contestTemplateId, coverEvents, entrySlotIdsOfRow } from '../../support/contest-rows';
+import { expectDefined } from '../../support/expect-defined';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { contestRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { testDomainEvents } from '../../support/domain-events';
@@ -114,7 +115,7 @@ async function seedRandomDrawContest(startDate = new Date('2030-01-01T12:00:00.0
     },
   });
   // A random draw keeps one row per entry (#2016), on the event's covered slot.
-  const { id: contestSeasonSlotId } = await prisma.contestSeasonSlot.findFirstOrThrow({ where: { contestId: contest.id }, select: { id: true } });
+  const contestSeasonSlotId = expectDefined((await entrySlotIdsOfRow(prisma, contest.id)).at(0));
   const entries = await Promise.all(squads.map((squad, index) => prisma.contestEntry.create({
     data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: `Draw Entry ${index} ${suffix}`, slots: { create: { contestSeasonSlotId } } },
   })));

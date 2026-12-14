@@ -4,10 +4,10 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PRODUCT_NAME } from '@poolmaster/shared/domain';
 import { bindApiMocks } from '@/test/msw-api';
-// `./app-shell.tsx?raw` is the file's source as a string, which the assertions below read; a
-// different module from `./app-shell`.
-import appShellSource from './app-shell.tsx?raw';
 import { AppShell } from './app-shell';
+
+/** The shell's own source text (Vite's `?raw`), which the address test below reads. */
+const appShellSource = Object.values(import.meta.glob<string>('./app-shell.tsx', { query: '?raw', import: 'default', eager: true }))[0] ?? '';
 
 const {
   listLeaguesMock,

@@ -145,8 +145,6 @@ export default tseslint.config(
       },
     },
     rules: {
-      '@typescript-eslint/no-empty-object-type': 'off',
-      '@typescript-eslint/no-require-imports': 'off',
 
       // #525 — `strictTypeChecked` (spread above) measured 1,254 findings over this lint
       // scope at its own options. These overrides are what made it adoptable; each says
@@ -161,12 +159,10 @@ export default tseslint.config(
       // (`${count} entries`). Everything else strict rejects (nullish, boolean, any,
       // objects) stays rejected.
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
-      // Off, not deferred: all 57 findings are `return reply.send(...)` (or `sendError`,
-      // which returns the reply) inside a Fastify handler's `try`. FastifyReply is
-      // thenable, so the rule asks for `return await reply`, which would route a send
-      // failure into the handler's own `catch` and send a second response.
+      // Off until #3196: its 48 findings are `return reply.send(x)` inside a Fastify handler's
+      // `try`; each becomes `return x`, once move B has passed through the handler files.
       '@typescript-eslint/return-await': 'off',
-      // Off: all 6 findings delete a key from a real dictionary where deleting is the
+      // Off: all 7 findings delete a key from a real dictionary where deleting is the
       // operation — `process.env`, an OpenAPI schema node rewritten in place, and
       // `Record`-typed React state. The rule's alternative, a `Map`, fits none of them.
       '@typescript-eslint/no-dynamic-delete': 'off',
@@ -923,22 +919,10 @@ export default tseslint.config(
       // text), so imports differing only in their query are not duplicates.
       'import-x/no-duplicates': ['error', { considerQueryString: true }],
 
-      // OFF -- the two CommonJS-interop rules. `tsconfig.base.json` sets
-      // `esModuleInterop: true`, which makes `import X from 'cjs-module'` correct
-      // and idiomatic; these rules predate that being the norm and report it as
-      // suspicious. Disabled explicitly, with the count each one would contribute,
-      // rather than left on and suppressed per site.
-
-      // 8 findings: `import bcrypt from 'bcryptjs'`, `import jwt from
-      // 'jsonwebtoken'`, `import ReactDOM from 'react-dom/client'` and similar.
-      // A CJS module has no ESM default export to find; `esModuleInterop`
-      // synthesises one, which is the whole point of the flag.
-      'import-x/default': 'off',
-
-      // 12 findings, every one of the form "`bcrypt` also has a named export
-      // `hash`". That is true and intended: the namespace-as-default import is
-      // how these libraries are meant to be consumed under `esModuleInterop`.
-      'import-x/no-named-as-default-member': 'off',
+      // ADOPTED (#2825): a CommonJS module's members are imported by name
+      // (`import { sign } from 'jsonwebtoken'`), not through a default `esModuleInterop` makes up.
+      'import-x/default': 'error',
+      'import-x/no-named-as-default-member': 'error',
 
       // ADOPTED at zero since #421. Its one finding was a resolver false positive
       // on `import { v4 } from 'uuid'` in modules/auth/auth-service.ts; that
@@ -1094,22 +1078,9 @@ export default tseslint.config(
     // -------------------------------------------------------------------------
     files: ['tests/**/*.{ts,tsx}'],
     rules: {
-      // PERMANENT. 185 findings, and not one of them is the bug the rule is for.
-      //
-      // `unbound-method` exists because `const f = obj.method; f()` loses `this`
-      // in production code. In a test the same expression is an assertion
-      // idiom -- `expect(obj.method).toHaveBeenCalledWith(...)` passes the
-      // reference to Jest, which reads the mock's call record off it and never
-      // invokes it. There is no `this` to lose because there is no call.
-      //
-      // The alternatives were weighed and are worse: `ignoreStatic` does not
-      // apply (these are instance methods on mocks), and
-      // `expect(jest.mocked(obj).method)` would add 185 wrappers that change
-      // nothing about what is asserted. typescript-eslint's own docs name the
-      // Jest assertion as the canonical false positive for this rule.
-      //
-      // This and `require-await` below are the two exemptions #345's end state
-      // keeps.
+      // Off until #3197, which swaps in the Jest-aware `jest/unbound-method` (34 findings, about
+      // 30 with a plain fix). The core rule's 185 are mostly Jest's `expect(obj.method)`, which
+      // passes the reference to Jest and never calls it unbound.
       '@typescript-eslint/unbound-method': 'off',
 
       // PERMANENT, settled in #345 Phase 2 PR 2. 178 findings, and the fix the rule

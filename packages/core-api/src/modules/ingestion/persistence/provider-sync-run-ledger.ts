@@ -17,7 +17,6 @@ import type { NormalizedSyncRequest } from '../core/sync-orchestrator';
 import { syncChangedRows, type SyncWriteDiagnostics } from '../core/sync-write-diagnostics';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import { jobDeferredUntilOf } from '../../background-jobs/job-error-type';
-import { NO_JOBS_FOR_WRITE, type JobsForWrite } from '../../background-jobs/background-job-queue';
 
 /**
  * A feed's run whose outcome could not be written, so it is still IN_PROGRESS (#1445): unlike a
@@ -109,13 +108,9 @@ export class ProviderSyncRunLedger {
     await this.syncRuns.update(run.id, { status: ProviderSyncRunStatus.IN_PROGRESS, ...progress });
   }
 
-  /**
-   * A run that finished: COMPLETED with its outcome, which resolves its SYNC_FAILED finding. The jobs
-   * that follow the run (`followUps`, from the domain event handler map) are written with it.
-   */
-  async completeRun(run: ProviderSyncRun, startedAt: Date, outcome: ProviderSyncRunOutcome & { details?: Record<string, unknown> }, followUps: JobsForWrite = NO_JOBS_FOR_WRITE): Promise<void> {
-    await this.syncRuns.update(run.id, { status: ProviderSyncRunStatus.COMPLETED, startedAt, completedAt: this.now(), ...outcome }, followUps.jobs);
-    followUps.queued();
+  /** A run that finished: COMPLETED with its outcome, which resolves its SYNC_FAILED finding. */
+  async completeRun(run: ProviderSyncRun, startedAt: Date, outcome: ProviderSyncRunOutcome & { details?: Record<string, unknown> }): Promise<void> {
+    await this.syncRuns.update(run.id, { status: ProviderSyncRunStatus.COMPLETED, startedAt, completedAt: this.now(), ...outcome });
     await this.findings?.checkRunOutcome(run, ProviderSyncRunStatus.COMPLETED);
   }
 

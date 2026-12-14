@@ -3,7 +3,7 @@ import {
   SendEmailCommand,
   type SendEmailCommandOutput,
 } from '@aws-sdk/client-sesv2';
-import nodemailer, { type Transporter } from 'nodemailer';
+import { createTransport, type Transporter } from 'nodemailer';
 import type SMTPTransport from 'nodemailer/lib/smtp-transport';
 import type { FastifyBaseLogger } from 'fastify';
 import type { SystemEmailTemplateKey } from './system-email-templates';
@@ -133,7 +133,7 @@ export class SmtpMailDeliveryProvider implements MailDeliveryProvider {
     if (!config.smtp) {
       throw new MailDeliveryConfigError('SMTP mail provider requires smtp configuration.');
     }
-    this.transport = transport ?? nodemailer.createTransport({
+    this.transport = transport ?? createTransport({
       host: config.smtp.host,
       port: config.smtp.port,
       secure: config.smtp.secure,

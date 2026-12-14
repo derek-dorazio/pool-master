@@ -158,6 +158,21 @@ export async function entrySlotIdsOfRow(prisma: Db, contestId: string): Promise<
 }
 
 /**
+ * A fixture contest's first covered Season slot in play order (`sportLeagueSeasonCompetitionSlotId`),
+ * the one a one-event contest's settled places and Re-settle sit on. Read in play order, never
+ * the first row the table happens to return, which depends on what earlier files deleted.
+ */
+export async function firstCoveredSeasonSlotIdRow(prisma: Db, contestId: string): Promise<string> {
+  const contest = await prisma.contest.findUniqueOrThrow({
+    where: { id: contestId },
+    select: { seasonSlots: { select: { sportLeagueSeasonCompetitionSlotId: true, seasonSlot: { select: COVERED_SLOT_PLAY_ORDER_SELECT } }, orderBy: COVERED_SLOT_ORDER } },
+  });
+  const first = inPlayOrder(contest.seasonSlots).at(0);
+  if (first === undefined) throw new Error(`fixture: contest ${contestId} covers no slot`);
+  return first.sportLeagueSeasonCompetitionSlotId;
+}
+
+/**
  * The entry slot that holds an entry's status for an event of a fixture whose event plays one
  * covered slot (a weekly league's week, a bracket's tournament): the event's first covered slot's
  * entry slot (`entrySlotOfCoveredSlot`, 18.A0). A test of an event playing several weeks names the

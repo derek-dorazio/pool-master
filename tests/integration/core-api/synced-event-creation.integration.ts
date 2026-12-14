@@ -114,7 +114,6 @@ function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: bool
     sportEvents,
     runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), () => new Date(), undefined, findings),
     jobs: backgroundJobs.queue,
-    domainEvents: testDomainEvents({ queue: backgroundJobs.queue }),
     now: clock,
   });
   const runner = backgroundJobs.runWith({
