@@ -73,7 +73,7 @@ import { SquadOwnerInvitationService } from '../../packages/core-api/src/modules
 import { HistoryService } from '../../packages/core-api/src/modules/history/service';
 import { YearReviewService } from '../../packages/core-api/src/modules/history/year-review-service';
 import { buildAdapters, type Adapters } from '../../packages/core-api/src/composition/adapters';
-import { leagueMembershipCache } from '../../packages/core-api/src/core/wiring';
+import { LeagueMembershipCache, readLeagueMembershipCacheTtlMs } from '../../packages/core-api/src/core/league-membership-cache';
 import { createEventPageService } from '../../packages/core-api/src/modules/event-pages/wiring';
 import type { EventPageService } from '../../packages/core-api/src/modules/event-pages/service';
 import { createContestManagementService, createContestOfferingsReader, createContestOpeningReader } from '../../packages/core-api/src/modules/contest-management/wiring';
@@ -294,6 +294,9 @@ let backgroundJobsHeld = false;
  * the service the queue was handed to.
  */
 /** Every adapter, as the app's composition root builds them, over the test client. */
+/** The test process's one league membership cache, as index.ts builds the app's: the test app and every adapter a test builds share it. */
+export const leagueMembershipCache = new LeagueMembershipCache(readLeagueMembershipCacheTtlMs(process.env), () => new Date());
+
 export function integrationAdapters(prisma: PrismaClient = getAppPrisma()): Adapters {
   return buildAdapters(prisma, { leagueMembershipCache });
 }
