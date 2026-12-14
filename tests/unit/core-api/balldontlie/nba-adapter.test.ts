@@ -7,7 +7,7 @@ import { createFakeBalldontlie, pagedRoute, type FakeBalldontlie, type FakeRoute
 import { nbaGames, nbaPlayInGames, nbaRoutes } from '../../../support/balldontlie-nba-routes';
 import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
-import { playIn, mappedSeasonTypes } from '../../../support/provider-places';
+import { playIn, mappedSeasonTypes, post } from '../../../support/provider-places';
 import { setTestProviderCatalog } from '../../../support/provider-catalog';
 
 /**
@@ -153,7 +153,7 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
 
       const detail = await harness.adapter.getEventDetails('2024', feedScope('nba', '2024'));
 
-      expect(detail?.games?.filter((game) => game.slotPlace !== undefined).map((game) => [game.slotPlace, game.games, game.homeTeamExternalId, game.awayTeamExternalId])).toEqual([
+      expect(detail?.games?.filter((game) => game.slotPlace !== undefined && !isRoundlessPostseason(game.slotPlace)).map((game) => [game.slotPlace, game.games, game.homeTeamExternalId, game.awayTeamExternalId])).toEqual([
         [playIn(), [{ providerGameId: '18443001', gameNumber: 1 }], '10', '18'],
         [playIn(), [{ providerGameId: '18443002', gameNumber: 1 }], '6', '20'],
       ]);
@@ -172,15 +172,15 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
       expect(detail?.participants).toHaveLength(4);
     });
 
-    it('gives a playoffs under way each series as a game naming no place (its match is the stored one its teams hold), Game 1\'s home team at home, with no bracket and no standings read', async () => {
+    it('gives a playoffs under way each series as a game marked the postseason with no round (its match is the stored one its teams hold, #3214), Game 1\'s home team at home, with no bracket and no standings read', async () => {
       const harness = setup();
       restore = harness.restore;
 
       const detail = await harness.adapter.getEventDetails('2025', feedScope('nba', '2025'));
 
       expect(detail?.games?.map((game) => [game.slotPlace, game.homeTeamExternalId, game.awayTeamExternalId])).toEqual([
-        [undefined, '20', '6'],
-        [undefined, '8', '10'],
+        [post(), '20', '6'],
+        [post(), '8', '10'],
       ]);
       expect(requestLine(harness.api).filter((line) => line.startsWith('/nba/v1/standings'))).toEqual([]);
     });

@@ -117,6 +117,8 @@ export function toPlayoffSeriesGames(games: readonly PlayoffGame[]): ProviderSch
     return {
       // A later game carries its own start (#2773); Game 1's is the series' `scheduledAt`.
       games: series.games.map(({ game, gameNumber }) => ({ providerGameId: String(game.id), gameNumber, ...(gameNumber > 1 && { startsAt: playoffGameStart(game) }) })),
+      // The feed's postseason mark, with no round: found by its two teams, never by a week its start falls in (#3214).
+      slotPlace: SERIES_PLACE,
       homeTeamExternalId: participantFeedId(first.home.id),
       awayTeamExternalId: participantFeedId(first.away.id),
       scheduledAt: playoffGameStart(first),

@@ -6,6 +6,7 @@ import {
   toPlayoffsFieldParticipants,
   toPlayoffsGameScoreUpdates,
   toPlayInGames,
+  toPlayoffSeriesGames,
   type PlayoffGame,
   type PlayoffTeam,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
@@ -51,6 +52,12 @@ describe('toPlayoffsEvent', () => {
     expect(event).not.toHaveProperty('name');
   });
 
+});
+
+describe('toPlayoffSeriesGames', () => {
+  it('marks each series\' scheduled games as the postseason with no round, so a week event\'s games sync never takes a playoff series by its start (#3214)', () => {
+    expect(toPlayoffSeriesGames(semifinals()).map((series) => series.slotPlace)).toEqual([post(), post()]);
+  });
 });
 
 describe('toPlayoffsFieldParticipants', () => {

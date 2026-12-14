@@ -103,9 +103,10 @@ async function playOn(active: SeasonRun, world: SeriesWorld, { dialect, rosterSe
   // The Season's teams are the teams its games name (#2907), and a series league's slate is its
   // postseason: the vendor lists a regular-season game for every team on the Season's first day,
   // which the run's Season (moved to start yesterday) holds.
-  // Half a day back, in whatever calendar week that is: the vendor marks each playoff game postseason,
-  // so none lands in a regular-season week, even one the playoffs start in (#3214).
-  const regularSeasonDay = new Date(Date.now() - 12 * 60 * 60 * 1000);
+  // A minute ago, so the playoffs usually start in the same calendar week as the last regular-season
+  // games, as the NHL's and WNBA's 2025 playoffs did. The vendor marks each playoff game postseason,
+  // so none lands in that week's event (#3214), and the row waits for no week to end.
+  const regularSeasonDay = new Date(Date.now() - 60 * 1000);
   // Each team against the next, the last against the first, so an odd count leaves no team out.
   for (const [index, team] of world.teams.entries()) {
     if (index % 2 === 0 || index === world.teams.length - 1) {
