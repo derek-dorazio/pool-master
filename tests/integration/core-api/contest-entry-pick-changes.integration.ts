@@ -19,6 +19,7 @@ import { ContestEntryStatus, ParticipantType, contestEntryStatusMoveTo } from '@
 import {
 } from '../../../packages/core-api/src/modules/contest-entry-picks';
 import { expectDefined } from '../../support/expect-defined';
+import { whileTableRefuses } from '../refused-writes';
 import { PrismaContestEntryPickRepository } from '../../../packages/core-api/src/adapters/prisma-contest-entry-pick-repository';
 import { freshEventEdition } from '../../support/event-edition';
 import { holdEntryLock, waitUntilBlockedBy } from '../contest-lock';
@@ -343,6 +344,25 @@ describe('ContestEntryPickService settling an entry\'s status under its lock (#1
     })).rejects.toThrow('refused');
 
     await expect(prisma.contestEntryPick.count({ where: { entryId: fixture.entryId } })).resolves.toBe(0);
+    expect(await eventRow(fixture)).toMatchObject({ status: ContestEntryStatus.SUBMITTED });
+  });
+
+  it('puts back the removed pick and drops the added one when the status move cannot be written, so a swap and its status land together or not at all', async () => {
+    const prisma = getPrisma();
+    const service = integrationPickWrites();
+    const fixture = await seedFixture();
+    await service.changeEntryPick({ entryId: fixture.entryId, sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, ...unsettled, decide: () => add(fixture.fieldIds[0]) });
+    const kept = await prisma.contestEntryPick.findFirstOrThrow({ where: { entryId: fixture.entryId } });
+
+    await expect(whileTableRefuses(getPrisma(), 'contest_entry_slots', 'UPDATE', () => service.changeEntryPick({
+      entryId: fixture.entryId,
+      sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId,
+      at: new Date(),
+      decide: () => ({ ...add(fixture.fieldIds[1], 2), removePickId: kept.id }),
+      settle: () => ContestEntryStatus.DRAFT,
+    }))).rejects.toThrow();
+
+    await expect(prisma.contestEntryPick.findMany({ where: { entryId: fixture.entryId } })).resolves.toEqual([kept]);
     expect(await eventRow(fixture)).toMatchObject({ status: ContestEntryStatus.SUBMITTED });
   });
 

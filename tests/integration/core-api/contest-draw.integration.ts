@@ -216,6 +216,18 @@ describe('ContestEntryPickService.recordDraw', () => {
     expect(entries.map((entry) => entry.status)).toEqual(['DRAFT', 'DRAFT']);
   });
 
+  it('records no draw and deals no pick when the entries\' submit cannot be written, so a contest is never half dealt and can be drawn again', async () => {
+    const prisma = getPrisma();
+    const fixture = await seedRandomDrawContest();
+
+    await expect(whileTableRefuses(getPrisma(), 'contest_entry_slots', 'UPDATE', () => integrationPickWrites().recordDraw(drawOf(fixture))))
+      .rejects.toThrow();
+
+    await expect(prisma.contestDraw.count({ where: { contestId: fixture.contestId } })).resolves.toBe(0);
+    await expect(prisma.contestEntryPick.count({ where: { entry: { contestId: fixture.contestId } } })).resolves.toBe(0);
+    expect((await prisma.contestEntrySlot.findMany({ where: { contestId: fixture.contestId } })).map((row) => row.status)).toEqual(['DRAFT', 'DRAFT']);
+  });
+
   it('reads a contest that has not been drawn with no draw time', async () => {
     const fixture = await seedRandomDrawContest();
 
