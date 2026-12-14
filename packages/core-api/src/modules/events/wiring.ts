@@ -29,7 +29,7 @@ import type { DomainEvents } from '../domain-events';
 import { SportEventService } from './service';
 import { SportEventBracketService } from './sport-event-bracket-service';
 import { ProviderGameSlateService } from './provider-game-slate';
-import { eventFieldCache } from './event-field-cache';
+import type { EventFieldCache } from './event-field-cache';
 import { SportEventParticipantService, type SportEventParticipantServiceDeps } from './sport-event-participant-service';
 import { EventFieldReader } from './event-field-reader';
 import { SportEventRoundService } from './sport-event-round-service';
@@ -73,7 +73,6 @@ import type {
   SportRepository,
 } from '@poolmaster/shared/db';
 
-/** The builder of a league's due player tier sets (#2030), run by the BUILD_PLAYER_TIER_SETS job. */
 /** The ports this module's factories read, named as the composition root names them (#3004). */
 export interface EventPorts {
   readonly backgroundJobs: BackgroundJobRepository;
@@ -285,12 +284,12 @@ export function createGameScoreWriterDeps(
 }
 
 /** The event's field as the contest and email readers read it, on the one field cache (#1163). */
-export function createEventFieldReader(ports: Pick<EventPorts, 'sportEventParticipants' | 'sportEvents'>): EventFieldReader {
+export function createEventFieldReader(ports: Pick<EventPorts, 'sportEventParticipants' | 'sportEvents'>, fieldCache: EventFieldCache): EventFieldReader {
   return new EventFieldReader({
     now: systemClock,
     sportEvents: ports.sportEvents,
     field: ports.sportEventParticipants,
-    fieldCache: eventFieldCache,
+    fieldCache,
   });
 }
 
@@ -300,6 +299,8 @@ export function createSportEventParticipantService(
   domainEvents: Pick<DomainEvents, 'collect'>,
   /** The feed's player field rows write, over the app's client until #3004's B4c moves it behind a port. */
   playerFieldRows: SportEventParticipantServiceDeps['playerFieldRows'],
+  /** The app's one event field cache, built in index.ts (#1163). */
+  fieldCache: EventFieldCache,
   logger?: FastifyBaseLogger,
 ): SportEventParticipantService {
   return new SportEventParticipantService({
@@ -310,7 +311,7 @@ export function createSportEventParticipantService(
     matches: ports.sportEventRoundMatches,
     tiers: ports.sportEventSlotTiers,
     valuations: ports.sportEventSlotParticipantValuations,
-    fieldCache: eventFieldCache,
+    fieldCache,
     domainEvents,
     playerFieldRows,
     logger,
@@ -347,6 +348,8 @@ export function createSportEventServices(
   providerSeeds: Pick<ProviderSeasonScheduleReader, 'listPlayoffSeeds'>,
   /** The feed's player field rows write (see createSportEventParticipantService). */
   playerFieldRows: SportEventParticipantServiceDeps['playerFieldRows'],
+  /** The app's one event field cache, built in index.ts (#1163). */
+  fieldCache: EventFieldCache,
 ): SportEventServices {
   const sports = ports.sports;
   const sportLeagues = ports.sportLeagues;
@@ -359,7 +362,7 @@ export function createSportEventServices(
     seats: ports.bracketSeats,
     field: ports.sportEventParticipants,
     matches: ports.sportEventRoundMatches,
-    fieldWriter: createSportEventParticipantService(ports, domainEvents, playerFieldRows, logger),
+    fieldWriter: createSportEventParticipantService(ports, domainEvents, playerFieldRows, fieldCache, logger),
     findings,
     providerSeeds,
     domainEvents,
@@ -389,7 +392,7 @@ export function createSportEventServices(
     bracket,
     sportEvents: sportEventService,
     contests: new SportEventContestService({ sportEvents: sportEventService, reader: ports.sportEventContests }),
-    field: createSportEventParticipantService(ports, domainEvents, playerFieldRows, logger),
+    field: createSportEventParticipantService(ports, domainEvents, playerFieldRows, fieldCache, logger),
     providerGames: new ProviderGameSlateService({
       sportEvents: events,
       matches: ports.sportEventRoundMatches,

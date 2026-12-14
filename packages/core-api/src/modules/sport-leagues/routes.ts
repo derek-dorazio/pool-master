@@ -18,7 +18,7 @@ import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import type { CdnInvalidator } from '../../core/cdn-invalidator';
 import { PublicReadPath, readPublicReadCacheTtlMs } from '../../core/public-cache';
 import { ReadCache } from '../../core/read-cache';
-import { eventFieldCache } from '../events/event-field-cache';
+import type { EventFieldCache } from '../events/event-field-cache';
 import type { SportLeagueOverviewService } from '../sport-catalog/sport-league-overview';
 import { buildSportLeagueHandlers } from './handler';
 import type { SportLeagueService } from '../sport-catalog/sport-league-service';
@@ -47,6 +47,8 @@ const SPORT_LEAGUE_SEASON_PARAMS = {
 
 export interface SportLeaguesModuleOptions {
   cdn: CdnInvalidator;
+  /** The app's one event field cache (#1163): a write here forgets what it changed. */
+  eventFieldCache: EventFieldCache;
   /** The app's one sport league, overview, page and Season admin services (#3004). */
   sportLeagueService: SportLeagueService;
   sportLeagueOverviewService: SportLeagueOverviewService;
@@ -65,7 +67,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
   // lands also changes the public list, and the event pages that name the sport league (#1181).
   fastify.addHook('onSend', async (request, reply, payload) => {
     if (request.method === 'GET' || request.method === 'HEAD') return payload;
-    eventFieldCache.clear();
+    opts.eventFieldCache.clear();
     if (reply.statusCode < 400) {
       lists.clear();
       opts.cdn.invalidate([PublicReadPath.SPORT_LEAGUES, PublicReadPath.EVENT_PAGES]);

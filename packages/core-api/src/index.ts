@@ -20,7 +20,7 @@ import { FASTIFY_AJV_OPTIONS } from './plugins/string-transforms';
 import { FASTIFY_SCHEMA_CONTROLLER } from './plugins/serializer-cache';
 import { globalErrorHandler } from './core/error-handler';
 import { createFastifyLoggerOptions } from './core/logger';
-import { readListenPort, readTrustProxy } from './core/config';
+import { readAppEnv, readListenPort, readTrustProxy } from './core/config';
 import { currentJobStart } from './core/job-start';
 import { readTaskRole, taskRolePlan } from './core/task-role';
 import { PostgresJobLock } from './core/job-lock';
@@ -118,7 +118,10 @@ import { billingModule } from './modules/billing/routes';
 import { PrismaUnitOfWork } from './adapters';
 import { buildAdapters } from './composition/adapters';
 import { clientLogsModule } from './modules/client-logs/routes';
+import { ClientLogService } from './modules/client-logs/service';
 import { versionModule } from './modules/version/routes';
+import { VersionService } from './modules/version/service';
+import { readVersionInfo } from './core/version-info';
 
 // Draft module
 import { selectionsModule } from './modules/selections/routes';
@@ -137,7 +140,7 @@ import type { IngestionCallbacks, SportEventDetail } from './modules/ingestion/c
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { IngestionPersistence } from './modules/ingestion/persistence/ingestion-persistence';
 import { createEventLifecycleService, createPlayerTierSetService, createSportEventServices } from './modules/events/wiring';
-import { eventFieldCache } from './modules/events/event-field-cache';
+import { createEventFieldCache } from './modules/events/event-field-cache';
 import { DomainEvents } from './modules/domain-events';
 import { EventLifecycleScheduler } from './modules/events/event-lifecycle-scheduler';
 import { SquaresAutoDrawScheduler } from './modules/selections/squares-auto-draw-scheduler';
@@ -253,6 +256,8 @@ export function buildApp(options: BuildAppOptions = {}) {
   // statement unless a read asks for one joined statement (#2544).
   // Each write route and job runs in one unit of work, and a write outside one throws (#3005).
   const prisma = unitOfWorkClient(countingQueries(separateRelationLoads(new PrismaClient())), 'refuse');
+  // The event fields this task read lately (#1163): one cache for every field reader and writer, and the routes that forget them.
+  const eventFieldCache = createEventFieldCache(process.env);
   // This task's league membership reads, kept for a short TTL (#1355): every membership adapter reads through it.
   const leagueMembershipCache = new LeagueMembershipCache(readLeagueMembershipCacheTtlMs(process.env), systemClock);
   // Every repository, reader and transaction adapter, built once and handed out as its port (#3004).
@@ -322,7 +327,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   // A contest going live or completing queues its league's email as a job (#1387).
   const contestEmailJobs = createContestEmailJobs(adapters, { notices: contestNotices, logger: app.log });
   // The one contest service (#3004): the contest routes, entry receipts, cups and the leaderboard rebuild job.
-  const contestService = createContestService(adapters, app.log, { planEntitlements, tiers, email, appBaseUrl });
+  const contestService = createContestService(adapters, app.log, { planEntitlements, tiers, email, appBaseUrl, fieldCache: eventFieldCache });
   // What follows each change (#1946): built once, with every dependency its handlers need.
   const domainEvents = new DomainEvents({
     queue: backgroundJobs,
@@ -396,7 +401,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     logger: app.log,
   });
   const championshipCalendarService = new ChampionshipCalendarService({ now: systemClock, years: adapters.leagueChampionshipYears, settleSeasons: adapters.championshipYears, cups: adapters.cups, planEntitlements, logger: app.log });
-  const contestSettlement = createContestSettlementService(adapters, app.log, { domainEvents, jobs: backgroundJobs, findings: syncFindings, championship: championshipService });
+  const contestSettlement = createContestSettlementService(adapters, app.log, { domainEvents, jobs: backgroundJobs, findings: syncFindings, championship: championshipService, fieldCache: eventFieldCache });
   const eventLifecycleService = createEventLifecycleService(adapters, {
     now: systemClock,
     domainEvents,
@@ -494,7 +499,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     logger: app.log,
   });
   // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
-  const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(prisma, input, domainEvents));
+  const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(prisma, input, domainEvents), eventFieldCache);
   const memberJoined = createMemberJoinedNotices(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
   // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
   const cdn = createCdnInvalidator(process.env, app.log, systemClock);
@@ -579,7 +584,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   // Each league's commissioner notices are a job the commissioner notices sweep queues (#2850).
   const commissionerNotices = createCommissionerNotices(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, eventPages: eventPageService, offerings: createContestOfferingsReader(adapters) });
   // Live standings have no sweep: a results write queues its event's job, which queues each live contest's (#2849).
-  const liveStandings = createLiveStandings(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements, leaderboards: contestService });
+  const liveStandings = createLiveStandings(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements, leaderboards: contestService, fieldCache: eventFieldCache });
   // Each draft event's warning runs as its own job, which the sweep queues (#2917).
   const draftEventNotices = createDraftEventNotices(adapters, { email, jobs: backgroundJobs, appBaseUrl, logger: app.log, releaseReadiness: sportEventServices.sportEvents });
   const dueNotificationsSchedulers = staggeredDueNotificationsSchedulers([
@@ -731,7 +736,9 @@ export function buildApp(options: BuildAppOptions = {}) {
   // Before every route, so it documents each one's session as it is declared (#2818).
   app.register(authGuard);
   app.register(healthPlugin);
-  app.register(versionModule, { prefix: '/version', operationId: 'getRootVersion' });
+  // Reads this build's version-info.json: a build without one refuses to start.
+  const versionService = new VersionService(readVersionInfo(), readAppEnv(), process.version);
+  app.register(versionModule, { prefix: '/version', operationId: 'getRootVersion', versionService });
   app.register(etagPlugin, { now: systemClock });
   // Before every module, so it sees every root admin route (#1834).
   app.register(rootAdminRateLimitPlugin);
@@ -745,7 +752,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const signInRateLimit = new SignInRateLimit({ now: systemClock, logger: app.log });
   app.register(authModule, { prefix: '/api/v1/auth', authService, passwordResetService, emailChangeUndoService, signInRateLimit });
   app.register(usersModule, { prefix: '/api/v1/users', userService, authService, paymentHistoryService, emailPreferences });
-  app.register(versionModule, { prefix: '/api/v1/version', operationId: 'getVersion' });
+  app.register(versionModule, { prefix: '/api/v1/version', operationId: 'getVersion', versionService });
 
   const ingestionCallbacks: IngestionCallbacks = {
     async onEventDetail(detail: SportEventDetail, scope) {
@@ -1128,6 +1135,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(eventsModule, {
     prefix: '/api/v1/events',
     ingestionService,
+    eventFieldCache,
     cdn,
     sportEventServices,
     sportLeaguePageService,
@@ -1150,6 +1158,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(sportLeaguesModule, {
     prefix: '/api/v1/sport-leagues',
     cdn,
+    eventFieldCache,
     sportLeagueService: sportEventServices.sportLeagues,
     sportLeagueOverviewService: new SportLeagueOverviewService({ now: systemClock, reader: adapters.sportLeagueOverviews }),
     sportLeaguePageService,
@@ -1164,7 +1173,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(championshipYearsAdminModule, { prefix: '/api/v1/championship-years', championshipYearsAdmin: new ChampionshipYearAdminService({ now: systemClock, years: adapters.championshipYears }) });
   app.register(platformChampionshipProfilesModule, { prefix: '/api/v1/championship-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
   app.register(eventPagesModule, { prefix: '/api/v1/event-pages', eventPageService });
-  app.register(participantsModule, { prefix: '/api/v1/participants', participantService });
+  app.register(participantsModule, { prefix: '/api/v1/participants', participantService, eventFieldCache });
   app.register(platformModule, { prefix: '/api/v1/platform', ingestionConfigService, platformSettingsService, cdn });
   app.register(emailTestModule, { prefix: '/api/v1/platform/email', emailTest });
   app.register(systemEmailModule, { prefix: '/api/v1/platform/emails', systemEmails });
@@ -1191,7 +1200,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     prefix: '/api/v1/customers',
     customers: new CustomerService({ now: systemClock, reader: adapters.customers, logger: app.log }),
   });
-  app.register(clientLogsModule, { prefix: '/api/v1/client-logs' });
+  app.register(clientLogsModule, { prefix: '/api/v1/client-logs', clientLogService: new ClientLogService({ logger: app.log, now: systemClock }) });
   app.register(providerWebhooksModule, {
     prefix: '/api/v1/provider-webhooks',
     now: systemClock,
