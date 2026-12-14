@@ -95,6 +95,7 @@ import {
   scoreRankOf,
   contestHasEntryRoom,
   squadHasEntryRoom,
+  MatchStatus,
 } from '@poolmaster/shared/domain';
 import {
   CONTEST_EVENT_NOT_IN_CONTEST,
@@ -129,6 +130,8 @@ import {
   type LeaderboardChanges,
   type LeaderboardRebuilds,
 } from './leaderboard-snapshots';
+import { gamePickTeamOf, weekGameKickoff, weekGameSidesOf } from '../selections/week-games';
+import { byKickoffThenPlace } from '../selections/prediction-engines/prediction-engine';
 import { loadPickEmPolls, loadPickEmScoring, loadPickEmWeekStandings, pickEmWeekGames, type PickEmWeekGames } from './pick-em-standings';
 import { boardCurrentWeek, contestWeeksOf } from './contest-weeks';
 import { scoreGamePicks, weeklySeasonTeamPicks, type TeamPick } from '../scoring-families/head-to-head/game-picks';
@@ -1483,9 +1486,31 @@ export class ContestService {
         ? [pick.participantId]
         : [];
     }));
-    const teamLabelOf = new Map((await this.deps.participants.findByIds([...missedParticipantIds]))
-      .map((participant) => [participant.id, participant.shortName ?? participant.name]));
     const currentWeek = boardCurrentWeek(weeks);
+    // #3140 — the current week's games as its pick screen lists them, once it has started: its own
+    // slot's, cancelled ones left out, by kickoff then place, each side with its team and result.
+    const currentWeekMatches = currentWeek?.started
+      ? currentWeek.eventMatches
+        .filter((match) => match.slot.seasonSlotId === currentWeek.slot.seasonSlotId && match.status !== MatchStatus.CANCELLED)
+        .map((match) => ({ match, ...weekGameKickoff(match, currentWeek.event.startDate) }))
+        .sort(byKickoffThenPlace)
+      : [];
+    const gameRowIds = [...new Set(currentWeekMatches.flatMap(({ match }) => match.sides.flatMap((side) => side.sportEventParticipantId ?? [])))];
+    const gameRows = gameRowIds.length === 0 ? [] : await this.deps.fieldRows.findByIds(gameRowIds);
+    const participantById = new Map((await this.deps.participants.findByIds([...new Set([...missedParticipantIds, ...gameRows.map((row) => row.participantId)])]))
+      .map((participant) => [participant.id, participant]));
+    const teamLabelOf = new Map([...missedParticipantIds].flatMap((participantId) => {
+      const participant = participantById.get(participantId);
+      return participant === undefined ? [] : [[participantId, participant.shortName ?? participant.name] as const];
+    }));
+    const teamOfRow = new Map(gameRows.map((row) => [row.id, gamePickTeamOf(row, participantById.get(row.participantId))]));
+    const currentWeekGames = currentWeekMatches.map(({ match, kickoff, kickoffScheduled }) => ({
+      sportEventRoundMatchId: match.id,
+      kickoff,
+      kickoffScheduled,
+      status: match.status,
+      sides: weekGameSidesOf(match, (fieldRowId) => (fieldRowId === null ? null : teamOfRow.get(fieldRowId) ?? null)),
+    }));
 
     const totals = new Map(rankContestTotals(
       counted,
@@ -1568,6 +1593,7 @@ export class ContestService {
         winnerEntryIds,
       })),
       entries: rows,
+      currentWeekGames,
     };
     return { leaderboard, validUntil: nextKickoffAfter(now, events, [...matchesByEvent.values()].flat()) };
   }

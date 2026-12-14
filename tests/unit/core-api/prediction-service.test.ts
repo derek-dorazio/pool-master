@@ -945,6 +945,21 @@ describe('PredictionService.getGamePicks — what each viewer sees', () => {
     ]);
   });
 
+  it('gives each side of a played game its score and outcome, a tie as TIED on both, and a game to come none (#3140)', async () => {
+    const context = setup();
+    const { thursday, sunday, monday } = context.games;
+    context.week.putMatches([
+      withHomeAway(thursday, { status: MatchStatus.COMPLETED, winnerSide: 'HOME', homeScore: 24, awayScore: 17 }),
+      withHomeAway(monday, { status: MatchStatus.COMPLETED, winnerSide: null, homeScore: 20, awayScore: 20 }),
+    ]);
+
+    const view = await context.service.getGamePicks(context.input);
+    const result = (matchId: string) => expectDefined(view.games.find((game) => game.match.id === matchId)).sides.map((side) => [side.homeAway, side.score, side.outcome]);
+    expect(result(thursday.id)).toEqual(expect.arrayContaining([['HOME', 24, 'WON'], ['AWAY', 17, 'LOST']]));
+    expect(result(monday.id)).toEqual(expect.arrayContaining([['HOME', 20, 'TIED'], ['AWAY', 20, 'TIED']]));
+    expect(result(sunday.id).map(([, score, outcome]) => [score, outcome])).toEqual([[null, 'PENDING'], [null, 'PENDING']]);
+  });
+
   it('hides another team\'s tiebreaker until its game kicks off, then shows it', async () => {
     const context = setup();
     await submitFullWeek(context);
@@ -971,11 +986,13 @@ describe('PredictionService.getGamePicks — what each viewer sees', () => {
     ]);
   });
 
-  it('names each game\'s two teams and gives a game with no time its event\'s start as kickoff', async () => {
+  it('names each game\'s two teams and gives a game with no time its event\'s start as kickoff, marked as not its own scheduled time', async () => {
     const context = setup();
     const view = await context.service.getGamePicks(context.input);
     const monday = expectDefined(view.games.find((game) => game.match.id === 'game-3'));
     expect(monday.kickoff).toEqual(context.sportEvent.startDate);
+    expect(monday.kickoffScheduled).toBe(false);
+    expect(expectDefined(view.games.find((game) => game.match.id === 'game-1')).kickoffScheduled).toBe(true);
     expect(pickSideOf(monday, HOME_SIDE).team?.name).toBe('Home 3');
     expect(pickSideOf(monday, AWAY_SIDE).team?.name).toBe('Away 3');
   });

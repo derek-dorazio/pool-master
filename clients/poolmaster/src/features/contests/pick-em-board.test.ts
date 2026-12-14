@@ -1,42 +1,49 @@
 import { describe, expect, it, vi } from 'vitest';
 import { logger } from '@/lib/logger';
-import { pickEmBoardGames, pickEmShownWeeks, pickEmWeekCell, pickLabel, reportMissingTeam, teamNameIn, teamNamesOf } from './pick-em-board';
-import { pickEmEventFieldFixture, pickEmLeaderboardFixture, week2EventGamesFixture } from './test/pick-em-fixtures';
+import { pickEmBoardGames, pickEmShownWeeks, pickEmWeekCell, pickLabel, reportMissingTeam, teamNameIn, teamNamesOf, teamNamesOfGames } from './pick-em-board';
+import { NFL_TEAMS, pickEmEventFieldFixture, pickEmLeaderboardFixture, week2BoardGamesFixture } from './test/pick-em-fixtures';
 
 const teamName = teamNameIn(teamNamesOf(pickEmEventFieldFixture('week-2')));
 const kickoff = (startsAt: string) => `kicks off ${startsAt}`;
 
 describe('pickEmBoardGames', () => {
-  it('lists the week\'s games in kickoff order, each named by its teams\' short names with its kickoff', () => {
-    expect(pickEmBoardGames(week2EventGamesFixture(), teamName, kickoff)).toEqual([
-      { id: 'week2-game-1', matchup: 'BUF at KC', progress: 'kicks off 2099-09-20T17:00:00.000Z', status: 'SCHEDULED' },
-      { id: 'week2-game-2', matchup: 'DAL at PHI', progress: 'kicks off 2099-09-20T20:25:00.000Z', status: 'SCHEDULED' },
+  it('lists the week\'s games in the order the API sends them, each named by its teams\' short names, with its result once played and else its kickoff', () => {
+    expect(pickEmBoardGames(week2BoardGamesFixture(), kickoff)).toEqual([
+      { id: 'week2-game-1', matchup: 'BUF at KC', progress: 'KC 27–⁠20', status: 'COMPLETED' },
+      { id: 'week2-game-2', matchup: 'DAL at PHI', progress: 'PHI 31–⁠17', status: 'COMPLETED' },
       { id: 'week2-game-3', matchup: 'CHI at GB', progress: 'kicks off 2099-09-22T00:15:00.000Z', status: 'SCHEDULED' },
     ]);
   });
 
-  it('gives a played game\'s winner and score, a tie as a tie, a game under way as playing now, and leaves a cancelled game out', () => {
-    const games = pickEmBoardGames(week2EventGamesFixture({
-      1: { status: 'COMPLETED', winnerSide: 'AWAY', homeScore: 20, awayScore: 24 },
-      2: { status: 'COMPLETED', winnerSide: null, homeScore: 17, awayScore: 17 },
-      3: { status: 'IN_PROGRESS' },
-    }), teamName, kickoff);
+  it('gives a tie as a tie and a game under way as playing now, and sorts and drops nothing itself', () => {
+    const [first, second, third] = week2BoardGamesFixture();
+    const tied = { ...second, sides: second.sides.map((side) => ({ ...side, score: 17, outcome: 'TIED' as const })) };
+    const games = pickEmBoardGames([{ ...third, status: 'IN_PROGRESS' }, tied, first], kickoff);
 
-    expect(games.map((game) => game.progress)).toEqual(['BUF 24–⁠20', 'Tie 17–⁠17', 'Playing now']);
-    expect(pickEmBoardGames(week2EventGamesFixture({ 2: { status: 'CANCELLED' } }), teamName, kickoff).map((game) => game.id)).toEqual(['week2-game-1', 'week2-game-3']);
+    expect(games.map((game) => [game.id, game.progress])).toEqual([['week2-game-3', 'Playing now'], ['week2-game-2', 'Tie 17–⁠17'], ['week2-game-1', 'KC 27–⁠20']]);
   });
 
-  it('keeps a postponed game in the week with its new kickoff and its status, for the Postponed chip', () => {
-    const games = pickEmBoardGames(week2EventGamesFixture({ 2: { status: 'POSTPONED', scheduledDate: '2099-09-23T00:15:00.000Z' } }), teamName, kickoff);
+  it('keeps a postponed game\'s status for the Postponed chip', () => {
+    const games = pickEmBoardGames(week2BoardGamesFixture({ 3: { status: 'POSTPONED' } }), kickoff);
 
-    expect(games.map((game) => game.id)).toEqual(['week2-game-1', 'week2-game-3', 'week2-game-2']);
-    expect(games.at(-1)).toEqual({ id: 'week2-game-2', matchup: 'DAL at PHI', progress: 'kicks off 2099-09-23T00:15:00.000Z', status: 'POSTPONED' });
+    expect(games.at(-1)).toEqual({ id: 'week2-game-3', matchup: 'CHI at GB', progress: 'kicks off 2099-09-22T00:15:00.000Z', status: 'POSTPONED' });
   });
 
-  it('says a neutral-site game is "vs", a game with no kickoff yet has its time to be set, and a side not decided is to be decided', () => {
-    const [game] = pickEmBoardGames([week2EventGamesFixture({ 1: { isNeutralSite: true, scheduledDate: null, home: null } })[1]], teamName, kickoff);
+  it('says a neutral-site game is "vs", a game with no kickoff of its own has its time to be set, and a side not decided is to be decided', () => {
+    const game = week2BoardGamesFixture()[2];
+    const [shown] = pickEmBoardGames([{
+      ...game,
+      kickoffScheduled: false,
+      sides: game.sides.map((side) => ({ ...side, homeAway: 'NONE' as const, team: side.sideNumber === 2 ? null : side.team })),
+    }], kickoff);
 
-    expect(game).toMatchObject({ matchup: 'BUF vs To be decided', progress: 'Time to be set' });
+    expect(shown).toMatchObject({ matchup: 'CHI vs To be decided', progress: 'Time to be set' });
+  });
+});
+
+describe('teamNamesOfGames', () => {
+  it('names each team of the week\'s games by its field row, by its short name, for the picks on them', () => {
+    expect(teamNamesOfGames(week2BoardGamesFixture()).get(NFL_TEAMS.packers.sportEventParticipantId)).toBe('GB');
   });
 });
 

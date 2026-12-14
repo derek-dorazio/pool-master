@@ -1,0 +1,69 @@
+/**
+ * A week's games as a screen shows them (#3140): each side's team, where it plays and how it came
+ * out. The pick screen and the pick'em board's current week both answer from here, so a game reads
+ * the same on both and no client joins the event's games, field and results itself.
+ */
+import {
+  matchHomeAwayOf,
+  matchScoreOf,
+  type HomeAway,
+  type MatchSideOutcome,
+  type Participant,
+  type SportEventParticipant,
+  type SportEventRoundMatch,
+} from '@poolmaster/shared/domain';
+
+export interface GamePickTeam {
+  sportEventParticipantId: string;
+  participantId: string;
+  name: string;
+  /** The team's short name ("KC") where it has one (#3140). */
+  shortName: string | null;
+  /** The team's seed in the event, where the event seeds its field (#1753). */
+  seedNumber: number | null;
+}
+
+/** A field row as a game names its team. */
+export function gamePickTeamOf(
+  row: Pick<SportEventParticipant, 'id' | 'participantId' | 'seedNumber'>,
+  participant: Pick<Participant, 'name' | 'shortName'> | undefined,
+): GamePickTeam {
+  return {
+    sportEventParticipantId: row.id,
+    participantId: row.participantId,
+    name: participant?.name ?? '',
+    shortName: participant?.shortName ?? null,
+    seedNumber: row.seedNumber ?? null,
+  };
+}
+
+/** One side of a game as a week's games show it: where it plays game 1, its team, and its result. */
+export interface WeekGameSide {
+  sideNumber: number;
+  /** Where the side plays the game's Game 1; NONE at a neutral site, or until the feed says. */
+  homeAway: HomeAway;
+  /** The team really on the side; null until it is decided. */
+  team: GamePickTeam | null;
+  /** The side's score, summed from its games; null until it has one. */
+  score: number | null;
+  outcome: MatchSideOutcome;
+}
+
+/** A game's sides, side 1 then side 2, each with its team by `teamOf` (null for a side still to be decided). */
+export function weekGameSidesOf(
+  match: Pick<SportEventRoundMatch, 'sides' | 'games' | 'slot'>,
+  teamOf: (fieldRowId: string | null) => GamePickTeam | null,
+): WeekGameSide[] {
+  return [...match.sides].sort((left, right) => left.sideNumber - right.sideNumber).map((side) => ({
+    sideNumber: side.sideNumber,
+    homeAway: matchHomeAwayOf(match, side.sideNumber),
+    team: teamOf(side.sportEventParticipantId),
+    score: matchScoreOf(match, side.sideNumber),
+    outcome: side.outcome,
+  }));
+}
+
+/** When a game starts as a week's games show it: its scheduled time, else its event's start. */
+export function weekGameKickoff(match: Pick<SportEventRoundMatch, 'scheduledDate'>, eventStart: Date): { kickoff: Date; kickoffScheduled: boolean } {
+  return { kickoff: match.scheduledDate ?? eventStart, kickoffScheduled: match.scheduledDate !== null };
+}

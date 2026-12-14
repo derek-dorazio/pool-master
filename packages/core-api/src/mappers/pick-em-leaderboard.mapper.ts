@@ -3,7 +3,8 @@
  * with a `PickEmLeaderboardModel`; the published `PickEmLeaderboardResponse` is shaped here.
  */
 
-import type { PickEmMode, PickOutcome, SportEventStatus } from '@poolmaster/shared/domain';
+import type { MatchStatus, PickEmMode, PickOutcome, SportEventStatus } from '@poolmaster/shared/domain';
+import type { WeekGameSide } from '../modules/selections/week-games';
 import { markSharedPlaces } from '@poolmaster/shared/domain';
 import type { PickEmLeaderboardResponse } from '@poolmaster/shared/dto';
 
@@ -68,6 +69,17 @@ export interface PickEmLeaderboardModel {
   rankedTopN: number | null;
   weeks: PickEmLeaderboardWeekRow[];
   entries: PickEmLeaderboardEntryRow[];
+  /** The current week's games once it has started (#3140), in its pick screen's order. */
+  currentWeekGames: PickEmBoardGameRow[];
+}
+
+/** One game of the board's current week (#3140): when it starts, its status, and its sides. */
+export interface PickEmBoardGameRow {
+  sportEventRoundMatchId: string;
+  kickoff: Date;
+  kickoffScheduled: boolean;
+  status: MatchStatus;
+  sides: WeekGameSide[];
 }
 
 /** A stored leaderboard (#1435) as the API answers it: the board it holds, mapped by `toPickEmLeaderboardResponse` when computed. */
@@ -104,6 +116,11 @@ export function toPickEmLeaderboardResponse(model: PickEmLeaderboardModel): Pick
       ...entry,
       weeks: entry.weeks.map((week) => ({ ...week, tied: tiedWeeks.has(week), missedPicks: week.missedPicks.map((miss) => ({ ...miss })) })),
       currentWeekPicks: entry.currentWeekPicks.map((pick) => ({ ...pick })),
+    })),
+    currentWeekGames: model.currentWeekGames.map((game) => ({
+      ...game,
+      kickoff: game.kickoff.toISOString(),
+      sides: game.sides.map((side) => ({ ...side, team: side.team === null ? null : { ...side.team } })),
     })),
   };
 }

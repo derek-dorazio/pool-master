@@ -123,6 +123,7 @@ function setup() {
     matches: games.matchRepo(),
     eventParticipants: games.fieldService(),
     participants: games.participantRepo(),
+    fieldRows: games.fieldRepo(),
     now: () => now,
   });
   const contestService = new ContestService(deps);
@@ -133,12 +134,16 @@ function setup() {
   };
   // A weekly league's event moves its one slot with it.
   const setEventStatus = (sportEventId: string, status: SportEventStatus) => world.setEventStatus(sportEventId, status);
+  const cancel = (game: SportEventRoundMatch) => {
+    games.putMatches([{ ...expectDefined(games.matches.get(game.id)), status: MatchStatus.CANCELLED }]);
+  };
   return {
     world, games, contest, week1, week2, viewer, contestService, settlement, slotOf, week1Slot,
     week1Games: { g1, g2, g3 },
     week2Games: { g4, g5, g6 },
     setNow: (when: Date) => { now = when; },
     play,
+    cancel,
     setEventStatus,
     /** Week 1: home wins game 1 (24-17), away wins game 2, home wins Monday's game 3, 21-20. */
     playWeek1: () => {
@@ -503,6 +508,26 @@ describe('ContestService.getPickEmLeaderboard', () => {
     ]);
   });
 
+  it('sends the current week\'s games once it has started, in kickoff order, each side with its team, score and outcome, and leaves a cancelled game out', async () => {
+    const context = setup();
+    context.setNow(new Date(WEEK_1.getTime() + HOUR));
+    context.play(context.week1Games.g1, MatchSide.HOME, 24, 17);
+    context.cancel(context.week1Games.g2);
+
+    const leaderboard = await context.leaderboard();
+    expect(leaderboard.currentWeekGames.map((game) => game.sportEventRoundMatchId)).toEqual([context.week1Games.g1.id, context.week1Games.g3.id]);
+    const [played, toCome] = leaderboard.currentWeekGames;
+    const { homeSportEventParticipantId, awaySportEventParticipantId } = homeAwayOf(context.week1Games.g1);
+    expect(played.status).toBe(MatchStatus.COMPLETED);
+    expect(played.sides.map((side) => [side.team?.sportEventParticipantId, side.homeAway, side.score, side.outcome])).toEqual(expect.arrayContaining([
+      [homeSportEventParticipantId, 'HOME', 24, 'WON'],
+      [awaySportEventParticipantId, 'AWAY', 17, 'LOST'],
+    ]));
+    expect(played.sides.every((side) => side.team !== null && side.team.name !== '')).toBe(true);
+    expect(toCome.sides.map((side) => [side.score, side.outcome])).toEqual([[null, 'PENDING'], [null, 'PENDING']]);
+    expect(toCome.kickoffScheduled).toBe(true);
+  });
+
   it('moves the current week on once the next week starts, leaving out an entry\'s picks on a week it left in draft', async () => {
     const context = setup();
     await settleWeek1(context);
@@ -525,6 +550,7 @@ describe('ContestService.getPickEmLeaderboard', () => {
     const leaderboard = await context.leaderboard();
     expect(leaderboard.currentWeekId).toBe(context.slotOf(context.week1.id));
     expect(leaderboard.entries.every((entry) => entry.currentWeekPicks.length === 0)).toBe(true);
+    expect(leaderboard.currentWeekGames).toEqual([]);
   });
 
   it('refuses a contest that is not pick\'em with CONTEST_FORMAT_MISMATCH', async () => {
