@@ -15,7 +15,9 @@
  * model nested under a relation from another model's write (`parent.update({ data: { child: {
  * updateMany } } })`). Another adapter that must create or change such rows calls a function the
  * owner file exports. Outside the owner file the delegate is only called directly to read or
- * delete: keeping it in a variable, passing it on or reaching it by a computed key is refused.
+ * delete: keeping it in a variable, taking it out of the client by destructuring, passing it on or
+ * reaching it by a computed key is refused, and so is any key the rule cannot read (`tx[key]`,
+ * `const { [key]: d } = tx`, `const { ...rest } = tx`), which may name a tabled model.
  * There is no marker and no exception.
  *
  * **Data the rule cannot read** (#3223 review). A `create`, `update` or `upsert` of any model
@@ -24,7 +26,9 @@
  * spreads only, and so does every nested relation write that leads on to one; otherwise no one
  * can see whether it writes a tabled model. A value that is not a literal is accepted when its
  * type (with type information, as `npm run lint` runs) holds none of those relations: a row of
- * columns, or a `*Many` input. The `*Many` writes take columns only, so their data is not read.
+ * columns, or a `*Many` input; never an index signature (`Record<string, any>`) or a type naming
+ * no columns (`object`, `{}`), which can hold any key. `a ?? b` and `a || b` spreads are read on
+ * both sides. The `*Many` writes take columns only, so their data is not read.
  * A relation is followed away from the model it was reached from, never back along itself, as
  * Prisma's nested writes are.
  *
@@ -169,6 +173,8 @@ export default {
         'This {{method}} on {{model}} takes data that is not an object literal (a variable, a call, or a spread of one), and {{model}} has relations that reach a model with a status transition table, so no one can see whether it writes one. Write the object literal at the call, spreading only object literals, or use a `*Many` write, which takes columns only (rules/architecture-rules.md §5).',
       aliasedDelegate:
         '{{model}} has a status transition table ({{table}}), so outside {{file}} its delegate is only called directly to read or delete (`tx.{{model}}.findMany(...)`), never kept in a variable, passed on or reached by a computed key (rules/architecture-rules.md §5).',
+      computedDelegate:
+        'A Prisma client reached by a key the rule cannot read (`tx[key]`, `const { [key]: d } = tx`, `...rest`) may name a model with a status transition table, which only its owner\'s file writes. Name the delegate directly (rules/architecture-rules.md §5).',
       unguarded:
         'This {{method}} sets {{keys}} without the status it moves from in its where, so a request that read the row before another committed overwrites it. Add the current status to the where and answer whether the move won, or, where the status is not a state the row moves through, say why on an "Unguarded: <reason>" line in the method\'s JSDoc (rules/architecture-rules.md §5).',
       emptyReason: 'An "Unguarded:" line needs its reason.',
@@ -254,6 +260,9 @@ export default {
       return new Set([...(schemaRelations().get(model) ?? new Map())].filter(([, target]) => leadsToTabled(target, model)).map(([field]) => field));
     }
 
+    /** Types of a missing value, which writes no key when spread. */
+    const NOTHING = new Set(['undefined', 'null', 'void']);
+
     /**
      * Whether a value the rule cannot read as a literal is typed so that it holds none of the
      * model's relations that reach a tabled model: a row of columns (`{ contestEntryId, ...standing }`
@@ -267,8 +276,15 @@ export default {
       const fits = (type) => {
         if (!type || checker.typeToString(type) === 'any' || checker.typeToString(type) === 'unknown') return false;
         if (checker.isArrayType(type)) return fits(checker.getTypeArguments(type)[0]);
-        if (type.isUnion()) return type.types.every(fits);
-        return checker.getApparentType(type).getProperties().every((property) => !relations.has(property.getName()));
+        // A missing value (`undefined`, `null`) writes no key.
+        if (type.isUnion()) return type.types.every((each) => NOTHING.has(checker.typeToString(each)) || fits(each));
+        const apparent = checker.getApparentType(type);
+        // An index signature (`Record<string, any>`) or a type naming no columns (`object`, `{}`, an
+        // unconstrained type parameter) can hold any key, a relation among them.
+        if (checker.getIndexInfosOfType(apparent).length > 0) return false;
+        const properties = apparent.getProperties();
+        if (properties.length === 0) return false;
+        return properties.every((property) => !relations.has(property.getName()));
       };
       return fits(checker.getTypeAtLocation(tsNode));
     }
@@ -276,7 +292,8 @@ export default {
     /** Whether a spread's argument is made only of object literals the rule can read, or of values typed without the model's relations. */
     function readableSpread(argument, model) {
       if (argument.type === 'ObjectExpression') return readable(argument, model);
-      if (argument.type === 'LogicalExpression') return readableSpread(argument.right, model);
+      // `a ?? b` and `a || b` spread either side; `a && b` spreads `b` or a falsy `a`, which writes nothing.
+      if (argument.type === 'LogicalExpression') return (argument.operator === '&&' || readableSpread(argument.left, model)) && readableSpread(argument.right, model);
       if (argument.type === 'ConditionalExpression') return readableSpread(argument.consequent, model) && readableSpread(argument.alternate, model);
       return typedWithoutRelations(argument, model);
     }
@@ -368,12 +385,52 @@ export default {
       return false;
     }
 
+    /** A key's name when the rule can read it: an identifier, or a string literal or plain template in brackets. */
+    function readKey(key, computed) {
+      if (!computed) return key.type === 'Identifier' ? key.name : null;
+      if (key.type === 'Literal' && typeof key.value === 'string') return key.value;
+      if (key.type === 'TemplateLiteral' && key.expressions.length === 0) return key.quasis[0].value.cooked;
+      return null;
+    }
+
+    /** The value an object pattern takes apart: `const { a } = tx`, `({ a } = tx)`. */
+    function patternSource(pattern) {
+      const { parent } = pattern;
+      if (parent.type === 'VariableDeclarator' && parent.id === pattern) return parent.init;
+      if (parent.type === 'AssignmentExpression' && parent.left === pattern) return parent.right;
+      return null;
+    }
+
     return {
+      ObjectPattern(node) {
+        const source = patternSource(node);
+        // Without its source, a pattern is a parameter: known as a client only by its type.
+        const client = source !== null ? isClient(source) : (checker !== null && isClient(node));
+        if (!client) return;
+        for (const property of node.properties) {
+          if (property.type === 'RestElement') {
+            if ([...ownerOfModel.values()].some((each) => !owns(each))) context.report({ node: property, messageId: 'computedDelegate' });
+            continue;
+          }
+          const name = readKey(property.key, property.computed);
+          if (name === null) {
+            if ([...ownerOfModel.values()].some((each) => !owns(each))) context.report({ node: property, messageId: 'computedDelegate' });
+            continue;
+          }
+          const owner = ownerOfModel.get(name);
+          if (owner === undefined || owns(owner)) continue;
+          context.report({ node: property, messageId: 'aliasedDelegate', data: { model: name, table: owner.table, file: owner.file } });
+        }
+      },
       MemberExpression(node) {
-        const name = node.computed
-          ? (node.property.type === 'Literal' && typeof node.property.value === 'string' ? node.property.value : null)
-          : (node.property.type === 'Identifier' ? node.property.name : null);
-        if (name === null) return;
+        const name = readKey(node.property, node.computed);
+        if (name === null) {
+          // A key the rule cannot read may name any model, a tabled one among them.
+          if (node.computed && [...ownerOfModel.values()].some((each) => !owns(each)) && isClient(node.object)) {
+            context.report({ node, messageId: 'computedDelegate' });
+          }
+          return;
+        }
         const owner = ownerOfModel.get(name);
         if (owner === undefined || owns(owner) || !isClient(node.object)) return;
         const { parent } = node;

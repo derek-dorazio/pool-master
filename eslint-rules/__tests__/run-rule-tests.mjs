@@ -1850,6 +1850,11 @@ ruleTester.run('guarded-status-writes (a status with a transition table)', guard
     { filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts', code: 'class R { async drop(tx, id) { await tx.pool.deleteMany({ where: { id } }); } }' },
     // A model with no table is not this half's.
     { filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts', code: 'class R { async add(name) { return this.prisma.squad.create({ data: { name, status: "ACTIVE" } }); } }' },
+    // Destructuring an untabled delegate, or a computed key on something that is not a client.
+    { filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts', code: 'class R { async add(tx, name) { const { squad } = tx; return squad.findMany({ where: { name } }); } }' },
+    { filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts', code: 'function pick(rows, key) { return rows[key]; }' },
+    // The owner file may destructure its own model.
+    { filename: '/repo/packages/core-api/src/adapters/prisma-pool-repository.ts', code: 'export async function f(tx, id) { const { pool } = tx; return pool.findUnique({ where: { id } }); }' },
   ]),
   invalid: withStatusOwners([
     // Another file writes the model's other columns: the rule does not read the data.
@@ -1903,6 +1908,34 @@ ruleTester.run('guarded-status-writes (a status with a transition table)', guard
       filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
       code: 'class R { async open(tx, id) { await writeVia(tx.pool, id); } }',
       errors: [{ messageId: 'aliasedDelegate' }],
+    },
+    // Taken out of the client by destructuring, renamed or not, declared or assigned.
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
+      code: 'class R { async open(tx, id) { const { pool } = tx; await pool.update({ where: { id }, data: { status: "OPEN" } }); } }',
+      errors: [{ messageId: 'aliasedDelegate' }],
+    },
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
+      code: 'class R { async open(id) { let p; ({ pool: p } = this.prisma); await p.update({ where: { id }, data: { status: "OPEN" } }); } }',
+      errors: [{ messageId: 'aliasedDelegate' }],
+    },
+    // A key the rule cannot read may name a tabled model: a bracketed variable, a computed
+    // destructured key, or the rest of the client.
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
+      code: 'class R { async open(tx, key, id) { await tx[key].update({ where: { id }, data: { status: "OPEN" } }); } }',
+      errors: [{ messageId: 'computedDelegate' }],
+    },
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
+      code: 'class R { async open(tx, key, id) { const { [key]: d } = tx; await d.update({ where: { id }, data: { status: "OPEN" } }); } }',
+      errors: [{ messageId: 'computedDelegate' }],
+    },
+    {
+      filename: '/repo/packages/core-api/src/adapters/prisma-other-repository.ts',
+      code: 'class R { async open(tx, id) { const { squad, ...rest } = tx; await openVia(rest, id); } }',
+      errors: [{ messageId: 'computedDelegate' }],
     },
   ]),
 });
@@ -2009,15 +2042,28 @@ const statusTypedDeclarations = `
   declare const columns: { label: string; startsAt: Date };
   declare const withRelation: { label: string; competitions: unknown };
   declare const anything: any;
+  declare const loose: Record<string, any>;
+  declare const indexed: { label: string; [key: string]: unknown };
+  declare const opaque: object;
+  declare const built: { label: string } | undefined;
+  declare const withRelationOrNone: { label: string; competitions: unknown } | undefined;
 `;
 typedRuleTester.run('guarded-status-writes (typed data)', guardedStatusWrites, {
   valid: [
     { code: `${statusTypedDeclarations} async function f() { await tx.sportLeagueSeason.update({ where: { id: 'a' }, data: columns }); }`, filename: typedFixture, options: COMPETITION_OWNERS },
     { code: `${statusTypedDeclarations} async function f() { await tx.sportLeagueSeason.update({ where: { id: 'a' }, data: { ...columns, label: 'b' } }); }`, filename: typedFixture, options: COMPETITION_OWNERS },
+    { code: `${statusTypedDeclarations} async function f() { await tx.sportLeagueSeason.update({ where: { id: 'a' }, data: { ...(built ?? {}) } }); }`, filename: typedFixture, options: COMPETITION_OWNERS },
   ],
   invalid: [
     { code: `${statusTypedDeclarations} async function f() { await tx.sportLeagueSeason.update({ where: { id: 'a' }, data: withRelation }); }`, filename: typedFixture, options: COMPETITION_OWNERS, errors: [{ messageId: 'unreadData' }] },
     { code: `${statusTypedDeclarations} async function f() { await tx.sportLeagueSeason.update({ where: { id: 'a' }, data: anything }); }`, filename: typedFixture, options: COMPETITION_OWNERS, errors: [{ messageId: 'unreadData' }] },
+    // An index signature or a type naming no columns can hold any key, a relation among them.
+    { code: `${statusTypedDeclarations} async function f() { await tx.sportLeagueSeason.update({ where: { id: 'a' }, data: loose }); }`, filename: typedFixture, options: COMPETITION_OWNERS, errors: [{ messageId: 'unreadData' }] },
+    { code: `${statusTypedDeclarations} async function f() { await tx.sportLeagueSeason.update({ where: { id: 'a' }, data: indexed }); }`, filename: typedFixture, options: COMPETITION_OWNERS, errors: [{ messageId: 'unreadData' }] },
+    { code: `${statusTypedDeclarations} async function f() { await tx.sportLeagueSeason.update({ where: { id: 'a' }, data: opaque }); }`, filename: typedFixture, options: COMPETITION_OWNERS, errors: [{ messageId: 'unreadData' }] },
+    // `a ?? b` and `a || b` spread either side: the left is read too.
+    { code: `${statusTypedDeclarations} async function f() { await tx.sportLeagueSeason.update({ where: { id: 'a' }, data: { ...(withRelationOrNone ?? {}) } }); }`, filename: typedFixture, options: COMPETITION_OWNERS, errors: [{ messageId: 'unreadData' }] },
+    { code: `${statusTypedDeclarations} async function f() { await tx.sportLeagueSeason.update({ where: { id: 'a' }, data: { ...(anything || {}) } }); }`, filename: typedFixture, options: COMPETITION_OWNERS, errors: [{ messageId: 'unreadData' }] },
   ],
 });
 
