@@ -12,6 +12,7 @@ import type {
 import { SquadOperationError } from '../../../packages/core-api/src/modules/squads/errors';
 import { SquadService } from '../../../packages/core-api/src/modules/squads/service';
 import {
+  fakeContestEntryStandingRepo,
   fakeLeagueMembershipRepo,
   fakeSquadMembershipRepo,
   fakeSquadOwnerInvitationRepo,
@@ -19,7 +20,6 @@ import {
   fakeUserRepo,
   passThroughMembershipTransaction,
 } from '../../support/repo-fakes';
-import { asPrismaClient } from '../../support/prisma-double';
 import { mockFn } from '../../support/mock-fn';
 import { LeagueRole, type Squad, type SquadMembership, type User } from '../../../packages/shared/domain';
 import { commissionerActor, ownerActor } from '../../support/squad-actors';
@@ -88,16 +88,6 @@ describe('SquadService', () => {
     updatedAt: new Date('2026-04-07T00:00:00Z'),
   };
 
-  // What is left on prisma: nothing this suite drives. The service still holds it for the
-  // squad-delete transaction, which the delete tests exercise through their own mock.
-  const prismaDouble = {
-    user: {
-      findUnique: jest.fn(),
-      findMany: jest.fn(),
-    },
-  };
-  const prisma = asPrismaClient(prismaDouble);
-
   const userFindById = jest.fn();
   const userRepo = fakeUserRepo({ findById: userFindById });
 
@@ -163,7 +153,7 @@ describe('SquadService', () => {
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,
       users: userRepo,
-      prisma,
+      standings: fakeContestEntryStandingRepo(),
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
     }));
 
@@ -200,7 +190,7 @@ describe('SquadService', () => {
         findByLeagueAndUser: jest.fn().mockResolvedValue(baseMembership),
       }),
       users: userRepo,
-      prisma,
+      standings: fakeContestEntryStandingRepo(),
       membershipTransaction: {
         run: async (work) => {
           staged.length = 0;
@@ -243,7 +233,7 @@ describe('SquadService', () => {
         findByLeagueAndUser: jest.fn().mockResolvedValue(baseMembership),
       }),
       users: userRepo,
-      prisma,
+      standings: fakeContestEntryStandingRepo(),
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
     }));
 
@@ -287,7 +277,7 @@ describe('SquadService', () => {
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,
       users: userRepo,
-      prisma,
+      standings: fakeContestEntryStandingRepo(),
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
     }));
 
@@ -338,7 +328,7 @@ describe('SquadService', () => {
           findByLeagueAndUser: jest.fn().mockResolvedValue(baseMembership),
         }),
         users: userRepo,
-        prisma,
+        standings: fakeContestEntryStandingRepo(),
         squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
       }));
     }
@@ -496,7 +486,7 @@ describe('SquadService', () => {
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,
       users: userRepo,
-      prisma,
+      standings: fakeContestEntryStandingRepo(),
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
     }));
 
@@ -593,7 +583,7 @@ describe('SquadService', () => {
           squadMemberships: squadMembershipRepo,
           leagueMemberships: leagueMembershipRepo,
           users: userRepo,
-          prisma,
+          standings: fakeContestEntryStandingRepo(),
           squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
         })),
       };
@@ -616,7 +606,7 @@ describe('SquadService', () => {
       // The whole point of routing through the shared unit after #218 stripped its account
       // cascade: a commissioner removing someone from a team cannot stop them signing in, so the
       // re-invite flow the repo owner described actually works.
-      expect(prismaDouble.user.findUnique).not.toHaveBeenCalled();
+      expect(userRepo.moveStatus).not.toHaveBeenCalled();
     });
 
     it('refuses to remove a co-owner who is the league\'s last active commissioner', async () => {
@@ -689,7 +679,7 @@ describe('SquadService', () => {
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,
       users: userRepo,
-      prisma,
+      standings: fakeContestEntryStandingRepo(),
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
     }));
 
@@ -733,7 +723,7 @@ describe('SquadService', () => {
         squadMemberships: squadMembershipRepo,
         leagueMemberships: leagueMembershipRepo,
         users: userRepo,
-        prisma,
+        standings: fakeContestEntryStandingRepo(),
         squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
       }));
 
@@ -777,7 +767,7 @@ describe('SquadService', () => {
         squadMemberships: squadMembershipRepo,
         leagueMemberships: leagueMembershipRepo,
         users: userRepo,
-        prisma,
+        standings: fakeContestEntryStandingRepo(),
         squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
       }));
 
@@ -803,7 +793,7 @@ describe('SquadService', () => {
         squadMemberships: squadMembershipRepo,
         leagueMemberships: leagueMembershipRepo,
         users: userRepo,
-        prisma,
+        standings: fakeContestEntryStandingRepo(),
         squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
       }));
 
@@ -831,7 +821,7 @@ describe('SquadService', () => {
         squadMemberships: squadMembershipRepo,
         leagueMemberships: leagueMembershipRepo,
         users: userRepo,
-        prisma,
+        standings: fakeContestEntryStandingRepo(),
         squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
       }));
 
@@ -954,7 +944,7 @@ describe('SquadService', () => {
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,
       users: userRepo,
-      prisma,
+      standings: fakeContestEntryStandingRepo(),
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
     }));
 
@@ -966,8 +956,6 @@ describe('SquadService', () => {
     expect(leagueMembershipRepo.inactivate).toHaveBeenCalledWith(baseMembership.id);
     expect(squadRepo.create).not.toHaveBeenCalled();
     // No account writes: two owners lose their league membership and both keep a usable login.
-    // The old cascade read the user row to decide whether to deactivate it; nothing reads it now,
-    // and this suite's prisma fixture has no `$transaction` at all, so the absence is structural.
-    expect(prismaDouble.user.findUnique).not.toHaveBeenCalled();
+    expect(userRepo.moveStatus).not.toHaveBeenCalled();
   });
 });

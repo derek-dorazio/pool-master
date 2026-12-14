@@ -360,6 +360,35 @@ definition of done.
   A bump may only add fields, never remove or rename one: during a rolling deploy a task still
   on the older code serves the newer board, and drops only the fields its schema does not name.
 
+### A root admin action answers its consequence before it is taken
+
+A root admin action that changes state for others says what it will do, from the API, before
+the admin confirms it: a status move on a slot, event or match, settle and Re-settle, release,
+withdraw, a provider switch or re-mapping, entering, keeping or removing an override, loading a
+document. "This will change the status" is not a consequence; "3 contests go live and 41
+members are emailed" is (Derek, 2026-12-14; architecture review go, 2026-12-14).
+
+1. **One typed consequence per action family**: a union discriminated by the action's code,
+   each branch built from shared typed parts (affected contests and leagues, members emailed,
+   what the value becomes, whether a settled slot settles again, whether it can be undone). Never
+   one object of optional fields that every action fills a few of
+   (`domain-model-conventions-rules.md` §9 *Discriminated unions are physical, not
+   nullable-conditional*).
+2. **Where it is sent.** A field on the read that offers the action, when the consequence needs
+   nothing the admin enters. A preview route only when it depends on what the admin enters (the
+   value, the document).
+3. **The preview and the action call the same service function**, and the action answers the
+   same consequence object for what it did. A real-path integration test per action family
+   compares the two. The action checks again when it writes; a preview grants nothing.
+4. **Counts are bounded count queries**, and each read that gains the field moves its pinned
+   query count with it (`testing-rules.md` §9B *Query Scaling Tests*).
+5. **The API sends codes and numbers, never the sentence.** The screen words it from display
+   strings and confirms it (`ux-rules.md` §12 *League Pages and Commissioner Tools* item 17); it
+   works nothing out.
+
+In transition: the existing admin actions that have no consequence yet are listed on #3300 and
+gain one family at a time; a new admin action ships with its consequence.
+
 ### List Envelope Discipline
 
 List endpoints must return a consistent envelope rather than ad hoc arrays.

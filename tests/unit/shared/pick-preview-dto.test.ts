@@ -20,7 +20,7 @@ describe('RosterPickPreviewRequestSchema', () => {
 });
 
 describe('GamePickPreviewRequestSchema', () => {
-  const rules = { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP };
+  const rules = { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null };
 
   it('takes one pick a game and refuses two on the same game', () => {
     expect(GamePickPreviewRequestSchema.safeParse({ sportEventId: EVENT, rules, picks: [pick(OTHER_ROW)] }).success).toBe(true);

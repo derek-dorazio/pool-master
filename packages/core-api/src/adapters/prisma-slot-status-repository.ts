@@ -7,7 +7,8 @@
 import { PrismaSeasonSlotStatus, PrismaStartPrecision, type Prisma, type PrismaClient } from '@prisma/client';
 import type { SeasonSlotStatusMoveWrite, SlotStatusRepository, SlotStatusState, UnplayedSlotCandidate } from '@poolmaster/shared/db';
 import { SeasonSlotStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import { moveSeasonSlotStatus } from './season-slot-status';
+import { moveSeasonSlotStatus, updateSeasonSlotsWhere } from './season-slot-status';
+import { updateGamesWhere, updateMatchesWhere } from './match-status';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 
 export class PrismaSlotStatusRepository implements SlotStatusRepository {
@@ -93,7 +94,7 @@ async function startTestSlotNow(tx: Prisma.TransactionClient, seasonSlotId: stri
   if (slot === null) return;
   const { eventSlot } = slot;
   if (eventSlot === null) return;
-  await tx.sportLeagueSeasonCompetitionSlot.updateMany({ where: { id: seasonSlotId, startsAt: { gt: startsNow } }, data: { startsAt: startsNow } });
+  await updateSeasonSlotsWhere(tx, { id: seasonSlotId, startsAt: { gt: startsNow } }, { startsAt: startsNow });
   const matches = eventSlot.rounds.flatMap((round) => round.matches);
   const first = firstKickoffAhead([...matches, ...eventSlot.games], startsNow);
   if (first === null) return;
@@ -101,8 +102,8 @@ async function startTestSlotNow(tx: Prisma.TransactionClient, seasonSlotId: stri
   const kickingOffFirst = (rows: ReadonlyArray<{ id: string; scheduledDate: Date | null }>) => rows.filter((row) => row.scheduledDate?.getTime() === first).map((row) => row.id);
   const firstMatchIds = kickingOffFirst(matches);
   const firstGameIds = kickingOffFirst(eventSlot.games);
-  if (firstMatchIds.length > 0) await tx.sportEventRoundMatch.updateMany({ where: { sportEventId: eventSlot.sportEventId, id: { in: firstMatchIds } }, data: kickoff });
-  if (firstGameIds.length > 0) await tx.sportEventRoundMatchGame.updateMany({ where: { sportEventId: eventSlot.sportEventId, id: { in: firstGameIds } }, data: kickoff });
+  if (firstMatchIds.length > 0) await updateMatchesWhere(tx, { sportEventId: eventSlot.sportEventId, id: { in: firstMatchIds } }, kickoff);
+  if (firstGameIds.length > 0) await updateGamesWhere(tx, { sportEventId: eventSlot.sportEventId, id: { in: firstGameIds } }, kickoff);
 }
 
 /** The earliest kickoff of the rows, as epoch milliseconds, when it is still after `now`; null otherwise or with none. */

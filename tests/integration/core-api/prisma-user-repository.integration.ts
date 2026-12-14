@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { LeagueMembershipStatus, LeagueRole, UserStatus } from '@poolmaster/shared/domain';
 import { PrismaUserRepository } from '../../../packages/core-api/src/adapters';
+import { updateUser, updateUsersWhere } from '../../../packages/core-api/src/adapters/prisma-user-repository';
 import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { addMember, createLeague } from '../league-fixture';
 
@@ -93,5 +94,26 @@ describe('PrismaUserRepository.moveStatus, through moveUserStatus', () => {
     await expect(new PrismaUserRepository(getAppPrisma()).moveStatus(member.user.id, { from: [UserStatus.INACTIVE], to: UserStatus.ACTIVE })).resolves.toBeNull();
 
     await expect(getPrisma().user.findUniqueOrThrow({ where: { id: member.user.id } })).resolves.toMatchObject({ status: UserStatus.SUSPENDED });
+  });
+});
+
+describe('the account column writers (#3223)', () => {
+  it('[leaves-others] updateUsersWhere writes the other columns of the accounts its filter matches, leaving their status and another account', async () => {
+    const member = await createTestUser();
+    const other = await createTestUser();
+
+    const written = await getAppPrisma().$transaction((tx) => updateUsersWhere(tx, { id: member.user.id, lastName: member.user.lastName }, { lastName: 'After' }));
+
+    expect(written).toBe(1);
+    await expect(getPrisma().user.findUniqueOrThrow({ where: { id: member.user.id } })).resolves.toMatchObject({ lastName: 'After', status: UserStatus.ACTIVE });
+    await expect(getPrisma().user.findUniqueOrThrow({ where: { id: other.user.id } })).resolves.toMatchObject({ lastName: other.user.lastName, status: UserStatus.ACTIVE });
+  });
+
+  it('updateUser writes one account\'s other columns and leaves its status', async () => {
+    const member = await createTestUser();
+
+    await getAppPrisma().$transaction((tx) => updateUser(tx, member.user.id, { lastName: 'After' }));
+
+    await expect(getPrisma().user.findUniqueOrThrow({ where: { id: member.user.id } })).resolves.toMatchObject({ lastName: 'After', status: UserStatus.ACTIVE });
   });
 });

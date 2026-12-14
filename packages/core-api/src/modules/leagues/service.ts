@@ -3,10 +3,10 @@
  */
 
 import type { Clock } from '../../core/clock';
-import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   ChampionshipProfileRepository,
+  ContestRepository,
   LeagueCupSettingsTransaction,
   LeagueJoinTransaction,
   LeagueMembershipRepository,
@@ -19,9 +19,8 @@ import type {
   LeagueMembership,
   PointsProfilePlace,
 } from '@poolmaster/shared/domain';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, customPointsProblem, LeagueIconKey, LeagueRole, PlanFeature } from '@poolmaster/shared/domain';
+import { customPointsProblem, LeagueIconKey, LeagueRole, PlanFeature } from '@poolmaster/shared/domain';
 import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
-import { deleteContestConfigurations, lockContestRows } from '../../adapters';
 import { ensureDefaultSquadForLeagueMember } from '../squads/default-squad';
 import { RESERVED_LEAGUE_CODES } from '../email';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
@@ -100,7 +99,7 @@ export interface LeagueServiceDeps {
   championshipProfiles: Pick<ChampionshipProfileRepository, 'findByIds'>;
   /** Makes the league's own custom points profile with the league row naming it (#2035). */
   cupSettings: LeagueCupSettingsTransaction;
-  prisma: PrismaClient;
+  contests: Pick<ContestRepository, 'countActiveByLeagues'>;
   logger?: FastifyBaseLogger;
 }
 
@@ -246,9 +245,7 @@ export class LeagueService {
    * `activeContestCount: 0` unconditionally, which is a value invented by the mapper's
    * default rather than read from the data.
    *
-   * Two reads, not one per league. The membership side goes through its port; the contest
-   * side is the one raw Prisma query left in this service, because `ContestRepository` has
-   * no count — that is slice 3, and it is marked so the sweep finds it.
+   * Two reads, not one per league.
    */
   async countLeagueActivity(leagueIds: string[]): Promise<{
     memberCounts: Map<string, number>;
@@ -258,25 +255,11 @@ export class LeagueService {
       return { memberCounts: new Map(), activeContestCounts: new Map() };
     }
 
-    const [memberCounts, contestRows] = await Promise.all([
+    const [memberCounts, activeContestCounts] = await Promise.all([
       this.deps.memberships.countActiveByLeagues(leagueIds),
-      // SLICE 3 — replace with a ContestRepository count once that cluster has ports.
-      this.deps.prisma.contest.groupBy({
-        by: ['leagueId'],
-        where: {
-          leagueId: { in: leagueIds },
-          status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] },
-        },
-        _count: { _all: true },
-      }),
+      this.deps.contests.countActiveByLeagues(leagueIds),
     ]);
-
-    return {
-      memberCounts,
-      activeContestCounts: new Map(
-        contestRows.map((row) => [row.leagueId, row._count._all]),
-      ),
-    };
+    return { memberCounts, activeContestCounts };
   }
 
   async inactivateLeague(leagueId: string): Promise<League> {
@@ -541,41 +524,8 @@ export class LeagueService {
       action: 'league.delete.transaction.start',
       data: { leagueId },
     }, 'Deleting league-owned records');
-    const prisma = this.deps.prisma;
     // Nothing read while the delete runs is kept, and this task forgets the league's members (#1438).
-    await this.deps.membershipCache.writing(() => prisma.$transaction(async (tx) => {
-      // The contests' row locks come first, the order a random draw takes them in (#646).
-      const contests = await tx.contest.findMany({ where: { leagueId }, select: { id: true } });
-      await lockContestRows(tx, contests.map((contest) => contest.id));
-      await tx.contestEntryPick.deleteMany({
-        where: { entry: { contest: { leagueId } } },
-      });
-      await tx.contestEntry.deleteMany({
-        where: { contest: { leagueId } },
-      });
-      await deleteContestConfigurations(tx, { contest: { leagueId } });
-      await tx.contest.deleteMany({
-        where: { leagueId },
-      });
-      await tx.leagueInvitation.deleteMany({
-        where: { leagueId },
-      });
-      await tx.squadOwnerInvitation.deleteMany({
-        where: { leagueId },
-      });
-      await tx.squadMembership.deleteMany({
-        where: { leagueId },
-      });
-      await tx.leagueMembership.deleteMany({
-        where: { leagueId },
-      });
-      await tx.squad.deleteMany({
-        where: { leagueId },
-      });
-      await tx.league.delete({
-        where: { id: leagueId },
-      });
-    }));
+    await this.deps.membershipCache.writing(() => this.deps.leagues.deleteLeagueCascade(leagueId));
     this.deps.membershipCache.forgetLeague(leagueId);
     // The league and everything in it are gone: a later read in this request must not find them.
     forgetAllReads();

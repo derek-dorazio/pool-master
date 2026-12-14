@@ -17,6 +17,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { ContestEntryStatus, contestHasEntryRoom, squadHasEntryRoom, type ContestEntry, type ContestEntrySlotStatus } from '@poolmaster/shared/domain';
 import { lockContestRow } from './contest-row-lock';
+import { createEntrySlotsAndReturn, writeEntryTiebreaker } from './contest-entry-slot-status';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
 
 /** An entry's name is unique among its team's entries in a contest, case ignored (citext, #3151). */
@@ -176,35 +177,31 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
       }
       const entryNumber = (own._max.entryNumber ?? 0) + 1;
       const row = await tx.contestEntry.create({
-        data: {
-          contestId: entry.contestId,
-          squadId: entry.squadId,
-          entryNumber,
-          name: entry.nameOf(entryNumber),
-          // A roster contest's tiebreaker goes on its one row (#2016).
-          slots: {
-            create: entry.contestSeasonSlotIds.map((contestSeasonSlotId) => ({
-              contestSeasonSlotId,
-              tiebreakerValue: entry.tiebreakerValue ?? null,
-            })),
-          },
-        },
-        include: ENTRY_SLOTS,
+        data: { contestId: entry.contestId, squadId: entry.squadId, entryNumber, name: entry.nameOf(entryNumber) },
       });
-      return { status: 'created', entry: mapToEntry(row) };
+      // Its rows are the entry slot owner's to write (#3223). A roster contest's tiebreaker goes on its one row (#2016).
+      const slots = await createEntrySlotsAndReturn(tx, entry.contestSeasonSlotIds.map((contestSeasonSlotId) => ({
+        contestEntryId: row.id,
+        contestId: entry.contestId,
+        contestSeasonSlotId,
+        tiebreakerValue: entry.tiebreakerValue ?? null,
+      })), ENTRY_SLOTS.slots.select);
+      return { status: 'created', entry: mapToEntry({ ...row, slots }) };
     }));
   }
 
   async update(id: string, updates: ContestEntryUpdate): Promise<ContestEntry> {
-    const row = await refusingTakenKeys(ENTRY_NAME_KEYS, () => this.prisma.contestEntry.update({
+    // A roster contest's tiebreaker is kept on the entry's one slot row (#2016), which the entry
+    // slot owner writes (#3223), in the same transaction as the name.
+    const update = this.prisma.contestEntry.update({
       where: { id },
-      data: {
-        ...(updates.name !== undefined && { name: updates.name }),
-        // A roster contest's tiebreaker is kept on the entry's one slot row (#2016).
-        ...(updates.tiebreakerValue !== undefined && { slots: { updateMany: { where: {}, data: { tiebreakerValue: updates.tiebreakerValue } } } }),
-      },
+      data: { ...(updates.name !== undefined && { name: updates.name }) },
       include: ENTRY_SLOTS,
-    }));
+    });
+    const { tiebreakerValue } = updates;
+    const row = await refusingTakenKeys(ENTRY_NAME_KEYS, async () => (tiebreakerValue === undefined
+      ? update
+      : (await this.prisma.$transaction([writeEntryTiebreaker(this.prisma, id, tiebreakerValue), update]))[1]));
     return mapToEntry(row);
   }
 

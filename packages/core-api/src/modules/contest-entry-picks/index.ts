@@ -12,5 +12,4 @@ export type {
   EntryPickChangeInput,
   EntryPickWrite,
   LockedEntryEvent,
-  LockedEntryPick,
 } from './types';

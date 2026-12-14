@@ -21,7 +21,7 @@ import {
   PrismaSportEventRoundRepository,
 } from '../../../packages/core-api/src/adapters';
 import { PrismaSeasonCompetitionStatusRepository } from '../../../packages/core-api/src/adapters/prisma-season-competition-status-repository';
-import { moveSeasonCompetitionStatus, moveSeasonPhaseStatus } from '../../../packages/core-api/src/adapters/season-competition-status';
+import { moveSeasonCompetitionStatus, moveSeasonPhaseStatus, updateSeasonCompetitionsWhere } from '../../../packages/core-api/src/adapters/season-competition-status';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { SeasonCompetitionRefreshOf } from '../../../packages/core-api/src/modules/events/season-competition-status-job-requests';
 import { competitionFor, seasonCompetitionFor } from '../../support/competitions';
@@ -351,6 +351,19 @@ describe('the Season competition status reads and writes (#2158)', () => {
     expect(await repository().movePhaseStatus(mine, { from: [SeasonCompetitionStatus.SCHEDULED], to: SeasonCompetitionStatus.IN_PROGRESS })).toBe(true);
 
     expect([await phaseStatus(mine), await phaseStatus(other)]).toEqual([SeasonCompetitionStatus.IN_PROGRESS, SeasonCompetitionStatus.SCHEDULED]);
+  });
+
+  it('[leaves-others] updateSeasonCompetitionsWhere writes the other columns of the competitions its filter matches, leaving their status and the Season\'s other competition', async () => {
+    const fixture = await season();
+    const firstGameAt = new Date('2027-01-10T18:00:00.000Z');
+
+    await updateSeasonCompetitionsWhere(getAppPrisma(), { id: fixture.playoffs, firstGameAt: null }, { firstGameAt });
+
+    const rows = await getPrisma().sportLeagueSeasonCompetition.findMany({ where: { id: { in: [fixture.playoffs, fixture.regular.id] } }, select: { id: true, status: true, firstGameAt: true } });
+    expect(new Map(rows.map((row) => [row.id, [row.status, row.firstGameAt]]))).toEqual(new Map([
+      [fixture.playoffs, [SeasonCompetitionStatus.SCHEDULED, firstGameAt]],
+      [fixture.regular.id, [SeasonCompetitionStatus.SCHEDULED, null]],
+    ]));
   });
 
 });

@@ -65,7 +65,7 @@ async function contestWithTwoEntries(leagueId: string, squadId: string) {
       contestId: contest.id,
       templateId,
       scoringConfigurationId: await templateScoringConfigurationId(prisma, templateId),
-      rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP }),
+      rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }),
     },
   });
   const entry = async (entryNumber: number) => prisma.contestEntry.create({
