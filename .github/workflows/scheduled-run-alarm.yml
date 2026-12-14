@@ -1,0 +1,60 @@
+# The scheduled-run alarm (#3172): a scheduled workflow that fails on main opens an issue, so it
+# cannot fail unseen. The full-season suite failed three nights running (12-12 to 12-13) and told
+# no one, while every PR was green.
+#
+# GitHub's `workflow_run` event starts this when a listed workflow completes. It reports on that
+# run with the same script `ci.yml`'s `main-ci-health-issue` uses: a failed run opens one issue
+# for its workflow, or comments on the open one, with the redacted failure tail of each failed
+# job; the next green run closes it. Runs started by hand on main count too, so a by-hand run
+# after a fix closes the issue; runs on other branches do not.
+#
+# Every workflow with a `schedule:` trigger is listed below by its `name:`, and
+# scripts/scheduled-run-alarm.test.mjs fails when one is missing. A run GitHub's scheduler skips
+# entirely never completes, so it raises nothing here. See docs/CI-AND-QUALITY-GATES.md.
+name: Scheduled run alarm
+
+on:
+  workflow_run:
+    workflows:
+      - BALLDONTLIE feed drift
+      - Full-season suite
+      - Known flaky tests
+      - Sweep QA e2e residue
+    types: [completed]
+
+permissions:
+  contents: read
+  issues: write
+  actions: read
+
+jobs:
+  report:
+    name: open, update or close the scheduled run's issue
+    # A cancelled or skipped run says nothing either way, so it leaves the issue as it is.
+    if: >-
+      github.event.workflow_run.head_branch == github.event.repository.default_branch
+      && contains(fromJSON('["schedule","workflow_dispatch"]'), github.event.workflow_run.event)
+      && contains(fromJSON('["success","failure","timed_out"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: scheduled-run-alarm-${{ github.event.workflow_run.workflow_id }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Report the finished run
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Passed through the environment, not written into the script, as GitHub advises for event values.
+          WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          node scripts/ci-failure-report.mjs \
+            --title "Scheduled run failing: $WORKFLOW_NAME" \
+            --run-id "$RUN_ID" \
+            --sha "$RUN_SHA" \
+            --managed-note "This issue is managed by the \`Scheduled run alarm\` workflow: it is commented on, with log excerpts, for every further failed run of \`$WORKFLOW_NAME\` on main and closed automatically by the next green one."

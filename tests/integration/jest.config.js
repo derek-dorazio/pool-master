@@ -18,7 +18,7 @@ module.exports = {
   moduleNameMapper: {
     '^@poolmaster/shared/(.*)$': '<rootDir>/packages/shared/$1',
   },
-  globalSetup: '<rootDir>/tests/support/version-info-global-setup.cjs',
+  globalSetup: '<rootDir>/tests/integration/global-setup.cjs',
   // Records which core-api query calls each file runs, for the repository query gate
   // (rules/testing-rules.md §9C, scripts/check-query-call-sites.mjs).
   setupFilesAfterEnv: ['<rootDir>/tests/integration/query-call-site-recorder.ts'],
