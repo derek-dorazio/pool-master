@@ -10,6 +10,7 @@
  * bracket game and finishes it; the routes read the world as it stands at each request.
  */
 import { pagedRoute, type FakeRequest, type FakeRoute } from '../../support/balldontlie-fake-api';
+import { shiftStarts } from './starts';
 
 export interface NcaaTeam {
   id: number;
@@ -118,11 +119,21 @@ export class NcaaTournamentWorld {
     this.games.push({ id: this.nextGameId++, season, round: null, region: null, at, home: { team: home, seed: 0 }, away: { team: away, seed: 0 }, state: 'final', homeScore, awayScore });
   }
 
+  /** The vendor brings the games forward, the earliest to tip off at `to`, keeping their gaps; answers the last tip-off. */
+  bringForward(games: readonly NcaaGameRow[], to: Date): Date {
+    return shiftStarts(games, to, (game) => game.at, (game, at) => { game.at = at; });
+  }
+
   /** Finishes (or corrects) a game with its final score. */
   finish(game: NcaaGameRow, homeScore: number, awayScore: number): void {
     game.state = 'final';
     game.homeScore = homeScore;
     game.awayScore = awayScore;
+  }
+
+  /** The bracket game between two teams, either at home, if the vendor lists one. */
+  gameBetween(first: NcaaTeam, second: NcaaTeam): NcaaGameRow | undefined {
+    return this.games.find((game) => game.round !== null && ((game.home.team === first && game.away.team === second) || (game.home.team === second && game.away.team === first)));
   }
 
   /** A side the bracket had left to be decided takes the team that won its way in. */

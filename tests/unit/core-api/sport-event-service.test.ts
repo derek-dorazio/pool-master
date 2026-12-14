@@ -459,6 +459,30 @@ describe('SportEventService.importProviderSeason', () => {
     expect(created[0].event).toEqual(expect.objectContaining({ startDate: slate[0].startDate, endDate: slate[0].endDate }));
   });
 
+  it('writes a new event\'s lock-time job with its slot\'s first dates, so a lock job that ran before the dates were written works the lock out again and entries open', async () => {
+    // The created event's own lock job is written with the event, before its slot's dates: a worker
+    // may run it in between, find no start, and write no lock. The dates' write must queue it again.
+    const datedWrites: Array<{ slotIds: string[]; lockJobs: unknown[] }> = [];
+    const { store, service, sportLeague } = setup(Sport.GOLF, undefined, undefined, undefined, (inMemory) => {
+      const seasons = inMemory.seasonRepo();
+      return {
+        ...seasons,
+        recordSyncedSlots: async (record) => {
+          datedWrites.push({
+            slotIds: record.slotDates.map((dated) => dated.seasonSlotId),
+            lockJobs: (record.jobs ?? []).filter((job) => job.type === BackgroundJobType.REFRESH_EVENT_LOCKS).map((job) => job.payload),
+          });
+          return seasons.recordSyncedSlots(record);
+        },
+      };
+    });
+    const [slotId] = slotsFor(store, sportLeague, [slate[0]]);
+
+    const { created } = await service.importProviderSeason(importOf(sportLeague, [slate[0]]));
+
+    expect(datedWrites).toEqual([{ slotIds: [slotId], lockJobs: [{ sportEventId: created[0].event.id }] }]);
+  });
+
   it('takes an event\'s dates from the slots its games matched, leaving out games whose code no mapping includes', async () => {
     const { store, service, sportLeague } = setup();
     const playoffs = {

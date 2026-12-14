@@ -587,6 +587,8 @@ export class SportEventService {
     const editions: NewEdition[] = [];
     /** Each edition's name from the model (`syncedEventName`), in step with `editions`; undefined where the provider's name stands. */
     const editionNames: Array<ModelEventName | undefined> = [];
+    /** Each edition's slots, in step with `editions`: a new event whose slot this import dates is rescheduled with those dates. */
+    const editionSlotIds: string[][] = [];
     const skipped: ProviderSeasonImport['skipped'] = [];
     const unmatched: Array<ProviderSeasonImport['unmatched'][number]> = [];
     const eventSlots: SyncedSlotsRecord['eventSlots'][number][] = [];
@@ -702,6 +704,7 @@ export class SportEventService {
           continue;
         }
         editionNames.push(modelName);
+        editionSlotIds.push(plays.map(({ slot }) => slot.seasonSlotId));
         editions.push(providerEdition({
           ...providerEvent,
           name: editionName,
@@ -715,6 +718,14 @@ export class SportEventService {
       }
     }
     const written = await this.createEditions(sportLeague, editions);
+    // A new event's lock job is written with the event, before its slots' first dates: a worker can
+    // run it in between and find no start. Its dated slots raise the reschedule with their dates, so
+    // the job runs again once they are written, as for any other event's (#3078). Writing the event
+    // and its slots' dates in one write (#3111) is the root fix, and makes this reschedule unneeded.
+    const datedSlotIds = new Set(slotDates.map((dated) => dated.seasonSlotId));
+    written.forEach(({ event }, index) => {
+      if ((editionSlotIds[index] ?? []).some((seasonSlotId) => datedSlotIds.has(seasonSlotId))) rescheduledEvents.add(event.id);
+    });
     const rescheduled = rescheduledEvents.size === 0 ? NO_JOBS_FOR_WRITE
       : await this.deps.domainEvents.collect({
         type: DomainEventType.SEASON_SLOTS_RESCHEDULED,
