@@ -923,7 +923,7 @@ and filtering in the browser.
 (Derek, 2026-11-18: root admin grids load every row and filter on the client, with no server
 search and no paging). `listCustomerLeagues` and `listCustomerUsers` (#1882) answer from a
 fixed number of grouped queries, so they cost the same for any number of rows (a pinned
-query-count test holds each), and are rate limited per address. They replaced the searched
+query-count test holds each), and take the root admin request limit. They replaced the searched
 user list and `listLeagues`'s every-league scope (#1896); `listLeagues` reads only the
 caller's own leagues. A new whole-platform read
 for a root admin grid follows the same three conditions: grouped queries, a scaling test,
