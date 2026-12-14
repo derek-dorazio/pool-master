@@ -21,8 +21,8 @@ import {
   Heading,
   LinkButton,
   LoadingState,
+  PanelCard,
   refetchFailed,
-  Tile,
 } from '@/features/shared/ui';
 import { EVENT_PAGE_ACTIONS, eventPageCopy, eventPageOfferCopy } from './event-page-copy';
 import { buildStartDestination, parseStartRequest, type StartRequest } from './start-path';
@@ -149,7 +149,7 @@ function StartForUser({ request }: { request: StartRequest }) {
 
   return (
     <section className="mx-auto max-w-2xl space-y-6" data-testid="start-page">
-      <Tile className="space-y-4" padding="lg" radius="panel">
+      <PanelCard className="space-y-4" padding="lg">
         <Eyebrow>{displayString('page.eventPages.startYoureStarting', { name: copy.name })}</Eyebrow>
         <Heading level={1} variant="display">
           {runs.length ? displayString('page.eventPages.startWhichLeagueIs') : displayString('page.eventPages.startStartYourOwn')}
@@ -177,7 +177,7 @@ function StartForUser({ request }: { request: StartRequest }) {
         {runs.length ? (
           <p className="text-xs text-muted-foreground">{displayString('page.eventPages.startOnlyLeaguesWhere')}</p>
         ) : null}
-      </Tile>
+      </PanelCard>
       <CreateLeagueModal
         isOpen={showCreate}
         nextStep={offer ? displayString('page.eventPages.startNextStepOffer', { contestType: eventPageOfferCopy(copy, offer).contestTypeName, name: copy.name }) : displayString('page.eventPages.startNextStepContests', { name: copy.name })}

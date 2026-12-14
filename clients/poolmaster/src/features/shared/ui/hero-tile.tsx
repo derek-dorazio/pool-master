@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 import { cn } from "./class-names";
 import { Heading } from "./heading";
-import { Tile } from "./tile";
+import { PanelCard } from "./tile";
 
 /**
  * A hero (#1763): the navy panel League Home leads with, one per contest that matters now. Its
@@ -39,14 +39,13 @@ export function HeroTile({
   }, [isHighlighted]);
 
   return (
-    <Tile
+    <PanelCard
       aria-labelledby={titleId}
       as="section"
       className={cn("relative flex flex-col gap-3", isHighlighted ? "ring-2 ring-ring ring-offset-2 ring-offset-background" : undefined)}
       data-highlighted={isHighlighted || undefined}
       data-testid={testId}
       edge={edge}
-      radius="panel"
       ref={ref}
       variant="inverse"
     >
@@ -60,6 +59,6 @@ export function HeroTile({
       <Heading data-testid={`${testId}-name`} id={titleId} level={2} size="xl" tone="inherit" variant="card">{title}</Heading>
       {children}
       {actions ? <div className="relative mt-auto flex flex-wrap items-center gap-3" data-testid={`${testId}-actions`}>{actions}</div> : null}
-    </Tile>
+    </PanelCard>
   );
 }

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { Button } from "./button";
 import { FormField, Input } from "./form-field";
-import { DetailEditModal, FormModal, PickerModal, ReadOnlyDetailModal } from "./modal-templates";
+import { ConfirmDialog, type ConfirmDialogProps, DetailEditModal, FormModal, PickerModal, ReadOnlyDetailModal } from "./modal-templates";
 import { Text } from "./text";
 
 const meta = {
@@ -168,4 +168,36 @@ export const DetailEditWithActions: StoryObj = {
       {null}
     </DetailEditModal>
   ),
+};
+
+const confirmArgs: ConfirmDialogProps = {
+  confirmLabel: "Remove",
+  description: "Sam Rivera loses access to this league. Their entries stay on the leaderboards.",
+  onCancel: () => undefined,
+  onConfirm: () => undefined,
+  onOpenChange: () => undefined,
+  open: true,
+  title: "Remove Sam Rivera?",
+  tone: "danger",
+};
+
+/** `ConfirmDialog`: yes or no before a destructive or irreversible action. */
+export const ConfirmDanger: StoryObj = { render: () => <ConfirmDialog {...confirmArgs} /> };
+export const ConfirmDefault: StoryObj = {
+  render: () => <ConfirmDialog {...confirmArgs} confirmLabel="Release" description="Members can start making picks." title="Release the field?" tone="default" />,
+};
+export const ConfirmPending: StoryObj = { render: () => <ConfirmDialog {...confirmArgs} isPending pendingLabel="Removing" /> };
+export const ConfirmTypeToConfirm: StoryObj = {
+  render: () => (
+    <ConfirmDialog
+      {...confirmArgs}
+      confirmationInput={{ expectedValue: "BIGDAWGS", label: "League code", onChange: () => undefined, value: "BIG" }}
+      confirmLabel="Delete league"
+      description="Big Dawgs and all its contests are deleted for good."
+      title="Delete Big Dawgs?"
+    />
+  ),
+};
+export const ConfirmFailed: StoryObj = {
+  render: () => <ConfirmDialog {...confirmArgs} error="Sam Rivera is the league's last commissioner, so they can't be removed." />,
 };

@@ -1,68 +1,44 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { Button } from "./button";
-import { Modal } from "./modal";
+import { ReadOnlyDetailModal } from "./modal-templates";
 
-describe("pool-master-3lo.3: shared Modal primitive", () => {
-  it("rule: renders accessible dialog structure and footer actions", async () => {
+// The dialog frame is private to the dialog types, so it is tested through one of them.
+describe("the shared dialog frame", () => {
+  it("draws an accessible dialog named by its title, with its footer, and the close button closes it", async () => {
     const user = userEvent.setup();
-    const handleOpenChange = vi.fn();
-    const handleClose = vi.fn();
+    const handleCancel = vi.fn();
 
     render(
-      <Modal
+      <ReadOnlyDetailModal
         description="Invite new members."
-        descriptionId="invite-description"
-        footer={<Button>Send invite</Button>}
-        onClose={handleClose}
-        onOpenChange={handleOpenChange}
+        detailContent={<p>Invite link</p>}
+        onCancel={handleCancel}
+        onOpenChange={vi.fn()}
         open
         title="Invite Members"
-      >
-        <p>Invite form</p>
-      </Modal>,
+      />,
     );
 
-    expect(
-      screen.getByRole("dialog", { name: "Invite Members" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Invite new members.")).toHaveAttribute(
-      "id",
-      "invite-description",
-    );
-    expect(
-      screen.getByRole("button", { name: "Send invite" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Invite Members" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Close modal" }));
 
-    expect(handleClose).toHaveBeenCalledTimes(1);
+    expect(handleCancel).toHaveBeenCalledTimes(1);
   });
 
-  it("announces its description as the dialog's accessible description even when no descriptionId is passed", () => {
+  it("announces its description as the dialog's accessible description", () => {
     render(
-      <Modal description="They will leave the league." onOpenChange={() => undefined} open title="Remove owner">
-        <p>Body</p>
-      </Modal>,
+      <ReadOnlyDetailModal
+        description="They will leave the league."
+        onCancel={vi.fn()}
+        onOpenChange={vi.fn()}
+        open
+        title="Remove owner"
+      />,
     );
 
     expect(screen.getByRole("dialog", { name: "Remove owner" })).toHaveAccessibleDescription("They will leave the league.");
-  });
-
-  it("fills a phone's screen only when asked to", () => {
-    const { rerender } = render(
-      <Modal onOpenChange={vi.fn()} open testId="page-modal" title="Preview">
-        <p>Whole page</p>
-      </Modal>,
-    );
-    expect(screen.getByTestId("page-modal")).not.toHaveClass("max-sm:h-dvh");
-
-    rerender(
-      <Modal isFullScreenOnPhone onOpenChange={vi.fn()} open testId="page-modal" title="Preview">
-        <p>Whole page</p>
-      </Modal>,
-    );
-    expect(screen.getByTestId("page-modal")).toHaveClass("max-sm:h-dvh");
   });
 });
