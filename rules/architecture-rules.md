@@ -190,12 +190,15 @@ All backend services are TypeScript services with explicit module boundaries.
 
 ### Architectural Rules
 
+- The principles, the order a rule is enforced in and the target shape are
+  `architecture-principles.md`. It wins where this file disagrees.
 - Keep domain modules isolated behind services and mappers.
 - Route handlers do not return raw Prisma models.
-- Database access stays behind service/repository boundaries.
-- Cross-module communication is a typed service call, wired in the calling module's
-  `wiring.ts`. Work that follows a change goes through the domain event handler map — see
-  *Follow-up work is a domain event handler* below.
+- Database access is an adapter's alone: a service calls a port, a route calls a service
+  (`architecture-principles.md` §4 *The target shape*).
+- Cross-module communication is a typed service call. The composition root hands the calling
+  module the other module's service. Work that follows a change goes through the domain event
+  handler map — see *Follow-up work is a domain event handler* below.
 - League isolation must remain explicit in request context and persistence boundaries.
 - **Dependency direction is one-way: `packages/shared` must never import from
   `packages/core-api`.** Shared is the contract layer that both the service and the clients
@@ -244,14 +247,18 @@ lives beside its job's builder in the module that owns the job; the map only imp
 `DomainEvents` is built once in `index.ts` and passed as a required dependency.
 
 A module that needs another module's result now (a read, a validation, a write in the same unit
-of work) still calls that module's service directly, wired in its `wiring.ts`. A handler is for
-work that can happen after the write.
+of work) still calls that module's service directly. A handler is for work that can happen after
+the write.
 
-`poolmaster/follow-ups-via-domain-events` (ESLint, #1951) refuses a job request, an enqueue or a
-board rebuild outside the job builders and their handlers (`*-job-requests.ts`, `*-job.ts`) and
-the queue itself; a job's runner lives in a file of its own, so it is linted. An entry point that starts work rather than reacting to a change (a provider's
-webhook, an admin's sync or rebuild route, a sweep on a timer, a read asking for a stale board)
-says so at the call with `// poolmaster-allow-direct-job: <what starts the work>`.
+**A service is never handed the job queue** (`architecture-principles.md` §4 *The target shape*).
+A job starts three ways only: a domain event's handler; a sweep on a timer, or an admin or
+webhook route, that the composition root handed a job starter; or a running job's own return
+value, its next run and its fan-out, which the runner queues. A job that splits into one job per
+contest or league raises a domain event or returns the fan-out; it does not call the queue.
+
+Until #3152 lands, `poolmaster/follow-ups-via-domain-events` (ESLint, #1951) still polices this
+and the existing `// poolmaster-allow-direct-job:` markers still stand. **No new marker is
+added**: new code uses one of the three ways above, and #3152 deletes the rule and its markers.
 
 The map is static and typed. There is no runtime subscription, no string topic and no handler
 that a reader of the map cannot see. A domain event type names a model entity and its change,
@@ -598,10 +605,11 @@ can see. The suites themselves are governed by `testing-rules.md` §2 *Test Laye
 | `shared/domain` | The fields an entity has; the values its enums may take | Storage (`passwordHash` is deliberately absent from `User`), transport, authorization. **No imports** | Unit tests over the vocabulary itself — that the enum a DTO validates against and the enum an adapter maps to are the same enum. Prisma surfaces enum *member names* (`TWELVE_HOUR`) while the domain holds *values* (`12H`), so this is a real check, not a tautology |
 | `shared/db/ports.ts` | One interface per aggregate, written entirely in domain terms; queries named for the question they answer | Paging (`domain-model-conventions-rules.md` §16 *No Paging In The API*), Prisma types, secrets | Nothing of their own. They are interfaces; their tests are their adapters' |
 | `core-api/src/adapters` | `where`, `select`, `orderBy`, row→domain mapping, the null/undefined boundary. The only place that knows a Prisma row, and the only place enum mapping happens | Business rules, authorization, anything spanning aggregates | Integration tests against **real Postgres, no mocks**. This is the one layer where a mock proves nothing |
-| `core-api/src/modules/<object>` | The operations: guards and their order, idempotence, what shares a transaction, which side effects follow a write, which typed error each failure raises | HTTP — a service never sees a `request`, never sets a cookie, never picks a status code. A single-aggregate read that bypasses its port: the only exceptions are `$transaction`, the cross-table cascade, the refresh-token revoke and the `passwordHash` read the port deliberately never serves, each commented at the call site | Unit tests per service, with port fakes |
+| `core-api/src/modules/<object>` | The operations: guards and their order, idempotence, what shares a transaction, which side effects follow a write, which typed error each failure raises | HTTP — a service never sees a `request`, never sets a cookie, never picks a status code. A Prisma client, a Prisma call or a job queue. There are no exceptions: a multi-table operation is one repository method, and credentials have their own small port. The calls that remain are #3004's to move, and no new one is added | Unit tests per service, with port fakes |
 | `core-api/src/mappers` | One projection per object: field selection and `Date → ISO string` | Anything conditional on the caller | The contract-verification suites, which parse real responses against the DTO schema — a stronger check than asserting a mapper's return against a literal |
 | `shared/dto` | Zod schemas, their inferred types, and the `registerSchema` call that publishes each as a named OpenAPI component | Viewer context (below); per-caller variants | Unit tests over the generated artifacts: that every registered component is published, and that the generator emits `| null` where the schema says nullable |
-| `<object>/routes.ts` | Path, method, schema refs — and, with the module's `wiring.ts` where one exists, its composition root: the only place that knows both an interface and its implementation | Logic. A route wires and declares; it does not decide | Contract-verification integration (does the response still match its schema) and functional suites driven through the **generated SDK** (does the published contract and the client still agree) |
+| `<object>/routes.ts` | Path, method, schema refs and the route's declared `access`. It receives its services | Logic, and construction: a route file builds no adapter and calls no `getAppPrisma()` (the route files that still do are #3004's to move). A route declares; it does not decide or wire | Contract-verification integration (does the response still match its schema) and functional suites driven through the **generated SDK** (does the published contract and the client still agree) |
+| The composition root | Building every adapter once and handing ports, the clock, the domain events and, to sweeps and the admin and webhook routes only, a job starter. The only place that knows both an interface and its implementation. A module's `wiring.ts` is its service factory: it takes ports and builds no adapter | Logic | The app starting: every suite that boots the real app (functional, browser, full season) fails if a service is handed the wrong thing, and the compiler refuses a missing or mistyped port |
 | `plugins/` and `core/` | Cross-cutting Fastify plugins; process-level helpers with no domain content | Domain content. Root-admin operations live in the module of what they administer — `admin` is a permission, not a place | The suites of whatever they cut across |
 
 ### Traps in the service layers
@@ -626,7 +634,7 @@ Each of these was a real defect, and each reads as plausible code.
   does the query return the right rows — belongs to the adapter's integration test. What it
   may assert: the returned value, the typed error (`code`, `statusCode`), the **absence** of
   a write (the only way idempotence and a short-circuiting guard are visible), that two
-  writes shared one `$transaction`, the content of a side effect handed to a port, and that
+  writes shared one unit of work, the content of a side effect handed to a port, and that
   **both callers reach the same operation**. The one exception: a service that holds no state
   and issues no query, where the update it hands the port *is* its output — and the test file
   that relies on it says so.
@@ -784,11 +792,12 @@ core-api reads "now" one way (#3082): from the `Clock` (`() => Date`, `core/cloc
 dependencies hand it.
 
 - **Services, caches and runners take `now` as a dependency**, never as an optional one with a
-  fallback (`deps.now ?? …`). The composition root (`index.ts`, and the `wiring.ts` and
-  `routes.ts` files that build a module's services) hands them `systemClock`; it passes the clock
-  in and never calls it. A route handler factory takes the clock the same way (`now: Clock`),
-  and a process-wide cache a root builds (the league membership cache in `core/wiring.ts`) is
-  passed into the adapters and services that use it, never imported by them.
+  fallback (`deps.now ?? …`). The composition root (§5 *The service, layer by layer*) hands them `systemClock`; it passes
+  the clock in and never calls it. A route handler factory takes the clock the same way
+  (`now: Clock`), and a process-wide cache the root builds (the league membership cache) is
+  passed into the adapters and services that use it, never imported by them. Until #3004 lands,
+  `index.ts` and the `wiring.ts` and `routes.ts` files that still build a module's services do
+  this handing; they move into the one root.
 - **A job reads `now` once at its start and passes that moment down**, so every decision in one
   run uses the same moment. A helper or repository method that needs the time takes the moment
   as an argument: no parameter defaults to the wall clock (`now: Date = new Date()`), which is a

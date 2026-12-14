@@ -43,7 +43,7 @@ whose file, `§` number or section name does not resolve. It lists the pending r
 | A list GET's statement count does not grow with its rows | `rules/testing-rules.md` §9B *Query Scaling Tests* | `npm run rules:check:query-scaling` |
 | No query per loop row where one batched read would do | `rules/review-triggers.md` §5 *Reviewing for performance cost* | `poolmaster/no-query-in-loop` |
 | An index serves every read and every foreign key | `rules/model-change-rules.md` *Indexes Follow The Reads And The Foreign Keys* | `tests/integration/index-check.ts` |
-| No raw SQL beyond what Prisma cannot express, each marked | `rules/service-rules.md` §5 *Prisma and Persistence* | `poolmaster/no-raw-sql` |
+| No raw SQL outside the lock code, and no new marker | `rules/service-rules.md` §5 *Prisma and Persistence* | `poolmaster/no-raw-sql` |
 
 ### Writes
 
@@ -60,7 +60,7 @@ whose file, `§` number or section name does not resolve. It lists the pending r
 
 | Rule | Stated in | Check |
 |---|---|---|
-| Prisma is used only in repository adapters | `rules/architecture-rules.md` §5 *The service, layer by layer* | Pending: #3004 move the service queries and lint it |
+| Prisma is used only in repository adapters | `rules/architecture-rules.md` §5 *The service, layer by layer* | Pending: #3004 the composition root hands services ports only, and one dependency-direction rule holds the imports |
 | An in-memory fake passes the contract suite its Prisma adapter passes | `rules/testing-rules.md` §2 *In-memory fakes* | `npm run rules:check:fake-contracts` |
 
 ## 2. Adding a decision

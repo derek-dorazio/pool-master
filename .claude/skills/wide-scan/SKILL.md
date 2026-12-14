@@ -1,6 +1,6 @@
 ---
 name: wide-scan
-description: A suite of periodic whole-codebase scans that find what one-diff reviews let through — model drift (facts derived, copied or recomputed instead of read from their definitive table), redundancy (logic or computation written more than once that belongs in one shared module), feed fit (facts read from the wrong feed, or derived where no feed states them) and data access (repository methods, writes and time reads against the data-access rules) — each reported as a findings document labelled Model, Logic/API, Feed or Timing, with a fix in the same kind, and no tickets filed. Use monthly, when an epic closes, or when the owner asks for a wide scan.
+description: A suite of whole-codebase scans that find what one-diff reviews let through — model drift (facts derived, copied or recomputed instead of read from their definitive table), redundancy (logic or computation written more than once that belongs in one shared module), feed fit (facts read from the wrong feed, or derived where no feed states them) and data access (repository methods, writes and time reads against the data-access rules) — each reported as a findings document labelled Model, Logic/API, Feed or Timing, with a fix in the same kind, and no tickets filed. Use only when the owner asks for a wide scan.
 user-invocable: true
 allowed-tools: [Read, Grep, Glob, Bash, Write]
 ---
