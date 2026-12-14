@@ -1,5 +1,6 @@
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import {
+  describeSurvivorRules,
   GamePickBasis,
   PickEmMode,
   ScoringDefinition,
@@ -79,13 +80,14 @@ describe('formatContestRules — the other contest types', () => {
     expect(formatContestRules(rules({ contestType: ContestType.BRACKET }), 0, golfer, null, null)).toBe('Fill in the whole bracket before the first game: pick the winner of every game, all the way to the final.');
   });
 
-  it('reads survivor team reuse as on unless the contest turns it off, and a squares limit in boxes', () => {
-    const survivor = (reuseTeamsOnceAllUsed: boolean | undefined) => formatContestRules(rules({ contestType: ContestType.SURVIVOR, reuseTeamsOnceAllUsed }), 0, golfer, null, null);
+  it('reads a survivor\'s team reuse and lives as the contest\'s rules say, deciding neither itself, and a squares limit in boxes', () => {
+    const survivor = (reuseTeamsOnceAllUsed: boolean, lives = 1) => formatContestRules(rules({ contestType: ContestType.SURVIVOR, lives, reuseTeamsOnceAllUsed }), 0, golfer, null, null);
 
-    expect(survivor(undefined)).toContain('never the same team twice until every team has been picked');
+    expect(survivor(true)).toContain('never the same team twice until every team has been picked');
     expect(survivor(false)).toContain('Pick one team to win each week, and never the same team twice. A loss');
-    expect(survivor(undefined)).not.toContain('lose once');
-    expect(formatContestRules(rules({ contestType: ContestType.SURVIVOR, lives: 2 }), 0, golfer, null, null)).toContain('You can lose once and stay in; a second loss puts you out.');
+    expect(survivor(true)).not.toContain('lose once');
+    expect(survivor(true, 2)).toContain('You can lose once and stay in; a second loss puts you out.');
+    expect(describeSurvivorRules({ lives: 2, reuseTeamsOnceAllUsed: false })).toBe(survivor(false, 2));
     expect(formatContestRules(rules({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 1 }), 0, golfer, null, null)).toMatch(/^Claim up to 1 box on a 10x10 grid/);
   });
 

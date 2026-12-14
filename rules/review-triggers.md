@@ -373,6 +373,11 @@ active plan. Skip it otherwise — most slices sit inside one module and need no
   (Model, Logic/API, Feed, Timing) and hold one issue? Is a timing or feed issue being fixed
   by a model change that no Model issue has shown is needed? Ask for it to be split, or fixed
   within its kind (`workflow-rules.md` §1 *Name the kind of every question*).
+- **One way in** — does the diff add a tool, screen, upload, skill, workflow, script or loader
+  that enters or changes data? It must call an existing route, or add a route whose handler
+  calls the service method the existing route calls. A database connection opened outside the
+  API, or a second parse, check or write of data a route already takes, is a shadow
+  implementation: request changes (`architecture-principles.md` §2 principles 15 and 16).
 - **Contract integrity** — do DTO, SDK and OpenAPI changes preserve the contract-first chain
   (`architecture-rules.md` §2)? Is a mapper applied at every route boundary
   (`service-rules.md` §4 *Mapper File Requirement*)?

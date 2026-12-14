@@ -12,7 +12,6 @@ import {
   getEventBracket,
   getSeasonSlotBracketSeats,
   listCups,
-  listSportLeagues,
   listEventParticipants,
   listSportLeagueConferences,
   loadSeasonSlotProviderSeeds,
@@ -21,8 +20,7 @@ import {
   setSeasonSlotBracketSeats,
   type SeasonSlotBracketSeatsResponse,
 } from '@poolmaster/shared/generated/hey-api';
-import { calendarWeek } from '@poolmaster/shared/domain';
-import { awaitJobsIdle, must, sleep } from './harness';
+import { awaitJobsIdle, must } from './harness';
 import { addSyncedSeason, awaitJob, awaitPickRoom, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, pickRoster, seasonCast, settledWinners, keysLeaning, kickOffNow, SCHEDULE_AHEAD_MS, type CastLeague, openFindings, pickBySeed, seasonSlots, syncAndRelease, syncEvents, syncField, syncScores, type Member, type SeasonSlot, type SyncedLeague } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
@@ -100,41 +98,15 @@ interface LeaguePlay {
   picked: Set<string>;
 }
 
-/** How long after a row starts its last playoff game is listed: its kickoffs are scheduled `SCHEDULE_AHEAD_MS` out, the row takes minutes. */
-const PLAYOFF_LISTINGS_MS = SCHEDULE_AHEAD_MS + 15 * 60 * 1000;
-
-/** How far into a week the row must be before its regular-season day, a minute after the week began, is a minute in the past. */
-const WEEK_START_ROOM_MS = 2 * 60 * 1000;
-
-/**
- * The day the run's one regular-season game is played: in the league's Monday-to-Sunday calendar
- * week (its own time zone) that also holds every playoff game the row lists. This works around
- * defect #3214, and goes when it lands: a postseason game the vendor names no round for is placed
- * in the last calendar-week slot whose week holds its kickoff, before the stored match its teams
- * hold, so a playoff game in a week after the regular-season day's would join a regular-season
- * week. Real seasons hit it too (the 2025 NHL and WNBA playoffs began in their last regular-season
- * week). Near the week's end the row waits for the next week, and in a week's first minutes it
- * waits until the regular-season day can be in the past, as the golf rows wait out midnight.
- */
-async function regularSeasonDayBeforePlayoffs(active: SeasonRun, urlSegment: string): Promise<Date> {
-  const { sportLeagues } = await must(listSportLeagues({ client: active.admin }), 'List the sport leagues');
-  const league = sportLeagues.find((each) => each.urlSegment === urlSegment);
-  if (!league) throw new Error(`No sport league at ${urlSegment}`);
-  const weekOf = (at: Date) => calendarWeek(at, league.timeZone, 1);
-  const untilWeekEnds = weekOf(new Date()).endsAt.getTime() - Date.now();
-  if (untilWeekEnds < PLAYOFF_LISTINGS_MS) await sleep(untilWeekEnds + 60_000);
-  const weekBegan = weekOf(new Date()).startsAt.getTime();
-  if (Date.now() - weekBegan < WEEK_START_ROOM_MS) await sleep(weekBegan + WEEK_START_ROOM_MS - Date.now());
-  // Two hours back, but never before the week began, and always in the past.
-  return new Date(Math.min(Date.now() - 60_000, Math.max(Date.now() - 2 * 60 * 60 * 1000, weekBegan + 60_000)));
-}
-
 async function playOn(active: SeasonRun, world: SeriesWorld, { dialect, rosterSetups, clutchCards = {} }: SeriesPostseason): Promise<void> {
   const year = await championshipYearOfItsOwn(active.admin);
   // The Season's teams are the teams its games name (#2907), and a series league's slate is its
   // postseason: the vendor lists a regular-season game for every team on the Season's first day,
   // which the run's Season (moved to start yesterday) holds.
-  const regularSeasonDay = await regularSeasonDayBeforePlayoffs(active, dialect.code);
+  // A minute ago, so the playoffs usually start in the same calendar week as the last regular-season
+  // games, as the NHL's and WNBA's 2025 playoffs did. The vendor marks each playoff game postseason,
+  // so none lands in that week's event (#3214), and the row waits for no week to end.
+  const regularSeasonDay = new Date(Date.now() - 60 * 1000);
   // Each team against the next, the last against the first, so an odd count leaves no team out.
   for (const [index, team] of world.teams.entries()) {
     if (index % 2 === 0 || index === world.teams.length - 1) {

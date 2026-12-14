@@ -1,4 +1,4 @@
-import { Sport, StartPrecision } from '../../../../packages/shared/domain';
+import { isRoundlessPostseason, Sport, StartPrecision } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { nhlGameListSchema, nhlTeamListSchema, type NhlGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nhl-contract';
 import { toNhlPlayoffGame, toNhlPlayoffTeam } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nhl-mapping';
@@ -99,10 +99,10 @@ describe('toNhlPlayoffGame', () => {
       .toThrow(new BalldontlieContractError('/nhl/v1/games', ['a team has no id']));
   });
 
-  it('gives each series one play with no code and its two teams, from Game 1 to its last game, so the events sync places it by the bracket match they hold and never by a counted round', () => {
+  it('gives each series one play marked the postseason with no round and its two teams, from Game 1 to its last game, so the events sync places it by the bracket match they hold and never by a counted round', () => {
     const event = toPlayoffsEvent(Sport.HOCKEY, '2024', { series: postseason2024.map((game) => toNhlPlayoffGame(game, BALLDONTLIE_PATHS.nhl.games)), playIn: [] });
     expect(event.providerSlots).toHaveLength(15);
-    expect(event.providerSlots.every((play) => play.place === null && play.teams?.length === 2)).toBe(true);
+    expect(event.providerSlots.every((play) => isRoundlessPostseason(play.place) && play.teams?.length === 2)).toBe(true);
     expect(event.providerSlots.at(-1)?.endsAt).toEqual(event.endDate);
   });
 

@@ -1116,7 +1116,7 @@ export class PredictionService {
 
     const loaded = setup.engine.readsEarlierWeeks
       ? await this.loadSeason(contest, entry, contestSeasonSlotId, { sportEvent, matches }, field, {
-        reuseTeamsOnceAllUsed: rules.contestType !== ContestType.SURVIVOR || (rules.reuseTeamsOnceAllUsed ?? true),
+        reuseTeamsOnceAllUsed: rules.contestType !== ContestType.SURVIVOR || rules.reuseTeamsOnceAllUsed,
         lives: survivorLivesOf(rules),
       }, now)
       : null;

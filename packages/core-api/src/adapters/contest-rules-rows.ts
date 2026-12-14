@@ -76,8 +76,8 @@ export function toContestRules(row: RulesConfigurationRow): ContestRules {
 
 /**
  * The settings row these rules write, as a nested create under their configuration. A survivor's
- * `lives` and reuse are stored as given: the service writes them in (`storedContestRules`), and the
- * database refuses a survivor row without them rather than this adapter inventing one.
+ * `lives` and reuse are stored as given: `ContestRules` always carries both (`storedContestRules`
+ * writes them in from a request), so this adapter invents neither.
  */
 /**
  * A rules configuration's rows, named by its own relations only, so no write of it can reach a
@@ -96,10 +96,7 @@ function settingsCreate(rules: ContestRules): RulesSettingsCreate {
       return { randomDraw: { create: { picksPerEntry: rules.picksPerEntry, countedScores: rules.countedScores } } };
     case ContestType.PICK_EM:
       return { pickEm: { create: { mode: rules.mode, rankedTopN: rules.rankedTopN ?? null } } };
-    case ContestType.SURVIVOR: {
-      if (rules.lives === undefined || rules.reuseTeamsOnceAllUsed === undefined) {
-        throw new Error('Survivor rules are stored with their lives and team reuse set (storedContestRules)');
-      }
+    case ContestType.SURVIVOR:
       return {
         survivor: {
           create: {
@@ -108,7 +105,6 @@ function settingsCreate(rules: ContestRules): RulesSettingsCreate {
           },
         },
       };
-    }
     case ContestType.SQUARES:
       return { squares: { create: { maxSquaresPerEntry: rules.maxSquaresPerEntry } } };
     case ContestType.BRACKET:

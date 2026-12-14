@@ -6,6 +6,7 @@
 import { whileTableRefuses } from '../refused-writes';
 import { randomUUID } from 'node:crypto';
 import {
+  asWriteRoute,
   cleanupTestData,
   getAppPrisma,
   getPrisma,
@@ -475,6 +476,21 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
 
     await whileTableRefuses(getPrisma(), 'email_messages', 'INSERT', () => sweepReceipts());
 
+    expect(await receiptsOf(fixture.contestId)).toEqual([]);
+    await expect(new PrismaContestRepository(getAppPrisma()).findDrawReceiptsPendingOf(fixture.contestId))
+      .resolves.toMatchObject({ contestId: fixture.contestId, failedAttempts: 1 });
+  });
+
+  it('counts a failed receipts try when its caller catches the failure and lets its unit of work end without throwing, so the count never depends on a rollback', async () => {
+    const fixture = await seedOwnedDraw();
+    const { selections, drawReceipts } = wiring();
+    await selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId });
+
+    const caught = await whileTableRefuses(getPrisma(), 'email_messages', 'INSERT', () => asWriteRoute(
+      () => drawReceipts.sendForContest(fixture.contestId).catch((error: unknown) => error),
+    ));
+
+    expect(caught).toBeInstanceOf(Error);
     expect(await receiptsOf(fixture.contestId)).toEqual([]);
     await expect(new PrismaContestRepository(getAppPrisma()).findDrawReceiptsPendingOf(fixture.contestId))
       .resolves.toMatchObject({ contestId: fixture.contestId, failedAttempts: 1 });

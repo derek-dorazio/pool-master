@@ -10,13 +10,15 @@
  */
 import { randomUUID } from 'node:crypto';
 import {
+  asWriteRoute,
+  createTestUser,
   getAppPrisma,
+  getPrisma,
+  leagueMembershipCache,
   setupIntegrationTests,
   teardownIntegrationTests,
-  getPrisma,
-  createTestUser, leagueMembershipCache } from '../helpers';
+} from '../helpers';
 import {
-  lockActiveRootAdmins,
   PrismaLeagueInvitationRepository,
   PrismaLeagueMembershipRepository,
   PrismaLeagueCupSettingsTransaction,
@@ -255,7 +257,7 @@ describe('identity cluster repositories (#202)', () => {
   });
 
   // #2474 — the last-root-admin rule's lock answers the active root admins it locked.
-  describe('lockActiveRootAdmins', () => {
+  describe('UserRepository.lockActiveRootAdmins', () => {
     it('answers every active root admin, in id order, and no plain user or inactive root admin', async () => {
       const prisma = getPrisma();
       const plain = await createTestUser({ lastName: 'NotAnAdmin' });
@@ -263,7 +265,7 @@ describe('identity cluster repositories (#202)', () => {
       const inactive = await createTestUser({ lastName: 'InactiveAdmin', isRootAdmin: true });
       await prisma.user.update({ where: { id: inactive.user.id }, data: { status: 'INACTIVE' } });
 
-      const locked = await getAppPrisma().$transaction((tx) => lockActiveRootAdmins(tx));
+      const locked = await asWriteRoute(() => new PrismaUserRepository(getAppPrisma()).lockActiveRootAdmins());
 
       expect(locked).toContain(active.user.id);
       expect(locked).not.toContain(plain.user.id);

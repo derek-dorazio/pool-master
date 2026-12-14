@@ -8,42 +8,35 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import {
+  asWriteRoute,
+  asWriteRouteCalls,
   getApp,
   getAppPrisma,
+  integrationAccountServices,
   setupIntegrationTests,
   teardownIntegrationTests,
   getPrisma,
   createTestUser,
 } from '../helpers';
-import { PrismaEmailChangeTransaction, PrismaUserRepository } from '../../../packages/core-api/src/adapters';
-import { AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
 import { hashRefreshToken } from '../../../packages/core-api/src/modules/auth/refresh-token-hash';
 import { waitUntilBlockedBy } from '../contest-lock';
 import { holdMemberLock } from '../member-lock';
 import { emailServiceInto } from '../../support/email-service';
-import { UserService } from '../../../packages/core-api/src/modules/users/user-service';
-import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
-import { PasswordResetService } from '../../../packages/core-api/src/modules/auth/password-reset-service';
-import { EmailChangeUndoService } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(() => teardownIntegrationTests());
 
-function buildAuthService(): AuthService {
-  return new AuthService(new PrismaUserRepository(getAppPrisma()), getAppPrisma(), () => new Date());
+/** The account services over Postgres, each call one unit of work, as a write route gives its handler. */
+function accountServices() {
+  return integrationAccountServices(getAppPrisma(), { email: emailServiceInto(), appBaseUrl: 'https://app.example.test' });
 }
 
-function buildUserService(): UserService {
-  const users = new PrismaUserRepository(getAppPrisma());
-  const email = emailServiceInto();
-  const appBaseUrl = 'https://app.example.test';
-  return new UserService(
-    users,
-    getAppPrisma(),
-    new PasswordChangedNotifier(users, email, appBaseUrl),
-    new EmailChangeUndoService({ now: () => new Date(), users, prisma: getAppPrisma(), emailChanges: new PrismaEmailChangeTransaction(getAppPrisma()), email, appBaseUrl }),
-    new PasswordResetService({ now: () => new Date(), users, prisma: getAppPrisma(), email, appBaseUrl }), () => new Date(),
-  );
+function buildAuthService() {
+  return asWriteRouteCalls(accountServices().authService);
+}
+
+function buildUserService() {
+  return asWriteRouteCalls(accountServices().userService);
 }
 
 describe('refresh-token rotation (#1175)', () => {
@@ -186,6 +179,24 @@ describe('refresh-token reuse (#1229)', () => {
       payload: { refreshToken: next.refreshToken },
     });
     expect(thief.statusCode).toBe(401);
+  });
+
+  it('ends the session when the caller catches the reuse refusal and its unit of work commits, so the revoke never depends on the request rolling back', async () => {
+    const service = buildAuthService();
+    const { user } = await createTestUser();
+    const session = await service.issueSessionForUser(user.id);
+    await service.refresh(session.refreshToken);
+    await getPrisma().refreshToken.update({
+      where: { tokenHash: sha256(session.refreshToken) },
+      data: { rotatedAt: new Date(Date.now() - 60_000) },
+    });
+    const unwrapped = accountServices().authService;
+
+    const caught = await asWriteRoute(() => unwrapped.refresh(session.refreshToken).catch((error: unknown) => error));
+
+    expect(caught).toMatchObject({ code: 'INVALID_REFRESH_TOKEN' });
+    const live = await getPrisma().refreshToken.count({ where: { sessionId: session.sessionId, revokedAt: null } });
+    expect(live).toBe(0);
   });
 
   it('[leaves-others] AuthService.refresh ends only the session the reused token belongs to, so the same member stays signed in on their other devices', async () => {

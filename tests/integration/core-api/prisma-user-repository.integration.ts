@@ -4,7 +4,8 @@
  */
 import { randomUUID } from 'node:crypto';
 import { LeagueMembershipStatus, LeagueRole, UserStatus } from '@poolmaster/shared/domain';
-import { PrismaUserRepository, updateUser, updateUsersWhere } from '../../../packages/core-api/src/adapters';
+import { PrismaUserRepository } from '../../../packages/core-api/src/adapters';
+import { updateUser, updateUsersWhere } from '../../../packages/core-api/src/adapters/prisma-user-repository';
 import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { addMember, createLeague } from '../league-fixture';
 

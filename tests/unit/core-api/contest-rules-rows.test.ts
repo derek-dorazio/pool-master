@@ -29,8 +29,4 @@ describe('contest rules rows (#2120)', () => {
     expect(rulesConfigurationCreate({ contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true }))
       .toEqual({ contestType: ContestType.SURVIVOR, survivor: { create: { lives: 1, teamReuse: SurvivorTeamReuse.AGAIN_ONCE_ALL_USED } } });
   });
-
-  it('refuses to write survivor rules without their lives and reuse, which the service writes in', () => {
-    expect(() => rulesConfigurationCreate({ contestType: ContestType.SURVIVOR })).toThrow('Survivor rules are stored with their lives and team reuse set');
-  });
 });

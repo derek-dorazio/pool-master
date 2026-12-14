@@ -1,6 +1,5 @@
 import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
 import { ContestType, type ContestScoring, type Sport, type SportNoun } from '@poolmaster/shared/domain';
-import type { ContestConfigurationRequest } from '@poolmaster/shared/dto';
 import { useRef, useState } from 'react';
 import {
   type ContestTiebreakerDto,
@@ -16,6 +15,7 @@ import { parseTiebreakerGuess } from './contest-tiebreaker';
 import { BracketView } from './bracket-view';
 import { drawBracket } from './bracket-view-model';
 import { getNextIncompleteGroupId, rosterProgressItems } from './contest-entry-helpers';
+import type { ContestRulesDraft } from './contest-rules-form';
 import { contestScoreUnit } from './contest-sport';
 import { PickEmGames } from './pick-em-games';
 import {
@@ -201,7 +201,7 @@ export function PickPreviewAction({
   tiebreaker,
 }: {
   /** The rules as they stand, or null while they don't read. */
-  configuration: ContestConfigurationRequest | null;
+  configuration: ContestRulesDraft | null;
   contestName: string;
   event: PickPreviewEvent | null;
   leagueId: string;

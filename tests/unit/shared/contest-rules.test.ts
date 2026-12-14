@@ -35,9 +35,9 @@ describe('storedContestRules', () => {
 });
 
 describe('survivorLivesOf', () => {
-  it('reads a survivor contest\'s lives, 1 when its rules name none, and 1 for any other format', () => {
-    expect(survivorLivesOf({ contestType: ContestType.SURVIVOR, lives: 2 })).toBe(2);
-    expect(survivorLivesOf({ contestType: ContestType.SURVIVOR })).toBe(1);
+  it('reads a survivor contest\'s lives from its rules, and 1 for any other format or a contest with no rules', () => {
+    expect(survivorLivesOf({ contestType: ContestType.SURVIVOR, lives: 2, reuseTeamsOnceAllUsed: true })).toBe(2);
+    expect(survivorLivesOf({ contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true })).toBe(1);
     expect(survivorLivesOf({ contestType: ContestType.BRACKET })).toBe(1);
     expect(survivorLivesOf(null)).toBe(1);
   });

@@ -21,15 +21,18 @@
 import type { Clock } from '../../core/clock';
 import bcrypt from 'bcryptjs';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { Prisma, type PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
-import type { EmailChangeTransaction, UserRepository } from '@poolmaster/shared/db';
+import type {
+  EmailChangeTransaction,
+  EmailChangeUndoTokenRepository,
+  PasswordResetTokenRepository,
+  RefreshTokenRepository,
+  UserCredentialsRepository,
+  UserRepository,
+} from '@poolmaster/shared/db';
 import { EMAIL_CHANGE_UNDO_LINK_DAYS, type ApiErrorCode } from '@poolmaster/shared/dto';
 import { EmailSubjectKind, EmailMessageStatus, EmailTemplateKey, type User } from '@poolmaster/shared/domain';
 import { emailRecipientOf, type EmailChangedBy, type EmailService } from '../email';
-import { cancelOpenPasswordResetTokens, revokeUserSessions } from '../users/user-lifecycle';
-import { forgettingReads, ReadMemoKey } from '../../core/request-read-memo';
-import { updateUser, updateUsersWhere } from '../../adapters';
 import { readPerMinuteLimit, SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
 import { BCRYPT_ROUNDS, hashResetToken } from './password-reset-service';
 
@@ -64,8 +67,11 @@ export interface EmailChange {
 }
 
 export interface EmailChangeUndoServiceDeps {
-  users: Pick<UserRepository, 'findHolderOtherThan'>;
-  prisma: PrismaClient;
+  users: Pick<UserRepository, 'findHolderOtherThan' | 'restoreEmail'>;
+  userCredentials: Pick<UserCredentialsRepository, 'replacePasswordHash'>;
+  emailChangeUndoTokens: EmailChangeUndoTokenRepository;
+  passwordResetTokens: Pick<PasswordResetTokenRepository, 'cancelOpen'>;
+  refreshTokens: Pick<RefreshTokenRepository, 'revokeAllOfUser'>;
   /** The change, its undo link and its notice's outbox write, in one transaction (#2680). */
   emailChanges: EmailChangeTransaction;
   email: Pick<EmailService, 'sendMany'>;
@@ -155,49 +161,30 @@ export class EmailChangeUndoService {
   /**
    * Puts back the address a live link was sent to, replaces the password with a random one, cancels
    * the links from later changes and the open reset links, and signs the account out everywhere,
-   * in one transaction. Unknown, used, cancelled and expired links are one answer,
+   * in the request's unit of work. Unknown, used, cancelled and expired links are one answer,
    * `EMAIL_CHANGE_UNDO_LINK_INVALID`.
-   * Due: a link's expiry has not come; and the links issued at or after this one, which it cancels.
    */
   async undo(token: string): Promise<void> {
     const tokenHash = hashResetToken(token);
     const now = this.now();
-    const live = { tokenHash, usedAt: null, cancelledAt: null, expiresAt: { gt: now } };
-    const link = await this.deps.prisma.emailChangeUndoToken.findFirst({
-      where: live,
-      select: { userId: true, oldEmail: true },
-    });
+    const link = await this.deps.emailChangeUndoTokens.findLive(tokenHash, now);
     if (!link) this.rejectDeadLink();
     // Login takes an email or a username, so the address must be neither for any other account.
     if (await this.deps.users.findHolderOtherThan(link.oldEmail, link.userId)) this.rejectTakenAddress(link.userId);
-    // Hashed before the transaction, as bcrypt is slow. Not a null hash: a reset treats an account
+    // Hashed before the writes, as bcrypt is slow. Not a null hash: a reset treats an account
     // without one as passwordless and sends nothing.
     const unknownPasswordHash = await bcrypt.hash(randomBytes(32).toString('base64url'), BCRYPT_ROUNDS);
 
-    let undone: boolean;
-    try {
-      undone = await forgettingReads(ReadMemoKey.user, () => this.deps.prisma.$transaction(async (tx) => {
-        // The claim and the check are one statement, so two clicks at once cannot both win.
-        const claimed = await tx.emailChangeUndoToken.updateMany({ where: live, data: { usedAt: now } });
-        if (claimed.count !== 1) return false;
-        const { createdAt } = await tx.emailChangeUndoToken.findUniqueOrThrow({ where: { tokenHash }, select: { createdAt: true } });
-        await tx.emailChangeUndoToken.updateMany({
-          where: { userId: link.userId, usedAt: null, cancelledAt: null, createdAt: { gte: createdAt } },
-          data: { cancelledAt: now },
-        });
-        await updateUser(tx, link.userId, { email: link.oldEmail });
-        // An account that signs in without a password stays without one.
-        await updateUsersWhere(tx, { id: link.userId, passwordHash: { not: null } }, { passwordHash: unknownPasswordHash });
-        await cancelOpenPasswordResetTokens(tx, link.userId, now);
-        await revokeUserSessions(tx, link.userId, this.now());
-        return true;
-      }));
-    } catch (err) {
-      // Another account took the address between the check above and this write.
-      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') this.rejectTakenAddress(link.userId);
-      throw err;
-    }
-    if (!undone) this.rejectDeadLink();
+    // The claim and the check are one statement, so two clicks at once cannot both win.
+    const issuedAt = await this.deps.emailChangeUndoTokens.claim(tokenHash, now);
+    if (!issuedAt) this.rejectDeadLink();
+    await this.deps.emailChangeUndoTokens.cancelIssuedFrom(link.userId, issuedAt, now);
+    // Another account can take the address between the check above and this write.
+    if (!await this.deps.users.restoreEmail(link.userId, link.oldEmail)) this.rejectTakenAddress(link.userId);
+    // An account that signs in without a password stays without one.
+    await this.deps.userCredentials.replacePasswordHash(link.userId, unknownPasswordHash);
+    await this.deps.passwordResetTokens.cancelOpen(link.userId, now);
+    await this.deps.refreshTokens.revokeAllOfUser(link.userId, this.now(), null);
     this.deps.logger?.info({
       action: 'authService.emailChangeUndo.confirmed',
       data: { userId: link.userId },

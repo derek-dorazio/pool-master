@@ -10,18 +10,16 @@ import type { AuthResponse, ErrorEnvelope, UserResponse } from '@poolmaster/shar
 import {
   cleanupTestData,
   createTestUser,
-  getAppPrisma,
   getApp,
+  getAppPrisma,
   getPrisma,
+  integrationAccountServices,
   setupIntegrationTests,
   teardownIntegrationTests,
   withoutJsonBodyHeaders,
 } from '../helpers';
-import { PrismaEmailChangeTransaction, PrismaUserRepository } from '../../../packages/core-api/src/adapters';
-import { UserService } from '../../../packages/core-api/src/modules/users/user-service';
-import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
-import { PasswordResetService } from '../../../packages/core-api/src/modules/auth/password-reset-service';
-import { EmailChangeUndoService } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
+import { PrismaUserRepository } from '../../../packages/core-api/src/adapters';
+import { type UserService } from '../../../packages/core-api/src/modules/users/user-service';
 import { emailServiceInto } from '../../support/email-service';
 
 beforeAll(() => setupIntegrationTests());
@@ -139,15 +137,7 @@ function serviceReadingBefore(heldUserId: string, meanwhile: () => Promise<unkno
     }
     return row;
   };
-  const email = emailServiceInto();
-  const appBaseUrl = 'https://app.example.test';
-  return new UserService(
-    users,
-    getAppPrisma(),
-    new PasswordChangedNotifier(users, email, appBaseUrl),
-    new EmailChangeUndoService({ now: () => new Date(), users, prisma: getAppPrisma(), emailChanges: new PrismaEmailChangeTransaction(getAppPrisma()), email, appBaseUrl }),
-    new PasswordResetService({ now: () => new Date(), users, prisma: getAppPrisma(), email, appBaseUrl }), () => new Date(),
-  );
+  return integrationAccountServices(getAppPrisma(), { users, email: emailServiceInto(), appBaseUrl: 'https://app.example.test' }).userService;
 }
 
 describe('a member\'s own move that read the account before a root admin suspended it', () => {

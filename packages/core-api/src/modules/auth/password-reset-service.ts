@@ -15,15 +15,11 @@
 import type { Clock } from '../../core/clock';
 import bcrypt from 'bcryptjs';
 import { createHash, randomBytes } from 'node:crypto';
-import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
-import type { UserRepository } from '@poolmaster/shared/db';
-import { updateUser } from '../../adapters';
+import type { PasswordResetTokenRepository, RefreshTokenRepository, UserCredentialsRepository, UserRepository } from '@poolmaster/shared/db';
 import { PASSWORD_RESET_LINK_MINUTES, type ApiErrorCode } from '@poolmaster/shared/dto';
 import { EmailSubjectKind, EmailMessageStatus, EmailTemplateKey, PasswordResetLinkOutcome, type User } from '@poolmaster/shared/domain';
 import { emailRecipientOf, type EmailService } from '../email';
-import { cancelOpenPasswordResetTokens, revokeUserSessions } from '../users/user-lifecycle';
-import { forgettingReads, ReadMemoKey } from '../../core/request-read-memo';
 import { readPerMinuteLimit, SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
 import { PasswordChangedNotifier } from './password-changed-notifier';
 
@@ -57,7 +53,9 @@ class PasswordResetError extends Error {
 
 export interface PasswordResetServiceDeps {
   users: UserRepository;
-  prisma: PrismaClient;
+  userCredentials: Pick<UserCredentialsRepository, 'findByUserId' | 'setPasswordHash'>;
+  passwordResetTokens: PasswordResetTokenRepository;
+  refreshTokens: Pick<RefreshTokenRepository, 'revokeAllOfUser'>;
   email: EmailService;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
@@ -135,14 +133,10 @@ export class PasswordResetService {
    * Issues a link to `user` and emails it, unless the account signs in without a password or is
    * over its hourly limit (#849: also how a root admin resets a password). Says which happened,
    * and logs it; a person asking on sign in is never told.
-   * Due: the account's hourly send limit counts the links issued in the last hour; retention deletes its links past the kept days.
    */
   async sendResetLink(user: User): Promise<PasswordResetLinkOutcome> {
     const logger = this.deps.logger;
-    const credentials = await this.deps.prisma.user.findUnique({
-      where: { id: user.id },
-      select: { passwordHash: true },
-    });
+    const credentials = await this.deps.userCredentials.findByUserId(user.id);
     if (!credentials?.passwordHash) {
       logger?.warn({
         action: 'authService.passwordReset.passwordless',
@@ -152,9 +146,7 @@ export class PasswordResetService {
     }
 
     const now = this.now();
-    const issuedThisHour = await this.deps.prisma.passwordResetToken.count({
-      where: { userId: user.id, createdAt: { gt: new Date(now.getTime() - HOUR_MS) } },
-    });
+    const issuedThisHour = await this.deps.passwordResetTokens.countIssuedSince(user.id, new Date(now.getTime() - HOUR_MS));
     if (issuedThisHour >= RESET_EMAILS_PER_ACCOUNT_PER_HOUR) {
       logger?.warn({
         action: 'authService.passwordReset.accountRateLimited',
@@ -164,24 +156,15 @@ export class PasswordResetService {
     }
 
     const token = randomBytes(32).toString('base64url');
-    const issued = await this.deps.prisma.$transaction(async (tx) => {
-      await tx.passwordResetToken.deleteMany({
-        where: {
-          userId: user.id,
-          createdAt: { lt: new Date(now.getTime() - RESET_ROW_RETENTION_DAYS * DAY_MS) },
-        },
-      });
-      // One live link per account: a new request cancels the earlier ones.
-      await cancelOpenPasswordResetTokens(tx, user.id, now);
-      return tx.passwordResetToken.create({
-        select: { id: true },
-        data: {
-          userId: user.id,
-          tokenHash: hashResetToken(token),
-          expiresAt: new Date(now.getTime() + PASSWORD_RESET_LINK_MINUTES * MINUTE_MS),
-          createdAt: now,
-        },
-      });
+    const resetTokens = this.deps.passwordResetTokens;
+    await resetTokens.deleteIssuedBefore(user.id, new Date(now.getTime() - RESET_ROW_RETENTION_DAYS * DAY_MS));
+    // One live link per account: a new request cancels the earlier ones.
+    await resetTokens.cancelOpen(user.id, now);
+    const issued = await resetTokens.issue({
+      userId: user.id,
+      tokenHash: hashResetToken(token),
+      expiresAt: new Date(now.getTime() + PASSWORD_RESET_LINK_MINUTES * MINUTE_MS),
+      createdAt: now,
     });
     logger?.info({
       action: 'authService.passwordReset.requested',
@@ -215,9 +198,8 @@ export class PasswordResetService {
 
   /**
    * Sets a new password with a live link, then cancels the account's other links and signs it
-   * out everywhere, all in one transaction. Unknown, used, cancelled and expired links are one
-   * answer, `PASSWORD_RESET_LINK_INVALID`: telling them apart helps nobody and leaks a little.
-   * Due: a link's expiry has not come.
+   * out everywhere, all in the request's unit of work. Unknown, used, cancelled and expired links
+   * are one answer, `PASSWORD_RESET_LINK_INVALID`: telling them apart helps nobody and leaks a little.
    */
   async confirmReset(token: string, newPassword: string, confirmNewPassword: string): Promise<void> {
     if (newPassword !== confirmNewPassword) {
@@ -231,31 +213,15 @@ export class PasswordResetService {
     const now = this.now();
     // A cheap look before the costly hash, so dead links do not pay for bcrypt. The conditional
     // claim below is still what guards the race.
-    const live = await this.deps.prisma.passwordResetToken.findUnique({
-      where: { tokenHash, usedAt: null, cancelledAt: null, expiresAt: { gt: now } },
-      select: { id: true },
-    });
-    if (!live) this.rejectDeadLink();
+    if (!await this.deps.passwordResetTokens.isLive(tokenHash, now)) this.rejectDeadLink();
     const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
 
-    const userId = await forgettingReads(ReadMemoKey.user, () => this.deps.prisma.$transaction(async (tx) => {
-      // The claim and the check are one statement, so two clicks at once cannot both win.
-      const claimed = await tx.passwordResetToken.updateMany({
-        where: { tokenHash, usedAt: null, cancelledAt: null, expiresAt: { gt: now } },
-        data: { usedAt: now },
-      });
-      if (claimed.count !== 1) return null;
-      const { userId: claimedUserId } = await tx.passwordResetToken.findUniqueOrThrow({
-        where: { tokenHash },
-        select: { userId: true },
-      });
-      await updateUser(tx, claimedUserId, { passwordHash });
-      await cancelOpenPasswordResetTokens(tx, claimedUserId, now);
-      await revokeUserSessions(tx, claimedUserId, this.now());
-      return claimedUserId;
-    }));
-
+    // The claim and the check are one statement, so two clicks at once cannot both win.
+    const userId = await this.deps.passwordResetTokens.claim(tokenHash, now);
     if (!userId) this.rejectDeadLink();
+    await this.deps.userCredentials.setPasswordHash(userId, passwordHash);
+    await this.deps.passwordResetTokens.cancelOpen(userId, now);
+    await this.deps.refreshTokens.revokeAllOfUser(userId, this.now(), null);
     this.deps.logger?.info({
       action: 'authService.passwordReset.confirmed',
       data: { userId },

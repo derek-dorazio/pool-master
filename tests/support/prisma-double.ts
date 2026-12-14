@@ -14,8 +14,8 @@ import type { PrismaClient } from '@prisma/client';
  * the constructor:
  *
  *     const prisma = createPrismaMock();
- *     prisma.refreshToken.findUnique.mockResolvedValue(row);   // a jest.Mock, not `any`
- *     const service = new AuthService(users, asPrismaClient(prisma));
+ *     prisma.league.findUnique.mockResolvedValue(row);   // a jest.Mock, not `any`
+ *     const service = new LeagueService({ ...deps, prisma: asPrismaClient(prisma) });
  *
  * What this does NOT check: a bare `jest.fn()` delegate is still `jest.Mock<any, any>`, so
  * `mockResolvedValue(row)` says nothing about `row`. The parameter type rejects a double

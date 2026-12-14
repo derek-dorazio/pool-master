@@ -222,6 +222,11 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     recordSignIn: async () => {
       throw new Error('in-memory league world does not model sign-ins');
     },
+    restoreEmail: unexercised('UserRepository.restoreEmail'),
+    lockForSessionChange: unexercised('UserRepository.lockForSessionChange'),
+    lockActiveRootAdmins: unexercised('UserRepository.lockActiveRootAdmins'),
+    countDeleteDependencies: unexercised('UserRepository.countDeleteDependencies'),
+    deleteUserCascade: unexercised('UserRepository.deleteUserCascade'),
   };
 
   const leagueRepo: LeagueRepository = {
