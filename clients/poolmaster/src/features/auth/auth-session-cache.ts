@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { getUserQueryKey, type GetUserResponse, type UserDto } from '@/lib/api';
+import { readsOf } from '@/lib/api-reads';
 import { SELF_USER_ID } from '@/features/account/user-routing';
 
 /** The signed-in user's read, `GET /users/me`: what the auth provider holds. */
@@ -12,6 +13,11 @@ export const AUTH_ME_READ = { path: { userId: SELF_USER_ID } };
  */
 export function authMeQueryKey() {
   return getUserQueryKey(AUTH_ME_READ);
+}
+
+/** The signed-in user's read: what a write to their own profile or preferences makes stale. */
+export function authMeReads() {
+  return [readsOf(getUserQueryKey, AUTH_ME_READ)];
 }
 
 /**

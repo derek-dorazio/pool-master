@@ -2,6 +2,7 @@ import { displayString } from '@poolmaster/shared/display-strings';
 import { useQuery } from '@tanstack/react-query';
 import { OptionalEmailCategory } from '@poolmaster/shared/domain';
 import { getUserEmailPreferencesOptions, getUserEmailPreferencesQueryKey } from '@/lib/api';
+import { readsOf } from '@/lib/api-reads';
 import { SELF_USER_ID } from './user-routing';
 
 /**
@@ -45,6 +46,11 @@ const OWN_EMAIL_PREFERENCES = { path: { userId: SELF_USER_ID } };
  */
 export function ownEmailPreferencesQueryKey() {
   return getUserEmailPreferencesQueryKey(OWN_EMAIL_PREFERENCES);
+}
+
+/** The signed-in user's email preferences read: what a profile write or an unsubscribe makes stale. */
+export function ownEmailPreferenceReads() {
+  return [readsOf(getUserEmailPreferencesQueryKey, OWN_EMAIL_PREFERENCES)];
 }
 
 export function useOwnEmailPreferences(enabled = true) {
