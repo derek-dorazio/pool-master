@@ -1,5 +1,5 @@
 import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
-import { ContestFormat, ContestStatus, type ContestScoringRequest, formatContestTypeName, sportVocabulary } from '@poolmaster/shared/domain';
+import { ContestFormat, ContestStatus, type ContestScoring, type ContestScoringRequest, formatContestTypeName, sportVocabulary } from '@poolmaster/shared/domain';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Lock } from 'lucide-react';
 import { useState } from 'react';
@@ -61,8 +61,8 @@ type EditContestFormValues = z.infer<typeof editContestFormSchema>;
 
 /** The rules and scoring settings Edit contest sends, or the first thing wrong with them. */
 type EditContestParse =
-  | { configuration: ContestRulesDraft & { scoring?: ContestScoringRequest }; error: null; scoring: ContestScoringRequest | null }
-  | { configuration: null; error: string; scoring: null };
+  | { configuration: ContestRulesDraft & { scoring?: ContestScoringRequest }; error: null; scoring: ContestScoringRequest | null; draft: ContestScoring }
+  | { configuration: null; error: string; scoring: null; draft: null };
 
 function FixedValue({ children, label }: { children: string; label: string }) {
   return (
@@ -130,17 +130,18 @@ function EditContestForm({
   // configuration to send, with the scoring settings when the definition takes any.
   const parseRules = (submitted: EditContestFormValues): EditContestParse => {
     const rules = parseContestRules(submitted, contestType, bounds, participant);
-    const scoring = scoringSettingsUi.parse(submitted);
+    const scoring = scoringSettingsUi.parse(submitted, managedContest.scoring);
     if (rules.error !== null) {
-      return { configuration: null, error: rules.error, scoring: null };
+      return { configuration: null, error: rules.error, scoring: null, draft: null };
     }
     if (scoring.error !== null) {
-      return { configuration: null, error: scoring.error, scoring: null };
+      return { configuration: null, error: scoring.error, scoring: null, draft: null };
     }
     return {
       configuration: scoring.scoring ? { ...rules.configuration, scoring: scoring.scoring } : rules.configuration,
       error: null,
       scoring: scoring.scoring,
+      draft: scoring.draft,
     };
   };
 
@@ -177,7 +178,7 @@ function EditContestForm({
 
   const parsedPreview = parseRules(values);
   const previewRules = parsedPreview.configuration
-    ? membersWillSeeRules(parsedPreview.configuration, parsedPreview.scoring, { participant, salaryCap, setupScoring: managedContest.scoring, tierCount })
+    ? membersWillSeeRules(parsedPreview.configuration, parsedPreview, { participant, salaryCap, tierCount })
     : null;
 
   const errorMessage = rulesError
