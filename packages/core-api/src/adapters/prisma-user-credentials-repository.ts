@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 import type { UserCredentials, UserCredentialsRepository } from '@poolmaster/shared/db';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
+import { updateUser, updateUsersWhere } from './prisma-user-repository';
 
 /**
  * Prisma adapter for `UserCredentialsRepository`: the one place `passwordHash` is read, and with
@@ -14,17 +15,10 @@ export class PrismaUserCredentialsRepository implements UserCredentialsRepositor
   }
 
   async setPasswordHash(userId: string, passwordHash: string): Promise<void> {
-    await forgettingReads(ReadMemoKey.user, () => this.prisma.user.update({
-      where: { id: userId },
-      select: { id: true },
-      data: { passwordHash },
-    }));
+    await forgettingReads(ReadMemoKey.user, () => updateUser(this.prisma, userId, { passwordHash }));
   }
 
   async replacePasswordHash(userId: string, passwordHash: string): Promise<void> {
-    await forgettingReads(ReadMemoKey.user, () => this.prisma.user.updateMany({
-      where: { id: userId, passwordHash: { not: null } },
-      data: { passwordHash },
-    }));
+    await forgettingReads(ReadMemoKey.user, () => updateUsersWhere(this.prisma, { id: userId, passwordHash: { not: null } }, { passwordHash }));
   }
 }

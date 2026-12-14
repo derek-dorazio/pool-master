@@ -12,6 +12,7 @@ import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '..
 import { refusingTakenKeys, takenKeyOf, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
 import { lockMemberRow } from './member-row-lock';
 import { lockActiveRootAdmins } from './root-admin-lock';
+import type { WithoutStatus } from './without-status';
 
 /** A sign-up that lost to one sent at the same moment names the address or username it lost (#2869). */
 const USER_UNIQUE_KEYS: readonly UniqueIndexKey[] = [
@@ -319,4 +320,20 @@ function toPrismaTimeFormat(value: TimeFormat): PrismaUserTimeFormat {
 async function moveUserStatus(tx: Prisma.TransactionClient, id: string, move: UserStatusMove): Promise<PrismaUser | null> {
   const rows = await tx.user.updateManyAndReturn({ where: { id, status: { in: [...move.from] } }, data: { status: move.to } });
   return rows.at(0) ?? null;
+}
+
+/** A write of an account's columns other than its status, which moves only through `moveUserStatus`. */
+export type UserColumns = WithoutStatus<Prisma.UserUncheckedUpdateManyInput>;
+
+/**
+ * Writes one account's other columns (#3223): the auth and user services call it inside the
+ * transaction that also revokes the account's sessions.
+ */
+export async function updateUser(db: PrismaClient | Prisma.TransactionClient, id: string, data: UserColumns): Promise<void> {
+  await db.user.update({ where: { id }, data, select: { id: true } });
+}
+
+/** Writes the other columns of the accounts the caller's filter picks; answers how many it wrote. */
+export async function updateUsersWhere(db: PrismaClient | Prisma.TransactionClient, where: Prisma.UserWhereInput, data: UserColumns): Promise<number> {
+  return (await db.user.updateMany({ where, data })).count;
 }
