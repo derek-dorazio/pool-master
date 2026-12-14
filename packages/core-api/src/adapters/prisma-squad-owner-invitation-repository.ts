@@ -6,12 +6,18 @@ import type {
 import type { SquadOwnerInvitationRepository } from '@poolmaster/shared/db';
 import type {
   SquadOwnerInvitation,
+  SquadOwnerInvitationCreatedIn,
+  SquadOwnerInvitationStatusMove,
 } from '@poolmaster/shared/domain';
 import { SquadOwnerInvitationStatus as SharedSquadOwnerInvitationStatus } from '@poolmaster/shared/domain';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
 
 /** One PENDING invitation per address in a league: the migration's partial unique index (#2870). */
 const PENDING_INVITATION_KEYS: readonly UniqueIndexKey[] = [{ columns: ['league_id', 'email'], key: UniqueKey.PENDING_INVITATION }];
+
+/** The declared moves a team-owner invitation makes: revoked or accepted while still pending. */
+const REVOKE: SquadOwnerInvitationStatusMove<typeof SharedSquadOwnerInvitationStatus.REVOKED> = { from: [SharedSquadOwnerInvitationStatus.PENDING], to: SharedSquadOwnerInvitationStatus.REVOKED };
+const ACCEPT: SquadOwnerInvitationStatusMove<typeof SharedSquadOwnerInvitationStatus.ACCEPTED> = { from: [SharedSquadOwnerInvitationStatus.PENDING], to: SharedSquadOwnerInvitationStatus.ACCEPTED };
 
 export class PrismaSquadOwnerInvitationRepository
   implements SquadOwnerInvitationRepository
@@ -33,8 +39,8 @@ export class PrismaSquadOwnerInvitationRepository
 
   async revokePendingBySquad(squadId: string): Promise<number> {
     const { count } = await this.prisma.squadOwnerInvitation.updateMany({
-      where: { squadId, status: SharedSquadOwnerInvitationStatus.PENDING },
-      data: { status: SharedSquadOwnerInvitationStatus.REVOKED },
+      where: { squadId, status: { in: [...REVOKE.from] } },
+      data: { status: REVOKE.to },
     });
     return count;
   }
@@ -62,7 +68,7 @@ export class PrismaSquadOwnerInvitationRepository
   }
 
   async create(
-    invitation: Omit<SquadOwnerInvitation, 'id' | 'createdAt' | 'updatedAt'>,
+    invitation: Omit<SquadOwnerInvitation, 'id' | 'createdAt' | 'updatedAt' | 'status'> & { status: SquadOwnerInvitationCreatedIn },
   ): Promise<SquadOwnerInvitation> {
     const row = await refusingTakenKeys(PENDING_INVITATION_KEYS, () => this.prisma.squadOwnerInvitation.create({
       data: {
@@ -82,28 +88,27 @@ export class PrismaSquadOwnerInvitationRepository
   }
 
   async revokePending(id: string): Promise<SquadOwnerInvitation | null> {
-    return this.movePending(id, { status: SharedSquadOwnerInvitationStatus.REVOKED });
+    return this.moveStatus(id, REVOKE);
   }
 
   async acceptPending(id: string, acceptance: { acceptedBy: string; acceptedAt: Date }): Promise<SquadOwnerInvitation | null> {
-    return this.movePending(id, {
-      status: SharedSquadOwnerInvitationStatus.ACCEPTED,
-      acceptedBy: acceptance.acceptedBy,
-      acceptedAt: acceptance.acceptedAt,
-    });
+    return this.moveStatus(id, ACCEPT, { acceptedBy: acceptance.acceptedBy, acceptedAt: acceptance.acceptedAt });
   }
 
   /**
-   * One write that applies only while the invitation is still PENDING (#2981): a request that read
-   * it PENDING before another committed its acceptance or revoke matches no row, so it answers null.
+   * The one writer of a team-owner invitation's status (#3160): one write that moves it by a
+   * declared move of `SQUAD_OWNER_INVITATION_STATUS_MOVES`, with the acceptance that rides along,
+   * only while it still has a status the move starts from (#2981): a request that read it PENDING
+   * before another committed its acceptance or revoke matches no row, so it answers null.
    */
-  private async movePending(
+  private async moveStatus(
     id: string,
-    data: Prisma.SquadOwnerInvitationUncheckedUpdateManyInput,
+    move: SquadOwnerInvitationStatusMove,
+    riders: Pick<Prisma.SquadOwnerInvitationUncheckedUpdateManyInput, 'acceptedBy' | 'acceptedAt'> = {},
   ): Promise<SquadOwnerInvitation | null> {
     const rows = await this.prisma.squadOwnerInvitation.updateManyAndReturn({
-      where: { id, status: SharedSquadOwnerInvitationStatus.PENDING },
-      data,
+      where: { id, status: { in: [...move.from] } },
+      data: { ...riders, status: move.to },
     });
     return rows.length > 0 ? mapToInvitation(rows[0]) : null;
   }

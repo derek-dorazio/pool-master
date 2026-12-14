@@ -82,7 +82,6 @@ import {
   SquadMembershipStatus,
   SurvivorWeekOutcome,
   PickOutcome,
-  survivorLivesOf,
   sideOfParticipant,
   opposingSideOf,
   matchHomeAwayOf,
@@ -1586,8 +1585,10 @@ export class ContestService {
       );
     }
     const now = this.now();
-    const configuration = await this.deps.configurations.findByContest(contestId);
-    const season = await loadSurvivorSeason(this.deps, contest, now, survivorLivesOf(configuration?.rules));
+    // The contest's own rules: the season is worked out by them and the board carries them (#3162).
+    const rules = (await this.deps.configurations.findByContest(contestId))?.rules;
+    if (rules?.contestType !== ContestType.SURVIVOR) throw new Error(`Survivor contest ${contestId} has no survivor rules.`);
+    const season = await loadSurvivorSeason(this.deps, contest, now, rules.lives);
     const gameById = new Map(season.weeks.flatMap(({ event, games }) => games.map((game) => [game.id, { event, game }] as const)));
     const isRevealed = (sportEventRoundMatchId: string) => {
       const found = gameById.get(sportEventRoundMatchId);
@@ -1681,6 +1682,7 @@ export class ContestService {
     const currentWeek = boardCurrentWeek(season.weeks);
     const leaderboard: SurvivorLeaderboardModel = {
       contestId,
+      rules,
       currentWeekId: currentWeek?.contestSeasonSlotId ?? null,
       currentWeekLive: currentWeek !== undefined && currentWeek.started && !decidedOf(currentWeek),
       weeks: season.weeks.map((week, index) => ({

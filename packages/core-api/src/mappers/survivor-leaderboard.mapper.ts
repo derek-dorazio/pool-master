@@ -3,7 +3,7 @@
  * with a `SurvivorLeaderboardModel`; the published `SurvivorLeaderboardResponse` is shaped here.
  */
 
-import type { HomeAway, MatchStatus, SportEventStatus, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
+import type { HomeAway, MatchStatus, SportEventStatus, SurvivorContestRules, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
 import { markSharedPlaces } from '@poolmaster/shared/domain';
 import type { SurvivorLeaderboardResponse } from '@poolmaster/shared/dto';
 
@@ -69,6 +69,8 @@ export interface SurvivorLeaderboardEntryRow {
 
 export interface SurvivorLeaderboardModel {
   contestId: string;
+  /** The contest's survivor rules, the ones its season was worked out by (#3162). */
+  rules: SurvivorContestRules;
   /** The week the board opens on: the latest started, else the first (the pick'em board's rule). */
   currentWeekId: string | null;
   /** The current week has started and is not decided. */
@@ -85,6 +87,7 @@ export function toSurvivorLeaderboardSnapshotResponse(snapshot: { board: Survivo
 export function toSurvivorLeaderboardResponse(model: SurvivorLeaderboardModel): SurvivorLeaderboardResponse {
   return {
     contestId: model.contestId,
+    rules: model.rules,
     currentWeekId: model.currentWeekId,
     currentWeekLive: model.currentWeekLive,
     weeks: model.weeks.map((week) => ({ ...week, startDate: week.startDate.toISOString() })),

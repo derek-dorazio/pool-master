@@ -215,13 +215,12 @@ export class InvitationService {
     }
     const now = this.deps.now();
     const addresses = [...toInvite];
-    const invitations = addresses.map((email): Omit<LeagueInvitation, 'createdAt' | 'updatedAt'> => ({
+    const invitations = addresses.map((email): Omit<LeagueInvitation, 'createdAt' | 'updatedAt' | 'status'> => ({
       id: randomUUID(),
       leagueId: input.leagueId,
       email,
       ...freshInviteTerms(now),
       inviteType: InviteType.EMAIL,
-      status: InvitationStatus.PENDING,
       maxUses: 1,
       currentUses: 0,
       invitedBy: input.invitedBy,
@@ -256,7 +255,7 @@ export class InvitationService {
    * status, in order.
    */
   private async createInvitationsWithEmails(
-    invitations: readonly Omit<LeagueInvitation, 'createdAt' | 'updatedAt'>[],
+    invitations: readonly Omit<LeagueInvitation, 'createdAt' | 'updatedAt' | 'status'>[],
     invites: readonly LeagueInvitationEmail[],
   ): Promise<{ created: LeagueInvitation[]; emailStates: (EmailMessageState | null)[] }> {
     const writes = this.deps.invitationEmails;
@@ -351,7 +350,6 @@ export class InvitationService {
       leagueId: input.leagueId,
       inviteCode: newInviteCode(),
       inviteType: InviteType.LINK,
-      status: InvitationStatus.PENDING,
       maxUses: input.maxUses ?? 0, // 0 = unlimited
       currentUses: 0,
       invitedBy: input.invitedBy,
@@ -611,7 +609,6 @@ export class InvitationService {
             leagueId: invitation.leagueId,
             userId,
             role: LeagueRole.MEMBER,
-            status: LeagueMembershipStatus.ACTIVE,
             joinedAt: now,
           });
       const squad = await ensureDefaultSquadForLeagueMember({

@@ -1083,7 +1083,7 @@ curated grouping: the page names one slot definition of one sport league (#2010,
 `EventPageOffer` rows carry only the page and a contest template of that league (the template
 holds the coverage), with a sort order and one
 primary offer, whose edition heads the page (at most one per page, by a partial unique index). The URL segment is
-unique site-wide (#2414), stored and checked by the table against `isUrlSegment` (#2042). Its address is
+unique site-wide (#2414), stored and checked by the table against `URL_SEGMENT_PATTERN` (#2042). Its address is
 `/play/<the sport's urlSegment>/<its sport league's urlSegment>/<its urlSegment>` (#2466): the page's sport is its sport league's, and both
 segments are read through the page's sport league; the API returns the whole `path`. The address from before #2466,
 `/play/<sport>/<page>`, still finds the page by its unique segment (`getEventPageAtSportAddress`), and the web app moves to its `path`. Migration-seeded reference data like the

@@ -9,5 +9,6 @@ export const SETUP_RULES_VALUES: ContestRulesValues = {
   picksPerTier: '1',
   rosterSize: '6',
   maxSquaresPerEntry: '10',
+  survivorLives: 1,
   survivorReuseTeams: true,
 };

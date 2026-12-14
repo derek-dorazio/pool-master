@@ -1860,7 +1860,6 @@ export const enUS = {
     rulesCorrectPick_other: 'A correct pick scores {{count}} points.',
     rulesCorrectPickConfidence: 'A correct pick scores its confidence rank in points.',
     rulesCorrectPickConfidenceTimes: 'A correct pick scores {{points}} points times its confidence rank.',
-    rulesSurvivorPick: 'Pick one team to win each week.',
     rulesSurvivorPickOnce: 'Pick one team to win each week, and never the same team twice.',
     rulesSurvivorPickOnceUntilAllPicked: 'Pick one team to win each week, and never the same team twice until every team has been picked.',
     rulesSurvivorOneLife: 'A loss, a tie or a week not submitted by its first kickoff puts the entry out; the last entries standing win.',

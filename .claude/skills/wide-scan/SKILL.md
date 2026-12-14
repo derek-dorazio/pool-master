@@ -43,6 +43,11 @@ a filed refactor say PENDING REFACTOR), the domain module index
 for the area. A finding that is already ticketed is listed under "already ticketed" with the
 issue, not raised again.
 
+Then search the decisions log for each subject you are about to report, and read `x-no-screen`
+in `packages/shared/generated/openapi.json`: a route that carries it is kept on purpose. A finding the owner
+has already decided is reported with that decision as its verdict, never as new
+(`rules/workflow-rules.md` §1 *Decisions are written once, where the thing lives, and logged*).
+
 ## Step 1 — run the scan's searches
 
 Search `packages/core-api/src`, `packages/shared` (not its `generated` folder) and

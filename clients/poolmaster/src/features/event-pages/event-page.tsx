@@ -1,9 +1,9 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { useEffect, useMemo, useRef, type ReactElement } from 'react';
 import { Navigate, useParams } from 'react-router';
-import { EventPageOfferState, isUrlSegment } from '@poolmaster/shared/domain';
+import { EventPageOfferState } from '@poolmaster/shared/domain';
 import type { EventPageDto, EventPageOfferDto, EventPageResponse } from '@/lib/api';
-import { hasErrorCode } from '@/lib/errors';
+import { isAddressLeadingNowhere } from './event-page-address';
 import { getLogger } from '@/lib/logger';
 import { previewOffer } from '@/features/plans/preview-offer';
 import { useLeaguePlansQuery } from '@/features/plans/use-league-plans-query';
@@ -146,10 +146,9 @@ function MovedPage() {
 export function EventPage() {
   const logger = useMemo(() => getLogger().child({ feature: 'event-page' }), []);
   const { sportUrlSegment = '', sportLeagueUrlSegment = '', urlSegment = '' } = useParams<'sportUrlSegment' | 'sportLeagueUrlSegment' | 'urlSegment'>();
-  // An address no page could have is not asked for: it has moved, as a missing page has.
-  const isAddress = isUrlSegment(sportUrlSegment) && isUrlSegment(sportLeagueUrlSegment) && isUrlSegment(urlSegment);
-  const pageQuery = useEventPageQuery(isAddress ? { sportUrlSegment, sportLeagueUrlSegment, urlSegment } : undefined);
-  const isNotFound = !isAddress || hasErrorCode(pageQuery.error, 'EVENT_PAGE_NOT_FOUND');
+  const pageQuery = useEventPageQuery({ sportUrlSegment, sportLeagueUrlSegment, urlSegment });
+  // An address with no page, or one no page could have, has moved: the API says which.
+  const isNotFound = isAddressLeadingNowhere(pageQuery.error);
 
   useEffect(() => {
     if (pageQuery.isError && !isNotFound) {
@@ -178,10 +177,9 @@ export function EventPage() {
  */
 export function EventPageAtSportAddress() {
   const { sportUrlSegment = '', urlSegment = '' } = useParams<'sportUrlSegment' | 'urlSegment'>();
-  const isAddress = isUrlSegment(sportUrlSegment) && isUrlSegment(urlSegment);
-  const pageQuery = useEventPageAtSportAddressQuery(isAddress ? sportUrlSegment : undefined, urlSegment);
+  const pageQuery = useEventPageAtSportAddressQuery(sportUrlSegment, urlSegment);
 
-  if (!isAddress || hasErrorCode(pageQuery.error, 'EVENT_PAGE_NOT_FOUND')) {
+  if (isAddressLeadingNowhere(pageQuery.error)) {
     return <MovedPage />;
   }
   const pending = unansweredPageRead(pageQuery);

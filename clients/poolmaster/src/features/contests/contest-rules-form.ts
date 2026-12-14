@@ -13,9 +13,8 @@ import {
   formatParticipantCount,
   type SportNoun,
 } from '@poolmaster/shared/domain';
-import type { ContestConfigurationRequest } from '@poolmaster/shared/dto';
 import { z } from 'zod';
-import type { ContestRulesLimitsDto, TieredRosterChoiceDto } from '@/lib/api';
+import type { ContestConfigTemplateDto, ContestRulesLimitsDto, TieredRosterChoiceDto } from '@/lib/api';
 import { requestNumberRange } from '@/features/shared/ui/request-bounds';
 
 /** A rule's lowest and highest value. */
@@ -75,7 +74,7 @@ function outOfRange(label: string, range: NumberRange) {
 }
 
 /** The contest types the rules fields can edit: one arm each of the configuration request. */
-export type EditableContestType = ContestConfigurationRequest['contestType'];
+export type EditableContestType = ContestConfigTemplateDto['contestType'];
 
 /**
  * The rules fields as the form holds them: text from the inputs, and the No limit box. Every
@@ -96,7 +95,7 @@ export type ContestRulesValues = {
   rosterSize: string;
   /** How many boxes a squares entry may claim (#711). */
   maxSquaresPerEntry: string;
-  /** How many weeks a survivor entry can lose before it is out (#1754); null keeps the API's default. */
+  /** How many weeks a survivor entry can lose before it is out (#1754): the chosen setup's until changed; null only before a setup fills the form. */
   survivorLives: number | null;
   /** Whether a survivor entry may pick its teams again once it has used every team (#787). */
   survivorReuseTeams: boolean;
@@ -114,7 +113,7 @@ export const CONTEST_RULES_FORM_SHAPE = {
   picksPerEntry: z.string(),
   picksPerTier: z.string(),
   rosterSize: z.string(),
-  survivorLives: SurvivorContestRulesSchema.shape.lives.unwrap().nullable(),
+  survivorLives: SurvivorContestRulesSchema.shape.lives.nullable(),
   survivorReuseTeams: z.boolean(),
   unlimitedEntries: z.boolean(),
 } satisfies { [Field in keyof ContestRulesValues]: z.ZodType<ContestRulesValues[Field]> };
@@ -125,8 +124,15 @@ function parseWholeNumber(value: string, range: NumberRange) {
   return Number.isInteger(parsed) && parsed >= range.min && parsed <= range.max ? parsed : null;
 }
 
+/**
+ * The rules the fields describe, every value set (#3162): the shape the API answers a template's
+ * and a contest's rules in. The preview words it and the request sends it; nothing after the form
+ * fills in a value the commissioner left out, because the form starts from the setup's own.
+ */
+export type ContestRulesDraft = ContestConfigTemplateDto['configuration'];
+
 type RulesResult =
-  | { configuration: ContestConfigurationRequest; error: null }
+  | { configuration: ContestRulesDraft; error: null }
   | { configuration: null; error: string };
 
 /**
@@ -230,10 +236,14 @@ function parseBracketRules(values: ContestRulesValues): RulesResult {
 
 /** The survivor rules (#719): whether teams can be picked again once all are used (#787), the lives (#1754), and the entry limit. */
 function parseSurvivorRules(values: ContestRulesValues): RulesResult {
+  // The lives are the setup's until the commissioner changes them: none means no setup has filled the form.
+  if (values.survivorLives === null) {
+    return { configuration: null, error: displayString('page.contests.createChooseSetup') };
+  }
   return withEntryLimit(values, {
     contestType: ContestType.SURVIVOR,
     reuseTeamsOnceAllUsed: values.survivorReuseTeams,
-    ...(values.survivorLives === null ? {} : { lives: values.survivorLives }),
+    lives: values.survivorLives,
   });
 }
 
@@ -300,7 +310,7 @@ export function perEntryLabel(participant: SportNoun) {
  * the other formats' keep what `current` holds.
  */
 export function toContestRulesValues(
-  configuration: ContestConfigurationRequest,
+  configuration: ContestRulesDraft,
   current: ContestRulesValues = EMPTY_CONTEST_RULES,
 ): ContestRulesValues {
   // Only the rules fields: `current` may be a whole form's values.
@@ -341,7 +351,7 @@ export function toContestRulesValues(
     case ContestType.BRACKET:
       return { ...rules, ...entryLimit };
     case ContestType.SURVIVOR:
-      return { ...rules, ...entryLimit, survivorReuseTeams: configuration.reuseTeamsOnceAllUsed ?? rules.survivorReuseTeams, survivorLives: configuration.lives ?? null };
+      return { ...rules, ...entryLimit, survivorReuseTeams: configuration.reuseTeamsOnceAllUsed, survivorLives: configuration.lives };
     case ContestType.SQUARES:
       return { ...rules, ...entryLimit, maxSquaresPerEntry: String(configuration.maxSquaresPerEntry) };
   }
