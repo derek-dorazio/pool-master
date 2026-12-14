@@ -167,6 +167,8 @@ export interface SelectionView {
   availableSportEventParticipantIds: string[];
   myEntryId: string | null;
   selectedEntryId: string | null;
+  /** Whether the entry asked for is one the viewer may not see yet, so the room answers their own instead (#3133). */
+  askedEntryHidden: boolean;
   selectedEntryName: string | null;
   tiebreakerValue: number | null;
   /** The contest's tiebreaker (#368); null when it has none. */

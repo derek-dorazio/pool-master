@@ -93,6 +93,7 @@ import {
   GamePickBasis,
   ACTIVE_LEAGUE_CONTEST_STATUSES,
   scoreRankOf,
+  contestHasEntryRoom,
   squadHasEntryRoom,
 } from '@poolmaster/shared/domain';
 import {
@@ -817,10 +818,8 @@ export class ContestService {
     const canEnter = new Map(contests.map((contest) => [contest.id, false]));
     const leagueId = contests.at(0)?.leagueId;
     if (userId === undefined || leagueId === undefined) return canEnter;
-    const roomy = contests.filter((contest) => {
-      const cap = counts.entryCaps.get(contest.id) ?? null;
-      return contest.leagueId === leagueId && (cap === null || (counts.allEntryCounts.get(contest.id) ?? 0) < cap);
-    });
+    const roomy = contests.filter((contest) => contest.leagueId === leagueId
+      && contestHasEntryRoom(counts.allEntryCounts.get(contest.id) ?? 0, counts.entryCaps.get(contest.id) ?? null));
     if (roomy.length === 0) return canEnter;
     const openRoomy = entriesOpen === undefined ? this.filterEntriesOpen(roomy) : Promise.resolve(roomy.filter((contest) => entriesOpen.some((each) => each.id === contest.id)));
     const [open, squadId] = await Promise.all([openRoomy, this.findActiveSquadId(leagueId, userId)]);

@@ -15,7 +15,7 @@ import type {
   StandingsEmailPosition,
   StandingsEmailPositionRepository,
 } from '@poolmaster/shared/db';
-import { ContestEntryStatus, squadHasEntryRoom, type ContestEntry, type ContestEntrySlotStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, contestHasEntryRoom, squadHasEntryRoom, type ContestEntry, type ContestEntrySlotStatus } from '@poolmaster/shared/domain';
 import { lockContestRow } from './contest-row-lock';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
 
@@ -160,7 +160,7 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
       const entriesPerContest = limits.entriesPerContest(expansion._max.entriesPerContest);
       // Counted under the lock: every entry, drafts included (#947).
       if (entriesPerContest !== null
-        && await tx.contestEntry.count({ where: { contestId: entry.contestId } }) >= entriesPerContest) {
+        && !contestHasEntryRoom(await tx.contestEntry.count({ where: { contestId: entry.contestId } }), entriesPerContest)) {
         return { status: 'contestFull', entriesPerContest };
       }
       // The team's own entries, read under the lock: its limit, and its next number past the

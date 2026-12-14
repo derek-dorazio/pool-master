@@ -12,6 +12,7 @@ import {
   InvitationNotFoundError,
   InvitationService,
 } from '../../../packages/core-api/src/modules/leagues/invitation-service';
+import { SquadOperationError } from '../../../packages/core-api/src/modules/squads/errors';
 import { buildInvitation, buildMembership, buildUser } from '../../factories';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { fakeUserRepo } from '../../support/repo-fakes';
@@ -100,6 +101,31 @@ describe('league invitation handlers: success', () => {
     const reply = await callHandler(handlersOver(service()).acceptInvitation, stubRequest({ body: { inviteCode: 'JOIN123' }, authUser: authUser('user-2'), contextLogger: false }));
 
     expect(reply).toMatchObject({ statusCode: 201, body: { membership: { leagueId: 'league-1', user: { id: 'user-2' } } } });
+  });
+
+  it('passes the chosen team name and icon to the service with the invite code', async () => {
+    const fake = service();
+
+    await callHandler(handlersOver(fake).acceptInvitation, stubRequest({
+      body: { inviteCode: 'JOIN123', teamName: 'Beer Bellies', teamIconKey: 'TURBO_TURTLE_MIDNIGHT' },
+      authUser: authUser('user-2'),
+      contextLogger: false,
+    }));
+
+    expect(fake.acceptInvitation).toHaveBeenCalledWith('JOIN123', 'user-2', { name: 'Beer Bellies', iconKey: 'TURBO_TURTLE_MIDNIGHT' });
+  });
+
+  it('answers an acceptance refused for its team name with 400 and the team refusal\'s own code', async () => {
+    const handlers = handlersOver(service({ acceptInvitation: () => Promise.reject(new SquadOperationError('Taken', 'SQUAD_NAME_TAKEN')) }));
+
+    expect(await callHandler(handlers.acceptInvitation, requests.acceptInvitation())).toMatchObject({ statusCode: 400, body: { error: { code: 'SQUAD_NAME_TAKEN' } } });
+  });
+
+  it('leaves a team refusal that is not about the chosen name, SQUAD_MEMBERSHIP_CONFLICT, to its own answer rather than a team-name 400', async () => {
+    const conflict = new SquadOperationError('Already on a team', 'SQUAD_MEMBERSHIP_CONFLICT');
+    const handlers = handlersOver(service({ acceptInvitation: () => Promise.reject(conflict) }));
+
+    await expect(callHandler(handlers.acceptInvitation, requests.acceptInvitation())).rejects.toBe(conflict);
   });
 
   it('answers an acceptance whose account is gone with 404 USER_NOT_FOUND', async () => {
