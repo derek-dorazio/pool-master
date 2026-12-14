@@ -346,8 +346,9 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       }),
   });
 
+  // The adapter's citext name column: a name in another case is the same name (#3183).
   const squadNameTaken = (leagueId: string, name: string, exceptId: string | null) =>
-    squads.where((row) => row.leagueId === leagueId && row.name === name && row.id !== exceptId).length > 0;
+    squads.where((row) => row.leagueId === leagueId && row.name.toLowerCase() === name.toLowerCase() && row.id !== exceptId).length > 0;
   const squadRepo: SquadRepository = {
     findById: async (id) => squads.get(id),
     findByLeague: async (leagueId, includeInactive = false) =>
