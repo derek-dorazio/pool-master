@@ -340,8 +340,10 @@ that matchday (`roundTakesMoreGames`: a round of unlinked games with both teams 
 is never touched. A seated tournament (the World Cup's knockout seats) loads its draft's group
 matchdays with its seats' bracket, so a seats load never wipes them. A game updates its own round's
 match of its two teams, since a group pair can meet again in the knockout. Its
-group rounds send their winners nowhere and a team plays once in each, so a bracket load checks
-links and repeated teams in the knockout rounds only, and a group game can end level where its
+group rounds send their winners nowhere and a team may play more than once in each (a week where a
+pair meets twice, #3265), so a bracket load checks links and repeated teams in the knockout rounds
+only, refusing in a round of games only a team on both sides of one game; each game there is its
+own match, known by the provider game id its Game holds, and a group game can end level where its
 slot lets it (`canEndTied`), though the knockout forms a bracket. Games no slot places are not synced and raise one `GAMES_UNPLACED` INFO finding
 per league and Season, counting only games inside the Season's span, so a waiver covers one
 Season's known bowls and never a later Season's gap (inclusion only: the other bowls share the
