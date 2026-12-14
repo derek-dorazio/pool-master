@@ -431,9 +431,9 @@ export function RosterContestEntryPage() {
   // are (#2633: `acceptsPicks`, the rule the pick writes check, which a dealt draw closes). The API
   // locks at the contest's covered slot, not the event's first (#3129), so the room trusts it alone.
   const isEditable = selectionState.acceptsPicks;
-  // Before the contest locks, the server answers the viewer's own entry when another team's is
-  // asked for, so a different selected entry means this one's picks are not ours to see yet.
-  const picksHidden = selectionState.selectedEntryId !== entryId;
+  // Whether this entry's picks are another team's, hidden until the event's picks are revealed,
+  // is the API's answer (#3133); the room then holds the viewer's own entry instead.
+  const picksHidden = selectionState.askedEntryHidden;
   const selectedEntry = selectionState.entries.find((entry) => entry.id === entryId) ?? null;
   // The room's copy is the fresher one: a pick change answers with it, and a change that leaves
   // a submitted lineup short sends the entry back to DRAFT there.

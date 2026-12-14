@@ -1018,6 +1018,7 @@ export class SelectionService {
       availableSportEventParticipantIds: [...availableSportEventParticipantIds],
       myEntryId,
       selectedEntryId: resolvedSelectedEntryId,
+      askedEntryHidden: input.selectedEntryId ? !canViewSelectedEntry(input.selectedEntryId) : false,
       selectedEntryName: selectedEntry?.name ?? null,
       tiebreakerValue: contestEntrySlotTiebreaker(contestEntryById.get(resolvedSelectedEntryId ?? '') ?? { slots: [] }, context.entrySlotId),
       tiebreaker: context.configuration?.tiebreaker ?? null,

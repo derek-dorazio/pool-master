@@ -588,6 +588,7 @@ describe('Selection room — what a member may see', () => {
     });
 
     expect(room.selectedEntryId).toBe(ENTRY_A);
+    expect(room.askedEntryHidden).toBe(true);
     expect(room.tiebreakerValue).toBe(-8);
     const selected = room.selectionGroups.flatMap((group) =>
       group.participants.filter((participant) => participant.isSelected).map((p) => p.participantId));
@@ -606,7 +607,18 @@ describe('Selection room — what a member may see', () => {
 
     expect(room.picks.map((pick) => pick.entryId).sort()).toEqual([ENTRY_A, ENTRY_B, ENTRY_B]);
     expect(room.selectedEntryId).toBe(ENTRY_B);
+    expect(room.askedEntryHidden).toBe(false);
     expect(room.tiebreakerValue).toBe(-12);
+  });
+
+  it('says no asked entry is hidden when a member asks for their own entry, or for none, while the contest is open (#3133)', async () => {
+    const world = await bothEntriesPicked(ContestStatus.OPEN);
+
+    const own = await world.service.getSelectionState({ contestId: CONTEST_ID, selectedEntryId: ENTRY_A, actorUserId: ALICE });
+    const none = await world.service.getSelectionState({ contestId: CONTEST_ID, actorUserId: ALICE });
+
+    expect(own.askedEntryHidden).toBe(false);
+    expect(none.askedEntryHidden).toBe(false);
   });
 
   it('answers 404 for a DRAFT contest\'s room to a member who is not a commissioner', async () => {
