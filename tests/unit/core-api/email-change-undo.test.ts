@@ -3,7 +3,6 @@
  * where its link goes, and the per-address limit on using the link. What the link does is tested
  * against Postgres in `tests/integration/core-api/email-change-undo.integration.ts`.
  */
-import { Prisma } from '@prisma/client';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { EmailMessageStatus, EmailSkipReason, EmailSubjectKind, type EmailSubject, type EmailTemplateKey } from '@poolmaster/shared/domain';
 import { EmailChangedBy, renderSystemEmailTemplate, type EmailChangedEmailData, type EmailSendInput } from '../../../packages/core-api/src/modules/email';
@@ -12,8 +11,7 @@ import { AuthService } from '../../../packages/core-api/src/modules/auth/auth-se
 import { SignInRateLimit } from '../../../packages/core-api/src/modules/auth/sign-in-rate-limit';
 import { PasswordResetService } from '../../../packages/core-api/src/modules/auth/password-reset-service';
 import { createAuthHandlers } from '../../../packages/core-api/src/modules/auth/handler';
-import { asPrismaClient } from '../../support/prisma-double';
-import { fakeUserRepo } from '../../support/repo-fakes';
+import { fakeEmailChangeUndoTokenRepo, fakePasswordResetTokenRepo, fakeRefreshTokenRepo, fakeUserCredentialsRepo, fakeUserRepo } from '../../support/repo-fakes';
 import { fakeLogger } from '../../support/fake-logger';
 import { stubInstance } from '../../support/stub-instance';
 import { emailServiceOver } from '../../support/email-service';
@@ -76,7 +74,10 @@ describe('undo link rate limit', () => {
     const undo = jest.fn(() => Promise.resolve());
     const service = new EmailChangeUndoService({ now: () => new Date(),
       users: fakeUserRepo(),
-      prisma: asPrismaClient({}),
+      userCredentials: fakeUserCredentialsRepo(),
+      emailChangeUndoTokens: fakeEmailChangeUndoTokenRepo(),
+      passwordResetTokens: fakePasswordResetTokenRepo(),
+      refreshTokens: fakeRefreshTokenRepo(),
       email: emailServiceOver({ providerName: 'smtp', send: () => Promise.resolve({ provider: 'smtp' }) }),
       emailChanges: NO_EMAIL_CHANGES,
       appBaseUrl: 'https://app.example.test',
@@ -111,24 +112,17 @@ describe('undo link rate limit', () => {
 
 describe('undo race for the old address', () => {
   it('answers EMAIL_CHANGE_UNDO_ADDRESS_TAKEN, not a server error, when another account takes the address between the check and the write', async () => {
-    const takenMeanwhile = new Prisma.PrismaClientKnownRequestError('Unique constraint failed on the fields: (`email`)', {
-      code: 'P2002',
-      clientVersion: Prisma.prismaVersion.client,
-    });
-    const tx = {
-      emailChangeUndoToken: {
-        updateMany: jest.fn(() => Promise.resolve({ count: 1 })),
-        findUniqueOrThrow: jest.fn(() => Promise.resolve({ createdAt: new Date('2026-10-24T12:00:00.000Z') })),
-      },
-      user: { update: jest.fn(() => Promise.reject(takenMeanwhile)) },
-    };
     const service = new EmailChangeUndoService({ now: () => new Date(),
-      // Nobody holds the address when it is checked; another account takes it before the write.
-      users: fakeUserRepo(),
-      prisma: asPrismaClient({
-        emailChangeUndoToken: { findFirst: jest.fn(() => Promise.resolve({ userId: 'user-1', oldEmail: 'old@example.test' })) },
-        $transaction: jest.fn((run: (client: typeof tx) => Promise<unknown>) => run(tx)),
+      // Nobody holds the address when it is checked; another account takes it before the write,
+      // which the repository answers as not restored.
+      users: fakeUserRepo({ restoreEmail: jest.fn().mockResolvedValue(false) }),
+      userCredentials: fakeUserCredentialsRepo(),
+      emailChangeUndoTokens: fakeEmailChangeUndoTokenRepo({
+        findLive: jest.fn().mockResolvedValue({ userId: 'user-1', oldEmail: 'old@example.test' }),
+        claim: jest.fn().mockResolvedValue(new Date('2026-10-24T12:00:00.000Z')),
       }),
+      passwordResetTokens: fakePasswordResetTokenRepo(),
+      refreshTokens: fakeRefreshTokenRepo(),
       email: emailServiceOver({ providerName: 'smtp', send: () => Promise.resolve({ provider: 'smtp' }) }),
       emailChanges: NO_EMAIL_CHANGES,
       appBaseUrl: 'https://app.example.test',
@@ -180,7 +174,10 @@ describe('changing an account\'s email address', () => {
     const logger = fakeLogger();
     const service = new EmailChangeUndoService({ now: () => new Date(),
       users: fakeUserRepo(),
-      prisma: asPrismaClient({}),
+      userCredentials: fakeUserCredentialsRepo(),
+      emailChangeUndoTokens: fakeEmailChangeUndoTokenRepo(),
+      passwordResetTokens: fakePasswordResetTokenRepo(),
+      refreshTokens: fakeRefreshTokenRepo(),
       emailChanges: { run: (work) => work(repos) },
       email: { sendMany },
       appBaseUrl: 'https://app.example.test',
@@ -230,44 +227,46 @@ describe('changing an account\'s email address', () => {
 describe('using an undo link', () => {
   const link = { userId: 'user-1', oldEmail: 'riley@example.test' };
 
+  const ISSUED_AT = new Date('2026-10-24T12:00:00.000Z');
+
   function undoing(options: { found?: typeof link | null; holder?: boolean; claimed?: number; writeFails?: Error } = {}) {
-    const tx = {
-      emailChangeUndoToken: {
-        updateMany: jest.fn(async () => ({ count: options.claimed ?? 1 })),
-        findUniqueOrThrow: jest.fn(async () => ({ createdAt: new Date('2026-10-24T12:00:00.000Z') })),
-      },
-      user: {
-        update: jest.fn(async () => { if (options.writeFails) throw options.writeFails; return {}; }),
-        updateMany: jest.fn(async () => ({ count: 1 })),
-      },
-      passwordResetToken: { updateMany: jest.fn(async () => ({ count: 0 })) },
-      refreshToken: { updateMany: jest.fn(async () => ({ count: 2 })) },
+    const ports = {
+      claim: jest.fn(async () => ((options.claimed ?? 1) === 1 ? ISSUED_AT : null)),
+      cancelIssuedFrom: jest.fn(async () => undefined),
+      restoreEmail: jest.fn(async () => { if (options.writeFails) throw options.writeFails; return true; }),
+      replacePasswordHash: jest.fn(async () => undefined),
+      cancelOpen: jest.fn(async () => 0),
+      revokeAllOfUser: jest.fn(async () => 2),
     };
     const logger = fakeLogger();
     const service = new EmailChangeUndoService({ now: () => new Date(),
-      users: fakeUserRepo({ findHolderOtherThan: jest.fn(async () => (options.holder ? buildUser({ id: 'someone-else' }) : null)) }),
-      prisma: asPrismaClient({
-        emailChangeUndoToken: { findFirst: jest.fn(async () => (options.found === undefined ? link : options.found)) },
-        $transaction: jest.fn((run: (client: typeof tx) => Promise<unknown>) => run(tx)),
+      users: fakeUserRepo({ findHolderOtherThan: jest.fn(async () => (options.holder ? buildUser({ id: 'someone-else' }) : null)), restoreEmail: ports.restoreEmail }),
+      userCredentials: fakeUserCredentialsRepo({ replacePasswordHash: ports.replacePasswordHash }),
+      emailChangeUndoTokens: fakeEmailChangeUndoTokenRepo({
+        findLive: jest.fn(async () => (options.found === undefined ? link : options.found)),
+        claim: ports.claim,
+        cancelIssuedFrom: ports.cancelIssuedFrom,
       }),
+      passwordResetTokens: fakePasswordResetTokenRepo({ cancelOpen: ports.cancelOpen }),
+      refreshTokens: fakeRefreshTokenRepo({ revokeAllOfUser: ports.revokeAllOfUser }),
       email: { sendMany: jest.fn() },
       emailChanges: NO_EMAIL_CHANGES,
       appBaseUrl: 'https://app.example.test',
       logger,
     });
-    return { service, tx, logger };
+    return { service, ports, logger };
   }
 
   it('puts the old address back, replaces the password, cancels the later links and the reset links, and signs the account out', async () => {
-    const { service, tx, logger } = undoing();
+    const { service, ports, logger } = undoing();
 
     await service.undo('abc');
 
-    expect(tx.user.update).toHaveBeenCalledWith({ where: { id: 'user-1' }, data: { email: 'riley@example.test' } });
-    expect(tx.user.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'user-1', passwordHash: { not: null } } }));
-    expect(tx.emailChangeUndoToken.updateMany).toHaveBeenCalledTimes(2);
-    expect(tx.passwordResetToken.updateMany).toHaveBeenCalledTimes(1);
-    expect(tx.refreshToken.updateMany).toHaveBeenCalledTimes(1);
+    expect(ports.restoreEmail).toHaveBeenCalledWith('user-1', 'riley@example.test');
+    expect(ports.replacePasswordHash).toHaveBeenCalledWith('user-1', expect.any(String));
+    expect(ports.cancelIssuedFrom).toHaveBeenCalledWith('user-1', ISSUED_AT, expect.any(Date));
+    expect(ports.cancelOpen).toHaveBeenCalledWith('user-1', expect.any(Date));
+    expect(ports.revokeAllOfUser).toHaveBeenCalledWith('user-1', expect.any(Date), null);
     expect(logger.info).toHaveBeenCalledWith(expect.objectContaining({ action: 'authService.emailChangeUndo.confirmed' }), expect.any(String));
   });
 
@@ -277,14 +276,14 @@ describe('using an undo link', () => {
 
     await expect(dead.service.undo('abc')).rejects.toMatchObject({ code: 'EMAIL_CHANGE_UNDO_LINK_INVALID', statusCode: 400 });
     await expect(raced.service.undo('abc')).rejects.toMatchObject({ code: 'EMAIL_CHANGE_UNDO_LINK_INVALID', statusCode: 400 });
-    expect(raced.tx.user.update).not.toHaveBeenCalled();
+    expect(raced.ports.restoreEmail).not.toHaveBeenCalled();
   });
 
   it('answers EMAIL_CHANGE_UNDO_ADDRESS_TAKEN when another account holds the old address, before writing anything', async () => {
-    const { service, tx } = undoing({ holder: true });
+    const { service, ports } = undoing({ holder: true });
 
     await expect(service.undo('abc')).rejects.toMatchObject({ code: 'EMAIL_CHANGE_UNDO_ADDRESS_TAKEN', statusCode: 409 });
-    expect(tx.emailChangeUndoToken.updateMany).not.toHaveBeenCalled();
+    expect(ports.claim).not.toHaveBeenCalled();
   });
 
   it('lets any other failed write through, as it is', async () => {

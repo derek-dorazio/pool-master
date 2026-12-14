@@ -7,49 +7,49 @@
  */
 import { expect } from '@jest/globals';
 import { requireRootAdminLeft } from '../../../packages/core-api/src/modules/users/user-lifecycle';
-import { asPrismaClient } from '../../support/prisma-double';
+import { fakeUserRepo } from '../../support/repo-fakes';
 
-/** A transaction whose root-admin lock answers these ids, as the Prisma lock query does. */
-function txLocking(activeRootAdminIds: string[]) {
-  const queryRaw = jest.fn(() => Promise.resolve(activeRootAdminIds.map((id) => ({ id }))));
-  return { tx: asPrismaClient({ $queryRaw: queryRaw }), queryRaw };
+/** A user repository whose root-admin lock answers these ids. */
+function usersLocking(activeRootAdminIds: string[]) {
+  const lockActiveRootAdmins = jest.fn().mockResolvedValue(activeRootAdminIds);
+  return { users: fakeUserRepo({ lockActiveRootAdmins }), lockActiveRootAdmins };
 }
 
 const REFUSAL = 'Promote another root admin first.';
 
 describe('requireRootAdminLeft', () => {
   it('refuses with 409 ACCOUNT_LAST_ROOT_ADMIN an active root admin who is the only active one', async () => {
-    const { tx } = txLocking(['admin-1']);
+    const { users } = usersLocking(['admin-1']);
 
-    await expect(requireRootAdminLeft(tx, { id: 'admin-1', isRootAdmin: true }, REFUSAL))
+    await expect(requireRootAdminLeft(users, { id: 'admin-1', isRootAdmin: true }, REFUSAL))
       .rejects.toMatchObject({ code: 'ACCOUNT_LAST_ROOT_ADMIN', statusCode: 409, message: REFUSAL });
   });
 
   it('lets an active root admin go while another active one remains', async () => {
-    const { tx } = txLocking(['admin-1', 'admin-2']);
+    const { users } = usersLocking(['admin-1', 'admin-2']);
 
-    await expect(requireRootAdminLeft(tx, { id: 'admin-1', isRootAdmin: true }, REFUSAL)).resolves.toBeUndefined();
+    await expect(requireRootAdminLeft(users, { id: 'admin-1', isRootAdmin: true }, REFUSAL)).resolves.toBeUndefined();
   });
 
   it('lets an inactive root admin go while one active root admin remains', async () => {
-    const { tx } = txLocking(['admin-2']);
+    const { users } = usersLocking(['admin-2']);
 
-    await expect(requireRootAdminLeft(tx, { id: 'admin-1', isRootAdmin: true }, REFUSAL)).resolves.toBeUndefined();
+    await expect(requireRootAdminLeft(users, { id: 'admin-1', isRootAdmin: true }, REFUSAL)).resolves.toBeUndefined();
   });
 
   it('refuses an inactive root admin when no active root admin remains', async () => {
-    const { tx } = txLocking([]);
+    const { users } = usersLocking([]);
 
-    await expect(requireRootAdminLeft(tx, { id: 'admin-1', isRootAdmin: true }, REFUSAL))
+    await expect(requireRootAdminLeft(users, { id: 'admin-1', isRootAdmin: true }, REFUSAL))
       .rejects.toMatchObject({ code: 'ACCOUNT_LAST_ROOT_ADMIN' });
   });
 
   it('lets a non-root-admin go without taking the root admins\' lock', async () => {
-    const { tx, queryRaw } = txLocking([]);
+    const { users, lockActiveRootAdmins } = usersLocking([]);
 
     // `isRootAdmin` is optional on the canonical User, so absent must read as "not one".
-    await expect(requireRootAdminLeft(tx, { id: 'member-1' }, REFUSAL)).resolves.toBeUndefined();
-    await expect(requireRootAdminLeft(tx, { id: 'member-1', isRootAdmin: false }, REFUSAL)).resolves.toBeUndefined();
-    expect(queryRaw).not.toHaveBeenCalled();
+    await expect(requireRootAdminLeft(users, { id: 'member-1' }, REFUSAL)).resolves.toBeUndefined();
+    await expect(requireRootAdminLeft(users, { id: 'member-1', isRootAdmin: false }, REFUSAL)).resolves.toBeUndefined();
+    expect(lockActiveRootAdmins).not.toHaveBeenCalled();
   });
 });

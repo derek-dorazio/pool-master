@@ -341,7 +341,8 @@ export class IngestionPersistence {
         sportLeagueId: sportLeague.id,
         sportLeagueSeasonId: persistedEvent.sportLeagueSeasonId,
         providerSourceId: detail.providerId,
-        playing: seasonTeamIdsOfGames((detail.games ?? []).map((game) => ({ teams: [game.homeTeamExternalId, game.awayTeamExternalId] }))),
+        // A game listed before its teams are known (#3252) names no team.
+        playing: seasonTeamIdsOfGames((detail.games ?? []).flatMap((game) => (game.teams === null ? [] : [{ teams: [game.teams.homeExternalId, game.teams.awayExternalId] }]))),
         teams: detail.participants.flatMap((participant) => {
           const participantId = participantIdByKey.get(providerKey(participant));
           return participantId === undefined ? [] : [{ participantId, participant }];
@@ -599,7 +600,8 @@ function feedOfEvent(
   if (!restOfPhase) return { participants: detail.participants, games: detail.games, fieldFromFeed: true, fromPlacedGames: false };
   const placed = new Set(slots.flatMap(({ seasonSlot }) => seasonSlot.placedGames.map((game) => game.externalId)));
   const games = (detail.games ?? []).filter((game) => game.games.some((each) => placed.has(each.providerGameId)));
-  const teams = new Set(games.flatMap((game) => [game.homeTeamExternalId, game.awayTeamExternalId]));
+  // A confirmed game listed before its teams are known (#3252) stays for its kickoff, and adds no team.
+  const teams = new Set(games.flatMap((game) => (game.teams === null ? [] : [game.teams.homeExternalId, game.teams.awayExternalId])));
   return { participants: detail.participants.filter((participant) => teams.has(participant.externalId)), games, fieldFromFeed: true, fromPlacedGames: true };
 }
 

@@ -9,15 +9,22 @@
  */
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
-import { getApp, getAppPrisma, setupIntegrationTests, teardownIntegrationTests, getPrisma, createTestUser } from '../helpers';
+import {
+  asWriteRouteCalls,
+  createTestUser,
+  getApp,
+  getAppPrisma,
+  getPrisma,
+  integrationAccountServices,
+  setupIntegrationTests,
+  teardownIntegrationTests,
+} from '../helpers';
 import { expectDefined } from '../../support/expect-defined';
 import { deliverQueuedEmail, emailServiceInto, emailServiceOver } from '../../support/email-service';
 import { inMemoryEmailMessages, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
-import { UserService } from '../../../packages/core-api/src/modules/users/user-service';
-import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
+import type { UserService } from '../../../packages/core-api/src/modules/users/user-service';
 import { EMAIL_CHANGE_UNDO_LINK_DAYS } from '@poolmaster/shared/dto';
-import { EmailChangeUndoService } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
-import { hashResetToken, PasswordResetService } from '../../../packages/core-api/src/modules/auth/password-reset-service';
+import { hashResetToken } from '../../../packages/core-api/src/modules/auth/password-reset-service';
 import type { EmailChangeTransaction } from '@poolmaster/shared/db';
 import { PrismaEmailChangeTransaction, PrismaUserRepository } from '../../../packages/core-api/src/adapters';
 import type {
@@ -75,14 +82,15 @@ function build(options: { now?: () => Date; outboxFails?: boolean } = {}) {
   const mail = new RecordingMailDelivery();
   const outbox = options.outboxFails ? failingWrites(inMemoryEmailMessages()) : inMemoryEmailMessages();
   const email = emailServiceOver(mail, outbox);
-  const undo = new EmailChangeUndoService({ users, prisma, emailChanges: emailChangesInto(outbox), email, appBaseUrl: APP_BASE_URL, now: options.now ?? (() => new Date()) });
-  const resets = new PasswordResetService({ now: () => new Date(), users, prisma, email, appBaseUrl: APP_BASE_URL });
-  const userService = new UserService(users, prisma, new PasswordChangedNotifier(users, email, APP_BASE_URL), undo, resets, () => new Date());
+  const services = integrationAccountServices(prisma, { users, email, appBaseUrl: APP_BASE_URL, emailChanges: emailChangesInto(outbox), ...(options.now && { undoNow: options.now }) });
+  const undo = asWriteRouteCalls(services.emailChangeUndoService);
+  const userService = asWriteRouteCalls(services.userService);
+  const resets = asWriteRouteCalls(services.passwordResetService);
   return { undo, userService, resets, mail, outbox };
 }
 
 /** `userId` changes their own email to `email`, and the email to the old address is delivered. */
-async function changeEmail(userService: UserService, userId: string, email: string, actor = { userId, isRootAdmin: false }) {
+async function changeEmail(userService: Pick<UserService, 'updateProfile'>, userId: string, email: string, actor = { userId, isRootAdmin: false }) {
   await userService.updateProfile(actor, userId, { firstName: 'Riley', lastName: 'Owner', email });
   await deliverQueuedEmail();
 }
@@ -117,12 +125,7 @@ describe('the email-changed email (#903 A5)', () => {
   });
 
   it('writes the notice to the old address in the outbox table in the same transaction as the change, about its undo link', async () => {
-    const users = new PrismaUserRepository(getAppPrisma());
-    const undo = new EmailChangeUndoService({ now: () => new Date(),
-      users, prisma: getAppPrisma(), emailChanges: new PrismaEmailChangeTransaction(getAppPrisma()), email: emailServiceInto(), appBaseUrl: APP_BASE_URL,
-    });
-    const userService = new UserService(users, getAppPrisma(), new PasswordChangedNotifier(users, emailServiceInto(), APP_BASE_URL), undo,
-      new PasswordResetService({ now: () => new Date(), users, prisma: getAppPrisma(), email: emailServiceInto(), appBaseUrl: APP_BASE_URL }), () => new Date());
+    const userService = asWriteRouteCalls(integrationAccountServices(getAppPrisma(), { email: emailServiceInto(), appBaseUrl: APP_BASE_URL }).userService);
     const { user } = await createTestUser();
     const newEmail = freshEmail('new');
 

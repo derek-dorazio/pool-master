@@ -5,8 +5,8 @@
  * templates; a league a test made has none, so this adds them. Test code only.
  */
 import type { PrismaClient } from '@prisma/client';
-import { ContestType, LEAGUE_PLAY_BY_SCORING_FAMILY, SlotProviderMatchType, type ProviderPlace, type ProviderSeasonType } from '@poolmaster/shared/domain';
-import { competitionFor, seasonCompetitionFor } from './competitions';
+import { ContestType, EventGrouping, LEAGUE_PLAY_BY_SCORING_FAMILY, SlotProviderMatchType, type ProviderPlace, type ProviderSeasonType } from '@poolmaster/shared/domain';
+import { competitionFor, seasonCompetitionFor, type TestCompetition } from './competitions';
 import { newScoringConfigurationId } from './scoring-configuration';
 import { newRulesConfigurationId, testRules } from './rules-configuration';
 
@@ -70,6 +70,26 @@ export async function nameSlotDefinitionFor(
   return (await slotDefinitionFor(prisma, { ...input, matchType: 'NAME_PATTERN', value: input.pattern, seasonSlots: false })).definitionId;
 }
 
+/**
+ * A regular-season week of the league matched by CALENDAR_WEEK at its provider mapping (#2142), in a
+ * REGULAR competition of its own that makes an event per week, listed by an active contest template,
+ * with one Season slot in `seasonId` whose competition's first game is `firstGameAt`: week
+ * `weekNumber` is the Monday-to-Sunday week that many weeks on from that game's. Answers the Season slot id.
+ */
+export async function calendarWeekSlotFor(
+  prisma: Db,
+  input: { sportLeagueId: string; sportLeagueProviderMappingId: string; seasonId: string; weekNumber: number; firstGameAt: Date },
+): Promise<string> {
+  const { sportLeagueId, seasonId } = input;
+  const competition = await competitionFor(prisma, { sportLeagueId, phase: 'REGULAR', code: 'WEEKS', orderIndex: 2, eventGrouping: EventGrouping.EVENT_PER_SLOT });
+  const { seasonSlotIds: [seasonSlotId] } = await slotDefinitionFor(prisma, {
+    sportLeagueId, sportLeagueProviderMappingId: input.sportLeagueProviderMappingId, matchType: 'CALENDAR_WEEK', value: null, seasonIds: [seasonId], weekNumber: input.weekNumber, competition,
+  });
+  const seasonCompetitionId = await seasonCompetitionFor(prisma, { sportLeagueId, sportLeagueSeasonId: seasonId, competition });
+  await prisma.sportLeagueSeasonCompetition.update({ where: { id: seasonCompetitionId }, data: { firstGameAt: input.firstGameAt } });
+  return seasonSlotId;
+}
+
 /** The next free order index among the league's competitions of `phase`. */
 async function nextOrderIndex(prisma: Db, sportLeagueId: string, phase: 'POSTSEASON' | 'POSTSEASON_CONFERENCE'): Promise<number> {
   return await prisma.sportLeagueCompetition.count({ where: { sportLeagueId, leaguePhase: phase } }) + 1;
@@ -78,16 +98,18 @@ async function nextOrderIndex(prisma: Db, sportLeagueId: string, phase: 'POSTSEA
 async function slotDefinitionFor(
   prisma: Db,
   input: {
-    sportLeagueId: string; sportLeagueProviderMappingId: string; matchType: 'SEASON_PLACE' | 'PROVIDER_CODE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'REST_OF_PHASE'; value: string | null;
+    sportLeagueId: string; sportLeagueProviderMappingId: string; matchType: 'SEASON_PLACE' | 'PROVIDER_CODE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'REST_OF_PHASE' | 'CALENDAR_WEEK'; value: string | null;
     seasonPlace?: { seasonType: ProviderSeasonType; place: number | null };
     seasonIds: readonly string[]; covered?: boolean; seasonSlots?: boolean; window?: TestSlotWindow; competitionCode?: string;
     competitionPhase?: 'POSTSEASON' | 'POSTSEASON_CONFERENCE'; weekNumber?: number;
+    /** The competition the definition is in, when the caller made it; otherwise found by `competitionCode`. */
+    competition?: TestCompetition;
   },
 ): Promise<{ definitionId: string; seasonSlotIds: string[] }> {
   const { sportLeagueId } = input;
-  const competition = input.competitionCode === undefined
+  const competition = input.competition ?? (input.competitionCode === undefined
     ? await competitionFor(prisma, { sportLeagueId, phase: 'REGULAR' })
-    : await competitionFor(prisma, { sportLeagueId, phase: input.competitionPhase ?? 'POSTSEASON', code: input.competitionCode, orderIndex: await nextOrderIndex(prisma, sportLeagueId, input.competitionPhase ?? 'POSTSEASON') });
+    : await competitionFor(prisma, { sportLeagueId, phase: input.competitionPhase ?? 'POSTSEASON', code: input.competitionCode, orderIndex: await nextOrderIndex(prisma, sportLeagueId, input.competitionPhase ?? 'POSTSEASON') }));
   // Its games are played the way the league's scoring family plays them, as the migrations set a
   // league's definitions: a golf league's tournament ranks a field, a football league's slot is a
   // meeting of two sides, one round of its event (#2355).

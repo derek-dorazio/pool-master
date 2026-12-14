@@ -601,7 +601,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   // #1175: tables that grow without end are trimmed to their retention periods once a night.
   const nightlyCleanupScheduler = new NightlyCleanupScheduler({
     steps: [
-      new RefreshTokenRetention(prisma),
+      new RefreshTokenRetention(adapters.refreshTokens),
       emailRetention,
       new SyncRunDetailsRetention(adapters.providerSyncRuns),
       new SyncRunRetention(adapters.providerSyncRuns),
@@ -624,14 +624,36 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
 
   // The account, league, team and invitation services their routes receive (#3004), each built once.
-  // The auth, user, league and team services still take the client for their own Prisma calls,
-  // which #3004's B4 moves behind ports.
-  const authService = new AuthService(adapters.users, prisma, systemClock, app.log);
-  const passwordResetService = new PasswordResetService({ now: systemClock, users: adapters.users, prisma, email, appBaseUrl, logger: app.log });
-  const emailChangeUndoService = new EmailChangeUndoService({ now: systemClock, users: adapters.users, prisma, emailChanges: adapters.emailChangeTransaction, email, appBaseUrl, logger: app.log });
+  // The league and team services still take the client for their own Prisma calls, which #3004's
+  // B4 moves behind ports.
+  const authService = new AuthService(adapters.users, adapters.refreshTokens, adapters.userCredentials, systemClock, app.log);
+  const passwordResetService = new PasswordResetService({
+    now: systemClock,
+    users: adapters.users,
+    userCredentials: adapters.userCredentials,
+    passwordResetTokens: adapters.passwordResetTokens,
+    refreshTokens: adapters.refreshTokens,
+    email,
+    appBaseUrl,
+    logger: app.log,
+  });
+  const emailChangeUndoService = new EmailChangeUndoService({
+    now: systemClock,
+    users: adapters.users,
+    userCredentials: adapters.userCredentials,
+    emailChangeUndoTokens: adapters.emailChangeUndoTokens,
+    passwordResetTokens: adapters.passwordResetTokens,
+    refreshTokens: adapters.refreshTokens,
+    emailChanges: adapters.emailChangeTransaction,
+    email,
+    appBaseUrl,
+    logger: app.log,
+  });
   const userService = new UserService(
     adapters.users,
-    prisma,
+    adapters.userCredentials,
+    adapters.refreshTokens,
+    adapters.passwordResetTokens,
     new PasswordChangedNotifier(adapters.users, email, appBaseUrl, app.log),
     emailChangeUndoService,
     passwordResetService,

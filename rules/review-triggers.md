@@ -373,6 +373,11 @@ active plan. Skip it otherwise — most slices sit inside one module and need no
   (Model, Logic/API, Feed, Timing) and hold one issue? Is a timing or feed issue being fixed
   by a model change that no Model issue has shown is needed? Ask for it to be split, or fixed
   within its kind (`workflow-rules.md` §1 *Name the kind of every question*).
+- **One way in** — does the diff add a tool, screen, upload, skill, workflow, script or loader
+  that enters or changes data? It must call an existing route, or add a route whose handler
+  calls the service method the existing route calls. A database connection opened outside the
+  API, or a second parse, check or write of data a route already takes, is a shadow
+  implementation: request changes (`architecture-principles.md` §2 principles 15 and 16).
 - **Contract integrity** — do DTO, SDK and OpenAPI changes preserve the contract-first chain
   (`architecture-rules.md` §2)? Is a mapper applied at every route boundary
   (`service-rules.md` §4 *Mapper File Requirement*)?
@@ -569,6 +574,12 @@ every review of a ticketed slice also reads the ticket against the whole branch:
 4. **The fact is not now held twice.** When the slice moves a fact into the model, search for
    the old computation by what it computes, not by its name (§9 item 5), so a copy under
    another name does not survive beside the new column.
+5. **Both sides changed together.** When the slice adds or changes a fact a screen shows or
+   decides, the web reads the new answer and no web copy of the computation is left (§9
+   items 5 and 13 over the screens that show it), in this PR (`architecture-principles.md`
+   §2 principle 3, *One computation per fact*). A one-sided ticket's *Facts* line
+   (`workflow-rules.md` §1 *A slice ticket is a checklist*) is checked against the code: a
+   web-only diff that shows or decides a fact with no API source is blocking.
 
 ## 11. Reviewing data access
 

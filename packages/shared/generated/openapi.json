@@ -83158,10 +83158,1295 @@
             ],
             "additionalProperties": false,
             "description": "A public event page, such as Championship Weekend: a curated grouping of contest setups on the slots a fan would call one event."
+          },
+          "nextUp": {
+            "description": "The page to show as next up (#3140): the sport's first upcoming page, soonest first, whose primary offer's slot starts after this page's; when this page has no dated primary offer, the sport's soonest other upcoming page. Null for a retired page, or when nothing comes after it. Show it as given.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "sport": {
+                "type": "string",
+                "enum": [
+                  "GOLF",
+                  "HORSE_RACING",
+                  "AUTO_RACING",
+                  "CYCLING",
+                  "RUNNING",
+                  "BASKETBALL",
+                  "FOOTBALL",
+                  "HOCKEY",
+                  "BASEBALL",
+                  "SOCCER",
+                  "TENNIS"
+                ],
+                "description": "The sport the page belongs to."
+              },
+              "sportName": {
+                "type": "string",
+                "description": "The sport's name, such as \"Football\", as the page titles it (#2107)."
+              },
+              "sportUrlSegment": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "description": "The sport's stored URL segment, such as football: the first segment of the page's web address."
+              },
+              "sportLeagueUrlSegment": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "description": "The page's sport league's stored URL segment, such as nfl: the second segment of the page's web address (#2466)."
+              },
+              "urlSegment": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "description": "The page's URL segment, unique site-wide, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year)."
+              },
+              "path": {
+                "type": "string",
+                "description": "The page's web address, /play/<sportUrlSegment>/<sportLeagueUrlSegment>/<urlSegment>, built by the API from the three stored segments. Link to it as given."
+              },
+              "displayOrder": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Where the page sits among its sport's pages, lower first."
+              },
+              "isActive": {
+                "type": "boolean",
+                "description": "False for a retired page: it has no offers, and its URL goes to redirectTo, or says the page has moved."
+              },
+              "redirectTo": {
+                "description": "For a retired page with a successor, the page its URL now goes to; null otherwise.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "sport": {
+                    "type": "string",
+                    "enum": [
+                      "GOLF",
+                      "HORSE_RACING",
+                      "AUTO_RACING",
+                      "CYCLING",
+                      "RUNNING",
+                      "BASKETBALL",
+                      "FOOTBALL",
+                      "HOCKEY",
+                      "BASEBALL",
+                      "SOCCER",
+                      "TENNIS"
+                    ],
+                    "description": "The sport the page belongs to."
+                  },
+                  "sportName": {
+                    "type": "string",
+                    "description": "The sport's name, such as \"Football\", as the page titles it (#2107)."
+                  },
+                  "sportUrlSegment": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                    "description": "The sport's stored URL segment, such as football: the first segment of the page's web address."
+                  },
+                  "sportLeagueUrlSegment": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                    "description": "The page's sport league's stored URL segment, such as nfl: the second segment of the page's web address (#2466)."
+                  },
+                  "urlSegment": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                    "description": "The page's URL segment, unique site-wide, such as championship-weekend: lower case letters and digits, words joined by single dashes. Stored, never derived from a name, and evergreen (it names the page, not a year)."
+                  },
+                  "path": {
+                    "type": "string",
+                    "description": "The page's web address, /play/<sportUrlSegment>/<sportLeagueUrlSegment>/<urlSegment>, built by the API from the three stored segments. Link to it as given."
+                  }
+                },
+                "required": [
+                  "sport",
+                  "sportName",
+                  "sportUrlSegment",
+                  "sportLeagueUrlSegment",
+                  "urlSegment",
+                  "path"
+                ],
+                "additionalProperties": false
+              },
+              "sportLeagueId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The sport league whose slot the page shows (#2050)."
+              },
+              "sportLeagueName": {
+                "type": "string",
+                "description": "The sport league as screens away from its sport's own pages name it, such as \"NFL\"."
+              },
+              "offers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "template": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "Seeded contest template identifier."
+                        },
+                        "sportLeagueId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "Sport league this template is offered for. Every template belongs to one sport league; two leagues offering the same setup each have their own copy, with the same templateKey."
+                        },
+                        "coverageMode": {
+                          "type": "string",
+                          "enum": [
+                            "ONE_SLOT",
+                            "ALL_LISTED",
+                            "FROM_SLOT"
+                          ],
+                          "description": "How a contest from the template covers its slots (#2010): ONE_SLOT, the one slot chosen; ALL_LISTED, every listed slot of the chosen event; FROM_SLOT, the chosen slot and every later listed slot of its Season."
+                        },
+                        "slots": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "description": "The slot definition's id (SportLeagueCompetitionSlot)."
+                              },
+                              "key": {
+                                "type": "string",
+                                "description": "Its code in its league, such as WEEK_14, FINAL or MASTERS. An identifier; nothing parses it."
+                              },
+                              "name": {
+                                "description": "The league's proper name for the slot, such as \"Super Bowl\"; null: screens use the word for its kind.",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "slotKind": {
+                                "type": "string",
+                                "enum": [
+                                  "WEEK",
+                                  "PLAY_IN",
+                                  "ROUND_OF_64",
+                                  "ROUND_OF_32",
+                                  "ROUND_OF_16",
+                                  "QUARTERFINAL",
+                                  "SEMIFINAL",
+                                  "THIRD_PLACE",
+                                  "FINAL",
+                                  "TOURNAMENT"
+                                ],
+                                "description": "What kind of slot it is: a WEEK of games, a postseason ROUND, a TOURNAMENT of its own, a PLAY_IN."
+                              },
+                              "weekNumber": {
+                                "description": "For a WEEK slot, its week; null otherwise.",
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ],
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "competitionCode": {
+                                "type": "string",
+                                "description": "That competition's code, such as REGULAR or CFP; nothing parses it."
+                              },
+                              "phase": {
+                                "type": "string",
+                                "enum": [
+                                  "PRESEASON",
+                                  "REGULAR",
+                                  "POSTSEASON_CONFERENCE",
+                                  "POSTSEASON"
+                                ],
+                                "description": "Its phase's kind: PRESEASON, REGULAR, POSTSEASON_CONFERENCE or POSTSEASON."
+                              },
+                              "matchFormat": {
+                                "type": "string",
+                                "enum": [
+                                  "HEAD_TO_HEAD",
+                                  "FIELD"
+                                ],
+                                "description": "How the slot's games are contested: HEAD_TO_HEAD or FIELD."
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "key",
+                              "name",
+                              "slotKind",
+                              "weekNumber",
+                              "competitionCode",
+                              "phase",
+                              "matchFormat"
+                            ],
+                            "additionalProperties": false,
+                            "description": "One slot definition a contest template covers (#2010), with the facts screens show."
+                          },
+                          "description": "The slot definitions the template covers, in play order. It is offered on an event that has a Season slot of one of them."
+                        },
+                        "contestFormat": {
+                          "type": "string",
+                          "enum": [
+                            "ROSTER",
+                            "PREDICTION",
+                            "SQUARES"
+                          ],
+                          "description": "The format a contest made from the template plays: follows from its contest type (#2051), never stored."
+                        },
+                        "contestType": {
+                          "type": "string",
+                          "enum": [
+                            "TIERED",
+                            "BUDGET_PICK",
+                            "RANDOM_DRAW",
+                            "PICK_EM",
+                            "BRACKET",
+                            "SURVIVOR",
+                            "SQUARES",
+                            "CLUTCH_CARD"
+                          ],
+                          "description": "How an entry picks in a contest created from this template."
+                        },
+                        "templateKey": {
+                          "type": "string",
+                          "description": "Stable machine key for the template."
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "Commissioner-facing template label."
+                        },
+                        "description": {
+                          "type": "string",
+                          "description": "Commissioner-facing template description."
+                        },
+                        "sortOrder": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Display order for template selection."
+                        },
+                        "isDefault": {
+                          "type": "boolean",
+                          "description": "Whether the template should be preselected in the create flow."
+                        },
+                        "active": {
+                          "type": "boolean",
+                          "description": "Whether the template is currently selectable."
+                        },
+                        "configuration": {
+                          "description": "The rules and entries-per-team limit a contest made from the template copies.",
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "contestType": {
+                                  "type": "string",
+                                  "enum": [
+                                    "TIERED"
+                                  ]
+                                },
+                                "picksPerTier": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many golfers an entry picks from each of the event's tiers. The entry's total picks is the event's tier count times this."
+                                },
+                                "countedScores": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
+                                },
+                                "maxEntriesPerSquad": {
+                                  "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "contestType",
+                                "picksPerTier",
+                                "countedScores",
+                                "maxEntriesPerSquad"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Tiered rules: pick the same number of golfers from every tier of the event."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "contestType": {
+                                  "type": "string",
+                                  "enum": [
+                                    "BUDGET_PICK"
+                                  ]
+                                },
+                                "rosterSize": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 12,
+                                  "description": "How many golfers an entry picks, from anywhere in the field."
+                                },
+                                "countedScores": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
+                                },
+                                "maxEntriesPerSquad": {
+                                  "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "contestType",
+                                "rosterSize",
+                                "countedScores",
+                                "maxEntriesPerSquad"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Budget rules: pick a roster of golfers whose prices fit under the event's salary cap."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "contestType": {
+                                  "type": "string",
+                                  "enum": [
+                                    "RANDOM_DRAW"
+                                  ]
+                                },
+                                "picksPerEntry": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 12,
+                                  "description": "How many members of the field the draw deals each entry."
+                                },
+                                "countedScores": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
+                                },
+                                "maxEntriesPerSquad": {
+                                  "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "contestType",
+                                "picksPerEntry",
+                                "countedScores",
+                                "maxEntriesPerSquad"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Random-draw rules: the commissioner's draw deals every entry the same number of the field at random."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "contestType": {
+                                  "type": "string",
+                                  "enum": [
+                                    "CLUTCH_CARD"
+                                  ]
+                                },
+                                "picksPerTier": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this."
+                                },
+                                "countedScores": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many player scores count toward the entry total, best first. At most the entry's total picks."
+                                },
+                                "maxEntriesPerSquad": {
+                                  "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "contestType",
+                                "picksPerTier",
+                                "countedScores",
+                                "maxEntriesPerSquad"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "contestType": {
+                                  "type": "string",
+                                  "enum": [
+                                    "PICK_EM"
+                                  ]
+                                },
+                                "mode": {
+                                  "type": "string",
+                                  "enum": [
+                                    "STRAIGHT_UP",
+                                    "CONFIDENCE"
+                                  ],
+                                  "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
+                                },
+                                "rankedTopN": {
+                                  "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.",
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                },
+                                "maxEntriesPerSquad": {
+                                  "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "contestType",
+                                "mode",
+                                "maxEntriesPerSquad"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Pick'em rules: pick a team in every game of each event, by its mode. What a correct pick names, the winner or the team that covers the spread, is a scoring setting (#2018)."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "contestType": {
+                                  "type": "string",
+                                  "enum": [
+                                    "SQUARES"
+                                  ]
+                                },
+                                "maxSquaresPerEntry": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 100,
+                                  "description": "How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away."
+                                },
+                                "maxEntriesPerSquad": {
+                                  "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "contestType",
+                                "maxSquaresPerEntry",
+                                "maxEntriesPerSquad"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Squares rules: claim boxes of a 10x10 grid on one game; the digits are drawn along each side, and the box at each scoring moment's last digits wins it."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "contestType": {
+                                  "type": "string",
+                                  "enum": [
+                                    "SURVIVOR"
+                                  ]
+                                },
+                                "lives": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 2,
+                                  "description": "How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second."
+                                },
+                                "reuseTeamsOnceAllUsed": {
+                                  "type": "boolean",
+                                  "description": "Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams."
+                                },
+                                "maxEntriesPerSquad": {
+                                  "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "contestType",
+                                "lives",
+                                "reuseTeamsOnceAllUsed",
+                                "maxEntriesPerSquad"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Survivor rules: pick one team to win each week, each team once (a cycle, when teams can be picked again). A loss, a tie or a week left unsubmitted costs a life, and the entry is out when its last life is gone; the last entries standing win."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "contestType": {
+                                  "type": "string",
+                                  "enum": [
+                                    "BRACKET"
+                                  ]
+                                },
+                                "maxEntriesPerSquad": {
+                                  "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "contestType",
+                                "maxEntriesPerSquad"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Bracket rules: pick the winner of every game of one knockout event, from the first round to the final, before its first game."
+                            }
+                          ]
+                        },
+                        "rulesLimits": {
+                          "type": "object",
+                          "properties": {
+                            "rosterSizeMax": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "description": "The most members of the field a budget entry may pick (BudgetContestRules.rosterSize)."
+                            },
+                            "picksPerEntryMax": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "description": "The most members of the field a random draw may deal one entry (RandomDrawContestRules.picksPerEntry)."
+                            },
+                            "maxSquaresPerEntryMax": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "description": "The most boxes one squares entry may claim: the whole grid (SquaresContestRules.maxSquaresPerEntry)."
+                            },
+                            "livesMax": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "description": "The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this."
+                            },
+                            "rankedTopNMax": {
+                              "description": "The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.",
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "rosterSizeMax",
+                            "picksPerEntryMax",
+                            "maxSquaresPerEntryMax",
+                            "livesMax",
+                            "rankedTopNMax"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The bounds of the rules a contest from the template may set (#2107)."
+                        },
+                        "fixedEntryLimit": {
+                          "description": "The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.",
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "scoring": {
+                          "anyOf": [
+                            {
+                              "description": "A contest's participant scoring definition with its settings. The definition must be the one the contest's setup scores by; omitted, the contest takes its setup's settings.",
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "scoringDefinition": {
+                                      "type": "string",
+                                      "enum": [
+                                        "STROKES_TO_PAR_TOTAL"
+                                      ]
+                                    },
+                                    "settings": {
+                                      "type": "object",
+                                      "properties": {
+                                        "unplayedRoundToPar": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 20,
+                                          "description": "What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule."
+                                        }
+                                      },
+                                      "required": [
+                                        "unplayedRoundToPar"
+                                      ],
+                                      "additionalProperties": false,
+                                      "description": "To-par total settings: what an unplayed round scores against par."
+                                    }
+                                  },
+                                  "required": [
+                                    "scoringDefinition",
+                                    "settings"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "scoringDefinition": {
+                                      "type": "string",
+                                      "enum": [
+                                        "FINISH_POSITION_POINTS"
+                                      ]
+                                    },
+                                    "settings": {
+                                      "type": "object",
+                                      "properties": {
+                                        "places": {
+                                          "minItems": 1,
+                                          "maxItems": 50,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "place": {
+                                                "type": "integer",
+                                                "minimum": 1,
+                                                "maximum": 50,
+                                                "description": "The finishing place, 1 the winner."
+                                              },
+                                              "points": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 1000,
+                                                "description": "What that place scores."
+                                              }
+                                            },
+                                            "required": [
+                                              "place",
+                                              "points"
+                                            ],
+                                            "additionalProperties": false,
+                                            "description": "The points one finishing place scores."
+                                          },
+                                          "description": "What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1."
+                                        },
+                                        "didNotFinishPoints": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 1000,
+                                          "description": "What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0."
+                                        }
+                                      },
+                                      "required": [
+                                        "places",
+                                        "didNotFinishPoints"
+                                      ],
+                                      "additionalProperties": false,
+                                      "description": "Finish-position points settings: what each place scores and the \"did not finish\" value."
+                                    }
+                                  },
+                                  "required": [
+                                    "scoringDefinition",
+                                    "settings"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "scoringDefinition": {
+                                      "type": "string",
+                                      "enum": [
+                                        "KNOCKOUT_ROUND_POINTS"
+                                      ]
+                                    },
+                                    "settings": {
+                                      "type": "object",
+                                      "properties": {
+                                        "pointsPerWin": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 1000,
+                                          "description": "What a win in the contest's first covered round scores."
+                                        },
+                                        "roundMultiplier": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 4,
+                                          "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
+                                        },
+                                        "upsetBonusPerSeed": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 100,
+                                          "description": "What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed."
+                                        }
+                                      },
+                                      "required": [
+                                        "pointsPerWin",
+                                        "roundMultiplier",
+                                        "upsetBonusPerSeed"
+                                      ],
+                                      "additionalProperties": false,
+                                      "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+                                    }
+                                  },
+                                  "required": [
+                                    "scoringDefinition",
+                                    "settings"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "scoringDefinition": {
+                                      "type": "string",
+                                      "enum": [
+                                        "COMPOSITE_TOTAL"
+                                      ]
+                                    },
+                                    "settings": {
+                                      "type": "object",
+                                      "properties": {},
+                                      "additionalProperties": false,
+                                      "description": "Composite total settings: none. The contest's scoring profile weighs each stat."
+                                    }
+                                  },
+                                  "required": [
+                                    "scoringDefinition",
+                                    "settings"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "scoringDefinition": {
+                                  "type": "string",
+                                  "enum": [
+                                    "CORRECT_PICK"
+                                  ]
+                                },
+                                "settings": {
+                                  "description": "A pick'em's settings; null for a survivor, which scores survival, not points.",
+                                  "type": [
+                                    "object",
+                                    "null"
+                                  ],
+                                  "properties": {
+                                    "pointsPerWin": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 1000,
+                                      "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                                    },
+                                    "pickBasis": {
+                                      "type": "string",
+                                      "enum": [
+                                        "STRAIGHT_UP",
+                                        "AGAINST_THE_SPREAD"
+                                      ],
+                                      "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                                    }
+                                  },
+                                  "required": [
+                                    "pointsPerWin",
+                                    "pickBasis"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "scoringDefinition",
+                                "settings"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "scoringDefinition": {
+                                  "type": "string",
+                                  "enum": [
+                                    "SQUARES_PERIOD_WIN"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "scoringDefinition"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ],
+                          "description": "How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition."
+                        },
+                        "scoringBounds": {
+                          "type": "object",
+                          "properties": {
+                            "placePoints": {
+                              "type": "object",
+                              "properties": {
+                                "min": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "The lowest value taken."
+                                },
+                                "max": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "The highest value taken."
+                                }
+                              },
+                              "required": [
+                                "min",
+                                "max"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The range of what one finishing place scores."
+                            },
+                            "didNotFinishPoints": {
+                              "type": "object",
+                              "properties": {
+                                "min": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "The lowest value taken."
+                                },
+                                "max": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "The highest value taken."
+                                }
+                              },
+                              "required": [
+                                "min",
+                                "max"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The range of what a runner that did not finish scores."
+                            },
+                            "pointsPerWin": {
+                              "type": "object",
+                              "properties": {
+                                "min": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "The lowest value taken."
+                                },
+                                "max": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "The highest value taken."
+                                }
+                              },
+                              "required": [
+                                "min",
+                                "max"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The range of what a win in the first covered round scores."
+                            },
+                            "roundMultiplier": {
+                              "type": "object",
+                              "properties": {
+                                "min": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "The lowest value taken."
+                                },
+                                "max": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "The highest value taken."
+                                }
+                              },
+                              "required": [
+                                "min",
+                                "max"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The range of what each later round multiplies a win by."
+                            },
+                            "upsetBonusPerSeed": {
+                              "type": "object",
+                              "properties": {
+                                "min": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "The lowest value taken."
+                                },
+                                "max": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "The highest value taken."
+                                }
+                              },
+                              "required": [
+                                "min",
+                                "max"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The range of what each seed of difference adds to an upset."
+                            }
+                          },
+                          "required": [
+                            "placePoints",
+                            "didNotFinishPoints",
+                            "pointsPerWin",
+                            "roundMultiplier",
+                            "upsetBonusPerSeed"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The bounds of each scoring setting a contest from the template may set (#2018)."
+                        },
+                        "tiebreaker": {
+                          "description": "The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.",
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "WINNING_SCORE_TO_PAR",
+                                "GAME_TOTAL_POINTS"
+                              ],
+                              "description": "What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game."
+                            },
+                            "min": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "The lowest guess a save takes."
+                            },
+                            "max": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE."
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "min",
+                            "max"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "sportLeagueId",
+                        "coverageMode",
+                        "slots",
+                        "contestFormat",
+                        "contestType",
+                        "templateKey",
+                        "name",
+                        "description",
+                        "sortOrder",
+                        "isDefault",
+                        "active",
+                        "configuration",
+                        "rulesLimits",
+                        "fixedEntryLimit",
+                        "scoring",
+                        "scoringBounds",
+                        "tiebreaker"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The contest setup the offer starts as: Create contest's ?template=."
+                    },
+                    "sortOrder": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Where the offer sits on its page, first first."
+                    },
+                    "isPrimary": {
+                      "type": "boolean",
+                      "description": "The offer whose next slot heads the page: its dates are the page's. A page has one."
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "OPEN",
+                        "NOT_YET"
+                      ],
+                      "description": "OPEN: Create contest would take the contest on the next slot's event now. NOT_YET: the event is still to open (not released, field not loaded, or a bracket's teams not set); show when it is expected from its start date."
+                    },
+                    "nextSlot": {
+                      "type": "object",
+                      "properties": {
+                        "seasonSlotId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "The Season slot the offer is shown with: one of its slot definition's, in the current or a coming Season."
+                        },
+                        "sportEventId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "The sport event that owns the slot: the one Create contest starts on."
+                        },
+                        "name": {
+                          "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "weekName": {
+                          "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "league": {
+                              "type": "string",
+                              "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                            },
+                            "weekNumber": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "description": "The week's number in its phase, from 1."
+                            }
+                          },
+                          "required": [
+                            "league",
+                            "weekNumber"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "championshipYear": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "The year the slot's Season is named for (SportEventDto.championshipYear)."
+                        },
+                        "startDate": {
+                          "description": "When the slot starts (#2623): its first game, else its published window; never its event's start, which for a later round of a postseason is weeks earlier. Null while neither is known: show \"Date to be set\".",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "endDate": {
+                          "description": "When the slot ends: its last game, else its published window; null when not known.",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "hasStarted": {
+                          "type": "boolean",
+                          "description": "Whether the slot has started, by the one rule (hasSeasonSlotStarted): show it as under way. Never work it out from startDate."
+                        }
+                      },
+                      "required": [
+                        "seasonSlotId",
+                        "sportEventId",
+                        "name",
+                        "weekName",
+                        "championshipYear",
+                        "startDate",
+                        "endDate",
+                        "hasStarted"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest."
+                    },
+                    "closesAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given."
+                    },
+                    "scoringProfile": {
+                      "description": "For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "description": "The scoring profile's code. Its screen words are the display strings keyed by it (scoringProfile.<CODE>.name, .description)."
+                        },
+                        "weights": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "stat": {
+                                "type": "string",
+                                "enum": [
+                                  "PASSING_TOUCHDOWNS",
+                                  "RUSHING_TOUCHDOWNS",
+                                  "RECEIVING_TOUCHDOWNS",
+                                  "RECEPTIONS",
+                                  "PASSING_YARDS",
+                                  "RUSHING_YARDS",
+                                  "RECEIVING_YARDS",
+                                  "POINTS",
+                                  "REBOUNDS",
+                                  "ASSISTS",
+                                  "GOALS",
+                                  "SHOTS_ON_GOAL",
+                                  "SHOTS_ON_TARGET",
+                                  "TOTAL_BASES",
+                                  "RUNS",
+                                  "RUNS_BATTED_IN",
+                                  "WALKS",
+                                  "STOLEN_BASES"
+                                ],
+                                "description": "The stat counted."
+                              },
+                              "points": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "Points earned for every perUnits of the stat."
+                              },
+                              "perUnits": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991,
+                                "description": "How many of the stat earn the points: 1 for \"per touchdown\", 10 for \"per 10 yards\"."
+                              }
+                            },
+                            "required": [
+                              "stat",
+                              "points",
+                              "perUnits"
+                            ],
+                            "additionalProperties": false,
+                            "description": "One stat a scoring profile counts."
+                          },
+                          "description": "The stats it counts, in the profile's own order (the order a box score lists them). Show them in this order; never sort or filter them."
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "weights"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "template",
+                    "sortOrder",
+                    "isPrimary",
+                    "state",
+                    "nextSlot",
+                    "closesAt",
+                    "scoringProfile"
+                  ],
+                  "additionalProperties": false,
+                  "description": "One way to play on an event page: a contest setup on the page's slot definition, with its next Season slot. An offer with no Season slot left that can still take the contest is left out."
+                },
+                "description": "The page's ways to play in order, each with its next slot. Offers with no slot left to take the contest are left out, so an active page can have none: it is between seasons."
+              }
+            },
+            "required": [
+              "id",
+              "sport",
+              "sportName",
+              "sportUrlSegment",
+              "sportLeagueUrlSegment",
+              "urlSegment",
+              "path",
+              "displayOrder",
+              "isActive",
+              "redirectTo",
+              "sportLeagueId",
+              "sportLeagueName",
+              "offers"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
-          "eventPage"
+          "eventPage",
+          "nextUp"
         ],
         "additionalProperties": false,
         "description": "One event page."
@@ -116174,7 +117459,7 @@
         "tags": [
           "Event pages"
         ],
-        "description": "The active event pages with a slot coming, of one sport or every sport, soonest first, each with its offers and their next Season slots: How to Play's and the welcome page's Coming up row, an event page's next up and the Clutch Card calendar. Public: no session is needed, and it holds nothing about any league or user. Who may call: PUBLIC. More than 600 requests a minute from one address answer 429 RATE_LIMITED.",
+        "description": "The active event pages with a slot coming, of one sport or every sport, soonest first, each with its offers and their next Season slots: How to Play's and the welcome page's Coming up row and the Clutch Card calendar (an event page's next up comes with the page, #3140). Public: no session is needed, and it holds nothing about any league or user. Who may call: PUBLIC. More than 600 requests a minute from one address answer 429 RATE_LIMITED.",
         "parameters": [
           {
             "schema": {
@@ -116339,7 +117624,7 @@
         "tags": [
           "Event pages"
         ],
-        "description": "One event page by the address pages had before #2466, the sport's URL segment then the page's, which shared links and link previews still carry. The page's URL segment is unique site-wide, so this finds the one page; its `path` is the address to move to. Active or retired: a retired page has no offers and names the page its URL redirects to, if any. Each offer carries its slot definition's next Season slot that can still take the contest (the one under way, else the soonest upcoming), with the event that owns it, and whether Create contest would take it now (OPEN) or later (NOT_YET); an offer with no such slot is left out. 404 EVENT_PAGE_NOT_FOUND when no page has that address. Public: no session is needed, and it holds nothing about any league or user. Who may call: PUBLIC. More than 600 requests a minute from one address answer 429 RATE_LIMITED.",
+        "description": "One event page by the address pages had before #2466, the sport's URL segment then the page's, which shared links and link previews still carry. The page's URL segment is unique site-wide, so this finds the one page; its `path` is the address to move to. It answers the page as the full address does, its `nextUp` too. Active or retired: a retired page has no offers and names the page its URL redirects to, if any. Each offer carries its slot definition's next Season slot that can still take the contest (the one under way, else the soonest upcoming), with the event that owns it, and whether Create contest would take it now (OPEN) or later (NOT_YET); an offer with no such slot is left out. 404 EVENT_PAGE_NOT_FOUND when no page has that address. Public: no session is needed, and it holds nothing about any league or user. Who may call: PUBLIC. More than 600 requests a minute from one address answer 429 RATE_LIMITED.",
         "parameters": [
           {
             "schema": {

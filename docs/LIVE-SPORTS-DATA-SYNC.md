@@ -10,10 +10,11 @@ specified in [`BACKGROUND-JOBS.md`](BACKGROUND-JOBS.md).
 
 - **Every active sport league is synced, or switched off.** A league is synced when a root admin
   sets its `event_sync_provider_id`. Leagues no provider covers are inactive (*Switched-off
-  leagues*). Formula 1 is the one active league without a feed: an admin runs its events.
+  leagues*).
 - **The sync owns a synced league's events** (domain-model-concepts §1 *The sync owns events*). It creates them, keeps their name,
   venue and dates current, loads their fields and games, and tiers and prices the field while
-  the event is a draft. **The provider wins** over an admin's edit of those details. A sync never
+  the event is a draft. **The provider wins** over an admin's edit of those details, until each fact's slice of the
+  override rule lands (domain-model-conventions-rules §17 *A fed value and an admin's override*). A sync never
   sets status: status follows the dates. A draft releases itself once its ready checks pass.
 - **Three syncs, one schedule.** Events (the league's event list), Field (participants and
   games) and Scores (live scores). One ingestion schedule covers every league; webhooks carry
@@ -1084,11 +1085,13 @@ League notes that are not obvious from the code:
   wins from the batch. Readers keep games by the vendor's `postseason` flag for the asked
   season, so every normalizer must read it.
 - **Series rounds come from the bracket** (#2182). The feeds name no round, so a series is sent
-  as a play with no code and its two teams. The events sync gives it the code of the Season slot
-  whose bracket match its teams hold (`codePlaysByBracket`, read by `BracketSeatService.matchHolders`):
-  a first-round match by its two seats, a later one by its stored sides once the winners advance.
-  A series no match holds yet stays unplaced and is placed on a later sync; no round is counted
-  from the games. Until a root admin sets a league's seats (keyed in, pasted, or loaded from a provider that sends seeds), its postseason
+  as a play marked the postseason with no round (`seasonPlace(POSTSEASON)`, the feed's own mark)
+  and its two teams. The events sync gives it the code of the Season slot whose bracket match its
+  teams hold (`placePlaysByBracket`, read by `BracketSeatService.matchHolders`): a first-round match
+  by its two seats, a later one by its stored sides once the winners advance. A series no match
+  holds yet stays unplaced and is placed on a later sync; no round is counted from the games, and
+  it is never dated into a regular-season calendar week, even when the playoffs start in the last
+  one, as the NHL's and WNBA's 2025 playoffs did (#3214). Until a root admin sets a league's seats (keyed in, pasted, or loaded from a provider that sends seeds), its postseason
   event is not made. The slate finds a series' match by its two teams, with no round from the feed.
 - **Formula 1** (#2045). A Grand Prix weekend is one event, its slot code the event id, placed on
   its Season slot by the Grand Prix's name (`NAME_PATTERN`), as golf's tournaments are. The

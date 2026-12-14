@@ -7,6 +7,7 @@
 
 import { ProviderGameState } from '@poolmaster/shared/domain';
 import { z } from 'zod';
+import { BalldontlieContractError } from './balldontlie-client';
 
 /** The vendor's normalized lifecycle state (`CompetitionStatusState`). */
 export const CompetitionStatusState = {
@@ -56,4 +57,30 @@ export function hasStarted(state: ProviderGameState): boolean {
  */
 export function bothTeamsStated<T>(home: T | null | undefined, away: T | null | undefined): { home: T; away: T } | null {
   return home === null || home === undefined || away === null || away === undefined ? null : { home, away };
+}
+
+/** Whether a game the vendor lists in this state is under way or over; an unclassified state is neither. */
+export function statusHasStarted(state: CompetitionStatusState | undefined): boolean {
+  return state !== undefined && state !== CompetitionStatusState.UNKNOWN && hasStarted(GAME_STATE_BY_STATUS[state]);
+}
+
+/**
+ * A scheduled game's two teams, or null for a game the vendor lists before either team is known
+ * (#3252): a final whose kickoff is posted ahead of the teams playing it. The one rule for every
+ * league's schedule, since the vendor's documents leave both team fields optional everywhere. A game
+ * naming one team only, or none on a game under way or over, is refused: the document's contract is
+ * both teams or, before play, neither. A refusal names each missing field. A reader whose feed lists one team of a knockout tie as its
+ * normal mid-bracket state leaves such a game out before asking.
+ */
+export function listedTeamsOf<Team>(
+  home: Team | null | undefined,
+  away: Team | null | undefined,
+  where: { path: string; game: string; homeField: string; awayField: string },
+  started: boolean,
+): { home: Team; away: Team } | null {
+  const teams = bothTeamsStated(home, away);
+  if (teams !== null) return teams;
+  const missing = [...(home === null || home === undefined ? [where.homeField] : []), ...(away === null || away === undefined ? [where.awayField] : [])];
+  if (missing.length === 1 || started) throw new BalldontlieContractError(where.path, missing.map((field) => `${where.game} has no ${field}`));
+  return null;
 }

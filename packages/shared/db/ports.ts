@@ -145,6 +145,48 @@ export interface UserRepository {
    * issued for them. A refresh is not a sign-in and does not call this.
    */
   recordSignIn(id: string, at: Date): Promise<void>;
+
+  /**
+   * Puts `email` back as the account's address (#903 A5): false, with nothing written, when
+   * another account holds that address now.
+   */
+  restoreEmail(id: string, email: string): Promise<boolean>;
+
+  /**
+   * Takes the member's row lock for the rest of the unit of work (#1264). A refresh-token
+   * rotation, a session end, a move out of ACTIVE and an account delete each take it first, so
+   * they run one after the other: a revoke sees the token a rotation ahead of it stored, and a
+   * rotation behind a revoke finds its token revoked.
+   */
+  lockForSessionChange(id: string): Promise<void>;
+
+  /**
+   * Locks the active root admins' rows, in id order, for the rest of the unit of work, and
+   * answers their ids (#2474). Every write that can take a root admin out of ACTIVE or out of the
+   * role takes it first, so two such writes run one after the other and the second counts the
+   * root admins the first left.
+   */
+  lockActiveRootAdmins(): Promise<string[]>;
+
+  /** How many league memberships, team memberships and created teams still name the user. */
+  countDeleteDependencies(id: string): Promise<UserDeleteDependencyCounts>;
+
+  /**
+   * Deletes the user with their refresh tokens and password reset links, behind the member's
+   * row lock (#1264). The rows a league or a team holds for the user are not deleted here: the
+   * caller checks `countDeleteDependencies` first and refuses while any remain.
+   */
+  deleteUserCascade(id: string): Promise<void>;
+}
+
+/**
+ * The league-scoped rows that block a hard delete of a user. There is no count of leagues
+ * created: every league creator holds a COMMISSIONER membership, which `leagueCount` counts.
+ */
+export interface UserDeleteDependencyCounts {
+  leagueCount: number;
+  squadMembershipCount: number;
+  createdSquadCount: number;
 }
 
 // --- League ---

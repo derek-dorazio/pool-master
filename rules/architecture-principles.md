@@ -52,6 +52,23 @@ suite, a browser journey, a person) outranks a finding from a code scan.
 14. **One home per statement.** A fact about a table lives in its schema comment, a cross-table
     concept in `domain-model-concepts.md`, a rule in one rules section. Everything else cites it.
 
+15. **One way in.** Every way of putting data into the product, a screen, a file upload, a
+    skill, a GitHub workflow, a script, a bulk load from a scrape or a screenshot, calls a
+    route of the API, and a provider feed arrives through a job or a webhook the API itself
+    runs. Each of them calls the same service, so every entry is checked by the
+    same validation and written by the same model, the same transaction, the same events, jobs
+    and audit. A new way in is a new caller of an existing route. Where the caller cannot use
+    that route as it is (a file instead of a form, a machine instead of a person), it gets its
+    own route with its own declared access, and that route's handler calls the same service
+    method the first one does. Nothing outside the API process opens a database connection to
+    enter or change business data (§4 lists the three exceptions), and no caller carries its
+    own copy of a rule.
+16. **Reuse before a second implementation.** Before anything new is built, its proposal names
+    the existing path that already does the job (the route, the service method, the job, the
+    event) and shows the new work is a caller of it or an extension of it. A second path to the
+    same data, with its own parsing, checks, writes or job, is a shadow implementation: it is
+    refused in review, and one found in the code is a defect that is deleted, not maintained.
+
 ## 3. How a rule is enforced
 
 Use the first step that can hold the rule. A later step is allowed only when every earlier one
@@ -98,10 +115,27 @@ schema.prisma (model, /// docs)
   that the composition root handed a starter, or a running job's own return value (its next run
   and its fan-out), queued by the runner.
 - **Every route declares who may call it** (`access`), and one enforcer checks it.
+- **The API is the only way in.** A screen, a skill, a workflow and a script are all callers of
+  the generated SDK or the HTTP API, with a session or a token for a declared role. What holds
+  it: a workflow or a skill is given an API credential and no database credential, so it has no
+  connection to open; inside the API only the composition root builds a database client; and a
+  route file receives services and builds nothing, so a new route cannot bring its own writer.
+  Three kinds of program connect to a database without going through the API, and no other:
+  1. the migration runner, which seeds setup facts only (definitions, Seasons, mappings,
+     template rows), never results, fields or member data;
+  2. the environment resets (the QA reset, the local and test database resets), which rebuild
+     a database and enter no business data;
+  3. test set-up, in an environment with no credential and no network path to QA or
+     production. `testing-rules.md` keeps moving that set-up to the code that owns the data;
+     a test that sets up through the database today is not a violation of this page.
+- **A way in for machines is still a route.** A bulk load, an upload or a pushed feed is a
+  route with its own access role, whose handler hands the same service the same command a
+  screen would, one item or many. Its results show in the same sync runs, findings and audit.
 
 ## 5. In transition
 
-The code is moving to §4 in five approved moves (Derek 2026-12-14). Until a move lands, the code
+The code is moving to §4 in five approved moves (Derek 2026-12-14), and row F holds the one-way-in
+principle he set the same day, whose removal tickets follow. Until a move lands, the code
 it replaces still exists. **New code follows this page now**: it adds no new use of anything in
 the right-hand column, and a slice of the move deletes that column when it lands.
 
@@ -112,6 +146,8 @@ the right-hand column, and a slice of the move deletes that column when it lands
 | C. Route access (#3161) | `access` on every route, one enforcer | Per-route auth hook, public path list entry, authorization opt-out |
 | D. Web contract (#3162, epic #3017) | A contract entry holding the SDK, enums and display strings; the web depends on it alone | Web import of logic, limits or definitions from `@poolmaster/shared`; entry in the web shared-imports list |
 | E. One owner per state; services get no queue (#3152, #3160) | A transition table and one `move` method per status; computed columns written by their owner's method only; job fan-out and re-queue as return values | Write of a status or computed column outside its owner; queue call from a service; `poolmaster-allow-direct-job` or `poolmaster-allow-computed-write` marker |
+| F. One way in (owner 2026-12-14) | Every script, skill and workflow that enters or changes business data calls the API; no database connection outside the API except the three kinds §4 *The API is the only way in* lists | Script, skill step or workflow that opens a database connection to write business data (today: the test-user workflow's `bootstrap-users.mjs`, #3293; the suites' database set-up, #3291); second parser, validator or writer for data a route or the feed's writer already takes (today: the unused mock feed provider package, #3292; the test data loader's own engine and the test-only route branches, #3290; the paste-upload routes, #3283; and root-admin value routes with their own write code for a fed column, which epic #3280 folds into each fact's one writer: #3281, #3284, #3285, #3286, #3287) |
+| G. Fed values and admin overrides (owner 2026-12-14, ADR 0016) | One writer per fed fact with a required source; `AdminOverride` and one decision function; leagues with no licensed feed loaded through the push provider | Waived-finding hold of an admin's value; test-event-only guard on a result route; `??` fall-through between a fed and an entered value; source column that freezes a whole event; a second way of loading a league is row F's. Epic #3280: the override row and decision function #3281; results #3284; participant and event details #3285; field row #3286; tier freeze #3287; push provider #3282; provider per sync kind #3288 |
 
 Sections of other rules files that describe the old mechanisms (baselines and ratchets, allow
 markers, the raw-SQL marker, the web shared-imports list, the per-route gates) stay accurate
@@ -125,3 +161,9 @@ gate, review lens, test layer, package or module boundary, or any change to how 
 transactions, jobs, events, caching, the clock, errors or logging work, gets a short note and an
 architecture review **before any build** (`workflow-rules.md` §2 *Architecture review before a
 cross-cutting change*). A feature or a defect fix that follows the existing patterns does not.
+
+A proposal for a new tool, screen, upload, skill, workflow, loader or integration also says, in
+its note, which existing route and service method it calls (principles 15 and 16). If it needs a
+new route, it names the service method that route shares with the existing one. A proposal that
+reads or writes the database from outside the API, or repeats a parse, a check or a write the
+API already has, is answered stop.

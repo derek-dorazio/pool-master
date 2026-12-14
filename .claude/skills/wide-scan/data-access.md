@@ -21,7 +21,7 @@ can judge:
    read is fine.
 4. **Writes split or held too long.** A function that writes through several repository methods
    and commits them one by one (`writesCommitOneByOne`, `storeFromRead`, `afterCommit`,
-   `afterRollback`), or that calls out of the process between its writes
+   `keepWhateverTheOutcome`), or that calls out of the process between its writes
    (`rules/architecture-rules.md` §5 *What shares a transaction*).
 5. **Time and computed dates.** A `Due:` read whose comparison is not a due moment or a window, or
    a where handed in from another file that compares a time or an event date the due-read check

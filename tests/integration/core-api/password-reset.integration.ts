@@ -10,7 +10,11 @@
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
 import {
+  asWriteRoute,
+  asWriteRouteCalls,
   getAppPrisma,
+  integrationAccountServices,
+  integrationAdapters,
   setupIntegrationTests,
   teardownIntegrationTests,
   getPrisma,
@@ -19,21 +23,16 @@ import {
 import { expectDefined } from '../../support/expect-defined';
 import { deliverQueuedEmail, emailServiceOver, TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
 import { PASSWORD_RESET_LINK_MINUTES } from '@poolmaster/shared/dto';
-import { PasswordResetLinkOutcome } from '@poolmaster/shared/domain';
+import { PasswordResetLinkOutcome, type User } from '@poolmaster/shared/domain';
 import {
   PasswordResetService,
   hashResetToken,
 } from '../../../packages/core-api/src/modules/auth/password-reset-service';
-import { UserService } from '../../../packages/core-api/src/modules/users/user-service';
-import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
-import { EmailChangeUndoService } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
 import {
-  PrismaEmailChangeTransaction,
   PrismaEmailMessageRepository,
   PrismaEmailOptOutRepository,
   PrismaEmailSuppressionRepository,
-  PrismaUserRepository,
-} from '../../../packages/core-api/src/adapters';
+  } from '../../../packages/core-api/src/adapters';
 import {
   EMAIL_SETTINGS,
   EmailSender,
@@ -67,16 +66,8 @@ class RecordingMailDelivery implements MailDeliveryProvider {
 
 const CHANGED_SUBJECT = 'Your Primetime Commissioner password was changed';
 
-function buildUserService(mail: MailDeliveryProvider): UserService {
-  const users = new PrismaUserRepository(getAppPrisma());
-  const email = emailServiceOver(mail);
-  return new UserService(
-    users,
-    getAppPrisma(),
-    new PasswordChangedNotifier(users, email, APP_BASE_URL),
-    new EmailChangeUndoService({ now: () => new Date(), users, prisma: getAppPrisma(), emailChanges: new PrismaEmailChangeTransaction(getAppPrisma()), email, appBaseUrl: APP_BASE_URL }),
-    new PasswordResetService({ now: () => new Date(), users, prisma: getAppPrisma(), email, appBaseUrl: APP_BASE_URL }), () => new Date(),
-  );
+function buildUserService(mail: MailDeliveryProvider) {
+  return asWriteRouteCalls(integrationAccountServices(getAppPrisma(), { email: emailServiceOver(mail), appBaseUrl: APP_BASE_URL }).userService);
 }
 
 /** The token from the link in a reset email's plain text. */
@@ -92,25 +83,35 @@ class DeliveringPasswordResetService extends PasswordResetService {
     super(deps);
   }
 
+  // Each call is one unit of work, as its write route gives it; the email goes out after the commit.
   override async requestReset(identifier: string): Promise<void> {
-    await super.requestReset(identifier);
+    await asWriteRoute(() => super.requestReset(identifier));
     await this.sender.drain();
   }
 
+  override async sendResetLink(user: User): Promise<PasswordResetLinkOutcome> {
+    const outcome = await asWriteRoute(() => super.sendResetLink(user));
+    await this.sender.drain();
+    return outcome;
+  }
+
   override async confirmReset(token: string, newPassword: string, confirmNewPassword: string): Promise<void> {
-    await super.confirmReset(token, newPassword, confirmNewPassword);
+    await asWriteRoute(() => super.confirmReset(token, newPassword, confirmNewPassword));
     await this.sender.drain();
   }
 }
 
 function buildService(options: { now?: () => Date } = {}) {
   const mail = new RecordingMailDelivery();
+  const adapters = integrationAdapters();
   const messages = new PrismaEmailMessageRepository(getAppPrisma());
   const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
   const sender = new EmailSender({ now: () => new Date(), messages, transport: mail, readConfig });
   const service = new DeliveringPasswordResetService({
-    users: new PrismaUserRepository(getAppPrisma()),
-    prisma: getAppPrisma(),
+    users: adapters.users,
+    userCredentials: adapters.userCredentials,
+    passwordResetTokens: adapters.passwordResetTokens,
+    refreshTokens: adapters.refreshTokens,
     email: new EmailService({ now: () => new Date(),
       messages,
       suppressions: new PrismaEmailSuppressionRepository(getAppPrisma()),

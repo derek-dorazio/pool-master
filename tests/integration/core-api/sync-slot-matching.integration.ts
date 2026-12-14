@@ -16,7 +16,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
-import { nameSlotDefinitionFor, syncSlotsFor, type TestSlotWindow } from '../../support/sync-slots';
+import { calendarWeekSlotFor, nameSlotDefinitionFor, syncSlotsFor, type TestSlotWindow } from '../../support/sync-slots';
 import { post, reg, vendor } from '../../support/provider-places';
 import { expectDefined } from '../../support/expect-defined';
 import { recordStatements, statementCounts } from '../statement-log';
@@ -111,7 +111,7 @@ async function footballLeague(slots: ReadonlyArray<{ place: ProviderPlace; cover
   }
   /** The Season slot mapped by `place`. */
   const slotIdOf = (place: ProviderPlace) => slotIds.find((slot) => samePlace(slot.place, place))?.id;
-  return { league, seasonId, slotIdOf };
+  return { league, seasonId, slotIdOf, sportLeagueProviderMappingId };
 }
 
 /** The league's events sync over `slate`, a list the test can change between runs. */
@@ -1370,7 +1370,7 @@ describe('A root admin confirms a Season slot\'s games through the API, and the 
   ]);
   const put = (seasonSlotId: string | undefined, gameIds: readonly string[], viewer: TestUserResult) =>
     getApp().inject({ method: 'PUT', url: `/api/v1/events/season-slots/${seasonSlotId ?? ''}/games`, headers: viewer.headers, payload: { gameIds } });
-  const game = (id: string, home: string, away: string) => ({ games: [{ providerGameId: id, gameNumber: 1 }], homeTeamExternalId: home, awayTeamExternalId: away, scheduledAt: timed(new Date('2027-12-04T21:00:00Z')) });
+  const game = (id: string, home: string, away: string) => ({ games: [{ providerGameId: id, gameNumber: 1 }], teams: { homeExternalId: home, awayExternalId: away }, scheduledAt: timed(new Date('2027-12-04T21:00:00Z')) });
   const team = (externalId: string) => ({ externalId, providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, name: `Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE, metadata: {} });
 
   it('lists the Season\'s feed games with no code, proposing those in the slot\'s window, confirms the one listed, and the events sync then the field sync hand the slot\'s event exactly that game', async () => {
@@ -1469,8 +1469,8 @@ describe('A root admin confirms a Season slot\'s games through the API, and the 
 });
 
 describe('The events sync places a series playoffs\' games by the bracket match their two teams hold (#2182)', () => {
-  /** A series game as the series adapters send it, on its Season's slate: no code, its two teams by feed id. */
-  const series = (teams: readonly [string, string], start: string, end = start) => ({ place: null, startsAt: new Date(start), endsAt: new Date(end), teams });
+  /** A series game as the series adapters send it, on its Season's slate: the postseason with no round (#3214), its two teams by feed id. */
+  const series = (teams: readonly [string, string], start: string, end = start) => ({ place: post(), startsAt: new Date(start), endsAt: new Date(end), teams });
   const slate = (plays: ReturnType<typeof series>[]) => {
     const starts = plays.map((each) => each.startsAt.getTime());
     const ends = plays.map((each) => each.endsAt.getTime());
@@ -1561,6 +1561,24 @@ describe('The events sync places a series playoffs\' games by the bracket match 
     await seats.setSeasonSlotSeats(firstRoundId, open.seats.map((each) => ({ seatId: each.id, participantId: league.participantOf.get(String(each.seed)) ?? null, seedGroupId: null })), 'root-admin');
     await runSync(sync, league.sportLeagueId);
     expect(await eventSlots(league.sportLeagueId)).toContain(league.slotIdOf(post(1)));
+  });
+
+  it('places a first-round series that starts in the last regular-season week in no week while its seats are empty, then in the first round once they are seated (#3214)', async () => {
+    const league = await seriesLeague(1, ['1', '2']);
+    // The regular season's first game on a Thursday: week 1 runs Monday 12 April to Monday 19 April, and the series starts that Saturday.
+    const lastWeekId = await calendarWeekSlotFor(getPrisma(), {
+      sportLeagueId: league.sportLeagueId, sportLeagueProviderMappingId: league.sportLeagueProviderMappingId, seasonId: league.seasonId, weekNumber: 1, firstGameAt: new Date('2027-04-15T23:00:00Z'),
+    });
+    const sync = buildSync({ events: [slate([series(['2', '1'], '2027-04-17T19:00:00Z', '2027-04-24T23:00:00Z')])] });
+
+    await runSync(sync, league.sportLeagueId);
+    const beforeSeats = await eventSlots(league.sportLeagueId);
+    await league.seat(['1', '2']);
+    await runSync(sync, league.sportLeagueId);
+
+    expect({ beforeSeats, afterSeats: await eventSlots(league.sportLeagueId) })
+      .toEqual({ beforeSeats: [], afterSeats: [league.slotIdOf(post(1)) ?? '', league.slotIdOf(post(2)) ?? ''].sort() });
+    expect((await eventSlots(league.sportLeagueId)).includes(lastWeekId)).toBe(false);
   });
 
   it('leaves a second-round series unplaced until its teams hold a stored match of the second round, then places it there, never by counting rounds', async () => {
@@ -1911,8 +1929,8 @@ describe('the sync jobs run twice over the same feed', () => {
     ...weekFive(), idKind: ProviderEventIdKind.EVENT, externalId, providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, name: 'NFL Week 5', venue: undefined, endDate: undefined,
     participants: ['kc', 'buf', 'bal', 'pit'].map(team),
     games: [
-      { games: [{ providerGameId: 'g-kc-buf', gameNumber: 1 }], slotPlace: reg(5), homeTeamExternalId: 'buf', awayTeamExternalId: 'kc', scheduledAt: timed(new Date('2027-10-07T00:15:00Z')) },
-      { games: [{ providerGameId: 'g-bal-pit', gameNumber: 1 }], slotPlace: reg(5), homeTeamExternalId: 'pit', awayTeamExternalId: 'bal', scheduledAt: timed(new Date('2027-10-10T17:00:00Z')) },
+      { games: [{ providerGameId: 'g-kc-buf', gameNumber: 1 }], slotPlace: reg(5), teams: { homeExternalId: 'buf', awayExternalId: 'kc' }, scheduledAt: timed(new Date('2027-10-07T00:15:00Z')) },
+      { games: [{ providerGameId: 'g-bal-pit', gameNumber: 1 }], slotPlace: reg(5), teams: { homeExternalId: 'pit', awayExternalId: 'bal' }, scheduledAt: timed(new Date('2027-10-10T17:00:00Z')) },
     ],
   });
   /** A league whose week 5 the events sync made, and that week's event with the provider id it is linked by. */

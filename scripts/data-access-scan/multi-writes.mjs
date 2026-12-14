@@ -3,7 +3,7 @@
  *
  * Every write route and job is one unit of work, so such writes commit together
  * (`rules/architecture-rules.md` §5 *What shares a transaction*), unless they run under
- * `writesCommitOneByOne`, `storeFromRead`, `afterCommit` or `afterRollback`, which this scan marks.
+ * `writesCommitOneByOne`, `storeFromRead`, `afterCommit` or `keepWhateverTheOutcome`, which this scan marks.
  * Read each marked one for a write that a later failure would leave half done, and each unmarked
  * one for a call that leaves the process between its writes.
  *
@@ -21,7 +21,7 @@ import { isAdapterPath, isPortPath, repoRoot } from './program.mjs';
 export const WRITE_VERB = /^(create|update|delete|remove|record|apply|set|mark|replace|raise|resolve|waive|escalate|enqueue|transition|insert|upsert|save|add|accept|revoke|write|settle|clear|reset|move|assign|bind|attach|detach|seat|cancel|void|reopen|activate|inactivate|deactivate|extend|renew|grant|consume|claim|complete|fail|release|lock|rename|change|store)/;
 
 /** The unit-of-work helpers that commit outside the request's or job's own transaction. */
-export const OWN_COMMIT = new Set(['writesCommitOneByOne', 'storeFromRead', 'afterCommit', 'afterRollback']);
+export const OWN_COMMIT = new Set(['writesCommitOneByOne', 'storeFromRead', 'afterCommit', 'keepWhateverTheOutcome']);
 
 function ownCommitAround(node, stop) {
   for (let current = node.parent; current && current !== stop; current = current.parent) {

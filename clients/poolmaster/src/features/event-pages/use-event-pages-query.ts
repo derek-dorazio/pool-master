@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ContestType, Sport } from '@poolmaster/shared/domain';
-import { getEventPage, getEventPageAtSportAddress, listEventPages, type EventPageDto } from '@/lib/api';
+import { getEventPage, getEventPageAtSportAddress, listEventPages, type EventPageDto, type EventPageResponse } from '@/lib/api';
 import { QueryKeys } from '@/lib/query-keys';
 
 /** An event page's address as its web address spells it (#2466): sport, sport league, page. */
@@ -8,14 +8,15 @@ export type EventPageSegments = Pick<EventPageDto, 'sportUrlSegment' | 'sportLea
 
 /**
  * One event page by its address (#1007, #2466); public: active or retired, with its offers' next
- * slots. An address naming another league than the page's finds nothing.
+ * slots and the page the API names as next up (#3140). An address naming another league than the
+ * page's finds nothing.
  */
 export function useEventPageQuery(segments: EventPageSegments | undefined) {
   return useQuery({
     queryKey: QueryKeys.eventPages.detail(segments?.sportUrlSegment ?? '', segments?.sportLeagueUrlSegment ?? '', segments?.urlSegment ?? ''),
-    queryFn: async (): Promise<EventPageDto> => {
+    queryFn: async (): Promise<EventPageResponse> => {
       const response = await getEventPage({ path: segments ?? { sportUrlSegment: '', sportLeagueUrlSegment: '', urlSegment: '' } });
-      return response.data.eventPage;
+      return response.data;
     },
     enabled: segments !== undefined,
     retry: false,
@@ -44,9 +45,9 @@ export function useEventPageAtAnyAddressQuery(address: EventPageAnyAddress | und
 export function useEventPageAtSportAddressQuery(sportUrlSegment: string | undefined, urlSegment: string | undefined) {
   return useQuery({
     queryKey: QueryKeys.eventPages.atSportAddress(sportUrlSegment ?? '', urlSegment ?? ''),
-    queryFn: async (): Promise<EventPageDto> => {
+    queryFn: async (): Promise<EventPageResponse> => {
       const response = await getEventPageAtSportAddress({ path: { sportUrlSegment: sportUrlSegment ?? '', urlSegment: urlSegment ?? '' } });
-      return response.data.eventPage;
+      return response.data;
     },
     enabled: sportUrlSegment !== undefined && urlSegment !== undefined,
     retry: false,
@@ -55,7 +56,7 @@ export function useEventPageAtSportAddressQuery(sportUrlSegment: string | undefi
 
 /**
  * The active event pages with a slot coming, soonest first (#1202), of one sport or every sport:
- * the Coming up rows and an event page's next up. With `contestType`, only that type's offers and
+ * the Coming up rows. With `contestType`, only that type's offers and
  * the pages with one (#2507): the Clutch Card page.
  */
 export function useUpcomingEventPagesQuery(sport: Sport | null, contestType: ContestType | null = null) {
