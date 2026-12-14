@@ -5,7 +5,7 @@ import {
   formatContestRules,
   formatEntriesPerTeamSentence,
 } from '@poolmaster/shared/domain';
-import type { ContestConfigurationRequest } from '@poolmaster/shared/dto';
+import type { ContestRulesDraft } from './contest-rules-form';
 import { scoringSettingsUiFor } from './contest-scoring-settings';
 
 /**
@@ -17,7 +17,7 @@ import { scoringSettingsUiFor } from './contest-scoring-settings';
  * and what a correct pick scores (#2452).
  */
 export function membersWillSeeRules(
-  configuration: ContestConfigurationRequest,
+  configuration: ContestRulesDraft,
   scoring: ContestScoringRequest | null,
   { participant, salaryCap, setupScoring, tierCount }: {
     participant: SportNoun;

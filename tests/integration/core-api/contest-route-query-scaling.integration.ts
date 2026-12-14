@@ -15,6 +15,7 @@ import {
   SportEventStatus,
   type ContestRules,
     contestEntryStatusMoveTo,
+  storedContestRules,
 } from '@poolmaster/shared/domain';
 import {
   BracketLeaderboardResponseSchema,
@@ -365,7 +366,7 @@ type PredictionType = typeof ContestType.PICK_EM | typeof ContestType.SURVIVOR;
 
 const RULES_OF: Record<PredictionType, ContestRules> = {
   [ContestType.PICK_EM]: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP },
-  [ContestType.SURVIVOR]: { contestType: ContestType.SURVIVOR },
+  [ContestType.SURVIVOR]: storedContestRules({ contestType: ContestType.SURVIVOR }),
 };
 
 /**

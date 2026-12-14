@@ -107,7 +107,7 @@ async function enteredContest(contestType: typeof ContestType.PICK_EM | typeof C
       templateId: await contestTemplateId(prisma, contest.id),
       rulesConfigurationId: await newRulesConfigurationId(prisma, contestType === ContestType.PICK_EM
         ? { contestType, mode: PickEmMode.CONFIDENCE }
-        : { contestType }),
+        : { contestType, lives: 1, reuseTeamsOnceAllUsed: true }),
     },
   });
   const stored = expectDefined(await new PrismaContestRepository(getAppPrisma()).findById(contest.id));

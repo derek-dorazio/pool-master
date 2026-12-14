@@ -481,6 +481,7 @@ describe('toSurvivorLeaderboardResponse', () => {
     const week = { contestSeasonSlotId: 'slot-e1', sportEventId: 'e1', roundNumber: 1, outcome: null, team: 'Chiefs', teamShortName: 'KC' };
     const response = toSurvivorLeaderboardResponse({
       contestId: 'c1',
+      rules: { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true },
       currentWeekId: null,
       currentWeekLive: false,
       weeks: [],

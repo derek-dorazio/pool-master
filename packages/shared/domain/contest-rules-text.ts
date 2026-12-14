@@ -6,7 +6,7 @@
  */
 
 import { displayString, enumLabel } from '../display-strings/display-strings';
-import { SURVIVOR_LIVES_DEFAULT, type ContestRules } from './contest-rules';
+import type { ContestRules, SurvivorContestRules } from './contest-rules';
 import { isPickEmScoring, type ContestScoring, type CorrectPickSettings, type KnockoutRoundPointsSettings } from './contest-scoring';
 import { isPredictionContestType } from './contest-validity';
 import { GamePickBasis, PickEmMode, ContestType } from './enums';
@@ -159,17 +159,15 @@ function describePickEmRules(mode: PickEmMode, rankedTopN: number | null, settin
 }
 
 /**
- * A survivor contest's rules (#719): one winner a week, each team once, out after a loss. With
- * `reuseTeamsOnceAllUsed` true each team is usable again once all are used (#787); null leaves
- * team reuse out, for a screen that doesn't read the contest's rules. With two `lives` (#1754) the
- * first loss costs a life and the second puts the entry out; one life reads as it always has.
+ * A survivor contest's rules (#719): one winner a week, each team once, or each usable again once
+ * all are used (#787), then what a loss costs: with two lives (#1754) the first costs a life and
+ * the second puts the entry out. Both values are the contest's own, as the API sends them (#3162):
+ * this words them and decides neither.
  */
-export function describeSurvivorRules(reuseTeamsOnceAllUsed: boolean | null, lives: number = SURVIVOR_LIVES_DEFAULT, locale?: string | null) {
-  const pick = reuseTeamsOnceAllUsed === null
-    ? displayString('word.rulesSurvivorPick', undefined, locale)
-    : reuseTeamsOnceAllUsed
-      ? displayString('word.rulesSurvivorPickOnceUntilAllPicked', undefined, locale)
-      : displayString('word.rulesSurvivorPickOnce', undefined, locale);
+export function describeSurvivorRules({ lives, reuseTeamsOnceAllUsed }: Pick<SurvivorContestRules, 'lives' | 'reuseTeamsOnceAllUsed'>, locale?: string | null) {
+  const pick = reuseTeamsOnceAllUsed
+    ? displayString('word.rulesSurvivorPickOnceUntilAllPicked', undefined, locale)
+    : displayString('word.rulesSurvivorPickOnce', undefined, locale);
   const losing = lives > 1
     ? displayString('word.rulesSurvivorTwoLives', undefined, locale)
     : displayString('word.rulesSurvivorOneLife', undefined, locale);
@@ -221,7 +219,7 @@ export function formatContestRules(
     case ContestType.BRACKET:
       return describeBracketRules(locale);
     case ContestType.SURVIVOR:
-      return describeSurvivorRules(configuration.reuseTeamsOnceAllUsed ?? true, configuration.lives ?? SURVIVOR_LIVES_DEFAULT, locale);
+      return describeSurvivorRules(configuration, locale);
     case ContestType.SQUARES:
       return describeSquaresRules(configuration.maxSquaresPerEntry, locale);
   }
