@@ -73,6 +73,17 @@ and failing to push them again.
 A deploy run whose tests fail reports on the "CI is failing on main" issue, as a
 push run does: `main-ci-health-issue` runs on both.
 
+### Scheduled runs raise an issue when they fail
+
+Every workflow with a `schedule:` trigger (the full-season suite, known flaky tests, BALLDONTLIE
+feed drift, the QA e2e residue sweep) is watched by `.github/workflows/scheduled-run-alarm.yml`
+(#3172). GitHub's `workflow_run` event starts it when one of them completes on `main`, scheduled
+or by hand, and it runs `scripts/ci-failure-report.mjs` against that run: a failure opens
+"Scheduled run failing: <workflow>" (or comments on the open one) with each failed job's redacted
+log tail, and the next green run closes it. `scripts/scheduled-run-alarm.test.mjs` fails when a
+scheduled workflow is missing from the alarm's list. A run GitHub's scheduler skips never
+completes, so it raises nothing.
+
 ### Why the gated jobs carry `!cancelled()`
 
 A path-filter job called `changes` classifies which areas a change touches,
@@ -1040,7 +1051,7 @@ release, the mock contest feed provider has its own suite, and the full-season s
   - `npm run test:coverage:service:integration` — coverage variant
 - **CI job:** six shards, `service-integration-tests (1/6)` to `(6/6)`, each with its own Postgres service container, run `npm run test:integration -- --shard=k/6 --coverage` with Jest's default Babel provider and upload `coverage-final.json` (#302, #295, #778, #1483, #2441). Shards split by file, so every integration file must pass whichever other files share its shard (§9A isolation). The `service-integration-tests` job turns the shard results into the one verdict branch protection and `deploy-publish-images` depend on, then merges the shards' coverage reports and checks the per-file floors; it skips when the shards skip. How files are split is *Shards split by recorded duration* below.
 - **No type-checking at test time:** `tests/tsconfig.json` sets `isolatedModules`, so ts-jest compiles each file on its own without type-checking, which makes the integration and functional suites about a fifth faster (#778). `npm run typecheck:tests`, a required CI step and pre-push gate, type-checks the same files, and with the flag it also refuses the patterns that can't be compiled file by file. Run it alongside a suite locally.
-- **Missing-index check (#1243):** the app runs on a Prisma client of its own, and when each file ends `teardownIntegrationTests` asks Postgres to plan every distinct statement that client sent, with `enable_seqscan = off` and a generic plan. A plan that reads a table whole, by a sequential scan, an index walked by a column it does not lead on, or an index walked in order with every row filtered, fails the file, unless another index on the table could serve the read, the table is in `REFERENCE_TABLES` (`tests/integration/index-check.ts`), or `tests/integration/table-scan-allowances.ts` lists it with a reason. An allowance a shard never meets is not flagged, so a fix PR deletes its own entry. Rule: `rules/model-change-rules.md` *Indexes Follow The Reads And The Foreign Keys*.
+- **Missing-index check (#1243):** the app runs on a Prisma client of its own, and when each file ends `teardownIntegrationTests` asks Postgres to plan every distinct statement that client sent, with `enable_seqscan = off` and a generic plan, on a plan database of its own (#3070): the integration lane's Jest global setup (`tests/integration/global-setup.cjs`) migrates `<test database>_index_plan`, fills every growing table to the fixed row count `tests/integration/index-plan-database.ts` sets for it, and analyzes it once. Nothing writes there after, so the plans no longer follow what earlier files in the shard left or when autovacuum ran (which made this check fail main at random on 2026-12-10). Locally the database is kept between runs and rebuilt when a migration or that file changes. A plan that reads a table whole, by a sequential scan, an index walked by a column it does not lead on, or an index walked in order with every row filtered, fails the file, unless another index on the table could serve the read, the table is in `REFERENCE_TABLES` (`tests/integration/index-plan-database.ts`), or `tests/integration/table-scan-allowances.ts` lists it with a reason. An allowance a shard never meets is not flagged, so a fix PR deletes its own entry. Rule: `rules/model-change-rules.md` *Indexes Follow The Reads And The Foreign Keys*.
 - **Reproduce one shard locally:** `npm run test:integration -- --shard=1/6` (not the `test:service:integration` alias, which drops the flag: npm reads it as its own config).
 - **Pre-push gate:** only the integration files the change touches (`npm run test:integration -- <files>`); the full suite and the coverage floor are CI's gate (`rules/workflow-rules.md` §3). An unsharded full run takes about an hour in an agent container.
 - **Coverage policy:** **Per-file floors on the merged shard reports**, not in `tests/integration/jest.config.js`: every repository file under `packages/core-api/src/adapters/` reaches 90% lines and 80% branches. See *Repository coverage floor* below.

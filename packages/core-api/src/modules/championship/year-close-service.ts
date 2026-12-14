@@ -19,7 +19,7 @@ import type { CloseLeagueChampionshipYearJobPayload } from './year-close-job-req
 import type { ChampionshipService } from './service';
 
 export interface ChampionshipYearCloseServiceDeps {
-  years: Pick<LeagueChampionshipYearRepository, 'isClosed' | 'readYearState' | 'close' | 'storeMissingStandings'>;
+  years: Pick<LeagueChampionshipYearRepository, 'isClosed' | 'readYearState' | 'close'>;
   /** The year's standings as they stand at the close: the one computation, under the league's profiles the close freezes. */
   standings: Pick<ChampionshipService, 'getYear'>;
   /** The close's follow-ups (#2666): the year in review. */
@@ -47,12 +47,11 @@ export class ChampionshipYearCloseService {
   }
 
   /**
-   * Closes one league's year when nothing holds it open; false when it stays open. A year closed
-   * already stays closed: one closed before the close stored its standings has them stored now,
-   * under the profiles its close froze (#2035), and true answers that it changed.
+   * Closes one league's year when nothing holds it open; false when it stays open, and when it was
+   * closed already, which a close never undoes. The close stores its standings in the same write.
    */
   async closeYear(key: LeagueChampionshipYearKey): Promise<boolean> {
-    if (await this.deps.years.isClosed(key)) return this.storeMissingStandings(key);
+    if (await this.deps.years.isClosed(key)) return false;
     const now = this.now();
     const state = await this.deps.years.readYearState(key, now);
     if (state.contestCount === 0 || state.unfinishedContestCount > 0 || state.uncrownedCupCount > 0) {
@@ -65,14 +64,6 @@ export class ChampionshipYearCloseService {
     if (closed) followUps.queued();
     if (closed) this.deps.logger?.info({ action: 'championship.year.closed', data: { ...key, closedAt: now, squadCount: standings.length } }, 'Closed a championship year');
     return closed;
-  }
-
-  /** A closed year with no standings stored (closed before #2666 stored them) has them stored now. */
-  private async storeMissingStandings(key: LeagueChampionshipYearKey): Promise<boolean> {
-    // A closed year without stored places is worked out under its frozen profiles, as its close saw it.
-    const stored = await this.deps.years.storeMissingStandings(key, await this.standingsOf(key));
-    if (stored) this.deps.logger?.info({ action: 'championship.year.standingsStored', data: key }, 'Stored a closed championship year\'s standings');
-    return stored;
   }
 
   /** The year's standings as the championship ranks them: the one computation, under the year's profiles. */

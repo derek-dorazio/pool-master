@@ -26,6 +26,7 @@ import { startSmtpSinkServer, type CapturedMail, type SmtpSinkServer } from '../
 import { RecordingCdnInvalidator } from '../support/recording-cdn-invalidator';
 import { statementLog } from './statement-log';
 import { describeUnindexedScans, indexCheck } from './index-check';
+import { disconnectPlanPrisma } from './index-plan-database';
 
 // Plugins and modules from core-api
 import { healthPlugin } from '../../packages/core-api/src/plugins/health';
@@ -886,7 +887,8 @@ export async function teardownIntegrationTests(): Promise<void> {
   const startedAppPrisma = appPrisma as PrismaClient | undefined;
   if (startedApp) await startedApp.close();
   // Planned before disconnecting, and failed after the rest of teardown has run.
-  const unindexed = startedPrisma ? await describeUnindexedScans(startedPrisma) : null;
+  const unindexed = startedPrisma ? await describeUnindexedScans() : null;
+  await disconnectPlanPrisma();
   if (startedPrisma) await startedPrisma.$disconnect();
   if (startedAppPrisma) await startedAppPrisma.$disconnect();
   await stopIntegrationMailSink();
