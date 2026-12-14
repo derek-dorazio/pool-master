@@ -1690,20 +1690,14 @@ ruleTester.run('no-dto-shaped-local-types', noDtoShapedLocalTypes, {
     // Fewer than 3 fields, or under 75% shared.
     'interface Row { id: string; name: string }',
     'interface Row { id: string; name: string; leagueCode: string; tone: string; width: number }',
-    // A shape that only shares names takes a marker with its reason.
-    '// poolmaster-allow-dto-shape: form values, not the league\ninterface FormValues { id: string; name: string; leagueCode: string }',
+    // Other values under the DTO's names map its keys, so a renamed field fails to compile.
+    "type FormValues = { [Field in keyof Pick<LeagueDto, 'id' | 'name' | 'leagueCode'>]: string };",
   ],
   invalid: [
     { code: 'interface LeagueRow { id: string; name: string; leagueCode: string; memberCount: number }', errors: [{ messageId: 'dtoCopy' }] },
     { code: 'export type LeagueRow = { id: string; name: string; isActive: boolean };', errors: [{ messageId: 'dtoCopy' }] },
-    { code: '// poolmaster-allow-dto-shape\ninterface Row { id: string; name: string; leagueCode: string }', errors: [{ messageId: 'missingReason' }] },
-    { code: '// poolmaster-allow-dto-shape: nothing here\nconst x = 1;', errors: [{ messageId: 'unusedAllow' }] },
-    {
-      code: 'interface A { id: string; name: string; leagueCode: string }\ninterface B { id: string; name: string; isActive: boolean }',
-      filename: 'legacy.ts',
-      options: [{ baseline: { 'legacy.ts': 1 } }],
-      errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
-    },
+    // No marker excuses a copy: the comment is not read.
+    { code: '// poolmaster-allow-dto-shape: form values, not the league\ninterface FormValues { id: string; name: string; leagueCode: string }', errors: [{ messageId: 'dtoCopy' }] },
   ],
 });
 
@@ -1719,23 +1713,14 @@ ruleTester.run('no-local-enums', noLocalEnums, {
     "let mutable = { A: 'A', B: 'B' };",
     // A map keyed by a shared enum's members is a lookup, not new codes.
     "const labels = { [SportEventStatus.DRAFT]: 'DRAFT_LABEL', [SportEventStatus.OPEN]: 'OPEN_LABEL' };",
-    // Codes that are not domain take a marker with their reason.
-    "// poolmaster-allow-local-enum: the chart library's mode names\nconst ChartMode = { LINE: 'LINE', BAR: 'BAR' };",
-    { code: 'enum Legacy { A = "A" }', filename: 'legacy.ts', options: [{ baseline: { 'legacy.ts': 1 } }] },
   ],
   invalid: [
     { code: "export enum FeatureMark { INCLUDED = 'INCLUDED', LOCKED = 'LOCKED' }", errors: [{ messageId: 'localEnum' }] },
     { code: 'const enum Mode { A, B }', errors: [{ messageId: 'localEnum' }] },
     { code: "export const Mark = { INCLUDED: 'INCLUDED', LOCKED: 'LOCKED' } as const;", errors: [{ messageId: 'localEnum' }] },
     { code: "const Mode = { PICK_EM: 'PICK_EM', SURVIVOR: 'SURVIVOR' } satisfies Record<string, string>;", errors: [{ messageId: 'localEnum' }] },
-    { code: "// poolmaster-allow-local-enum\nenum A { X = 'X' }", errors: [{ messageId: 'missingReason' }] },
-    { code: "// poolmaster-allow-local-enum: nothing here\nconst x = 1;", errors: [{ messageId: 'unusedAllow' }] },
-    {
-      code: "enum A { X = 'X' }\nenum B { Y = 'Y' }",
-      filename: 'legacy.ts',
-      options: [{ baseline: { 'legacy.ts': 1 } }],
-      errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
-    },
+    // No marker excuses a set of codes: the comment is not read.
+    { code: "// poolmaster-allow-local-enum: the chart library's mode names\nconst ChartMode = { LINE: 'LINE', BAR: 'BAR' };", errors: [{ messageId: 'localEnum' }] },
   ],
 });
 

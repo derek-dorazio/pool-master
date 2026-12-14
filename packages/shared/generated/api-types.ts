@@ -2071,6 +2071,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events/syncable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the events of a Season that can run a sync now
+         * @description One Season's events, earliest start first, that can run `kind` now: the rule a sync request is checked against (422 EVENT_SYNC_KIND_UNAVAILABLE otherwise), so the Run event sync page offers exactly these. A test event runs no sync. Each event carries its root admin adminCounts. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+         */
+        get: operations["listSyncableEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events/{eventId}": {
         parameters: {
             query?: never;
@@ -2229,6 +2249,26 @@ export interface paths {
          * @description Patches field rows, their manual prices and their moves into another tier, all or none. Root admin only. 409 SPORT_EVENT_TIERS_LOCKED when a released event's price or tier would change: its tiers and prices are locked. 409 SPORT_EVENT_SEEDS_LOCKED when a released bracket event's seed would change: the upset bonus reads the seeds as they stood at release. 409 SPORT_EVENT_SEEDS_FROM_FEED when a synced event's seed would change: its seeds come only from its feed, and a missing one is a bracket seat (#2182). 409 SPORT_EVENT_SEEDS_FROM_SEATS when a seated event's seed would change: its seeds come only from its Season bracket seats (10h.2c.5). 422 UNKNOWN_TIER_KEY for a tierKey the event has no tier for. Who may call: ROOT_ADMIN. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         patch: operations["updateEventParticipants"];
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/field-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List who can be added to a sport event's field
+         * @description Its sport league's active participants not on the field yet, best rank first: for a test event only the league's test participants, the only ones its field takes, else the roster. 404 EVENT_NOT_FOUND. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+         */
+        get: operations["listEventFieldCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/events/{eventId}/participants/refresh": {
@@ -14143,6 +14183,19 @@ export interface components {
              * @description One Season's events (SportLeagueSeasonDto).
              */
             sportLeagueSeasonId?: string;
+        };
+        /** @description Which Season's events to list, and the sync they can run now (the Run event sync page). */
+        SyncableEventListQuery: {
+            /**
+             * Format: uuid
+             * @description The Season whose events are listed (SportLeagueSeasonDto).
+             */
+            sportLeagueSeasonId: string;
+            /**
+             * @description The sync the events can run now.
+             * @enum {string}
+             */
+            kind: "FIELD" | "SCORES";
         };
         /** @description Sport events matching the filters. */
         SportEventListResponse: {
@@ -41409,6 +41462,67 @@ export interface operations {
             };
         };
     };
+    listSyncableEvents: {
+        parameters: {
+            query: {
+                /** @description The Season whose events are listed (SportLeagueSeasonDto). */
+                sportLeagueSeasonId: string;
+                /** @description The sync the events can run now. */
+                kind: "FIELD" | "SCORES";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sport events matching the filters. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SportEventListResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     getEvent: {
         parameters: {
             query?: never;
@@ -42122,6 +42236,64 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listEventFieldCandidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Participant-list response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParticipantListResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

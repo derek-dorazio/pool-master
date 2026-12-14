@@ -25,18 +25,6 @@ const BUTTON_STYLE_BASELINE = Object.fromEntries(
     .filter(([key]) => !key.startsWith('$')),
 );
 
-// #2107: the DTO-shaped local types each grandfathered web file may still have, by repo path.
-const DTO_SHAPE_BASELINE = Object.fromEntries(
-  Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/dto-shape-baseline.json', import.meta.url), 'utf8')))
-    .filter(([key]) => !key.startsWith('$')),
-);
-
-// #2107: the local enums each grandfathered web file may still have, by repo path.
-const LOCAL_ENUM_BASELINE = Object.fromEntries(
-  Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/local-enum-baseline.json', import.meta.url), 'utf8')))
-    .filter(([key]) => !key.startsWith('$')),
-);
-
 /**
  * Selector sets are hoisted to module scope on purpose.
  *
@@ -743,9 +731,9 @@ export default tseslint.config(
     rules: {
       'poolmaster/no-enum-string-literals': 'error',
       // #2107: no local copy of a generated hey-api type under another name.
-      'poolmaster/no-dto-shaped-local-types': ['error', { baseline: DTO_SHAPE_BASELINE }],
+      'poolmaster/no-dto-shaped-local-types': 'error',
       // #2107: no enum of the web app's own.
-      'poolmaster/no-local-enums': ['error', { baseline: LOCAL_ENUM_BASELINE }],
+      'poolmaster/no-local-enums': 'error',
     },
   },
   {

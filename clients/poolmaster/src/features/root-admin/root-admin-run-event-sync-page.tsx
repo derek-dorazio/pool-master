@@ -68,25 +68,22 @@ export function RootAdminRunEventSyncPage() {
     ? chosenSyncSport
     : supportedSyncSports.at(0);
 
-  // The events are one Season's (#2003): a sport league, then its Season, opening on the first
-  // league and its current Season.
+  // The events are one Season's (#2003): the viewer picks a sport league, then its Season, which
+  // opens on the league's current Season. No league is picked for them (#3136).
   const sportLeaguesQuery = useSportLeaguesOfSportQuery(eventSyncSport);
   const sportLeagues = sportLeaguesQuery.data ?? [];
   // poolmaster-allow-list-lookup: sport leagues are reference data, a few dozen rows that do not grow with history
-  const sportLeague = sportLeagues.find((league) => league.id === chosenSportLeagueId) ?? sportLeagues.at(0);
+  const sportLeague = sportLeagues.find((league) => league.id === chosenSportLeagueId);
   const seasonsQuery = useSportLeagueSeasonsQuery(sportLeague?.id ?? '');
   // poolmaster-allow-list-lookup: a league's Seasons, a handful of rows
   const chosenSeason = seasonsQuery.data?.find((season) => season.id === chosenSeasonId);
   const seasonId = seasonIdOrCurrent(chosenSeason?.id ?? null, sportLeague);
 
-  const eventsQuery = useEventSyncEventsQuery(seasonId, eventSyncSport !== undefined);
-
-  // The events the API says can run the chosen sync now (#2234); a test event runs none.
-  const selectableEvents = useMemo(
-    () => (eventsQuery.data ?? []).filter((event) => event.syncKinds.includes(eventSyncKind)),
-    [eventSyncKind, eventsQuery.data],
-  );
+  // The events the API says can run the chosen sync now (#2234, #3136); a test event runs none.
+  const eventsQuery = useEventSyncEventsQuery(sportLeague === undefined ? null : seasonId, eventSyncKind);
+  const selectableEvents = eventsQuery.data ?? [];
   // Events are chosen by id: two providers' events can share an external id.
+  // poolmaster-allow-list-lookup: the event the viewer picked from the options on screen, which must still be among them
   const selectedEvent = selectableEvents.find((event) => event.id === chosenEventId);
   // An event the sport, Season or sync kind rules out is no longer selected.
   const selectedEventId = selectedEvent ? chosenEventId : '';
@@ -228,6 +225,7 @@ export function RootAdminRunEventSyncPage() {
               }}
               value={sportLeague?.id ?? ''}
             >
+              <option value="">Select a sport league</option>
               {sportLeagues.map((league) => (
                 <option key={league.id} value={league.id}>
                   {league.name}
@@ -279,7 +277,7 @@ export function RootAdminRunEventSyncPage() {
             </Notice>
           ) : null}
 
-          {eventSyncSport !== undefined && !eventsQuery.isLoading && !eventsQuery.isError && selectableEvents.length === 0 ? (
+          {eventSyncSport !== undefined && eventsQuery.isSuccess && selectableEvents.length === 0 ? (
             <Notice>
               No synced {enumLabel('Sport', eventSyncSport).toLowerCase()} events match this sync. A test event has
               nothing to sync.

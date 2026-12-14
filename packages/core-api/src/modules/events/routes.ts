@@ -28,6 +28,7 @@ import '@poolmaster/shared/dto/golf-scores.dto';
 import '@poolmaster/shared/dto/race-results.dto';
 import '@poolmaster/shared/dto/bracket.dto';
 import '@poolmaster/shared/dto/sport-catalog.dto';
+import '@poolmaster/shared/dto/participants.dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import { getAppPrisma } from '../../core/prisma-context';
 import type { ProviderRegistry } from '../ingestion/core/provider-registry';
@@ -160,6 +161,21 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       response: { 200: schemaRef('SportEventListResponse'), ...errors(400, 401, 403) },
     },
     handler: handler.listEvents,
+  });
+
+  fastify.get('/syncable', {
+    onRequest: requireRootAdmin,
+    schema: {
+      tags: TAGS,
+      summary: 'List the events of a Season that can run a sync now',
+      description:
+        'One Season\'s events, earliest start first, that can run `kind` now: the rule a sync request is checked against (422 EVENT_SYNC_KIND_UNAVAILABLE otherwise), '
+        + 'so the Run event sync page offers exactly these. A test event runs no sync. Each event carries its root admin adminCounts. Root admin only.',
+      operationId: 'listSyncableEvents',
+      querystring: schemaRef('SyncableEventListQuery'),
+      response: { 200: schemaRef('SportEventListResponse'), ...errors(400, 401, 403) },
+    },
+    handler: handler.listSyncableEvents,
   });
 
   fastify.get('/:eventId', {
@@ -329,6 +345,19 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       response: { 200: schemaRef('SportEventParticipantListResponse'), ...errors(401, 404) },
     },
     handler: handler.listEventParticipants,
+  });
+
+  fastify.get('/:eventId/field-candidates', {
+    onRequest: requireRootAdmin,
+    schema: {
+      tags: TAGS,
+      summary: 'List who can be added to a sport event\'s field',
+      description: 'Its sport league\'s active participants not on the field yet, best rank first: for a test event only the league\'s test participants, the only ones its field takes, else the roster. 404 EVENT_NOT_FOUND. Root admin only.',
+      operationId: 'listEventFieldCandidates',
+      params: EVENT_PARAMS,
+      response: { 200: schemaRef('ParticipantListResponse'), ...errors(401, 403, 404) },
+    },
+    handler: handler.listEventFieldCandidates,
   });
 
   fastify.post('/:eventId/participants', {

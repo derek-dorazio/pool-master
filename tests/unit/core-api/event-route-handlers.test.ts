@@ -132,6 +132,7 @@ function fakes() {
     sportEvents: {
       listReleasedEvents: fn([summary]),
       listEventsForAdmin: fn([summary]),
+      listSyncableEvents: fn([adminSummary]),
       requireReleasedSummary: fn(summary),
       requireAdminSummaryWithReleaseChecks: fn(adminSummary),
       requireAdminSummary: fn(adminSummary),
@@ -150,6 +151,7 @@ function fakes() {
       getEventParticipant: fn(fieldRow),
       listCachedEventParticipants: fn([fieldRow]),
       addParticipants: fn({ added: 1, skipped: 0, total: 89 }),
+      listFieldCandidates: fn([buildParticipant({ id: 'p-candidate' })]),
       updateParticipants: fn([fieldRow]),
       removeParticipant: fn(undefined),
     },
@@ -233,6 +235,15 @@ describe('event reads: drafts and admin counts are a root admin\'s', () => {
 
     expect(services.sportEvents.listEventsForAdmin).toHaveBeenCalledWith({ sportLeagueId: 'pga', statuses: undefined });
     expect(services.sportEvents.listReleasedEvents).not.toHaveBeenCalled();
+    expect(reply.body).toMatchObject({ events: [{ id: EVENT_ID }] });
+  });
+
+  it('lists the Season\'s events the service says can run the chosen sync, as the page asked', async () => {
+    const { services, handlers } = fakes();
+
+    const reply = await callHandler(handlers.listSyncableEvents, stubRequest({ query: { sportLeagueSeasonId: 'season-2026', kind: 'SCORES' }, authUser: admin }));
+
+    expect(services.sportEvents.listSyncableEvents).toHaveBeenCalledWith('season-2026', 'SCORES');
     expect(reply.body).toMatchObject({ events: [{ id: EVENT_ID }] });
   });
 
@@ -463,7 +474,7 @@ describe('rounds, field and tiers', () => {
     ]);
   });
 
-  it('reads the cached field, adds to it, and answers each field write with the field', async () => {
+  it('reads the cached field and who can join it, adds to it, and answers each field write with the field', async () => {
     const { services, handlers } = fakes();
 
     const listed = await callHandler(handlers.listEventParticipants, stubRequest({ params }));
@@ -473,6 +484,9 @@ describe('rounds, field and tiers', () => {
 
     expect(listed.body).toMatchObject({ participants: [{ id: 'sep-1' }] });
     expect(services.field.addParticipants).toHaveBeenCalledWith(EVENT_ID, ['p1']);
+    const candidates = await callHandler(handlers.listEventFieldCandidates, stubRequest({ params }));
+    expect(services.field.listFieldCandidates).toHaveBeenCalledWith(EVENT_ID);
+    expect(candidates.body).toMatchObject({ participants: [{ id: 'p-candidate' }] });
     expect(added.body).toEqual({ added: 1, skipped: 0, total: 89 });
     expect(updated.body).toMatchObject({ participants: [{ id: 'sep-1' }] });
     expect(removed.statusCode).toBe(204);

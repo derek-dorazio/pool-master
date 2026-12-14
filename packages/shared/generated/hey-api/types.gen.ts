@@ -12728,6 +12728,20 @@ export type SportEventListQuery = {
 };
 
 /**
+ * Which Season's events to list, and the sync they can run now (the Run event sync page).
+ */
+export type SyncableEventListQuery = {
+    /**
+     * The Season whose events are listed (SportLeagueSeasonDto).
+     */
+    sportLeagueSeasonId: string;
+    /**
+     * The sync the events can run now.
+     */
+    kind: 'FIELD' | 'SCORES';
+};
+
+/**
  * Sport events matching the filters.
  */
 export type SportEventListResponse = {
@@ -46661,6 +46675,52 @@ export type CreateEventResponses = {
 
 export type CreateEventResponse = CreateEventResponses[keyof CreateEventResponses];
 
+export type ListSyncableEventsData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * The Season whose events are listed (SportLeagueSeasonDto).
+         */
+        sportLeagueSeasonId: string;
+        /**
+         * The sync the events can run now.
+         */
+        kind: 'FIELD' | 'SCORES';
+    };
+    url: '/api/v1/events/syncable';
+};
+
+export type ListSyncableEventsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListSyncableEventsError = ListSyncableEventsErrors[keyof ListSyncableEventsErrors];
+
+export type ListSyncableEventsResponses = {
+    /**
+     * Sport events matching the filters.
+     */
+    200: SportEventListResponse;
+};
+
+export type ListSyncableEventsResponse = ListSyncableEventsResponses[keyof ListSyncableEventsResponses];
+
 export type DeleteEventData = {
     body?: never;
     path: {
@@ -47141,6 +47201,45 @@ export type AddEventParticipantsResponses = {
 };
 
 export type AddEventParticipantsResponse = AddEventParticipantsResponses[keyof AddEventParticipantsResponses];
+
+export type ListEventFieldCandidatesData = {
+    body?: never;
+    path: {
+        eventId: string;
+    };
+    query?: never;
+    url: '/api/v1/events/{eventId}/field-candidates';
+};
+
+export type ListEventFieldCandidatesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListEventFieldCandidatesError = ListEventFieldCandidatesErrors[keyof ListEventFieldCandidatesErrors];
+
+export type ListEventFieldCandidatesResponses = {
+    /**
+     * Participant-list response.
+     */
+    200: ParticipantListResponse;
+};
+
+export type ListEventFieldCandidatesResponse = ListEventFieldCandidatesResponses[keyof ListEventFieldCandidatesResponses];
 
 export type RefreshEventParticipantsData = {
     body?: never;

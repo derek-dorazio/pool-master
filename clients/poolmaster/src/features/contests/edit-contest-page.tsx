@@ -164,7 +164,7 @@ function EditContestForm({
       void navigate(contestPath);
     },
     invalidates: [
-      QueryKeys.contests.list({ leagueId }),
+      QueryKeys.contests.byLeague(leagueId),
       QueryKeys.contests.detail(contest.id),
       QueryKeys.managedContests.all,
     ],

@@ -49,7 +49,7 @@ export function ContestExpansionSection({
   const invalidates = [
     QueryKeys.contestExpansions.detail(leagueId, contestId),
     QueryKeys.contests.detail(contestId),
-    QueryKeys.contests.list({ leagueId }),
+    QueryKeys.contests.byLeague(leagueId),
     QueryKeys.payments.all,
   ];
 

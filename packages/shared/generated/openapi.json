@@ -28749,6 +28749,30 @@
         "additionalProperties": false,
         "description": "Which events to list: exactly one of a Season, a sport league, or a sport with statuses; 400 SPORT_EVENT_FILTER_REQUIRED otherwise."
       },
+      "SyncableEventListQuery": {
+        "type": "object",
+        "properties": {
+          "sportLeagueSeasonId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Season whose events are listed (SportLeagueSeasonDto)."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "FIELD",
+              "SCORES"
+            ],
+            "description": "The sync the events can run now."
+          }
+        },
+        "required": [
+          "sportLeagueSeasonId",
+          "kind"
+        ],
+        "additionalProperties": false,
+        "description": "Which Season's events to list, and the sync they can run now (the Run event sync page)."
+      },
       "SportEventListResponse": {
         "type": "object",
         "properties": {
@@ -106987,6 +107011,93 @@
         }
       }
     },
+    "/api/v1/events/syncable": {
+      "get": {
+        "operationId": "listSyncableEvents",
+        "summary": "List the events of a Season that can run a sync now",
+        "tags": [
+          "Events"
+        ],
+        "description": "One Season's events, earliest start first, that can run `kind` now: the rule a sync request is checked against (422 EVENT_SYNC_KIND_UNAVAILABLE otherwise), so the Run event sync page offers exactly these. A test event runs no sync. Each event carries its root admin adminCounts. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "sportLeagueSeasonId",
+            "required": true,
+            "description": "The Season whose events are listed (SportLeagueSeasonDto)."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "FIELD",
+                "SCORES"
+              ]
+            },
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "description": "The sync the events can run now."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sport events matching the filters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SportEventListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/events/{eventId}": {
       "get": {
         "operationId": "getEvent",
@@ -107930,6 +108041,79 @@
             }
           },
           "422": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{eventId}/field-candidates": {
+      "get": {
+        "operationId": "listEventFieldCandidates",
+        "summary": "List who can be added to a sport event's field",
+        "tags": [
+          "Events"
+        ],
+        "description": "Its sport league's active participants not on the field yet, best rank first: for a test event only the league's test participants, the only ones its field takes, else the roster. 404 EVENT_NOT_FOUND. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "eventId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Participant-list response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParticipantListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
             "description": "Standard API error envelope.",
             "content": {
               "application/json": {

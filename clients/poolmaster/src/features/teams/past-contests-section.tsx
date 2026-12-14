@@ -1,7 +1,6 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { useSearchParams } from 'react-router';
 import { ChampionshipContestList } from '@/features/championships/championship-contest-list';
-import { SquadFinishShown } from '@/features/championships/championship-view';
 import { useChampionshipContestsQuery } from '@/features/championships/use-championship-query';
 import { chooseContestHistoryYear } from '@/features/contests/contest-history';
 import { useContestFinishedYearsQuery } from '@/features/contests/use-league-contests-query';
@@ -77,10 +76,10 @@ export function PastContestsSection({
         <ChampionshipContestList
           contests={shown}
           emptyBody={displayString('page.teams.pastNoneInYear', { year })}
-          finishShown={SquadFinishShown.PLACE}
           focusContestId={searchParams.get(PAST_CONTESTS_PARAMS.focus)}
           leagueCode={leagueCode}
           testIdPrefix="my-team-past-contest"
+          withPoints={false}
         />
       )}
     </SectionCard>

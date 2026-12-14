@@ -520,12 +520,7 @@ export class SportLeagueService {
     }
   }
 
-  /**
-   * The sport league's participants, best rank first: its roster, or with `testData` only its test
-   * participants, which a test event's field takes (#2096). 404 SPORT_LEAGUE_NOT_FOUND for an
-   * unknown sport league.
-   */
-  /** The league's roster: no test participant is on it (#2096). */
+  /** The league's roster, best rank first: no test participant is on it (#2096). 404 SPORT_LEAGUE_NOT_FOUND for an unknown sport league. */
   async listParticipants(sportLeagueId: string): Promise<Participant[]> {
     await this.requireSportLeague(sportLeagueId);
     return this.deps.participants.findBySportLeague(sportLeagueId);

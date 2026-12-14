@@ -54,6 +54,22 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('ParticipantRepository.findBySportLeague', () => {
+      it('answers the league\'s roster best rank first and unranked by name, or with testData its test participants alone, never another league\'s', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const other = await w.sportLeague();
+        const unranked = await w.participant(league.id, 'Zed Player');
+        const second = await w.participant(league.id, 'Bob Player', { ranking: 2 });
+        const first = await w.participant(league.id, 'Amy Player', { ranking: 1 });
+        const alsoUnranked = await w.participant(league.id, 'Cal Player');
+        const tester = await w.participant(league.id, 'Test Player', { isTestData: true });
+        await w.participant(other.id, 'Elsewhere Player');
+        expect(ids(await w.participants.findBySportLeague(league.id))).toEqual([first, second, alsoUnranked, unranked]);
+        expect(ids(await w.participants.findBySportLeague(league.id, true))).toEqual([tester]);
+      });
+    });
+
     describe('ProfileRepository.findBySportLeague of tier profiles', () => {
       it('answers the tier profile the sport league names, and null for a league that does not exist', async () => {
         const w = world();

@@ -6,25 +6,18 @@ import { z } from 'zod';
 describe('pool-master-rop.78.9: PoolMaster query key factory', () => {
   it('pool-master-rop.78.9: preserves representative TanStack Query key shapes', () => {
     expect(QueryKeys.sports.list).toEqual(['poolmaster', 'sports', 'list']);
-    expect(QueryKeys.sports.detail('sport-1')).toEqual(['poolmaster', 'sports', 'sport-1']);
     expect(QueryKeys.sportEvents.offerable('GOLF')).toEqual([
       'poolmaster',
       'sport-events',
       'offerable',
       'GOLF',
     ]);
-    expect(QueryKeys.sportEvents.bySportLeagueSeason('season-1')).toEqual([
-      'poolmaster',
-      'sport-events',
-      'season',
-      'season-1',
-    ]);
     expect(QueryKeys.sportEvents.detail('event-1')).toEqual([
       'poolmaster',
       'sport-events',
       'event-1',
     ]);
-    expect(QueryKeys.contests.list({ leagueId: 'league-1' })).toEqual([
+    expect(QueryKeys.contests.byLeague('league-1')).toEqual([
       'poolmaster',
       'league-contests',
       'league-1',
@@ -33,12 +26,6 @@ describe('pool-master-rop.78.9: PoolMaster query key factory', () => {
       'poolmaster',
       'contest',
       'contest-1',
-    ]);
-    expect(QueryKeys.contests.standings('contest-1')).toEqual([
-      'poolmaster',
-      'contest',
-      'contest-1',
-      'standings',
     ]);
     expect(QueryKeys.contestEntries.byContest('contest-1')).toEqual([
       'poolmaster',
@@ -64,17 +51,11 @@ describe('pool-master-rop.78.9: PoolMaster query key factory', () => {
       'league-1',
     ]);
     expect(QueryKeys.auth.me).toEqual(['poolmaster', 'auth', 'me']);
-    expect(QueryKeys.users.detail('user-1')).toEqual([
-      'poolmaster',
-      'admin',
-      'user-detail',
-      'user-1',
-    ]);
     expect(QueryKeys.rootAdmin.users).toEqual(['poolmaster', 'root-admin', 'users']);
   });
 
   it('keeps a league\'s finished contests and finished years under its contest list key, so invalidating the list refreshes them too', () => {
-    const list = QueryKeys.contests.list({ leagueId: 'league-1' });
+    const list = QueryKeys.contests.byLeague('league-1');
 
     expect(QueryKeys.contests.finished('league-1', 2025).slice(0, list.length)).toEqual(list);
     expect(QueryKeys.contests.finishedYears('league-1').slice(0, list.length)).toEqual(list);

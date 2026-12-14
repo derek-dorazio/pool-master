@@ -18,22 +18,14 @@ import { z } from 'zod';
 import { CorrectPickPointsFields, FinishPositionPointsFields, KnockoutRoundPointsFields } from './contest-scoring-settings-fields';
 
 /**
- * A contest's scoring settings as Create contest holds them: text from the inputs. Only the
+ * A contest's scoring settings as Create contest holds them: the inputs' text for each setting the
+ * API bounds, by the API's own setting names, so a renamed setting fails to compile here. Only the
  * fields of the contest's scoring definition are read; a definition that takes no settings reads
- * none of them.
+ * none of them. `placePoints` is the points by place, winner first ("5, 3, 1"); `roundMultiplier`
+ * 1 keeps a later round's points and 2 doubles them; `upsetBonusPerSeed` 0 is no upset bonus.
  */
-// poolmaster-allow-dto-shape: the inputs' text for each setting, not the {min, max} bounds the DTO of the same names carries
 export type ScoringSettingsValues = {
-  /** A finish-position contest's points by place, winner first: "5, 3, 1". */
-  placePoints: string;
-  /** What a finish-position runner that does not finish scores. */
-  didNotFinishPoints: string;
-  /** What a win in a knockout contest's first covered round scores, or a pick'em's correct pick. */
-  pointsPerWin: string;
-  /** What each later round multiplies a win's points by: 1 keeps them, 2 doubles them. */
-  roundMultiplier: string;
-  /** What each seed of difference adds to a win by the worse seed: 0 is no upset bonus. */
-  upsetBonusPerSeed: string;
+  [Setting in keyof Pick<ContestScoringBoundsDto, 'placePoints' | 'didNotFinishPoints' | 'pointsPerWin' | 'roundMultiplier' | 'upsetBonusPerSeed'>]: string;
 };
 
 /** The scoring settings' form fields, as Create and Edit contest hold them. */

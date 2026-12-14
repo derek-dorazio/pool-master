@@ -214,10 +214,8 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   const presetsKey = JSON.stringify([sport, sportLeagueId ?? null, slotDefinitionIds ?? null]);
 
   const templatesQuery = useQuery({
-    // An empty list, never undefined, while no event is chosen: undefined filters would share the
-    // League page's key (`useSportLeagueContestTemplatesQuery`) and offer inactive templates as presets.
-    // Create contest's choices are always active ones (#2984).
-    queryKey: QueryKeys.contestConfigTemplates.list({ sportLeagueId, slotDefinitionIds: slotDefinitionIds ?? [] }),
+    // Create contest's choices are always active ones (#2984): a key apart from the League page's grid.
+    queryKey: QueryKeys.contestConfigTemplates.forSlots(sportLeagueId, slotDefinitionIds ?? []),
     queryFn: async (): Promise<ContestConfigTemplateDto[]> => {
       if (!slotDefinitionIds?.length) return [];
       const response = await listContestConfigTemplates({

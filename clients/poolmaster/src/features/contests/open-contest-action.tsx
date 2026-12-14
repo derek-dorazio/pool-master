@@ -92,7 +92,7 @@ export function OpenContestDialog({
       showToast({ title: displayString('page.contests.openToast', { contest: contestName }), tone: 'success' });
     },
     invalidates: [
-      QueryKeys.contests.list({ leagueId }),
+      QueryKeys.contests.byLeague(leagueId),
       QueryKeys.managedContests.all,
       ...entryWriteKeys(contestId),
     ],

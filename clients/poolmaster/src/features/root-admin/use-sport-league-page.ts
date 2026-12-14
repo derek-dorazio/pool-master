@@ -60,7 +60,7 @@ export function useSportLeagueParticipantOverviewsQuery(sportLeagueId: string) {
 /** The League page's Contest templates grid (#1866): the league's own templates, on or off. */
 export function useSportLeagueContestTemplatesQuery(sportLeagueId: string) {
   return useQuery({
-    queryKey: QueryKeys.contestConfigTemplates.list({ sportLeagueId }),
+    queryKey: QueryKeys.contestConfigTemplates.ofSportLeague(sportLeagueId),
     queryFn: async (): Promise<ContestConfigTemplateDto[]> => {
       const response = await listContestConfigTemplates({ query: { sportLeagueId } });
       if (!response.data?.templates) throwApiError(response.error, 'Contest template response is missing data.');

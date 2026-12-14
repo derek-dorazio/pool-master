@@ -12,17 +12,11 @@ import { Settings } from 'lucide-react';
 import { Button, Text, type DateRangeValue } from '@/features/shared/ui';
 import type { SportLeagueOverviewDto } from '@/lib/api';
 import { OnOffChip } from './on-off-chip';
+import { ON_OFF_OPTIONS } from './on-off-options';
 import { SportLeagueIssueChips } from './sport-league-issue-chips';
 import { SyncHealthChip } from './sync-health-chip';
 
 const columnHelper = createColumnHelper<SportLeagueOverviewDto>();
-
-/** The Status column's values: a league is On (offered and synced) or Off. */
-export const LEAGUE_STATUS = { ON: 'ON', OFF: 'OFF' } as const;
-const LEAGUE_STATUS_OPTIONS = [
-  { value: LEAGUE_STATUS.ON, label: 'On' },
-  { value: LEAGUE_STATUS.OFF, label: 'Off' },
-];
 
 /** The words a sport league's Provider cell shows: its provider, or none. */
 export function providerText(overview: Pick<SportLeagueOverviewDto, 'providerName'>): string {
@@ -154,14 +148,14 @@ export function sportLeagueOverviewColumns({
         type: { kind: 'number' },
       },
     }),
-    columnHelper.accessor((overview) => (overview.isActive ? LEAGUE_STATUS.ON : LEAGUE_STATUS.OFF), {
+    columnHelper.accessor('isActive', {
       id: 'status',
       header: 'Status',
       meta: {
         info: 'On: offered to customers and synced. Off: hidden and not synced. Starts filtered to On.',
-        type: { kind: 'enum', values: LEAGUE_STATUS_OPTIONS, initial: [LEAGUE_STATUS.ON] },
+        type: { kind: 'enum', values: ON_OFF_OPTIONS, initial: [String(true)] },
       },
-      cell: ({ getValue }) => <OnOffChip on={getValue() === LEAGUE_STATUS.ON} />,
+      cell: ({ getValue }) => <OnOffChip on={getValue()} />,
     }),
   ];
 }
