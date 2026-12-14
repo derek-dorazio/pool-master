@@ -14,7 +14,8 @@ import {
   Sport,
   SportEventStatus,
   type ContestRules,
-  } from '@poolmaster/shared/domain';
+    contestEntryStatusMoveTo,
+} from '@poolmaster/shared/domain';
 import {
   BracketLeaderboardResponseSchema,
   ContestConfigTemplateListResponseSchema,
@@ -420,7 +421,7 @@ async function seedPredictionContest(contestType: PredictionType, { entries, wee
           confidence: null,
         })),
         clearedMatchIds: [],
-        slotStatus: ContestEntryStatus.SUBMITTED,
+        slotStatus: contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED),
         at: new Date(week.event.startDate.getTime() - HOUR),
       });
     }
@@ -498,7 +499,7 @@ async function seedBracketContest(entries: number) {
         confidence: null,
       })),
       clearedMatchIds: [],
-      slotStatus: ContestEntryStatus.SUBMITTED,
+      slotStatus: contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED),
       at: new Date(event.startDate.getTime() - HOUR),
     });
   }

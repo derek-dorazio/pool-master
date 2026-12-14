@@ -547,9 +547,8 @@ export class ContestManagementService {
       seasonSlotIds,
       championshipYear,
       name: input.name,
-      // A new contest is the commissioner's draft (#117): only they see it, nobody can enter,
-      // and its settings stay editable until they open it to the league.
-      status: ContestStatus.DRAFT,
+      // A new contest is the commissioner's draft (#117), the status every contest is created in:
+      // only they see it, nobody can enter, and its settings stay editable until they open it.
       contestType,
       squaresGameId: input.sportEventRoundMatchGameId,
       platformScoringProfileId,

@@ -207,13 +207,13 @@ function world({
       findIdsCoveringSeasonSlot: coveringReads,
       findBySportEvent: mockFn<ContestRepository['findBySportEvent']>(async (sportEventId, statuses) =>
         [...contests.values()].filter((contest) => contest.sportEventIds.includes(sportEventId) && statuses.includes(contest.status))),
-      transitionStatus: mockFn<ContestRepository['transitionStatus']>(async (id, transition) => {
+      moveStatus: mockFn<ContestRepository['moveStatus']>(async (ids, move) => ids.filter((id) => {
         const contest = contestOf(id);
-        if (!transition.from.includes(contest.status)) return false;
-        contests.set(id, { ...contest, status: transition.to });
-        moves.push({ contestId: id, to: transition.to, endsAt: transition.endsAt, settledAt: transition.settledAt, jobs: transition.jobs?.([id]) ?? [] });
+        if (!(move.from as readonly ContestStatus[]).includes(contest.status)) return false;
+        contests.set(id, { ...contest, status: move.to });
+        moves.push({ contestId: id, to: move.to, endsAt: move.endsAt, settledAt: move.settledAt, jobs: move.jobs?.([id]) ?? [] });
         return true;
-      }),
+      })),
     }),
     configurations: fakeContestConfigurationRepo({
       findByContest: configurationReadFails ? jest.fn().mockRejectedValue(new Error('database unavailable')) : jest.fn().mockResolvedValue({

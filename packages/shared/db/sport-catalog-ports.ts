@@ -287,15 +287,16 @@ export interface SportEventRepository {
    */
   findPlacedGames(sportEventId: string, providerId: string): Promise<ReadonlyArray<{ seasonSlotId: string; providerGameId: string }>>;
   /**
-   * A sport's events (its sport leagues' sport, #2042) in one of the statuses, by start date then
-   * name: a root admin's list, DRAFT and switched-off sport leagues included. Never paged (§16).
+   * A sport's events (its sport leagues' sport, #2042) a contest can be made on now
+   * (`OFFERABLE_SPORT_EVENT_STATUSES`), soonest first then by name: what Create contest offers a
+   * root admin, switched-off sport leagues included (#3142). Never paged (§16).
    */
-  findBySportInStatuses(sport: Sport, statuses: readonly SportEventStatus[]): Promise<SportEvent[]>;
+  findOfferableBySport(sport: Sport): Promise<SportEvent[]>;
   /**
-   * A sport's released events (#431) of sport leagues switched on (#1812) in one of the statuses, by
-   * start date then name: what Create contest offers a member. Never paged (§16).
+   * A sport's released events (#431) of sport leagues switched on (#1812) a contest can be made on
+   * now, soonest first then by name: what Create contest offers a member (#3142). Never paged (§16).
    */
-  findReleasedBySportInStatuses(sport: Sport, statuses: readonly SportEventStatus[]): Promise<SportEvent[]>;
+  findReleasedOfferableBySport(sport: Sport): Promise<SportEvent[]>;
   /** One Season's events (#2003), by start date then name: a root admin's list, DRAFT included. Never paged (§16). */
   findBySeason(sportLeagueSeasonId: string): Promise<SportEvent[]>;
   /**

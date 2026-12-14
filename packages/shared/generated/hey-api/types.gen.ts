@@ -12706,17 +12706,13 @@ export type SportEventDto = {
 };
 
 /**
- * Which events to list: exactly one of a Season, a sport league, or a sport with statuses; 400 SPORT_EVENT_FILTER_REQUIRED otherwise.
+ * Which events to list: exactly one of a Season, a sport league, or a sport; 400 SPORT_EVENT_FILTER_REQUIRED otherwise.
  */
 export type SportEventListQuery = {
     /**
-     * A sport's events in the `status` statuses (both required together): what contest setup chooses from.
+     * A sport's events a contest can be made on now, soonest first: what contest setup chooses from. The API decides which events qualify (not finished or called off; for anyone but a root admin, also released and only of sport leagues switched on).
      */
     sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
-    /**
-     * With `sport` only: events in one of these lifecycle statuses; repeat the parameter for several. Contest setup asks for the statuses an event can still take a contest in.
-     */
-    status?: Array<'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
     /**
      * One sport league's events, every Season (root admin only).
      */
@@ -46585,13 +46581,9 @@ export type ListEventsData = {
     path?: never;
     query?: {
         /**
-         * A sport's events in the `status` statuses (both required together): what contest setup chooses from.
+         * A sport's events a contest can be made on now, soonest first: what contest setup chooses from. The API decides which events qualify (not finished or called off; for anyone but a root admin, also released and only of sport leagues switched on).
          */
         sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
-        /**
-         * With `sport` only: events in one of these lifecycle statuses; repeat the parameter for several. Contest setup asks for the statuses an event can still take a contest in.
-         */
-        status?: Array<'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
         /**
          * One sport league's events, every Season (root admin only).
          */

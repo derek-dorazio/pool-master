@@ -148,10 +148,9 @@ export interface SportEventSummary {
 /** An event summary with the root admin's counts filled in. */
 export type SportEventAdminSummary = SportEventSummary & { adminCounts: SportEventAdminCounts };
 
-/** What an event list names (#2983): one Season, one sport league, or a sport with statuses. */
+/** What an event list names (#2983): one Season, one sport league, or a sport's events a contest can be made on now (#3142). */
 export interface SportEventListRequest {
   sport?: Sport;
-  statuses?: readonly SportEventStatus[];
   sportLeagueId?: string;
   sportLeagueSeasonId?: string;
 }
@@ -384,8 +383,9 @@ export class SportEventService {
 
   /**
    * One event list (#2983), never paged (§16): one Season's, one sport league's (every Season), or a
-   * sport's events in some statuses. Exactly one of the three is named, and statuses only with a
-   * sport, so the list never reads every event ever with its counts (#1180): 400
+   * sport's events a contest can be made on now, soonest first (#3142: the API decides which, not
+   * the caller). Exactly one of the three is named, so the list never reads every event ever with
+   * its counts (#1180): 400
    * SPORT_EVENT_FILTER_REQUIRED otherwise. This is a member's list: released events only (#431),
    * a sport's only those of sport leagues switched on (#1812). A member lists no sport league
    * (the route refuses it), so a league list is refused here too.
@@ -395,7 +395,7 @@ export class SportEventService {
     if (list.of === 'league') this.refuseList(query);
     const events = list.of === 'season'
       ? await this.deps.sportEvents.findReleasedBySeason(list.sportLeagueSeasonId)
-      : await this.deps.sportEvents.findReleasedBySportInStatuses(list.sport, list.statuses);
+      : await this.deps.sportEvents.findReleasedOfferableBySport(list.sport);
     return this.listed(query, events, await this.summarize(events));
   }
 
@@ -406,7 +406,7 @@ export class SportEventService {
       ? await this.deps.sportEvents.findBySeason(list.sportLeagueSeasonId)
       : list.of === 'league'
         ? await this.deps.sportEvents.findBySportLeague(list.sportLeagueId)
-        : await this.deps.sportEvents.findBySportInStatuses(list.sport, list.statuses);
+        : await this.deps.sportEvents.findOfferableBySport(list.sport);
     return this.listed(query, events, await this.summarizeForAdmin(events));
   }
 
@@ -426,28 +426,28 @@ export class SportEventService {
     return summaries;
   }
 
-  /** The one list a query names: a Season, a sport league, or a sport with statuses; 400 otherwise. */
+  /** The one list a query names: a Season, a sport league, or a sport's offerable events; 400 otherwise. */
   private whichList(query: SportEventListRequest):
     | { of: 'season'; sportLeagueSeasonId: string }
     | { of: 'league'; sportLeagueId: string }
-    | { of: 'sport'; sport: Sport; statuses: readonly SportEventStatus[] } {
+    | { of: 'sport'; sport: Sport } {
     this.deps.logger?.debug({ action: 'events.list.start', data: { ...query } }, 'Listing sport events');
-    const { sport, statuses, sportLeagueId, sportLeagueSeasonId } = query;
-    if (sportLeagueSeasonId !== undefined && sport === undefined && statuses === undefined && sportLeagueId === undefined) {
+    const { sport, sportLeagueId, sportLeagueSeasonId } = query;
+    if (sportLeagueSeasonId !== undefined && sport === undefined && sportLeagueId === undefined) {
       return { of: 'season', sportLeagueSeasonId };
     }
-    if (sportLeagueId !== undefined && sport === undefined && statuses === undefined && sportLeagueSeasonId === undefined) {
+    if (sportLeagueId !== undefined && sport === undefined && sportLeagueSeasonId === undefined) {
       return { of: 'league', sportLeagueId };
     }
-    if (sport !== undefined && statuses !== undefined && statuses.length > 0 && sportLeagueId === undefined && sportLeagueSeasonId === undefined) {
-      return { of: 'sport', sport, statuses };
+    if (sport !== undefined && sportLeagueId === undefined && sportLeagueSeasonId === undefined) {
+      return { of: 'sport', sport };
     }
     return this.refuseList(query);
   }
 
   private refuseList(query: SportEventListRequest): never {
     this.deps.logger?.warn({ action: 'events.list.filterRequired', data: { ...query } }, 'Rejected a sport event list naming no one list');
-    throw new SportEventError('Choose one Season, one sport league, or a sport with the statuses to list.', 'SPORT_EVENT_FILTER_REQUIRED', 400);
+    throw new SportEventError('Choose one Season, one sport league, or a sport.', 'SPORT_EVENT_FILTER_REQUIRED', 400);
   }
 
   /**

@@ -58,7 +58,7 @@ Already enforced mechanically, and therefore **not** triggers:
 | A model with no `Definitive for:` line, a field with no `Source: … Write: ….` line, or a field changed while its comment was not | `rules:check:schema-docs` (no list: every missing line fails) |
 | A new `$queryRaw` / `$executeRaw` outside the lock code, any `…Unsafe` raw query or `Prisma.raw`, or a new `poolmaster-allow-raw-sql` marker (none is added; `rules/service-rules.md` §5 *Prisma and Persistence*) | `poolmaster/no-raw-sql` (ESLint, no list) until #3154 replaces it with the adapter client type |
 | A repository port taking `Partial<Entity>` (or `Partial<Omit<Entity, …>>`) instead of a named method per change | `poolmaster/no-catch-all-updates` (ESLint, no baseline) |
-| A write that sets a status column without the status it moves from in its `where`, and no `Unguarded:` reason in the method's JSDoc | `poolmaster/guarded-status-writes` (ESLint, no baseline; review holds the reason). It reads the `data` written inline at the Prisma call only, spreads of object literals included: a `data` built elsewhere or passed into a helper (a `written(id, data)` or `movedFrom(id, from, data)` style method) is not checked and stays a review trigger |
+| A write of a status column that has a transition table, outside its owner's adapter file; or, for a status with no table yet, a write that sets it without the status it moves from in its `where`, and no `Unguarded:` reason in the method's JSDoc | `poolmaster/guarded-status-writes` (ESLint, no baseline; review holds the reason). It reads the `data` written inline at the Prisma call only, spreads of object literals included: a `data` built elsewhere or passed into a helper (a `written(id, data)` or `movedFrom(id, from, data)` style method) is not checked and stays a review trigger |
 | A data-access rule on `rules/data-access-rules.md` that names no check, or a check that no longer exists | `rules:check:data-access-rules` |
 | A Prisma `where` on `name` (plain or `equals`), or a `find`/`filter`/`some` callback or `a.name === b.name` comparing names or labels, without a `poolmaster-allow-name-match` reason | `poolmaster/no-name-match` (ESLint, no list) |
 
@@ -93,7 +93,9 @@ State the trigger and one line of context. If none apply, write `None.`
 - A **status write whose `data` the status-write lint cannot see**: built elsewhere or passed
   into a helper (`written(id, data)`, `movedFrom(id, from, data)`). The reviewer checks it is
   guarded on the status it moves from, or carries an honest `Unguarded:` reason
-  (`architecture-rules.md` §5 *One function per question*).
+  (`architecture-rules.md` §5 *One function per question*). For a status with a transition
+  table the reviewer checks more: no port input but `moveStatus` carries the column, and no
+  file but the owner's writes it, a nested write under another model's `create` included.
 
 ### Performance
 

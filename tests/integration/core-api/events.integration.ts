@@ -81,7 +81,7 @@ describe('events routes', () => {
     try {
       const res = await getApp().inject({
         method: 'GET',
-        url: '/api/v1/events/?sport=GOLF&status=SCHEDULED',
+        url: '/api/v1/events/?sport=GOLF',
         headers: viewer.headers,
       });
 
@@ -151,14 +151,23 @@ describe('events routes', () => {
 
     try {
       type EventList = { events: Array<{ id: string; status: string; readinessStatus: string; readinessReasons: string[] }> };
+      // A draft can take no contest yet, so it is in its Season's list, not the sport's offerable one.
+      const draftSeasonId = (await prisma.sportEvent.findUniqueOrThrow({ where: { id: notReleasedEventId }, select: { sportLeagueSeasonId: true } })).sportLeagueSeasonId;
+      const adminSeasonRes = await getApp().inject({
+        method: 'GET',
+        url: `/api/v1/events/?sportLeagueSeasonId=${draftSeasonId}`,
+        headers: admin.headers,
+      });
+      expect(adminSeasonRes.statusCode).toBe(200);
       const adminRes = await getApp().inject({
         method: 'GET',
-        url: '/api/v1/events/?sport=GOLF&status=DRAFT&status=SCHEDULED&status=IN_PROGRESS',
+        url: '/api/v1/events/?sport=GOLF',
         headers: admin.headers,
       });
       expect(adminRes.statusCode).toBe(200);
       const adminEvents = adminRes.json<EventList>().events;
-      expect(adminEvents.find((event) => event.id === notReleasedEventId)).toMatchObject({
+      expect(adminEvents.map((event) => event.id)).not.toContain(notReleasedEventId);
+      expect(adminSeasonRes.json<EventList>().events.find((event) => event.id === notReleasedEventId)).toMatchObject({
         status: 'DRAFT',
         readinessStatus: 'NOT_RELEASED',
         readinessReasons: ['EVENT_NOT_RELEASED', 'FIELD_NOT_LOADED'],
@@ -170,7 +179,7 @@ describe('events routes', () => {
 
       const viewerRes = await getApp().inject({
         method: 'GET',
-        url: '/api/v1/events/?sport=GOLF&status=SCHEDULED&status=IN_PROGRESS',
+        url: '/api/v1/events/?sport=GOLF',
         headers: viewer.headers,
       });
       expect(viewerRes.statusCode).toBe(200);

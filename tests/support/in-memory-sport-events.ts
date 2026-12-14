@@ -46,7 +46,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { type CompetitionFormat, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { type CompetitionFormat, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -717,8 +717,8 @@ export class InMemorySportEvents {
       },
       // A member reads released events only; a sport's, only of leagues switched on (an event's league
       // the store never made, addEvent's default, counts as on).
-      findBySportInStatuses: async (sport, statuses) => this.events.filter((row) => row.sport === sport && statuses.includes(row.status)).sort(byStartThenName),
-      findReleasedBySportInStatuses: async (sport, statuses) => this.events.filter((row) => row.sport === sport && statuses.includes(row.status)
+      findOfferableBySport: async (sport) => this.events.filter((row) => row.sport === sport && OFFERABLE_SPORT_EVENT_STATUSES.includes(row.status)).sort(byStartThenName),
+      findReleasedOfferableBySport: async (sport) => this.events.filter((row) => row.sport === sport && OFFERABLE_SPORT_EVENT_STATUSES.includes(row.status)
         && row.status !== SportEventStatus.DRAFT && !this.sportLeagues.some((league) => league.id === row.sportLeagueId && !league.isActive))
         .sort(byStartThenName),
       findBySeason: async (sportLeagueSeasonId) => this.events.filter((row) => row.sportLeagueSeasonId === sportLeagueSeasonId).sort(byStartThenName),

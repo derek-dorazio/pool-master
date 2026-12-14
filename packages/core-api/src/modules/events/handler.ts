@@ -47,7 +47,7 @@ import type {
   SquaresGameChoicesResponse,
   UpdateSportEventRoundMatchRequest,
 } from '@poolmaster/shared/dto/bracket.dto';
-import { ProviderSyncKind, gameKickoffOf, matchPlaceOf, OFFERABLE_SPORT_EVENT_STATUSES, type MatchPlace } from '@poolmaster/shared/domain';
+import { ProviderSyncKind, gameKickoffOf, matchPlaceOf, type MatchPlace } from '@poolmaster/shared/domain';
 import {
   mapGolfRoundScorePreviewToDto,
   mapRaceResultPreviewToDto,
@@ -105,10 +105,9 @@ function isMemberEventList(query: SportEventListQuery): boolean {
   return isOfferableEventList(query) || oneSeason;
 }
 
-/** The events that can still take a contest: what Create contest chooses from. */
+/** The events that can still take a contest, a sport's: what Create contest chooses from (#3142). */
 function isOfferableEventList(query: SportEventListQuery): boolean {
-  return query.status !== undefined && query.status.length > 0
-    && query.status.every((status) => OFFERABLE_SPORT_EVENT_STATUSES.includes(status));
+  return query.sport !== undefined;
 }
 
 export interface EventHandlerDeps {
@@ -168,7 +167,6 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
   return {
     listEvents: async (request: FastifyRequest<{ Querystring: SportEventListQuery }>): Promise<SportEventListResponse> => {
       const logger = request.contextLogger ?? request.log;
-      const { status, ...filters } = request.query;
       // A DRAFT event is the admin's work in progress: only a root admin sees it (#431), and only
       // a root admin's list counts its readiness (#1198).
       const rootAdmin = isRootAdmin(request);
@@ -176,7 +174,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
         logger.warn({ action: 'events.route.list.forbidden', data: { ...request.query } }, 'Rejected an unbounded sport event list from a caller without the root-admin claim');
         throw new SportEventError('Only a root admin may list events beyond those open for contests or one sport league season.', 'ROOT_ADMIN_ACCESS_REQUIRED', 403);
       }
-      const query = { ...filters, statuses: status };
+      const { query } = request;
       const asOf = now();
       const events = (rootAdmin ? await sportEvents.listEventsForAdmin(query) : await sportEvents.listReleasedEvents(query)).map((summary) => mapSportEventToDto(summary, asOf));
       logger.info({
