@@ -125,9 +125,10 @@ export async function buildGameEvent(
     matches: [bracketLoadMatch({ ...GAME, home: rowIds[0], away: rowIds[1], isNeutralSite: true, scheduledDate: input.startsAt, advancesTo: null })],
   });
   await admin('post', `/api/v1/events/${event.id}/release`);
-  const { games } = await admin<{ games: unknown[] }>('get', `/api/v1/events/${event.id}/squares-games`);
-  if (games.length !== 1) {
-    throw new Error(`slot definition ${input.slotDefinitionId} released with ${games.length} games, not one: pick a single-game definition for its row`);
+  // A Game is offered once a background job has written its lock (#3078), so wait for the first.
+  const games = await squaresGameIdsThroughApi(api, adminHeaders, event.id);
+  if (games.size !== 1) {
+    throw new Error(`slot definition ${input.slotDefinitionId} released with ${games.size} games, not one: pick a single-game definition for its row`);
   }
   return { eventId: event.id, seasonSlotId: slot.id };
 }

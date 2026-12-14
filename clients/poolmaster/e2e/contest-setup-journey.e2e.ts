@@ -1,9 +1,9 @@
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { ContestDtoSchema } from '@poolmaster/shared/dto';
 import type { ContestConfigTemplateDto } from '@poolmaster/shared/generated/hey-api';
 import { adminApiHeaders, attempt, type AuthHeaders, type Log } from './helpers/admin-api';
 import { logOut, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
-import { submitAndRead } from './helpers/browser-writes';
+import { isCall, submitAndRead, WRITE_TIMEOUT_MS } from './helpers/browser-writes';
 import {
   FIELD_SIZE,
   buildGameEvent,
@@ -14,16 +14,16 @@ import {
   widestSportLeague,
   type WorldEvent,
 } from './helpers/contest-type-world';
-import { removeLeague, removePlayers, removeTestSlot, removeUser } from './helpers/journey-teardown';
+import { removeLeague, removeTestSlot, removeUser } from './helpers/journey-teardown';
 import { openHealthyScreen } from './helpers/screen-actions';
 import { e2eEmail, e2eLeagueCode, e2eName, e2eUsername, newRunId } from './helpers/test-marker';
 import { registerFreshUser, type FreshUser } from './helpers/user-session';
 
 /**
- * Move A — every contest type the API serves is set up through the screens a commissioner uses:
+ * Move A (item 4 of the approved notes on #2744) — every contest type the API serves is set up through the screens a commissioner uses:
  * Create contest (the event, the format, a name; the format's own rules left as the template
- * gives them), then Open. A member then joins by the league's link and finds each contest open,
- * offering the way in the API allows (pick, or join the draw).
+ * gives them), then Open. A member then joins by the league's link and enters each one through
+ * its own screen: picks and submits, joins the draw, or claims a box.
  *
  * The rows come from the contract, not a hand list: the contest types `ContestDto` declares, each
  * set up on the sport league offering the most of them, as the screens-match-API spec chooses.
@@ -94,7 +94,7 @@ test.afterAll(async ({ playwright }, testInfo) => {
     for (const slot of created.slots) {
       await attempt(log, `test slot "${slot.label}"`, () => removeTestSlot(api, headers, created.sportLeagueId ?? '', slot.id, slot.label, log));
     }
-    await attempt(log, 'teams', () => removePlayers(api, headers, e2eName('Setup', runId), log));
+    // Each test slot's removal takes its test teams with it.
     for (const user of created.users) await attempt(log, `user ${user.username}`, () => removeUser(api, headers, user, log));
   } finally {
     await api.dispose();
@@ -195,8 +195,8 @@ test('act 2: a new commissioner creates a contest of every served type through C
     await page.getByTestId('welcome-create-league').click();
     await page.getByTestId('create-league-code').fill(state.leagueCode);
     await page.getByTestId('create-league-name').fill(state.leagueName);
-    const created = await submitAndRead<{ league: { id: string } }>(page, 'create-league-submit', 'POST', '/api/v1/leagues');
-    state.leagueId = created.league.id;
+    const createdLeague = await submitAndRead<{ league: { id: string } }>(page, 'create-league-submit', 'POST', '/api/v1/leagues');
+    state.leagueId = createdLeague.league.id;
     await expect(page.getByTestId('league-home')).toBeVisible();
   });
 
@@ -204,10 +204,12 @@ test('act 2: a new commissioner creates a contest of every served type through C
     await test.step(`${row.contestType}: choose the event and the format, name it, and create it`, async () => {
       await page.goto(`/league/${state.leagueCode}/admin/contests/new`);
       await expect(page.getByTestId('create-contest-page')).toBeVisible();
-      // The sport choice shows only when events of two sports are open.
+      // The sport choice shows only when events of two sports are open; once the events have
+      // loaded, either it or this event's choice is on the page.
       const sport = page.getByTestId(`contest-sport-${state.sport}`);
-      if (await sport.isVisible()) await sport.click();
       const event = page.getByTestId(`contest-event-${row.event.eventId}`);
+      await expect(sport.or(event).first()).toBeVisible();
+      if (await sport.isVisible()) await sport.click();
       await event.click();
       await expect(event).toBeChecked();
       await page.getByTestId(`contest-format-${row.contestType}`).click();
@@ -218,15 +220,15 @@ test('act 2: a new commissioner creates a contest of every served type through C
       }
       await page.getByTestId('contest-name').fill(row.contestName);
       await expect(page.getByTestId('contest-rules-error'), `${row.contestType} takes its rules sized to the field`).toHaveCount(0);
-      const created = await submitAndRead<{ contest: { id: string; contestType: string; status: string } }>(
+      const createdContest = await submitAndRead<{ contest: { id: string; contestType: string; status: string } }>(
         page,
         'create-contest-submit',
         'POST',
         `/api/v1/leagues/${state.leagueId}/contests`,
       );
-      expect(created.contest.contestType).toBe(row.contestType);
-      expect(created.contest.status).toBe('DRAFT');
-      row.contestId = created.contest.id;
+      expect(createdContest.contest.contestType).toBe(row.contestType);
+      expect(createdContest.contest.status).toBe('DRAFT');
+      row.contestId = createdContest.contest.id;
       await expect(page.getByTestId('manage-contest-page')).toBeVisible();
     });
 
@@ -244,16 +246,16 @@ test('act 2: a new commissioner creates a contest of every served type through C
 
   await test.step('generate the join URL and log out', async () => {
     await page.goto(`/league/${state.leagueCode}/admin/invites`);
-    const created = await submitAndRead<{ invitation: { inviteCode: string } }>(page, 'league-create-join-url', 'POST', `/api/v1/leagues/${state.leagueId}/invite-link`);
+    const createdLink = await submitAndRead<{ invitation: { inviteCode: string } }>(page, 'league-create-join-url', 'POST', `/api/v1/leagues/${state.leagueId}/invite-link`);
     const joinUrl = page.getByTestId('league-join-url');
-    await expect(joinUrl).toHaveValue(new RegExp(`/invite/${created.invitation.inviteCode}$`));
+    await expect(joinUrl).toHaveValue(new RegExp(`/invite/${createdLink.invitation.inviteCode}$`));
     state.joinUrl = await joinUrl.inputValue();
     await logOut(page);
   });
 });
 
-test('act 3: a new member joins by the link and finds every contest open, each offering the way in the API allows', async ({ page }) => {
-  test.setTimeout(180_000);
+test('act 3: a new member joins by the link and enters every contest through its own screen: picks and submits, joins the draw, or claims a box', async ({ page }) => {
+  test.setTimeout(240_000);
   const state = requireWorld();
   if (!state.joinUrl) throw new Error('act 2 made no join link');
 
@@ -269,16 +271,121 @@ test('act 3: a new member joins by the link and finds every contest open, each o
   });
 
   for (const row of state.rows) {
-    await test.step(`${row.contestType}: the contest page is healthy and offers the entry action the API allows`, async () => {
-      const contestPath = `/league/${state.leagueCode}/contests/${row.contestId}`;
-      await openHealthyScreen(page, contestPath, ['contest-page-header', 'contest-leaderboard-header']);
+    const contestId = row.contestId ?? '';
+    let entryId = '';
+
+    await test.step(`${row.contestType}: the contest page is healthy and its entry action makes the member's entry`, async () => {
+      await openHealthyScreen(page, `/league/${state.leagueCode}/contests/${contestId}`, ['contest-page-header', 'contest-leaderboard-header']);
       // The member's own read, signed by the page's session, says what the screen may offer.
-      const answer = await page.request.get(`/api/v1/contests/${row.contestId}`);
-      expect(answer.ok(), `GET the ${row.contestType} contest as the member answered ${answer.status()}`).toBe(true);
-      const { contest } = (await answer.json()) as { contest: { status: string; canEnter: boolean; membersPick: boolean } };
+      const contest = await memberRead(page, contestId);
       expect(contest.status).toBe('OPEN');
       expect(contest.canEnter, `${row.contestType} takes the member's entry`).toBe(true);
-      await expect(page.locator(`[data-action="${contest.membersPick ? 'make-picks' : 'join-draw'}"]`).first()).toBeVisible();
+      const action = page.locator(`[data-action="${contest.membersPick ? 'make-picks' : 'join-draw'}"]`).first();
+      const entered = page.waitForResponse((response) => isCall(response, 'POST', `/api/v1/contests/${contestId}/entries/me`), { timeout: WRITE_TIMEOUT_MS });
+      await action.click();
+      const response = await entered;
+      expect(response.ok(), `entering the ${row.contestType} contest answered ${response.status()}`).toBe(true);
+      entryId = ((await response.json()) as { entry: { id: string } }).entry.id;
+    });
+
+    await test.step(`${row.contestType}: complete the entry on the screen the entry lands on`, async () => {
+      await completeEntry(page, contestId, entryId);
+    });
+
+    await test.step(`${row.contestType}: the API answers the entry as the member's, and the contest page lists it`, async () => {
+      expect((await memberRead(page, contestId)).myEntryIds).toContain(entryId);
+      await page.goto(`/league/${state.leagueCode}/contests/${contestId}`);
+      // A squares contest's page is its grid, which lists each entry on a line of its own.
+      await expect(page.getByTestId(`contest-board-entry-${entryId}`).or(page.getByTestId(`squares-entry-line-${entryId}`))).toBeVisible();
     });
   }
 });
+
+/** The member's read of a contest, as the API answers it. */
+async function memberRead(page: Page, contestId: string): Promise<{ status: string; canEnter: boolean; membersPick: boolean; myEntryIds?: string[] }> {
+  const answer = await page.request.get(`/api/v1/contests/${contestId}`);
+  expect(answer.ok(), `GET contest ${contestId} as the member answered ${answer.status()}`).toBe(true);
+  return ((await answer.json()) as { contest: { status: string; canEnter: boolean; membersPick: boolean; myEntryIds?: string[] } }).contest;
+}
+
+/** Clicks a control and answers the first API write it makes, failing unless the write succeeds. */
+async function clickAndWrite(page: Page, control: Locator, method: string, pathPrefix: string): Promise<string> {
+  const written = page.waitForResponse(
+    (response) => response.request().method() === method && new URL(response.url()).pathname.startsWith(pathPrefix),
+    { timeout: WRITE_TIMEOUT_MS },
+  );
+  await control.click();
+  const response = await written;
+  expect(response.ok(), `${method} ${new URL(response.url()).pathname} answered ${response.status()}`).toBe(true);
+  return new URL(response.url()).pathname;
+}
+
+/**
+ * Completes a new entry on the screen it lands on, read from the screen itself rather than the
+ * contest type, so a type that shares a screen shares its steps: a lineup takes field members
+ * until it can be submitted; a game-pick screen (pick'em, survivor, bracket) takes a team in
+ * every game and its tiebreaker; a draw entry is in once made; a squares entry claims a box.
+ */
+async function completeEntry(page: Page, contestId: string, entryId: string): Promise<void> {
+  const selections = `/api/v1/selections/${contestId}`;
+  // Each screen is known by a control only its loaded content shows, never a frame that renders
+  // before its data: a lineup by its submit, a squares board by its first box.
+  const lineup = page.getByTestId('contest-entry-submit');
+  const gamePicks = page.getByTestId('pick-em-submit').or(page.getByTestId('bracket-submit'));
+  const draw = page.getByTestId('contest-entry-draw-pending');
+  const squares = page.getByTestId('squares-box-0-0');
+  // A screen can blank for a moment while it re-reads after the entry's write, so the screen is
+  // read again until one shows, and each branch waits for its own controls.
+  let screen = 'none' as 'draw' | 'squares' | 'game picks' | 'lineup' | 'none';
+  await expect.poll(async () => {
+    screen = (await draw.isVisible()) ? 'draw'
+      : (await squares.isVisible()) ? 'squares'
+        : (await gamePicks.first().isVisible()) ? 'game picks'
+          : (await lineup.isVisible()) ? 'lineup' : 'none';
+    return screen;
+  }, { message: 'the entry lands on a screen that takes it' }).not.toBe('none');
+
+  if (screen === 'draw') return;
+
+  if (screen === 'squares') {
+    await clickAndWrite(page, page.getByTestId('squares-box-0-0'), 'PUT', `${selections}/squares/`);
+    await expect(page.getByTestId('squares-box-0-0')).toHaveAttribute('data-mine', 'true');
+    return;
+  }
+
+  if (screen === 'game picks') {
+    // Each game's first team; a bracket shows a later game once its sides come from earlier picks.
+    const games = page.locator('[data-testid^="pick-em-game-"][data-testid$="-kickoff"], [data-testid^="bracket-game-"]:not([data-testid*="-team-"])');
+    for (let index = 0; index < await games.count(); index += 1) {
+      const gameTestId = (await games.nth(index).getAttribute('data-testid'))?.replace(/-kickoff$/, '') ?? '';
+      const team = page.locator(`[data-testid^="${gameTestId}-team-"]`).first();
+      await clickAndWrite(page, team, 'PUT', selections);
+      await expect(team).toHaveAttribute('aria-pressed', 'true');
+    }
+    const tiebreaker = page.getByTestId('pick-em-tiebreaker-input').or(page.getByTestId('bracket-tiebreaker-input'));
+    if ((await tiebreaker.count()) > 0) await tiebreaker.fill('40');
+    const submit = page.getByTestId('pick-em-submit').or(page.getByTestId('bracket-submit'));
+    await expect(submit).toBeEnabled();
+    expect(await clickAndWrite(page, submit, 'POST', `${selections}/entries/${entryId}/`)).toMatch(/\/submit$/);
+    return;
+  }
+
+  // A lineup: the builder opens the next tier with room after each saved pick, so the next field
+  // member to take is the first offered one not taken yet, until the entry can be submitted.
+  const submit = page.getByTestId('contest-entry-submit');
+  const taken = new Set<string>();
+  for (let picks = 0; picks < FIELD_SIZE && !(await submit.isEnabled()); picks += 1) {
+    const offered = page.locator('[data-testid^="contest-entry-participant-"]');
+    await expect(offered.first()).toBeVisible();
+    const testIds = await offered.evaluateAll((elements) => elements.map((element) => element.getAttribute('data-testid') ?? ''));
+    const next = testIds.find((testId) => !taken.has(testId));
+    if (next === undefined) throw new Error(`the lineup offers no field member it has not taken, with ${String(taken.size)} taken`);
+    await clickAndWrite(page, page.getByTestId(next), 'PUT', `${selections}/entries/${entryId}/picks/`);
+    taken.add(next);
+    await expect(page.getByTestId(next.replace('-participant-', '-selected-'))).toBeVisible();
+  }
+  const tiebreaker = page.getByTestId('contest-entry-tiebreaker-select');
+  if ((await tiebreaker.count()) > 0) await tiebreaker.selectOption({ index: 1 });
+  await expect(submit).toBeEnabled();
+  expect(await clickAndWrite(page, submit, 'POST', `${selections}/entries/${entryId}/`)).toMatch(/\/submit$/);
+}
