@@ -352,7 +352,7 @@ describe('identity cluster repositories (#202)', () => {
         });
       }
 
-      const newest = await createLeague(prisma, `${LEAGUE_CODE_PREFIX}B4`, 'Newest');
+      const newest = await createLeague(prisma, `${LEAGUE_CODE_PREFIX}B9`, 'Newest');
       await prisma.leagueMembership.create({
         data: { leagueId: newest.id, userId: member.user.id, role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE },
       });
