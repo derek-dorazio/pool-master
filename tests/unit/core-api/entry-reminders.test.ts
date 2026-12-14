@@ -3,7 +3,7 @@
  * sweep never sends one twice. The contest world is in memory; the email service is the real one
  * over an in-memory outbox, so the tests assert on the emails recorded.
  */
-import { legacyMatch, squaresGameOf } from '../../support/match-sides';
+import { legacyMatch, MatchSide, squaresGameOf } from '../../support/match-sides';
 import type { ContestEntrySeasonPrediction } from '@poolmaster/shared/db';
 import {
   BackgroundJobType,
@@ -11,7 +11,6 @@ import {
   ContestEntryStatus,
   ContestStatus,
   LeagueMembershipStatus,
-  MatchSide,
   MatchStatus,
   ContestType,
   EmailSubjectKind,

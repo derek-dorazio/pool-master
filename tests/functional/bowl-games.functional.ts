@@ -19,7 +19,7 @@ import {
   saveGamePicks,
   submitGamePicks,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestStatus, MatchSide, ContestType, Sport, StartPrecision } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, Sport, StartPrecision } from '@poolmaster/shared/domain';
 import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
 import { LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';
 import { parseSportDataFile, type SportDataFile } from '../../packages/core-api/scripts/seed-golf/sport-data-file';
@@ -28,7 +28,7 @@ import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma 
 import { expectDefined } from '../support/expect-defined';
 import { sportRowKeys } from '../support/sport-rows';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
-import { AWAY_SIDE, HOME_SIDE } from '../support/match-sides';
+import { AWAY_SIDE, HOME_SIDE, MatchSide } from '../support/match-sides';
 import { rowSideTeam } from '../support/match-rows';
 import { resultBody } from '../support/match-requests';
 import { withoutBoxScores } from '../support/sport-test-seed';

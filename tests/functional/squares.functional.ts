@@ -22,7 +22,7 @@ import {
   recordEventMatchResult,
   listEventSquaresGames,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestFormat, ContestStatus, isAtPlace, MatchSide, matchPlaceOf, PeriodUnit, ContestType, Sport } from '@poolmaster/shared/domain';
+import { ContestFormat, ContestStatus, isAtPlace, matchPlaceOf, PeriodUnit, ContestType, Sport } from '@poolmaster/shared/domain';
 import { SquaresBoardResponseSchema, SquaresGameChoicesResponseSchema } from '@poolmaster/shared/dto';
 import { LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';
 import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
@@ -36,6 +36,7 @@ import { sportRowKeys } from '../support/sport-rows';
 import { periodBody, resultBody, withHomeAwayRead } from '../support/match-requests';
 import { squaresGameIdOf } from './squares-games';
 import { deleteRunParticipants } from './season-seats';
+import { MatchSide } from '../support/match-sides';
 
 // Super Bowl squares end to end over HTTP (#711): the NFL playoffs test seed loads with its Super
 // Bowl still to play. A commissioner runs a squares contest on it from the NFL's squares preset,

@@ -23,7 +23,7 @@ import {
   saveGamePicks,
   submitGamePicks,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestEntryStatus, ContestStatus, ContestType, isAtPlace, MatchSide, Sport, type MatchPlace } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, isAtPlace, Sport, type MatchPlace } from '@poolmaster/shared/domain';
 import { GamePicksResponseSchema, PickEmLeaderboardResponseSchema, SportEventBracketResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, createTestEvent, promoteToRootAdmin, type RegisteredUserContext, setEventSlotsStatus } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
@@ -37,6 +37,7 @@ import { tierSetSlotPath } from './tier-set-slot';
 import { standardPricingFor } from './standard-pricing';
 import { deleteRunParticipants } from './season-seats';
 import { putBackCurrentSeasons } from '../support/current-season';
+import { MatchSide } from '../support/match-sides';
 
 // A soccer tournament as one event (#2241): the FIFA World Cup's group matchday and its knockout
 // rounds are one event of its one competition, as its feed fields them. The event here plays the

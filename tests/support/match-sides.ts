@@ -11,7 +11,6 @@ import {
   gameNumbered,
   HomeAway,
   MatchEnding,
-  MatchSide,
   MatchSideOutcome,
   MatchStatus,
   matchScoreOf,
@@ -21,7 +20,6 @@ import {
   shootoutScoreOf,
   sideParticipantId,
   SlotKind,
-  sideNumberOfMatchSide,
   winningSide,
   type SportEventRoundMatch,
   type SportEventRoundMatchGame,
@@ -34,6 +32,15 @@ import type { SportEventRoundMatchDto, SportEventRoundMatchSideDto } from '@pool
 import type { MatchResultInput, PeriodScoreInput } from '../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import type { BracketMatchEdit, BracketMatchInput } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { roundSlot } from './round-slots';
+
+/** Home or away, as the tests name a match's sides: the sync puts the home team on side 2 and the away team on side 1. */
+export const MatchSide = { HOME: 'HOME', AWAY: 'AWAY' } as const;
+export type MatchSide = (typeof MatchSide)[keyof typeof MatchSide];
+
+/** The side number of the home or away team: 2 for home, 1 for away. */
+export function sideNumberOfMatchSide(side: MatchSide): number {
+  return side === MatchSide.HOME ? 2 : 1;
+}
 
 /** HOME for side 2, AWAY for side 1: how the sync places teams. */
 function homeAwayOfSideNumber(sideNumber: number): MatchSide {

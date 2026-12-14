@@ -1,7 +1,6 @@
 import { expect } from '@jest/globals';
 import {
   bracketFromSeats,
-  MatchSide,
   MatchStatus,
   SlotKind,
   SlotPairing,
@@ -27,7 +26,7 @@ import {
   type BracketPick,
   type PickHolder,
 } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/bracket-picks';
-import { legacyMatch, withHomeAway } from '../../support/match-sides';
+import { legacyMatch, MatchSide, withHomeAway } from '../../support/match-sides';
 import { bracketRoundSlots } from '../../support/round-slots';
 
 // #2749: a reseeded bracket whose byes wait out the first round on match-less seats, read as the
