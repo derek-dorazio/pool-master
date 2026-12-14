@@ -8,6 +8,7 @@ import {
   failedStepNames,
   parseArgs,
   redactLogText,
+  reportedRun,
   selectWatchedJobs,
   truncateBody,
   verdictFor,
@@ -216,6 +217,17 @@ describe('ci-failure-report arguments', () => {
     assert.deepEqual(options.jobs, ['a', 'b']);
     assert.equal(options.maxLines, 20);
     assert.equal(options.dryRun, true);
+  });
+
+  it('reports on the run and commit named by --run-id and --sha over its own job\'s, as the scheduled-run alarm does (#3172)', () => {
+    const env = { GITHUB_RUN_ID: '111', GITHUB_SHA: 'alarm-sha' };
+    const options = parseArgs(['--title', 'Scheduled run failing: Full-season suite', '--run-id', '222', '--sha', 'season-sha']);
+    assert.deepEqual(reportedRun(options, env), { runId: '222', sha: 'season-sha' });
+  });
+
+  it('reports on its own run and commit when no --run-id or --sha is given', () => {
+    const options = parseArgs(['--title', 'CI is failing on main']);
+    assert.deepEqual(reportedRun(options, { GITHUB_RUN_ID: '111', GITHUB_SHA: 'main-sha' }), { runId: '111', sha: 'main-sha' });
   });
 
   it('rejects an unknown flag and a flag with no value', () => {
