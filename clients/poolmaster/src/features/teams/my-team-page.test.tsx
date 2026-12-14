@@ -814,27 +814,29 @@ describe('My team › Trophies and past years', () => {
     expect(screen.queryByTestId('squad-record-MOST_WINS_ALL_TIME')).not.toBeInTheDocument();
   });
 
-  it('puts each perpetual trophy plate the squad won in its trophy case, and none it did not win', async () => {
+  it('puts each perpetual trophy plate the API names for the squad in its trophy case, in the API\'s order', async () => {
     primeTeam();
-    const mine = { squadId: 'team-1', squadName: 'Casey Crushers', squadIconKey: 'CAPTAIN_SMILE_FIELD' } as const;
-    const rival = { squadId: 'team-2', squadName: 'Rival Squad', squadIconKey: 'CAPTAIN_SMILE_FIELD' } as const;
-    listPerpetualTrophiesMock.mockResolvedValue(apiSuccess({ trophies: [{
+    const trophy = {
       templateId: '11111111-1111-4111-8111-111111111111',
       slotDefinitionIds: [],
       name: 'Super Bowl Squares',
       templateName: 'Squares',
       sportLeagueName: 'NFL',
-      contestType: 'SQUARES',
-      plates: [
-        { seasonId: 'season-2025', seasonName: '2025', year: 2025, contestIds: ['bowl-2025'], winners: [mine, rival] },
-        { seasonId: 'season-2024', seasonName: '2024', year: 2024, contestIds: ['bowl-2024'], winners: [rival] },
-      ],
-    }] }));
+      contestType: 'SQUARES' as const,
+    };
+    const mine = { squadId: 'team-1', squadName: 'Casey Crushers', squadIconKey: 'CAPTAIN_SMILE_FIELD' } as const;
+    getSquadHistoryMock.mockResolvedValue(apiSuccess({ squadHistory: buildSquadHistory({ trophies: [], plates: [
+      { trophy, plate: { seasonId: 'season-2025', seasonName: '2025', year: 2025, contestIds: ['bowl-2025'], winners: [mine] } },
+      { trophy, plate: { seasonId: 'season-2023', seasonName: '2023', year: 2023, contestIds: ['bowl-2023'], winners: [mine] } },
+    ] }) }));
 
     renderTeamRoutes();
 
     expect(await screen.findByTestId('squad-history-plate-11111111-1111-4111-8111-111111111111-season-2025')).toHaveTextContent('2025 Super Bowl Squares (NFL)');
-    expect(screen.queryByTestId('squad-history-plate-11111111-1111-4111-8111-111111111111-season-2024')).not.toBeInTheDocument();
+    expect(screen.getAllByTestId(/^squad-history-plate-/).map((row) => row.getAttribute('data-testid'))).toEqual([
+      'squad-history-plate-11111111-1111-4111-8111-111111111111-season-2025',
+      'squad-history-plate-11111111-1111-4111-8111-111111111111-season-2023',
+    ]);
     // A plate is a trophy, so the empty shelf's note gives way to it.
     expect(screen.queryByTestId('squad-history-trophies-none')).not.toBeInTheDocument();
   });

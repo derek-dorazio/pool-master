@@ -338,7 +338,7 @@ export type LeagueContextResponse = z.infer<typeof LeagueContextResponseSchema>;
  * beside the leagues, not a field repeated on every row.
  */
 export const LeagueListResponseSchema = z.object({
-  leagues: z.array(LeagueDtoSchema),
+  leagues: z.array(LeagueDtoSchema).describe('The caller\'s leagues, newest first (by when each was created); a client keeps this order.'),
   memberships: z.array(LeagueMembershipDtoSchema)
     .describe("The viewer's own memberships, one per returned league."),
   commissionerLeagueIds: z.array(z.string())

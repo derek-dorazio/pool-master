@@ -141,6 +141,21 @@ describe('HistoryService (#837)', () => {
     ]);
   });
 
+  it('puts on a squad\'s history every perpetual trophy plate its name is on, newest Season first, and none it did not win', async () => {
+    const { finish, finishes, service } = build();
+    for (const year of [2023, 2024, 2025]) finishes.trophyContests.push({ leagueId: LEAGUE, contest: buildTrophyContest(`masters-${year}`, year) });
+    finish('masters-2023', 2023, [['eagles', 1, 1]]);
+    finish('masters-2024', 2024, [['birdies', 1, 1], ['eagles', 2, 1]]);
+    finish('masters-2025', 2025, [['eagles', 1, 2], ['bogeys', 1, 2]]);
+
+    const history = await service.getSquadHistory(LEAGUE, 'eagles');
+
+    expect(history.plates.map(({ trophy, plate }) => [trophy.name, plate.seasonName])).toEqual([
+      ['Masters Tiered', '2025'],
+      ['Masters Tiered', '2023'],
+    ]);
+  });
+
   it('gives a team its place in a recurring contest each Season the league ran it, shared places marked tied and a Season it sat out with no finish', async () => {
     const { finish, finishes, service } = build();
     for (const year of [2024, 2025, 2026]) finishes.trophyContests.push({ leagueId: LEAGUE, contest: buildTrophyContest(`masters-${year}`, year) });

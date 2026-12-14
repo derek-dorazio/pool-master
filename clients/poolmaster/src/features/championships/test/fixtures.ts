@@ -262,6 +262,7 @@ export function buildSquadHistory(overrides: Partial<SquadHistoryDto> = {}): Squ
         cups: [buildSquadCup({ cupId: 'cup-nfl', sportLeagueId: 'nfl', name: '2025 NFL Cup', status: 'CROWNED' }, { trophy: 'CHAMPION' })],
       }),
     ],
+    plates: [],
     ...overrides,
   };
 }

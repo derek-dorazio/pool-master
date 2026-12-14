@@ -159,6 +159,8 @@ export interface SquadHistoryView {
   trophies: SquadTrophyView[];
   /** Every year the league has a championship or a cup season, newest first. */
   years: SquadYearView[];
+  /** The perpetual trophy plates its name is on (#3140): newest Season first, then in trophy order. */
+  plates: SquadPlateView[];
 }
 
 /** One holder of a record value: the squad, and the year or contest it was set in when the record names one. */
@@ -185,6 +187,12 @@ export interface RecordView {
 export interface PerpetualPlateView extends Omit<PerpetualPlate, 'winnerSquadIds' | 'previousSeasonId'> {
   /** In name order. */
   winners: Squad[];
+}
+
+/** One plate a squad's name is on, with the trophy it is on (#3140). */
+export interface SquadPlateView {
+  trophy: Omit<PerpetualTrophyView, 'plates'>;
+  plate: PerpetualPlateView;
 }
 
 /** One perpetual trophy (#874, #2024): a contest setup the league runs Season after Season, with a plate per Season. */
@@ -426,7 +434,11 @@ export class HistoryService {
    */
   async getSquadHistory(leagueId: string, squadId: string): Promise<SquadHistoryView> {
     const squad = await this.requireLeagueSquad(leagueId, squadId, 'history.squadHistory.squadNotFound');
-    const [seasons, places] = await Promise.all([this.deps.cups.listLeagueSeasons(leagueId), this.deps.finishes.findSquadPlaces(leagueId, squadId)]);
+    const [seasons, places, perpetualTrophies] = await Promise.all([
+      this.deps.cups.listLeagueSeasons(leagueId),
+      this.deps.finishes.findSquadPlaces(leagueId, squadId),
+      this.getPerpetualTrophies(leagueId),
+    ]);
     // Every year read at once, each as its own Championship tab and Cups page read it.
     const championships = await this.deps.championship.getAllYears(leagueId, seasons.map((season) => season.championshipYear));
     const cupsBySeason = new Map(seasons.map((season) => [season.championshipYear, season.cups]));
@@ -438,6 +450,7 @@ export class HistoryService {
       medals: medalsOf(places),
       trophies,
       years,
+      plates: squadPlatesOf(perpetualTrophies, squad.id),
     };
   }
 
@@ -705,4 +718,13 @@ export function squadYearTrophies(year: SquadYearView): SquadTrophyView[] {
     ...(podium === null || championship === null ? [] : [{ kind: TrophyKind.CHAMPIONSHIP, year: year.year, trophy: podium, cupName: championship.cupName }]),
     ...year.cups.flatMap((cup) => cup.standing.trophy === null ? [] : [{ kind: TrophyKind.CUP, year: year.year, trophy: cup.standing.trophy, cup: cup.view }]),
   ];
+}
+
+/** The plates a squad's name is on (#3140): newest Season first, then in trophy order (a stable sort keeps it). */
+function squadPlatesOf(trophies: readonly PerpetualTrophyView[], squadId: string): SquadPlateView[] {
+  return trophies
+    .flatMap(({ plates, ...trophy }) => plates
+      .filter((plate) => plate.winners.some((winner) => winner.id === squadId))
+      .map((plate) => ({ trophy, plate })))
+    .sort((left, right) => right.plate.year - left.plate.year);
 }

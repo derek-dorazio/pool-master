@@ -152,11 +152,37 @@ export const SquadTrophyDtoSchema = z.object({
 }).describe('One trophy on a squad\'s shelf.');
 export type SquadTrophyDto = z.infer<typeof SquadTrophyDtoSchema>;
 
+export const PerpetualTrophyPlateDtoSchema = z.object({
+  seasonId: z.uuid().describe('The Season the plate is for.'),
+  seasonName: z.string().describe('The Season\'s name, such as "2025-26".'),
+  year: z.number().int().describe('The Season\'s championship year, which orders the plates.'),
+  contestIds: z.array(z.uuid()).describe('The Season\'s contests on the trophy, usually one; the one completed last first.'),
+  winners: z.array(ChampionshipSquadDtoSchema).describe('Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed.'),
+}).describe('One plate of a perpetual trophy: a Season\'s winners.');
+export type PerpetualTrophyPlateDto = z.infer<typeof PerpetualTrophyPlateDtoSchema>;
+
+export const PerpetualTrophyDtoSchema = z.object({
+  templateId: z.uuid().describe('The contest setup (template) the trophy\'s contests are made from: with `slotDefinitionIds`, the trophy\'s key.'),
+  slotDefinitionIds: z.array(z.uuid()).describe('For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone.'),
+  name: z.string().describe('The trophy\'s name, built by the API: what it is run on (the slot\'s proper name, else its event, else its sports league) and then its setup\'s name, such as "Masters Tiered: 1 golfer per tier", so two setups on one slot never share a name.'),
+  templateName: z.string().describe('The contest setup\'s name, the end of the trophy\'s name.'),
+  sportLeagueName: z.string(),
+  contestType: z.enum(ContestType),
+  plates: z.array(PerpetualTrophyPlateDtoSchema).describe('Newest Season first; a Season the league did not run it has no plate.'),
+}).describe('A perpetual trophy: a contest setup the league runs Season after Season, from its first Season.');
+export type PerpetualTrophyDto = z.infer<typeof PerpetualTrophyDtoSchema>;
+
+const SquadPerpetualPlateDtoSchema = z.object({
+  trophy: PerpetualTrophyDtoSchema.omit({ plates: true }).describe('The perpetual trophy the plate is on.'),
+  plate: PerpetualTrophyPlateDtoSchema,
+}).describe('One perpetual trophy plate a squad\'s name is on (#3140).');
+
 export const SquadHistoryDtoSchema = z.object({
   squadId: z.uuid(),
   medals: SquadMedalsDtoSchema,
   trophies: z.array(SquadTrophyDtoSchema).describe('Newest year first; within a year the championship first, then cups by sports league name.'),
   years: z.array(SquadYearDtoSchema).describe('The squad\'s year for every year the league has a championship or a cup season in, newest first.'),
+  plates: z.array(SquadPerpetualPlateDtoSchema).describe('Every perpetual trophy plate the squad\'s name is on (`listPerpetualTrophies`), newest Season first, then in the trophies\' order; a client keeps this order.'),
 }).describe('A squad\'s whole history in the league.');
 export type SquadHistoryDto = z.infer<typeof SquadHistoryDtoSchema>;
 
@@ -191,26 +217,6 @@ export const RecordListResponseSchema = z.object({
   records: z.array(RecordDtoSchema).describe('Every record somebody holds, in RecordType order; a record nobody holds yet is left out.'),
 }).describe('The league\'s record book.');
 export type RecordListResponse = z.infer<typeof RecordListResponseSchema>;
-
-export const PerpetualTrophyPlateDtoSchema = z.object({
-  seasonId: z.uuid().describe('The Season the plate is for.'),
-  seasonName: z.string().describe('The Season\'s name, such as "2025-26".'),
-  year: z.number().int().describe('The Season\'s championship year, which orders the plates.'),
-  contestIds: z.array(z.uuid()).describe('The Season\'s contests on the trophy, usually one; the one completed last first.'),
-  winners: z.array(ChampionshipSquadDtoSchema).describe('Every squad that won one of them, in name order: its 1st place squads, every one on a tie, or for squares the squad holding the final-score box. Empty when nobody placed.'),
-}).describe('One plate of a perpetual trophy: a Season\'s winners.');
-export type PerpetualTrophyPlateDto = z.infer<typeof PerpetualTrophyPlateDtoSchema>;
-
-export const PerpetualTrophyDtoSchema = z.object({
-  templateId: z.uuid().describe('The contest setup (template) the trophy\'s contests are made from: with `slotDefinitionIds`, the trophy\'s key.'),
-  slotDefinitionIds: z.array(z.uuid()).describe('For a ONE_SLOT setup, the slot definitions its contests cover (the Masters tiered and the Memorial tiered are two trophies); empty for a bracket or season-long pool, keyed by its template alone.'),
-  name: z.string().describe('The trophy\'s name, built by the API: what it is run on (the slot\'s proper name, else its event, else its sports league) and then its setup\'s name, such as "Masters Tiered: 1 golfer per tier", so two setups on one slot never share a name.'),
-  templateName: z.string().describe('The contest setup\'s name, the end of the trophy\'s name.'),
-  sportLeagueName: z.string(),
-  contestType: z.enum(ContestType),
-  plates: z.array(PerpetualTrophyPlateDtoSchema).describe('Newest Season first; a Season the league did not run it has no plate.'),
-}).describe('A perpetual trophy: a contest setup the league runs Season after Season, from its first Season.');
-export type PerpetualTrophyDto = z.infer<typeof PerpetualTrophyDtoSchema>;
 
 export const PerpetualTrophyListResponseSchema = z.object({
   trophies: z.array(PerpetualTrophyDtoSchema).describe('In sports league, name and setup name order.'),
@@ -280,5 +286,6 @@ registerSchema('RecordStandDto', RecordStandDtoSchema);
 registerSchema('RecordDto', RecordDtoSchema);
 registerSchema('RecordListResponse', RecordListResponseSchema);
 registerSchema('PerpetualTrophyPlateDto', PerpetualTrophyPlateDtoSchema);
+registerSchema('SquadPerpetualPlateDto', SquadPerpetualPlateDtoSchema);
 registerSchema('PerpetualTrophyDto', PerpetualTrophyDtoSchema);
 registerSchema('PerpetualTrophyListResponse', PerpetualTrophyListResponseSchema);
