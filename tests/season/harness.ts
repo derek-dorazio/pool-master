@@ -139,7 +139,7 @@ export async function must<T>(call: Promise<{ data: T }>, what: string): Promise
   try {
     return (await call).data;
   } catch (error) {
-    throw new Error(`${what} failed: ${JSON.stringify(error)}`, { cause: error });
+    throw new Error(`${what} failed: ${error instanceof Error ? error.message : JSON.stringify(error)}`, { cause: error });
   }
 }
 

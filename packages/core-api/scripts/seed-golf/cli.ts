@@ -77,7 +77,7 @@ function requireEnv(name: SeedEnvName): string {
 async function signIn(baseUrl: string, identifier: string, password: string): Promise<{ client: Client; isRootAdmin: boolean }> {
   const login = await loginUser({ client: createClient(createConfig({ baseUrl, throwOnError: true })), body: { identifier, password } })
     .catch((error: unknown) => {
-      throw new Error(`Sign-in as ${identifier} failed: ${JSON.stringify(error)}`);
+      throw new Error(`Sign-in as ${identifier} failed: ${error instanceof Error ? error.message : JSON.stringify(error)}`);
     });
   const { accessToken } = login.data.tokens;
   // A 429 from the root admin rate limit waits and sends again (#1834).
@@ -93,7 +93,7 @@ async function signIn(baseUrl: string, identifier: string, password: string): Pr
 async function siteEnvironment(baseUrl: string): Promise<string> {
   const version = await getVersion({ client: createClient(createConfig({ baseUrl, throwOnError: true })) })
     .catch((error: unknown) => {
-      throw new Error(`Reading ${baseUrl}/api/v1/version failed: ${JSON.stringify(error)}`);
+      throw new Error(`Reading ${baseUrl}/api/v1/version failed: ${error instanceof Error ? error.message : JSON.stringify(error)}`);
     });
   return version.data.environment;
 }

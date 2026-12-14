@@ -153,7 +153,6 @@ client.setConfig(
   createConfig<ClientOptions>({
     baseUrl: resolveBaseUrl(),
     credentials: 'include',
-    throwOnError: true,
   }),
 );
 
