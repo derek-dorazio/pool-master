@@ -141,11 +141,17 @@ Rules:
   is an ordinary adapter behind `SportDataProvider` whose reads return documents a root admin
   loaded through one route of the API, in the normalized shape every adapter already returns.
   The same sync jobs read it, so a loaded league gets the same writers, findings, runs, events
-  and audit as a fed one, and no code may tell the two apart. It is chosen only by the league's
-  selected provider, a model row, with no default and no fallback. Its provider rows are named
+  and audit as a fed one, and no code may tell the two apart. It is chosen only by a
+  model row, with no default and no fallback. It is never all or nothing: a later provider may
+  take some leagues or some kinds of data, so a league is to select one provider per sync kind
+  (events, field, scores, roster, box scores), with no priority order and no merging of two
+  providers' values. Selection per sync kind is decided and not yet built; today a league
+  selects one provider. Its provider rows are named
   for who stands behind the data (data we curate from published sources; test data), never for
-  a sport or a kind of data. The test data provider does not exist in production: its row is
-  not seeded there and the API refuses it there. This is what the mock provider was not: it
+  a sport or a kind of data. **Production holds no test data of any kind** (Derek,
+  2026-12-14): test data lives only on QA and test environments. The test data provider's row
+  is not seeded in production, and the API is to refuse there both a load for it and the
+  creation of a test slot (decided, not yet built). This is what the mock provider was not: it
   takes real data from a person, generates nothing, and the core knows nothing about it.
 - **Replays of a feed live in test code.** Recorded provider payloads, fake provider servers
   and fixture catalogs are test infrastructure under `tests/` (`rules/testing-rules.md` §1B

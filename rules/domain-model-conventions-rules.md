@@ -1067,7 +1067,8 @@ ticket never asks it again for one field: it reads the fact's policy, or propose
    - **Fill.** An admin may enter the value while the feed has none.
    - **Correct.** An admin may also replace a value the feed has stated.
    Results, box scores, names and statuses on real events are *correct* facts. Corrections are
-   exceptions and are expected to be rare.
+   exceptions and are expected to be rare. The three policies, and identity as feed only, are
+   on the decisions log (#3260, 2026-12-14).
 3. **An admin's entry is an `AdminOverride` row**, a fill or a correction, keyed to our own row
    (never a provider id, so it survives a provider switch), with who, when and why. Only an
    admin's entry makes a row; a feed's changes are the sync run's change rows. A closed row is
@@ -1085,8 +1086,8 @@ ticket never asks it again for one field: it reads the fact's policy, or propose
      feed sends a new different value. When the feed comes to agree, the override closes.
    - Entering the value the feed already has is refused; nothing is overridden.
    - Removing a fill returns the value to missing.
-5. **A value the system works out from fed data** (a tier, a price) follows the same rule: an
-   admin's placement holds for that one row, and every other row keeps following the feed.
+5. **A tier the system works out from fed data** follows the same rule: an admin's placement
+   holds for that one row, and every other row keeps following the feed.
 6. **The API states each action's consequence** (what the value becomes, whether a settled slot
    settles again) and the screen confirms it before acting. The screen works nothing out.
 

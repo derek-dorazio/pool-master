@@ -270,8 +270,10 @@ ready checks pass, within its league's window before the start.
   provider is a licensed feed, or the push provider, whose documents a root admin loads from a
   league's published sources and which the same sync jobs read (`architecture-rules.md` §2
   *Provider and Adapter Registry Discipline*). There is no admin-authored path for a live
-  league. An event an admin makes has no provider mapping and is a test event, on a labelled
-  test slot.
+  league. A switched-off league returns only through its own return ticket (`workflow-rules.md`
+  §1 *One global solution, never one sport's*). An event an admin makes has no provider mapping
+  and is a test event, on a labelled test slot, on QA and test environments only: production
+  holds no test data (`architecture-rules.md` §2 *Provider and Adapter Registry Discipline*).
 - **Every provider key lives in a `…ProviderMapping` table**, by inclusion only, and the
   provider itself is a table, so its settings are rows rather than environment config.
 - **The retired sync paths stay retired.** Scheduled event lists, scheduled results, the
@@ -659,7 +661,9 @@ operations and their codes are in `docs/DOMAIN-OPERATIONS.md`.
   `ProviderSyncFinding`. Where the feed is wrong, late or silent, a root admin fills or corrects
   the value as an admin override, with a note, and the feed and the override co-exist by one
   rule for every fact (`domain-model-conventions-rules.md` §17 *A fed value and an admin's override*;
-  Derek, 2026-12-14, replacing "no manual result entry" and the two waived-finding exceptions).
+  Derek, 2026-12-14, replacing "no manual result entry" (formerly ADR 0013), the two
+  waived-finding exceptions, and the 2026-12-10 decision of #3059 that limited the participant
+  edit to admin-owned columns).
   Overrides are exceptions, not a second way of entering results. Test events get their results
   from test data. Facts no feed states (playoff seeds, a slot's games the feed names no place
   for) are entered, and are not results.

@@ -13,7 +13,8 @@ specified in [`BACKGROUND-JOBS.md`](BACKGROUND-JOBS.md).
   leagues*).
 - **The sync owns a synced league's events** (domain-model-concepts §1 *The sync owns events*). It creates them, keeps their name,
   venue and dates current, loads their fields and games, and tiers and prices the field while
-  the event is a draft. **The provider wins** over an admin's edit of those details. A sync never
+  the event is a draft. **The provider wins** over an admin's edit of those details, until each fact's slice of the
+  override rule lands (domain-model-conventions-rules §17 *A fed value and an admin's override*). A sync never
   sets status: status follows the dates. A draft releases itself once its ready checks pass.
 - **Three syncs, one schedule.** Events (the league's event list), Field (participants and
   games) and Scores (live scores). One ingestion schedule covers every league; webhooks carry
