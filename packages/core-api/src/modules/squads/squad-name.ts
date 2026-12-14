@@ -88,6 +88,7 @@ export async function createUnderDefaultSquadName<T>(
   create: (name: string) => Promise<T>,
 ): Promise<T> {
   const base = buildDefaultSquadName(owner.firstName, owner.lastName);
+  // One insert per try, at most MAX_DEFAULT_NAME_ATTEMPTS; normally one.
   for (let attempt = 1; attempt <= MAX_DEFAULT_NAME_ATTEMPTS; attempt += 1) {
     const created = await create(attempt === 1 ? base : `${base} ${attempt}`).then(
       (team) => ({ team }),
