@@ -20404,7 +20404,7 @@ export interface components {
              * @description When the contest entry was last updated.
              */
             updatedAt: string;
-            /** @description The entry's picked participants, each naming its event. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them. */
+            /** @description The entry's picked participants, each naming its event, in lineup order (#3140): by the contest's event order, then tier 1 first, then the dearest first, a pick with no tier or price after those with one, then by name; a client keeps this order. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them. */
             participants?: {
                 pickId: string;
                 sportEventParticipantId: string;
@@ -20417,6 +20417,22 @@ export interface components {
                  * @description When the participant was added to the contest entry.
                  */
                 pickedAt: string;
+                /** @description In a tiered contest, the pick's tier (1 is the top) in the set its event's picks come from (#3140); null in any other contest, or for a pick in no tier. Show it as given. */
+                tierNumber: number | null;
+                /** @description In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given. */
+                price: number | null;
+            }[];
+            /** @description In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is. */
+            spends?: {
+                /**
+                 * Format: uuid
+                 * @description One of the contest's events the entry has picks in.
+                 */
+                sportEventId: string;
+                /** @description What the entry's picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by. */
+                spent: number;
+                /** @description The event's salary cap (#2050); null when its set has none. */
+                salaryCap: number | null;
             }[];
         };
         /** @description Contest entry participant detail. Picks remain pointers to event participants; scores are returned by the contest leaderboard endpoint. */
@@ -20432,6 +20448,22 @@ export interface components {
              * @description When the participant was added to the contest entry.
              */
             pickedAt: string;
+            /** @description In a tiered contest, the pick's tier (1 is the top) in the set its event's picks come from (#3140); null in any other contest, or for a pick in no tier. Show it as given. */
+            tierNumber: number | null;
+            /** @description In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given. */
+            price: number | null;
+        };
+        /** @description A budget entry's spend in one event (#3140). */
+        ContestEntrySpendDto: {
+            /**
+             * Format: uuid
+             * @description One of the contest's events the entry has picks in.
+             */
+            sportEventId: string;
+            /** @description What the entry's picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by. */
+            spent: number;
+            /** @description The event's salary cap (#2050); null when its set has none. */
+            salaryCap: number | null;
         };
         /** @enum {string} */
         ParticipantScoringDefinitionId: "STROKES_TO_PAR_TOTAL" | "FINISH_POSITION_POINTS" | "KNOCKOUT_ROUND_POINTS" | "COMPOSITE_TOTAL";
@@ -21514,7 +21546,7 @@ export interface components {
                  * @description When the contest entry was last updated.
                  */
                 updatedAt: string;
-                /** @description The entry's picked participants, each naming its event. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them. */
+                /** @description The entry's picked participants, each naming its event, in lineup order (#3140): by the contest's event order, then tier 1 first, then the dearest first, a pick with no tier or price after those with one, then by name; a client keeps this order. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them. */
                 participants?: {
                     pickId: string;
                     sportEventParticipantId: string;
@@ -21527,6 +21559,22 @@ export interface components {
                      * @description When the participant was added to the contest entry.
                      */
                     pickedAt: string;
+                    /** @description In a tiered contest, the pick's tier (1 is the top) in the set its event's picks come from (#3140); null in any other contest, or for a pick in no tier. Show it as given. */
+                    tierNumber: number | null;
+                    /** @description In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given. */
+                    price: number | null;
+                }[];
+                /** @description In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is. */
+                spends?: {
+                    /**
+                     * Format: uuid
+                     * @description One of the contest's events the entry has picks in.
+                     */
+                    sportEventId: string;
+                    /** @description What the entry's picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by. */
+                    spent: number;
+                    /** @description The event's salary cap (#2050); null when its set has none. */
+                    salaryCap: number | null;
                 }[];
             };
         };
@@ -21568,7 +21616,7 @@ export interface components {
                  * @description When the contest entry was last updated.
                  */
                 updatedAt: string;
-                /** @description The entry's picked participants, each naming its event. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them. */
+                /** @description The entry's picked participants, each naming its event, in lineup order (#3140): by the contest's event order, then tier 1 first, then the dearest first, a pick with no tier or price after those with one, then by name; a client keeps this order. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them. */
                 participants?: {
                     pickId: string;
                     sportEventParticipantId: string;
@@ -21581,6 +21629,22 @@ export interface components {
                      * @description When the participant was added to the contest entry.
                      */
                     pickedAt: string;
+                    /** @description In a tiered contest, the pick's tier (1 is the top) in the set its event's picks come from (#3140); null in any other contest, or for a pick in no tier. Show it as given. */
+                    tierNumber: number | null;
+                    /** @description In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given. */
+                    price: number | null;
+                }[];
+                /** @description In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is. */
+                spends?: {
+                    /**
+                     * Format: uuid
+                     * @description One of the contest's events the entry has picks in.
+                     */
+                    sportEventId: string;
+                    /** @description What the entry's picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by. */
+                    spent: number;
+                    /** @description The event's salary cap (#2050); null when its set has none. */
+                    salaryCap: number | null;
                 }[];
             };
         };
@@ -21633,7 +21697,7 @@ export interface components {
                  * @description When the contest entry was last updated.
                  */
                 updatedAt: string;
-                /** @description The entry's picked participants, each naming its event. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them. */
+                /** @description The entry's picked participants, each naming its event, in lineup order (#3140): by the contest's event order, then tier 1 first, then the dearest first, a pick with no tier or price after those with one, then by name; a client keeps this order. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them. */
                 participants?: {
                     pickId: string;
                     sportEventParticipantId: string;
@@ -21646,6 +21710,22 @@ export interface components {
                      * @description When the participant was added to the contest entry.
                      */
                     pickedAt: string;
+                    /** @description In a tiered contest, the pick's tier (1 is the top) in the set its event's picks come from (#3140); null in any other contest, or for a pick in no tier. Show it as given. */
+                    tierNumber: number | null;
+                    /** @description In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given. */
+                    price: number | null;
+                }[];
+                /** @description In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is. */
+                spends?: {
+                    /**
+                     * Format: uuid
+                     * @description One of the contest's events the entry has picks in.
+                     */
+                    sportEventId: string;
+                    /** @description What the entry's picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by. */
+                    spent: number;
+                    /** @description The event's salary cap (#2050); null when its set has none. */
+                    salaryCap: number | null;
                 }[];
             }[];
             /** @description The place of each of `entries` that its ACTIVE contest's leaderboard ranks, read from the same stored board the leaderboard answers from (#1565), so a list of contests needs no leaderboard read per contest. An entry with no place is left out: one in an OPEN contest, one not yet scored, any in a contest whose picks are not revealed yet, and any in a squares contest, whose grid has no places until it settles. */
@@ -21702,7 +21782,7 @@ export interface components {
                  * @description When the contest entry was last updated.
                  */
                 updatedAt: string;
-                /** @description The entry's picked participants, each naming its event. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them. */
+                /** @description The entry's picked participants, each naming its event, in lineup order (#3140): by the contest's event order, then tier 1 first, then the dearest first, a pick with no tier or price after those with one, then by name; a client keeps this order. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them. */
                 participants?: {
                     pickId: string;
                     sportEventParticipantId: string;
@@ -21715,6 +21795,22 @@ export interface components {
                      * @description When the participant was added to the contest entry.
                      */
                     pickedAt: string;
+                    /** @description In a tiered contest, the pick's tier (1 is the top) in the set its event's picks come from (#3140); null in any other contest, or for a pick in no tier. Show it as given. */
+                    tierNumber: number | null;
+                    /** @description In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given. */
+                    price: number | null;
+                }[];
+                /** @description In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is. */
+                spends?: {
+                    /**
+                     * Format: uuid
+                     * @description One of the contest's events the entry has picks in.
+                     */
+                    sportEventId: string;
+                    /** @description What the entry's picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by. */
+                    spent: number;
+                    /** @description The event's salary cap (#2050); null when its set has none. */
+                    salaryCap: number | null;
                 }[];
             }[];
         };

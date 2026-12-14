@@ -10,7 +10,7 @@ import {
 import { Pencil } from 'lucide-react';
 import { useEffect } from 'react';
 import { Link, useParams } from 'react-router';
-import type { ContestDto, ContestEntryDto } from '@/lib/api';
+import type { ContestDto, ContestEntryDto, ContestEntrySpendDto } from '@/lib/api';
 import {
   buildLeagueAdminContestPath,
   buildLeagueContestEntryPath,
@@ -45,7 +45,6 @@ import { ContestPagePending } from './contest-page-pending';
 import { EntryDetailsPeek } from './entry-details-peek';
 import { EntryLineupPicks } from './entry-lineup-picks';
 import { contestRosterParticipantNoun } from './contest-sport';
-import { lineupSpend, useLineupPickValues, type LineupPickValues } from './use-lineup-pick-values';
 import { EntryDetailsToggle } from './entry-details-toggle';
 import { useOpenEntryRows } from './use-open-entry-rows';
 import { useLandOnEntry, useLinkedEntry } from './use-linked-entry';
@@ -78,7 +77,7 @@ function opensToPicks(contest: Pick<ContestDto, 'contestFormat' | 'contestType'>
  * An entry's own line under its name: submitted, or a draft and how many picks it holds, and in a
  * budget contest what its picks cost of the cap.
  */
-function describeOwnEntry(entry: ContestEntryDto, currentSlot: ContestCoveredSlot | null, spend: ReturnType<typeof lineupSpend>) {
+function describeOwnEntry(entry: ContestEntryDto, currentSlot: ContestCoveredSlot | null, spend: ContestEntrySpendDto | undefined) {
   const status = entrySlotStatus(entry, currentSlot) === ContestEntryStatus.SUBMITTED
     ? displayString('page.contests.listSubmitted')
     : displayString('page.contests.listDraftPicks', { picks: formatPickCount(entry.picksCount) });
@@ -92,6 +91,11 @@ function describeOwnEntry(entry: ContestEntryDto, currentSlot: ContestCoveredSlo
 
 function formatPickCount(count: number) {
   return displayString('page.contests.listPicks', { count });
+}
+
+/** The entry's spend in the event the page shows, as the API gives it (#3140); none outside a budget contest. */
+function spendInEvent(entry: ContestEntryDto, sportEventId: string | undefined) {
+  return (entry.spends ?? []).find((spend) => spend.sportEventId === sportEventId);
 }
 
 /** The entry's picks in the event the page shows: a multi-event contest's entry holds each event's. */
@@ -113,7 +117,6 @@ function EntryRow({
   isMine,
   isOpen,
   leagueCode,
-  lineupValues,
   onToggle,
 }: {
   /** Whether the API says the viewer can change their entries' picks now (`canEditPicks`, #2873); ✎ on their own rows. */
@@ -128,8 +131,6 @@ function EntryRow({
   isMine: boolean;
   isOpen: boolean;
   leagueCode: string;
-  /** What the contest's lineup picks show beside their names, for the viewer's own rows. */
-  lineupValues: LineupPickValues | undefined;
   onToggle: () => void;
 }) {
   const picks = picksInEvent(entry, currentEventId);
@@ -173,7 +174,7 @@ function EntryRow({
         </span>
         {isMine ? (
           <Text as="span" className="mt-1 block" data-testid={`contest-board-entry-status-${entry.id}`} tone="muted" variant="caption">
-            {describeOwnEntry(entry, currentSlot, lineupSpend(picks, lineupValues))}
+            {describeOwnEntry(entry, currentSlot, spendInEvent(entry, currentEventId))}
             {survivorPick === null ? null : ` · ${survivorPick}`}
           </Text>
         ) : null}
@@ -220,7 +221,7 @@ function EntryRow({
           {contest.contestType === ContestType.PICK_EM ? (
             currentSlot?.sportEventId ? <PickEmEntryPicks contest={contest} entryId={entry.id} slot={{ ...currentSlot, sportEventId: currentSlot.sportEventId }} /> : null
           ) : (
-            <EntryLineupPicks entryId={entry.id} noun={contestRosterParticipantNoun(contest)} picks={picks} values={lineupValues} />
+            <EntryLineupPicks contestType={contest.contestType} entryId={entry.id} noun={contestRosterParticipantNoun(contest)} picks={picks} />
           )}
         </ExpandableRow>
       ) : (
@@ -298,12 +299,6 @@ export function ContestEntryListPage() {
   const currentCoveredSlot = contestQuery.data ? currentSlot(contestQuery.data) : null;
   const currentEvent = contestQuery.data ? eventOfCurrentSlot(contestQuery.data) : null;
   const currentEventId = currentEvent?.sportEventId;
-  const lineupValues = useLineupPickValues(
-    contestQuery.data?.contestType,
-    currentEventId ?? '',
-    currentEvent?.tierSetSeasonSlotId ?? '',
-    contestQuery.data !== undefined && opensToPicks(contestQuery.data) && myEntryIds.length > 0,
-  );
 
   useEffect(() => {
     if (contestQuery.isError) {
@@ -483,7 +478,6 @@ export function ContestEntryListPage() {
                 isOpen={openRows.isOpen(entry.id)}
                 key={entry.id}
                 leagueCode={leagueCode}
-                lineupValues={lineupValues}
                 onToggle={() => {
                   // Closing the linked entry drops it from the address, so a reload doesn't open it again.
                   if (entry.id === linkedMineId && openRows.isOpen(entry.id)) {

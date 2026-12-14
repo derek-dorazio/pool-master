@@ -248,7 +248,7 @@ function buildService(deps: Partial<ContestServiceDeps> = {}): ContestService {
     }),
     sportLeagues: { findById: jest.fn().mockResolvedValue({ id: 'pga-tour', name: 'PGA Tour' }) },
     eventParticipants: fieldReads(jest.fn().mockResolvedValue([]), jest.fn().mockResolvedValue([])),
-    tiers: { tierSetSlots: jest.fn().mockResolvedValue(new Map()) },
+    tiers: { tierSetSlots: jest.fn().mockResolvedValue(new Map()), pickValuesForSportEvents: jest.fn().mockResolvedValue(new Map()) },
     leaderboardSnapshots: new InMemoryLeaderboardSnapshots<StoredLeaderboard>(),
     leaderboardRebuilds: { contestsChanged: jest.fn(async () => undefined) },
     ...deps,
@@ -503,7 +503,7 @@ describe('ContestService', () => {
   describe('findTierSetSeasonSlots', () => {
     it('gives a tiered contest\'s events the Season slot of the first slot it covers holding a set, read from the contest\'s covered slots, and reads nothing for a pick\'em contest (#2044)', async () => {
       const tierSetSlots = jest.fn().mockResolvedValue(new Map([['event-1', { seasonSlotId: 'season-slot-r32' }]]));
-      const service = buildService({ tiers: { tierSetSlots } });
+      const service = buildService({ tiers: { tierSetSlots, pickValuesForSportEvents: jest.fn().mockResolvedValue(new Map()) } });
 
       const tiered = await service.findTierSetSeasonSlots(buildContest({ id: 'c-1', contestType: SharedDomainEnums.ContestType.TIERED, sportEventIds: ['event-1'], coveredSlotDefinitionIds: ['def-r32'] }));
       const pickEm = await service.findTierSetSeasonSlots(buildContest({ id: 'c-2', contestType: SharedDomainEnums.ContestType.PICK_EM, sportEventIds: ['event-1'] }));
@@ -2025,6 +2025,71 @@ describe('ContestService', () => {
       expect(entryRepo.update).toHaveBeenCalledWith('entry-1', { tiebreakerValue: -12 });
       await deliverQueuedEmail();
       expect(mailDelivery.send).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('entry lineups (#3140)', () => {
+    function lineupService(contestType: ContestType, pickValuesForSportEvents: jest.Mock) {
+      return buildService({
+        contests: createMockContestRepo({
+          findById: jest.fn().mockResolvedValue(buildContest({ id: 'contest-1', leagueId: 'league-1', contestType, sportEventIds: ['event-1'], coveredSlotDefinitionIds: ['def-1'], status: ContestStatus.ACTIVE })),
+        }),
+        configurations: createMockContestConfigurationRepo(),
+        memberships: createMockMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership()) }),
+        squads: createMockSquadRepo(),
+        squadMemberships: createMockSquadMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue(ACTIVE_SQUAD_MEMBERSHIP) }),
+        entries: createMockEntryRepo({
+          findByIdWithSquad: jest.fn().mockResolvedValue(DEFAULT_ENTRY_WITH_SQUAD),
+          findByContestWithSquad: jest.fn().mockResolvedValue([DEFAULT_ENTRY_WITH_SQUAD]),
+        }),
+        picks: fakeContestEntryPickRepo({
+          countByEntries: jest.fn().mockResolvedValue(new Map([['entry-1', 2]])),
+          findByEntriesWithParticipant: jest.fn().mockResolvedValue([
+            buildReceiptPick('pick-1', 'sep-1', 'participant-1', 'Rory McIlroy', '2026-05-01T00:00:00.000Z'),
+            buildReceiptPick('pick-2', 'sep-2', 'participant-2', 'Scottie Scheffler', '2026-05-01T00:00:00.000Z'),
+          ]),
+        }),
+        tiers: { tierSetSlots: jest.fn().mockResolvedValue(new Map()), pickValuesForSportEvents },
+      });
+    }
+
+    it('gives an entry\'s picks their tiers from the set the contest picks from, tier 1 first, in one read of the set', async () => {
+      const pickValuesForSportEvents = jest.fn().mockResolvedValue(new Map([['event-1', {
+        salaryCap: null,
+        byRowId: new Map([['sep-1', { tierNumber: 2, price: null }], ['sep-2', { tierNumber: 1, price: null }]]),
+      }]]));
+      const service = lineupService(ContestType.TIERED, pickValuesForSportEvents);
+
+      const { entry } = await service.getEntryDetail('contest-1', 'entry-1', 'user-1');
+
+      expect(entry.participants?.map((pick) => [pick.participantName, pick.tierNumber])).toEqual([['Scottie Scheffler', 1], ['Rory McIlroy', 2]]);
+      expect(entry.spends).toEqual([]);
+      expect(pickValuesForSportEvents).toHaveBeenCalledTimes(1);
+      expect(pickValuesForSportEvents).toHaveBeenCalledWith(['event-1'], { coveredSlotDefinitionIds: ['def-1'], setKind: TierSetKind.FIELD });
+    });
+
+    it('lists a budget entry\'s picks dearest first with its spend against the cap', async () => {
+      const pickValuesForSportEvents = jest.fn().mockResolvedValue(new Map([['event-1', {
+        salaryCap: 50_000,
+        byRowId: new Map([['sep-1', { tierNumber: null, price: 12_000 }], ['sep-2', { tierNumber: null, price: 9_500 }]]),
+      }]]));
+      const service = lineupService(ContestType.BUDGET_PICK, pickValuesForSportEvents);
+
+      const { entries } = await service.listEntries('contest-1', 'user-1');
+
+      expect(entries[0]?.participants?.map((pick) => [pick.participantName, pick.price])).toEqual([['Rory McIlroy', 12_000], ['Scottie Scheffler', 9_500]]);
+      expect(entries[0]?.spends).toEqual([{ sportEventId: 'event-1', spent: 21_500, salaryCap: 50_000 }]);
+      expect(pickValuesForSportEvents).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads no set for a contest whose picks show neither tier nor price', async () => {
+      const pickValuesForSportEvents = jest.fn();
+      const service = lineupService(ContestType.RANDOM_DRAW, pickValuesForSportEvents);
+
+      const { entries } = await service.listEntries('contest-1', 'user-1');
+
+      expect(entries[0]?.participants?.map((pick) => [pick.participantName, pick.tierNumber, pick.price])).toEqual([['Rory McIlroy', null, null], ['Scottie Scheffler', null, null]]);
+      expect(pickValuesForSportEvents).not.toHaveBeenCalled();
     });
   });
 

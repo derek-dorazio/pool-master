@@ -1,50 +1,34 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import { formatDollars, type SportNoun } from '@poolmaster/shared/domain';
+import { ContestType, formatDollars, type SportNoun } from '@poolmaster/shared/domain';
 import type { ContestEntryParticipantDetailDto } from '@/lib/api';
 import { Text } from '@/features/shared/ui';
 import { upperFirst } from '@/lib/upper-first';
-import type { LineupPickValues } from './use-lineup-pick-values';
 
 /** The name track takes the slack; the value track is the leaderboard's total track. */
 const GRID_COLUMNS = 'minmax(6rem,1fr) minmax(48px,auto)';
 
-function valueHeading(values: LineupPickValues | undefined) {
-  switch (values?.kind) {
-    case 'tier':
+/** The value column's heading: a tiered lineup's tiers, a budget lineup's prices, and none for any other. */
+function valueHeading(contestType: ContestType) {
+  switch (contestType) {
+    case ContestType.TIERED:
       return displayString('page.contests.lineupTier');
-    case 'price':
+    case ContestType.BUDGET_PICK:
       return displayString('page.contests.lineupPrice');
-    case 'none':
-    case undefined:
+    case ContestType.RANDOM_DRAW:
+    case ContestType.CLUTCH_CARD:
+    case ContestType.PICK_EM:
+    case ContestType.BRACKET:
+    case ContestType.SQUARES:
+    case ContestType.SURVIVOR:
       return null;
   }
 }
 
-function pickValue(pick: ContestEntryParticipantDetailDto, values: LineupPickValues | undefined): number | undefined {
-  switch (values?.kind) {
-    case 'tier':
-      return values.tierNumberByFieldRowId.get(pick.sportEventParticipantId);
-    case 'price':
-      return values.priceByFieldRowId.get(pick.sportEventParticipantId);
-    case 'none':
-    case undefined:
-      return undefined;
-  }
-}
-
-/** Tier 1 first, the dearest pick first, else by name: the order the pick screen lays them out. */
-function orderPicks(picks: readonly ContestEntryParticipantDetailDto[], values: LineupPickValues | undefined) {
-  return [...picks].sort((left, right) => {
-    const leftValue = pickValue(left, values);
-    const rightValue = pickValue(right, values);
-    if (leftValue !== undefined && rightValue !== undefined && leftValue !== rightValue) {
-      return values?.kind === 'price' ? rightValue - leftValue : leftValue - rightValue;
-    }
-    if ((leftValue === undefined) !== (rightValue === undefined)) {
-      return leftValue === undefined ? 1 : -1;
-    }
-    return left.participantName.localeCompare(right.participantName);
-  });
+/** A pick's value as the API gives it: its tier in a tiered contest, its price in a budget one, else nothing. */
+function pickValue(pick: ContestEntryParticipantDetailDto) {
+  if (pick.tierNumber !== null) return String(pick.tierNumber);
+  if (pick.price !== null) return formatDollars(pick.price);
+  return null;
 }
 
 /**
@@ -53,22 +37,21 @@ function orderPicks(picks: readonly ContestEntryParticipantDetailDto[], values: 
  * contest, its price in a budget one, and nothing beside it in a random draw. No scores yet.
  */
 export function EntryLineupPicks({
+  contestType,
   entryId,
   noun,
   picks,
-  values,
 }: {
+  contestType: ContestType;
   entryId: string;
   noun: SportNoun;
-  /** The entry's picks in the event shown. */
+  /** The entry's picks in the event shown, in the API's lineup order, each with its tier or price (#3140). */
   picks: readonly ContestEntryParticipantDetailDto[];
-  /** Undefined while the event's values load: the picks show by name meanwhile. */
-  values: LineupPickValues | undefined;
 }) {
   if (picks.length === 0) {
     return <Text as="p" className="px-4 py-3" tone="muted" variant="meta">{displayString('page.contests.lineupNoPicks')}</Text>;
   }
-  const heading = valueHeading(values);
+  const heading = valueHeading(contestType);
   return (
     <div className="divide-y divide-border" data-testid={`contest-entry-picks-${entryId}`}>
       <div
@@ -79,8 +62,8 @@ export function EntryLineupPicks({
         <Text variant="label">{upperFirst(noun.one)}</Text>
         <Text className="text-right" variant="label">{heading}</Text>
       </div>
-      {orderPicks(picks, values).map((pick) => {
-        const value = pickValue(pick, values);
+      {picks.map((pick) => {
+        const value = pickValue(pick);
         return (
           <div
             className="grid items-baseline gap-2 px-4 py-2"
@@ -92,7 +75,7 @@ export function EntryLineupPicks({
               {pick.participantName}
             </Text>
             <Text className="text-right" data-testid={`contest-entry-pick-value-${entryId}-${pick.participantId}`} size="sm" tone="default" variant="value">
-              {value === undefined ? null : values?.kind === 'price' ? formatDollars(value) : String(value)}
+              {value}
             </Text>
           </div>
         );

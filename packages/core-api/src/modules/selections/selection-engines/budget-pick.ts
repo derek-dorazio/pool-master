@@ -9,7 +9,7 @@
  * spent against the cap. Money is summed in whole cents, never as floats.
  */
 
-import { ContestType, toCents } from '@poolmaster/shared/domain';
+import { ContestType, lineupSpent, toCents } from '@poolmaster/shared/domain';
 import { LineupIssueKind, type LineupIssue, type SelectionParticipant } from '../types';
 import {
   completenessIssues,
@@ -27,11 +27,11 @@ function salaryCapOf(configuration: EngineRules, salaryCap: number | null): numb
 }
 
 /**
- * What the picks cost, in cents. A pick with no price adds nothing: the engine refuses to pick
- * an unpriced golfer and prices are frozen at release, so a held pick always has one.
+ * What the picks cost, in cents (`lineupSpent`). The engine refuses to pick an unpriced golfer and
+ * prices are frozen at release, so a held pick always has one.
  */
 function spentCents(picks: readonly LineupPick[]): number {
-  return picks.reduce((sum, pick) => sum + (pick.price === undefined ? 0 : toCents(pick.price)), 0);
+  return toCents(lineupSpent(picks.map((pick) => pick.price)));
 }
 
 /** The lowest place in the lineup no held pick occupies, so a removed pick's place is reused. */

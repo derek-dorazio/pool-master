@@ -159,7 +159,10 @@ function buildEntry(overrides: Partial<{
     participantId: string;
     participantName: string;
     pickedAt: string;
+    tierNumber: number | null;
+    price: number | null;
   }> | undefined;
+  spends: Array<{ sportEventId: string; spent: number; salaryCap: number | null }>;
 }> = {}) {
   return {
     id: overrides.id ?? 'entry-1',
@@ -176,7 +179,7 @@ function buildEntry(overrides: Partial<{
     picksCount: overrides.picksCount ?? 0,
     createdAt: '2026-04-15T00:00:00.000Z',
     updatedAt: '2026-04-15T00:00:00.000Z',
-    ...(overrides.participants !== undefined ? { participants: overrides.participants } : {}),
+    ...(overrides.participants !== undefined ? { participants: overrides.participants, spends: overrides.spends ?? [] } : {}),
   };
 }
 
@@ -206,12 +209,6 @@ function primeMocks(opts?: {
   canEditPicks?: boolean;
   /** Whether the API says the viewer manages the contest; as their league role says unless given. */
   canManage?: boolean;
-  /** The event's field rows' tier ids and prices, by field row id; none unless given. */
-  field?: Record<string, { tierId?: string; price?: number }>;
-  /** The event's tiers, by id; none unless given. */
-  tiers?: Record<string, number>;
-  /** The budget contests' cap on the event; none unless given. */
-  salaryCap?: number;
 }) {
   const contestStatus = opts?.contestStatus ?? 'OPEN';
     const entries = opts?.entries ?? [];
@@ -261,40 +258,11 @@ function primeMocks(opts?: {
     },
   });
 
-  const field = {
-    data: {
-      participants: Object.entries(opts?.field ?? {}).map(([id, values]) => ({
-        id,
-        sportEventId: 'event-1',
-        valuation: {
-          id: `valuation-${id}`,
-          sportEventTierId: values.tierId ?? null,
-          tierOrderIndex: null,
-          tierAssignedSource: null,
-          price: values.price ?? null,
-          priceAssignedSource: null,
-        },
-      })),
-    },
-  };
-  listEventParticipantsMock.mockResolvedValue(field);
-  listEventSlotParticipantsMock.mockResolvedValue(field);
-  listEventSlotTiersMock.mockResolvedValue({
-    data: {
-      tiers: Object.entries(opts?.tiers ?? {}).map(([id, tierNumber]) => ({
-        id, sportEventId: 'event-1', tierKey: `tier-${tierNumber}`, tierNumber,
-      })),
-    },
-  });
-  getEventMock.mockResolvedValue({
-    data: {
-      event: {
-        id: 'event-1',
-        name: 'The Masters',
-        pricing: opts?.salaryCap === undefined ? null : { salaryCap: opts.salaryCap },
-      },
-    },
-  });
+  // The page reads nothing of the event's field, tiers or pricing for a lineup (#3140): the entries carry it.
+  listEventParticipantsMock.mockResolvedValue({ data: { participants: [] } });
+  listEventSlotParticipantsMock.mockResolvedValue({ data: { participants: [] } });
+  listEventSlotTiersMock.mockResolvedValue({ data: { tiers: [] } });
+  getEventMock.mockResolvedValue({ data: { event: { id: 'event-1', name: 'The Masters', pricing: null } } });
 
   listContestEntriesMock.mockResolvedValue({
     data: {
@@ -349,8 +317,8 @@ function primeMocks(opts?: {
 }
 
 const PICKS = [
-  { pickId: 'pick-2', sportEventParticipantId: 'sep-2', sportEventId: 'event-1', participantId: 'participant-2', participantName: 'Scottie Scheffler', pickedAt: '2026-04-01T00:00:00.000Z' },
-  { pickId: 'pick-1', sportEventParticipantId: 'sep-1', sportEventId: 'event-1', participantId: 'participant-1', participantName: 'Rory McIlroy', pickedAt: '2026-04-01T00:00:00.000Z' },
+  { pickId: 'pick-1', sportEventParticipantId: 'sep-1', sportEventId: 'event-1', participantId: 'participant-1', participantName: 'Rory McIlroy', pickedAt: '2026-04-01T00:00:00.000Z', tierNumber: null, price: null },
+  { pickId: 'pick-2', sportEventParticipantId: 'sep-2', sportEventId: 'event-1', participantId: 'participant-2', participantName: 'Scottie Scheffler', pickedAt: '2026-04-01T00:00:00.000Z', tierNumber: null, price: null },
 ];
 
 const MINE = buildEntry({ id: 'entry-1', squadId: 'squad-1', name: 'Birdie Hunters 1', picksCount: 2, participants: PICKS });
@@ -509,38 +477,51 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     scroll.mockRestore();
   });
 
-  it('opens the viewer\'s tiered entry to its picks, tier 1 first, each with its tier and team from the tier set of the slot the contest picks from, and closes it again', async () => {
-    primeMocks({ entries: [MINE], field: { 'sep-1': { tierId: 'tier-b' }, 'sep-2': { tierId: 'tier-a' } }, tiers: { 'tier-a': 1, 'tier-b': 2 } });
+  it('opens the viewer\'s tiered entry to its picks in the API\'s lineup order, each with the tier the API gives, reading nothing of the event, and closes it again', async () => {
+    const [rory, scottie] = PICKS;
+    primeMocks({ entries: [buildEntry({ ...MINE, participants: [{ ...scottie, tierNumber: 1 }, { ...rory, tierNumber: 2 }], spends: [] })] });
 
     renderContestBoard();
 
     const picks = await screen.findByTestId('contest-entry-picks-entry-1');
-    await waitFor(() => expect(within(picks).getAllByTestId(/^contest-entry-pick-entry-1-participant/).map((row) => row.textContent)).toEqual([
+    expect(within(picks).getAllByTestId(/^contest-entry-pick-entry-1-participant/).map((row) => row.textContent)).toEqual([
       'Scottie Scheffler1',
       'Rory McIlroy2',
-    ]));
+    ]);
     expect(within(picks).getByTestId('contest-entry-picks-head-entry-1')).toHaveTextContent(/^GolferTier$/);
-    expect(listEventSlotParticipantsMock).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'event-1', seasonSlotId: 'slot-1' } }));
-    expect(listEventSlotTiersMock).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'event-1', seasonSlotId: 'slot-1' } }));
+    expect(listEventSlotParticipantsMock).not.toHaveBeenCalled();
+    expect(listEventSlotTiersMock).not.toHaveBeenCalled();
     expect(getEventMock).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByTestId('contest-board-toggle-entry-1'));
     expect(screen.queryByTestId('contest-entry-picks-entry-1')).not.toBeInTheDocument();
   });
 
-  it('shows a budget entry\'s picks dearest first with their prices, and what they cost of the cap on its status line', async () => {
-    primeMocks({ entries: [MINE], contestType: 'BUDGET_PICK', field: { 'sep-1': { price: 12_000 }, 'sep-2': { price: 9_500 } }, salaryCap: 50_000 });
+  it('shows a budget entry\'s picks in the API\'s order with their prices, and the spend the API gives of the cap on its status line', async () => {
+    const [rory, scottie] = PICKS;
+    primeMocks({
+      entries: [buildEntry({ ...MINE, participants: [{ ...rory, price: 12_000 }, { ...scottie, price: 9_500 }], spends: [{ sportEventId: 'event-1', spent: 21_500, salaryCap: 50_000 }] })],
+      contestType: 'BUDGET_PICK',
+    });
 
     renderContestBoard();
 
     const picks = await screen.findByTestId('contest-entry-picks-entry-1');
-    await waitFor(() => expect(within(picks).getAllByTestId(/^contest-entry-pick-entry-1-participant/).map((row) => row.textContent)).toEqual([
+    expect(within(picks).getAllByTestId(/^contest-entry-pick-entry-1-participant/).map((row) => row.textContent)).toEqual([
       'Rory McIlroy$12,000',
       'Scottie Scheffler$9,500',
-    ]));
+    ]);
     expect(within(picks).getByTestId('contest-entry-picks-head-entry-1')).toHaveTextContent(/^GolferPrice$/);
     expect(await screen.findByText('Submitted · $21,500 of $50,000')).toBeInTheDocument();
-    expect(listEventSlotTiersMock).not.toHaveBeenCalled();
+    expect(listEventSlotParticipantsMock).not.toHaveBeenCalled();
+  });
+
+  it('shows a budget entry\'s spend with no cap when the API gives none', async () => {
+    primeMocks({ entries: [buildEntry({ ...MINE, spends: [{ sportEventId: 'event-1', spent: 21_500, salaryCap: null }] })], contestType: 'BUDGET_PICK' });
+
+    renderContestBoard();
+
+    expect(await screen.findByTestId('contest-board-entry-status-entry-1')).toHaveTextContent(/\$21,500/);
   });
 
   it('shows a random draw entry\'s drawn picks by name with nothing beside them, reading nothing of the event', async () => {

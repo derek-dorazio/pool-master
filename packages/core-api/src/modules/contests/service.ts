@@ -111,7 +111,6 @@ import {
   toContestEntryDto,
   toContestLeaderboardResponse,
   type ContestEntryEventResultRow,
-  type ContestEntryParticipantRow,
   type ContestEntryStandingRow,
   type ContestLeaderboardEntryRow,
   type ContestLeaderboardModel,
@@ -178,7 +177,8 @@ import {
 } from './entry-window';
 import type { EventFieldReads, SportEventParticipantView } from '../events/sport-event-participant-service';
 import { batchedLeaderboardDeps } from './batched-leaderboard-reads';
-import type { ParticipantValuationView, SportEventTierService } from '../events/sport-event-tier-service';
+import type { EventPickValues, ParticipantValuationView, SportEventTierService } from '../events/sport-event-tier-service';
+import { entryLineup, lineupValueShown, type EntryLineup } from './entry-lineup';
 import { contestEntriesCap, type PlanEntitlements, type PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import {
   emailRecipientOf,
@@ -275,8 +275,8 @@ export interface ContestServiceDeps {
   eventParticipants: EventFieldReads;
   /** The players' stored Game scores summed, which a Clutch Card ranks by (#2030). */
   compositeTotals: Pick<GamePlayerScoreRepository, 'findCompositeTotals'>;
-  /** The set each event of a tiered or budget contest picks from (#2044). */
-  tiers: Pick<SportEventTierService, 'tierSetSlots'>;
+  /** The set each event of a tiered or budget contest picks from (#2044), and its picks' tiers and prices in it (#3140). */
+  tiers: Pick<SportEventTierService, 'tierSetSlots' | 'pickValuesForSportEvents'>;
   /** The league's plan caps (#947): how many entries a contest may hold. */
   planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>;
   /** Each contest's expansion (#987), for the cap a contest read shows. */
@@ -443,6 +443,20 @@ export class ContestService {
     if (tierSetKindOf(contest.contestType) === null) return new Map();
     const slots = await this.deps.tiers.tierSetSlots(contest.sportEventIds, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds));
     return new Map([...slots].map(([sportEventId, slot]) => [sportEventId, slot.seasonSlotId]));
+  }
+
+  /**
+   * The entries' shown picks as their lineups show them (#3140, `entryLineup`): each pick's tier or
+   * price in the set its event's picks come from (`findTierSetSeasonSlots`'s), in lineup order, and
+   * a budget entry's spends. One read of the sets however many entries; none for a contest whose
+   * picks show neither.
+   */
+  private async lineupsOf(contest: Contest, picksByEntry: ReadonlyMap<string, readonly ContestEntryPickWithParticipant[]>): Promise<Map<string, EntryLineup>> {
+    const sportEventIds = [...new Set([...picksByEntry.values()].flatMap((picks) => picks.map((pick) => pick.sportEventId)))];
+    const values = lineupValueShown(contest.contestType) === null || sportEventIds.length === 0
+      ? new Map<string, EventPickValues>()
+      : await this.deps.tiers.pickValuesForSportEvents(sportEventIds, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds));
+    return new Map([...picksByEntry].map(([entryId, picks]) => [entryId, entryLineup(contest, picks, values)]));
   }
 
   /** The contest's events, in its sequence order. */
@@ -872,7 +886,7 @@ export class ContestService {
         name: row.squadName,
       },
       // Another squad's entry lists no picks at all (rather than none) until an event is revealed.
-      isOwner || picksRevealed ? visiblePicks.map(toContestEntryParticipantRow) : null,
+      isOwner || picksRevealed ? (await this.lineupsOf(context.contest, new Map([[row.id, visiblePicks]]))).get(row.id) ?? null : null,
     );
 
     return { entry };
@@ -2190,11 +2204,12 @@ export class ContestService {
     const ownEntryIds = new Set(options.requesterSquadId
       ? rows.filter((row) => row.squadId === options.requesterSquadId).map((row) => row.id)
       : []);
-    const participantsByEntry = new Map<string, ContestEntryParticipantRow[]>();
+    const shownByEntry = new Map<string, ContestEntryPickWithParticipant[]>(rows.map((row) => [row.id, []]));
     for (const pick of picks) {
       if (!ownEntryIds.has(pick.entryId) && !options.revealedEventIds.has(pick.sportEventId)) continue;
-      participantsByEntry.set(pick.entryId, [...(participantsByEntry.get(pick.entryId) ?? []), toContestEntryParticipantRow(pick)]);
+      shownByEntry.get(pick.entryId)?.push(pick);
     }
+    const lineups = await this.lineupsOf(contest, shownByEntry);
 
     return rows.map((row) => toContestEntryDto(
       {
@@ -2203,7 +2218,7 @@ export class ContestService {
       },
       { name: row.squadName },
       // Another squad's entry lists no picks at all (rather than none) until an event is revealed.
-      ownEntryIds.has(row.id) || options.revealedEventIds.size > 0 ? (participantsByEntry.get(row.id) ?? []) : null,
+      ownEntryIds.has(row.id) || options.revealedEventIds.size > 0 ? lineups.get(row.id) ?? null : null,
     ));
   }
 
@@ -2373,18 +2388,6 @@ function entriesLockedError(): ContestEntryOperationError {
 
 function buildDefaultEntryName(squadName: string, entryNumber: number): string {
   return `${squadName} ${entryNumber}`;
-}
-
-/** A pick as a contest entry shows it: the pick and the participant it points at. */
-function toContestEntryParticipantRow(pick: ContestEntryPickWithParticipant): ContestEntryParticipantRow {
-  return {
-    pickId: pick.id,
-    sportEventParticipantId: pick.sportEventParticipantId,
-    sportEventId: pick.sportEventId,
-    participantId: pick.participant.participantId,
-    participantName: pick.participant.participantName,
-    pickedAt: pick.pickedAt,
-  };
 }
 
 function buildEntryTierSelections(

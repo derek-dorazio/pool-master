@@ -1024,7 +1024,7 @@ export class InMemoryContestWorld {
       sportEvents: this.sportEventRepo(),
       sportLeagues: this.sportLeagueRepo(),
       eventParticipants: fieldReads(async () => []),
-      tiers: { tierSetSlots: async () => new Map() },
+      tiers: { tierSetSlots: async () => new Map(), pickValuesForSportEvents: async () => new Map() },
       planEntitlements: this.planEntitlements(),
       ...overrides,
     };
