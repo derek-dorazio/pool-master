@@ -1,9 +1,8 @@
 /**
  * One per-address limit on every root admin route (#1834, #1858). A route is a root admin route
- * when `requireRootAdmin` guards it, as its own `onRequest` or through `restrictToRootAdmin` on
- * its module; each such route gets `ROOT_ADMIN_REQUESTS_PER_MINUTE` requests a minute from one
- * address, counted per route, and more answer 429 ROOT_ADMIN_RATE_LIMITED. A route that sets its
- * own `config.rateLimit` keeps it (Activity's retry, which queues a job, takes fewer). No module
+ * when its `access` admits root admins only (#3161); each such route gets
+ * `ROOT_ADMIN_REQUESTS_PER_MINUTE` requests a minute from one address, counted per route, and more
+ * answer 429 ROOT_ADMIN_RATE_LIMITED. A route that sets its own `config.rateLimit` keeps it (Activity's retry, which queues a job, takes fewer). No module
  * registers a limiter of its own.
  *
  * Registered once at the root, before every module, so its route hook sees every route. The store
@@ -15,7 +14,7 @@ import fp from 'fastify-plugin';
 import type { FastifyInstance, RouteOptions } from 'fastify';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
-import { ROOT_ADMIN_ONLY, requireRootAdmin } from '../core/root-admin-guard';
+import { isRootAdminOnly } from './route-access';
 
 /**
  * Requests one address may make a minute on each root admin route. The admin screens make a
@@ -39,11 +38,9 @@ class RootAdminRateLimitError extends Error {
   }
 }
 
-/** Whether `requireRootAdmin` guards the route, as its own hook or its module's. */
-function isRootAdminRoute(instance: FastifyInstance, routeOptions: RouteOptions): boolean {
-  const own = routeOptions.onRequest;
-  const guarded = Array.isArray(own) ? own.includes(requireRootAdmin) : own === requireRootAdmin;
-  return guarded || instance.hasDecorator(ROOT_ADMIN_ONLY);
+/** Whether only root admins may call the route: the auth guard copied its `access` into its config by now (#3161). */
+function isRootAdminRoute(routeOptions: RouteOptions): boolean {
+  return isRootAdminOnly(routeOptions.config?.access);
 }
 
 /** Every root admin route documents the 429, and says what sets it off. */
@@ -63,8 +60,8 @@ function documentLimit(routeOptions: RouteOptions, max: number): void {
 
 export const rootAdminRateLimitPlugin = fp(async (fastify: FastifyInstance) => {
   // Added before the limiter's own route hook, so the limiter reads the config set here.
-  fastify.addHook('onRoute', function markRootAdminRoute(this: FastifyInstance, routeOptions) {
-    if (!isRootAdminRoute(this, routeOptions)) return;
+  fastify.addHook('onRoute', function markRootAdminRoute(routeOptions) {
+    if (!isRootAdminRoute(routeOptions)) return;
     const config = (routeOptions.config ?? {}) as { rateLimit?: { max: number; timeWindow: number } };
     const limit = config.rateLimit ?? ROOT_ADMIN_RATE_LIMIT;
     routeOptions.config = { ...config, rateLimit: limit };

@@ -81,6 +81,8 @@ import { InMemoryLeaderboardSnapshots } from './in-memory-leaderboard-snapshots'
 import { sportRowKeys } from './sport-rows';
 import { entrySlotOfEventInFixture } from './contest-rows';
 import { previousEditionIdsAmong } from './sport-event-rows';
+import { takenKeyError } from './unique-key-taken';
+import { UniqueKey } from '../../packages/core-api/src/core/unique-key-taken';
 
 /** The status an event's slots stand at when it is seeded at a status: what bubbling would have left them at. */
 const SEASON_SLOT_STATUS_OF_EVENT: Record<SportEventStatus, SeasonSlotStatus> = {
@@ -632,6 +634,13 @@ export class InMemoryContestWorld {
     return this.setEntrySlotStatus(id, slotId, status, at);
   }
 
+  /** Whether another of the team's entries in the contest holds `name`, case ignored (citext, #3151). */
+  private entryNameTaken(contestId: string, squadId: string, name: string, exceptId: string | null): boolean {
+    const key = name.toLowerCase();
+    return [...this.entries.values()].some((entry) => entry.contestId === contestId && entry.squadId === squadId
+      && entry.id !== exceptId && entry.name.toLowerCase() === key);
+  }
+
   entryRepo(): ContestEntryRepository {
     return {
       findByIdWithSquad: async (id) => {
@@ -697,6 +706,8 @@ export class InMemoryContestWorld {
           return { status: 'squadLimitReached', entriesPerSquad: limits.entriesPerSquad };
         }
         const entryNumber = own.reduce((highest, entry) => Math.max(highest, entry.entryNumber), 0) + 1;
+        // The adapter's unique key: one name per team's entries in a contest, case ignored (#3151).
+        if (this.entryNameTaken(input.contestId, input.squadId, input.nameOf(entryNumber), null)) throw await takenKeyError(UniqueKey.CONTEST_ENTRY_NAME);
         const now = this.tick();
         const { contestSeasonSlotIds, tiebreakerValue, nameOf, ...fields } = input;
         const entry: ContestEntry = {
@@ -719,6 +730,7 @@ export class InMemoryContestWorld {
       update: async (id, updates) => {
         const existing = this.entries.get(id);
         if (!existing) throw new Error(`Record to update not found: entry ${id}`);
+        if (updates.name !== undefined && this.entryNameTaken(existing.contestId, existing.squadId, updates.name, id)) throw await takenKeyError(UniqueKey.CONTEST_ENTRY_NAME);
         const { tiebreakerValue, ...fields } = updates;
         // The adapter writes a tiebreaker onto the entry's slot rows (a roster entry has one).
         const slots = tiebreakerValue === undefined

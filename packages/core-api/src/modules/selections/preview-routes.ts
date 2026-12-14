@@ -6,11 +6,12 @@ import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import { PrismaLeagueMembershipRepository } from '../../adapters';
 import { getAppPrisma } from '../../core/prisma-context';
-import { requireCommissioner } from '../leagues/permissions';
+import { leagueFromPath, leagueScope } from '../leagues/permissions';
 import type { PlanModuleOptions } from '../plans/routes';
 import { createPickPreviewHandlers } from './preview-handler';
 import type { SelectionsModuleOptions } from './routes';
 import { createPredictionService, createSelectionService } from './wiring';
+import { AccessRole } from '../../plugins/route-access';
 
 const PREVIEW_WRITES_NOTHING = 'It writes nothing: no contest, entry or pick is created, and the trial picks are only read back.';
 
@@ -48,7 +49,7 @@ export function pickPreviewModule(fastify: FastifyInstance, opts: PlanModuleOpti
         409: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: handlers.previewRosterPicks,
   });
 
@@ -68,7 +69,7 @@ export function pickPreviewModule(fastify: FastifyInstance, opts: PlanModuleOpti
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: handlers.previewGamePicks,
   });
 }

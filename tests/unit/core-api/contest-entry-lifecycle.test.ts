@@ -356,6 +356,14 @@ describe('ContestService entries — renaming and tiebreakers', () => {
       .rejects.toMatchObject({ code: 'CONTEST_ENTRY_NAME_DUPLICATE' });
   });
 
+  it('refuses a new entry with CONTEST_ENTRY_NAME_DUPLICATE when the team renamed another entry to the name it would take', async () => {
+    const { owner, contest, service } = setup();
+    const first = await service.createEntry(contest.id, owner.id);
+    await service.updateEntry(contest.id, first.id, owner.id, { name: 'Birdie Brigade 2' });
+
+    await expect(service.createEntry(contest.id, owner.id)).rejects.toMatchObject({ code: 'CONTEST_ENTRY_NAME_DUPLICATE' });
+  });
+
   it('accepts re-saving an entry under its own name in different case', async () => {
     const { world, owner, contest, service } = setup();
     const created = await service.createEntry(contest.id, owner.id);
