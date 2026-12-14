@@ -1,8 +1,53 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import { PickEmMode, ContestType, type SportNoun, formatParticipantCount } from '@poolmaster/shared/domain';
+import {
+  BudgetContestRulesSchema,
+  ClutchCardContestRulesSchema,
+  ContestType,
+  MaxEntriesPerSquadSchema,
+  PickEmContestRulesSchema,
+  PickEmMode,
+  RandomDrawContestRulesSchema,
+  SquaresContestRulesSchema,
+  SurvivorContestRulesSchema,
+  TieredContestRulesSchema,
+  formatParticipantCount,
+  type SportNoun,
+} from '@poolmaster/shared/domain';
 import type { ContestConfigurationRequest } from '@poolmaster/shared/dto';
 import { z } from 'zod';
 import type { ContestRulesLimitsDto, TieredRosterChoiceDto } from '@/lib/api';
+import { requestNumberRange } from '@/features/shared/ui/request-bounds';
+
+/** A rule's lowest and highest value. */
+type NumberRange = { min: number; max: number };
+
+/**
+ * Each rule's range as the rules request schema states it (rules/react-ui-rules.md §5 *Form State
+ * Discipline*): the form holds no bound of its own. A field the schema leaves open above takes the
+ * API's limit for the template or event, when it sends one.
+ */
+const RULE_RANGES = {
+  maxEntriesPerSquad: requestNumberRange(MaxEntriesPerSquadSchema.unwrap()),
+  [ContestType.TIERED]: {
+    picksPerTier: requestNumberRange(TieredContestRulesSchema.shape.picksPerTier),
+    countedScores: requestNumberRange(TieredContestRulesSchema.shape.countedScores),
+  },
+  [ContestType.CLUTCH_CARD]: {
+    picksPerTier: requestNumberRange(ClutchCardContestRulesSchema.shape.picksPerTier),
+    countedScores: requestNumberRange(ClutchCardContestRulesSchema.shape.countedScores),
+  },
+  rosterSize: requestNumberRange(BudgetContestRulesSchema.shape.rosterSize),
+  budgetCountedScores: requestNumberRange(BudgetContestRulesSchema.shape.countedScores),
+  picksPerEntry: requestNumberRange(RandomDrawContestRulesSchema.shape.picksPerEntry),
+  drawCountedScores: requestNumberRange(RandomDrawContestRulesSchema.shape.countedScores),
+  rankedTopN: requestNumberRange(PickEmContestRulesSchema.shape.rankedTopN.unwrap().unwrap()),
+  maxSquaresPerEntry: requestNumberRange(SquaresContestRulesSchema.shape.maxSquaresPerEntry),
+} as const;
+
+/** A range narrowed to the API's limit for the template or event, when it sends one. */
+function upTo(range: NumberRange, limit: number | null | undefined): NumberRange {
+  return limit === null || limit === undefined ? range : { min: range.min, max: Math.min(range.max, limit) };
+}
 
 /**
  * What the API bounds the rules by (#2107): the template's or contest's limits, null until a
@@ -22,9 +67,11 @@ function countOf(count: number, participant: SportNoun) {
   return formatParticipantCount(count, participant);
 }
 
-/** The error for a count above its bound, or one that is no whole number. */
-function outOfRange(label: string, max: number | undefined) {
-  return max === undefined ? displayString('page.contests.rulesWholeNumber', { label }) : displayString('page.contests.rulesBetween', { label, max });
+/** The error for a count outside its range, or one that is no whole number. */
+function outOfRange(label: string, range: NumberRange) {
+  return Number.isFinite(range.max)
+    ? displayString('page.contests.rulesBetween', { label, min: range.min, max: range.max })
+    : displayString('page.contests.rulesWholeNumber', { label, min: range.min });
 }
 
 /** The contest types the rules fields can edit: one arm each of the configuration request. */
@@ -67,14 +114,15 @@ export const CONTEST_RULES_FORM_SHAPE = {
   picksPerEntry: z.string(),
   picksPerTier: z.string(),
   rosterSize: z.string(),
-  survivorLives: z.number().int().min(1).nullable(),
+  survivorLives: SurvivorContestRulesSchema.shape.lives.unwrap().nullable(),
   survivorReuseTeams: z.boolean(),
   unlimitedEntries: z.boolean(),
 } satisfies { [Field in keyof ContestRulesValues]: z.ZodType<ContestRulesValues[Field]> };
 
-function parseWholeNumber(value: string) {
+/** The typed value as a whole number within the rule's range, or null. */
+function parseWholeNumber(value: string, range: NumberRange) {
   const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed >= 1 ? parsed : null;
+  return Number.isInteger(parsed) && parsed >= range.min && parsed <= range.max ? parsed : null;
 }
 
 type RulesResult =
@@ -91,9 +139,9 @@ function withEntryLimit<T extends object>(values: ContestRulesValues, rules: T):
   if (values.unlimitedEntries) {
     return { configuration: { ...rules, maxEntriesPerSquad: null }, error: null };
   }
-  const maxEntriesPerSquad = parseWholeNumber(values.maxEntriesPerTeam);
+  const maxEntriesPerSquad = parseWholeNumber(values.maxEntriesPerTeam, RULE_RANGES.maxEntriesPerSquad);
   if (maxEntriesPerSquad === null) {
-    return { configuration: null, error: displayString('page.contests.rulesWholeNumber', { label: displayString('page.contests.rulesEntriesPerMember') }) };
+    return { configuration: null, error: outOfRange(displayString('page.contests.rulesEntriesPerMember'), RULE_RANGES.maxEntriesPerSquad) };
   }
   return { configuration: { ...rules, maxEntriesPerSquad }, error: null };
 }
@@ -109,17 +157,20 @@ function parseTieredRules(
   participant: SportNoun,
   contestType: typeof ContestType.TIERED | typeof ContestType.CLUTCH_CARD,
 ): RulesResult {
-  const picksPerTier = parseWholeNumber(values.picksPerTier);
+  const ranges = RULE_RANGES[contestType];
+  // The event's choices are the picks per tier its tiers take, in order; the last is the most.
+  const picksPerTierRange = upTo(ranges.picksPerTier, choices.at(-1)?.picksPerTier);
+  const picksPerTier = parseWholeNumber(values.picksPerTier, picksPerTierRange);
   const choice = choices.find((candidate) => candidate.picksPerTier === picksPerTier);
   if (picksPerTier === null || (choices.length > 0 && choice === undefined)) {
-    return { configuration: null, error: outOfRange(displayString('page.contests.rulesPicksPerTier'), choices.at(-1)?.picksPerTier) };
+    return { configuration: null, error: outOfRange(displayString('page.contests.rulesPicksPerTier'), picksPerTierRange) };
   }
-  const countedScores = parseWholeNumber(values.countedScores);
-  if (countedScores === null || (choice !== undefined && countedScores > choice.rosterSize)) {
+  const countedScores = parseWholeNumber(values.countedScores, upTo(ranges.countedScores, choice?.rosterSize));
+  if (countedScores === null) {
     return {
       configuration: null,
       error: choice === undefined
-        ? displayString('page.contests.rulesWholeNumber', { label: displayString('page.contests.rulesScoresThatCount') })
+        ? outOfRange(displayString('page.contests.rulesScoresThatCount'), ranges.countedScores)
         : displayString('page.contests.rulesCountPicked', { picks: countOf(choice.rosterSize, participant) }),
     };
   }
@@ -128,12 +179,13 @@ function parseTieredRules(
 
 /** The budget rules (#93). The salary cap is the event's, so it is not part of them. */
 function parseBudgetRules(values: ContestRulesValues, limits: ContestRulesLimitsDto | null, participant: SportNoun): RulesResult {
-  const rosterSize = parseWholeNumber(values.rosterSize);
-  if (rosterSize === null || (limits !== null && rosterSize > limits.rosterSizeMax)) {
-    return { configuration: null, error: outOfRange(perEntryLabel(participant), limits?.rosterSizeMax) };
+  const rosterSizeRange = upTo(RULE_RANGES.rosterSize, limits?.rosterSizeMax);
+  const rosterSize = parseWholeNumber(values.rosterSize, rosterSizeRange);
+  if (rosterSize === null) {
+    return { configuration: null, error: outOfRange(perEntryLabel(participant), rosterSizeRange) };
   }
-  const countedScores = parseWholeNumber(values.countedScores);
-  if (countedScores === null || countedScores > rosterSize) {
+  const countedScores = parseWholeNumber(values.countedScores, upTo(RULE_RANGES.budgetCountedScores, rosterSize));
+  if (countedScores === null) {
     return { configuration: null, error: displayString('page.contests.rulesCountPicked', { picks: countOf(rosterSize, participant) }) };
   }
   return withEntryLimit(values, { contestType: ContestType.BUDGET_PICK, rosterSize, countedScores });
@@ -141,12 +193,13 @@ function parseBudgetRules(values: ContestRulesValues, limits: ContestRulesLimits
 
 /** The random-draw rules: how many participants the draw deals each entry, and the scores that count. */
 function parseRandomDrawRules(values: ContestRulesValues, limits: ContestRulesLimitsDto | null, participant: SportNoun): RulesResult {
-  const picksPerEntry = parseWholeNumber(values.picksPerEntry);
-  if (picksPerEntry === null || (limits !== null && picksPerEntry > limits.picksPerEntryMax)) {
-    return { configuration: null, error: outOfRange(perEntryLabel(participant), limits?.picksPerEntryMax) };
+  const picksPerEntryRange = upTo(RULE_RANGES.picksPerEntry, limits?.picksPerEntryMax);
+  const picksPerEntry = parseWholeNumber(values.picksPerEntry, picksPerEntryRange);
+  if (picksPerEntry === null) {
+    return { configuration: null, error: outOfRange(perEntryLabel(participant), picksPerEntryRange) };
   }
-  const countedScores = parseWholeNumber(values.countedScores);
-  if (countedScores === null || countedScores > picksPerEntry) {
+  const countedScores = parseWholeNumber(values.countedScores, upTo(RULE_RANGES.drawCountedScores, picksPerEntry));
+  if (countedScores === null) {
     return { configuration: null, error: displayString('page.contests.rulesCountDealt', { picks: countOf(picksPerEntry, participant) }) };
   }
   return withEntryLimit(values, { contestType: ContestType.RANDOM_DRAW, picksPerEntry, countedScores });
@@ -162,9 +215,10 @@ function parsePickEmRules(values: ContestRulesValues, limits: ContestRulesLimits
   if (!values.pickEmRanked || rankedTopNMax === null) {
     return withEntryLimit(values, { contestType: ContestType.PICK_EM, mode: values.pickEmMode, rankedTopN: null });
   }
-  const rankedTopN = parseWholeNumber(values.pickEmRankedTopN);
-  if (rankedTopN === null || rankedTopN > rankedTopNMax) {
-    return { configuration: null, error: outOfRange('Ranked in the top', rankedTopNMax) };
+  const rankedTopNRange = upTo(RULE_RANGES.rankedTopN, rankedTopNMax);
+  const rankedTopN = parseWholeNumber(values.pickEmRankedTopN, rankedTopNRange);
+  if (rankedTopN === null) {
+    return { configuration: null, error: outOfRange(displayString('page.contests.rankedInTheTop'), rankedTopNRange) };
   }
   return withEntryLimit(values, { contestType: ContestType.PICK_EM, mode: values.pickEmMode, rankedTopN });
 }
@@ -188,9 +242,10 @@ function parseSurvivorRules(values: ContestRulesValues): RulesResult {
  * contest type fixes (#2629), as the API answers it.
  */
 function parseSquaresRules(values: ContestRulesValues, limits: ContestRulesLimitsDto | null): RulesResult {
-  const maxSquaresPerEntry = parseWholeNumber(values.maxSquaresPerEntry);
-  if (maxSquaresPerEntry === null || (limits !== null && maxSquaresPerEntry > limits.maxSquaresPerEntryMax)) {
-    return { configuration: null, error: outOfRange(displayString('page.contests.rulesBoxesPerEntry'), limits?.maxSquaresPerEntryMax) };
+  const maxSquaresPerEntryRange = upTo(RULE_RANGES.maxSquaresPerEntry, limits?.maxSquaresPerEntryMax);
+  const maxSquaresPerEntry = parseWholeNumber(values.maxSquaresPerEntry, maxSquaresPerEntryRange);
+  if (maxSquaresPerEntry === null) {
+    return { configuration: null, error: outOfRange(displayString('page.contests.rulesBoxesPerEntry'), maxSquaresPerEntryRange) };
   }
   return withEntryLimit(values, { contestType: ContestType.SQUARES, maxSquaresPerEntry });
 }
@@ -317,13 +372,17 @@ export const EMPTY_CONTEST_RULES: ContestRulesValues = {
  * default for the event's tiers. Returns null when there is nothing to reset to.
  */
 export function defaultCountedScoresFor(picksPerTier: string, choices: readonly TieredRosterChoiceDto[]) {
-  const parsed = parseWholeNumber(picksPerTier);
-  const choice = choices.find((candidate) => candidate.picksPerTier === parsed);
+  const choice = choiceFor(picksPerTier, choices);
   return choice === undefined ? null : String(choice.countedScoresDefault);
 }
 
 /** The roster a picks-per-tier value makes on the event's tiers, or null when it offers none. */
 export function tieredRosterSizeFor(picksPerTier: string, choices: readonly TieredRosterChoiceDto[]) {
-  const parsed = parseWholeNumber(picksPerTier);
-  return choices.find((candidate) => candidate.picksPerTier === parsed)?.rosterSize ?? null;
+  return choiceFor(picksPerTier, choices)?.rosterSize ?? null;
+}
+
+/** The event's picks-per-tier choice a typed value names: the choices are the API's, so they are the range. */
+function choiceFor(picksPerTier: string, choices: readonly TieredRosterChoiceDto[]) {
+  const parsed = Number(picksPerTier);
+  return choices.find((candidate) => candidate.picksPerTier === parsed);
 }

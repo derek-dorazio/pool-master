@@ -2,7 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
+import { RegisterRequestSchema } from '@poolmaster/shared/dto';
 import { buildCurrentUser } from '@/features/leagues/test/fixtures';
+import { requestMaxLength } from '@/features/shared/ui/request-bounds';
 import { AUTH_ME_QUERY_KEY } from './auth-session-cache';
 import { SignUpForm } from './sign-up-form';
 
@@ -81,6 +83,31 @@ describe('SignUpForm', () => {
 
     expect(await screen.findByText('Passwords must match')).toBeInTheDocument();
     expect(registerUserMock).not.toHaveBeenCalled();
+  });
+
+  it("sends first and last names as long as the API's sign-up takes, and refuses one character more", async () => {
+    const longest = requestMaxLength(RegisterRequestSchema.shape.firstName);
+    const user = buildCurrentUser({ id: 'user-long-name' });
+    registerUserMock.mockResolvedValue({ data: { user } });
+    const { onRegistered } = renderForm();
+    fillAccount();
+    fireEvent.change(screen.getByTestId('sign-up-first-name'), { target: { value: 'F'.repeat(longest + 1) } });
+    fireEvent.change(screen.getByTestId('sign-up-last-name'), { target: { value: 'L'.repeat(longest + 1) } });
+
+    fireEvent.click(screen.getByTestId('sign-up-submit'));
+
+    expect(await screen.findByText('First name is too long')).toBeInTheDocument();
+    expect(screen.getByText('Last name is too long')).toBeInTheDocument();
+    expect(registerUserMock).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByTestId('sign-up-first-name'), { target: { value: 'F'.repeat(longest) } });
+    fireEvent.change(screen.getByTestId('sign-up-last-name'), { target: { value: 'L'.repeat(longest) } });
+    fireEvent.click(screen.getByTestId('sign-up-submit'));
+
+    await waitFor(() => expect(onRegistered).toHaveBeenCalledWith(user));
+    expect(registerUserMock).toHaveBeenCalledWith(expect.objectContaining({
+      body: expect.objectContaining({ firstName: 'F'.repeat(longest), lastName: 'L'.repeat(longest) }) as unknown,
+    }));
   });
 
   it('fills the username from the email until the member types one of their own', () => {

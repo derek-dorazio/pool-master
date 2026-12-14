@@ -276,7 +276,7 @@ export const ExpansionPriceSchema = z.object({
 }).describe('One expansion band and its price.');
 export type ExpansionPrice = z.infer<typeof ExpansionPriceSchema>;
 
-const ExpansionPriceListSchema = z.array(ExpansionPriceSchema).max(10).describe(
+export const ExpansionPriceListSchema = z.array(ExpansionPriceSchema).max(10).describe(
   'The plan\'s bands, smallest first; each band and each price above the one before. '
   + 'A band at or below the plan\'s included entries (PLAN_CONFIG\'s ENTRIES_PER_CONTEST cap) is never offered.',
 );
