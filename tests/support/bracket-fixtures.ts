@@ -7,13 +7,12 @@
  * Scaffolding only: no assertions and no test-specific results here.
  */
 import {
-  MatchSide,
   MatchStatus,
   type SportEventRoundMatch,
   type SportEventRoundSlot,
 } from '@poolmaster/shared/domain';
 import { bracketRoundSlots, reseedingBracketRoundSlots, withSlotTiebreakers } from './round-slots';
-import { homeAwayOf, legacyMatch, withHomeAway } from './match-sides';
+import { homeAwayOf, legacyMatch, MatchSide, withHomeAway } from './match-sides';
 
 const T0 = new Date('2027-01-01T00:00:00.000Z');
 

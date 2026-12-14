@@ -8,7 +8,7 @@ import {
 } from '@poolmaster/shared/generated/hey-api';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { isAtPlace, MatchSide, MatchStatus, PeriodUnit, ProviderCode, Sport } from '@poolmaster/shared/domain';
+import { isAtPlace, MatchStatus, PeriodUnit, ProviderCode, Sport } from '@poolmaster/shared/domain';
 import { LoadAction, LoadMode, LoadSubject, type LoadRow } from '../../packages/core-api/scripts/seed-golf/load-report';
 import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
 import { seedDateOffsetDays, shiftedEventDates } from '../../packages/core-api/scripts/seed-golf/seed-golf-data';
@@ -28,6 +28,7 @@ import { sportRowKeys } from '../support/sport-rows';
 import { sportPlay } from '../support/sport-play';
 import { syncLeagueTo } from '../support/league-sync';
 import { dtoSideTeam, withHomeAwayRead } from '../support/match-requests';
+import { MatchSide } from '../support/match-sides';
 
 // Loading a test data file through the real admin API: a test seed a commissioner can build
 // contests on, its players bound to their feed ids, a test slate, and a second run that changes nothing.

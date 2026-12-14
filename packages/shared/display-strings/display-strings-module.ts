@@ -48,7 +48,6 @@ export type SharedEnums = {
   PoolType: Enums.PoolType;
   ContestFormat: Enums.ContestFormat;
   MatchStatus: Enums.MatchStatus;
-  MatchSide: Enums.MatchSide;
   MatchEnding: Enums.MatchEnding;
   MatchSideOutcome: Enums.MatchSideOutcome;
   HomeAway: Enums.HomeAway;

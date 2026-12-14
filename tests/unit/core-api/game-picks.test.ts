@@ -2,9 +2,9 @@
  * Pick'em scoring (#717): a week's picks scored against its games' results in both modes, the
  * week's tiebreaker game, and the ranking that breaks level points with the tiebreaker.
  */
-import { legacyMatch, type HomeAwayFields } from '../../support/match-sides';
+import { legacyMatch, MatchSide, type HomeAwayFields } from '../../support/match-sides';
 import { expect } from '@jest/globals';
-import { GamePickBasis, MatchEnding, MatchSide, MatchStatus, PickEmMode, PickOutcome, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { GamePickBasis, MatchEnding, MatchStatus, PickEmMode, PickOutcome, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import { rankPredictionStandings } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/bracket-picks';
 import {
   gameTotalPoints,
