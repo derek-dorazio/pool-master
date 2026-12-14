@@ -12,6 +12,7 @@ import {
   getEventBracket,
   getSeasonSlotBracketSeats,
   listCups,
+  listSportLeagues,
   listEventParticipants,
   listSportLeagueConferences,
   loadSeasonSlotProviderSeeds,
@@ -20,7 +21,8 @@ import {
   setSeasonSlotBracketSeats,
   type SeasonSlotBracketSeatsResponse,
 } from '@poolmaster/shared/generated/hey-api';
-import { awaitJobsIdle, must } from './harness';
+import { calendarWeek } from '@poolmaster/shared/domain';
+import { awaitJobsIdle, must, sleep } from './harness';
 import { addSyncedSeason, awaitJob, awaitPickRoom, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, pickRoster, seasonCast, settledWinners, keysLeaning, kickOffNow, SCHEDULE_AHEAD_MS, type CastLeague, openFindings, pickBySeed, seasonSlots, syncAndRelease, syncEvents, syncField, syncScores, type Member, type SeasonSlot, type SyncedLeague } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
@@ -98,12 +100,34 @@ interface LeaguePlay {
   picked: Set<string>;
 }
 
+/** How long after a row starts its last playoff game is listed: its kickoffs are scheduled `SCHEDULE_AHEAD_MS` out, the row takes minutes. */
+const PLAYOFF_LISTINGS_MS = SCHEDULE_AHEAD_MS + 15 * 60 * 1000;
+
+/**
+ * The day the run's one regular-season game is played: in the league's Monday-to-Sunday calendar
+ * week (its own time zone) that also holds every playoff game the row lists. A real postseason
+ * starts after the regular season's last week; this run's whole regular season is one day, so its
+ * later week slots would otherwise hold the playoff games, and a series game the vendor names no
+ * round for is placed in the week its kickoff falls in (#2142) before the stored match its teams
+ * hold. Near the week's end the row waits for the next week, as the golf rows wait out midnight.
+ */
+async function regularSeasonDayBeforePlayoffs(active: SeasonRun, urlSegment: string): Promise<Date> {
+  const { sportLeagues } = await must(listSportLeagues({ client: active.admin }), 'List the sport leagues');
+  const league = sportLeagues.find((each) => each.urlSegment === urlSegment);
+  if (!league) throw new Error(`No sport league at ${urlSegment}`);
+  const weekOf = (at: Date) => calendarWeek(at, league.timeZone, 1);
+  const untilWeekEnds = weekOf(new Date()).endsAt.getTime() - Date.now();
+  if (untilWeekEnds < PLAYOFF_LISTINGS_MS) await sleep(untilWeekEnds + 60_000);
+  // Two hours back, but never before the week began.
+  return new Date(Math.max(Date.now() - 2 * 60 * 60 * 1000, weekOf(new Date()).startsAt.getTime() + 60_000));
+}
+
 async function playOn(active: SeasonRun, world: SeriesWorld, { dialect, rosterSetups, clutchCards = {} }: SeriesPostseason): Promise<void> {
   const year = await championshipYearOfItsOwn(active.admin);
   // The Season's teams are the teams its games name (#2907), and a series league's slate is its
   // postseason: the vendor lists a regular-season game for every team on the Season's first day,
   // which the run's Season (moved to start yesterday) holds.
-  const regularSeasonDay = new Date(Date.now() - 12 * 60 * 60 * 1000);
+  const regularSeasonDay = await regularSeasonDayBeforePlayoffs(active, dialect.code);
   // Each team against the next, the last against the first, so an odd count leaves no team out.
   for (const [index, team] of world.teams.entries()) {
     if (index % 2 === 0 || index === world.teams.length - 1) {

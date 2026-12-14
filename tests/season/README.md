@@ -92,6 +92,12 @@ scheduled a few minutes ahead the way a game or a race session can. The golf row
 tomorrow, picks, then has the vendor move it to today and play it, as a real tournament brought
 forward would be: the move reaches the app through the sync, like every other result.
 
+A series row's whole regular season is one day, so the league's later calendar-week slots stand
+where a real postseason has no regular season left. The vendor names a series game no round, and
+such a game is placed in the week its kickoff falls in before the match its teams hold, so the row
+plays its regular-season day in the same Monday-to-Sunday week (the league's time zone) as every
+playoff game it lists. Within about 45 minutes of the week's end it waits for the next week.
+
 ## Time budget
 
 `.github/workflows/season.yml` runs each row file as its own job, in parallel, with 45 minutes
