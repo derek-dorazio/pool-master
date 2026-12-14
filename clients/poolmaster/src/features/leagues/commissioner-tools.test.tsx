@@ -8,6 +8,8 @@ import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { Toaster } from '@/features/shared/ui';
 import type { LeaguePlanUsageResponse, PlanChangeDto } from '@/lib/api';
+import { championshipReads } from '@/features/championships/use-championship-query';
+import { cupReads } from '@/features/championships/use-cups-query';
 import { QueryKeys } from '@/lib/query-keys';
 import { CommissionerRouteGuard, MemberRouteGuard } from '@/routes/route-guards';
 import { EditChampionshipSettingsPage } from '@/features/championships/edit-championship-settings-page';
@@ -781,8 +783,9 @@ describe('Championship settings', () => {
     }));
     expect(await screen.findByTestId('league-settings-page')).toBeInTheDocument();
     // Open cups and the open year score on the profiles as they stand, so they are read again.
-    expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: QueryKeys.cups.all }));
-    expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: QueryKeys.championship.all }));
+    for (const queryKey of [...cupReads('league-1'), ...championshipReads('league-1')]) {
+      expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey }));
+    }
   });
 
   it('starts on the league\'s own custom points, sends none when switched to Top ten, and previews the profile\'s points the API sent', async () => {

@@ -17278,9 +17278,9 @@ export type ContestManagementDetailDto = {
          */
         mode: 'STRAIGHT_UP' | 'CONFIDENCE';
         /**
-         * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.
+         * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.
          */
-        rankedTopN?: number | null;
+        rankedTopN: number | null;
         /**
          * Contest-configuration identifier.
          */
@@ -17770,9 +17770,9 @@ export type ContestConfigTemplateDto = {
          */
         mode: 'STRAIGHT_UP' | 'CONFIDENCE';
         /**
-         * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.
+         * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.
          */
-        rankedTopN?: number | null;
+        rankedTopN: number | null;
         /**
          * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
@@ -18192,9 +18192,9 @@ export type ContestManagementResponse = {
              */
             mode: 'STRAIGHT_UP' | 'CONFIDENCE';
             /**
-             * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.
+             * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.
              */
-            rankedTopN?: number | null;
+            rankedTopN: number | null;
             /**
              * Contest-configuration identifier.
              */
@@ -18669,9 +18669,9 @@ export type ContestConfigTemplateListResponse = {
              */
             mode: 'STRAIGHT_UP' | 'CONFIDENCE';
             /**
-             * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.
+             * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.
              */
-            rankedTopN?: number | null;
+            rankedTopN: number | null;
             /**
              * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
@@ -19850,9 +19850,9 @@ export type ContestConfigTemplateResponse = {
              */
             mode: 'STRAIGHT_UP' | 'CONFIDENCE';
             /**
-             * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.
+             * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.
              */
-            rankedTopN?: number | null;
+            rankedTopN: number | null;
             /**
              * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
@@ -24601,9 +24601,9 @@ export type GamePickPreviewRequest = {
          */
         mode: 'STRAIGHT_UP' | 'CONFIDENCE';
         /**
-         * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.
+         * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.
          */
-        rankedTopN?: number | null;
+        rankedTopN: number | null;
     } | {
         contestType: 'SURVIVOR';
         /**
@@ -35617,9 +35617,9 @@ export type EventPageOfferDto = {
              */
             mode: 'STRAIGHT_UP' | 'CONFIDENCE';
             /**
-             * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.
+             * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.
              */
-            rankedTopN?: number | null;
+            rankedTopN: number | null;
             /**
              * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
@@ -36175,9 +36175,9 @@ export type EventPageDto = {
                  */
                 mode: 'STRAIGHT_UP' | 'CONFIDENCE';
                 /**
-                 * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.
+                 * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.
                  */
-                rankedTopN?: number | null;
+                rankedTopN: number | null;
                 /**
                  * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                  */
@@ -36738,9 +36738,9 @@ export type EventPageResponse = {
                      */
                     mode: 'STRAIGHT_UP' | 'CONFIDENCE';
                     /**
-                     * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.
+                     * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.
                      */
-                    rankedTopN?: number | null;
+                    rankedTopN: number | null;
                     /**
                      * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
@@ -37296,9 +37296,9 @@ export type EventPageResponse = {
                      */
                     mode: 'STRAIGHT_UP' | 'CONFIDENCE';
                     /**
-                     * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.
+                     * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.
                      */
-                    rankedTopN?: number | null;
+                    rankedTopN: number | null;
                     /**
                      * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
@@ -37874,9 +37874,9 @@ export type EventPageListResponse = {
                      */
                     mode: 'STRAIGHT_UP' | 'CONFIDENCE';
                     /**
-                     * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.
+                     * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.
                      */
-                    rankedTopN?: number | null;
+                    rankedTopN: number | null;
                     /**
                      * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */

@@ -981,7 +981,7 @@ describe('ContestConfigurationRepository', () => {
     const notAsked = await createContest(league.id, event.id, 'Not asked', ContestStatus.OPEN);
     for (const [contest, rules] of [
       [tiered, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }],
-      [pickEm, { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP' }],
+      [pickEm, { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP', rankedTopN: null }],
       [notAsked, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }],
     ] as const) {
       await getPrisma().contestConfiguration.create({
@@ -1128,7 +1128,7 @@ describe('ContestConfigTemplateRepository', () => {
         sortOrder,
         isDefault,
         rulesConfigurationId: await newRulesConfigurationId(getPrisma(), pickEm
-          ? { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP' }
+          ? { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP', rankedTopN: null }
           : { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 }),
       },
     });

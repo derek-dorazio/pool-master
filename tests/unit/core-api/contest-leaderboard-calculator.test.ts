@@ -299,7 +299,7 @@ describe('a full entry\'s pick count, the M of "best N of M"', () => {
 
   it('is unknown for a contest with no lineup rules', () => {
     expect(resolveLineupSize(null, [])).toBeNull();
-    expect(resolveLineupSize({ contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP' }, [])).toBeNull();
+    expect(resolveLineupSize({ contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP', rankedTopN: null }, [])).toBeNull();
   });
 });
 

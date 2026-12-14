@@ -39617,7 +39617,7 @@
                     "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                   },
                   "rankedTopN": {
-                    "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.",
+                    "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.",
                     "type": [
                       "integer",
                       "null"
@@ -39646,6 +39646,7 @@
                 "required": [
                   "contestType",
                   "mode",
+                  "rankedTopN",
                   "id",
                   "contestId",
                   "maxEntriesPerSquad"
@@ -40728,7 +40729,7 @@
                     "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                   },
                   "rankedTopN": {
-                    "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.",
+                    "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.",
                     "type": [
                       "integer",
                       "null"
@@ -40749,6 +40750,7 @@
                 "required": [
                   "contestType",
                   "mode",
+                  "rankedTopN",
                   "maxEntriesPerSquad"
                 ],
                 "additionalProperties": false,
@@ -41702,7 +41704,7 @@
                         "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                       },
                       "rankedTopN": {
-                        "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.",
+                        "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.",
                         "type": [
                           "integer",
                           "null"
@@ -41731,6 +41733,7 @@
                     "required": [
                       "contestType",
                       "mode",
+                      "rankedTopN",
                       "id",
                       "contestId",
                       "maxEntriesPerSquad"
@@ -42769,7 +42772,7 @@
                           "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                         },
                         "rankedTopN": {
-                          "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.",
+                          "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.",
                           "type": [
                             "integer",
                             "null"
@@ -42790,6 +42793,7 @@
                       "required": [
                         "contestType",
                         "mode",
+                        "rankedTopN",
                         "maxEntriesPerSquad"
                       ],
                       "additionalProperties": false,
@@ -45744,7 +45748,7 @@
                         "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                       },
                       "rankedTopN": {
-                        "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.",
+                        "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.",
                         "type": [
                           "integer",
                           "null"
@@ -45765,6 +45769,7 @@
                     "required": [
                       "contestType",
                       "mode",
+                      "rankedTopN",
                       "maxEntriesPerSquad"
                     ],
                     "additionalProperties": false,
@@ -56399,7 +56404,7 @@
                     "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                   },
                   "rankedTopN": {
-                    "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.",
+                    "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.",
                     "type": [
                       "integer",
                       "null"
@@ -56410,7 +56415,8 @@
                 },
                 "required": [
                   "contestType",
-                  "mode"
+                  "mode",
+                  "rankedTopN"
                 ],
                 "additionalProperties": false,
                 "description": "Pick'em rules: pick a team in every game of each event, by its mode. What a correct pick names, the winner or the team that covers the spread, is a scoring setting (#2018)."
@@ -80150,7 +80156,7 @@
                         "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                       },
                       "rankedTopN": {
-                        "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.",
+                        "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.",
                         "type": [
                           "integer",
                           "null"
@@ -80171,6 +80177,7 @@
                     "required": [
                       "contestType",
                       "mode",
+                      "rankedTopN",
                       "maxEntriesPerSquad"
                     ],
                     "additionalProperties": false,
@@ -81410,7 +81417,7 @@
                               "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                             },
                             "rankedTopN": {
-                              "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.",
+                              "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.",
                               "type": [
                                 "integer",
                                 "null"
@@ -81431,6 +81438,7 @@
                           "required": [
                             "contestType",
                             "mode",
+                            "rankedTopN",
                             "maxEntriesPerSquad"
                           ],
                           "additionalProperties": false,
@@ -82694,7 +82702,7 @@
                                   "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                                 },
                                 "rankedTopN": {
-                                  "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.",
+                                  "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.",
                                   "type": [
                                     "integer",
                                     "null"
@@ -82715,6 +82723,7 @@
                               "required": [
                                 "contestType",
                                 "mode",
+                                "rankedTopN",
                                 "maxEntriesPerSquad"
                               ],
                               "additionalProperties": false,
@@ -83979,7 +83988,7 @@
                                   "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                                 },
                                 "rankedTopN": {
-                                  "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.",
+                                  "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.",
                                   "type": [
                                     "integer",
                                     "null"
@@ -84000,6 +84009,7 @@
                               "required": [
                                 "contestType",
                                 "mode",
+                                "rankedTopN",
                                 "maxEntriesPerSquad"
                               ],
                               "additionalProperties": false,
@@ -85310,7 +85320,7 @@
                                     "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                                   },
                                   "rankedTopN": {
-                                    "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.",
+                                    "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.",
                                     "type": [
                                       "integer",
                                       "null"
@@ -85331,6 +85341,7 @@
                                 "required": [
                                   "contestType",
                                   "mode",
+                                  "rankedTopN",
                                   "maxEntriesPerSquad"
                                 ],
                                 "additionalProperties": false,
