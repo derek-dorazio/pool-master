@@ -3134,6 +3134,12 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "teamGames",
+      "now": 0,
+      "reason": "retired by #3140"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "contestCapacityCount",
       "now": 0,
       "reason": "retired by #3133"

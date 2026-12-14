@@ -29,7 +29,7 @@ import {
   type LeaderboardPickRow,
   type LeaderboardView,
 } from './contest-leaderboard';
-import { BoardLayout, ContestType, SportEventStatus, sportVocabulary } from '@poolmaster/shared/domain';
+import { ContestType, SportEventStatus, sportVocabulary } from '@poolmaster/shared/domain';
 import { BracketLeaderboard } from './bracket-leaderboard';
 import { PickEmLeaderboard } from './pick-em-leaderboard';
 import { SquaresLeaderboard } from './squares-pages';
@@ -50,7 +50,6 @@ import { useLeaderboardFallback } from './use-leaderboard-fallback';
 import { ContestEventSwitcher } from './contest-event-switcher';
 import { upperFirst } from '@/lib/upper-first';
 import { useEventRoundNames } from './use-bracket-round-label';
-import { useLeaderboardEventGames } from './use-event-games';
 
 /**
  * The member-facing contest leaderboard (#110, #111, #112).
@@ -361,10 +360,8 @@ export function ContestLeaderboardPage() {
   const openRows = useOpenEntryRows(myEntryIds);
   // #1747 — which entries show their picks' stat lines: the viewer's own start on, as they start open.
   const statsRows = useOpenEntryRows(myEntryIds);
-  // #1748 — a team-picks board describes each team's games, read from the shown event's bracket.
+  // #1748 — a team-picks board describes each team's games as each pick's knockout block gives them (#3140).
   const shownEventId = leaderboardQuery.data?.sportEventId ?? '';
-  const isTeamPicks = leaderboardQuery.data?.boardLayout === BoardLayout.MATCHUPS;
-  const gamesQuery = useLeaderboardEventGames(shownEventId, contestQuery.data?.status, isTeamPicks);
   const rounds = useEventRoundNames(shownEventId);
   const roundName = rounds.nameOfRound;
   // The board waits for its event's round names, so its round never shows as "Round N" first (#2200).
@@ -412,12 +409,10 @@ export function ContestLeaderboardPage() {
   }
 
   const contest = contestQuery.data;
-  // Until its games load (or if their read fails) a team-picks board shows what the leaderboard says alone.
-  const view = buildLeaderboardView(leaderboardQuery.data, gamesQuery.data ? {
-    games: gamesQuery.data,
+  const view = buildLeaderboardView(leaderboardQuery.data, {
     roundName,
     formatStart: (startsAt) => formatDateTimeDisplay(startsAt, displayPreferences),
-  } : undefined, { roundName });
+  }, { roundName });
   const participantNoun = sportVocabulary(leaderboardQuery.data).participant;
   const gridTemplateColumns = leaderboardGridColumns(view);
   const hasStatLines = view.entries.some((entry) => entry.picks.some((pick) => pick.statLine));

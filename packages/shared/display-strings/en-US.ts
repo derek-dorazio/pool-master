@@ -4364,6 +4364,7 @@ export const enUS = {
       // Leaderboard columns and cells by scoring family.
       h2hBeat: 'beat {{opponent}}',
       h2hLostTo: 'lost to {{opponent}}',
+      h2hDrewWith: 'drew with {{opponent}}',
       h2hChampion: 'Champion',
       h2hIn: 'In',
       h2hOutRound: 'Out · {{round}}',

@@ -50316,6 +50316,114 @@
               "isAlive": {
                 "type": "boolean",
                 "description": "False once the team has lost a match."
+              },
+              "outInRoundNumber": {
+                "description": "The round of the knockout match the team lost (#3140); null while it is in, and for a team out without losing one (withdrawn, or left out of the knockout by a group stage). A client says which round a team went out in from this alone.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "games": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "roundNumber": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The round the match was played in; the board's round names name it."
+                    },
+                    "opponentId": {
+                      "description": "The field row (`sportEventParticipantId`, as `participants[].id`) the team played; null where the other side was never filled, as in a walkover.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "WON",
+                        "LOST",
+                        "TIED"
+                      ],
+                      "description": "How the match went for the team: WON, LOST, or TIED for a group matchday that ended level."
+                    },
+                    "score": {
+                      "description": "The team's score in the match; null for a match with no score, such as a walkover.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "opponentScore": {
+                      "description": "The opponent's score in the match; null as `score` is.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "roundNumber",
+                    "opponentId",
+                    "outcome",
+                    "score",
+                    "opponentScore"
+                  ],
+                  "additionalProperties": false,
+                  "description": "One completed match of a picked team's, from its own side (#3140)."
+                },
+                "description": "Every completed match of the team's, group matchdays included, in round then match order (#3140). A client lists these as the team's results and never reads them off the bracket."
+              },
+              "nextGame": {
+                "description": "While the team is in, its next match (#3140); null once it is out or has no match left.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "roundNumber": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "The round the match is in."
+                  },
+                  "opponentId": {
+                    "description": "The field row the team plays; null until the other side is decided.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "startsAt": {
+                    "description": "The match's scheduled start; null until one is set.",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "inProgress": {
+                    "type": "boolean",
+                    "description": "Whether the match is under way now."
+                  }
+                },
+                "required": [
+                  "roundNumber",
+                  "opponentId",
+                  "startsAt",
+                  "inProgress"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -50323,7 +50431,10 @@
               "pointsText",
               "wins",
               "upsetBonusPoints",
-              "isAlive"
+              "isAlive",
+              "outInRoundNumber",
+              "games",
+              "nextGame"
             ],
             "additionalProperties": false
           },
@@ -50700,6 +50811,114 @@
                     "isAlive": {
                       "type": "boolean",
                       "description": "False once the team has lost a match."
+                    },
+                    "outInRoundNumber": {
+                      "description": "The round of the knockout match the team lost (#3140); null while it is in, and for a team out without losing one (withdrawn, or left out of the knockout by a group stage). A client says which round a team went out in from this alone.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "games": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "roundNumber": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "The round the match was played in; the board's round names name it."
+                          },
+                          "opponentId": {
+                            "description": "The field row (`sportEventParticipantId`, as `participants[].id`) the team played; null where the other side was never filled, as in a walkover.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "outcome": {
+                            "type": "string",
+                            "enum": [
+                              "WON",
+                              "LOST",
+                              "TIED"
+                            ],
+                            "description": "How the match went for the team: WON, LOST, or TIED for a group matchday that ended level."
+                          },
+                          "score": {
+                            "description": "The team's score in the match; null for a match with no score, such as a walkover.",
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "opponentScore": {
+                            "description": "The opponent's score in the match; null as `score` is.",
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "roundNumber",
+                          "opponentId",
+                          "outcome",
+                          "score",
+                          "opponentScore"
+                        ],
+                        "additionalProperties": false,
+                        "description": "One completed match of a picked team's, from its own side (#3140)."
+                      },
+                      "description": "Every completed match of the team's, group matchdays included, in round then match order (#3140). A client lists these as the team's results and never reads them off the bracket."
+                    },
+                    "nextGame": {
+                      "description": "While the team is in, its next match (#3140); null once it is out or has no match left.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "roundNumber": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "The round the match is in."
+                        },
+                        "opponentId": {
+                          "description": "The field row the team plays; null until the other side is decided.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "startsAt": {
+                          "description": "The match's scheduled start; null until one is set.",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "inProgress": {
+                          "type": "boolean",
+                          "description": "Whether the match is under way now."
+                        }
+                      },
+                      "required": [
+                        "roundNumber",
+                        "opponentId",
+                        "startsAt",
+                        "inProgress"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -50707,7 +50926,10 @@
                     "pointsText",
                     "wins",
                     "upsetBonusPoints",
-                    "isAlive"
+                    "isAlive",
+                    "outInRoundNumber",
+                    "games",
+                    "nextGame"
                   ],
                   "additionalProperties": false
                 },
@@ -51787,6 +52009,114 @@
                           "isAlive": {
                             "type": "boolean",
                             "description": "False once the team has lost a match."
+                          },
+                          "outInRoundNumber": {
+                            "description": "The round of the knockout match the team lost (#3140); null while it is in, and for a team out without losing one (withdrawn, or left out of the knockout by a group stage). A client says which round a team went out in from this alone.",
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "games": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "roundNumber": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "The round the match was played in; the board's round names name it."
+                                },
+                                "opponentId": {
+                                  "description": "The field row (`sportEventParticipantId`, as `participants[].id`) the team played; null where the other side was never filled, as in a walkover.",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "outcome": {
+                                  "type": "string",
+                                  "enum": [
+                                    "WON",
+                                    "LOST",
+                                    "TIED"
+                                  ],
+                                  "description": "How the match went for the team: WON, LOST, or TIED for a group matchday that ended level."
+                                },
+                                "score": {
+                                  "description": "The team's score in the match; null for a match with no score, such as a walkover.",
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "opponentScore": {
+                                  "description": "The opponent's score in the match; null as `score` is.",
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "roundNumber",
+                                "opponentId",
+                                "outcome",
+                                "score",
+                                "opponentScore"
+                              ],
+                              "additionalProperties": false,
+                              "description": "One completed match of a picked team's, from its own side (#3140)."
+                            },
+                            "description": "Every completed match of the team's, group matchdays included, in round then match order (#3140). A client lists these as the team's results and never reads them off the bracket."
+                          },
+                          "nextGame": {
+                            "description": "While the team is in, its next match (#3140); null once it is out or has no match left.",
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "roundNumber": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "The round the match is in."
+                              },
+                              "opponentId": {
+                                "description": "The field row the team plays; null until the other side is decided.",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "startsAt": {
+                                "description": "The match's scheduled start; null until one is set.",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "inProgress": {
+                                "type": "boolean",
+                                "description": "Whether the match is under way now."
+                              }
+                            },
+                            "required": [
+                              "roundNumber",
+                              "opponentId",
+                              "startsAt",
+                              "inProgress"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -51794,7 +52124,10 @@
                           "pointsText",
                           "wins",
                           "upsetBonusPoints",
-                          "isAlive"
+                          "isAlive",
+                          "outInRoundNumber",
+                          "games",
+                          "nextGame"
                         ],
                         "additionalProperties": false
                       },

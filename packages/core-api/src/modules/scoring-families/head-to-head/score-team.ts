@@ -29,6 +29,11 @@ import {
   coveredRoundNumbers,
   coveredRoundPoints,
   coversMatchRound,
+  compareMatchPlaces,
+  matchScoreOf,
+  MatchSideOutcome,
+  MatchStatus,
+  opposingSideOf,
   playsKnockoutRounds,
   type ContestRoundCoverage,
   type KnockoutRoundPointsSettings,
@@ -106,6 +111,30 @@ function leftOutOfKnockout(
     .map((row) => row.entry.id));
 }
 
+/** How a completed match went for one team: a group matchday can end level. */
+export type KnockoutTeamGameOutcome = typeof MatchSideOutcome.WON | typeof MatchSideOutcome.LOST | typeof MatchSideOutcome.TIED;
+
+/** One completed match of a team's, from its own side (#3140). */
+export interface KnockoutTeamGame {
+  roundNumber: number;
+  /** The field row it played; null where the other side was never filled (a walkover). */
+  opponentId: string | null;
+  /** Read from `decidedResult`, the one reading of a knockout result: a match it has no winner for ended level. */
+  outcome: KnockoutTeamGameOutcome;
+  /** The team's score and its opponent's (`matchScoreOf`); either null for a match with no score. */
+  score: number | null;
+  opponentScore: number | null;
+}
+
+/** A team's next match while it is still in (#3140): still to be played, or under way. */
+export interface KnockoutTeamNextGame {
+  roundNumber: number;
+  /** Null until the other side is decided. */
+  opponentId: string | null;
+  scheduledDate: Date | null;
+  inProgress: boolean;
+}
+
 /** How a team's knockout score came about: what a leaderboard pick shows beside its points. */
 export interface KnockoutTeamRecord {
   /** Matches won in covered rounds, with each bye whose skipped round is decided counted as a win. */
@@ -114,6 +143,48 @@ export interface KnockoutTeamRecord {
   upsetBonusPoints: number;
   /** False once the team has lost a knockout match, or a group stage left it out of the knockout. */
   isAlive: boolean;
+  /** The round of the knockout match the team lost; null while it is in, or out without losing one (withdrawn, left out). */
+  outInRoundNumber: number | null;
+  /** Every match the team has a result in, group matchdays included, in round then match order. */
+  games: KnockoutTeamGame[];
+  /** While the team is in, its earliest match still to be played or under way; null otherwise. */
+  nextGame: KnockoutTeamNextGame | null;
+}
+
+/** How a completed match went for `teamId`: won or lost by `decidedResult`, level when it names no winner. */
+function knockoutOutcomeOf(match: SportEventRoundMatch, teamId: string): KnockoutTeamGameOutcome {
+  const result = decidedResult(match);
+  if (result === null) return MatchSideOutcome.TIED;
+  return result.winner === teamId ? MatchSideOutcome.WON : MatchSideOutcome.LOST;
+}
+
+/**
+ * A team's matches, from its own side, in round then match order (#3140): each completed one, and
+ * the first still to be played or under way as its next. A cancelled match is neither.
+ */
+function teamGamesOf(
+  matches: readonly SportEventRoundMatch[],
+  teamId: string,
+): { games: KnockoutTeamGame[]; next: KnockoutTeamNextGame | null } {
+  const games: KnockoutTeamGame[] = [];
+  let next: KnockoutTeamNextGame | null = null;
+  for (const match of [...matches].sort(compareMatchPlaces)) {
+    for (const own of match.sides.filter((side) => side.sportEventParticipantId === teamId)) {
+      const opposing = opposingSideOf(match, own.sideNumber);
+      if (match.status === MatchStatus.COMPLETED) {
+        games.push({
+          roundNumber: match.roundNumber,
+          opponentId: opposing.sportEventParticipantId,
+          outcome: knockoutOutcomeOf(match, teamId),
+          score: matchScoreOf(match, own.sideNumber),
+          opponentScore: matchScoreOf(match, opposing.sideNumber),
+        });
+      } else if (next === null && match.status !== MatchStatus.CANCELLED) {
+        next = { roundNumber: match.roundNumber, opponentId: opposing.sportEventParticipantId, scheduledDate: match.scheduledDate, inProgress: match.status === MatchStatus.IN_PROGRESS };
+      }
+    }
+  }
+  return { games, next };
 }
 
 export interface KnockoutTeamScore {
@@ -194,10 +265,15 @@ export function scoreKnockoutField(
     const byeRounds = (byes.get(row.entry.id)?.skippedRounds ?? []).filter((roundNumber) => isMatchRoundDecided(covered, roundNumber));
     const roundPoints = [...byeRounds, ...wonCovered.map((result) => result.match.roundNumber)]
       .map((roundNumber) => coveredRoundPoints(settings, coveredRounds, roundNumber));
+    const isAlive = !withdrawn.has(row.entry.id) && !leftOut.has(row.entry.id) && results.length === won.length;
+    const { games, next } = teamGamesOf(row.matches, row.entry.id);
     const record: KnockoutTeamRecord = {
       wins: wonCovered.length + byeRounds.length,
       upsetBonusPoints,
-      isAlive: !withdrawn.has(row.entry.id) && !leftOut.has(row.entry.id) && results.length === won.length,
+      isAlive,
+      outInRoundNumber: results.find((result) => result.loser === row.entry.id)?.match.roundNumber ?? null,
+      games,
+      nextGame: isAlive ? next : null,
     };
     if (!anyCoveredResult) {
       return { score: null, record };
