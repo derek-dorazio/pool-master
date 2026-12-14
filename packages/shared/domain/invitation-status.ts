@@ -21,7 +21,7 @@ export type LeagueInvitationStatusMove<To extends InvitationStatus = InvitationS
   ? ([To] extends [AnyStatusMove<typeof LEAGUE_INVITATION_STATUS_MOVES>['to']] ? StatusMove<typeof LEAGUE_INVITATION_STATUS_MOVES, To> : never)
   : never;
 
-/** The team-owner invitation's moves. The statuses one is created in are `SQUAD_OWNER_INVITATION_CREATED_IN`. */
+/** The team-owner invitation's moves. The statuses one is created in are `SquadOwnerInvitationCreatedIn`. */
 export const SQUAD_OWNER_INVITATION_STATUS_MOVES = {
   [SquadOwnerInvitationStatus.PENDING]: [SquadOwnerInvitationStatus.ACCEPTED, SquadOwnerInvitationStatus.REVOKED],
   [SquadOwnerInvitationStatus.ACCEPTED]: [],
@@ -30,12 +30,10 @@ export const SQUAD_OWNER_INVITATION_STATUS_MOVES = {
 
 /**
  * The statuses a team-owner invitation is created in: ACCEPTED when it is sent to someone who
- * already has an account, who is seated at once; PENDING otherwise.
+ * already has an account, who is seated at once; PENDING otherwise. A create in any other status
+ * does not compile.
  */
-const SQUAD_OWNER_INVITATION_CREATED_IN = [SquadOwnerInvitationStatus.PENDING, SquadOwnerInvitationStatus.ACCEPTED] as const;
-
-/** A status a team-owner invitation may be created in. */
-export type SquadOwnerInvitationCreatedIn = (typeof SQUAD_OWNER_INVITATION_CREATED_IN)[number];
+export type SquadOwnerInvitationCreatedIn = typeof SquadOwnerInvitationStatus.PENDING | typeof SquadOwnerInvitationStatus.ACCEPTED;
 
 /** A declared move of a team-owner invitation's status: into `To`, or any declared move. */
 export type SquadOwnerInvitationStatusMove<To extends SquadOwnerInvitationStatus = SquadOwnerInvitationStatus> = To extends SquadOwnerInvitationStatus
