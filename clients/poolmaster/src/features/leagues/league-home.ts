@@ -7,7 +7,6 @@ import { displayString } from '@poolmaster/shared/display-strings';
 import type { BracketLeaderboardResponse, ContestDto, ContestEntryStandingDto, ContestLeaderboardResponse, ContestProgressDto, PickEmLeaderboardResponse, SurvivorLeaderboardResponse } from '@/lib/api';
 import { buildLeaderboardView } from '@/features/contests/contest-leaderboard';
 import { bySoonestStart, orderCurrentContests } from '@/features/contests/current-contests';
-import { contestCapacityCount, isContestFull } from '@/features/contests/my-contest-entry';
 import { formatNumber } from '@/features/shared/ui';
 
 /** The most hero tiles Home shows: one row on a computer. */
@@ -31,9 +30,8 @@ export function splitHomeContests(
 ): HomeContests {
   const live = contests.filter((contest) => contest.status === ContestStatus.ACTIVE).sort(bySoonestStart);
   const open = contests
-    // Whether a contest takes entries is the API's answer (#2881).
-    .filter((contest) => contest.entriesOpen === true
-      && !isContestFull(contest, contestCapacityCount(contest)))
+    // Whether a contest takes entries (#2881) and whether it is full (#3133) are the API's answers.
+    .filter((contest) => contest.entriesOpen === true && contest.isFull !== true)
     .sort(bySoonestStart);
   const heroes = [...live, ...open].slice(0, MAX_HOME_HEROES);
   const heroIds = new Set(heroes.map((contest) => contest.id));

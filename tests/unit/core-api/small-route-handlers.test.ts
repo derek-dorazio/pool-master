@@ -314,6 +314,7 @@ describe('selection handlers', () => {
     availableSportEventParticipantIds: [],
     myEntryId: null,
     selectedEntryId: null,
+    askedEntryHidden: false,
     selectedEntryName: null,
     tiebreakerValue: null,
     tiebreaker: null,
