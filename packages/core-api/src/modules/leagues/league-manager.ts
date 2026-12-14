@@ -1,7 +1,7 @@
 /**
  * Who manages a league and its contests (#2894): a root admin, or an active commissioner of the
- * league. The one rule behind the commissioner-only route gates (`requireCommissioner`,
- * `requireCommissionerForContest`), seeing a contest in Set up (#117), the contest read's
+ * league. The one rule behind the `COMMISSIONER` route access (`leagueScope`,
+ * `leagues/permissions.ts`), seeing a contest in Set up (#117), the contest read's
  * `canManage` (#2873), and acting for any team on a squares board. Every caller asks this
  * function rather than comparing the role itself.
  */

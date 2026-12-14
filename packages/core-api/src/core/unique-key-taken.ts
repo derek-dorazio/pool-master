@@ -19,6 +19,8 @@ export const UniqueKey = {
   LEAGUE_MEMBERSHIP: 'LEAGUE_MEMBERSHIP',
   /** One team per name per league. */
   SQUAD_NAME: 'SQUAD_NAME',
+  /** One name per team's entries in a contest, case ignored (#3151). */
+  CONTEST_ENTRY_NAME: 'CONTEST_ENTRY_NAME',
   /** One team per person per league. */
   SQUAD_MEMBERSHIP: 'SQUAD_MEMBERSHIP',
   /**

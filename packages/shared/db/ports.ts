@@ -1048,9 +1048,14 @@ export interface ContestEntryRepository {
   /**
    * Creates the entry with a DRAFT status row for each slot in `contestSeasonSlotIds` (#2016). The
    * contest's entries are counted under its row lock (#947), so two entries taking the last place
-   * at once cannot both get in.
+   * at once cannot both get in. Throws a taken `CONTEST_ENTRY_NAME` key when the new entry's name is
+   * one the team already gave another entry of the contest (#3151).
    */
   create(entry: ContestEntryCreate, limits: ContestEntryCreateLimits): Promise<ContestEntryCreateResult>;
+  /**
+   * Throws a taken `CONTEST_ENTRY_NAME` key when a rename takes a name another of the team's entries
+   * in the contest holds, case ignored: the database's unique key decides it (#3151).
+   */
   update(id: string, updates: ContestEntryUpdate): Promise<ContestEntry>;
   delete(id: string): Promise<ContestEntryDeleteResult>;
 }

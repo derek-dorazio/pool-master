@@ -23,6 +23,8 @@ import { asPrismaClient } from '../../support/prisma-double';
 import { mockFn } from '../../support/mock-fn';
 import { LeagueRole, type Squad, type SquadMembership, type User } from '../../../packages/shared/domain';
 import { commissionerActor, ownerActor } from '../../support/squad-actors';
+import { takenKeyError } from '../../support/unique-key-taken';
+import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 
 /**
  * #202 step 3.4 — members come off `UserRepository` now, not a raw `prisma.user` select of
@@ -714,9 +716,9 @@ describe('SquadService', () => {
       };
     }
 
-    it('rejects a user-chosen name another squad in the league already holds', async () => {
+    it('rejects a user-chosen name another squad in the league already holds with SQUAD_NAME_TAKEN, from the repository\'s taken name key', async () => {
       const squadRepo = createSquadRepo({
-        findByLeagueAndName: jest.fn().mockResolvedValue(buildSquadRow({ id: 'squad-other' })),
+        create: jest.fn().mockRejectedValue(await takenKeyError(UniqueKey.SQUAD_NAME)),
       });
       const squadMembershipRepo = createSquadMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(null),
@@ -738,7 +740,7 @@ describe('SquadService', () => {
       await expect(
         service.createSquad('league-1', 'user-1', { name: 'Existing Team' }),
       ).rejects.toMatchObject({ code: 'SQUAD_NAME_TAKEN' });
-      expect(squadRepo.create).not.toHaveBeenCalled();
+      expect(squadRepo.findByLeagueAndName).not.toHaveBeenCalled();
     });
 
     it('disambiguates a colliding DEFAULT name rather than blocking the create', async () => {
@@ -789,10 +791,10 @@ describe('SquadService', () => {
       );
     });
 
-    it('rejects renaming a squad onto a name another squad holds', async () => {
+    it('rejects renaming a squad onto a name another squad holds with SQUAD_NAME_TAKEN, from the repository\'s taken name key', async () => {
       const squadRepo = createSquadRepo({
         findById: jest.fn().mockResolvedValue(buildSquadRow({ name: 'Original Team' })),
-        findByLeagueAndName: jest.fn().mockResolvedValue(buildSquadRow({ id: 'squad-other' })),
+        editDetails: jest.fn().mockRejectedValue(await takenKeyError(UniqueKey.SQUAD_NAME)),
       });
       const squadMembershipRepo = createSquadMembershipRepo({
         findBySquad: jest.fn().mockResolvedValue([]),
@@ -813,15 +815,12 @@ describe('SquadService', () => {
       await expect(
         service.updateSquad('league-1', 'squad-1', ownerActor('user-1', 'squad-1'), { name: 'Existing Team' }),
       ).rejects.toMatchObject({ code: 'SQUAD_NAME_TAKEN' });
-      expect(squadRepo.editDetails).not.toHaveBeenCalled();
     });
 
     it('allows a squad to keep its own name on update', async () => {
-      // The uniqueness check must exclude the squad being renamed, or a no-op rename
-      // would collide with itself.
+      // The database's key never refuses a row its own name, so a no-op rename goes through.
       const squadRepo = createSquadRepo({
         findById: jest.fn().mockResolvedValue(buildSquadRow()),
-        findByLeagueAndName: jest.fn().mockResolvedValue(buildSquadRow({ id: 'squad-1' })),
         editDetails: jest.fn().mockResolvedValue(buildSquadRow()),
         findDetailsById: jest.fn().mockResolvedValue(squadDetails(buildSquadRow())),
       });

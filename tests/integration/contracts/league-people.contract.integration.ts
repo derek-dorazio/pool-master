@@ -41,6 +41,7 @@ import {
   PrismaUserRepository,
 } from '../../../packages/core-api/src/adapters';
 import { inMemoryLeagueWorld } from '../../support/in-memory-league-world';
+import { takenKeyOf, UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 
@@ -557,6 +558,21 @@ describeRepositoryContract<LeaguePeople>(
       });
     });
 
+    describe('SquadRepository.create', () => {
+      it('refuses a name another squad of the same league holds, an inactive one too, as a taken SQUAD_NAME key; another league may use it', async () => {
+        const w = world();
+        const home = await league(w);
+        const away = await league(w);
+        const owner = await user(w);
+        const retired = await squad(w, home, owner, { isActive: false });
+
+        const refused: unknown = await squad(w, home, owner, { name: retired.name }).catch((error: unknown) => error);
+
+        expect(takenKeyOf(refused)).toBe(UniqueKey.SQUAD_NAME);
+        await expect(squad(w, away, owner, { name: retired.name })).resolves.toMatchObject({ name: retired.name, leagueId: away.id });
+      });
+    });
+
     describe('SquadRepository.editDetails', () => {
       it('changes the name given on that squad only, keeping the icon left out', async () => {
         const w = world();
@@ -567,6 +583,19 @@ describeRepositoryContract<LeaguePeople>(
         const edited = await w.squads.editDetails(mine.id, { name: `Renamed ${tag()}` });
         expect([edited.name.startsWith('Renamed '), edited.iconKey]).toEqual([true, mine.iconKey]);
         expect((await w.squads.findById(other.id))?.name).toBe(other.name);
+      });
+
+      it('refuses a name another squad of the league holds, an inactive one too, as a taken SQUAD_NAME key; a squad keeps its own name', async () => {
+        const w = world();
+        const home = await league(w);
+        const owner = await user(w);
+        const mine = await squad(w, home, owner);
+        const retired = await squad(w, home, owner, { isActive: false });
+
+        const refused: unknown = await w.squads.editDetails(mine.id, { name: retired.name }).catch((error: unknown) => error);
+
+        expect(takenKeyOf(refused)).toBe(UniqueKey.SQUAD_NAME);
+        await expect(w.squads.editDetails(mine.id, { name: mine.name })).resolves.toMatchObject({ name: mine.name });
       });
     });
 

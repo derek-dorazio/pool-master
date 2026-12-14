@@ -58,7 +58,7 @@ async function buildIngestionSyncApp() {
 
   app.decorate('prisma', prisma);
   app.setErrorHandler(globalErrorHandler);
-  // Registered as the app registers it: the module's `requireRootAdmin` hook runs at
+  // Registered as the app registers it: the guard decides the module's `ROOT_ADMIN` routes at
   // onRequest, and the auth guard's preHandler sets the user the handlers read.
   await app.register(authGuard);
   await app.register(ingestionModule, {

@@ -1,28 +1,29 @@
 /**
- * League-scoped authorization gates: the `preHandler`s that decide who may reach a route inside a
- * league. The model is `rules/service-rules.md` §3 *Route Authorization*:
+ * The league and team scopes of route access (#3161, `plugins/route-access.ts`): where a
+ * `LEAGUE_MEMBER`, `COMMISSIONER` or `SQUAD_ACTOR` role is checked. The model is
+ * `rules/service-rules.md` §3 *Route Authorization*:
  *
- * - `requireMemberOfLeague(membershipRepo, leagueOf)` — read-only access within a league. The
- *   resolver says where the league comes from: `leagueFromPath` (`:id`),
- *   `existingLeagueFromPath(leagueRepo)` (`:id`, 404 for a missing league) or
- *   `leagueOfContest(contestRepo)` (`:contestId`). One rule, one name (#292).
- * - `requireCommissioner` / `requireCommissionerForContest` — league administration.
- * - `requireMemberOfSquad` — anything done on a squad's behalf (#292); with
- *   `requireSquadActorInLeague` and `requireManagerOfInvitationSquad` they decide access rule A7
- *   for every team route and hand the handler the resolved actor (`requireSquadActor`, #2410).
- * - Acting for the caller's own squad where the path names no squad (entering or leaving a
- *   contest) needs only `requireMemberOfLeague`: every active league member holds an active squad
+ * - `leagueScope(membershipRepo, leagueOf)` — a league role. The resolver says where the league
+ *   comes from: `leagueFromPath` (`:id`), `existingLeagueFromPath(leagueRepo)` (`:id`, 404 for a
+ *   missing league), `leagueFromCodeInPath(findByCode)` (`:leagueCode`), `leagueOfContest(contestRepo)`
+ *   or `leagueOfContestRow(contestRepo)` (`:contestId`). `LEAGUE_MEMBER` admits an active member of
+ *   any role; `COMMISSIONER` an active commissioner.
+ * - `squadInPath`, `callersSquadInLeague` and `invitationSquadInPath` — the `SQUAD_ACTOR` role:
+ *   anything done on a team's behalf (#292). They decide access rule A7 for every team route and
+ *   hand the handler the resolved actor (`requireSquadActor`, #2410).
+ * - Acting for the caller's own team where the path names no team (entering or leaving a
+ *   contest) needs only `LEAGUE_MEMBER`: every active league member holds an active squad
  *   membership (`domain-model-conventions-rules.md` §12), which the service reads.
  *
- * Root admins bypass all of them (access rule A10). Membership is read per request, never from
- * the access token (access rule A12). The commissioner gates name the role their routes require,
- * so a job the request queues records COMMISSIONER and the person, whoever passes, a root admin
- * included (#1861).
+ * Root admins pass all of them (access rule A10), after the scope's own 404. Membership is read
+ * per request, never from the access token (access rule A12). A `COMMISSIONER` route records
+ * COMMISSIONER and the person on a job the request queues, whoever passes, a root admin included
+ * (#1861).
  *
  * Every rejection **awaits** `sendError`. An async hook that sends without awaiting resolves
  * before the response has finished (the etag `onSend` hook makes it finish later), `reply.sent`
  * is still false, and Fastify runs the handler as well: the caller gets the 403 and the write
- * lands anyway. That is how `requireCommissionerForContest` behaved until #193.
+ * lands anyway. That is how the contest commissioner check behaved until #193.
  */
 
 import type { FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
@@ -41,52 +42,38 @@ import {
   LeagueMembershipStatus,
   LeagueRole,
   SquadMembershipStatus,
-  type PersonJobTrigger,
 } from '@poolmaster/shared/domain';
 import { sendError } from '../../core/error-handler';
 import { requireAuthUser } from '../../plugins/auth-guard';
+import { AccessRole, ScopeKind, type AccessScope } from '../../plugins/route-access';
 import { actsAs } from '../../plugins/request-job-start';
 import { SquadActorRole, type SquadActor } from '../squads/squad-actor';
 
 declare module 'fastify' {
   interface FastifyRequest {
-    /** Who is acting on the team, as a team gate resolved them (#2410); unset on other routes. */
+    /** Who is acting on the team, as the route's team scope resolved them (#2410); unset on other routes. */
     squadActor?: SquadActor;
   }
 }
 
 /**
- * The actor a team gate admitted (#2410). Throws when the route has no team gate: a wiring
+ * The actor the team scope admitted (#2410). Throws when the route has no team scope: a wiring
  * mistake, answered 500 by the global error handler, never a request a service should run.
  */
 export function requireSquadActor(request: FastifyRequest): SquadActor {
   if (!request.squadActor) {
-    throw new Error(`No team gate resolved an actor for ${request.method} ${request.routeOptions.url ?? request.url}`);
+    throw new Error(`No team scope resolved an actor for ${request.method} ${request.routeOptions.url ?? request.url}`);
   }
   return request.squadActor;
 }
 
+/** The scope a check runs in, named in its log actions. */
 type Gate =
-  | 'requireMemberOfLeague'
-  | 'requireCommissioner'
-  | 'requireCommissionerForContest'
-  | 'requireMemberOfSquad'
-  | 'requireSquadActorInLeague'
-  | 'requireManagerOfInvitationSquad';
-
-/**
- * The role each gate's routes require, as a job the request queues records it (#1861): the
- * commissioner gates' routes are a league's commissioner tools. The member gates name none: a
- * member's own action queues no job of its own.
- */
-const GATE_JOB_TRIGGERS: Record<Gate, PersonJobTrigger | null> = {
-  requireMemberOfLeague: null,
-  requireCommissioner: JobTrigger.COMMISSIONER,
-  requireCommissionerForContest: JobTrigger.COMMISSIONER,
-  requireMemberOfSquad: null,
-  requireSquadActorInLeague: null,
-  requireManagerOfInvitationSquad: null,
-};
+  | 'leagueMember'
+  | 'commissioner'
+  | 'squadInPath'
+  | 'callersSquadInLeague'
+  | 'invitationSquadInPath';
 
 function loggerOf(request: FastifyRequest) {
   return request.contextLogger ?? request.log;
@@ -108,12 +95,12 @@ export type LeagueResolver = (request: FastifyRequest, reply: FastifyReply) => P
 
 /**
  * Write gate (#2692): refuses a write in an inactive league with LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE
- * (`isLeagueReadOnly`), whoever asks. Put it after the route's access gate, so a caller who may
- * not act at all is told that first. A league the resolver cannot find, or a caller with no session, is left to the handler.
+ * (`isLeagueReadOnly`), whoever asks. It runs after the route's access check (a route `preHandler`), so a
+ * caller who may not act at all is told that first. A league the resolver cannot find, or a caller with no session, is left to the handler.
  */
 export function requireWritableLeague(leagues: Pick<LeagueRepository, 'findById'>, leagueOf: LeagueResolver): preHandlerAsyncHookHandler {
   return async function checkWritableLeague(request, reply): Promise<void> {
-    // A caller with no session is the handler's or access gate's to refuse, with 401, first.
+    // A caller with no session is the handler's or access check's to refuse, with 401, first.
     if (!request.authUser) return;
     const leagueId = await leagueOf(request, reply);
     if (leagueId === null) return;
@@ -128,28 +115,13 @@ export function requireWritableLeague(leagues: Pick<LeagueRepository, 'findById'
 }
 
 /**
- * The path's league, for a self-service route with no access gate (leaving a league): resolved only
- * when the caller is one of its active members, so `requireWritableLeague` tells a member the league
- * is read-only and leaves anyone else to the handler's own refusal (#2817).
- */
-export function leagueOfCallerMembership(membershipRepo: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>): LeagueResolver {
-  return async (request, reply) => {
-    const leagueId = await leagueFromPath(request, reply);
-    const userId = request.authUser?.userId;
-    if (leagueId === null || userId === undefined) return null;
-    const membership = await membershipRepo.findByLeagueAndUser(leagueId, userId);
-    return membership?.status === LeagueMembershipStatus.ACTIVE ? leagueId : null;
-  };
-}
-
-/**
  * The league named by the route's `:id`, for routes nested under `/leagues/:id`. Each such route's
- * schema requires the param, so its absence means the gate is mounted on the wrong route: a 500.
+ * schema requires the param, so its absence means the scope is used on the wrong route: a 500.
  */
 export const leagueFromPath: LeagueResolver = (request) => {
   const leagueId = paramOf(request, 'id');
   if (!leagueId) {
-    return Promise.reject(new Error(`League gate mounted on ${request.method} ${request.routeOptions.url ?? request.url}, which has no :id`));
+    return Promise.reject(new Error(`League scope used on ${request.method} ${request.routeOptions.url ?? request.url}, which has no :id`));
   }
   return Promise.resolve(leagueId);
 };
@@ -178,6 +150,31 @@ export function existingLeagueFromPath(leagueRepo: LeagueRepository): LeagueReso
   };
 }
 
+/**
+ * The league named by the route's `:leagueCode` (#2825), found by the league service's own code
+ * lookup, refused with 404 `LEAGUE_NOT_FOUND` when no league has it — for the bookmarkable
+ * `/league/<leagueCode>` read, so it is gated like the read by id.
+ */
+export function leagueFromCodeInPath(findByCode: (leagueCode: string) => Promise<{ id: string } | null>): LeagueResolver {
+  return async (request, reply) => {
+    const leagueCode = paramOf(request, 'leagueCode');
+    // As `leagueFromPath`: the route's schema requires the param.
+    if (!leagueCode) {
+      throw new Error(`League code scope used on ${request.method} ${request.routeOptions.url ?? request.url}, which has no :leagueCode`);
+    }
+    const league = await findByCode(leagueCode);
+    if (!league) {
+      loggerOf(request).warn({
+        action: 'leaguePermission.leagueFromCodeInPath.leagueNotFound',
+        data: { leagueCode, userId: request.authUser?.userId ?? null },
+      }, 'Rejected league permission check for an unknown league code');
+      await sendError(reply, 404, 'LEAGUE_NOT_FOUND', 'League not found');
+      return null;
+    }
+    return league.id;
+  };
+}
+
 /** The league that owns the contest named by the route's `:contestId`. */
 export function leagueOfContest(contestRepo: ContestRepository): LeagueResolver {
   return leagueOfContestRead((contestId) => contestRepo.findById(contestId));
@@ -198,7 +195,7 @@ function leagueOfContestRead(read: (contestId: string) => Promise<{ leagueId: st
     const contestId = paramOf(request, 'contestId');
     // As `leagueFromPath`: the route's schema requires the param.
     if (!contestId) {
-      throw new Error(`Contest gate mounted on ${request.method} ${request.routeOptions.url ?? request.url}, which has no :contestId`);
+      throw new Error(`Contest scope used on ${request.method} ${request.routeOptions.url ?? request.url}, which has no :contestId`);
     }
     const contest = await read(contestId);
     if (!contest) {
@@ -268,7 +265,7 @@ async function loadActiveMembership(
 }
 
 /**
- * The steps every league gate starts with: a session (401), the league (the resolver's 400/404),
+ * The steps every league scope starts with: a session (401), the league (the resolver's 400/404),
  * then the root-admin bypass. Returns `'root-admin'`, `null` when a rejection was sent, or the
  * caller's ACTIVE league membership (403 otherwise).
  */
@@ -279,8 +276,6 @@ async function resolveLeagueAccess(
   request: FastifyRequest,
   reply: FastifyReply,
 ) {
-  const jobTrigger = GATE_JOB_TRIGGERS[gate];
-  if (jobTrigger !== null) actsAs(request, jobTrigger);
   const logger = loggerOf(request);
   logger.debug({
     action: `leaguePermission.${gate}.enter`,
@@ -327,61 +322,37 @@ async function rejectNonCommissioner(
 }
 
 /**
- * League-member gate: the read-only half of the league access model. Browsing contests,
- * leaderboards, other squads and members requires being an active member, of any role, of the
- * league `leagueOf` resolves (root admins bypass). 401 unauthenticated, the resolver's 400/404,
- * 403 not-a-member or inactive.
+ * The league scope (#3161): `LEAGUE_MEMBER` admits an active member, of any role, of the league
+ * `leagueOf` resolves (browsing contests, leaderboards, other squads and members); `COMMISSIONER`
+ * an active commissioner (league administration). Root admins pass both. 401 unauthenticated, the
+ * resolver's 400/404, 403 not-a-member, inactive or not-a-commissioner.
  */
-export function requireMemberOfLeague(
-  membershipRepo: LeagueMembershipRepository,
-  leagueOf: LeagueResolver,
-): preHandlerAsyncHookHandler {
-  return async function checkMemberOfLeague(request, reply): Promise<void> {
-    const access = await resolveLeagueAccess('requireMemberOfLeague', membershipRepo, leagueOf, request, reply);
-    if (access === null || access === 'root-admin') {
-      return;
-    }
-    loggerOf(request).debug({
-      action: 'leaguePermission.requireMemberOfLeague.success',
-      data: { leagueId: access.leagueId, userId: access.userId, role: access.role },
-    }, 'Granted league-member access');
-  };
-}
-
-/** Commissioner gate for routes carrying the league id as `:id`. */
-export function requireCommissioner(
-  membershipRepo: LeagueMembershipRepository,
-): preHandlerAsyncHookHandler {
-  return async function checkCommissioner(request, reply): Promise<void> {
-    const access = await resolveLeagueAccess('requireCommissioner', membershipRepo, leagueFromPath, request, reply);
-    if (access === null || access === 'root-admin') {
-      return;
-    }
-    await rejectNonCommissioner('requireCommissioner', access, request, reply);
+export function leagueScope(membershipRepo: LeagueMembershipRepository, leagueOf: LeagueResolver): AccessScope<ScopeKind.LEAGUE> {
+  return {
+    kind: ScopeKind.LEAGUE,
+    async authorize(roles, request, reply) {
+      const commissionerOnly = !roles.includes(AccessRole.LEAGUE_MEMBER);
+      const gate: Gate = commissionerOnly ? 'commissioner' : 'leagueMember';
+      // A job the request queues records the role the route requires, whoever passes (#1861).
+      if (commissionerOnly) actsAs(request, JobTrigger.COMMISSIONER);
+      const access = await resolveLeagueAccess(gate, membershipRepo, leagueOf, request, reply);
+      if (access === null || access === 'root-admin') {
+        return;
+      }
+      if (commissionerOnly) {
+        await rejectNonCommissioner(gate, access, request, reply);
+        return;
+      }
+      loggerOf(request).debug({
+        action: 'leaguePermission.leagueMember.success',
+        data: { leagueId: access.leagueId, userId: access.userId, role: access.role },
+      }, 'Granted league-member access');
+    },
   };
 }
 
 /**
- * Commissioner gate for routes reached by `:contestId`: resolves the contest's league, then
- * asserts the caller is an active commissioner there (root admins bypass). 401 unauthenticated,
- * 404 contest-not-found, 403 not-a-member or not-a-commissioner.
- */
-export function requireCommissionerForContest(
-  contestRepo: ContestRepository,
-  membershipRepo: LeagueMembershipRepository,
-): preHandlerAsyncHookHandler {
-  const leagueOf = leagueOfContest(contestRepo);
-  return async function checkContestCommissioner(request, reply): Promise<void> {
-    const access = await resolveLeagueAccess('requireCommissionerForContest', membershipRepo, leagueOf, request, reply);
-    if (access === null || access === 'root-admin') {
-      return;
-    }
-    await rejectNonCommissioner('requireCommissionerForContest', access, request, reply);
-  };
-}
-
-/**
- * Squad gate (#292): anything done on a squad's behalf — renaming it, adding or removing an
+ * The team in the path (#292): anything done on a squad's behalf — renaming it, adding or removing an
  * owner, inviting or replacing a co-owner. For routes under `/leagues/:id/squads/:squadId`.
  *
  * Admits an active owner of the squad (squad membership and ownership are the same thing), an
@@ -391,11 +362,11 @@ export function requireCommissionerForContest(
  * 401 unauthenticated, 400 missing ids, 404 a squad that is not in the path's league, 403
  * not-a-member, inactive, or not an owner of this squad.
  */
-export function requireMemberOfSquad(
+export function squadInPath(
   squadRepo: SquadRepository,
   squadMembershipRepo: SquadMembershipRepository,
   membershipRepo: LeagueMembershipRepository,
-): preHandlerAsyncHookHandler {
+): AccessScope<ScopeKind.SQUAD> {
   const leagueOfSquad: LeagueResolver = async (request, reply) => {
     const leagueId = await leagueFromPath(request, reply);
     if (!leagueId) {
@@ -409,7 +380,7 @@ export function requireMemberOfSquad(
     const squad = await squadRepo.findById(squadId);
     if (!squad || squad.leagueId !== leagueId) {
       loggerOf(request).warn({
-        action: 'leaguePermission.requireMemberOfSquad.squadNotFound',
+        action: 'leaguePermission.squadInPath.squadNotFound',
         data: { leagueId, squadId, userId: request.authUser?.userId ?? null },
       }, 'Rejected squad permission check for a squad outside the league');
       await sendError(reply, 404, 'SQUAD_NOT_FOUND', `Squad not found: ${squadId}`);
@@ -418,9 +389,9 @@ export function requireMemberOfSquad(
     return leagueId;
   };
 
-  return async function checkMemberOfSquad(request, reply): Promise<void> {
+  return { kind: ScopeKind.SQUAD, authorize: async function checkSquadInPath(_roles, request, reply): Promise<void> {
     const logger = loggerOf(request);
-    const access = await resolveLeagueAccess('requireMemberOfSquad', membershipRepo, leagueOfSquad, request, reply);
+    const access = await resolveLeagueAccess('squadInPath', membershipRepo, leagueOfSquad, request, reply);
     if (access === null) {
       return;
     }
@@ -431,7 +402,7 @@ export function requireMemberOfSquad(
     const squadId = paramOf(request, 'squadId') as string;
     if (access.role === LeagueRole.COMMISSIONER) {
       logger.debug({
-        action: 'leaguePermission.requireMemberOfSquad.commissionerBypass',
+        action: 'leaguePermission.squadInPath.commissionerBypass',
         data: { leagueId: access.leagueId, squadId, userId: access.userId },
       }, 'Granted squad action to the league commissioner');
       request.squadActor = { role: SquadActorRole.COMMISSIONER, userId: access.userId };
@@ -440,7 +411,7 @@ export function requireMemberOfSquad(
     const squadMembership = await squadMembershipRepo.findBySquadAndUser(squadId, access.userId);
     if (!squadMembership || squadMembership.status !== SquadMembershipStatus.ACTIVE) {
       logger.warn({
-        action: 'leaguePermission.requireMemberOfSquad.denied',
+        action: 'leaguePermission.squadInPath.denied',
         data: {
           leagueId: access.leagueId,
           squadId,
@@ -457,11 +428,11 @@ export function requireMemberOfSquad(
       return;
     }
     logger.debug({
-      action: 'leaguePermission.requireMemberOfSquad.success',
+      action: 'leaguePermission.squadInPath.success',
       data: { leagueId: access.leagueId, squadId, userId: access.userId },
     }, 'Granted squad action to an active owner');
     request.squadActor = { role: SquadActorRole.OWNER, userId: access.userId, squadId };
-  };
+  } };
 }
 
 /**
@@ -509,31 +480,32 @@ async function resolveSquadActorInLeague(
 }
 
 /**
- * Team-actor gate for league routes that name no team (#2410): the co-owner invitations list,
- * which shows a commissioner or root admin every team's and an owner their own team's.
+ * The caller's own team in the path's league, for league routes that name no team (#2410): the
+ * co-owner invitations list, which shows a commissioner or root admin every team's and an owner
+ * their own team's.
  */
-export function requireSquadActorInLeague(
+export function callersSquadInLeague(
   squadMembershipRepo: SquadMembershipRepository,
   membershipRepo: LeagueMembershipRepository,
-): preHandlerAsyncHookHandler {
-  return async function checkSquadActorInLeague(request, reply): Promise<void> {
-    await resolveSquadActorInLeague('requireSquadActorInLeague', membershipRepo, squadMembershipRepo, leagueFromPath, request, reply);
-  };
+): AccessScope<ScopeKind.SQUAD> {
+  return { kind: ScopeKind.SQUAD, authorize: async function checkCallersSquadInLeague(_roles, request, reply): Promise<void> {
+    await resolveSquadActorInLeague('callersSquadInLeague', membershipRepo, squadMembershipRepo, leagueFromPath, request, reply);
+  } };
 }
 
 /**
- * Team gate for a route reached by a co-owner invitation (`/leagues/:id/squads/owner-invitations/
+ * The team of a co-owner invitation in the path (`/leagues/:id/squads/owner-invitations/
  * :invitationId`, #2410): access rule A7 for the invitation's team. 404
  * `SQUAD_OWNER_INVITATION_NOT_FOUND` for an invitation not in the path's league, 403
  * `SQUAD_OWNER_SCOPE_FORBIDDEN` for an owner of another team; otherwise as
- * `requireSquadActorInLeague`.
+ * `callersSquadInLeague`.
  */
-export function requireManagerOfInvitationSquad(
+export function invitationSquadInPath(
   invitationRepo: Pick<SquadOwnerInvitationRepository, 'findById'>,
   squadMembershipRepo: SquadMembershipRepository,
   membershipRepo: LeagueMembershipRepository,
-): preHandlerAsyncHookHandler {
-  return async function checkManagerOfInvitationSquad(request, reply): Promise<void> {
+): AccessScope<ScopeKind.SQUAD> {
+  return { kind: ScopeKind.SQUAD, authorize: async function checkInvitationSquadInPath(_roles, request, reply): Promise<void> {
     // Per request: the invitation's team, which the resolver below reads.
     const invitation = { squadId: null as string | null };
     const leagueOfInvitation: LeagueResolver = async (req, rep) => {
@@ -551,16 +523,16 @@ export function requireManagerOfInvitationSquad(
       return leagueId;
     };
     const actor = await resolveSquadActorInLeague(
-      'requireManagerOfInvitationSquad', membershipRepo, squadMembershipRepo, leagueOfInvitation, request, reply,
+      'invitationSquadInPath', membershipRepo, squadMembershipRepo, leagueOfInvitation, request, reply,
     );
     if (actor?.role === SquadActorRole.OWNER && actor.squadId !== invitation.squadId) {
       loggerOf(request).warn({
-        action: 'leaguePermission.requireManagerOfInvitationSquad.otherTeam',
+        action: 'leaguePermission.invitationSquadInPath.otherTeam',
         data: { squadId: actor.squadId, invitationSquadId: invitation.squadId, userId: actor.userId },
       }, 'Rejected an owner managing another team\'s co-owner invitation');
       request.squadActor = undefined;
       await sendError(reply, 403, 'SQUAD_OWNER_SCOPE_FORBIDDEN', 'You may only manage your own co-owners');
     }
-  };
+  } };
 }
 
