@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mock: admin override control and open flags</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,700;0,800;0,900;1,800;1,900&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Mock only: root admin, desktop. One section per piece: the control in each state, the two dialogs, the open flags list. */
+:root{
+  --bg:#f5f5f2; --card:#ffffff; --fg:#0b1e3f; --text:#1f2329; --muted:#5b5e66; --line:#e2e2dc; --hover:#f0f0ec; --row-alt:#f9f9f6;
+  --label:#3d64a8; --link:#3d64a8; --gold:#f5b800;
+  --feed-bg:#eef1f6; --feed-fg:#44546f;
+  --fill-bg:#e6f0fb; --fill-fg:#1f5fae;
+  --corr-bg:#efe8fb; --corr-fg:#5a3aa6;
+  --kept-bg:#e8f3ec; --kept-fg:#2f6b47;
+  --flag-bg:#fff6dc; --flag-line:#e6c25a; --flag-fg:#6b4f00;
+  --danger:#a8322a;
+  --shadow:0 10px 28px rgba(5,18,42,.18);
+  --display:"Archivo",ui-sans-serif,system-ui,sans-serif; --body:"Inter",ui-sans-serif,system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#121316; --card:#1a1c20; --fg:#ececec; --text:#ececec; --muted:#9a9ca3; --line:#2c2f35; --hover:#23262b; --row-alt:#1e2025;
+  --label:#8ea3c4; --link:#7fa3e0; --gold:#dcb455;
+  --feed-bg:#262a31; --feed-fg:#aab4c4;
+  --fill-bg:#1c2a3d; --fill-fg:#8fbaf0;
+  --corr-bg:#2a2340; --corr-fg:#b9a2ee;
+  --kept-bg:#1d2c23; --kept-fg:#86c79f;
+  --flag-bg:#2f2a1c; --flag-line:#8a7232; --flag-fg:#e6c672;
+  --danger:#e58a82;
+  --shadow:0 10px 28px rgba(0,0,0,.5); color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--body);font-size:14px;line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding:32px 24px 64px;display:grid;gap:36px}
+h1{font-family:var(--display);font-weight:900;font-size:26px;margin:0;color:var(--fg)}
+h2{font-family:var(--display);font-weight:900;font-size:19px;margin:0;color:var(--fg)}
+.eyebrow{font-family:var(--display);font-weight:700;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--label)}
+p{margin:0;max-width:86ch;color:var(--muted)}
+.block{display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.card-h{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.card-t{font-family:var(--display);font-weight:900;font-style:italic;text-transform:uppercase;font-size:14px;color:var(--fg)}
+.card-s{color:var(--muted);font-size:13px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-family:var(--display);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--label);white-space:nowrap}
+tr:last-child td{border-bottom:none}
+tbody tr:nth-child(even){background:var(--row-alt)}
+td.state{width:230px;color:var(--muted);font-size:13px}
+td.state b{display:block;color:var(--fg);font-family:var(--display);font-size:13px}
+td.fact{width:150px;font-weight:600;color:var(--fg)}
+.sub{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+/* the control */
+.ov{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.val{font-weight:700;color:var(--fg);font-variant-numeric:tabular-nums}
+.badge{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.02em;white-space:nowrap}
+.b-feed{background:var(--feed-bg);color:var(--feed-fg)}
+.b-fill{background:var(--fill-bg);color:var(--fill-fg)}
+.b-corr{background:var(--corr-bg);color:var(--corr-fg)}
+.b-kept{background:var(--kept-bg);color:var(--kept-fg)}
+.b-calc{background:var(--hover);color:var(--muted);border:1px solid var(--line)}
+.b-flag{background:var(--flag-bg);color:var(--flag-fg);border:1px solid var(--flag-line)}
+.ic{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1.5px solid var(--muted);color:var(--muted);font-size:11px;font-weight:700;font-family:Georgia,serif;font-style:italic;flex:none}
+.who{font-size:12px;color:var(--muted)}
+.feedsays{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:6px;background:var(--flag-bg);border:1px solid var(--flag-line);color:var(--flag-fg);font-size:12px;font-weight:600}
+.feedsays s{opacity:.7;font-weight:500}
+.acts{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;height:28px;padding:0 11px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--fg);font:600 12px var(--body);white-space:nowrap}
+.btn.pri{background:var(--fg);color:var(--card);border-color:var(--fg)}
+.btn.dan{color:var(--danger)}
+.none{font-size:12px;color:var(--muted);margin-left:auto}
+/* dialogs, drawn open side by side */
+.dlgs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.dlg{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:18px;display:grid;gap:12px;align-content:start}
+.dlg h3{margin:0;font-family:var(--display);font-weight:900;font-size:16px;color:var(--fg)}
+.fld{display:grid;gap:4px}
+.fld label{font-size:12px;font-weight:600;color:var(--fg)}
+.inp{border:1px solid var(--line);border-radius:6px;padding:7px 10px;background:var(--card);color:var(--fg);font:500 13px var(--body);min-height:34px}
+.inp.area{min-height:58px;color:var(--text)}
+.inp.err{border-color:var(--danger)}
+.hint{font-size:12px;color:var(--muted)}
+.errmsg{font-size:12px;color:var(--danger);font-weight:600}
+.conseq{background:var(--flag-bg);border:1px solid var(--flag-line);color:var(--flag-fg);border-radius:8px;padding:10px 12px;font-size:13px;font-weight:500}
+.now{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px}
+.now dt{color:var(--muted)} .now dd{margin:0;font-weight:600;color:var(--fg)}
+.dlg-f{display:flex;gap:8px;justify-content:flex-end}
+.from{font-size:11px;color:var(--muted);font-style:italic}
+/* flags list */
+.chips{display:flex;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap;align-items:center}
+.chip{display:inline-flex;align-items:center;height:26px;padding:0 11px;border-radius:999px;border:1px solid var(--line);font-size:12px;font-weight:600;color:var(--muted);background:var(--card)}
+.chip.on{background:var(--fg);color:var(--card);border-color:var(--fg)}
+.count{margin-left:auto;font-size:12px;color:var(--muted)}
+.two{display:grid;gap:2px}
+.two .a{font-weight:700;color:var(--fg);font-variant-numeric:tabular-nums}
+.two .f{font-size:12px;color:var(--flag-fg);font-weight:600}
+.hfilter{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--fg);color:var(--card);font-size:10px;letter-spacing:0;text-transform:none}
+.grp{font-family:var(--display);font-weight:700;font-size:12px;color:var(--fg);padding:10px 16px 4px}
+.rep{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-bottom:1px solid var(--line)}
+.rep div{padding:12px 16px;border-right:1px solid var(--line)}
+.rep div:last-child{border-right:none}
+.rep b{display:block;font-family:var(--display);font-size:20px;color:var(--fg)}
+.rep span{font-size:12px;color:var(--muted)}
+.rep .loud b{color:var(--danger)}
+.pad{padding:12px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.note{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-size:13px;color:var(--text)}
+.note b{font-family:var(--display);color:var(--fg);display:block;margin-bottom:4px}
+
+.screen{border:1px solid var(--line);border-radius:12px;background:var(--bg);overflow:hidden}
+.bar{background:#0b1e3f;color:#fff;padding:9px 16px;font:700 12px var(--display);letter-spacing:.08em;display:flex;gap:10px}
+.bar em{color:var(--gold);font-style:normal}
+.menu{display:flex;gap:20px;padding:12px 18px 0;border-bottom:1px solid var(--line);font-weight:600;color:var(--muted);font-size:13px}
+.menu span{padding-bottom:10px}
+.menu .on{color:var(--fg);border-bottom:2px solid var(--label)}
+.pg{padding:16px 18px 20px;display:grid;gap:14px}
+.crumb{font-size:12px;color:var(--muted)} .crumb b{color:var(--gold)}
+.ttl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ttl h3{margin:0;font:900 22px var(--display);color:var(--fg)}
+.tabs{display:flex;gap:18px;border-bottom:1px solid var(--line);font-weight:600;color:var(--muted);font-size:13px}
+.tabs span{padding-bottom:8px}.tabs .on{color:var(--fg);border-bottom:2px solid var(--label)}
+.step{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--fg);color:var(--card);font:700 12px var(--display);margin-right:8px}
+.ok{color:#2e7d4f;font-weight:700}.bad{color:var(--danger);font-weight:700}
+.cap{font-size:12px;color:var(--muted);font-style:italic}
+.tasks td,.tasks th{font-size:13px;vertical-align:top}
+.path b{color:var(--fg)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="block">
+    <div class="eyebrow">Mock · root admin · desktop · not built · one admin flow</div>
+    <h1>Root admin: one flow for syncs, findings, overrides, loaded leagues and results</h1>
+    <p>Nine screens in the order a root admin meets them. Screens 1 to 7 are real pages or dialogs with the Manage menu around them; 8 and 9 are reference sheets for the control. Every badge, action, check and consequence sentence is sent by the API. Findings is new in the top menu; nothing else is added to it.</p>
+  </div>
+
+  <div class="block">
+    <h2>Tasks and click paths</h2>
+    <p>For the usability review: each common task and the path to it in this proposal.</p>
+<div class="card scroll"><table class="tasks"><thead><tr><th>What I need to do</th><th>Where I go</th><th>Screen below</th></tr></thead><tbody>
+<tr><td>See what needs me today</td><td class="path"><b>Findings</b>, Open tab</td><td>1</td></tr>
+<tr><td>The feed disagrees with a value I set</td><td class="path"><b>Findings</b>, the row's own buttons. Nothing else to open</td><td>1</td></tr>
+<tr><td>See everything I am holding by hand</td><td class="path"><b>Findings</b>, Overrides tab</td><td>1</td></tr>
+<tr><td>Check a league is set up and its syncs are healthy</td><td class="path"><b>Sports</b>, the league. Setup checks and Syncs are the first two cards</td><td>2</td></tr>
+<tr><td>Load data for a league with no feed</td><td class="path"><b>Sports</b>, the league, Syncs card, "Load a document", dry run, load</td><td>2, 3</td></tr>
+<tr><td>Add next Season, or change a slot's window</td><td class="path"><b>Sports</b>, the league, Season tab</td><td>4</td></tr>
+<tr><td>Check a round's or a game's results</td><td class="path"><b>Sports</b>, the league, the event, Rounds and results</td><td>5, 6</td></tr>
+<tr><td>Fix a wrong score</td><td class="path">Same place, the row's dialog, Edit. Read the consequence sentence, save</td><td>5, 6, 9</td></tr>
+<tr><td>Fix a golfer's name or status, or see their results</td><td class="path"><b>Sports</b>, the league, Participants, the row's dialog</td><td>7</td></tr>
+<tr><td>Find out what a sync did</td><td class="path">"View run" on any Findings row or in any value's dialog</td><td>1, 5</td></tr>
+</tbody></table></div>
+  </div>
+
+  <div class="block">
+    <h2><span class="step">1</span>Findings: where the day starts</h2>
+    <p>A top menu item with its open count. Open is everything waiting on a root admin, closed from its own row. Overrides is everything held by hand. "View run" is the feed audit and "View on event" is the value where it lives; neither is needed to act.</p>
+<div class="screen"><div class="bar"><em>ROOT ADMIN</em> Manage</div><div class="menu"><span class="">Sports</span><span class="on">Findings <span class="hfilter">14</span></span><span class="">Activity</span><span class="">Notifications</span><span class="">Providers</span><span class="">Customers</span><span class="">Plans</span><span class="">Pricing</span></div><div class="pg"><div class="ttl"><h3>Findings</h3></div><p class="cap">Open tab</p><div class="card">
+      
+      <div class="chips"><span class="chip on">Open · 14</span><span class="chip">Overrides · 6</span><span class="count">Showing 4 of 14</span></div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Kind</th><th>Sport league · Event</th><th>Fact</th><th>In use · Other value</th><th>Entered by</th><th>Flagged</th><th></th></tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="badge" style="background:var(--danger);color:#fff">Error</span></td>
+              <td><b>NBA</b><span class="sub">All events</span></td>
+              <td>Scores sync failed<span class="sub">Provider answered 503</span></td>
+              <td><div class="two"><span class="a">Last good run 42 min ago</span></div></td>
+              <td>System</td>
+              <td>42 minutes<span class="sub">seen in 8 runs · <u>View run</u></span></td>
+              <td><div class="acts"><span class="btn">Sync now</span></div></td>
+            </tr>
+            <tr>
+              <td><span class="badge b-flag">Feed disagrees</span></td>
+              <td><b>NFL</b><span class="sub">Divisional round</span></td>
+              <td>Final score<span class="sub">Packers, at Lions</span></td>
+              <td><div class="two"><span class="a">27 <span class="badge b-corr">Admin · Correction</span></span><span class="f">Feed says 24</span></div></td>
+              <td>Derek<span class="sub">Jan 17, 7:55 PM</span></td>
+              <td>2 hours<span class="sub">seen in 14 runs · <u>View run</u> · <u>View on event</u></span></td>
+              <td><div class="acts"><span class="btn">Remove my override</span><span class="btn">Keep mine</span></div></td>
+            </tr>
+            <tr>
+              <td><span class="badge b-flag">Replaced your fill</span></td>
+              <td><b>NFL</b><span class="sub">Divisional round</span></td>
+              <td>Kickoff<span class="sub">49ers at Seahawks</span></td>
+              <td><div class="two"><span class="a">Sun 1:00 PM <span class="badge b-feed">Feed</span></span><span class="f">You had Sun 4:25 PM</span></div></td>
+              <td>Derek<span class="sub">Jan 11, 9:04 AM</span></td>
+              <td>3 days<span class="sub"><u>View run</u> · <u>View on event</u></span></td>
+              <td><div class="acts"><span class="btn">Put my value back</span><span class="btn">Acknowledge</span></div></td>
+            </tr>
+            <tr>
+              <td><span class="badge b-flag">Feed disagrees</span></td>
+              <td><b>LPGA Tour</b><span class="sub">Chevron Championship</span></td>
+              <td>Field status<span class="sub">Lydia Ko</span></td>
+              <td><div class="two"><span class="a">Active <span class="badge b-corr">Admin · Correction</span></span><span class="f">Feed no longer lists her</span></div></td>
+              <td>Derek<span class="sub">Apr 20, 6:10 PM</span></td>
+              <td>40 minutes<span class="sub">seen in 3 runs · <u>View run</u> · <u>View on event</u></span></td>
+              <td><div class="acts"><span class="btn">Remove my override</span><span class="btn">Keep mine</span></div></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <p class="cap">Overrides tab</p><div class="card">
+      <div class="chips"><span class="chip">Open · 14</span><span class="chip on">Overrides · 6</span><span class="count">Showing 4 of 6</span></div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Sport league · Event</th><th>Fact</th><th>Value</th><th>Kind</th><th>Entered by · Why</th><th>Flag</th><th></th></tr></thead>
+          <tbody>
+            <tr><td><b>NFL</b><span class="sub">Divisional round</span></td><td>Final score<span class="sub">Packers, at Lions</span></td><td><b>27</b></td><td><span class="badge b-corr">Admin · Correction</span></td><td>Derek · Jan 17<span class="sub">"Scoring change announced by the league"</span></td><td><span class="badge b-flag">Feed disagrees</span></td><td><div class="acts"><span class="btn">Remove my override</span><span class="btn">Keep mine</span></div></td></tr>
+            <tr><td><b>NFL</b><span class="sub">Divisional round</span></td><td>Kickoff<span class="sub">Ravens at Texans</span></td><td><b>Sat Jan 16, 8:15 PM</b></td><td><span class="badge b-fill">Admin · Fill</span></td><td>Derek · Jan 11<span class="sub">"From the league's schedule release"</span></td><td></td><td><div class="acts"><span class="btn">Edit</span><span class="btn dan">Remove</span></div></td></tr>
+            <tr><td><b>LPGA Tour</b><span class="sub">Chevron Championship</span></td><td>Tier<span class="sub">Nelly Korda</span></td><td><b>Tier 1</b></td><td><span class="badge b-corr">Admin · Correction</span></td><td>Derek · Mar 3<span class="sub">"Returning from injury"</span></td><td></td><td><div class="acts"><span class="btn">Edit</span><span class="btn dan">Remove</span></div></td></tr>
+            <tr><td><b>PGA TOUR</b><span class="sub">All events</span></td><td>Name<span class="sub">Participant</span></td><td><b>Ludvig Åberg</b></td><td><span class="badge b-corr">Admin · Correction</span><span class="badge b-kept">Kept over feed</span></td><td>Derek · Dec 2<span class="sub">"Feed drops the accent"</span></td><td></td><td><div class="acts"><span class="btn">Edit</span><span class="btn dan">Remove</span></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div></div>
+  </div>
+
+  <div class="block">
+    <h2><span class="step">2</span>A league: setup checks, then syncs, then events</h2>
+    <p>The league page opens on what tells you whether it is healthy. Setup checks are one list from the API, the same for a fed league and a loaded one. The Syncs card has a row per kind with its provider and its one action. The events grid puts Issues first.</p>
+<div class="screen"><div class="bar"><em>ROOT ADMIN</em> Manage</div><div class="menu"><span class="on">Sports</span><span class="">Findings <span class="hfilter">14</span></span><span class="">Activity</span><span class="">Notifications</span><span class="">Providers</span><span class="">Customers</span><span class="">Plans</span><span class="">Pricing</span></div><div class="pg"><div class="crumb"><b>Sports</b> / Golf</div><div class="ttl"><h3>LPGA Tour</h3><span class="badge b-kept">On</span><span class="badge b-flag">Syncs: 1 overdue</span></div><div class="tabs"><span class="on">Events</span><span class="">Participants</span><span class="">Season</span><span class="">Definitions</span><span class="">Contest templates</span><span class="">Activity</span></div><div class="card"><div class="card-h"><span class="card-t">Setup checks</span><span class="card-s">The same list for every league, fed or loaded. Sent by the API.</span></div><div class="scroll"><table><tbody>
+<tr><td class="ok">✓</td><td><b>A provider for every sync</b><span class="sub">Events, Field, Scores: Poolmaster documents</span></td><td></td></tr>
+<tr><td class="ok">✓</td><td><b>Current Season known to the provider</b><span class="sub">2027</span></td><td></td></tr>
+<tr><td class="bad">!</td><td><b>Slot, position and conference keys</b><span class="sub">2 slot definitions added since the keys were last written</span></td><td><div class="acts"><span class="btn pri">Write the missing keys</span></div></td></tr>
+<tr><td class="ok">✓</td><td><b>Season slots dated</b><span class="sub">34 of 34</span></td><td></td></tr>
+<tr><td class="ok">✓</td><td><b>No open errors</b><span class="sub">1 warning: scores load overdue</span></td><td><div class="acts"><span class="btn">View in Findings</span></div></td></tr>
+</tbody></table></div></div><div class="card">
+      <div class="card-h"><span class="card-t">Syncs</span><span class="card-s">LPGA Tour</span></div>
+      <div class="scroll"><table>
+        <thead><tr><th>Sync</th><th>Provider</th><th>Health</th><th>Last run</th><th>Next</th><th></th></tr></thead>
+        <tbody>
+          <tr><td><b>Events</b></td><td>Poolmaster documents</td><td>OK</td><td>Mon 9:02 AM<span class="sub">2 added, 0 changed</span></td><td>On load</td><td><div class="acts"><span class="btn">Load a document</span></div></td></tr>
+          <tr><td><b>Field</b></td><td>Poolmaster documents</td><td>OK</td><td>Tue 6:40 PM<span class="sub">120 rows, 1 held</span></td><td>On load</td><td><div class="acts"><span class="btn">Load a document</span></div></td></tr>
+          <tr><td><b>Scores</b></td><td>Poolmaster documents</td><td><span class="badge b-flag">Load overdue</span><span class="sub">Round 2 in progress, last load 3 h ago</span></td><td>Fri 11:15 AM</td><td>On load</td><td><div class="acts"><span class="btn">Load a document</span></div></td></tr>
+          <tr><td><b>Rankings</b><span class="sub">after a later provider takes one kind</span></td><td>BALLDONTLIE</td><td>OK</td><td>Fri 2:00 PM</td><td>Sat 2:00 AM</td><td><div class="acts"><span class="btn">Sync now</span></div></td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  <div class="card"><div class="card-h"><span class="card-t">Events</span><span class="card-s">Season 2027</span></div><div class="scroll"><table>
+<thead><tr><th>Event</th><th>Issues</th><th>Starts</th><th>Status</th><th>Release</th><th>Field</th><th></th></tr></thead><tbody>
+<tr><td><b>Chevron Championship</b></td><td><span class="badge b-flag">1 flag</span></td><td>Apr 22, 2027</td><td>In progress</td><td>Released</td><td>120</td><td>›</td></tr>
+<tr><td><b>U.S. Women's Open</b></td><td></td><td>Jun 3, 2027</td><td>Scheduled</td><td>Auto</td><td>0</td><td>›</td></tr>
+</tbody></table></div></div></div></div>
+  </div>
+
+  <div class="block">
+    <h2><span class="step">3</span>Loading a document: the dry run comes first</h2>
+    <p>A document is the whole answer for its scope, so a row it leaves out is a withdrawal. The dry run uses the same writers as the real load.</p>
+<div class="screen"><div class="bar"><em>ROOT ADMIN</em> Manage</div><div class="menu"><span class="on">Sports</span><span class="">Findings <span class="hfilter">14</span></span><span class="">Activity</span><span class="">Notifications</span><span class="">Providers</span><span class="">Customers</span><span class="">Plans</span><span class="">Pricing</span></div><div class="pg"><div class="crumb"><b>Sports</b> / Golf / <b>LPGA Tour</b> / Load a document</div><div class="ttl"><h3>Load a document: Field</h3></div><p class="cap">Reached from "Load a document" on the Syncs card row. Step 1 choose the file, step 2 this dry run, step 3 load.</p><div class="card">
+      <div class="card-h"><span class="card-t">Dry run</span><span class="card-s">Field · Chevron Championship · lpga-chevron-field.json</span></div>
+      <div class="rep">
+        <div><b>3</b><span>would be added</span></div>
+        <div><b>5</b><span>would change</span></div>
+        <div class="loud"><b>2</b><span>would be withdrawn</span></div>
+        <div><b>1</b><span>held by an admin override</span></div>
+        <div><b>0</b><span>could not be matched</span></div>
+      </div>
+      <div class="grp">Would be withdrawn</div>
+      <div class="scroll"><table><tbody>
+        <tr><td><b>Lilia Vu</b></td><td>Active to Withdrawn</td><td class="card-s">Not in the document</td></tr>
+        <tr><td><b>Rose Zhang</b></td><td>Active to Withdrawn</td><td class="card-s">Not in the document</td></tr>
+      </tbody></table></div>
+      <div class="grp">Held by an admin override</div>
+      <div class="scroll"><table><tbody>
+        <tr><td><b>Lydia Ko</b></td><td>Status stays Active <span class="badge b-corr">Admin · Correction</span></td><td class="card-s">The document does not list her. A flag will open.</td></tr>
+      </tbody></table></div>
+      <div class="pad"><span class="btn">Download the current field as a document</span><span style="margin-left:auto;display:flex;gap:8px"><span class="btn">Cancel</span><span class="btn pri">Load, and withdraw 2 golfers</span></span></div>
+    </div>
+  </div></div>
+  </div>
+
+  <div class="block">
+    <h2><span class="step">4</span>Season and Definitions instead of one Structure tab</h2>
+    <p>What a root admin acts on comes first and on its own tab.</p>
+<div class="screen"><div class="bar"><em>ROOT ADMIN</em> Manage</div><div class="menu"><span class="on">Sports</span><span class="">Findings <span class="hfilter">14</span></span><span class="">Activity</span><span class="">Notifications</span><span class="">Providers</span><span class="">Customers</span><span class="">Plans</span><span class="">Pricing</span></div><div class="pg"><div class="crumb"><b>Sports</b> / Golf / <b>LPGA Tour</b></div><div class="ttl"><h3>LPGA Tour</h3><span class="badge b-kept">On</span></div><div class="tabs"><span class="">Events</span><span class="">Participants</span><span class="on">Season</span><span class="">Definitions</span><span class="">Contest templates</span><span class="">Activity</span></div><p class="cap">Today's Structure tab is six grids, about 6,000 pixels tall, with the only actions at the bottom. It becomes two tabs. Season holds what a root admin acts on, first. Definitions holds the four read-only reference grids (phases, slot definitions, positions, conferences) with their provider keys.</p>
+<div class="card"><div class="card-h"><span class="card-t">Seasons</span><span style="margin-left:auto" class="btn">Add next Season</span></div><div class="scroll"><table><thead><tr><th>Season</th><th>Championship year</th><th>Current</th><th>Provider id</th></tr></thead><tbody><tr><td><b>2027</b></td><td>2027</td><td>Yes</td><td>2027 <span class="badge b-feed">Poolmaster documents</span></td></tr><tr><td><b>2026</b></td><td>2026 · closed</td><td></td><td>2026</td></tr></tbody></table></div></div>
+<div class="card"><div class="card-h"><span class="card-t">Season slots</span><span class="card-s">2027 · real slots</span></div><div class="scroll"><table><thead><tr><th>Slot</th><th>Issues</th><th>Window</th><th>Status</th><th></th></tr></thead><tbody>
+<tr><td><b>Chevron Championship</b></td><td></td><td>Apr 22 to Apr 25</td><td>In progress</td><td><div class="acts"><span class="btn">Change window</span></div></td></tr>
+<tr><td><b>U.S. Women's Open</b></td><td></td><td>Jun 3 to Jun 6</td><td>Scheduled</td><td><div class="acts"><span class="btn">Change window</span></div></td></tr></tbody></table></div></div>
+<div class="card"><div class="card-h"><span class="card-t">Test slots</span><span class="card-s">QA and test environments only, kept apart from real slots</span></div><div class="pad"><span class="card-s">None</span></div></div></div></div>
+  </div>
+
+  <div class="block">
+    <h2><span class="step">5</span>Results, inside the event: a golf round</h2>
+    <p>The event tab that lists rounds and matches also shows their results. No separate results screen.</p>
+<div class="screen"><div class="bar"><em>ROOT ADMIN</em> Manage</div><div class="menu"><span class="on">Sports</span><span class="">Findings <span class="hfilter">14</span></span><span class="">Activity</span><span class="">Notifications</span><span class="">Providers</span><span class="">Customers</span><span class="">Plans</span><span class="">Pricing</span></div><div class="pg"><div class="crumb"><b>Sports</b> / Golf / <b>LPGA Tour</b> / Chevron Championship</div><div class="ttl"><h3>Chevron Championship</h3><span class="badge b-kept">In progress</span><span class="badge b-flag">Syncs: 1 overdue</span></div><div class="tabs"><span class="">Field</span><span class="">Slots</span><span class="on">Rounds and results</span><span class="">Contests</span><span class="">Activity</span></div><div class="card"><div class="card-h"><span class="card-t">Rounds</span></div><div class="scroll"><table><thead><tr><th>Round</th><th>Issues</th><th>Starts</th><th>Status</th><th>Results</th><th>Last result</th><th></th></tr></thead><tbody>
+<tr><td><b>Round 1</b></td><td></td><td>Thu Apr 22</td><td>Completed</td><td>120 of 120</td><td>Thu 7:42 PM</td><td><span class="btn">View results</span></td></tr>
+<tr style="outline:2px solid var(--label);outline-offset:-2px"><td><b>Round 2</b></td><td><span class="badge b-flag">1 flag</span></td><td>Fri Apr 23</td><td>In progress</td><td>74 of 120</td><td>Fri 11:15 AM</td><td><span class="btn pri">Viewing</span></td></tr>
+<tr><td><b>Round 3</b></td><td></td><td>Sat Apr 24</td><td>Scheduled</td><td>0</td><td></td><td></td></tr></tbody></table></div></div>
+<div class="card"><div class="card-h"><span class="card-t">Round 2 results</span><span class="card-s">One grid for every format. Its columns come from the API for this event's scoring.</span></div><div class="scroll"><table><thead><tr><th>Pos</th><th>Golfer</th><th>Issues</th><th>Round score</th><th>To par</th><th>Thru</th><th>Status</th><th></th></tr></thead><tbody>
+<tr><td>1</td><td><b>Nelly Korda</b></td><td></td><td>66</td><td>-11</td><td>F</td><td>Active</td><td><span class="btn">⤢</span></td></tr>
+<tr><td>2</td><td><b>Jeeno Thitikul</b></td><td><span class="badge b-flag">Feed disagrees</span></td><td>68 <span class="badge b-corr">Admin</span></td><td>-9</td><td>F</td><td>Active</td><td><span class="btn">⤢</span></td></tr>
+<tr><td>3</td><td><b>Lydia Ko</b></td><td></td><td>69</td><td>-8</td><td>F</td><td>Active <span class="badge b-corr">Admin</span></td><td><span class="btn">⤢</span></td></tr>
+<tr><td>T4</td><td><b>Hannah Green</b></td><td></td><td></td><td>-6</td><td>12</td><td>Active</td><td><span class="btn">⤢</span></td></tr></tbody></table></div></div>
+<div class="dlgs" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><div class="dlg"><h3>Jeeno Thitikul · Round 2</h3>
+<dl class="now"><dt>Round score</dt><dd>68 <span class="badge b-corr">Admin · Correction</span> <span class="badge b-flag">Feed disagrees</span></dd><dt>Feed says</dt><dd>69</dd><dt>Entered by</dt><dd>Derek · Fri 10:58 AM · "Scorecard corrected on the 9th, per LPGA"</dd><dt>History</dt><dd><u>1 earlier override</u> · <u>View run</u></dd></dl>
+<div class="dlg-f"><span class="btn">Edit</span><span class="btn">Remove my override</span><span class="btn">Keep mine</span></div></div>
+<div class="note"><b>Why here</b>Results sit under the round they belong to, on the event. Nothing new in the menu. The same dialog opens from the flag's "View on event" link in Findings.</div></div></div></div>
+  </div>
+
+  <div class="block">
+    <h2><span class="step">6</span>Results, inside the event: a football match</h2>
+    <p></p>
+<div class="screen"><div class="bar"><em>ROOT ADMIN</em> Manage</div><div class="menu"><span class="on">Sports</span><span class="">Findings <span class="hfilter">14</span></span><span class="">Activity</span><span class="">Notifications</span><span class="">Providers</span><span class="">Customers</span><span class="">Plans</span><span class="">Pricing</span></div><div class="pg"><div class="crumb"><b>Sports</b> / Football / <b>NFL</b> / NFL Playoffs</div><div class="ttl"><h3>NFL Playoffs</h3><span class="badge b-kept">In progress</span></div><div class="tabs"><span class="">Field</span><span class="">Slots</span><span class="on">Rounds and results</span><span class="">Contests</span><span class="">Activity</span></div><div class="card"><div class="card-h"><span class="card-t">Matches</span><span class="card-s">Divisional</span></div><div class="scroll"><table><thead><tr><th>Match</th><th>Issues</th><th>Starts</th><th>Status</th><th>Score</th><th>Last result</th><th></th></tr></thead><tbody>
+<tr><td><b>(5) Packers @ (1) Lions</b></td><td><span class="badge b-flag">Feed disagrees</span></td><td>Sat Jan 16, 4:30 PM</td><td>Final</td><td>27 <span class="badge b-corr">Admin</span> to 31</td><td>Sat 7:48 PM</td><td><span class="btn">⤢</span></td></tr>
+<tr><td><b>(6) 49ers @ (2) Seahawks</b></td><td><span class="badge b-flag">Replaced your fill</span></td><td>Sun Jan 17, 1:00 PM</td><td>Scheduled</td><td></td><td></td><td><span class="btn">⤢</span></td></tr></tbody></table></div></div>
+<div class="dlgs" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)"><div class="dlg"><h3>(5) Packers @ (1) Lions</h3>
+<div class="scroll"><table><thead><tr><th>Side</th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>Final</th></tr></thead><tbody>
+<tr><td><b>Packers</b></td><td>7</td><td>3</td><td>7</td><td>10 <span class="badge b-corr">Admin</span></td><td><b>27</b> <span class="badge b-corr">Admin</span> <span class="badge b-flag">Feed says 24</span></td></tr>
+<tr><td><b>Lions</b></td><td>10</td><td>7</td><td>7</td><td>7</td><td><b>31</b></td></tr></tbody></table></div>
+<dl class="now"><dt>Kickoff</dt><dd>Sat Jan 16, 4:30 PM <span class="badge b-feed">Feed</span></dd><dt>Entered by</dt><dd>Derek · Jan 17, 7:55 PM · "Scoring change announced by the league"</dd></dl>
+<div class="dlg-f"><span class="btn">Edit a value</span><span class="btn">Remove my override</span><span class="btn">Keep mine</span></div></div>
+<div class="note"><b>Same place for a team sport</b>The match's dialog, which today shows one read-only score line, shows each side's periods and final with the control. Kickoff sits in the same dialog.</div></div></div></div>
+  </div>
+
+  <div class="block">
+    <h2><span class="step">7</span>A participant: details and their results</h2>
+    <p></p>
+<div class="screen"><div class="bar"><em>ROOT ADMIN</em> Manage</div><div class="menu"><span class="on">Sports</span><span class="">Findings <span class="hfilter">14</span></span><span class="">Activity</span><span class="">Notifications</span><span class="">Providers</span><span class="">Customers</span><span class="">Plans</span><span class="">Pricing</span></div><div class="pg"><div class="crumb"><b>Sports</b> / Golf / <b>LPGA Tour</b></div><div class="ttl"><h3>LPGA Tour</h3><span class="badge b-kept">On</span></div><div class="tabs"><span class="">Events</span><span class="on">Participants</span><span class="">Season</span><span class="">Definitions</span><span class="">Contest templates</span><span class="">Activity</span></div><div class="dlgs" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)"><div class="dlg"><h3>Jeeno Thitikul</h3>
+<dl class="now"><dt>Name</dt><dd>Jeeno Thitikul <span class="badge b-corr">Admin · Correction</span><span class="badge b-kept">Kept over feed</span></dd><dt>Feed says</dt><dd>Atthaya Thitikul</dd><dt>Nationality</dt><dd>Thailand <span class="badge b-feed">Feed</span></dd><dt>Status</dt><dd>Active <span class="badge b-feed">Feed</span></dd></dl>
+<div class="grp" style="padding-left:0">Results this Season</div>
+<div class="scroll"><table><thead><tr><th>Event</th><th>Round</th><th>Score</th><th>Pos</th><th></th></tr></thead><tbody>
+<tr><td><b>Chevron Championship</b></td><td>Round 2</td><td>68 <span class="badge b-corr">Admin</span></td><td>2</td><td><u>View on event</u></td></tr>
+<tr><td><b>Chevron Championship</b></td><td>Round 1</td><td>67</td><td>1</td><td><u>View on event</u></td></tr></tbody></table></div>
+<div class="dlg-f"><span class="btn">Edit a value</span><span class="btn">Close</span></div></div>
+<div class="note"><b>The participant's own view</b>The dialog that exists on the league's Participants tab gains the control on name and status, and this participant's results with a link to each on its event. A correction is made on the event; this is for finding it.</div></div></div></div>
+  </div>
+
+  <div class="block">
+    <h2><span class="step">8</span>Reference: the control beside a value, in every state</h2>
+    <p>Not a page. A reference of every state of the small control used in screens 5 to 7 and on the field tab. Source words everywhere: Feed, Worked out, Admin with its kind (Fill or Correction), plus a Kept over feed badge when an admin has ruled.</p>
+<div class="card scroll">
+      <table>
+        <thead><tr><th>State</th><th>Fact</th><th>Value, source and actions</th></tr></thead>
+        <tbody>
+          <tr>
+            <td class="state"><b>From the feed</b>The normal case. No override.</td>
+            <td class="fact">Kickoff<span class="sub">Chiefs at Bills</span></td>
+            <td><div class="ov"><span class="val">Sun Jan 17, 4:30 PM</span><span class="badge b-feed">Feed</span><span class="acts"><span class="btn">Edit</span></span></div></td>
+          </tr>
+          <tr>
+            <td class="state"><b>Fill</b>The feed had no time. An admin entered one. The feed's time will replace it.</td>
+            <td class="fact">Kickoff<span class="sub">Ravens at Texans</span></td>
+            <td><div class="ov"><span class="val">Sat Jan 16, 8:15 PM</span><span class="badge b-fill">Admin · Fill</span><span class="ic">i</span><span class="who">Derek · Jan 11, 9:02 AM · "From the league's schedule release"</span><span class="acts"><span class="btn">Edit</span><span class="btn dan">Remove</span></span></div></td>
+          </tr>
+          <tr>
+            <td class="state"><b>Correction</b>The feed had a value. An admin replaced it. The feed has not sent anything different since.</td>
+            <td class="fact">Final score<span class="sub">Eagles, at Rams</span></td>
+            <td><div class="ov"><span class="val">24</span><span class="badge b-corr">Admin · Correction</span><span class="ic">i</span><span class="who">Derek · Jan 10, 11:40 PM · "Late safety not in the feed"</span><span class="acts"><span class="btn">Edit</span><span class="btn dan">Remove</span></span></div></td>
+          </tr>
+          <tr>
+            <td class="state"><b>Correction, feed disagrees</b>Flagged. The admin's value is still the one in use.</td>
+            <td class="fact">Final score<span class="sub">Packers, at Lions</span></td>
+            <td><div class="ov"><span class="val">27</span><span class="badge b-corr">Admin · Correction</span><span class="badge b-flag">Feed disagrees</span><span class="feedsays">Feed says 24</span><span class="ic">i</span><span class="acts"><span class="btn">Remove my override</span><span class="btn">Keep mine</span></span></div></td>
+          </tr>
+          <tr>
+            <td class="state"><b>Kept over the feed</b>An admin's final decision, with a reason. No longer flagged.</td>
+            <td class="fact">Name<span class="sub">Participant</span></td>
+            <td><div class="ov"><span class="val">Ludvig Åberg</span><span class="badge b-corr">Admin · Correction</span><span class="badge b-kept">Kept over feed</span><span class="ic">i</span><span class="who">Derek · Dec 2 · "Feed drops the accent"</span><span class="acts"><span class="btn">Edit</span><span class="btn dan">Remove</span></span></div></td>
+          </tr>
+          <tr>
+            <td class="state"><b>Fill replaced by the feed</b>Flagged. The feed's value is now the one in use.</td>
+            <td class="fact">Kickoff<span class="sub">49ers at Seahawks</span></td>
+            <td><div class="ov"><span class="val">Sun Jan 17, 1:00 PM</span><span class="badge b-feed">Feed</span><span class="badge b-flag">Replaced your fill</span><span class="feedsays"><s>You had 4:25 PM</s></span><span class="ic">i</span><span class="acts"><span class="btn">Put my value back</span><span class="btn">Acknowledge</span></span></div></td>
+          </tr>
+          <tr>
+            <td class="state"><b>Hand-placed tier</b>An admin replaced a worked-out value. Same control, same words. The other rows keep following the feed.</td>
+            <td class="fact">Tier<span class="sub">Nelly Korda</span></td>
+            <td><div class="ov"><span class="val">Tier 1</span><span class="badge b-corr">Admin · Correction</span><span class="ic">i</span><span class="who">Derek · Mar 3 · "Returning from injury"</span><span class="acts"><span class="btn">Edit</span><span class="btn dan">Remove</span></span></div></td>
+          </tr>
+          <tr>
+            <td class="state"><b>Worked out</b>The system worked it out from fed data. No override.</td>
+            <td class="fact">Tier<span class="sub">Lydia Ko</span></td>
+            <td><div class="ov"><span class="val">Tier 2</span><span class="badge b-calc">Worked out</span><span class="acts"><span class="btn">Edit</span></span></div></td>
+          </tr>
+          <tr>
+            <td class="state"><b>Not editable, year closed</b>The value belongs to a closed championship year. The API sends the reason.</td>
+            <td class="fact">Final score<span class="sub">Chiefs, at Eagles</span></td>
+            <td><div class="ov"><span class="val">22</span><span class="badge b-feed">Feed</span><span class="none">Championship year 2025 is closed</span></div></td>
+          </tr>
+          <tr>
+            <td class="state"><b>Not editable</b>The feed has stated it and this fact only takes a fill, or it is the feed's alone.</td>
+            <td class="fact">Kickoff<span class="sub">Bears at Vikings</span></td>
+            <td><div class="ov"><span class="val">Mon Jan 18, 8:15 PM</span><span class="badge b-feed">Feed</span><span class="none">No actions offered</span></div></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  
+  </div>
+
+  <div class="block">
+    <h2><span class="step">9</span>Reference: the dialogs</h2>
+    <p>The sentence in the yellow box is the consequence the API sends with the action.</p>
+<div class="dlgs">
+      <div class="dlg">
+        <h3>Edit final score</h3>
+        <dl class="now"><dt>Now</dt><dd>24 <span class="badge b-feed">Feed</span></dd><dt>This will be</dt><dd>a correction</dd></dl>
+        <div class="fld"><label>New value</label><div class="inp">27</div></div>
+        <div class="fld"><label>Why (required)</label><div class="inp area">Scoring change announced by the league after the game</div><span class="hint">Shown to other root admins with your name and the time.</span></div>
+        <div class="conseq">Your value stays until the feed agrees with it or you remove it. This slot is settled, so its 14 contests in 9 leagues will be settled again. Members get a "Results corrected" email and root admins are told.</div>
+        <div class="dlg-f"><span class="btn">Cancel</span><span class="btn pri">Save correction</span></div>
+      </div>
+      <div class="dlg">
+        <h3>Edit final score</h3>
+        <dl class="now"><dt>Now</dt><dd>24 <span class="badge b-feed">Feed</span></dd></dl>
+        <div class="fld"><label>New value</label><div class="inp err">24</div><span class="errmsg">That is the value the feed already has. Nothing to override.</span></div>
+        <div class="fld"><label>Why (required)</label><div class="inp area"></div></div>
+        <span class="from">The API refuses it; the screen shows its message and stops the save.</span>
+        <div class="dlg-f"><span class="btn">Cancel</span><span class="btn pri" style="opacity:.45">Save correction</span></div>
+      </div>
+      <div class="dlg">
+        <h3>Remove your fill?</h3>
+        <dl class="now"><dt>Kickoff</dt><dd>Sat Jan 16, 8:15 PM <span class="badge b-fill">Admin · Fill</span></dd><dt>Entered by</dt><dd>Derek · Jan 11, 9:02 AM</dd></dl>
+        <div class="conseq">The feed has no kickoff for this game yet. The kickoff goes back to missing, and the game's lock time is worked out again.</div>
+        <span class="from">The same confirm step is used for Remove my override. Keep mine asks for a reason, and Put my value back asks for a note, because it opens a new correction.</span>
+        <div class="dlg-f"><span class="btn">Cancel</span><span class="btn pri">Remove</span></div>
+      </div>
+    </div>
+  
+  </div>
+
+</div>
+</body>
+</html>
