@@ -6,7 +6,6 @@ import { z } from 'zod';
 import { apiMockResult, bindApiMocks, type ApiMockResult } from '@/test/msw-api';
 import { eventRoundsResponse, TOURNAMENT_ROUND_SLOTS } from './test/round-slots';
 import { coverageOfEvents } from './test/covered-slots';
-import { homeAwayMatchFixture, type HomeAwayMatchFixture } from './test/match-fixtures';
 import { Sport } from '@poolmaster/shared/domain';
 import { sportPlay } from '@/test/sport-play';
 import { AuthProvider } from '@/features/auth/auth-provider';
@@ -489,24 +488,27 @@ describe('ContestLeaderboardPage', () => {
         ...base.entries[0],
         totalScore: 7,
         picks: [
-          knockoutPick('pick-1', 'sep-1', { points: 1, wins: 1, upsetBonusPoints: 0, isAlive: false }),
-          knockoutPick('pick-2', 'sep-4', { points: 6, wins: 1, upsetBonusPoints: 3, isAlive: true }),
+          // Each team's results and next game are the API's (#3140): Vermont beat Gonzaga, then lost
+          // to Arizona in the second round; Duke beat Gonzaga and waits on an opponent.
+          knockoutPick('pick-1', 'sep-1', {
+            points: 1, wins: 1, upsetBonusPoints: 0, isAlive: false, outInRoundNumber: 2, nextGame: null,
+            games: [
+              { roundNumber: 1, opponentId: 'sep-2', outcome: 'WON', score: 81, opponentScore: 76 },
+              { roundNumber: 2, opponentId: 'sep-3', outcome: 'LOST', score: 70, opponentScore: 74 },
+            ],
+          }),
+          knockoutPick('pick-2', 'sep-4', {
+            points: 6, wins: 1, upsetBonusPoints: 3, isAlive: true, outInRoundNumber: null,
+            games: [{ roundNumber: 1, opponentId: 'sep-2', outcome: 'WON', score: 90, opponentScore: 60 }],
+            nextGame: { roundNumber: 2, opponentId: null, startsAt: null, inProgress: false },
+          }),
         ],
       }],
     };
   }
 
   function primeTeamPicksGames() {
-    const match = (matchNumber: number, roundNumber: number, homeId: string, awayId: string, result: HomeAwayMatchFixture) => homeAwayMatchFixture({
-      id: `match-${String(roundNumber)}-${String(matchNumber)}`, sportEventId: 'event-1', roundNumber, matchNumber,
-      home: homeId, away: awayId, isNeutralSite: true, scheduledDate: '2026-03-21T18:00:00.000Z', ...result,
-    });
     getEventMock.mockResolvedValue({ data: { event: { id: 'event-1', sport: 'BASKETBALL', sportLeagueId: null, rounds: 6 } } });
-    getEventBracketMock.mockResolvedValue({ data: { matches: [
-      match(1, 1, 'sep-1', 'sep-2', { status: 'COMPLETED', winnerSide: 'HOME', homeScore: 81, awayScore: 76 }),
-      match(1, 2, 'sep-1', 'sep-3', { status: 'COMPLETED', winnerSide: 'AWAY', homeScore: 70, awayScore: 74 }),
-      match(2, 1, 'sep-4', 'sep-2', { status: 'COMPLETED', winnerSide: 'HOME', homeScore: 90, awayScore: 60 }),
-    ] } });
     // The tournament's rounds are named by their slots.
     listEventRoundsMock.mockResolvedValue(eventRoundsResponse('event-1', TOURNAMENT_ROUND_SLOTS));
   }
@@ -524,6 +526,8 @@ describe('ContestLeaderboardPage', () => {
     expect(screen.getByTestId('contest-leaderboard-pick-upset-bonus-entry-1-pick-2')).toHaveTextContent('+3');
     expect(screen.getByTestId('contest-leaderboard-pick-upset-bonus-entry-1-pick-1')).toHaveTextContent('—');
     expect(screen.getByTestId('contest-leaderboard-pick-entry-1-pick-1-stats')).toHaveTextContent('Round of 32: lost to Arizona 70–\u206074');
+    // The board reads each team's games from the leaderboard alone, never the event's bracket (#3140).
+    expect(getEventBracketMock).not.toHaveBeenCalled();
   });
 
   it('shows the loading state, never "Round 2", until a team-picks board\'s round names have loaded', async () => {
@@ -1027,10 +1031,10 @@ describe('ContestLeaderboardPage', () => {
     renderLeaderboard();
 
     await screen.findByTestId('contest-leaderboard-position-entry-1');
-    // A golf board reads no games, so it passes no games context; the API says whether it stands level.
+    // Every board passes how its rounds and starts read; the API says whether it stands level.
     expect(buildLeaderboardView).toHaveBeenCalledWith(
       expect.objectContaining({ contestId: 'contest-1', scoringDefinitionId: 'STROKES_TO_PAR_TOTAL' }),
-      undefined,
+      expect.objectContaining({ roundName: expect.any(Function) as unknown, formatStart: expect.any(Function) as unknown }),
       expect.objectContaining({ roundName: expect.any(Function) as unknown }),
     );
     buildLeaderboardView.mockRestore();

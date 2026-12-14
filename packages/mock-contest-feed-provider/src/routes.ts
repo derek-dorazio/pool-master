@@ -17,19 +17,6 @@ import {
 } from './contracts';
 import { ScenarioStore, type ScenarioStoreOptions } from './scenario-store';
 
-/* eslint-disable @typescript-eslint/require-await --
- * mockContestFeedRoutes and its preHandler/route handlers below have no
- * internal await, but de-asyncing all of them (plugin registration function
- * + every hook/handler) reproduces a real, reproducible test failure --
- * "Promise resolution is still pending but the event loop has already
- * resolved" -- in every scenario-store.test.ts test that calls buildApp()
- * and exercises these routes (verified by toggling async on/off against
- * clean worktree checkouts, isolated to exactly this file across three
- * bisection steps). Root cause not isolated further (a Fastify/avvio
- * hook-chaining interaction, matching the same class of issue found and
- * reverted in core-api's request-logging-context.ts). Keeping this plugin
- * fully async is the safe choice over a cosmetic lint fix. */
-
 export interface MockContestFeedRouteOptions {
   readonly scenarioStoreOptions?: ScenarioStoreOptions;
 }
@@ -61,13 +48,13 @@ const eventStateQuerySchema = {
   },
 } as const;
 
-export async function mockContestFeedRoutes(
+export function mockContestFeedRoutes(
   fastify: FastifyInstance,
   options: MockContestFeedRouteOptions = {},
-): Promise<void> {
+): void {
   const store = buildScenarioStore(fastify, options);
 
-  fastify.addHook('preHandler', async (request) => {
+  fastify.addHook('preHandler', (request, _reply, done) => {
     request.log.debug(
       {
         action: 'mockFeedRoute.request.start',
@@ -81,9 +68,10 @@ export async function mockContestFeedRoutes(
       },
       'Mock contest-feed request started',
     );
+    done();
   });
 
-  fastify.addHook('onResponse', async (request, reply) => {
+  fastify.addHook('onResponse', (request, reply, done) => {
     request.log.info(
       {
         action: 'mockFeedRoute.request.complete',
@@ -96,9 +84,10 @@ export async function mockContestFeedRoutes(
       },
       'Mock contest-feed request completed',
     );
+    done();
   });
 
-  fastify.addHook('onError', async (request, reply, error) => {
+  fastify.addHook('onError', (request, reply, error, done) => {
     request.log.error(
       {
         action: 'mockFeedRoute.request.failed',
@@ -112,6 +101,7 @@ export async function mockContestFeedRoutes(
       },
       'Mock contest-feed request failed',
     );
+    done();
   });
 
   fastify.get(
@@ -137,7 +127,7 @@ export async function mockContestFeedRoutes(
         },
       },
     },
-    async () => {
+    () => {
       const payload = {
         status: 'ok',
         service: mockFeedProviderId,
@@ -169,7 +159,7 @@ export async function mockContestFeedRoutes(
         },
       },
     },
-    async () => {
+    () => {
       const scenarios = store.listScenarios();
       const payload = { scenarios };
       logRoutePayload(
@@ -209,7 +199,7 @@ export async function mockContestFeedRoutes(
         },
       },
     },
-    async (request) => {
+    (request) => {
       fastify.log.debug(
         { action: 'mockFeedRoute.getScenario.start', data: request.params },
         'Serving mock contest-feed scenario detail',
@@ -250,7 +240,7 @@ export async function mockContestFeedRoutes(
         },
       },
     },
-    async (request) => {
+    (request) => {
       const events = store.listEvents(request.params.scenarioId);
       const payload = {
         scenarioId: request.params.scenarioId,
@@ -291,7 +281,7 @@ export async function mockContestFeedRoutes(
         querystring: eventStateQuerySchema,
       },
     },
-    async (request) => {
+    (request) => {
       fastify.log.debug(
         {
           action: 'mockFeedRoute.getEventDetail.start',
@@ -355,7 +345,7 @@ export async function mockContestFeedRoutes(
           querystring: eventStateQuerySchema,
         },
       },
-      async (request) => {
+      (request) => {
         fastify.log.debug(
           {
             action: 'mockFeedRoute.getSnapshot.start',
@@ -422,7 +412,7 @@ export async function mockContestFeedRoutes(
         },
       },
     },
-    async (request) => {
+    (request) => {
       fastify.log.debug(
         {
           action: 'mockFeedRoute.getScoresSnapshot.start',
@@ -487,7 +477,7 @@ export async function mockContestFeedRoutes(
         },
       },
     },
-    async (request) => {
+    (request) => {
       const payload = store.startLiveReplay(request.params.scenarioId, request.params.eventId, request.body ?? {});
       logRoutePayload(fastify, 'mockFeedRoute.startLiveReplay', { ...request.params }, payload, 'Started mock live replay');
       return payload;
@@ -511,7 +501,7 @@ export async function mockContestFeedRoutes(
         },
       },
     },
-    async (request) => {
+    (request) => {
       const payload = store.getLiveReplay(request.params.scenarioId, request.params.eventId);
       logRoutePayload(fastify, 'mockFeedRoute.getLiveReplay', { ...request.params }, payload, 'Served mock live replay');
       return payload;
@@ -531,7 +521,7 @@ export async function mockContestFeedRoutes(
         },
       },
     },
-    async (request, reply) => {
+    (request, reply) => {
       store.stopLiveReplay(request.params.scenarioId, request.params.eventId);
       fastify.log.info({ action: 'mockFeedRoute.stopLiveReplay', data: { ...request.params } }, 'Stopped mock live replay');
       return reply.code(204).send();

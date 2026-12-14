@@ -33,7 +33,7 @@ export const DEFAULT_DISPLAY_PREFERENCES: DisplayPreferences = {
  * The display preferences on a member's account, with the defaults for what they haven't set.
  * Dates are written in English in their locale's region (#1088).
  */
-export function displayPreferencesOf(user: UserDto | null | undefined): DisplayPreferences {
+export function displayPreferencesOf(user: Partial<Pick<UserDto, 'timezone' | 'locale' | 'timeFormat'>> | null | undefined): DisplayPreferences {
   return {
     timeZone: user?.timezone ?? DEFAULT_DISPLAY_PREFERENCES.timeZone,
     locale: englishLocaleFor(user?.locale),

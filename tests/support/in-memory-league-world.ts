@@ -340,9 +340,9 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       .sort((left, right) => left.joinedAt.getTime() - right.joinedAt.getTime())
       .flatMap((membership) => {
         const user = users.get(membership.userId);
-        const leagueRole = memberships
-          .where((row) => row.leagueId === squad.leagueId && row.userId === membership.userId)[0]?.role ?? null;
-        return user ? [{ membership, user, leagueRole }] : [];
+        const seat = memberships
+          .where((row) => row.leagueId === squad.leagueId && row.userId === membership.userId).at(0);
+        return user ? [{ membership, user, leagueRole: seat?.role ?? null, leagueMembershipStatus: seat?.status ?? null }] : [];
       }),
   });
 
@@ -358,8 +358,6 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     },
     findDetailsByLeague: async (leagueId) => squads.where((row) => row.leagueId === leagueId).map(squadDetails),
     countActiveByLeague: unexercised('SquadRepository.countActiveByLeague'),
-    findByLeagueAndName: async (leagueId, name) =>
-      one(squads.where((row) => row.leagueId === leagueId && row.name === name)),
     // The adapter's @@unique([leagueId, name]), inactive teams included: a taken name is a taken key.
     create: async (row) => {
       if (squadNameTaken(row.leagueId, row.name, null)) throw await takenKeyError(UniqueKey.SQUAD_NAME);

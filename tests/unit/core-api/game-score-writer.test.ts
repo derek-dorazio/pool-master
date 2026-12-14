@@ -1,4 +1,4 @@
-import { BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, HomeAway, MatchSide, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, ParticipantType, type BackgroundJobRequest, type ParticipantProviderMapping, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, HomeAway, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, ParticipantType, type BackgroundJobRequest, type ParticipantProviderMapping, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import type { GamePeriodScoreUpdate, GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { GameIdScope, MatchStatusWrite, ProviderMappedGame, ProviderMappingScope, SportEventRoundMatchGameScoreWrite, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
 import { writeGameScores, type GameScoreWriterDeps } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/game-score-writer';
@@ -8,7 +8,7 @@ import { bracketRoundSlots } from '../../support/round-slots';
 import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
 import { testDomainEvents } from '../../support/domain-events';
-import { homeAwayResult, withHomeAway, type HomeAwayFields } from '../../support/match-sides';
+import { homeAwayResult, MatchSide, type HomeAwayFields, withHomeAway } from '../../support/match-sides';
 import { eventLocksRefreshJob, finalChampionRefreshJob, slotStatusRefreshJob, voidUnplayedGamePicksJob } from '../../support/slot-tiebreaker-jobs';
 import { buildSportEventParticipant } from '../../factories';
 

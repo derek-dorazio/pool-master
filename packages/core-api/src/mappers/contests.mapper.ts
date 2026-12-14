@@ -433,14 +433,28 @@ const LEADERBOARD_PICK_DETAIL_BY_SCORING_FAMILY: Readonly<Record<ScoringFamily, 
     composite: null,
   }),
   [ScoringFamily.HEAD_TO_HEAD]: (pick, definitionId) => {
-    const { wins, upsetBonusPoints, isAlive } = participantScoreDetailFor(
+    const { wins, upsetBonusPoints, isAlive, outInRoundNumber, games, nextGame } = participantScoreDetailFor(
       ScoringFamily.HEAD_TO_HEAD,
       pick.participant.detail,
     );
     return {
       golf: null,
       race: null,
-      knockout: { points: pick.participant.score, pointsText: scoreText(definitionId, pick.participant.score), wins, upsetBonusPoints, isAlive },
+      knockout: {
+        points: pick.participant.score,
+        pointsText: scoreText(definitionId, pick.participant.score),
+        wins,
+        upsetBonusPoints,
+        isAlive,
+        outInRoundNumber,
+        games,
+        nextGame: nextGame === null ? null : {
+          roundNumber: nextGame.roundNumber,
+          opponentId: nextGame.opponentId,
+          startsAt: nextGame.scheduledDate?.toISOString() ?? null,
+          inProgress: nextGame.inProgress,
+        },
+      },
       composite: null,
     };
   },

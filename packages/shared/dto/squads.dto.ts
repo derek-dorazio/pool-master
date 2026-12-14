@@ -53,6 +53,8 @@ export const SquadOwnerDtoSchema = SquadMembershipDtoSchema.extend({
     .enum([LeagueRole.COMMISSIONER, LeagueRole.MEMBER])
     .nullable()
     .describe('The owner\'s role in the squad\'s league; null only if they hold no membership there.'),
+  canPromote: z.boolean().describe('Whether the owner\'s league seat may be made commissioner (#3134): an active member. Only a viewer who manages the league may do it.'),
+  canDemote: z.boolean().describe('Whether the owner\'s league seat may be made a member (#3134): an active commissioner. The write still refuses demoting the last active commissioner (LEAGUE_LAST_COMMISSIONER_REQUIRED).'),
 }).describe('A squad owner: the squad membership with the owner\'s league role.');
 export type SquadOwnerDto = z.infer<typeof SquadOwnerDtoSchema>;
 

@@ -9,8 +9,7 @@ import { runWithReadMemo } from '../core/request-read-memo';
  * Callback style on purpose: `runWithReadMemo(done)` makes every later hook and the handler run
  * inside the request's scope, which an async hook returning a promise cannot do.
  */
-// eslint-disable-next-line @typescript-eslint/require-await -- registered like the other plugins.
-async function requestReadMemoPlugin(fastify: FastifyInstance): Promise<void> {
+function requestReadMemoPlugin(fastify: FastifyInstance): void {
   fastify.addHook('onRequest', (_request, _reply, done) => {
     runWithReadMemo(done);
   });

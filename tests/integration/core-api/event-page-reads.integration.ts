@@ -7,7 +7,6 @@ import { randomUUID } from 'crypto';
 import {
   AutoReleaseCheckOutcome,
   ContestStatus,
-  MatchSide,
   MatchStatus,
   GameSideStatus,
   ReleaseCheckKey,
@@ -33,6 +32,7 @@ import { contestOnEvents } from '../../support/contest-rows';
 import { newScoringConfigurationId, templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, templateRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import { createEventRounds } from '../../support/slotted-events';
+import { MatchSide } from '../../support/match-sides';
 
 // No mocks.
 

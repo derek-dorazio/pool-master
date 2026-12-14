@@ -91,8 +91,6 @@
     "homeSportEventParticipantId": "epic #1917: #2184 (10e-web): the match's sides, side 1 and side 2",
     "awaySportEventParticipantId": "epic #1917: #2184 (10e-web): the match's sides, side 1 and side 2",
     "advancesToSide": "epic #1917: #2184 (10e-web): advancesTo, the next match and its side number",
-    "homeShootoutScore": "epic #1917: #2184 (10e-web): each Game side result's shootoutScore; the provider adapter's game update moves to sides with #2182",
-    "awayShootoutScore": "epic #1917: #2184 (10e-web): each Game side result's shootoutScore; the provider adapter's game update moves to sides with #2182",
     "resultSource": "epic #1917: #2184 (10e-web): gone; the feed is the only source of a result",
     "MatchResultSource": "epic #1917: #2184 (10e-web): gone; the feed is the only source of a result",
     "toMatchResultInput": "epic #1917: #2184 (10e-web): result routes take sides, no translation",
@@ -477,7 +475,8 @@
     "timeRescheduledEventGoLiveHandler": "epic #3074: #3078: timeMovedLocksGoLiveHandler: a moved start that matters moves a lock",
     "hasContestEventStarted": "epic #3017: #3129: the selection state's acceptsPicks, decided by the API at the covered slot",
     "isContestFull": "epic #3017: #3133: ContestDto.isFull, by contestHasEntryRoom",
-    "contestCapacityCount": "epic #3017: #3133: ContestDto.isFull, by contestHasEntryRoom"
+    "contestCapacityCount": "epic #3017: #3133: ContestDto.isFull, by contestHasEntryRoom",
+    "teamGames": "epic #3017: #3140: the knockout pick's games, outInRoundNumber and nextGame, decided by the API's knockout record"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -569,8 +568,6 @@
   "homeSportEventParticipantId": 0,
   "awaySportEventParticipantId": 0,
   "advancesToSide": 0,
-  "homeShootoutScore": 6,
-  "awayShootoutScore": 5,
   "resultSource": 0,
   "MatchResultSource": 0,
   "toMatchResultInput": 0,
@@ -593,8 +590,8 @@
   "homeSpread": 0,
   "predictedHome": 0,
   "predictedAway": 0,
-  "MatchSide": 16,
-  "sideNumberOfMatchSide": 5,
+  "MatchSide": 0,
+  "sideNumberOfMatchSide": 0,
   "matchSideOfSideNumber": 0,
   "teamOnMatchSide": 0,
   "SportEventParticipantRound": 0,
@@ -955,5 +952,6 @@
   "timeRescheduledEventGoLiveHandler": 0,
   "hasContestEventStarted": 0,
   "isContestFull": 0,
-  "contestCapacityCount": 0
+  "contestCapacityCount": 0,
+  "teamGames": 0
 }

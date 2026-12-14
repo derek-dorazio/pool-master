@@ -201,7 +201,7 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfSyncRun', () => {
   });
 });
 
-describe('PrismaProviderSyncFindingRepository.resolveOpenOfProvider', () => {
+describe('PrismaProviderSyncFindingRepository.resolveOpenOfProviders', () => {
   it('[leaves-others] [every-league] resolves the Provider\'s open findings of the kind in every league, leaving those naming no Provider and another kind\'s', async () => {
     const [first, second] = [await golfLeague(), await golfLeague()];
     const provider = await providerId();
@@ -211,7 +211,7 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfProvider', () => {
       labelled('second', { sportLeagueId: second, providerId: provider }),
       labelled('no-provider', { sportLeagueId: first }),
       labelled('other-kind', { sportLeagueId: first, providerId: provider, kind: OTHER_KIND }),
-    ], () => repository().resolveOpenOfProvider({ kind: KIND, providerId: provider }, LATER));
+    ], () => repository().resolveOpenOfProviders({ kind: KIND, providers: [{ providerId: provider }] }, LATER));
 
     expect(changed).toBe(2);
     expect(statuses).toEqual({ first: RESOLVED, second: RESOLVED, 'no-provider': OPEN, 'other-kind': OPEN });
@@ -224,7 +224,7 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfProvider', () => {
     const { changed, statuses } = await statusesAfter([
       labelled('dropped', { sportLeagueId: dropped, providerId: provider }),
       labelled('synced', { sportLeagueId: synced, providerId: provider }),
-    ], () => repository().resolveOpenOfProvider({ kind: KIND, providerId: provider, exceptSportLeagueIds: [synced] }, LATER));
+    ], () => repository().resolveOpenOfProviders({ kind: KIND, providers: [{ providerId: provider, exceptSportLeagueIds: [synced] }] }, LATER));
 
     expect(changed).toBe(1);
     expect(statuses).toEqual({ dropped: RESOLVED, synced: OPEN });

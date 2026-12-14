@@ -471,18 +471,6 @@
     },
     {
       "file": "scripts/retired-names.json",
-      "key": "homeShootoutScore",
-      "now": 6,
-      "reason": "retired by #2184"
-    },
-    {
-      "file": "scripts/retired-names.json",
-      "key": "awayShootoutScore",
-      "now": 5,
-      "reason": "retired by #2184"
-    },
-    {
-      "file": "scripts/retired-names.json",
       "key": "resultSource",
       "now": 0,
       "reason": "retired by #2184"
@@ -3101,6 +3089,12 @@
       "key": "isContestFull",
       "now": 0,
       "reason": "retired by #3133"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "teamGames",
+      "now": 0,
+      "reason": "retired by #3140"
     },
     {
       "file": "scripts/retired-names.json",

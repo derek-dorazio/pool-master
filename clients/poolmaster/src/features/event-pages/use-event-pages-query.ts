@@ -49,7 +49,6 @@ export function useEventPageAtSportAddressQuery(sportUrlSegment: string | undefi
   return useQuery({
     queryKey: QueryKeys.eventPages.atSportAddress(sportUrlSegment ?? '', urlSegment ?? ''),
     queryFn: async (): Promise<EventPageDto> => {
-      // eslint-disable-next-line @typescript-eslint/no-deprecated -- the one reader of links made before #2466, which name no league.
       const response = await getEventPageAtSportAddress({ path: { sportUrlSegment: sportUrlSegment ?? '', urlSegment: urlSegment ?? '' } });
       if (!response.data?.eventPage) {
         throwApiError(response.error, 'Event page response is missing data.');

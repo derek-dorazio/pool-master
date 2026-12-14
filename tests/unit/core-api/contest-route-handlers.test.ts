@@ -5,7 +5,8 @@
  * error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import { ContestType, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestType, LeaguePlan, SportEventStatus } from '@poolmaster/shared/domain';
+import { LeaguePlanUsageResponseSchema } from '@poolmaster/shared/dto';
 import { ContestManagementService } from '../../../packages/core-api/src/modules/contest-management/service';
 import {
   createContestHandlers,
@@ -21,8 +22,9 @@ import {
   ContestOperationError,
   ContestService,
 } from '../../../packages/core-api/src/modules/contests/service';
-import { buildBracketLeaderboard, buildContest, buildContestEntryDto, buildContestLeaderboard, buildCoveredSlot, buildPickEmLeaderboard, buildSportEvent, buildSurvivorLeaderboard } from '../../factories';
+import { buildBracketLeaderboard, buildContest, buildLeague, buildContestEntryDto, buildContestLeaderboard, buildCoveredSlot, buildPickEmLeaderboard, buildSportEvent, buildSurvivorLeaderboard } from '../../factories';
 import { expectDefined } from '../../support/expect-defined';
+import { planEntitlementsOver } from '../../support/plan-entitlements';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { refusal } from '../../support/refusal';
 import { stubInstance } from '../../support/stub-instance';
@@ -90,6 +92,8 @@ function managementService(overrides: Partial<ContestManagementService> = {}) {
 const handlersOver = (fake = contestService()) => createContestHandlers(asContests(fake));
 const asContests = (fake: ReturnType<typeof contestService>) => stubInstance(ContestService, fake);
 const asManagement = (fake: ReturnType<typeof managementService>) => stubInstance(ContestManagementService, fake);
+/** The real plan entitlements, with league-1 on Pro under the shipped plan settings. */
+const proLeagueEntitlements = () => planEntitlementsOver({ findById: async (id) => buildLeague({ id, plan: LeaguePlan.PRO }) });
 
 const contestParams = { contestId: 'contest-1' };
 const entryParams = { contestId: 'contest-1', entryId: 'entry-1' };
@@ -370,9 +374,34 @@ describe('league plan usage handlers', () => {
   it('answers a league\'s plan usage with each open championship year\'s sports leagues and its open contests, never the clock\'s year', async () => {
     const management = managementService();
 
-    const reply = await callHandler(createGetLeaguePlanUsageHandler(asContests(contestService()), asManagement(management)), stubRequest({ params: { id: 'league-1' } }));
+    const reply = await callHandler(createGetLeaguePlanUsageHandler(asContests(contestService()), asManagement(management), proLeagueEntitlements()), stubRequest({ params: { id: 'league-1' } }));
 
     expect(management.listOpenYearSportLeagues).toHaveBeenCalledWith('league-1');
-    expect(reply.body).toEqual({ years: [{ championshipYear: 2025, sportLeagueIds: ['sl-1'] }], openContests: [{ contestId: 'contest-1', name: 'Masters Pool', entryCount: 3 }] });
+    expect(reply.body).toMatchObject({
+      years: [{ championshipYear: 2025, sportLeagueIds: ['sl-1'] }],
+      openContests: [{ contestId: 'contest-1', name: 'Masters Pool', entryCount: 3 }],
+      fullestOpenContest: { contestId: 'contest-1', name: 'Masters Pool', entryCount: 3 },
+      capUsage: { ENTRIES_PER_CONTEST: 3, SPORTS_LEAGUES_PER_YEAR: 1 },
+    });
+  });
+
+  it('answers what moving a Pro league to each other plan would do, lowest first, with Platinum selectable by a root admin only (#3134)', async () => {
+    const handler = createGetLeaguePlanUsageHandler(asContests(contestService()), asManagement(managementService()), proLeagueEntitlements());
+
+    const asCommissioner = await callHandler(handler, stubRequest({ params: { id: 'league-1' }, authUser: me }));
+    const asRootAdmin = await callHandler(handler, stubRequest({ params: { id: 'league-1' }, authUser: authUser('admin-1', { isRootAdmin: true }) }));
+
+    const changes = (reply: typeof asCommissioner) => LeaguePlanUsageResponseSchema.pick({ planChanges: true }).parse(reply.body).planChanges
+      .map((change) => [change.plan, change.isUpgrade, change.selectable]);
+    expect(changes(asCommissioner)).toEqual([
+      [LeaguePlan.FREE, false, true],
+      [LeaguePlan.PREMIUM, true, true],
+      [LeaguePlan.PLATINUM, true, false],
+    ]);
+    expect(changes(asRootAdmin)).toEqual([
+      [LeaguePlan.FREE, false, true],
+      [LeaguePlan.PREMIUM, true, true],
+      [LeaguePlan.PLATINUM, true, true],
+    ]);
   });
 });

@@ -2,7 +2,7 @@
  * The short mappers (#1481): each one's nullable and optional fields, its rollups and its dates,
  * one named case per branch.
  */
-import { AWAY_SIDE, HOME_SIDE, legacyMatch, type HomeAwayFields } from '../../support/match-sides';
+import { AWAY_SIDE, HOME_SIDE, legacyMatch, MatchSide, type HomeAwayFields } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import type { LeaguePaymentRecord, PayerPaymentRecord } from '@poolmaster/shared/db';
 import {
@@ -23,7 +23,6 @@ import {
   type SportEventRoundMatch,
   HomeAway,
   MatchEnding,
-  MatchSide,
   MatchSideOutcome,
   PeriodKind,
   PeriodUnit,
@@ -44,7 +43,7 @@ import { toEmailTestResponseDto } from '../../../packages/core-api/src/mappers/e
 import { toGamePickPreviewResponse, toGamePicksResponse } from '../../../packages/core-api/src/mappers/game-picks.mapper';
 import { mapGolfRoundScorePreviewToDto } from '../../../packages/core-api/src/mappers/golf-scores.mapper';
 import { toLeagueDto } from '../../../packages/core-api/src/mappers/leagues.mapper';
-import { toPlanFeatureGroupDtos } from '../../../packages/core-api/src/mappers/plans.mapper';
+import { toLeaguePlanUsageResponse, toPlanFeatureGroupDtos } from '../../../packages/core-api/src/mappers/plans.mapper';
 import { toPickEmLeaderboardResponse, toPickEmLeaderboardSnapshotResponse, type PickEmLeaderboardEntryRow } from '../../../packages/core-api/src/mappers/pick-em-leaderboard.mapper';
 import { mapRaceResultPreviewToDto } from '../../../packages/core-api/src/mappers/race-results.mapper';
 import { toSelectionGroupDto } from '../../../packages/core-api/src/mappers/selections.mapper';
@@ -615,5 +614,28 @@ describe('toGamePickPreviewResponse', () => {
     const dto = toGamePickPreviewResponse(preview);
 
     expect(dto).toEqual(expect.objectContaining({ sportEventId: 'e1', pickedCount: 0, gameCount: 0, games: [] }));
+  });
+});
+
+describe('toLeaguePlanUsageResponse', () => {
+  it('answers no fullest contest and zero use for a league with nothing open, and carries a move\'s warnings through', () => {
+    const empty = toLeaguePlanUsageResponse({ years: [], openContests: [] }, []);
+    expect(empty).toEqual({ years: [], openContests: [], fullestOpenContest: null, capUsage: { ENTRIES_PER_CONTEST: 0, SPORTS_LEAGUES_PER_YEAR: 0 }, planChanges: [] });
+
+    const over = { contestId: 'c-1', name: 'Big', entryCount: 40 };
+    const dto = toLeaguePlanUsageResponse(
+      { years: [{ championshipYear: 2026, sportLeagueIds: ['sl-1', 'sl-2'] }], openContests: [over] },
+      [{
+        plan: LeaguePlan.FREE,
+        selectable: true,
+        isUpgrade: false,
+        entriesLimit: 20,
+        contestsOverEntries: [over],
+        sportLeaguesOver: { championshipYear: 2026, sportLeagueIds: ['sl-1', 'sl-2'], limit: 1 },
+        hiddenFeatures: [PlanFeature.CHAMPIONSHIP],
+      }],
+    );
+    expect(dto.fullestOpenContest).toEqual(over);
+    expect(dto.planChanges[0]?.sportLeaguesOver).toEqual({ championshipYear: 2026, sportLeagueIds: ['sl-1', 'sl-2'], limit: 1 });
   });
 });

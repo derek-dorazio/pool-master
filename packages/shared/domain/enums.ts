@@ -529,22 +529,6 @@ export const MatchStatusOrder = explicitOrder<MatchStatus>({
 });
 
 /**
- * One side of a match as a prediction names it (#698): HOME is side 2 and AWAY side 1
- * (`sideNumberOfMatchSide`). Match DTOs name sides by number (#2184); predictions and game
- * picks move to side numbers with #2016.
- */
-export const MatchSide = {
-  HOME: 'HOME',
-  AWAY: 'AWAY',
-} as const;
-export type MatchSide = (typeof MatchSide)[keyof typeof MatchSide];
-/** The order the values are declared in. */
-export const MatchSideOrder = explicitOrder<MatchSide>({
-  [MatchSide.HOME]: 0,
-  [MatchSide.AWAY]: 1,
-});
-
-/**
  * How one side of a match came out (#2046), rolled up from the match's Games by the result writer
  * alone: PENDING until the match is decided, then WON and LOST, or TIED on both sides of a match
  * that can end level (`canEndTied`).
@@ -3236,6 +3220,8 @@ export const BackgroundJobType = {
   CHECK_PROVIDER_FINDINGS: 'CHECK_PROVIDER_FINDINGS',
   /** Sends back to draft one contest's weeks a void of its picks on an event's games left short (#2916): queued by the void, one job per contest it voided in. */
   REOPEN_VOIDED_ENTRY_WEEKS: 'REOPEN_VOIDED_ENTRY_WEEKS',
+  /** Tells members the start one synced event settled on after a move they were not told of (#1735, #3150): queued by the league events sync, one job per such event. */
+  TELL_SETTLED_EVENT_START: 'TELL_SETTLED_EVENT_START',
 } as const;
 export type BackgroundJobType = (typeof BackgroundJobType)[keyof typeof BackgroundJobType];
 /** No natural order: A to Z by its display strings. */

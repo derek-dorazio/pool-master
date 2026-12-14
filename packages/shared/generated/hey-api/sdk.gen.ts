@@ -987,7 +987,7 @@ export const listSportLeaguesUsed = <ThrowOnError extends boolean = false>(optio
 /**
  * Show what a league uses of its plan's caps
  *
- * What the league uses of its plan's caps now (#972), for the commissioner Plan page: the different sports leagues of each championship year not yet closed, drafts included, and every contest still taking entries with its entries, drafts included, as the entry cap counts them. The page warns before a lower plan whose caps these are over. Commissioners of the league only. Who may call: COMMISSIONER, ROOT_ADMIN.
+ * What the league uses of its plan's caps now (#972), for the commissioner Plan page: the different sports leagues of each championship year not yet closed, drafts included, and every contest still taking entries with its entries, drafts included, as the entry cap counts them; the fullest open contest and the most it uses of each cap; and, for each other plan, what moving there would stop and hide and whether this viewer may pick it (#3134): a root admin any plan, a commissioner one offered now. The page shows these answers and works none of them out. Commissioners of the league only (root admins bypass). Who may call: COMMISSIONER, ROOT_ADMIN.
  */
 export const getLeaguePlanUsage = <ThrowOnError extends boolean = false>(options: Options<GetLeaguePlanUsageData, ThrowOnError>): RequestResult<GetLeaguePlanUsageResponses, GetLeaguePlanUsageErrors, ThrowOnError> => (options.client ?? client).get<GetLeaguePlanUsageResponses, GetLeaguePlanUsageErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -2498,8 +2498,6 @@ export const getEventPage = <ThrowOnError extends boolean = false>(options: Opti
  * Get an event page by its address before the league was in it
  *
  * One event page by the address pages had before #2466, the sport's URL segment then the page's, which shared links and link previews still carry. The page's URL segment is unique site-wide, so this finds the one page; its `path` is the address to move to. Active or retired: a retired page has no offers and names the page its URL redirects to, if any. Each offer carries its slot definition's next Season slot that can still take the contest (the one under way, else the soonest upcoming), with the event that owns it, and whether Create contest would take it now (OPEN) or later (NOT_YET); an offer with no such slot is left out. 404 EVENT_PAGE_NOT_FOUND when no page has that address. Public: no session is needed, and it holds nothing about any league or user. Who may call: PUBLIC.
- *
- * @deprecated
  */
 export const getEventPageAtSportAddress = <ThrowOnError extends boolean = false>(options: Options<GetEventPageAtSportAddressData, ThrowOnError>): RequestResult<GetEventPageAtSportAddressResponses, GetEventPageAtSportAddressErrors, ThrowOnError> => (options.client ?? client).get<GetEventPageAtSportAddressResponses, GetEventPageAtSportAddressErrors, ThrowOnError>({ url: '/api/v1/event-pages/{sportUrlSegment}/{urlSegment}', ...options });
 

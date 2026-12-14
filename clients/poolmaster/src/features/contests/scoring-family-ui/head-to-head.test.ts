@@ -5,14 +5,11 @@ import type {
   ContestEntryStandingDto,
   ContestLeaderboardResponse,
   ScoredContestEntryPickDto,
-  SportEventRoundMatchDto,
   SportEventParticipantDto,
 } from '@/lib/api';
 import { getLeaderboardUi } from './registry';
 import { formatKnockoutStatus, headToHeadUi } from './head-to-head';
 import type { LeaderboardContext } from './types';
-import { TOURNAMENT_ROUND_SLOTS } from '../test/round-slots';
-import { homeAwayMatchFixture, type HomeAwayMatchFixture } from '../test/match-fixtures';
 
 const basketball = sportLeagueDefinitionOf(Sport.BASKETBALL, sportPlay(Sport.BASKETBALL));
 
@@ -47,7 +44,15 @@ function team(overrides: Partial<SportEventParticipantDto> = {}): SportEventPart
   };
 }
 
-function pick(knockout: ScoredContestEntryPickDto['knockout']): ScoredContestEntryPickDto {
+type ScoredContestEntryPickKnockoutDto = NonNullable<ScoredContestEntryPickDto['knockout']>;
+type KnockoutTeamGameDto = ScoredContestEntryPickKnockoutDto['games'][number];
+
+/** A pick's knockout block as the API sends it: no games, no next game and not out unless told. */
+function knockout(overrides: Partial<ScoredContestEntryPickKnockoutDto> & Pick<ScoredContestEntryPickKnockoutDto, 'points' | 'pointsText' | 'wins' | 'upsetBonusPoints' | 'isAlive'>): ScoredContestEntryPickKnockoutDto {
+  return { outInRoundNumber: null, games: [], nextGame: null, ...overrides };
+}
+
+function pick(block: ScoredContestEntryPickKnockoutDto | null): ScoredContestEntryPickDto {
   return {
     pickId: 'pick-1',
     sportEventParticipantId: 'sep-1',
@@ -57,13 +62,13 @@ function pick(knockout: ScoredContestEntryPickDto['knockout']): ScoredContestEnt
     isDropped: false,
     golf: null,
     race: null,
-    knockout,
+    knockout: block,
     composite: null,
   };
 }
 
-const upsetWin = pick({ points: 6, pointsText: '6', wins: 1, upsetBonusPoints: 5, isAlive: true });
-const plainWin = pick({ points: 1, pointsText: '1', wins: 1, upsetBonusPoints: 0, isAlive: true });
+const upsetWin = pick(knockout({ points: 6, pointsText: '6', wins: 1, upsetBonusPoints: 5, isAlive: true }));
+const plainWin = pick(knockout({ points: 1, pointsText: '1', wins: 1, upsetBonusPoints: 0, isAlive: true }));
 
 function bracketLeaderboard(picks: ScoredContestEntryPickDto[]): ContestLeaderboardResponse {
   const entry: ContestEntryStandingDto = {
@@ -102,24 +107,10 @@ function bracketLeaderboard(picks: ScoredContestEntryPickDto[]): ContestLeaderbo
   };
 }
 
-function game(overrides: HomeAwayMatchFixture & Pick<SportEventRoundMatchDto, 'matchNumber' | 'roundNumber'>): SportEventRoundMatchDto {
-  return homeAwayMatchFixture({
-    id: `match-${String(overrides.roundNumber)}-${String(overrides.matchNumber)}`,
-    sportEventId: 'event-1',
-    slot: TOURNAMENT_ROUND_SLOTS[overrides.roundNumber - 1] ?? TOURNAMENT_ROUND_SLOTS[0],
-    home: 'sep-1',
-    away: 'sep-2',
-    isNeutralSite: true,
-    scheduledDate: '2026-03-28T22:09:00.000Z',
-    ...overrides,
-  });
-}
-
 const ROUND_NAMES = ['First Round', 'Round of 32', 'Sweet 16', 'Elite Eight', 'Final Four', 'National Championship'];
 
-function context(games: SportEventRoundMatchDto[]): LeaderboardContext {
+function context(): LeaderboardContext {
   return {
-    games,
     roundName: (roundNumber) => ROUND_NAMES[roundNumber - 1] ?? `Round ${String(roundNumber)}`,
     formatStart: (startsAt) => `start ${startsAt}`,
   };
@@ -128,10 +119,10 @@ function context(games: SportEventRoundMatchDto[]): LeaderboardContext {
 const gonzaga = team({ id: 'sep-2', seedNumber: 4, participant: { ...team().participant, id: 'participant-2', name: 'Gonzaga' } });
 const arizona = team({ id: 'sep-3', seedNumber: 2, participant: { ...team().participant, id: 'participant-3', name: 'Arizona' } });
 
-/** Vermont (sep-1) beat Gonzaga in the first round, then lost to Arizona in the second, Vermont at home both times. */
-const vermontOutInRoundOfThirtyTwo = [
-  game({ matchNumber: 1, roundNumber: 1, status: 'COMPLETED', winnerSide: 'HOME', homeScore: 81, awayScore: 76 }),
-  game({ matchNumber: 1, roundNumber: 2, away: 'sep-3', status: 'COMPLETED', winnerSide: 'AWAY', homeScore: 70, awayScore: 74 }),
+/** Vermont (sep-1) beat Gonzaga in the first round, then lost to Arizona in the second, as the API sends them. */
+const vermontGames: KnockoutTeamGameDto[] = [
+  { roundNumber: 1, opponentId: 'sep-2', outcome: 'WON', score: 81, opponentScore: 76 },
+  { roundNumber: 2, opponentId: 'sep-3', outcome: 'LOST', score: 70, opponentScore: 74 },
 ];
 
 describe('head-to-head leaderboard', () => {
@@ -167,7 +158,7 @@ describe('head-to-head leaderboard', () => {
   });
 
   it('shows dashes for a pick not scored yet', () => {
-    const unscored = pick({ points: null, pointsText: null, wins: 0, upsetBonusPoints: 0, isAlive: true });
+    const unscored = pick(knockout({ points: null, pointsText: null, wins: 0, upsetBonusPoints: 0, isAlive: true }));
     const board = headToHeadUi.leaderboard(bracketLeaderboard([unscored]), Sport.BASKETBALL);
     const detail = board.pickDetail('entry-1', unscored, team());
 
@@ -176,23 +167,23 @@ describe('head-to-head leaderboard', () => {
   });
 
   it('puts the team\'s latest game under its name, with its round, result, opponent and score its way round', () => {
-    const out = pick({ points: 1, pointsText: '1', wins: 1, upsetBonusPoints: 0, isAlive: false });
-    const board = headToHeadUi.leaderboard({ ...bracketLeaderboard([out]), participants: [team(), gonzaga, arizona] }, Sport.BASKETBALL, context(vermontOutInRoundOfThirtyTwo));
+    const out = pick(knockout({ points: 1, pointsText: '1', wins: 1, upsetBonusPoints: 0, isAlive: false, outInRoundNumber: 2, games: vermontGames }));
+    const board = headToHeadUi.leaderboard({ ...bracketLeaderboard([out]), participants: [team(), gonzaga, arizona] }, Sport.BASKETBALL, context());
 
     expect(board.pickDetail('entry-1', out, team()).statLine).toBe('Round of 32: lost to Arizona 70–\u206074');
   });
 
   it('names the opponent by its short name where the field has one, so the line fits a phone row', () => {
-    const out = pick({ points: 1, pointsText: '1', wins: 1, upsetBonusPoints: 0, isAlive: false });
+    const out = pick(knockout({ points: 1, pointsText: '1', wins: 1, upsetBonusPoints: 0, isAlive: false, outInRoundNumber: 2, games: vermontGames }));
     const shortArizona = team({ ...arizona, participant: { ...arizona.participant, name: 'Arizona Wildcats', shortName: 'Arizona' } });
-    const board = headToHeadUi.leaderboard({ ...bracketLeaderboard([out]), participants: [team(), gonzaga, shortArizona] }, Sport.BASKETBALL, context(vermontOutInRoundOfThirtyTwo));
+    const board = headToHeadUi.leaderboard({ ...bracketLeaderboard([out]), participants: [team(), gonzaga, shortArizona] }, Sport.BASKETBALL, context());
 
     expect(board.pickDetail('entry-1', out, team()).statLine).toBe('Round of 32: lost to Arizona 70–⁠74');
   });
 
   it('opens Wins to every game the team played, by round', () => {
-    const out = pick({ points: 1, pointsText: '1', wins: 1, upsetBonusPoints: 0, isAlive: false });
-    const board = headToHeadUi.leaderboard({ ...bracketLeaderboard([out]), participants: [team(), gonzaga, arizona] }, Sport.BASKETBALL, context(vermontOutInRoundOfThirtyTwo));
+    const out = pick(knockout({ points: 1, pointsText: '1', wins: 1, upsetBonusPoints: 0, isAlive: false, outInRoundNumber: 2, games: vermontGames }));
+    const board = headToHeadUi.leaderboard({ ...bracketLeaderboard([out]), participants: [team(), gonzaga, arizona] }, Sport.BASKETBALL, context());
 
     expect(board.pickDetail('entry-1', out, team()).detailCells[0]?.peek).toEqual({
       title: 'Vermont',
@@ -203,29 +194,44 @@ describe('head-to-head leaderboard', () => {
     });
   });
 
-  it('ends a team still in with its next game, its opponent and when it starts', () => {
-    const games = [
-      ...vermontOutInRoundOfThirtyTwo.slice(0, 1),
-      game({ matchNumber: 1, roundNumber: 2, away: 'sep-3' }),
-    ];
-    const board = headToHeadUi.leaderboard({ ...bracketLeaderboard([plainWin]), participants: [team(), gonzaga, arizona] }, Sport.BASKETBALL, context(games));
+  it('says a game the API sends as tied drew, never that the team lost it', () => {
+    const level = pick(knockout({
+      points: 0, pointsText: '0', wins: 0, upsetBonusPoints: 0, isAlive: true,
+      games: [{ roundNumber: 1, opponentId: 'sep-2', outcome: 'TIED', score: 1, opponentScore: 1 }],
+    }));
+    const board = headToHeadUi.leaderboard({ ...bracketLeaderboard([level]), participants: [team(), gonzaga, arizona] }, Sport.BASKETBALL, context());
 
-    expect(board.pickDetail('entry-1', plainWin, team()).detailCells[0]?.peek?.facts.at(-1))
+    expect(board.pickDetail('entry-1', level, team()).statLine).toBe('First Round: drew with Gonzaga 1–\u20601');
+  });
+
+  it('ends a team still in with its next game, its opponent and when it starts, as the API sends them', () => {
+    const stillIn = pick(knockout({
+      points: 1, pointsText: '1', wins: 1, upsetBonusPoints: 0, isAlive: true,
+      games: vermontGames.slice(0, 1),
+      nextGame: { roundNumber: 2, opponentId: 'sep-3', startsAt: '2026-03-28T22:09:00.000Z', inProgress: false },
+    }));
+    const board = headToHeadUi.leaderboard({ ...bracketLeaderboard([stillIn]), participants: [team(), gonzaga, arizona] }, Sport.BASKETBALL, context());
+
+    expect(board.pickDetail('entry-1', stillIn, team()).detailCells[0]?.peek?.facts.at(-1))
       .toEqual({ label: 'Round of 32', value: 'vs Arizona · start 2026-03-28T22:09:00.000Z' });
-    expect(board.pickDetail('entry-1', plainWin, team()).statLine).toBe('First Round: beat Gonzaga 81–\u206076');
+    expect(board.pickDetail('entry-1', stillIn, team()).statLine).toBe('First Round: beat Gonzaga 81–\u206076');
   });
 
   it('says a team still in is playing now while its next game is live, and names an opponent not decided yet as TBD', () => {
-    const games = [game({ matchNumber: 1, roundNumber: 2, away: null, status: 'IN_PROGRESS' })];
-    const board = headToHeadUi.leaderboard({ ...bracketLeaderboard([plainWin]), participants: [team()] }, Sport.BASKETBALL, context(games));
+    const playing = pick(knockout({
+      points: 1, pointsText: '1', wins: 1, upsetBonusPoints: 0, isAlive: true,
+      nextGame: { roundNumber: 2, opponentId: null, startsAt: '2026-03-28T22:09:00.000Z', inProgress: true },
+    }));
+    const board = headToHeadUi.leaderboard({ ...bracketLeaderboard([playing]), participants: [team()] }, Sport.BASKETBALL, context());
 
-    expect(board.pickDetail('entry-1', plainWin, team()).detailCells[0]?.peek?.facts).toEqual([
+    expect(board.pickDetail('entry-1', playing, team()).detailCells[0]?.peek?.facts).toEqual([
       { label: 'Round of 32', value: 'vs TBD · playing now' },
     ]);
   });
 
-  it('opens nothing and shows no line under the name where the board has not read the games', () => {
-    const detail = headToHeadUi.leaderboard(bracketLeaderboard([plainWin]), Sport.BASKETBALL).pickDetail('entry-1', plainWin, team());
+  it('opens nothing and shows no line under the name where the board names no rounds', () => {
+    const played = pick(knockout({ points: 1, pointsText: '1', wins: 1, upsetBonusPoints: 0, isAlive: true, games: vermontGames.slice(0, 1) }));
+    const detail = headToHeadUi.leaderboard(bracketLeaderboard([played]), Sport.BASKETBALL).pickDetail('entry-1', played, team());
 
     expect(detail.detailCells[0]?.peek).toBeUndefined();
     expect(detail.statLine).toBeUndefined();
@@ -234,20 +240,24 @@ describe('head-to-head leaderboard', () => {
 
 describe('formatKnockoutStatus', () => {
   it('names the round a team went out in, in full, on a grey chip', () => {
-    const out = pick({ points: 1, pointsText: '1', wins: 1, upsetBonusPoints: 0, isAlive: false });
-    expect(formatKnockoutStatus(out, team(), Sport.BASKETBALL, context(vermontOutInRoundOfThirtyTwo))).toEqual({ text: 'Out · Round of 32', chip: 'neutral' });
+    const out = pick(knockout({ points: 1, pointsText: '1', wins: 1, upsetBonusPoints: 0, isAlive: false, outInRoundNumber: 2, games: vermontGames }));
+    expect(formatKnockoutStatus(out, team(), Sport.BASKETBALL, context())).toEqual({ text: 'Out · Round of 32', chip: 'neutral' });
   });
 
-  it('names the round for every elimination round, Sweet 16 and Elite Eight alike', () => {
-    const out = pick({ points: 3, pointsText: '3', wins: 2, upsetBonusPoints: 0, isAlive: false });
+  it('names the round the API says the team went out in, Sweet 16 and Elite Eight alike', () => {
     for (const [roundNumber, name] of [[3, 'Sweet 16'], [4, 'Elite Eight']] as const) {
-      const lost = [game({ matchNumber: 20, roundNumber, status: 'COMPLETED', winnerSide: 'AWAY', homeScore: 60, awayScore: 70 })];
-      expect(formatKnockoutStatus(out, team(), Sport.BASKETBALL, context(lost)).text).toBe(`Out · ${name}`);
+      const out = pick(knockout({ points: 3, pointsText: '3', wins: 2, upsetBonusPoints: 0, isAlive: false, outInRoundNumber: roundNumber }));
+      expect(formatKnockoutStatus(out, team(), Sport.BASKETBALL, context()).text).toBe(`Out · ${name}`);
     }
   });
 
-  it('says Out alone for a team that lost where the board has not read the games', () => {
-    expect(formatKnockoutStatus(pick({ points: 0, pointsText: '0', wins: 0, upsetBonusPoints: 0, isAlive: false }), team(), Sport.BASKETBALL)).toEqual({ text: 'Out', chip: 'neutral' });
+  it('says Out alone for a team out without a lost game, as one a group stage left out', () => {
+    const leftOut = pick(knockout({ points: 0, pointsText: '0', wins: 0, upsetBonusPoints: 0, isAlive: false }));
+    expect(formatKnockoutStatus(leftOut, team(), Sport.BASKETBALL, context())).toEqual({ text: 'Out', chip: 'neutral' });
+  });
+
+  it('says Out alone for a team that lost where the board names no rounds', () => {
+    expect(formatKnockoutStatus(pick(knockout({ points: 0, pointsText: '0', wins: 0, upsetBonusPoints: 0, isAlive: false })), team(), Sport.BASKETBALL)).toEqual({ text: 'Out', chip: 'neutral' });
   });
 
   it('shows the team that won the final as Champion', () => {

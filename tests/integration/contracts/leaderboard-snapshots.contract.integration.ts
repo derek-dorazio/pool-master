@@ -61,18 +61,25 @@ describeRepositoryContract<SnapshotsWorld>(
     },
   },
   (world) => {
-    describe('ContestLeaderboardSnapshotRepository.delete', () => {
-      it('[leaves-others] deletes the board of the key named, leaving the contest\'s slot board and another contest\'s board', async () => {
+    describe('ContestLeaderboardSnapshotRepository.deleteAll', () => {
+      it('[leaves-others] deletes the boards of the keys named, of two contests at once, leaving the contest\'s slot board', async () => {
         const { snapshots, contestId, slotId, otherContestId } = world();
         await snapshots.save(write(contestId, null, 'default'));
         await snapshots.save(write(contestId, slotId, 'slot'));
         await snapshots.save(write(otherContestId, null, 'other'));
-        await snapshots.delete({ contestId, contestSeasonSlotId: null });
+        await snapshots.deleteAll([{ contestId, contestSeasonSlotId: null }, { contestId: otherContestId, contestSeasonSlotId: null }]);
         expect([
           await snapshots.find({ contestId, contestSeasonSlotId: null }),
+          await snapshots.find({ contestId: otherContestId, contestSeasonSlotId: null }),
           (await snapshots.find({ contestId, contestSeasonSlotId: slotId }))?.board.label,
-          (await snapshots.find({ contestId: otherContestId, contestSeasonSlotId: null }))?.board.label,
-        ]).toEqual([null, 'slot', 'other']);
+        ]).toEqual([null, null, 'slot']);
+      });
+
+      it('deletes nothing for no keys', async () => {
+        const { snapshots, contestId } = world();
+        await snapshots.save(write(contestId, null, 'default'));
+        await snapshots.deleteAll([]);
+        expect((await snapshots.find({ contestId, contestSeasonSlotId: null }))?.board.label).toBe('default');
       });
     });
 

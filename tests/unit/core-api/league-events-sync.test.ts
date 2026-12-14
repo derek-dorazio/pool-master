@@ -23,7 +23,7 @@ import {
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
 import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
-import { type CoveredEventUnlisted, type ProviderEventDetailsChange, type ProviderSeasonImport, type SlotCheck, type SportEventService } from '../../../packages/core-api/src/modules/events/service';
+import { type CoveredEventUnlisted, type ProviderEventsKeptCurrent, type ProviderSeasonImport, type SlotCheck, type SportEventService } from '../../../packages/core-api/src/modules/events/service';
 import type { ProviderParticipant, ProviderRegularSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { buildProviderMapping, buildSportLeague } from '../../factories';
 import { fakeLogger } from '../../support/fake-logger';
@@ -38,6 +38,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { SyncLeagueEventsOf, syncLeagueEventsJob } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { SCHEDULE_START } from '../../../packages/core-api/src/core/job-start';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { testDomainEvents } from '../../support/domain-events';
 
 // A sport league's events sync (#1819, #2003): what its job does with the provider's events for
 // each Season it reads, the run it records, how a failure ends it, and the two triggers (the
@@ -144,7 +145,7 @@ function build(options: {
         unplacedNames: [],
         eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [], unscoredFormats: [], unnamedSlots: [],
       })),
-    keepProviderEventsCurrent: options.keepProviderEventsCurrent ?? jest.fn(async (): Promise<ProviderEventDetailsChange[]> => []),
+    keepProviderEventsCurrent: options.keepProviderEventsCurrent ?? jest.fn(async (): Promise<ProviderEventsKeptCurrent> => ({ changes: [], settledStartEventIds: [] })),
     findCoveredEventsUnlisted: jest.fn(async (_input: { sportLeagueSeasonId: string; sportLeagueProviderMappingId: string; providerEvents: readonly unknown[] }): Promise<CoveredEventUnlisted[]> => options.coveredUnlisted ?? []),
   };
   const sportLeagues = {
@@ -181,6 +182,7 @@ function build(options: {
     findings,
     runLedger: new ProviderSyncRunLedger(syncRuns, options.ownClock ? () => new Date() : () => now, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) }),
     jobs: queue,
+    domainEvents: testDomainEvents({ queue }),
     logger,
     ...(options.ownClock ? {} : { now: () => now }),
   });
@@ -727,16 +729,33 @@ describe('LeagueEventsSync', () => {
       expect(Math.max(...findings.raiseOfSource.mock.invocationCallOrder)).toBeLessThan(findings.resolveOfLeagueOfSourceNotSeenSince.mock.invocationCallOrder[resolveCall]);
     });
 
+    it('queues one TELL_SETTLED_EVENT_START job per event whose held-back start settled, in every Season it read, written with the run\'s completion (#3150)', async () => {
+      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+      const pga = syncedLeague(seasons);
+      const [first, second, third] = [randomUUID(), randomUUID(), randomUUID()];
+      const keepProviderEventsCurrent = jest.fn()
+        .mockResolvedValueOnce({ changes: [], settledStartEventIds: [first, second] })
+        .mockResolvedValue({ changes: [], settledStartEventIds: [third] });
+      const { sync, jobs, syncRuns } = build({ leagues: [pga], seasons, keepProviderEventsCurrent });
+
+      await sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: pga.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+
+      const told = jobs.rows.filter((row) => row.type === BackgroundJobType.TELL_SETTLED_EVENT_START);
+      expect(told.map((row) => row.payload)).toEqual([first, second, third].map((sportEventId) => ({ sportEventId })));
+      const completing = syncRuns.update.mock.calls.filter(([, update]) => update.status === ProviderSyncRunStatus.COMPLETED);
+      expect(completing.map(([, , followUps]) => followUps?.length)).toEqual([3]);
+    });
+
     it('raises EVENT_START_FLAPPING for an event the feed moved again so soon after members were told that no email went, and a full run resolves those it did not raise again (#1735)', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const pga = syncedLeague(seasons);
       const flappingId = randomUUID();
       const keepProviderEventsCurrent = jest.fn()
-        .mockResolvedValueOnce([
+        .mockResolvedValueOnce({ changes: [
           { sportEventId: flappingId, externalId: 'flapping', changed: ['startDate'], membersToldRecently: true },
           { sportEventId: randomUUID(), externalId: 'moved-once', changed: ['startDate'], membersToldRecently: false },
-        ])
-        .mockResolvedValue([]);
+        ], settledStartEventIds: [] })
+        .mockResolvedValue({ changes: [], settledStartEventIds: [] });
       const { sync, findings } = build({ leagues: [pga], seasons, keepProviderEventsCurrent });
 
       await sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: pga.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
@@ -1052,8 +1071,8 @@ describe('LeagueEventsSync', () => {
       const pga = syncedLeague(seasons, {}, own);
       const movedId = randomUUID();
       const keepProviderEventsCurrent = jest.fn()
-        .mockResolvedValueOnce([{ sportEventId: movedId, externalId: 'moved', changed: ['startDate'], membersToldRecently: false }])
-        .mockResolvedValue([]);
+        .mockResolvedValueOnce({ changes: [{ sportEventId: movedId, externalId: 'moved', changed: ['startDate'], membersToldRecently: false }], settledStartEventIds: [] })
+        .mockResolvedValue({ changes: [], settledStartEventIds: [] });
       const { runner, jobs, syncRuns, queueScheduled } = build({ leagues: [pga], seasons, keepProviderEventsCurrent });
 
       await queueScheduled();

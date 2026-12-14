@@ -17,8 +17,6 @@ import {
   releaseEvent,
 } from '@poolmaster/shared/generated/hey-api';
 import {
-
-  MatchSide,
   MatchStatus,
   ContestType,
   Sport,
@@ -45,6 +43,7 @@ import { bracketMatch, resultBody, withHomeAwayRead } from '../support/match-req
 import { setFieldRows } from './field-rows';
 import { tierSetSlotPath } from './tier-set-slot';
 import { deleteRunParticipants } from './season-seats';
+import { MatchSide } from '../support/match-sides';
 
 // An NFL regular-season week end to end over HTTP (#715). The week is its own event of one round,
 // its field the eight teams playing, and its four games link nowhere: they form no bracket, even

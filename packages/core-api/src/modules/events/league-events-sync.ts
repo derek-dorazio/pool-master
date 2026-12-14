@@ -60,7 +60,8 @@ import { seasonTeamIdsOfGames } from '../ingestion/persistence/season-teams';
 import { regularSeasonPlays, withRegularSeasonPlays } from './rating-window-weeks';
 import type { SeasonFirstGameRead } from './season-first-game-read';
 import type { SlotStatusService } from './slot-status-service';
-import type { CoveredEventUnlisted, ProviderSeasonImport, SlotCheck, SportEventService } from './service';
+import type { CoveredEventUnlisted, ProviderEventsKeptCurrent, ProviderSeasonImport, SlotCheck, SportEventService } from './service';
+import { DomainEventType, type DomainEvents } from '../domain-events';
 
 /**
  * The provider's refusals a retry cannot fix: the league is unknown, is not synced from the provider, or is
@@ -93,6 +94,8 @@ export interface LeagueEventsSyncOptions {
   /** Writes the job's run (#2617), and fails the runs an earlier try of the job left IN_PROGRESS (#1828) before a retry runs again. */
   runLedger: Pick<ProviderSyncRunLedger, 'failInterruptedRunsOfJob' | 'startRunOfJob' | 'recordProgress' | 'completeRun' | 'failRun'>;
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll' | 'enqueueRequestReturning'>;
+  /** What follows the run: each event whose held-back start settled is told in a job of its own (#3150). */
+  domainEvents: Pick<DomainEvents, 'collectAll'>;
   logger?: FastifyBaseLogger;
   now: Clock;
 }
@@ -103,7 +106,9 @@ interface SeasonSync {
   seasonName: string;
   created: ProviderSeasonImport['created'];
   skipped: ProviderSeasonImport['skipped'];
-  updated: Awaited<ReturnType<SportEventService['keepProviderEventsCurrent']>>;
+  updated: ProviderEventsKeptCurrent['changes'];
+  /** The events whose held-back start the feed left where it was (#1735): each is told in a job of its own (#3150). */
+  settledStartEventIds: ProviderEventsKeptCurrent['settledStartEventIds'];
 }
 
 /**
@@ -233,6 +238,10 @@ export class LeagueEventsSync {
       await this.options.findings.resolveOfLeagueOfSourceNotSeenSince(providerId, { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, sportLeagueId: sportLeague.id, lastSeenBefore: startedAt });
     }
     const counts = countsOf(synced);
+    // Each event whose held-back start settled is told in a job of its own, written with the run's
+    // completion (#3150): the run reads them all at once and tells none itself.
+    const settledStarts = await this.options.domainEvents.collectAll(synced.flatMap((season) => season.settledStartEventIds
+      .map((sportEventId) => ({ type: DomainEventType.SPORT_EVENT_START_SETTLED, sportEventId }))));
     await this.options.runLedger.completeRun(run, startedAt, {
       // No Season mapped to the provider from the current one on: it read nothing (#2095).
       outcomeCode: seasons.length === 0 ? ProviderSyncRunOutcomeCode.NOTHING_MAPPED : null,
@@ -241,7 +250,7 @@ export class LeagueEventsSync {
       changedCount: counts.created + counts.updated,
       errorCount: 0,
       details: { seasons: synced.map(seasonDetails) },
-    });
+    }, settledStarts);
     this.options.logger?.info({
       action: 'events.leagueSync.completed',
       data: { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, providerId, syncRunId: run.id, trigger: context.trigger, seasons: seasons.map((season) => season.id), ...counts },
@@ -392,7 +401,7 @@ export class LeagueEventsSync {
     await this.checkFormatsScored(sportLeagueId, providerId, providerEvents, imported.unscoredFormats);
     await this.checkSlotDates(sportLeagueId, providerId, season, imported.slotsNeedingDates);
     await this.checkConferenceTeams(sportLeagueId, providerId, season, imported.slotsWithoutConferenceTeams);
-    const updated = await this.options.sportEvents.keepProviderEventsCurrent({ sportLeagueId, providerId, providerEvents, eventNames: imported.eventNames, slateEvents: imported.slateEvents });
+    const { changes: updated, settledStartEventIds } = await this.options.sportEvents.keepProviderEventsCurrent({ sportLeagueId, providerId, providerEvents, eventNames: imported.eventNames, slateEvents: imported.slateEvents });
     // A start the feed moved again so soon after members were told that it sent no email (#1735):
     // the root admin sees the feed keep moving it. A full run that moves it no more resolves it.
     const flapping = updated.filter((change) => change.membersToldRecently);
@@ -405,7 +414,7 @@ export class LeagueEventsSync {
       providerValueName: null,
     })));
     await this.checkCoveredEventsListed(sportLeagueId, providerId, season, providerEvents.length === 0, await this.options.sportEvents.findCoveredEventsUnlisted({ sportLeagueSeasonId: season.id, sportLeagueProviderMappingId, providerEvents }));
-    return { sportLeagueSeasonId: season.id, seasonName: season.name, created: imported.created, skipped: imported.skipped, updated };
+    return { sportLeagueSeasonId: season.id, seasonName: season.name, created: imported.created, skipped: imported.skipped, updated, settledStartEventIds };
   }
 
   /**
@@ -514,7 +523,7 @@ export class LeagueEventsSync {
     const imported = await this.options.sportEvents.importProviderSeason({
       sportLeagueId, sportLeagueSeasonId: season.id, ...provider, providerEvents, ratingSlotIds: new Set([ratingWeek.seasonSlotId]),
     });
-    return { sportLeagueSeasonId: season.id, seasonName: season.name, created: imported.created, skipped: imported.skipped, updated: [] };
+    return { sportLeagueSeasonId: season.id, seasonName: season.name, created: imported.created, skipped: imported.skipped, updated: [], settledStartEventIds: [] };
   }
 
   /**

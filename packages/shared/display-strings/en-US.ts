@@ -171,10 +171,6 @@ export const enUS = {
       CANCELLED: 'Cancelled',
       POSTPONED: 'Postponed',
     },
-    MatchSide: {
-      HOME: 'Home',
-      AWAY: 'Away',
-    },
     MatchEnding: {
       PLAYED: 'Played',
       RETIREMENT: { name: 'Retirement', short: 'ret.' },
@@ -980,6 +976,7 @@ export const enUS = {
       CHECK_PROVIDER_FINDINGS: 'Provider findings check',
       SWEEPSTAKES_DRAW_RECEIPTS: 'Sweepstakes draw receipts',
       REOPEN_VOIDED_ENTRY_WEEKS: 'Weeks reopened after voided picks',
+      TELL_SETTLED_EVENT_START: 'Settled start told',
       CHECK_CHAMPIONSHIP_YEAR: 'Championship year check',
       LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: 'Premium preview ending emails',
       LEAGUE_MEMBER_JOINED_EMAILS: 'New member emails',
@@ -1395,6 +1392,7 @@ export const enUS = {
     LEAGUE_MEMBER_ALREADY_INACTIVE: 'Member is already inactive.',
     LEAGUE_MEMBER_INACTIVE: 'Cannot change the role of an inactive league member.',
     LEAGUE_MEMBER_NOT_FOUND: 'Member not found.',
+    LEAGUE_MEMBER_ROLE_UNCHANGED: 'The member already has that role.',
     LEAGUE_NOT_FOUND: 'League not found.',
     LEAGUE_PERMISSION_DENIED: 'Only a league commissioner can do this.',
     LEAGUE_PLAN_CHANGED: 'The plan was just changed by someone else. Reload to see it, then try again.',
@@ -2438,7 +2436,6 @@ export const enUS = {
       leaguePlanWhatTheLeague: 'What the league can do. Members never see which plan it is on.',
       leaguePlanPlan: 'Plan',
       leaguePlanPlanChangesAre: 'Plan changes are free for now, so this takes effect at once and costs nothing.',
-      leaguePlanWeCouldnT: "We couldn't check what this plan would stop. A lower plan never removes anything.",
       leaguePlanSaving: 'Saving...',
       leaguePlanYourPlan: 'Your plan',
       leaguePlanComingSoon: 'Coming soon',
@@ -4376,6 +4373,7 @@ export const enUS = {
       // Leaderboard columns and cells by scoring family.
       h2hBeat: 'beat {{opponent}}',
       h2hLostTo: 'lost to {{opponent}}',
+      h2hDrewWith: 'drew with {{opponent}}',
       h2hChampion: 'Champion',
       h2hIn: 'In',
       h2hOutRound: 'Out · {{round}}',

@@ -30,7 +30,6 @@ import {
   ContestFormat,
   ContestStatus,
   MatchSideOutcome,
-  MatchSide,
   PickOutcome,
   ContestType,
   ScoringDefinition,
@@ -63,7 +62,7 @@ import { sportRowKeys } from '../support/sport-rows';
 import { insertTestEventSeedGroup, insertTestSportLeague } from '../support/test-sport-league';
 import type { TestRoundSlot } from '../support/event-edition';
 import { bracketMatch, readHomeAway, resultBody } from '../support/match-requests';
-import { HOME_SIDE, pickSideOf, predictedHomeAndAway, type PickSides } from '../support/match-sides';
+import { HOME_SIDE, MatchSide, pickSideOf, predictedHomeAndAway, type PickSides } from '../support/match-sides';
 import { setFieldRows } from './field-rows';
 import { tierSetSlotPath } from './tier-set-slot';
 import { scoringConfigurationIdWithTiebreaker } from '../support/scoring-configuration';
