@@ -1,0 +1,120 @@
+# Architecture Principles
+
+One page, read before any plan, build or review. Every other rules file cites it. Where an older
+section of another rules file disagrees with this page, **this page wins**, and the slice that
+lands the matching structure rewrites that section (§5 lists them).
+
+## 1. What we are building toward
+
+A member can set up, enter, follow and settle a contest, for every sport and league, the same
+way. Work is ranked by whether it moves that. A defect found by running the app (the full-season
+suite, a browser journey, a person) outranks a finding from a code scan.
+
+## 2. The principles
+
+1. **The model matches the business.** Every business fact has one row or column that is
+   definitive for it. Rules live in the model, never in constants, names, positions or branches
+   (`domain-model-conventions-rules.md` §17 *Rules Live In The Model, Not In Code*). One global
+   solution, never one sport's.
+2. **The backend owns the business.** Rules, validation, state transitions and every derived
+   fact live in the API's services. Each status has one transition table and one writer. Each
+   derived fact has one owner, which computes it in the transaction of the write that changes it.
+3. **One computation per fact.** A fact is computed once and read everywhere. A change to a
+   fact changes the API and the web in one PR and deletes the old path.
+4. **The web invents nothing.** The web shows the API's answers and collects input. It holds no
+   domain values, rules, limits, orderings or permissions. It imports only the contract: the
+   generated SDK, the enums and the display strings. The only client-side rework is a user's own
+   sort and filter in a data grid. A screen that needs a fact it cannot import gets it as an API
+   field, added in the same ticket.
+5. **Everything is typed.** Routes, DTOs, jobs and their payloads, configs, profiles, settings.
+   No `any`, no cast across a contract gap, no `Json` for a known shape. A mistake that can be a
+   compile error is one.
+6. **Structure before policing.** A rule is enforced by the first step of §3 that can hold it.
+7. **Standard before custom.** Prefer what the framework, the compiler or a well-known tool
+   already does over a mechanism only this repo has. Every custom mechanism can drift, and every
+   new session has to learn it.
+8. **No grandfathering.** No baselines, allow lists or excuse comments. A new rule starts at
+   zero findings, so the code is fixed first. A real exception is declared in the model or the
+   type where it lives, never in a list.
+9. **Cross-cutting concerns have one home.** Authentication and authorization, transactions,
+   the clock, logging, errors, caching and job starts are each declared at the edge and enforced
+   in one place. Feature code never re-implements one.
+10. **A write is one transaction.** A request or a job commits everything or nothing. Follow-up
+    work is a domain event recorded in that transaction, never an inline call or a queue call
+    from a service.
+11. **Layers point one way.** Route, then service, then port, then adapter. Only adapters hold
+    the database client. Only the composition root builds adapters. A service holds no database
+    client and no job queue, and a route file builds nothing.
+12. **Tests prove behaviour on the real path.** A defect gets a failing test first. Test data is
+    produced by the code that owns it. Application code is never bent for a test.
+13. **Delete as you go.** A change removes what it replaces in the same PR: the old path, the
+    rule, the marker, the list, the doc line.
+14. **One home per statement.** A fact about a table lives in its schema comment, a cross-table
+    concept in `domain-model-concepts.md`, a rule in one rules section. Everything else cites it.
+
+## 3. How a rule is enforced
+
+Use the first step that can hold the rule. A later step is allowed only when every earlier one
+cannot, and the proposal says why.
+
+1. **The model:** the bad state has no row or column to live in.
+2. **The API contract:** the web is sent the answer, so it has nothing to compute.
+3. **Structure:** who is handed what by the composition root, and what a package exports.
+4. **A type.**
+5. **A refusal at startup** (a route with no access declared does not register).
+6. **A test on the real path** (the route table test, a journey, a repository test).
+7. **A standard lint rule**, or the one dependency-direction rule.
+8. **A custom lint rule or check script**, with a written reason steps 1 to 7 cannot hold it. It
+   starts at zero findings and takes no markers and no list.
+
+npm workspaces link every package at the repository root, so "package A may not import package B"
+cannot be held by the compiler alone. One dependency-direction rule (step 7) holds it. That one
+rule replaces the custom import scans.
+
+## 4. The target shape
+
+```
+schema.prisma (model, /// docs)
+  adapters      the only code holding a Prisma client; named reads and named commands;
+                raw SQL only in the lock module
+  ports         interfaces in domain terms
+  services      one use case = one transaction; own every rule, validation and state move;
+                raise domain events; hold no Prisma client and no job queue
+  routes        path, schemas, declared access; receive services; build nothing; no logic
+  OpenAPI       generated from the routes; the generated SDK is the contract
+  web           SDK + enums + display strings only; shows answers
+```
+
+- **One composition root** builds every adapter and hands ports to each module's service factory.
+- **Follow-up work** is a domain event in the write's transaction, then the handler map, then a job.
+- **A job starts three ways only:** a domain event's handler, a sweep or an admin or webhook route
+  that the composition root handed a starter, or a running job's own return value (its next run
+  and its fan-out), queued by the runner.
+- **Every route declares who may call it** (`access`), and one enforcer checks it.
+
+## 5. In transition
+
+The code is moving to §4 in five approved moves (Derek 2026-12-14). Until a move lands, the code
+it replaces still exists. **New code follows this page now**: it adds no new use of anything in
+the right-hand column, and a slice of the move deletes that column when it lands.
+
+| Move | Lands | Until then, add no new |
+|---|---|---|
+| A. The full-season suite is the stability gate | Suite green and required on PRs that touch the API; a browser contest-setup journey per contest type | Scan, lint rule, check script, marker scheme, baseline, review lens or PR template, until moves B to E land |
+| B. Backend boundary (#3004, #3154) | One composition root; the Prisma client typed without raw queries for adapters | `getAppPrisma()` call or `new Prisma…Repository(...)` in a route file; Prisma call in a service; raw SQL outside the lock code; `poolmaster-allow-raw-sql` marker |
+| C. Route access (#3161) | `access` on every route, one enforcer | Per-route auth hook, public path list entry, authorization opt-out |
+| D. Web contract (#3162, epic #3017) | A contract entry holding the SDK, enums and display strings; the web depends on it alone | Web import of logic, limits or definitions from `@poolmaster/shared`; entry in the web shared-imports list |
+| E. One owner per state; services get no queue (#3152, #3160) | A transition table and one `move` method per status; computed columns written by their owner's method only; job fan-out and re-queue as return values | Write of a status or computed column outside its owner; queue call from a service; `poolmaster-allow-direct-job` or `poolmaster-allow-computed-write` marker |
+
+Sections of other rules files that describe the old mechanisms (baselines and ratchets, allow
+markers, the raw-SQL marker, the web shared-imports list, the per-route gates) stay accurate
+about code that still exists, and are rewritten or deleted by the slice that removes the
+mechanism (principle 13). They are never a reason to add to it.
+
+## 6. A new cross-cutting idea is reviewed before it is built
+
+A new or changed pattern, convention, lint rule, check script, guard, marker, list, generator, CI
+gate, review lens, test layer, package or module boundary, or any change to how auth,
+transactions, jobs, events, caching, the clock, errors or logging work, gets a short note and an
+architecture review **before any build** (`workflow-rules.md` §2 *Architecture review before a
+cross-cutting change*). A feature or a defect fix that follows the existing patterns does not.

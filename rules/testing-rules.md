@@ -306,7 +306,11 @@ type-aware rules hold `tests/**` to this.
   leave COMPUTED fields to the code. `npm run rules:check:computed-test-writes`
   (`scripts/check-computed-test-writes.mjs`, in `rules:check`) fails a Prisma write in test code
   that sets one, unless the line before says why the real computation cannot run:
-  `// poolmaster-allow-computed-write: <why>`. No list lets a file keep any. The check reads the
+  `// poolmaster-allow-computed-write: <why>`. No list lets a file keep any. Under #3160 a status
+  or computed column is written only by its owner's port method, and a builder reaches a
+  computed state by calling that method, so new test code adds no such marker; the few states
+  the code cannot produce (an old stored format, a race) are written in one support module
+  (`architecture-principles.md` §5 *In transition*). The check reads the
   object literal written as `data` (or `create`/`update`), so `const data = { seedGroupId };
   create({ data })` gets past it; review holds that.
 - Never clear a type error or lint finding with `as X`, `as unknown as T` or `as never` on a
@@ -568,7 +572,7 @@ each test type says how to write it.
 | Route integration | Job test (§6, §8A) | A job does its work against stored rows, is harmless run twice, and handles data that arrives late. Gate: every job type has a `[run-twice]` test (`rules:check:job-repeat-tests`) | Every branch of the handler's logic (unit) | adds or changes a job type | CI shards, real DB |
 | Contract | Contract verification (§4) | Live request and response shapes against the shared DTO schemas, on representative endpoints | Behaviour | adds or changes a DTO or a route's shape | CI, real DB |
 | FAPI | Functional API flow (`tests/functional`; §6 *Backend Functional API Tests*) | A user flow through the generated SDK over real HTTP | Exhaustive branches or query cases | adds or changes a user flow, or a step of one | CI shards, real DB |
-| Full season | Season row (`tests/season`; its README) | A whole season for one league shape from a fresh database: league, email invites, contests from setups, picks, results through the sync from a fake provider vendor, settlement, re-settle, the year's close; the wiring across modules, jobs and sweeps | A branch's cases (unit) | adds a contest type, a league shape or a settle path | nightly and on demand (`season.yml`), not a PR gate: kickoffs and locks run on real time |
+| Full season | Season row (`tests/season`; its README) | A whole season for one league shape from a fresh database: league, email invites, contests from setups, picks, results through the sync from a fake provider vendor, settlement, re-settle, the year's close; the wiring across modules, jobs and sweeps | A branch's cases (unit) | adds a contest type, a league shape or a settle path | nightly and on demand (`season.yml`), and the stability gate: a red night is a defect fixed before other API work merges (`workflow-rules.md` §2 *Know The CI Baseline Before You Start*), and it becomes a required check on PRs that touch the API (`architecture-principles.md` §5, move A) |
 | Web unit | Component, hook or utility test (§5) | Local UI logic and component behaviour | What the API answers | adds or changes UI logic | every push |
 | Web integration | Page test with MSW (§5) | A page's loading, empty and error states, forms and mutations against the generated client's real shapes | Whether the API really answers that | adds or changes a page or a flow on it | every push |
 | Browser | Journey (§6 *Browser E2E Tests*) | A real user completes a use case through the built app and the real API | Every branch or state of a screen | adds or changes a user journey | pre-merge, local stack with a throwaway DB |

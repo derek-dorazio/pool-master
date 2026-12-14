@@ -248,16 +248,13 @@ Rules:
   allowed, because the untouched pages keep the old look and new work copies them. When the
   conversion is too big for one PR, the follow-up tickets are opened under the same epic when
   the pattern lands, and the old component stays marked as retiring in the gallery and the
-  catalog until the last one merges. Each new pattern also lands with a check that keeps it in
-  place (an ESLint rule or a scanner with a baseline that only shrinks, like
-  `rules:check:text-styles`) and with its gallery story (*Component Gallery*, below). A
-  baseline is only ever lowered: `rules:check:baseline-ratchet` compares every baseline with
-  the base commit and fails on an entry raised or added by hand (#1619), so a new baseline file
-  is added to that script's `BASELINES` list in the PR that creates it. A PR that makes a
-  scanner stricter fixes the copies it now finds; where that is too big for the PR, it lists
-  each raised entry, with the count it may reach and why, in `scripts/baseline-raises.json`,
-  the one sanctioned way up, which the reviewer sees in the diff. The entry is deleted once the
-  baseline is back down.
+  catalog until the last one merges. Each new pattern also lands with its gallery story (*Component Gallery*,
+  below), and is held in place by the component's own API where that can hold it: the old
+  component stops being exported, a prop stops accepting the free-form value
+  (`architecture-principles.md` §3 *How a rule is enforced*). **No new baseline or allow list is
+  created**, and none is raised (principle 8, *No grandfathering*): a PR that makes a check
+  stricter fixes every copy it finds. The baselines that still exist only shrink
+  (`rules:check:baseline-ratchet`) until #2825 deletes each with its code path.
 
 ### Server Data Form-State Hazard
 
