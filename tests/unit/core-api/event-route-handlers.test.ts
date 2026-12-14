@@ -377,7 +377,7 @@ describe('the event overview', () => {
     expect(read.body).toEqual({
       overview: {
         syncHealth: 'OK',
-        syncs: [{ kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', lastRun: null }],
+        syncs: [{ kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', offReason: null, lastRun: null }],
         issues: [],
         releaseMode: 'AUTO',
         releaseAt: ISO,
