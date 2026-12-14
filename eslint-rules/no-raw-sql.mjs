@@ -14,6 +14,10 @@
  *
  * There is no count of markers per file (#2825): a new marker sits in the diff with its reason,
  * which is where a reviewer sees it.
+ *
+ * Rule: rules/data-access-rules.md §1 *Queries*
+ * Why lint until #3154: repositories will be handed a Prisma client type without
+ * `$queryRaw`/`$executeRaw`; today every adapter gets the full client.
  */
 import { allowMarkers } from './allow-markers.mjs';
 

@@ -3095,6 +3095,18 @@
       "key": "hasContestEventStarted",
       "now": 0,
       "reason": "retired by #3129"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "isContestFull",
+      "now": 0,
+      "reason": "retired by #3133"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "contestCapacityCount",
+      "now": 0,
+      "reason": "retired by #3133"
     }
   ]
 }

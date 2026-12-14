@@ -14,6 +14,11 @@
  * declared field (the earliest by `startsAt`), or the one row a nested create wrote. Such a read
  * takes `// poolmaster-allow-position: <the order it relies on>` on the line before. A marker
  * excuses one pick, the first in its statement: a second pick there needs its own reason.
+ *
+ * Rule: rules/domain-model-conventions-rules.md §17 *Identify by key, never by position*
+ * Why lint: `noUncheckedIndexedAccess` (#3153) makes `list[0]` possibly undefined, but whether a
+ * position is being used as identity (which round, which slot) is a meaning the compiler cannot
+ * see.
  */
 import { allowMarkers } from './allow-markers.mjs';
 
