@@ -1,3 +1,5 @@
+import { sportWord } from '@poolmaster/shared/display-strings';
+import { Sport } from '@poolmaster/shared/domain';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { everySportContestTypes } from '@/test/sport-play';
 import { fireEvent, render, screen, within } from '@testing-library/react';
@@ -5,7 +7,6 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiMockResult, bindApiMocks } from '@/test/msw-api';
 import { WEEK_SLOT_ID, openingsUnderWay, sportSlotId, templateSlotFixture, withEventOpenings } from '@/features/contests/test/contest-admin-fixtures';
-import { SPORT_BLURBS } from './sport-blurbs';
 import { LeagueContestTypesPage } from './league-contest-types-page';
 import { sportLeagueFixture } from '@/features/root-admin/sport-test-fixtures';
 
@@ -268,9 +269,9 @@ describe('League › Contest types', () => {
     renderPage();
 
     const football = await screen.findByTestId('contest-types-sport-FOOTBALL');
-    expect(football).not.toHaveTextContent(SPORT_BLURBS.FOOTBALL);
+    expect(football).not.toHaveTextContent(sportWord(Sport.FOOTBALL, 'blurb'));
     fireEvent.click(within(football).getByRole('button', { name: 'How this section works' }));
-    expect(screen.getByTestId('contest-types-sport-FOOTBALL-help-callout')).toHaveTextContent(SPORT_BLURBS.FOOTBALL);
+    expect(screen.getByTestId('contest-types-sport-FOOTBALL-help-callout')).toHaveTextContent(sportWord(Sport.FOOTBALL, 'blurb'));
     expect(screen.queryByTestId('contest-types-inactive')).not.toBeInTheDocument();
   });
 

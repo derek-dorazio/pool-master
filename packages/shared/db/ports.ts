@@ -20,6 +20,7 @@ import type {
   LeaguePlan,
   LeagueInvitation,
   LeagueMembership,
+  LeagueMembershipStatus,
   LeagueRole,
   Participant,
   ParticipantProviderMapping,
@@ -363,6 +364,8 @@ export interface SquadMemberDetails {
   membership: SquadMembership;
   user: User;
   leagueRole: LeagueRole | null;
+  /** The status of the owner's membership in the squad's league; null when they hold none. */
+  leagueMembershipStatus: LeagueMembershipStatus | null;
 }
 
 /**

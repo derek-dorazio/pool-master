@@ -36,7 +36,7 @@ import { sportRowKeys } from '../support/sport-rows';
 import { Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import { insertTestSportLeague } from '../support/test-sport-league';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
-import { SportEventParticipantResponseSchema } from '@poolmaster/shared/dto';
+import { GolfRoundScorePreviewResponseSchema, SportEventParticipantResponseSchema } from '@poolmaster/shared/dto';
 import { tierSetSlotPath } from './tier-set-slot';
 
 // plans/124 §8 — pool-master-z3l. End-to-end golf-admin authoring journey through
@@ -356,7 +356,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     }));
     const preview = await previewEventGolfRoundScores({ client: c, path: { eventId, roundNumber: 1 }, body: { rows: scoreRows } });
     expect(preview.response?.status).toBe(200);
-    expect(expectDefined(preview.data).rollup.unresolved).toBe(0);
+    expect(expectMatchesSchema(GolfRoundScorePreviewResponseSchema, preview.data).rollup.unresolved).toBe(0);
 
     const applyScores = await applyEventGolfRoundScores({ client: c, path: { eventId, roundNumber: 1 }, body: { rows: scoreRows } });
     expect(applyScores.response?.status).toBe(200);

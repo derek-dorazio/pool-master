@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HomeAway, MatchSide, MatchSideOutcome } from '@poolmaster/shared/domain';
 import { homeAwayMatchFixture } from '@/features/contests/test/match-fixtures';
-import { billedSides, isTied, opposingSide, sideOfTeam, teamOn, winningSide } from './match-sides';
+import { billedSides, isTied, opposingSide, teamOn, winningSide } from './match-sides';
 
 describe('match sides', () => {
   it('bills the side playing game 1 away first, joined by "at", whichever side number it has', () => {
@@ -23,12 +23,11 @@ describe('match sides', () => {
       .toMatchObject({ first: { sideNumber: 1, sportEventParticipantId: 'vermont' }, second: { sideNumber: 2 }, isNeutralSite: true });
   });
 
-  it('reads the team on a side, the side a team plays, its opponent, the winner and a tie from the sides', () => {
+  it('reads the team on a side, its opponent, the winner and a tie from the sides', () => {
     const won = homeAwayMatchFixture({ home: 'duke', away: 'vermont', status: 'COMPLETED', homeScore: 80, awayScore: 61 });
     const level = homeAwayMatchFixture({ home: 'duke', away: 'vermont', status: 'COMPLETED', homeScore: 1, awayScore: 1, winnerSide: null });
 
     expect([teamOn(won, 1), teamOn(won, 2), teamOn(won, 3)]).toEqual(['vermont', 'duke', null]);
-    expect(sideOfTeam(won, 'duke')?.sideNumber).toBe(2);
     expect(opposingSide(won, 2)?.sportEventParticipantId).toBe('vermont');
     expect(winningSide(won)).toMatchObject({ sportEventParticipantId: 'duke', outcome: MatchSideOutcome.WON, score: 80 });
     expect([isTied(won), isTied(level), winningSide(level)]).toEqual([false, true, undefined]);

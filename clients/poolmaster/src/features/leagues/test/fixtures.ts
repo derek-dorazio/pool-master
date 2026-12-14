@@ -70,6 +70,8 @@ type LeagueSquadMemberFixture = Pick<
   | 'userId'
   | 'user'
   | 'leagueRole'
+  | 'canPromote'
+  | 'canDemote'
   | 'status'
   | 'joinedAt'
   | 'createdAt'
@@ -151,6 +153,8 @@ const baseSquadMember: LeagueSquadMemberFixture = {
   userId: 'user-1',
   user: { id: baseCurrentUser.id, name: baseCurrentUser.name },
   leagueRole: LeagueRole.MEMBER,
+  canPromote: true,
+  canDemote: false,
   status: 'ACTIVE',
   joinedAt: '2026-04-15T00:00:00.000Z',
   createdAt: '2026-04-15T00:00:00.000Z',

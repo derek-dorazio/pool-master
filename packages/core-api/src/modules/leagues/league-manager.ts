@@ -25,3 +25,33 @@ export function isActiveCommissioner(
 ): boolean {
   return membership?.status === LeagueMembershipStatus.ACTIVE && membership.role === LeagueRole.COMMISSIONER;
 }
+
+/**
+ * Which role changes a league member's seat takes (#3134), as `changeMemberRole` accepts them: an
+ * active member may be made a commissioner, an active commissioner made a member. An inactive or
+ * missing seat takes neither. Demoting the last active commissioner is still refused at the write,
+ * under the league's lock. A team's owner rows carry this, so a screen offers only what the
+ * write takes; whether the viewer may change roles at all is `managesLeague`.
+ */
+export function leagueRoleChanges(
+  membership: Pick<LeagueMembership, 'status' | 'role'> | null | undefined,
+): { canPromote: boolean; canDemote: boolean } {
+  const active = membership?.status === LeagueMembershipStatus.ACTIVE;
+  return {
+    canPromote: active && membership.role === LeagueRole.MEMBER,
+    canDemote: active && membership.role === LeagueRole.COMMISSIONER,
+  };
+}
+
+/**
+ * Whether a seat takes a move to `newRole` (#3134): promotion to commissioner for a seat that
+ * `canPromote`, demotion to member for one that `canDemote`. `changeMemberRole` refuses through
+ * this, so the flags a screen reads and the write cannot drift.
+ */
+export function takesRoleChange(
+  membership: Pick<LeagueMembership, 'status' | 'role'> | null | undefined,
+  newRole: LeagueRole,
+): boolean {
+  const changes = leagueRoleChanges(membership);
+  return newRole === LeagueRole.COMMISSIONER ? changes.canPromote : changes.canDemote;
+}

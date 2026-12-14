@@ -239,12 +239,12 @@ async function readLockedEntry(
     where: { id: entryId },
     select: {
       contestId: true,
-      slots: { where: { contestSeasonSlotId }, select: { status: true, submittedAt: true } },
+      slots: { where: { contestSeasonSlotId }, select: { contestSeasonSlotId: true, status: true, submittedAt: true } },
     },
   });
   if (!entry) throw new ContestEntryPickEntryMissingError(entryId);
-  // At most one row: (entry, slot) is unique.
-  const slot = entry.slots.at(0);
+  // At most one row: (entry, slot) is unique. Found by its slot, not by its place in the list.
+  const slot = entry.slots.find((row) => row.contestSeasonSlotId === contestSeasonSlotId);
   return {
     entryId,
     sportEventId,

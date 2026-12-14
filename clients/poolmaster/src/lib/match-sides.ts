@@ -20,11 +20,6 @@ export function teamOn(match: MatchSides, sideNumber: number): string | null {
   return sideOn(match, sideNumber)?.sportEventParticipantId ?? null;
 }
 
-/** The side a team plays in a match, or undefined when it plays neither. */
-export function sideOfTeam(match: MatchSides, sportEventParticipantId: string): SportEventRoundMatchSideDto | undefined {
-  return match.sides.find((side) => side.sportEventParticipantId === sportEventParticipantId);
-}
-
 /** The side playing against the given one. */
 export function opposingSide(match: MatchSides, sideNumber: number): SportEventRoundMatchSideDto | undefined {
   return match.sides.find((side) => side.sideNumber !== sideNumber);

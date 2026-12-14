@@ -7,6 +7,7 @@ import { PlanFeature } from '@poolmaster/shared/domain';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { Toaster } from '@/features/shared/ui';
+import type { LeaguePlanUsageResponse, PlanChangeDto } from '@/lib/api';
 import { QueryKeys } from '@/lib/query-keys';
 import { CommissionerRouteGuard, MemberRouteGuard } from '@/routes/route-guards';
 import { EditChampionshipSettingsPage } from '@/features/championships/edit-championship-settings-page';
@@ -995,19 +996,40 @@ const PRO_PLAN = buildPlanEntitlements({
   commissionerSelectable: true,
 });
 
-function primeUsage(overrides: { openContests?: Array<{ contestId: string; name: string; entryCount: number }> } = {}) {
+/** A move the API says stops and hides nothing (#3134). */
+function planChange(plan: PlanChangeDto['plan'], overrides: Partial<PlanChangeDto> = {}): PlanChangeDto {
+  return { plan, selectable: true, isUpgrade: false, entriesLimit: null, contestsOverEntries: [], sportLeaguesOver: null, hiddenFeatures: [], ...overrides };
+}
+
+/**
+ * The plan usage read as the API answers it: what the league uses now, and what each move would
+ * do (#3134). The page shows these answers; the test states them rather than working them out.
+ */
+function primeUsage(overrides: Partial<LeaguePlanUsageResponse> = {}) {
   getLeaguePlanUsageMock.mockResolvedValue(apiSuccess({
     // 2025 is still open beside 2026: each open championship year is its own row.
     years: [
       { championshipYear: 2025, sportLeagueIds: [NBA.id] },
       { championshipYear: 2026, sportLeagueIds: [PGA.id, NBA.id] },
     ],
-    openContests: overrides.openContests ?? [
+    openContests: [
       { contestId: 'c-1', name: 'NBA Finals Picks', entryCount: 12 },
       { contestId: 'c-2', name: 'Masters Tiers Pool', entryCount: 34 },
     ],
-  }));
+    fullestOpenContest: { contestId: 'c-2', name: 'Masters Tiers Pool', entryCount: 34 },
+    capUsage: { ENTRIES_PER_CONTEST: 34, SPORTS_LEAGUES_PER_YEAR: 2 },
+    planChanges: [
+      planChange('FREE'),
+      planChange('PRO'),
+      planChange('PREMIUM', { isUpgrade: true }),
+      planChange('PLATINUM', { isUpgrade: true, selectable: false }),
+    ],
+    ...overrides,
+  } satisfies LeaguePlanUsageResponse));
 }
+
+/** No contest taking entries. */
+const NO_OPEN_CONTESTS: Partial<LeaguePlanUsageResponse> = { openContests: [], fullestOpenContest: null, capUsage: { ENTRIES_PER_CONTEST: 0, SPORTS_LEAGUES_PER_YEAR: 2 } };
 
 /** Plans where Pro first sends "Ready for contests" and Premium first has championship settings. */
 function lockedPlanList() {
@@ -1095,10 +1117,10 @@ describe('League plan', () => {
     expect(screen.getByTestId('league-settings-plan-renews')).toHaveTextContent(new Date('2027-04-24T12:00:00.000Z').toLocaleDateString());
   });
 
-  it('shows a commissioner Platinum as coming soon with no way to move there, and says until when the plan the API names is gifted for its preview period', async () => {
+  it('shows Platinum as coming soon with no way to move there when the API says this viewer may not pick it, and says until when the plan the API names is gifted for its preview period', async () => {
     primeMocks({ league: { planEntitlements: FREE_PLAN, planRenewsAt: '2027-04-24T12:00:00.000Z', giftEndsAt: '2027-04-24T12:00:00.000Z' } });
     primePlanList({ previewPlan: 'PRO' });
-    primeUsage({ openContests: [] });
+    primeUsage(NO_OPEN_CONTESTS);
 
     renderCommissionerTools('/league/BIGDAWGS/admin/plan');
 
@@ -1112,7 +1134,7 @@ describe('League plan', () => {
   it('says the preview period has ended, not that it is gifted, when the API answers no gift running, though the renewal date is ahead', async () => {
     primeMocks({ league: { planEntitlements: FREE_PLAN, planRenewsAt: '2027-04-24T12:00:00.000Z', giftEndsAt: null } });
     primePlanList();
-    primeUsage({ openContests: [] });
+    primeUsage(NO_OPEN_CONTESTS);
 
     renderCommissionerTools('/league/BIGDAWGS/admin/plan');
 
@@ -1120,10 +1142,10 @@ describe('League plan', () => {
       .toHaveTextContent('Your Premium preview period has ended.');
   });
 
-  it('lets a root admin move a league to Platinum, which commissioners see as coming soon', async () => {
+  it('lets a root admin move a league to Platinum when the API says this viewer may pick it', async () => {
     primeMocks({ isRootAdmin: true, leagueRole: 'MEMBER', league: { planEntitlements: FREE_PLAN } });
     primePlanList();
-    primeUsage({ openContests: [] });
+    primeUsage({ ...NO_OPEN_CONTESTS, planChanges: [planChange('PRO', { isUpgrade: true }), planChange('PLATINUM', { isUpgrade: true })] });
     updateLeaguePlanMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague())));
 
     renderCommissionerTools('/league/BIGDAWGS/admin/plan');
@@ -1137,7 +1159,7 @@ describe('League plan', () => {
   it('compares every plan side by side: its limits, what every plan includes, and which features it has', async () => {
     primeMocks();
     primePlanList();
-    primeUsage({ openContests: [] });
+    primeUsage(NO_OPEN_CONTESTS);
 
     renderCommissionerTools('/league/BIGDAWGS/admin/plan');
 
@@ -1160,6 +1182,8 @@ describe('League plan', () => {
 
     const error = await screen.findByTestId('league-plan-now-error');
     expect(error).toHaveTextContent("We couldn't load what the league uses now.");
+    // What a move would do is part of that answer, so no move is offered without it.
+    expect(screen.queryByTestId('league-plan-card-FREE-move')).not.toBeInTheDocument();
     primeUsage();
     fireEvent.click(within(error).getByRole('button', { name: 'Retry' }));
 
@@ -1196,16 +1220,24 @@ describe('League plan', () => {
     expect(screen.queryByTestId('plan-comparison-over-ENTRIES_PER_CONTEST-PRO')).not.toBeInTheDocument();
   });
 
-  it('confirms a move down first, naming the three fullest contests over its entry limit and how many more, the sports leagues and the features it hides', async () => {
+  it('confirms a move down first, naming the first three contests the API lists over its entry limit and how many more, the sports leagues and the features it hides', async () => {
     primeMocks({ league: { planEntitlements: PRO_PLAN } });
     primePlanList();
     primeUsage({
-      openContests: [
-        { contestId: 'c-1', name: 'Masters Tiers Pool', entryCount: 34 },
-        { contestId: 'c-2', name: 'Finals Picks', entryCount: 21 },
-        { contestId: 'c-3', name: 'Open Draft', entryCount: 25 },
-        { contestId: 'c-4', name: 'Derby Draw', entryCount: 22 },
-        { contestId: 'c-5', name: 'Small Pool', entryCount: 8 },
+      planChanges: [
+        planChange('FREE', {
+          entriesLimit: 20,
+          // Fullest first, as the API sends them.
+          contestsOverEntries: [
+            { contestId: 'c-1', name: 'Masters Tiers Pool', entryCount: 34 },
+            { contestId: 'c-3', name: 'Open Draft', entryCount: 25 },
+            { contestId: 'c-4', name: 'Derby Draw', entryCount: 22 },
+            { contestId: 'c-2', name: 'Finals Picks', entryCount: 21 },
+          ],
+          sportLeaguesOver: { championshipYear: 2026, sportLeagueIds: [PGA.id, NBA.id], limit: 1 },
+          hiddenFeatures: ['CHAMPIONSHIP'],
+        }),
+        planChange('PREMIUM', { isUpgrade: true }),
       ],
     });
     renderCommissionerTools('/league/BIGDAWGS/admin/plan');

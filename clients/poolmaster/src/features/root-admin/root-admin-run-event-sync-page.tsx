@@ -9,6 +9,7 @@ import {
   formatDateTimeDisplay,
   FormField,
   HelpTip,
+  LoadingState,
   PageHeader,
   SectionCard,
   Select,
@@ -259,9 +260,7 @@ export function RootAdminRunEventSyncPage() {
               onChange={(event) => setChosenEventId(event.target.value)}
               value={selectedEventId}
             >
-              <option value="">
-                {eventsQuery.isLoading ? 'Loading events...' : 'Select a loaded event'}
-              </option>
+              <option value="">Select a loaded event</option>
               {selectableEvents.map((event) => (
                 <option key={event.id} value={event.id}>
                   {formatEventOptionLabel(event, displayPreferences)}
@@ -269,6 +268,7 @@ export function RootAdminRunEventSyncPage() {
               ))}
             </Select>
           </FormField>
+          {eventsQuery.isLoading ? <LoadingState body="Loading events..." size="plain" /> : null}
 
           {leagueOverviewsQuery.isError ? (
             <Notice>

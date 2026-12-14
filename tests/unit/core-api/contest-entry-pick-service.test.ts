@@ -21,7 +21,7 @@ const DRAWN_AT = new Date('2026-11-09T18:05:00.000Z');
 interface EntryRow {
   contestId: string;
   contest: { contestFormat: string };
-  slots: Array<{ status: ContestEntryStatus; submittedAt: Date | null }>;
+  slots: Array<{ contestSeasonSlotId: string; status: ContestEntryStatus; submittedAt: Date | null }>;
 }
 
 function fakeTx(options: {
@@ -123,7 +123,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
 
   it('a removal alone deletes the pick, adds none, logs the added pick as null, and an unchanged status writes no status', async () => {
     const submittedAt = new Date('2026-11-08T12:00:00.000Z');
-    const tx = fakeTx({ entry: { ...draftEntry, slots: [{ status: ContestEntryStatus.SUBMITTED, submittedAt }] }, picks: [heldPick] });
+    const tx = fakeTx({ entry: { ...draftEntry, slots: [{ contestSeasonSlotId: 'contest-slot-1', status: ContestEntryStatus.SUBMITTED, submittedAt }] }, picks: [heldPick] });
     const { service, logger } = serviceOver(tx);
 
     const result = await service.changeEntryPick({
@@ -142,7 +142,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
   });
 
   it('when decide answers null nothing is written or logged, and a status settled back to DRAFT clears the submit time', async () => {
-    const tx = fakeTx({ entry: { ...draftEntry, slots: [{ status: ContestEntryStatus.SUBMITTED, submittedAt: AT }] }, picks: [heldPick] });
+    const tx = fakeTx({ entry: { ...draftEntry, slots: [{ contestSeasonSlotId: 'contest-slot-1', status: ContestEntryStatus.SUBMITTED, submittedAt: AT }] }, picks: [heldPick] });
     const { service, logger } = serviceOver(tx);
     const decide = jest.fn(() => null);
 
