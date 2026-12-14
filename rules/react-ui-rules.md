@@ -89,7 +89,9 @@ Examples:
 
 ### The web never reworks an API answer
 
-The screen shows what the API sends, in the order and shape it sends it (Derek, 2026-12-13).
+The screen shows what the API sends, in the order and shape it sends it (Derek, 2026-12-13;
+`rules/architecture-principles.md` §2 principle 4, *The web invents nothing*, states it; this
+section is how a screen keeps it).
 After a call returns, web code does not sort, group, filter, count, merge or derive from the
 answer to suit a screen. When a screen needs a different order, shape or fact, the API sends
 it: a field on the DTO, a list in display order, or a named read for the question. This is
@@ -106,8 +108,8 @@ backend/web boundary: a fact the web works out is a second computation of it, wh
   through the shared formatters and the display-strings module) and pure layout (which
   columns show at a width, splitting a list the API sent into rows of a fixed size). Ordering
   an enum marked `alphabeticalOrder` by its display strings in the reader's language
-  (`rules/ux-rules.md` §16 item 9, *Sorting follows the words*) is display too: the order
-  depends on words only the web holds, not on a fact.
+  (`rules/ux-rules.md` §16 item 9, *Sorting follows the words*) is allowed too: it orders an
+  enum the web imports from the contract, not an API answer, by words only the web holds.
 - **Not allowed, for example:** re-sorting a list by date, position or name; finding a
   team's next game or the round it went out in by scanning a bracket; working out a plan
   change's effects, whether a contest is full, or which years have a championship from
