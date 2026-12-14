@@ -22,6 +22,11 @@
  *   // poolmaster-allow-direct-job: <what starts the work>
  * on the line before the call or before the statement holding it. A missing reason is an error,
  * and so is a marker that no longer covers a call.
+ *
+ * Rule: rules/architecture-rules.md §4 *Follow-up work is a domain event handler*
+ * Why lint until #3152: once a service is never handed the queue (a job's fan-out and its next
+ * run are returned to the runner), a writer has nothing to queue a follow-up with; until then a
+ * writer holds the queue and only lint sees the call.
  */
 import { allowMarkers } from './allow-markers.mjs';
 

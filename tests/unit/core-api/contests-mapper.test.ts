@@ -110,6 +110,20 @@ describe('toContestListResponse', () => {
     expect(response.contests[0]).toMatchObject({ allEntryCount: 10, entryCount: 4, entriesPerContest: 10 });
   });
 
+  it('says a listed contest is full once every entry it holds, drafts included, reaches its cap, and never without a cap (#3133)', () => {
+    const response = toContestListResponse(
+      [
+        buildContest({ id: 'full', sportEventIds: ['event-1'] }),
+        buildContest({ id: 'room', sportEventIds: ['event-1'] }),
+        buildContest({ id: 'no-cap', sportEventIds: ['event-1'] }),
+      ],
+      { allEntryCounts: new Map([['full', 10], ['room', 9], ['no-cap', 500]]), entryCaps: new Map([['full', 10], ['room', 10]]), entryCounts: new Map([['full', 1]]), progress: new Map(), currentSlotIds: new Map(), openPickSlotIds: new Map(), starts: new Map(), canEnter: new Map(), entriesOpen: new Set() },
+      new Map([['event-1', masters]]),
+    );
+
+    expect(response.contests.map((contest) => [contest.id, contest.isFull])).toEqual([['full', true], ['room', false], ['no-cap', false]]);
+  });
+
   it('gives a live contest its progress and every other contest null (#1782)', () => {
     const response = toContestListResponse(
       [buildContest({ id: 'live', sportEventIds: ['event-1'] }), buildContest({ id: 'open', sportEventIds: ['event-1'] })],

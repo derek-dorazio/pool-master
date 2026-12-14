@@ -33,6 +33,7 @@ import {
   BoardLayout,
   ScoringFamily,
   contestFormatForContestType,
+  contestHasEntryRoom,
   entrySlotOfCoveredSlot,
   formatParticipantScore,
   markSharedPlaces,
@@ -228,6 +229,7 @@ export function toContestDto(
   eventsById: ReadonlyMap<string, ContestSportEventRow>,
   opts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; startsAt: Date | null; entryCount?: number; allEntryCount?: number; entriesOpen?: boolean; canEnter?: boolean; canWithdraw?: boolean; canEditPicks?: boolean; canManage?: boolean; progress?: ContestProgressDto | null; detail?: ContestEntrySummaryRow; tierSetSeasonSlots?: ReadonlyMap<string, string> },
 ): ContestDto {
+  const allEntryCount = opts.detail?.totals.allEntryCount ?? opts.allEntryCount;
   return {
     id: contest.id,
     name: contest.name,
@@ -248,7 +250,9 @@ export function toContestDto(
     sportUrlSegment: contest.sportUrlSegment ?? null,
     entryCount: opts.detail?.totals.submittedEntryCount ?? opts.entryCount,
     enteredSquadCount: opts.detail?.totals.enteredSquadCount,
-    allEntryCount: opts.detail?.totals.allEntryCount ?? opts.allEntryCount,
+    allEntryCount,
+    // The cap rule the entry create applies (#3133): screens read this, never the counts.
+    ...(allEntryCount === undefined ? {} : { isFull: !contestHasEntryRoom(allEntryCount, opts.entriesPerContest) }),
     myEntryIds: opts.detail?.myEntryIds,
     ...(opts.entriesOpen === undefined ? {} : { entriesOpen: opts.entriesOpen }),
     ...(opts.canEnter === undefined ? {} : { canEnter: opts.canEnter }),
