@@ -4,9 +4,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { updateLeagueFeatureSwitches, type LeagueDto, type UpdateLeagueFeatureSwitchesRequest } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { Notice, SectionBody, SectionCard, SectionRow, SectionRows, Switch } from '@/features/shared/ui';
 import { syncLeagueCaches } from './league-cache';
+import { setupGuideReads } from './use-league-setup-guide';
 
 type Part = 'championship' | 'cups';
 
@@ -33,7 +33,7 @@ export function LeagueFeatureSwitchesSection({ league }: { league: LeagueDto }) 
       syncLeagueCaches(queryClient, updated);
     },
     // The setup guide's step is done by the first save.
-    invalidates: [QueryKeys.leagueSetupGuide.byLeague(league.id)],
+    invalidates: setupGuideReads(league.id),
   });
   const pending = mutation.isPending ? mutation.variables : undefined;
   const current: UpdateLeagueFeatureSwitchesRequest = pending ?? { championshipSwitch: league.championshipSwitch, cupsSwitch: league.cupsSwitch };

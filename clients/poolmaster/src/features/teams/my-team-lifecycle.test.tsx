@@ -5,13 +5,15 @@ import { Toaster } from '@/features/shared/ui';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
-import { QueryKeys } from '@/lib/query-keys';
 import type { SquadDto } from '@/lib/api';
 import { MyTeamLifecycleDialogs, MyTeamLifecycleNotices } from './my-team-lifecycle';
 import type { ActiveTeamDialog } from './my-team-shared';
 import { useMyTeamLifecycle } from './use-my-team-lifecycle';
 import { teamReads } from './use-league-squads-query';
 import { teamOwnerInvitationReads } from './use-team-owner-invitations-query';
+import { leagueContextReads } from '@/features/leagues/league-cache';
+import { leagueListReads } from '@/features/leagues/use-leagues-query';
+import { leagueMemberReads } from '@/features/leagues/use-league-members-query';
 
 const inactivateLeagueSquadMock = vi.fn();
 const deleteLeagueSquadMock = vi.fn();
@@ -106,9 +108,9 @@ describe('Team lifecycle dialogs', () => {
     expect(inactivateLeagueSquadMock).toHaveBeenCalledWith({ path: { id: 'league-1', squadId: 'team-1' } });
     expect(invalidatedKeys(invalidateSpy)).toEqual(
       expect.arrayContaining([
-        QueryKeys.leagues.detail('BIGDAWGS'),
-        QueryKeys.leagues.list,
-        QueryKeys.leagues.members('league-1'),
+        ...leagueContextReads('BIGDAWGS'),
+        ...leagueListReads(),
+        ...leagueMemberReads('league-1'),
         ...teamReads('league-1'),
         ...teamOwnerInvitationReads('league-1'),
       ]),

@@ -7,7 +7,7 @@ import { PlanFeature } from '@poolmaster/shared/domain';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { Toaster } from '@/features/shared/ui';
-import type { LeaguePlanUsageResponse, PlanChangeDto } from '@/lib/api';
+import { getLeagueByCodeQueryKey, listLeaguesQueryKey, type LeaguePlanUsageResponse, type PlanChangeDto } from '@/lib/api';
 import { championshipReads } from '@/features/championships/use-championship-query';
 import { cupReads } from '@/features/championships/use-cups-query';
 import { QueryKeys } from '@/lib/query-keys';
@@ -330,7 +330,7 @@ describe('League settings', () => {
 
     expect(await screen.findByRole('button', { name: 'Activate league' })).toBeInTheDocument();
     expect(screen.getByTestId('league-inactive-banner')).toBeInTheDocument();
-    expect(queryClient.getQueryData(QueryKeys.leagues.detail('BIGDAWGS'))).toMatchObject({ league: { isActive: false } });
+    expect(queryClient.getQueryData(getLeagueByCodeQueryKey({ path: { leagueCode: 'BIGDAWGS' } }))).toMatchObject({ league: { isActive: false } });
   });
 
   it('shows the reason inside the confirmation when inactivating fails, leaving the league active', async () => {
@@ -522,7 +522,7 @@ describe('Edit league dialog', () => {
       iconKey: 'GOLF_FLAG',
     }))));
     const { queryClient } = renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
-    queryClient.setQueryData(QueryKeys.leagues.list, listLeaguesData([buildLeague()]));
+    queryClient.setQueryData(listLeaguesQueryKey(), listLeaguesData([buildLeague()]));
 
     fireEvent.change(await screen.findByLabelText('League name'), { target: { value: 'Bigger Dawgs' } });
     fireEvent.change(screen.getByLabelText(/Description/), { target: { value: 'Updated description' } });
@@ -544,7 +544,7 @@ describe('Edit league dialog', () => {
       body: { name: 'Bigger Dawgs', description: 'Updated description', iconKey: 'GOLF_FLAG' },
     }));
     // The league selector reads the leagues list, which is updated from the save, not refetched.
-    expect(queryClient.getQueryData(QueryKeys.leagues.list)).toMatchObject({
+    expect(queryClient.getQueryData(listLeaguesQueryKey())).toMatchObject({
       leagues: [expect.objectContaining({ name: 'Bigger Dawgs', iconKey: 'GOLF_FLAG' })],
     });
   });
@@ -689,10 +689,10 @@ describe('Edit league dialog', () => {
     getLeagueByCodeMock.mockResolvedValueOnce(apiSuccess(getLeagueByCodeData(buildLeague({ name: 'Server name' }))));
 
     await act(async () => {
-      await queryClient.refetchQueries({ queryKey: QueryKeys.leagues.detail('BIGDAWGS') });
+      await queryClient.refetchQueries({ queryKey: getLeagueByCodeQueryKey({ path: { leagueCode: 'BIGDAWGS' } }) });
     });
 
-    await waitFor(() => expect(queryClient.getQueryData(QueryKeys.leagues.detail('BIGDAWGS'))).toMatchObject({
+    await waitFor(() => expect(queryClient.getQueryData(getLeagueByCodeQueryKey({ path: { leagueCode: 'BIGDAWGS' } }))).toMatchObject({
       league: { name: 'Server name' },
     }));
     expect(screen.getByLabelText('League name')).toHaveValue('Unsaved name');
@@ -1439,7 +1439,7 @@ describe('League settings delete and the leagues list', () => {
     primeMocks({ isActive: false });
     deleteLeagueMock.mockResolvedValue(apiSuccess(deleteLeagueData()));
     const { queryClient } = renderCommissionerTools();
-    queryClient.setQueryData(QueryKeys.leagues.list, listLeaguesData([buildLeague({ isActive: false })]));
+    queryClient.setQueryData(listLeaguesQueryKey(), listLeaguesData([buildLeague({ isActive: false })]));
 
     fireEvent.click(await screen.findByRole('button', { name: 'Delete league' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Delete league' }));
@@ -1447,7 +1447,7 @@ describe('League settings delete and the leagues list', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Delete league' }));
 
     await screen.findByTestId('welcome-page');
-    expect(queryClient.getQueryData(QueryKeys.leagues.list)).toMatchObject({ leagues: [] });
+    expect(queryClient.getQueryData(listLeaguesQueryKey())).toMatchObject({ leagues: [] });
   });
 });
 

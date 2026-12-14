@@ -7,10 +7,10 @@ import { buildLeaguePath } from '@/features/leagues/league-routing';
 import { FormPage } from '@/features/shared/ui';
 import { formPageSave } from '@/lib/form-page-save';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { TeamFormFields } from './team-form-fields';
 import { createTeamFormSchema, type TeamFormValues } from './team-form-schema';
 import { teamReads } from './use-league-squads-query';
+import { leagueContextReads } from '@/features/leagues/league-cache';
 
 /**
  * Create team: for a member who has no team yet in this league (a commissioner who just created
@@ -43,7 +43,7 @@ export function CreateTeamForm({
       });
       return response.data.squad;
     },
-    invalidates: [...teamReads(leagueId), QueryKeys.leagues.detail(leagueCode)],
+    invalidates: [...teamReads(leagueId), ...leagueContextReads(leagueCode)],
   });
 
   return (

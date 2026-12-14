@@ -1,12 +1,14 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { useNavigate } from 'react-router';
 import { type SquadDto, deleteLeagueSquad, inactivateLeagueSquad } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { showToast } from '@/features/shared/ui';
 import type { ActiveTeamDialog } from './my-team-shared';
 import { teamReads } from './use-league-squads-query';
 import { teamOwnerInvitationReads } from './use-team-owner-invitations-query';
+import { leagueContextReads } from '@/features/leagues/league-cache';
+import { leagueListReads } from '@/features/leagues/use-leagues-query';
+import { leagueMemberReads } from '@/features/leagues/use-league-members-query';
 
 /**
  * Inactivate and delete for Commissioner tools › Manage team. Inactivating closes its dialog and
@@ -55,9 +57,9 @@ export function useMyTeamLifecycle({
     // Inactivating ends the owners' league memberships, so the league's member list and its
     // context (member count, and the viewer's own membership if it was their team) change too.
     invalidates: [
-      QueryKeys.leagues.detail(leagueCode),
-      QueryKeys.leagues.list,
-      QueryKeys.leagues.members(leagueId),
+      ...leagueContextReads(leagueCode),
+      ...leagueListReads(),
+      ...leagueMemberReads(leagueId),
       ...teamOwnerInvitationReads(leagueId),
       ...teamReads(leagueId),
     ],
@@ -82,7 +84,7 @@ export function useMyTeamLifecycle({
     },
     // The league context counts the league's active teams.
     invalidates: [
-      QueryKeys.leagues.detail(leagueCode),
+      ...leagueContextReads(leagueCode),
       ...teamOwnerInvitationReads(leagueId),
       ...teamReads(leagueId),
     ],
