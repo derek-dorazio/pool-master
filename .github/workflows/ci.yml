@@ -966,11 +966,21 @@ jobs:
         env:
           SWEEP_MIN_AGE_HOURS: '0'
         run: npm run e2e:sweep-residue --workspace @poolmaster/poolmaster
+      # #3229 — a test that fails and then passes on its retry leaves its failed attempt's trace
+      # (trace: 'retain-on-failure' in playwright.config.ts). The job passes, so the traces and the
+      # server logs are kept whenever one is there, as evidence for that flaky test's ticket.
+      - name: Look for failed attempts' traces
+        id: traces
+        if: always()
+        run: |
+          if find clients/poolmaster/test-results -name 'trace.zip' -print -quit 2>/dev/null | grep -q .; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Collect server logs
-        if: failure()
+        if: failure() || steps.traces.outputs.found == 'true'
         run: cp "$RUNNER_TEMP/core-api.log" "$RUNNER_TEMP/preview.log" clients/poolmaster/ || true
       - name: Upload PoolMaster browser E2E artifacts
-        if: failure()
+        if: failure() || steps.traces.outputs.found == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: poolmaster-browser-e2e-local
@@ -980,6 +990,7 @@ jobs:
             clients/poolmaster/core-api.log
             clients/poolmaster/preview.log
           if-no-files-found: warn
+          retention-days: 14
       - name: PoolMaster browser E2E (local stack) summary
         if: always()
         run: |
