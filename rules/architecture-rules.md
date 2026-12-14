@@ -608,8 +608,8 @@ can see. The suites themselves are governed by `testing-rules.md` §2 *Test Laye
 | `core-api/src/modules/<object>` | The operations: guards and their order, idempotence, what shares a transaction, which side effects follow a write, which typed error each failure raises | HTTP — a service never sees a `request`, never sets a cookie, never picks a status code. A Prisma client, a Prisma call or a job queue. There are no exceptions: a multi-table operation is one repository method, and credentials have their own small port. The calls that remain are #3004's to move, and no new one is added | Unit tests per service, with port fakes |
 | `core-api/src/mappers` | One projection per object: field selection and `Date → ISO string` | Anything conditional on the caller | The contract-verification suites, which parse real responses against the DTO schema — a stronger check than asserting a mapper's return against a literal |
 | `shared/dto` | Zod schemas, their inferred types, and the `registerSchema` call that publishes each as a named OpenAPI component | Viewer context (below); per-caller variants | Unit tests over the generated artifacts: that every registered component is published, and that the generator emits `| null` where the schema says nullable |
-| `<object>/routes.ts` | Path, method, schema refs and the route's declared `access`. It receives its services | Logic, and construction: a route file builds no adapter and calls no `getAppPrisma()` (the route files that still do are #3004's to move). A route declares; it does not decide or wire |
-| The composition root | Building every adapter once and handing ports, the clock, the domain events and, to sweeps and the admin and webhook routes only, a job starter. The only place that knows both an interface and its implementation. A module's `wiring.ts` is its service factory: it takes ports and builds no adapter | Logic | Contract-verification integration (does the response still match its schema) and functional suites driven through the **generated SDK** (does the published contract and the client still agree) |
+| `<object>/routes.ts` | Path, method, schema refs and the route's declared `access`. It receives its services | Logic, and construction: a route file builds no adapter and calls no `getAppPrisma()` (the route files that still do are #3004's to move). A route declares; it does not decide or wire | Contract-verification integration (does the response still match its schema) and functional suites driven through the **generated SDK** (does the published contract and the client still agree) |
+| The composition root | Building every adapter once and handing ports, the clock, the domain events and, to sweeps and the admin and webhook routes only, a job starter. The only place that knows both an interface and its implementation. A module's `wiring.ts` is its service factory: it takes ports and builds no adapter | Logic | The app starting: every suite that boots the real app (functional, browser, full season) fails if a service is handed the wrong thing, and the compiler refuses a missing or mistyped port |
 | `plugins/` and `core/` | Cross-cutting Fastify plugins; process-level helpers with no domain content | Domain content. Root-admin operations live in the module of what they administer — `admin` is a permission, not a place | The suites of whatever they cut across |
 
 ### Traps in the service layers
@@ -634,7 +634,7 @@ Each of these was a real defect, and each reads as plausible code.
   does the query return the right rows — belongs to the adapter's integration test. What it
   may assert: the returned value, the typed error (`code`, `statusCode`), the **absence** of
   a write (the only way idempotence and a short-circuiting guard are visible), that two
-  writes shared one `$transaction`, the content of a side effect handed to a port, and that
+  writes shared one unit of work, the content of a side effect handed to a port, and that
   **both callers reach the same operation**. The one exception: a service that holds no state
   and issues no query, where the update it hands the port *is* its output — and the test file
   that relies on it says so.
@@ -792,11 +792,12 @@ core-api reads "now" one way (#3082): from the `Clock` (`() => Date`, `core/cloc
 dependencies hand it.
 
 - **Services, caches and runners take `now` as a dependency**, never as an optional one with a
-  fallback (`deps.now ?? …`). The composition root (`index.ts`, and the `wiring.ts` and
-  `routes.ts` files that build a module's services) hands them `systemClock`; it passes the clock
-  in and never calls it. A route handler factory takes the clock the same way (`now: Clock`),
-  and a process-wide cache a root builds (the league membership cache in `core/wiring.ts`) is
-  passed into the adapters and services that use it, never imported by them.
+  fallback (`deps.now ?? …`). The composition root (§5 *The service, layer by layer*) hands them `systemClock`; it passes
+  the clock in and never calls it. A route handler factory takes the clock the same way
+  (`now: Clock`), and a process-wide cache the root builds (the league membership cache) is
+  passed into the adapters and services that use it, never imported by them. Until #3004 lands,
+  `index.ts` and the `wiring.ts` and `routes.ts` files that still build a module's services do
+  this handing; they move into the one root.
 - **A job reads `now` once at its start and passes that moment down**, so every decision in one
   run uses the same moment. A helper or repository method that needs the time takes the moment
   as an argument: no parameter defaults to the wall clock (`now: Date = new Date()`), which is a

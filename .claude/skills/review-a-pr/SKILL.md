@@ -132,10 +132,10 @@ done
    fails a count that dropped without it, but not one the slice forgot to remove).
 4. **Search for the old computation by what it computes**, not by its name, for each fact
    the slice moves into the model (`rules/review-triggers.md` §9 item 5).
-5. **Read every raise the PR declares** in `scripts/baseline-raises.json`. Each one lets a
-   baseline go up, and the reason must justify it. A new `poolmaster-allow-raw-sql` marker names
-   what Prisma cannot express (`rules/service-rules.md` §5 *Prisma and Persistence*). A raise
-   whose reason does not hold is blocking.
+5. **A raise in `scripts/baseline-raises.json` is blocking**, with one exception: a retired
+   name registered by a plan (`rules/workflow-rules.md` §1 *Grounding a plan in code before it
+   is reviewed*). So is a new allow marker of any word, a new list entry and a new exception
+   (`rules/architecture-principles.md` principle 8 and §5 *In transition*).
 
 Report the result as a table in the review, one row per checklist line: the line, ✓ or the
 finding, and the file or ticket that settles it.

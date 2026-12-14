@@ -67,6 +67,12 @@ cannot, and the proposal says why.
 8. **A custom lint rule or check script**, with a written reason steps 1 to 7 cannot hold it. It
    starts at zero findings and takes no markers and no list.
 
+New code adds no allow marker of any word, under an old rule or a new one. The markers and lists
+that exist are decided by their tickets (`workflow-rules.md` §3 *Allow markers*). The one list a
+change may still add to is the retired-names registry, which is a countdown of work an open
+ticket owns and is deleted when its epic closes (`workflow-rules.md` §1 *Grounding a plan in
+code before it is reviewed*).
+
 npm workspaces link every package at the repository root, so "package A may not import package B"
 cannot be held by the compiler alone. One dependency-direction rule (step 7) holds it. That one
 rule replaces the custom import scans.
@@ -100,7 +106,7 @@ the right-hand column, and a slice of the move deletes that column when it lands
 
 | Move | Lands | Until then, add no new |
 |---|---|---|
-| A. The full-season suite is the stability gate | Suite green and required on PRs that touch the API; a browser contest-setup journey per contest type | Scan, lint rule, check script, marker scheme, baseline, review lens or PR template, until moves B to E land |
+| A. The full-season suite is the stability gate | Suite green and required on PRs that touch the API; a browser contest-setup journey per contest type | Scan, lint rule, check script, marker scheme, baseline, review lens or PR template, until moves B to E land. The one exception is the dependency-direction rule moves B and D add, which replaces custom scans |
 | B. Backend boundary (#3004, #3154) | One composition root; the Prisma client typed without raw queries for adapters | `getAppPrisma()` call or `new Prisma…Repository(...)` in a route file; Prisma call in a service; raw SQL outside the lock code; `poolmaster-allow-raw-sql` marker |
 | C. Route access (#3161) | `access` on every route, one enforcer | Per-route auth hook, public path list entry, authorization opt-out |
 | D. Web contract (#3162, epic #3017) | A contract entry holding the SDK, enums and display strings; the web depends on it alone | Web import of logic, limits or definitions from `@poolmaster/shared`; entry in the web shared-imports list |

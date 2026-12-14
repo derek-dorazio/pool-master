@@ -105,9 +105,9 @@ every file is held per file to at least **80% of lines and 80% of branches**:
 
 A file under its floor when the floor came in is a named exception at its number then, rounded
 down. An exception only tightens: the check fails when the file improves until the exception is
-raised, and when it reaches the floor until the exception is deleted. A new or lowered exception
-fails `rules:check:baseline-ratchet` unless `scripts/baseline-raises.json` declares it, so a new
-file always lands at the floor.
+raised, and when it reaches the floor until the exception is deleted. No exception is added and
+none is lowered (`architecture-principles.md` principle 8): a new file lands at the floor, and
+`rules:check:baseline-ratchet` fails a new or lowered one.
 
 The webapp enforces per-folder coverage floors on top of its whole-suite floor:
 every `clients/poolmaster/src/features/*` folder and every `src/lib` folder must

@@ -143,7 +143,9 @@ In order:
 2. **Sport definition.** The sport registry is frozen (`rules/architecture-rules.md` §4
    *Sport extension*): a new sport fills in the existing `SportDefinition` fields and adds no
    field. Its one new definition export is a new entry in `scripts/sport-registry-frozen.json`,
-   declared in `scripts/baseline-raises.json` with the reason "new sport". Anything the sport
+   declared in `scripts/baseline-raises.json` with the reason "new sport". That entry names
+   the sport's one definition and excuses nothing; it goes when the registry's fields move to
+   the model. Anything the sport
    needs beyond the existing fields is a model column or row the API returns. Who competes and
    how it is scored go on each of its sport league rows, never on the sport. Run `tsc`; every
    exhaustive map that lacks the sport now fails. Fix each.

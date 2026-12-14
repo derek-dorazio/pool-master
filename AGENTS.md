@@ -4,9 +4,11 @@
 
 All agents working in this repo should:
 
-0. Read `rules/architecture-principles.md` before any plan, build or review. It is one page: the principles, the order a rule is enforced in, the target shape, and what is in transition. It wins where another rules file disagrees.
 1. Read this file first. Claude Code loads it every session through the `@AGENTS.md` import
-   in `CLAUDE.md`; other agents read it directly.
+   in `CLAUDE.md`; other agents read it directly. Then read `rules/architecture-principles.md`
+   before any plan, build or review. It is one page: the principles, the order a rule is
+   enforced in, the target shape, and what is in transition. It wins where another rules file
+   disagrees.
 2. Treat the files in `rules/` as the detailed source of truth for architecture, implementation, testing, and workflow requirements. Each rule is stated in exactly one place; everywhere else cites it as `rules/<file>.md §N *Section Name*`.
 3. Use the task skills in `.claude/skills/` for the work they name. They sequence a task and point at the rule that governs each step; they do not restate rules.
 4. `.claude/rules/` holds a few short, path-scoped reminders that Claude Code injects
@@ -107,8 +109,8 @@ tells an agent what it is not allowed to know; a task tells it what order to do 
 | `dependency-updates` | The Monday dependency run, or a Dependabot security PR midweek: land each Dependabot PR through the gates, review and merge spacing, set aside an update that breaks, propose new major versions to the owner |
 | `review-a-pr` | Reviewing someone else's PR: read the plan, the ticket checklist and the diff, apply the general pass and every lens the diff has a surface for, always the hard-coded-rules lens, tick every ticket line, test layer and retired name against the whole branch, and post the findings on the PR |
 | `plan-an-epic` | Writing or revising a plan and its slice tickets: each fact's model home, the generated list of code that reads it, tickets as checklists (scope, retires, readers, tests), retired names registered, then review against the code and an owner re-map after every split |
-| `wide-scan` | A periodic suite of whole-codebase scans (model drift; redundancy; feed fit), each a findings document labelled Model, Logic/API, Feed or Timing with a fix in the same kind; files no tickets |
-| `scan-hard-coded-rules` | A periodic sweep of the whole codebase for hard-coded per-league facts, name and id-string matching, positional lookups and facts computed in more than one place, reported grouped with the model home for each |
+| `wide-scan` | Run only when the owner asks: a suite of whole-codebase scans (model drift; redundancy; feed fit), each a findings document labelled Model, Logic/API, Feed or Timing with a fix in the same kind; files no tickets |
+| `scan-hard-coded-rules` | Run when the owner asks: a sweep of the whole codebase for hard-coded per-league facts, name and id-string matching, positional lookups and facts computed in more than one place, reported grouped with the model home for each |
 
 Each skill is a sequence and a set of traps. The authoritative policy stays in `rules/`,
 and skills cite it as `rules/<file>.md §N *Section Name*`. A skill must not point at a plan,

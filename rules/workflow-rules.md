@@ -217,9 +217,12 @@ retires or moves a fact:
   that cites no code has not done this.
 - **Register each retired name in `scripts/retired-names.json`** with its epic and owner ticket
   under `$owners` (`"epic #E: #T: <its model home>"`) and today's count, and declare the new entry in `scripts/baseline-raises.json`
-  (reason "retired by #N"), which is the only way `rules:check:baseline-ratchet` lets a new
-  baseline key through. From then on `rules:check:retired-names` stops new readers appearing
-  while the slices are built, and the entry goes when the epic closes (*When an epic closes*).
+  (reason "retired by #N"), which `rules:check:baseline-ratchet` asks of any new key. From then
+  on `rules:check:retired-names` stops new readers appearing while the slices are built, and the
+  entry goes when the epic closes (*When an epic closes*). This file is a countdown of work an
+  open ticket owns, not an exception list: every entry names its ticket, only counts down and
+  is deleted at the epic's close, so it stands under `architecture-principles.md` principle 8.
+  It is the one use of `baseline-raises.json` a new change may make.
 - **Re-map owners after every split.** When a ticket is split or merged, one pass checks that
   each plan line and each reader hit has exactly one owning ticket. A line that was carried
   "by slices 7 and 8" is carried by neither.
@@ -368,9 +371,8 @@ the same turn.
 ### Wide scans report; they file nothing
 
 A review sees one diff, so it cannot see a fact worked out in five places or a helper
-written three times; each copy looks fine on its own. Wide scans read the whole tree on a
-schedule (monthly, when an epic closes, or when the owner asks) to find what reviews let
-through. The `wide-scan` skill sequences them.
+written three times; each copy looks fine on its own. Wide scans read the whole tree, when
+the owner asks, to find what reviews let through. The `wide-scan` skill sequences them.
 
 - **A scan runs when the owner asks, with its question stated first.** None runs while the
   moves in `architecture-principles.md` §5 are in flight: a finding from running the app
@@ -505,6 +507,8 @@ league fills in.
 
 Plans and reviews reject sport- or league-specific special cases
 (`review-triggers.md` §7 *Reviewing for architectural fit*).
+
+## 2. Slice Execution and Rule Maintenance
 
 ### Slice Execution Rules
 
@@ -1067,10 +1071,11 @@ Rules:
 
 ### Allow markers
 
-**No new marker word is created, and a rule a type or structure can hold takes no marker**
-(`architecture-principles.md` principle 8 and §3). The markers that exist are being removed with
-their rules (`architecture-principles.md` §5 *In transition*); until then the rest of this section
-governs them.
+**New code adds no marker of any word, and no new marker word is created**
+(`architecture-principles.md` principle 8 and §3). The markers that exist are decided by their
+tickets (#3150, #2833, the web fixes of epic #3017, and the moves in
+`architecture-principles.md` §5 *In transition*): each is fixed, or kept by a decision recorded
+on its ticket. Until then the rest of this section describes how the existing ones are checked.
 
 A rule or check that takes an escape hatch takes it inline, on the line before the finding:
 `// poolmaster-allow-<rule>: <reason>` (in JSX, the same text as a block comment). The reason says
