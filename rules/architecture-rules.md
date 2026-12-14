@@ -788,9 +788,13 @@ when it answers and roll back together when it throws, so no failure leaves half
   `JOB_COMMITS_EACH_WRITE`.
 - **Batches commit per batch.** A retention delete or a long import commits each batch on its
   own, so no transaction runs long.
-- **A failure that keeps a record.** A failed try's count, which the throw after it would roll back
-  with the rest, is written with `afterRollback`, in a unit of work of its own. A record that
-  fails is logged; the error the work threw is still the one thrown. An `afterCommit` hook that
+- **A failure that keeps a record.** A write a refusal or a failure must not take with it (a
+  failed try's count, ending a session whose refresh token was replayed) is written with
+  `keepWhateverTheOutcome`: once the open unit of work ends, committed or rolled back, in a unit of
+  work of its own. So it lands when the throw after it rolls the rest back, and also when a caller
+  catches that throw and the unit commits. It must not depend on a row the open unit wrote, which
+  a rollback removes. A record that fails is logged and changes nothing about the outcome: the
+  work's answer or error is still the one that goes out. An `afterCommit` hook that
   fails is logged too: the writes have committed, so the rest still run and the answer still goes
   out.
 - **A write whose constraint failure the caller answers** (a unique key taken, a row still named)
