@@ -260,7 +260,7 @@ describe('ContestRepository', () => {
       const { league, event } = await createLeagueAndEvent();
       const draft = await createContest(league.id, event.id, 'Draft', ContestStatus.DRAFT);
       const openedAt = new Date('2026-06-01T12:00:00.000Z');
-      await repos().contests.transitionStatus(draft.id, { from: [ContestStatus.DRAFT], to: ContestStatus.OPEN, openedAt, nextReminderAt: openedAt });
+      await repos().contests.moveStatus([draft.id], { from: [ContestStatus.DRAFT], to: ContestStatus.OPEN, openedAt, nextReminderAt: openedAt });
       const finished = await createContest(league.id, event.id, 'Finished', ContestStatus.COMPLETED);
       const later = await createContest(league.id, event.id, 'Later', ContestStatus.OPEN);
       await getPrisma().contest.update({ where: { id: finished.id }, data: { nextReminderAt: new Date('2026-05-31T12:00:00.000Z') } });
@@ -620,17 +620,28 @@ describe('ContestRepository', () => {
     const contest = await createContest(league.id, event.id, 'To Start', ContestStatus.OPEN);
     const start = { from: [ContestStatus.OPEN], to: ContestStatus.ACTIVE };
 
-    await expect(repos().contests.transitionStatus(contest.id, start)).resolves.toBe(true);
-    await expect(repos().contests.transitionStatus(contest.id, start)).resolves.toBe(false);
+    await expect(repos().contests.moveStatus([contest.id], start)).resolves.toEqual([contest.id]);
+    await expect(repos().contests.moveStatus([contest.id], start)).resolves.toEqual([]);
     const started = await repos().contests.findById(contest.id);
     expect(started).toEqual(expect.objectContaining({ status: ContestStatus.ACTIVE, endsAt: undefined }));
 
     const endsAt = new Date('2026-06-07T22:00:00.000Z');
-    await expect(repos().contests.transitionStatus(contest.id, {
+    await expect(repos().contests.moveStatus([contest.id], {
       from: [ContestStatus.ACTIVE], to: ContestStatus.COMPLETED, endsAt,
-    })).resolves.toBe(true);
+    })).resolves.toEqual([contest.id]);
     const completed = await repos().contests.findById(contest.id);
     expect(completed).toEqual(expect.objectContaining({ status: ContestStatus.COMPLETED, endsAt }));
+  });
+
+  it('[leaves-others] moves only the contests named, leaving another contest in the same status as it was', async () => {
+    const { league, event } = await createLeagueAndEvent();
+    const named = await createContest(league.id, event.id, 'Named', ContestStatus.OPEN);
+    const other = await createContest(league.id, event.id, 'Not named', ContestStatus.OPEN);
+
+    await expect(repos().contests.moveStatus([named.id], { from: [ContestStatus.OPEN], to: ContestStatus.ACTIVE })).resolves.toEqual([named.id]);
+
+    await expect(repos().contests.findById(named.id)).resolves.toEqual(expect.objectContaining({ status: ContestStatus.ACTIVE }));
+    await expect(repos().contests.findById(other.id)).resolves.toEqual(expect.objectContaining({ status: ContestStatus.OPEN, updatedAt: other.updatedAt }));
   });
 
   it('transitions several contests in one write, only those still in the given statuses, and answers the ids it moved', async () => {
@@ -640,11 +651,11 @@ describe('ContestRepository', () => {
     const live = await createContest(league.id, event.id, 'Already live', ContestStatus.ACTIVE);
     const start = { from: [ContestStatus.OPEN], to: ContestStatus.ACTIVE };
 
-    const moved = await repos().contests.transitionStatuses([first.id, second.id, live.id], start);
+    const moved = await repos().contests.moveStatus([first.id, second.id, live.id], start);
 
     expect([...moved].sort()).toEqual([first.id, second.id].sort());
-    await expect(repos().contests.transitionStatuses([first.id, second.id], start)).resolves.toEqual([]);
-    await expect(repos().contests.transitionStatuses([], start)).resolves.toEqual([]);
+    await expect(repos().contests.moveStatus([first.id, second.id], start)).resolves.toEqual([]);
+    await expect(repos().contests.moveStatus([], start)).resolves.toEqual([]);
     for (const id of [first.id, second.id]) {
       await expect(repos().contests.findById(id)).resolves.toEqual(expect.objectContaining({ status: ContestStatus.ACTIVE }));
     }
@@ -665,8 +676,8 @@ describe('ContestRepository', () => {
       },
     };
 
-    await expect(repos().contests.transitionStatuses([open.id, live.id], start)).resolves.toEqual([open.id]);
-    await expect(repos().contests.transitionStatus(open.id, start)).resolves.toBe(false);
+    await expect(repos().contests.moveStatus([open.id, live.id], start)).resolves.toEqual([open.id]);
+    await expect(repos().contests.moveStatus([open.id], start)).resolves.toEqual([]);
 
     expect(asked).toEqual([[open.id]]);
     await expect(getPrisma().backgroundJob.findMany({ select: { type: true, payload: true, dedupeKey: true, status: true } })).resolves.toEqual([{
@@ -681,7 +692,7 @@ describe('ContestRepository', () => {
     const { league, event } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, 'Rolled back', ContestStatus.ACTIVE);
 
-    await expect(repos().contests.transitionStatus(contest.id, {
+    await expect(repos().contests.moveStatus([contest.id], {
       from: [ContestStatus.ACTIVE],
       to: ContestStatus.COMPLETED,
       endsAt: new Date('2026-06-07T22:00:00.000Z'),
@@ -850,7 +861,7 @@ async function draftOn(leagueId: string, sportEventId: string, name: string): Pr
   const { sportLeagueId } = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { sportLeagueId: true } });
   return {
     leagueId, ...coverage, name,
-    status: ContestStatus.DRAFT, contestType: ContestType.TIERED,
+    contestType: ContestType.TIERED,
     // Written with the contest, all or none (#2626).
     configuration: {
       templateId: await fixtureTemplateId(getPrisma(), { sportLeagueId, contestType: ContestType.TIERED }),

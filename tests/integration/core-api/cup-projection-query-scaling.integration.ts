@@ -11,7 +11,7 @@
  * `rules/testing-rules.md` §9B *Query Scaling Tests* says when a route needs one.
  */
 // First, before the app is built: no leaderboard is kept, so each board below is computed afresh.
-import { ContestEntryStatus, ContestStatus, PickEmMode, ContestType, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, PickEmMode, ContestType, SportEventStatus, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
 import { CupProjectionResponseSchema } from '@poolmaster/shared/dto';
 import type { Response } from 'light-my-request';
 import { PrismaContestEntryRoundMatchPredictionRepository } from '../../../packages/core-api/src/adapters';
@@ -246,7 +246,7 @@ async function savePicks(contestEntryId: string, event: { id: string; startDate:
       confidence: null,
     })),
     clearedMatchIds: [],
-    slotStatus: ContestEntryStatus.SUBMITTED,
+    slotStatus: contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED),
     at: new Date(event.startDate.getTime() - HOUR),
   });
 }

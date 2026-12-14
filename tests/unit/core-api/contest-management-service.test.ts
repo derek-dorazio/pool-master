@@ -169,6 +169,7 @@ function createContestRepo(): ContestRepository {
       contest: {
         id: 'contest-1',
         ...contest,
+        status: ContestStatus.DRAFT,
         leagueIsActive: true,
         contestFormat: contestFormatForContestType(contest.contestType),
         sportEventIds: ['11111111-1111-1111-1111-111111111111'],
@@ -518,7 +519,6 @@ describe('ContestManagementService', () => {
       seasonSlotIds: [`season-slot-${EVENT_SLOT_DEFINITION_ID}`],
       name: 'Masters Pick 6',
       contestType: 'TIERED',
-      status: ContestStatus.DRAFT,
       championshipYear: 2026,
       // A tiered contest picks teams, so no composite scores it.
       platformScoringProfileId: null,
@@ -822,12 +822,12 @@ describe('ContestManagementService', () => {
         updatedAt: new Date('2026-04-07T12:00:00.000Z'),
       };
       (contestCoreRepo.findById as jest.Mock).mockResolvedValue(draft);
-      (contestCoreRepo.transitionStatus as jest.Mock).mockImplementation(async () => {
+      (contestCoreRepo.moveStatus as jest.Mock).mockImplementation(async () => {
         if (options?.transitioned === false) {
-          return false;
+          return [];
         }
         draft.status = ContestStatus.OPEN;
-        return true;
+        return [draft.id];
       });
       const tiers = createSportEventTierServiceStub(options?.tierCount ?? 0);
       const polls = pollRankCounts({}, options?.seasonPollRankCount ?? null);
@@ -857,7 +857,7 @@ describe('ContestManagementService', () => {
       const { service, contestCoreRepo } = buildService({ leagueIsActive: false });
 
       await expect(service.openContest('league-1', 'contest-1')).rejects.toMatchObject({ code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', statusCode: 400 });
-      expect(contestCoreRepo.transitionStatus).not.toHaveBeenCalled();
+      expect(contestCoreRepo.moveStatus).not.toHaveBeenCalled();
     });
 
     it('refuses to open a field contest while a team of the slot it starts at waits for the game feeding it, with 409 CONTEST_FIELD_NOT_DECIDED (#2015)', async () => {
@@ -872,7 +872,7 @@ describe('ContestManagementService', () => {
 
       await expect(service.openContest('league-1', 'contest-1')).rejects.toMatchObject({ code: 'CONTEST_FIELD_NOT_DECIDED', statusCode: 409 });
       expect(reader.isSlotFieldDecided).toHaveBeenCalledWith('11111111-1111-1111-1111-111111111111', 'divisional-2027');
-      expect(contestCoreRepo.transitionStatus).not.toHaveBeenCalled();
+      expect(contestCoreRepo.moveStatus).not.toHaveBeenCalled();
     });
 
     it('never holds a contest picking sides, not from the field, on its first slot\'s teams: a pick can be "winner of"', async () => {
@@ -925,14 +925,14 @@ describe('ContestManagementService', () => {
 
       const opened = await service.openContest('league-1', 'contest-1');
 
-      expect(contestCoreRepo.transitionStatus).toHaveBeenCalledWith('contest-1', expect.objectContaining({
+      expect(contestCoreRepo.moveStatus).toHaveBeenCalledWith(['contest-1'], expect.objectContaining({
         from: [ContestStatus.DRAFT],
         to: ContestStatus.OPEN,
         openedAt: CONTEST_MANAGEMENT_TEST_NOW,
         nextReminderAt: CONTEST_MANAGEMENT_TEST_NOW,
       }));
       // The move carries only its boards' rebuild (#1973): the new contest email is told apart.
-      const jobsOf = expectDefined(jest.mocked(contestCoreRepo.transitionStatus).mock.calls[0]?.[1].jobs);
+      const jobsOf = expectDefined(jest.mocked(contestCoreRepo.moveStatus).mock.calls[0]?.[1].jobs);
       expect(jobsOf(['contest-1']).map((job) => job.type)).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS]);
       expect(opened.status).toBe(ContestStatus.OPEN);
     });
@@ -965,7 +965,7 @@ describe('ContestManagementService', () => {
 
       await expect(service.openContest('league-1', 'contest-1'))
         .rejects.toMatchObject({ code: CONTEST_NOT_DRAFT, statusCode: 409 });
-      expect(contestCoreRepo.transitionStatus).not.toHaveBeenCalled();
+      expect(contestCoreRepo.moveStatus).not.toHaveBeenCalled();
     });
 
     it('answers 409 CONTEST_NOT_DRAFT when a concurrent press already moved the contest', async () => {
@@ -980,7 +980,7 @@ describe('ContestManagementService', () => {
 
       await expect(service.openContest('league-1', 'contest-1'))
         .rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND', statusCode: 404 });
-      expect(contestCoreRepo.transitionStatus).not.toHaveBeenCalled();
+      expect(contestCoreRepo.moveStatus).not.toHaveBeenCalled();
     });
 
     it('says on the manage page that a squares contest fixes one entry per team and a tiered contest leaves the limit to the commissioner (#2629)', async () => {
@@ -1042,7 +1042,7 @@ describe('ContestManagementService', () => {
 
       await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ openBlockedBy: reason });
       await expect(service.openContest('league-1', 'contest-1')).rejects.toMatchObject({ code, statusCode: 409 });
-      expect(contestCoreRepo.transitionStatus).not.toHaveBeenCalled();
+      expect(contestCoreRepo.moveStatus).not.toHaveBeenCalled();
     });
 
     it('tells the manage page a field draft waits for the games feeding its first slot, with openBlockedBy FIELD_NOT_DECIDED, as Open refuses it (#2015)', async () => {
@@ -1065,7 +1065,7 @@ describe('ContestManagementService', () => {
       await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ openBlockedBy: 'PICKS_NOT_TIERED' });
       await expect(service.openContest('league-1', 'contest-1')).rejects.toMatchObject({ code: 'CONTEST_PICKS_NOT_TIERED', statusCode: 409 });
       expect(reader.isPlayerSetBuilt).toHaveBeenCalledWith('11111111-1111-1111-1111-111111111111', 'wild-card-2027');
-      expect(contestCoreRepo.transitionStatus).not.toHaveBeenCalled();
+      expect(contestCoreRepo.moveStatus).not.toHaveBeenCalled();
     });
 
     it('tells the manage page a Clutch Card draft whose first slot is on no event yet waits for player tiers, asking about no slot', async () => {
@@ -1107,7 +1107,7 @@ describe('ContestManagementService', () => {
 
       await expect(service.openContest('league-1', 'contest-1'))
         .rejects.toMatchObject({ code: CONTEST_EVENT_ALREADY_STARTED, statusCode: 409 });
-      expect(contestCoreRepo.transitionStatus).not.toHaveBeenCalled();
+      expect(contestCoreRepo.moveStatus).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -1119,7 +1119,7 @@ describe('ContestManagementService', () => {
 
       await expect(service.openContest('league-1', 'contest-1'))
         .rejects.toMatchObject({ code: CONTEST_EVENT_ALREADY_STARTED, statusCode: 409 });
-      expect(contestCoreRepo.transitionStatus).not.toHaveBeenCalled();
+      expect(contestCoreRepo.moveStatus).not.toHaveBeenCalled();
     });
 
     it('refuses with 422 CONTEST_TIER_FIELD_OUT_OF_RANGE when the event\'s tiers no longer hold the stored countedScores', async () => {
@@ -1129,7 +1129,7 @@ describe('ContestManagementService', () => {
 
       await expect(service.openContest('league-1', 'contest-1'))
         .rejects.toMatchObject({ code: 'CONTEST_TIER_FIELD_OUT_OF_RANGE', statusCode: 422 });
-      expect(contestCoreRepo.transitionStatus).not.toHaveBeenCalled();
+      expect(contestCoreRepo.moveStatus).not.toHaveBeenCalled();
     });
   });
 
@@ -2243,7 +2243,7 @@ describe('ContestManagementService budget rules (#93)', () => {
 
     await expect(service.openContest('league-1', 'contest-1'))
       .rejects.toMatchObject({ code: CONTEST_BUDGET_UNFILLABLE, statusCode: 409 });
-    expect(contestCoreRepo.transitionStatus).not.toHaveBeenCalled();
+    expect(contestCoreRepo.moveStatus).not.toHaveBeenCalled();
     expect(contestConfigurationRepo.editSettings).not.toHaveBeenCalled();
   });
 });
