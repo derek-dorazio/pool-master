@@ -289,12 +289,12 @@ Settings → Code security: GitHub refuses the workflow's results while it is on
   `config.rateLimit` in one call form. It flagged routes this app does limit and would pass a
   limiter that limits nothing.
 
-What holds that query's job today is narrower than the query's name. Root-admin-only routes are
-limited by `rootAdminRateLimitPlugin` and proven by
-`tests/integration/core-api/root-admin-rate-limit.integration.ts`; sign-in, sign-up, password reset and
-client logs have their own limits. **Other member routes and public reads have no request limit
-yet**, and nothing checks for one until #3227 lands (a limit declared with each route's access,
-asserted by the route table test).
+What holds that query's job is the request-limit plugin
+(`packages/core-api/src/plugins/request-limit.ts`, #3227): every route has a request limit set by
+its role, counted per user for a role that needs a session and per address otherwise, and the
+route table integration test fails on a route without one or with one looser than its role's
+(`docs/DOMAIN-OPERATIONS.md` A10). Sign-in, sign-up and password reset also keep their own limits
+on tries at a credential.
 
 There is no baseline and no list of accepted alerts. An alert is fixed in code, or the owner
 dismisses it on GitHub with a reason. Excluding another query, or another path, is a change to a
