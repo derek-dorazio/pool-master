@@ -88,7 +88,7 @@ import type { SportEventBracketService } from './sport-event-bracket-service';
 import { dailyRoundSchedule, roundsInSlots, type SportEventRoundService } from './sport-event-round-service';
 import type { SportEventTierService } from './sport-event-tier-service';
 import type { RescheduleNoticeGap } from './reschedule-notice-gap';
-import { DISCARD_BACKGROUND_JOB, NO_JOBS_FOR_WRITE, combineJobsForWrite, type BackgroundJobAnswer } from '../background-jobs';
+import { DISCARD_BACKGROUND_JOB, NO_JOBS_FOR_WRITE, QueuesJobs, combineJobsForWrite, type BackgroundJobAnswer } from '../background-jobs';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 
 /**
@@ -587,6 +587,8 @@ export class SportEventService {
     const editions: NewEdition[] = [];
     /** Each edition's name from the model (`syncedEventName`), in step with `editions`; undefined where the provider's name stands. */
     const editionNames: Array<ModelEventName | undefined> = [];
+    /** Each edition's slots, in step with `editions`: a new event whose slot this import dates is rescheduled with those dates. */
+    const editionSlotIds: string[][] = [];
     const skipped: ProviderSeasonImport['skipped'] = [];
     const unmatched: Array<ProviderSeasonImport['unmatched'][number]> = [];
     const eventSlots: SyncedSlotsRecord['eventSlots'][number][] = [];
@@ -702,6 +704,7 @@ export class SportEventService {
           continue;
         }
         editionNames.push(modelName);
+        editionSlotIds.push(plays.map(({ slot }) => slot.seasonSlotId));
         editions.push(providerEdition({
           ...providerEvent,
           name: editionName,
@@ -715,6 +718,14 @@ export class SportEventService {
       }
     }
     const written = await this.createEditions(sportLeague, editions);
+    // A new event's lock job is written with the event, before its slots' first dates: a worker can
+    // run it in between and find no start. Its dated slots raise the reschedule with their dates, so
+    // the job runs again once they are written, as for any other event's (#3078). Writing the event
+    // and its slots' dates in one write (#3111) is the root fix, and makes this reschedule unneeded.
+    const datedSlotIds = new Set(slotDates.map((dated) => dated.seasonSlotId));
+    written.forEach(({ event }, index) => {
+      if ((editionSlotIds[index] ?? []).some((seasonSlotId) => datedSlotIds.has(seasonSlotId))) rescheduledEvents.add(event.id);
+    });
     const rescheduled = rescheduledEvents.size === 0 ? NO_JOBS_FOR_WRITE
       : await this.deps.domainEvents.collect({
         type: DomainEventType.SEASON_SLOTS_RESCHEDULED,
@@ -989,11 +1000,12 @@ export class SportEventService {
     if (toldStart === undefined || !isToldOtherStart(toldStart, event)) return DISCARD_BACKGROUND_JOB;
     const told = await this.deps.lifecycle.sportEventRescheduledJobs(event, toldStart, { membersToldRecently: false });
     if (told.jobs.length === 0) return DISCARD_BACKGROUND_JOB;
-    // An empty write that only carries the jobs into a transaction: #3152 E1 makes this a returned fanOut.
-    await this.deps.sportEvents.update(event.id, {}, { jobs: told.jobs });
-    told.queued();
-    this.deps.logger?.info({ sportEventId: event.id, toldStart: toldStart.toISOString(), startDate: event.startDate.toISOString() }, 'Told members the start a synced event settled on');
-    return { changedCount: told.jobs.length };
+    // The job answers its follow-ups (#3152): the runner writes them with its outcome.
+    return new QueuesJobs(told.jobs, () => {
+      told.queued();
+      this.deps.logger?.info({ sportEventId: event.id, toldStart: toldStart.toISOString(), startDate: event.startDate.toISOString() }, 'Told members the start a synced event settled on');
+      return { changedCount: told.jobs.length };
+    });
   }
 
   /**

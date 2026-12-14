@@ -43,7 +43,7 @@ import {
   type SportEventTierSlot,
 } from '@poolmaster/shared/domain';
 import { SOURCE_BY_BASIS } from './sport-event-tier-service';
-import type { FinalBoxScoreWait } from '../ingestion/stats/final-box-score-wait';
+import type { FinalBoxScoreWait, FinalBoxScoreWaiting } from '../ingestion/stats/final-box-score-wait';
 
 export interface PlayerTierSetServiceDeps {
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
@@ -69,13 +69,13 @@ export interface PlayerTierSetServiceDeps {
 /** What one run built: each slot whose set it wrote. */
 export interface PlayerTierSetsBuilt {
   sportEventSlotIds: string[];
-  /** When to look again, while the rated slot's Games wait on their final box scores (#2688); null otherwise. */
-  recheckAt: Date | null;
+  /** What the build waits on, while the rated slot's Games wait on their final box scores (#2688); null otherwise. */
+  waiting: FinalBoxScoreWaiting | null;
   /** Whether the ratings were taken before the rated slot's final box scores were scored, so a later rating run builds instead (#2688). */
   ratedBeforeFinalBoxScores: boolean;
 }
 
-const NOTHING_BUILT: PlayerTierSetsBuilt = { sportEventSlotIds: [], recheckAt: null, ratedBeforeFinalBoxScores: false };
+const NOTHING_BUILT: PlayerTierSetsBuilt = { sportEventSlotIds: [], waiting: null, ratedBeforeFinalBoxScores: false };
 
 export class PlayerTierSetService {
   constructor(private readonly deps: PlayerTierSetServiceDeps) {}
@@ -93,7 +93,7 @@ export class PlayerTierSetService {
       const waiting = await this.deps.finalBoxScores.waitingOn([ratedAsOfSeasonSlotId]);
       if (waiting !== null) {
         this.deps.logger?.info({ sportLeagueId, ratedAsOfSeasonSlotId, gamesWaiting: waiting.games, recheckAt: waiting.recheckAt }, 'A player tier set build waits on the rated slot\'s final box scores');
-        return { ...NOTHING_BUILT, recheckAt: waiting.recheckAt };
+        return { ...NOTHING_BUILT, waiting };
       }
       const lastFinal = await this.deps.stats.findLatestFinalBoxScoreAt([ratedAsOfSeasonSlotId]);
       if (ratedAt !== null && lastFinal !== null && ratedAt < lastFinal) {

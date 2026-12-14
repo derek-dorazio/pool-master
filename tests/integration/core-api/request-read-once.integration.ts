@@ -246,7 +246,7 @@ describe('Joining a league by invitation (#1355)', () => {
       ['SELECT league_memberships', 3],
       ['SELECT leagues', 2], // one of them the league's row lock, taken before the joiner is seated (#2948)
       ['SELECT squad_memberships', 3],
-      ['SELECT squads', 3],
+      ['SELECT squads', 2], // the joiner's team takes its name at the index, with no read for a free name first (#3158)
       ['SELECT users', 2],
       ['UPDATE league_invitations', 1],
     ]);

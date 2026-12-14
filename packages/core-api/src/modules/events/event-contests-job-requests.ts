@@ -6,7 +6,7 @@
 
 import { z } from 'zod';
 import { BackgroundJobType, ContestStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 
@@ -28,7 +28,7 @@ export const CONTEST_STATUSES_AT_CUTOFF: readonly ContestStatus[] = [...CONTEST_
  * nothing more, and the waiting job reads the event as it then stands.
  */
 function eventContestsJob(
-  jobs: Pick<BackgroundJobQueue, 'request'>,
+  jobs: JobRequests,
   type: typeof BackgroundJobType.ACTIVATE_EVENT_CONTESTS,
   sportEventId: string,
 ): BackgroundJobRequest {
@@ -41,7 +41,7 @@ function eventContestsJob(
  * job waiting for a contest's cutoff (#2927): one per event and time, its key naming the time, so
  * a job waiting for a later cutoff never holds back one asked for now or for an earlier cutoff.
  */
-export function activateEventContestsJob(jobs: Pick<BackgroundJobQueue, 'request'>, sportEventId: string, runAt?: Date): BackgroundJobRequest {
+export function activateEventContestsJob(jobs: JobRequests, sportEventId: string, runAt?: Date): BackgroundJobRequest {
   if (runAt === undefined) return eventContestsJob(jobs, BackgroundJobType.ACTIVATE_EVENT_CONTESTS, sportEventId);
   return jobs.request(BackgroundJobType.ACTIVATE_EVENT_CONTESTS, { sportEventId }, {
     runAt,
@@ -50,7 +50,7 @@ export function activateEventContestsJob(jobs: Pick<BackgroundJobQueue, 'request
 }
 
 /** The go-live job, to run now, for an event a cutoff was set or moved on: it works out when to run next (#2927). */
-function goLiveTimeJobs(queue: Pick<BackgroundJobQueue, 'request'>, sportEventIds: readonly string[]): BackgroundJobRequest[] {
+function goLiveTimeJobs(queue: JobRequests, sportEventIds: readonly string[]): BackgroundJobRequest[] {
   return [...new Set(sportEventIds)].map((sportEventId) => activateEventContestsJob(queue, sportEventId));
 }
 

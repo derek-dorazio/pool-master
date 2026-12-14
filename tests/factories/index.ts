@@ -346,6 +346,7 @@ export function buildContestLeaderboard(overrides: Partial<ContestLeaderboardRes
     unplayedRoundToPar: null,
     unplayedRoundToParText: null,
     currentRound: null,
+    roundNumbers: [],
     participants: [],
     entries: [],
     asOf: null,

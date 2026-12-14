@@ -199,7 +199,6 @@ export function fakeSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRe
     findDetailsById: one(),
     findDetailsByLeague: many(),
     countActiveByLeague: jest.fn().mockResolvedValue(0),
-    findByLeagueAndName: one(),
     create: echoCreate('squad'),
     editDetails: echoUpdate(),
     inactivate: echoChange(() => ({ isActive: false })),

@@ -16,8 +16,10 @@ import {
   toContestResponse,
   toMyContestEntriesResponse,
 } from '../../../packages/core-api/src/mappers/contests.mapper';
+import type { SportEventParticipantView } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
 import type { ParticipantScore } from '../../../packages/core-api/src/modules/contests/contest-leaderboard-calculator';
-import { buildContest, buildCoveredSlot } from '../../factories';
+import { buildContest, buildCoveredSlot, buildSportEventParticipantView } from '../../factories';
+import { golfRound } from '../../support/golf-rounds';
 
 describe('toContestListResponse', () => {
   const masters = {
@@ -259,6 +261,7 @@ describe('toContestLeaderboardResponse per-sport pick detail', () => {
     asOf: Date | null,
     scoringDefinitionId: Parameters<typeof toContestLeaderboardResponse>[0]['scoringDefinitionId'] = 'STROKES_TO_PAR_TOTAL',
     unplayedRoundToPar: number | null = null,
+    participants: SportEventParticipantView[] = [],
   ) => toContestLeaderboardResponse({
     contestId: 'contest-1',
     sportEventId: 'event-1',
@@ -269,7 +272,7 @@ describe('toContestLeaderboardResponse per-sport pick detail', () => {
     upsetBonus: false,
     unplayedRoundToPar,
     currentRound: null,
-    participants: [],
+    participants,
     entries: [{
       entryId: 'entry-1',
       entryName: 'Mine',
@@ -308,6 +311,24 @@ describe('toContestLeaderboardResponse per-sport pick detail', () => {
     const [pick] = response.entries[0].picks;
     expect(pick).toEqual(expect.objectContaining({ golf: { scoreToPar: -6, scoreToParText: '-6', unplayedRoundNumbers: [4] }, race: null, knockout: null }));
     expect(response.asOf).toBe(AS_OF.toISOString());
+  });
+
+  it('names the board\'s round columns in round order: every round a golfer has, and a withdrawn golfer\'s unplayed round nobody has played yet', () => {
+    const withRounds = (id: string, roundNumbers: number[]) => buildSportEventParticipantView({
+      entry: { id, participantId: `participant-${id}` },
+      fieldResults: roundNumbers.map((roundNumber) => golfRound({ roundNumber, strokes: 70, scoreToPar: -2 })),
+    });
+    const response = board(Sport.GOLF, {
+      sportEventParticipantId: 'sep-1',
+      name: 'Scottie',
+      score: 20,
+      detail: { scoringFamily: ScoringFamily.STROKE_PLAY, unplayedRoundNumbers: [4] },
+      asOf: null,
+    }, AS_OF, 'STROKES_TO_PAR_TOTAL', 8, [withRounds('sep-1', [2, 1]), withRounds('sep-2', [1, 3])]);
+    const noField = board(Sport.BASKETBALL, { sportEventParticipantId: 'sep-1', name: 'Duke', score: 1, detail: { scoringFamily: ScoringFamily.HEAD_TO_HEAD, wins: 1, upsetBonusPoints: 0, isAlive: true, outInRoundNumber: null, games: [], nextGame: null }, asOf: null }, null, 'KNOCKOUT_ROUND_POINTS');
+
+    expect(response.roundNumbers).toEqual([1, 2, 3, 4]);
+    expect(noField.roundNumbers).toEqual([]);
   });
 
   it('states every score as the board\'s scoring definition shows it: a golf total and pick to par, a level board at E, an unplayed round at its to-par, and no text for a score not yet scored', () => {

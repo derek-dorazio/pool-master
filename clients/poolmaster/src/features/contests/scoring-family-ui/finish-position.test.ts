@@ -103,6 +103,7 @@ function raceLeaderboard(participants: SportEventParticipantDto[]): ContestLeade
     unplayedRoundToPar: null,
     unplayedRoundToParText: null,
     currentRound: null,
+    roundNumbers: [],
     participants,
     entries: [entry],
     asOf: null,

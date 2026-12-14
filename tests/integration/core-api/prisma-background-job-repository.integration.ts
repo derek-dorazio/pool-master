@@ -56,10 +56,10 @@ async function job(input: { scope: { sportLeagueId: string } | { sportEventId: s
   const repository = new PrismaBackgroundJobRepository(getAppPrisma());
   const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: repository, currentStart: testCurrentJobStart });
   const request = input.scope === 'none'
-    ? queue.request(BackgroundJobType.REBUILD_LEADERBOARDS, { subject: LeaderboardRebuildSubject.CONTEST, id: randomUUID() })
+    ? queue.request(BackgroundJobType.REBUILD_LEADERBOARDS, { subject: LeaderboardRebuildSubject.CONTEST, id: randomUUID() }, { dedupeKey: null })
     : 'sportLeagueId' in input.scope
-      ? queue.request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: input.scope.sportLeagueId })
-      : queue.request(input.type ?? BackgroundJobType.SYNC_EVENT_FIELD, { of: EventSyncOf.OWN_RUN, sportEventId: input.scope.sportEventId });
+      ? queue.request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: input.scope.sportLeagueId }, { dedupeKey: null })
+      : queue.request(input.type ?? BackgroundJobType.SYNC_EVENT_FIELD, { of: EventSyncOf.OWN_RUN, sportEventId: input.scope.sportEventId }, { dedupeKey: null });
   const queued = await repository.enqueueReturning(request);
   jobIds.push(queued.id);
   const finished = input.status === BackgroundJobStatus.FAILED || input.status === BackgroundJobStatus.SUCCEEDED;

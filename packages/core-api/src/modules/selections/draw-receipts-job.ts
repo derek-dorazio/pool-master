@@ -7,7 +7,7 @@
 
 import { z } from 'zod';
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 
 export const SweepstakesDrawReceiptsJobPayloadSchema = z.object({
   contestId: z.string().min(1),
@@ -19,7 +19,7 @@ export type SweepstakesDrawReceiptsJobPayload = z.infer<typeof SweepstakesDrawRe
  * still waiting for its first try, so a sweep that finds the draw again before it runs queues
  * nothing more.
  */
-export function sweepstakesDrawReceiptsJob(jobs: Pick<BackgroundJobQueue, 'request'>, contestId: string): BackgroundJobRequest {
+export function sweepstakesDrawReceiptsJob(jobs: JobRequests, contestId: string): BackgroundJobRequest {
   return jobs.request(BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS, { contestId }, {
     dedupeKey: `${BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS}:${contestId}`,
   });

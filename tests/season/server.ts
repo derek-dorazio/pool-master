@@ -17,7 +17,9 @@ async function main(): Promise<void> {
   await app.listen({ host: '127.0.0.1', port: Number(process.env['SEASON_SERVER_PORT'] ?? '0') });
   const address = app.server.address();
   if (!address || typeof address === 'string') throw new Error('The season server did not bind to a TCP port');
-  await fs.writeFile(stateFilePath, JSON.stringify({ pid: process.pid, baseUrl: `http://127.0.0.1:${String(address.port)}` }));
+  // Written whole then renamed into place, so the harness polling for it never reads it half written.
+  await fs.writeFile(`${stateFilePath}.partial`, JSON.stringify({ pid: process.pid, baseUrl: `http://127.0.0.1:${String(address.port)}` }));
+  await fs.rename(`${stateFilePath}.partial`, stateFilePath);
 
   let closing = false;
   const shutdown = async (): Promise<void> => {

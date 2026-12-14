@@ -93,6 +93,7 @@ const golfLeaderboard: ContestLeaderboardResponse = {
   unplayedRoundToPar: 8,
   unplayedRoundToParText: '+8',
   currentRound: null,
+  roundNumbers: [1, 2],
   participants: [cutGolfer],
   entries: [entry],
   asOf: null,

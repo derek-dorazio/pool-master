@@ -68,6 +68,7 @@ function leaderboardFixture(entries: LeaderboardEntry[]): ContestLeaderboardResp
   unplayedRoundToPar: 8,
   unplayedRoundToParText: '+8',
     currentRound: null,
+    roundNumbers: [],
     participants: [],
     entries,
     asOf: null,
