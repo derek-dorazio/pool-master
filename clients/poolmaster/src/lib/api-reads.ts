@@ -16,11 +16,17 @@ export function readsOf<TOptions extends { path?: object; query?: object }>(
 }
 
 /**
+ * Options that must name something (a path or a query value). A read that can be asked with
+ * nothing has no waiting state, and its bare key is a real read's key, so it does not compile here.
+ */
+type NamesSomething<TOptions> = object extends TOptions ? never : unknown;
+
+/**
  * The generated options of a read once everything it asks with is known, and until then the same
  * read waiting: no request and no data. Pass null while an id or a year is still loading.
  */
 export function readWhenKnown<TOptions extends object, TRead extends { queryFn?: unknown }>(
-  optionsOf: (options: TOptions) => TRead,
+  optionsOf: ((options: TOptions) => TRead) & NamesSomething<TOptions>,
   options: TOptions | null,
 ): TRead {
   return options === null ? { ...optionsOf({} as TOptions), queryFn: skipToken } : optionsOf(options);

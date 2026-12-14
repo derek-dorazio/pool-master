@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-quer
 import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { getCupProjectionOptions, getCupProjectionQueryKey, getSquadYearOptions, listCupsOptions, listCupsQueryKey } from './api';
+import { getCupProjectionOptions, getCupProjectionQueryKey, getSquadYearOptions, listCupsOptions, listCupsQueryKey, listSportsOptions, listSportsQueryKey } from './api';
 import { readWhenKnown, readsOf } from './api-reads';
 import { refreshAfterWrite } from './mutation-hooks';
 import { bindApiMocks } from '@/test/msw-api';
@@ -114,6 +114,11 @@ describe('a read on the generated options', () => {
 
     await waitFor(() => expect(result.current.data).toEqual({ squadYear: { year: 2026 } }));
     expect(getSquadYearMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1', squadId: 'squad-1' }, query: { year: 2026 } }));
+  });
+
+  it('does not compile for a read that can be asked with nothing, as that read never waits', () => {
+    // @ts-expect-error listSports takes no required option, so it has no waiting state.
+    expect(readWhenKnown(listSportsOptions, null).queryKey).toEqual(listSportsQueryKey());
   });
 
   it('keeps the options and key of an asked read as the generator made them', () => {

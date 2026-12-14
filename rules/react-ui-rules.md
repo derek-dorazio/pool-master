@@ -191,13 +191,16 @@ that folder: the shared package's build leaves it out, and the API never imports
   generated key.
 - **A read that cannot be asked yet** (an id or a year still loading) is
   `readWhenKnown(getSquadYearOptions, year === null ? null : { ... })` from
-  `@/lib/api-reads`: no request and no data until the values are known.
+  `@/lib/api-reads`: no request and no data until the values are known. It compiles only for
+  an operation that needs a value; a read that can be asked with nothing never waits.
 - **A write names the reads it makes stale by operation**, with
   `readsOf(listCupsQueryKey, { path: { id: leagueId } })` from `@/lib/api-reads`: every
   cached read of that operation asked with those path or query values. With no values it is
   every read of the operation. A hook file may export a named list of its feature's reads
   for writes to spread (`cupReads(leagueId)`). No hand-written key array and no operation
   name as a string anywhere.
+- **`lib/api-reads.ts` holds exactly these two helpers.** A third is a new cross-cutting
+  pattern and gets an architecture review first (`workflow-rules.md` §2).
 - **Mutations stay hand-written in hook files**, on `useInvalidatingMutation`, because they
   carry the invalidation. The generator writes no mutation options.
 - **A feature folder is one style at any commit.** Moving a folder moves every read in it,
