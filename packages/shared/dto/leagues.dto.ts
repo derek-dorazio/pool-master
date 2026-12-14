@@ -347,7 +347,7 @@ export const LeagueListResponseSchema = z.object({
 export type LeagueListResponse = z.infer<typeof LeagueListResponseSchema>;
 
 export const LeagueMembersResponseSchema = z.object({
-  members: z.array(LeagueMembershipDtoSchema),
+  members: z.array(LeagueMembershipDtoSchema).describe('The league\'s active members in the order they joined, first member first; a client keeps this order.'),
 }).describe('League-members response. Each member is the membership edge with the user embedded.');
 export type LeagueMembersResponse = z.infer<typeof LeagueMembersResponseSchema>;
 
@@ -387,6 +387,9 @@ export type GenerateInviteLinkResponse = z.infer<typeof GenerateInviteLinkRespon
 export const ListLeagueInvitationsResponseSchema = z.object({
   invitations: z.array(LeagueInvitationDtoSchema).describe(
     'The league\'s outstanding invitations, newest first: every invitation not yet accepted, cancelled or used up, email invite or join link. One past its expiresAt is listed with status EXPIRED until it is accepted or cancelled; Resend Invite renews an email invite.',
+  ),
+  joinLinkId: z.string().nullable().describe(
+    'The join link to share: the newest join link still usable (status PENDING), one of `invitations`; null when the league has none. Older join links keep working until cancelled and are listed with the rest.',
   ),
 }).describe('Commissioner list of a league\'s pending invitations.');
 export type ListLeagueInvitationsResponse = z.infer<typeof ListLeagueInvitationsResponseSchema>;

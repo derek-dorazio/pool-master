@@ -130,7 +130,7 @@ const SportContestTypesDtoSchema = z.object({
 }).describe('What a contest in a sport can be (#2020): computed by the API from its sport leagues\' active templates, never by a screen.');
 
 export const SportLeagueListResponseSchema = z.object({
-  sportLeagues: z.array(SportLeagueDtoSchema).describe('Matching sport leagues, by name.'),
+  sportLeagues: z.array(SportLeagueDtoSchema).describe('Matching sport leagues in the platform\'s sport league order: by their sport\'s display order, then each league\'s place among its sport\'s leagues (unplaced ones after), then by name. A client keeps this order.'),
   sports: z.array(SportContestTypesDtoSchema).describe('Each sport among the matching sport leagues, in the sports\' display order, with the contest types its active ones offer (#2020).'),
 }).describe('Sport leagues matching the filters.');
 export type SportLeagueListResponse = z.infer<typeof SportLeagueListResponseSchema>;

@@ -1062,10 +1062,10 @@ export default tseslint.config(
     // -------------------------------------------------------------------------
     files: ['tests/**/*.{ts,tsx}'],
     rules: {
-      // Off until #3197, which swaps in the Jest-aware `jest/unbound-method` (34 findings, about
-      // 30 with a plain fix). The core rule's 185 are mostly Jest's `expect(obj.method)`, which
-      // passes the reference to Jest and never calls it unbound.
+      // #3197 — the Jest-aware form: `expect(obj.method)` hands Jest a mock to read, never a call
+      // that loses `this`, which the core rule cannot tell from `const f = obj.method; f()`.
       '@typescript-eslint/unbound-method': 'off',
+      'jest/unbound-method': 'error',
 
       // PERMANENT, settled in #345 Phase 2 PR 2. 178 findings, and the fix the rule
       // accepts is wrong for every one of them.

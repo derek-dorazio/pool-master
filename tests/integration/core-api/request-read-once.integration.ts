@@ -47,6 +47,7 @@ import { squaresGameCreate } from '../../support/squares-game-row';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { enqueueOne } from '../../support/enqueue-one';
 import { MatchSide } from '../../support/match-sides';
+import { callThrough } from '../../support/call-through';
 
 // The routes #1355 brought under the request query budget, against Postgres: each reads the
 // joiner, the team, the league and the contest's events once however many steps of the request
@@ -514,7 +515,7 @@ async function squaresContestUnderWay(options: { gameFinished: boolean; contests
 
 /** Fails `contestId`'s first move to COMPLETED, as a lost connection would; restore it after. */
 function failSecondContestCompletionOnce(contestId: string | undefined) {
-  const moveStatus = PrismaContestRepository.prototype.moveStatus;
+  const moveStatus = callThrough(PrismaContestRepository.prototype, 'moveStatus');
   let failed = false;
   return jest.spyOn(PrismaContestRepository.prototype, 'moveStatus')
     .mockImplementation(async function (this: PrismaContestRepository, ids, move) {
@@ -522,7 +523,7 @@ function failSecondContestCompletionOnce(contestId: string | undefined) {
         failed = true;
         throw new Error('connection lost');
       }
-      return moveStatus.call(this, ids, move);
+      return moveStatus(this, ids, move);
     });
 }
 

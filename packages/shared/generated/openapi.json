@@ -10729,7 +10729,8 @@
               ],
               "additionalProperties": false,
               "description": "A membership of a user in a league, with the member embedded."
-            }
+            },
+            "description": "The league's active members in the order they joined, first member first; a client keeps this order."
           }
         },
         "required": [
@@ -11516,10 +11517,18 @@
               "description": "Invitation record returned from commissioner invite-management APIs."
             },
             "description": "The league's outstanding invitations, newest first: every invitation not yet accepted, cancelled or used up, email invite or join link. One past its expiresAt is listed with status EXPIRED until it is accepted or cancelled; Resend Invite renews an email invite."
+          },
+          "joinLinkId": {
+            "description": "The join link to share: the newest join link still usable (status PENDING), one of `invitations`; null when the league has none. Older join links keep working until cancelled and are listed with the rest.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
-          "invitations"
+          "invitations",
+          "joinLinkId"
         ],
         "additionalProperties": false,
         "description": "Commissioner list of a league's pending invitations."
@@ -17841,7 +17850,7 @@
               "additionalProperties": false,
               "description": "A real-world league, tour or conference within a sport — the PGA Tour, the NBA. Never the product's League."
             },
-            "description": "Matching sport leagues, by name."
+            "description": "Matching sport leagues in the platform's sport league order: by their sport's display order, then each league's place among its sport's leagues (unplaced ones after), then by name. A client keeps this order."
           },
           "sports": {
             "type": "array",
@@ -53723,7 +53732,8 @@
               ],
               "additionalProperties": false,
               "description": "A contest: the one shape every contest read returns (#248 collapsed the summary and detail variants, which differed by two fields)."
-            }
+            },
+            "description": "The current contests in the order every screen lists them: OPEN first, then ACTIVE, then DRAFT, each by startsAt, soonest first, with no start yet last. With `finishedYear`, the finished contests, newest finished first. A client filters this list and keeps its order."
           }
         },
         "required": [

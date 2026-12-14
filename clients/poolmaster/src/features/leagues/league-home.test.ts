@@ -87,8 +87,9 @@ describe('splitHomeContests', () => {
   const full = onEvent('full', '2026-04-18T12:00:00.000Z', { entriesPerContest: 4, entryCount: 4, allEntryCount: 4, isFull: true });
   const draft = onEvent('draft', '2026-06-01T12:00:00.000Z', { status: 'DRAFT' });
 
-  it('draws live contests first, then open ones soonest closing, at most three, and lists the rest under More contests', () => {
-    const { heroes, more } = splitHomeContests([openLater, draft, openSoon, live, openThird], { showDrafts: true });
+  it('draws live contests first, then open ones in the API\'s soonest-closing order, at most three, and lists the rest under More contests', () => {
+    // In the API's order: Open soonest closing first, then Live, then Set up.
+    const { heroes, more } = splitHomeContests([openSoon, openThird, openLater, live, draft], { showDrafts: true });
 
     expect(heroes.map((contest) => contest.id)).toEqual(['live', 'open-soon', 'open-third']);
     expect(more.map((contest) => contest.id)).toEqual(['open-later', 'draft']);

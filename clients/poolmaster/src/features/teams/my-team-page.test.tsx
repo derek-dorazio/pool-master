@@ -289,7 +289,8 @@ describe('My team › Your entries', () => {
 
   it('lists each of the team\'s current entries by entry and contest, with Edit picks on an open one and its place on a live one, reading no leaderboard', async () => {
     primeTeam();
-    listContestsMock.mockResolvedValue(apiSuccess({ contests: [live, open] }));
+    // In the API's order: Open, then Live.
+    listContestsMock.mockResolvedValue(apiSuccess({ contests: [open, live] }));
     listMyContestEntriesMock.mockResolvedValue(apiSuccess({
       entries: [
         buildContestEntry({ id: 'entry-open', contestId: 'contest-open', name: 'Sharks 1' }),
@@ -355,7 +356,8 @@ describe('My team › Your entries', () => {
 
   it('asks a draft entry on an open contest to finish its picks, and says only Live for a live entry with no place yet', async () => {
     primeTeam();
-    listContestsMock.mockResolvedValue(apiSuccess({ contests: [live, open] }));
+    // In the API's order: Open, then Live.
+    listContestsMock.mockResolvedValue(apiSuccess({ contests: [open, live] }));
     listMyContestEntriesMock.mockResolvedValue(apiSuccess({
       entries: [
         buildContestEntry({ id: 'entry-open', contestId: 'contest-open', name: 'Sharks 1', slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT', submittedAt: null }] }),
@@ -374,7 +376,8 @@ describe('My team › Your entries', () => {
 
   it('says the entries could not load, with a retry, when the team\'s entries fail', async () => {
     primeTeam();
-    listContestsMock.mockResolvedValue(apiSuccess({ contests: [live, open] }));
+    // In the API's order: Open, then Live.
+    listContestsMock.mockResolvedValue(apiSuccess({ contests: [open, live] }));
     listMyContestEntriesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
 
     renderTeamRoutes();

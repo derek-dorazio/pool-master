@@ -43,23 +43,6 @@ type ContestRow = {
   formatName: string;
 };
 
-/** Not yet open first, then by event start (soonest first); a contest whose event is unknown last. */
-function compareContestRows(left: ContestRow, right: ContestRow) {
-  const leftNotOpen = left.contest.status === ContestStatus.DRAFT ? 0 : 1;
-  const rightNotOpen = right.contest.status === ContestStatus.DRAFT ? 0 : 1;
-  if (leftNotOpen !== rightNotOpen) {
-    return leftNotOpen - rightNotOpen;
-  }
-  const leftStart = left.event ? Date.parse(left.event.startDate) : Number.POSITIVE_INFINITY;
-  const rightStart = right.event ? Date.parse(right.event.startDate) : Number.POSITIVE_INFINITY;
-  return leftStart - rightStart;
-}
-
-/** The finished contests read newest first: the latest event is the one a commissioner looks for. */
-function compareHistoryRows(left: ContestRow, right: ContestRow) {
-  return compareContestRows(right, left);
-}
-
 function EventCell({ contest, event }: { contest: ContestDto; event: ContestEvent | null }) {
   if (!event) {
     return <span className="text-muted-foreground">{displayString('page.contests.contestsNoEvent')}</span>;
@@ -117,19 +100,17 @@ export function ManageContestsPage() {
   const historyContests = useMemo(() => historyQuery.data ?? [], [historyQuery.data]);
   const shownContests = filter === 'active' ? activeContests : historyContests;
 
-  // The first event's name and start sort and search the table; the contest list carries them (#577).
-  const rows = useMemo<ContestRow[]>(() => {
-    const built = shownContests.map((contest) => {
-      const event = eventOfFirstSlot(contest);
-      return {
-        contest,
-        event,
-        eventName: event === null ? '' : eventNameLabel(event),
-        formatName: formatContestTypeName(contest.contestType),
-      };
-    });
-    return built.sort(filter === 'active' ? compareContestRows : compareHistoryRows);
-  }, [filter, shownContests]);
+  // The rows keep the API's order (#3140): current contests Open, Live, then Set up, each by start;
+  // finished ones newest first. The first event's name searches the table; the list carries it (#577).
+  const rows = useMemo<ContestRow[]>(() => shownContests.map((contest) => {
+    const event = eventOfFirstSlot(contest);
+    return {
+      contest,
+      event,
+      eventName: event === null ? '' : eventNameLabel(event),
+      formatName: formatContestTypeName(contest.contestType),
+    };
+  }), [shownContests]);
 
   const teamCount = leagueQuery.data?.activeTeamCount ?? 0;
 

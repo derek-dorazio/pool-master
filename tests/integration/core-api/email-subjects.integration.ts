@@ -9,7 +9,7 @@ import type { EmailMessageRecord } from '@poolmaster/shared/db';
 import { EmailSubjectKind, NO_EMAIL_SUBJECT, emailDay, emailSlotSet, type EmailLeagueSubjectQuery, type EmailSubject } from '@poolmaster/shared/domain';
 import { PrismaEmailMessageRepository } from '../../../packages/core-api/src/adapters';
 import { recordStatements, statementShape } from '../statement-log';
-import { contestOnEvents } from '../../support/contest-rows';
+import { contestOnEvents, entrySlotIdsOfRow } from '../../support/contest-rows';
 import { freshEventEdition, createEventOnRoundSlots } from '../../support/event-edition';
 import { createMatchRow } from '../../support/match-rows';
 import { expectDefined } from '../../support/expect-defined';
@@ -177,7 +177,7 @@ async function subjectRows() {
   });
   const entry = await prisma.contestEntry.create({ data: { contestId: contest.id, squadId: squad.id, name: `Kinds Entry ${suffix}` } });
   const job = await prisma.backgroundJob.create({ data: { type: 'CONTEST_STARTED_EMAILS', payload: {}, trigger: 'SCHEDULE' } });
-  const contestSeasonSlot = await prisma.contestSeasonSlot.findFirstOrThrow({ where: { contestId: contest.id }, select: { id: true } });
+  const [contestSeasonSlotId] = await entrySlotIdsOfRow(prisma, contest.id);
   const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await prisma.sportEventSlot.findUniqueOrThrow({ where: { id: expectDefined(sportEventSlotId) } });
   const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });
   const match = await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: expectDefined(sportEventSlotId), matchNumber: 1, teams: [null, null], isNeutralSite: false });
@@ -185,7 +185,7 @@ async function subjectRows() {
   const membership = await prisma.leagueMembership.create({ data: { leagueId, userId, role: 'MEMBER', status: 'ACTIVE', joinedAt: startDate } });
   return {
     leagueId, invitationId: invite.id, ownerInvitationId: ownerInvite.id, resetTokenId: resetToken.id, undoTokenId: undoToken.id, sportEventId: event.id, contestId: contest.id, entryId: entry.id, jobId: job.id,
-    contestSeasonSlotId: contestSeasonSlot.id, seasonSlotId, sportEventRoundId: round.id, gameId: game.id, membershipId: membership.id, startDate,
+    contestSeasonSlotId: expectDefined(contestSeasonSlotId), seasonSlotId, sportEventRoundId: round.id, gameId: game.id, membershipId: membership.id, startDate,
   };
 }
 

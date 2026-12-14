@@ -1,9 +1,6 @@
-import { InviteType } from '@poolmaster/shared/domain';
-import { useMemo } from 'react';
 import type { LeagueMembershipDto } from '@/lib/api';
 import { QueryKeys } from '@/lib/query-keys';
 import { useLeagueInvitationsQuery } from './use-league-invitations-query';
-import { isExpiredInvitation } from './invites-page-helpers';
 import { InvitesPageInvitePeopleSection } from './invites-page-invite-people-section';
 import { InvitesPageWaitingInvitesSection } from './invites-page-waiting-invites-section';
 
@@ -29,16 +26,10 @@ export function LeagueInvitations({ isInactiveLeague, leagueId, membersByUserId 
   const invitationsKey = QueryKeys.leagueInvitations.byLeague(leagueId);
   const invitationsQuery = useLeagueInvitationsQuery(leagueId);
 
-  const invitations = invitationsQuery.data;
-
-  // The join link is the newest one still usable; older ones keep working until cancelled below.
-  const joinLink = useMemo(
-    () => (invitations ?? [])
-      .filter((invitation) => invitation.inviteType === InviteType.LINK && !isExpiredInvitation(invitation))
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .at(0),
-    [invitations],
-  );
+  // The invitations arrive newest first, and the API names the join link to share (#3140).
+  const invitations = invitationsQuery.data?.invitations;
+  const joinLinkId = invitationsQuery.data?.joinLinkId ?? null;
+  const joinLink = invitations?.find((invitation) => invitation.id === joinLinkId);
 
   return (
     <div className="space-y-8" data-testid="league-invitations">

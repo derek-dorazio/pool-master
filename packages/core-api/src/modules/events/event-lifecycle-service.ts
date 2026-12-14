@@ -17,6 +17,7 @@
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
+  BackgroundJobRepository,
   ContestConfigurationRepository,
   ContestRepository,
   SlotStatusRepository,
@@ -45,7 +46,7 @@ import { ContestCutoffKind, contestCutoff, cutoffTiming, isSlotFieldDecided, slo
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { ContestLifecycle } from '../contests/contest-lifecycle';
 import { settleContestJob, type SettleSlotContestsJobPayload } from '../contests/settle-slot-job-requests';
-import type { BackgroundJobQueue, JobRequests } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 import { PermanentBackgroundJobError } from '../background-jobs/background-job-runner';
 import { settleGameContestJob, type SettleGameContestJobPayload, type SettleGameContestsJobPayload } from '../contests/settle-game-job-requests';
 import type { JobsForWrite } from '../background-jobs';
@@ -72,8 +73,10 @@ export interface FinishedSportEventSettlement {
  */
 export interface EventSettlementDeps {
   contestSettlement: FinishedSportEventSettlement;
-  /** Builds the settle job a finished slot's job answers per contest covering it (18.A), and reads whether the event's go-live job is still to run (#2927). */
-  jobs: JobRequests & Pick<BackgroundJobQueue, 'hasActiveJob'>;
+  /** Builds the settle job a finished slot's job answers per contest covering it (18.A). */
+  jobs: JobRequests;
+  /** Reads whether the event's go-live job is still to run (#2927): a read of the job table, never the queue (#3152). */
+  activeJobs: Pick<BackgroundJobRepository, 'hasActiveJob'>;
   /** Where a finished slot's job reads whether the slot completed or was cancelled, as it runs (#3014). */
   slots: Pick<SlotStatusRepository, 'findBySportEvent'>;
 }
@@ -345,7 +348,7 @@ export class EventLifecycleService {
   private async contestsNotLive(sportEventId: string, now: Date, readOpen: () => Promise<string[]>): Promise<{ notLive: ReadonlySet<string>; goLivePending: boolean }> {
     const open = await readOpen();
     if (open.length === 0) return { notLive: new Set(), goLivePending: false };
-    const goLivePending = await this.settlement.jobs.hasActiveJob(BackgroundJobType.ACTIVATE_EVENT_CONTESTS, sportEventId, now);
+    const goLivePending = await this.settlement.activeJobs.hasActiveJob({ type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS, sportEventId, now });
     return { notLive: new Set(goLivePending ? open : await readOpen()), goLivePending };
   }
 

@@ -27,7 +27,7 @@ function service(overrides: Partial<InvitationService> = {}) {
     sendEmailInvitations: jest.fn((..._args: unknown[]) => Promise.resolve({
       sent: [{ invitation, emailState: null }], skippedMembers: ['member@example.test'], skippedDuplicates: [],
     })),
-    listOutstandingInvitations: jest.fn((..._args: unknown[]) => Promise.resolve([{ invitation, emailState: null }])),
+    listOutstandingInvitations: jest.fn((..._args: unknown[]) => Promise.resolve({ invitations: [{ invitation, emailState: null }], joinLinkId: null, asOf: new Date() })),
     resendEmailInvitation: jest.fn((..._args: unknown[]) => Promise.resolve({ invitation, emailState: null })),
     generateInviteLink: jest.fn((..._args: unknown[]) => Promise.resolve(invitation)),
     revokeInviteLink: jest.fn((..._args: unknown[]) => Promise.resolve()),

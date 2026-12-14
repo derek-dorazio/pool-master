@@ -3664,7 +3664,8 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
   it('creates a contest in a championship year the league has closed, filed in that year, never refusing it for its year (#2657)', async () => {
     const closedYear = { isClosed: jest.fn().mockResolvedValue(true), findClosedYears: jest.fn().mockResolvedValue([2026]) };
     const { service, contests } = serviceForFullFreeLeague(closedYear);
-    contests.create = createContestRepo().create;
+    const createsContests = createContestRepo();
+    contests.create = createsContests.create.bind(createsContests);
     const create = jest.spyOn(contests, 'create');
 
     await expect(service.createContest({ leagueId: 'league-1' }, MASTERS_CONTEST)).resolves.toEqual(expect.any(String));
