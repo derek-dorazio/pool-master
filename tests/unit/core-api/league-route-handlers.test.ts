@@ -51,6 +51,7 @@ function planService(overrides: Partial<LeaguePlanService> = {}) {
     changePlan: jest.fn((..._args: unknown[]) => Promise.resolve(league)),
     extendRenewal: jest.fn((..._args: unknown[]) => Promise.resolve(league)),
     extendRunningRenewals: jest.fn((..._args: unknown[]) => Promise.resolve({ extendedCount: 3, renewsAt: AT })),
+    saveAsRootAdmin: jest.fn((..._args: unknown[]) => Promise.resolve(league)),
   } satisfies Partial<LeaguePlanService>;
   return Object.assign(defaults, overrides);
 }
@@ -336,6 +337,17 @@ describe('league plan handlers', () => {
     expect(all.body).toEqual({ extendedCount: 3, renewsAt: AT.toISOString() });
   });
 
+  it('saves a league\'s plan and gifted plan end in one call as the root admin, answering with the league', async () => {
+    const plans = planService();
+
+    const answer = await callHandler(handlersOver(leagueService(), plans).updateCustomerLeaguePlan, stubRequest({
+      params: { id: 'league-1' }, body: { plan: 'PREMIUM', extendRenewalMonths: 6 }, authUser: admin, contextLogger: false,
+    }));
+
+    expect(plans.saveAsRootAdmin).toHaveBeenCalledWith('league-1', { plan: 'PREMIUM', extendRenewalMonths: 6 }, 'admin');
+    expect(answer.body).toMatchObject({ league: { id: 'league-1' } });
+  });
+
   it('answers a renewal extension for a missing league with 404 LEAGUE_NOT_FOUND', async () => {
     const handlers = handlersOver(leagueService(), planService({ extendRenewal: () => Promise.reject(new LeagueNotFoundError('league-1')) }));
 
@@ -354,11 +366,12 @@ describe('league plan handlers', () => {
     const handlers = handlersOver(leagueService(), plans);
     const anonymous = () => stubRequest({ params: { id: 'league-1' }, body: { plan: 'PRO', months: 6 } });
 
-    for (const handler of ['updateLeaguePlan', 'extendLeaguePlanRenewal', 'extendRunningPlanRenewals'] as const) {
+    for (const handler of ['updateLeaguePlan', 'extendLeaguePlanRenewal', 'extendRunningPlanRenewals', 'updateCustomerLeaguePlan'] as const) {
       expect(await callHandler(handlers[handler], anonymous())).toMatchObject({ statusCode: 401, body: { error: { code: 'AUTH_SESSION_REQUIRED' } } });
     }
     expect(plans.changePlan).not.toHaveBeenCalled();
     expect(plans.extendRenewal).not.toHaveBeenCalled();
     expect(plans.extendRunningRenewals).not.toHaveBeenCalled();
+    expect(plans.saveAsRootAdmin).not.toHaveBeenCalled();
   });
 });

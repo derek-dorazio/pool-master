@@ -14,10 +14,10 @@ afterEach(() => {
 });
 
 describe('sportEventsQueryOptions', () => {
-  it('asks only for events that can still take a contest, so past seasons never load, and lists them soonest first', async () => {
+  it('asks only for events that can still take a contest, so past seasons never load, and keeps the API\'s soonest-first order', async () => {
     const later = buildSportEvent({ id: 'event-2', startDate: '2099-05-14T12:00:00.000Z' });
     const sooner = buildSportEvent({ id: 'event-1', startDate: '2099-04-09T12:40:00.000Z' });
-    listEventsMock.mockResolvedValue(apiSuccess({ events: [later, sooner] }));
+    listEventsMock.mockResolvedValue(apiSuccess({ events: [sooner, later] }));
 
     const { queryFn } = sportEventsQueryOptions('GOLF', true);
     if (typeof queryFn !== 'function') throw new Error('A sport on offer reads its events.');

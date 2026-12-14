@@ -162,17 +162,16 @@ export function survivorDetailWeeks(entry: SurvivorRow, weeks: readonly Survivor
 }
 
 /**
- * The line that opens an entry's earlier weeks: its first and last by name, "Week 5 – Week 10"
+ * The line that opens an entry's earlier weeks, given newest first: its first and last by name, "Week 5 – Week 10"
  * (#2634: a contest from Week 5 starts there), or a playoff's "Earlier rounds".
  */
 export function survivorEarlierLabel(weeks: readonly SurvivorWeek[]): string {
   if (weeks.some((week) => week.roundOfEvent)) {
     return displayString('word.earlierRounds');
   }
-  // The board's weeks come in play order, numbered from 1; the numbers only order them.
-  const inOrder = [...weeks].sort((left, right) => left.weekNumber - right.weekNumber);
-  const first = inOrder.at(0);
-  const last = inOrder.at(-1);
+  // The opened entry lists its weeks newest first (`survivorDetailWeeks`), from the board's week order (#3140).
+  const first = weeks.at(-1);
+  const last = weeks.at(0);
   if (first === undefined || last === undefined) {
     return '';
   }

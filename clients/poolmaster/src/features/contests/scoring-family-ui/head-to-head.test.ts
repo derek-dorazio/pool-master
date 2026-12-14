@@ -101,6 +101,7 @@ function bracketLeaderboard(picks: ScoredContestEntryPickDto[]): ContestLeaderbo
     unplayedRoundToPar: null,
     unplayedRoundToParText: null,
     currentRound: null,
+    roundNumbers: [],
     participants: [team()],
     entries: [entry],
     asOf: null,

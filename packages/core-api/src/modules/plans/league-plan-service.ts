@@ -98,6 +98,20 @@ export class LeaguePlanService {
   }
 
   /**
+   * A root admin's one save of a league on Customers › Leagues (#3132): the plan, then the gifted
+   * plan's end, each only when sent. The caller's unit of work holds both, so a refused part leaves
+   * the league as it was. Answers the league as the save leaves it; 404 for a missing league.
+   */
+  async saveAsRootAdmin(leagueId: string, save: { plan?: LeaguePlan; extendRenewalMonths?: number }, userId: string): Promise<League> {
+    let league = save.plan === undefined ? null : await this.changePlan(leagueId, save.plan, { userId, isRootAdmin: true });
+    if (save.extendRenewalMonths !== undefined) league = await this.extendRenewal(leagueId, save.extendRenewalMonths, userId);
+    if (league !== null) return league;
+    const unchanged = await this.deps.leagues.findById(leagueId);
+    if (!unchanged) throw new LeagueNotFoundError(leagueId);
+    return unchanged;
+  }
+
+  /**
    * Moves one league's renewal date out to `months` from now, unless it is already later. A league
    * below the gift plan moves up to it, as the gift runs again (#1026, #2417); one at or above it
    * keeps its plan. Root admin only.

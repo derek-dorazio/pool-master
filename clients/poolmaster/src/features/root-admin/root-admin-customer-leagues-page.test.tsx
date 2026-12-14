@@ -13,8 +13,7 @@ import { RootAdminCustomerLeaguesPage } from './root-admin-customer-leagues-page
 
 const mocks = vi.hoisted(() => ({
   listCustomerLeagues: vi.fn(),
-  updateLeaguePlan: vi.fn(),
-  extendLeaguePlanRenewal: vi.fn(),
+  updateCustomerLeaguePlan: vi.fn(),
   extendRunningPlanRenewals: vi.fn(),
 }));
 
@@ -142,10 +141,9 @@ describe('RootAdminCustomerLeaguesPage', () => {
     expect(screen.getByTestId('root-admin-customer-league-dialog-preview')).toHaveTextContent('None');
   });
 
-  it('saves a changed plan and a picked preview extension, then returns to view mode and reloads the leagues', async () => {
+  it('saves a changed plan and a picked preview extension in one request, then returns to view mode and reloads the leagues', async () => {
     mocks.listCustomerLeagues.mockResolvedValue({ data: { leagues: LEAGUES } });
-    mocks.updateLeaguePlan.mockResolvedValue({ data: { league: {} } });
-    mocks.extendLeaguePlanRenewal.mockResolvedValue({ data: { league: {} } });
+    mocks.updateCustomerLeaguePlan.mockResolvedValue({ data: { league: {} } });
     renderPage();
 
     await openLeague('league-1');
@@ -155,15 +153,18 @@ describe('RootAdminCustomerLeaguesPage', () => {
     await waitFor(() => expect(screen.getByTestId('root-admin-customer-league-dialog-save')).toBeEnabled());
     fireEvent.click(screen.getByTestId('root-admin-customer-league-dialog-save'));
 
-    await waitFor(() => expect(mocks.extendLeaguePlanRenewal).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' }, body: { months: 6 } })));
-    expect(mocks.updateLeaguePlan).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' }, body: { plan: 'PREMIUM' } }));
+    await waitFor(() => expect(mocks.updateCustomerLeaguePlan).toHaveBeenCalledWith(expect.objectContaining({
+      path: { id: 'league-1' },
+      body: { plan: 'PREMIUM', extendRenewalMonths: 6 },
+    })));
+    expect(mocks.updateCustomerLeaguePlan).toHaveBeenCalledTimes(1);
     expect(await screen.findByTestId('root-admin-customer-league-dialog-edit')).toBeInTheDocument();
     await waitFor(() => expect(mocks.listCustomerLeagues).toHaveBeenCalledTimes(2));
   });
 
   it('sends only the plan when no extension is picked, and keeps a refused save in the form with its reason', async () => {
     mocks.listCustomerLeagues.mockResolvedValue({ data: { leagues: LEAGUES } });
-    mocks.updateLeaguePlan.mockResolvedValue({ error: { error: { code: 'LEAGUE_PLAN_NOT_AVAILABLE', message: 'That plan cannot be set.' } } });
+    mocks.updateCustomerLeaguePlan.mockResolvedValue({ error: { error: { code: 'LEAGUE_PLAN_NOT_AVAILABLE', message: 'That plan cannot be set.' } } });
     renderPage();
 
     await openLeague('league-1');
@@ -173,25 +174,24 @@ describe('RootAdminCustomerLeaguesPage', () => {
     fireEvent.click(screen.getByTestId('root-admin-customer-league-dialog-save'));
 
     expect(await screen.findByText(/That plan is not available yet\./)).toBeInTheDocument();
-    expect(mocks.extendLeaguePlanRenewal).not.toHaveBeenCalled();
+    expect(mocks.updateCustomerLeaguePlan).toHaveBeenCalledWith(expect.objectContaining({ body: { plan: 'FREE' } }));
     expect(screen.getByTestId('root-admin-customer-league-dialog-save')).toBeInTheDocument();
   });
 
-  it('says what was saved when the plan saves but the preview extension is refused, and reloads the leagues', async () => {
+  it('sends only the preview extension when the plan is unchanged, and reports a refused save with no half-saved message', async () => {
     mocks.listCustomerLeagues.mockResolvedValue({ data: { leagues: LEAGUES } });
-    mocks.updateLeaguePlan.mockResolvedValue({ data: { league: {} } });
-    mocks.extendLeaguePlanRenewal.mockResolvedValue({ error: { error: { code: 'LEAGUE_NOT_FOUND', message: 'League was not found.' } } });
+    mocks.updateCustomerLeaguePlan.mockResolvedValue({ error: { error: { code: 'LEAGUE_NOT_FOUND', message: 'League was not found.' } } });
     renderPage();
 
     await openLeague('league-1');
     fireEvent.click(screen.getByTestId('root-admin-customer-league-dialog-edit'));
-    fireEvent.change(screen.getByTestId('root-admin-customer-league-dialog-plan-input'), { target: { value: 'PREMIUM' } });
     fireEvent.change(screen.getByTestId('root-admin-customer-league-dialog-extend-input'), { target: { value: '3' } });
     await waitFor(() => expect(screen.getByTestId('root-admin-customer-league-dialog-save')).toBeEnabled());
     fireEvent.click(screen.getByTestId('root-admin-customer-league-dialog-save'));
 
-    expect(await screen.findByText(/Saved the plan, but not the preview end: League was not found\./)).toBeInTheDocument();
-    await waitFor(() => expect(mocks.listCustomerLeagues).toHaveBeenCalledTimes(2));
+    expect(await screen.findByTestId('root-admin-customer-league-dialog-save')).toBeInTheDocument();
+    await waitFor(() => expect(mocks.updateCustomerLeaguePlan).toHaveBeenCalledWith(expect.objectContaining({ body: { extendRenewalMonths: 3 } })));
+    expect(screen.queryByText(/Saved the plan/)).not.toBeInTheDocument();
   });
 
   it('opens the league named in the address, and Close drops it from the address', async () => {
@@ -214,7 +214,7 @@ describe('RootAdminCustomerLeaguesPage', () => {
     fireEvent.change(screen.getByTestId('root-admin-customer-league-dialog-plan-input'), { target: { value: 'FREE' } });
     fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
     expect(screen.getByTestId('root-admin-customer-league-dialog-plan')).toHaveTextContent('Pro');
-    expect(mocks.updateLeaguePlan).not.toHaveBeenCalled();
+    expect(mocks.updateCustomerLeaguePlan).not.toHaveBeenCalled();
 
     fireEvent.click(dialog.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByTestId('root-admin-customer-league-dialog')).not.toBeInTheDocument());

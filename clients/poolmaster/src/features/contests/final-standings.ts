@@ -37,9 +37,8 @@ function placeAt(position: number, rows: FinalRow[], metal: TrophyMetal): Winner
  * the board placed nobody.
  */
 export function describeFinalStandings(rows: readonly FinalRow[], locale?: string): FinalStandings | null {
-  const placed = rows
-    .filter((row): row is FinalRow & { position: number } => row.position !== null)
-    .sort((a, b) => a.position - b.position);
+  // Every board sends its entries best first (#3140), so the placed rows are in place order.
+  const placed = rows.filter((row): row is FinalRow & { position: number } => row.position !== null);
   const byPosition = new Map<number, FinalRow[]>();
   for (const row of placed) {
     byPosition.set(row.position, [...(byPosition.get(row.position) ?? []), row]);

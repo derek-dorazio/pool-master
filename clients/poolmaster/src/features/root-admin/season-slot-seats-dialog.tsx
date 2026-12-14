@@ -1,7 +1,7 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { ProviderPlayoffSeeds } from '@poolmaster/shared/domain';
-import { loadSeasonSlotProviderSeeds, setSeasonSeedGroupNames, setSeasonSlotBracketSeats, type SeasonSlotBracketSeatsDto } from '@/lib/api';
+import { loadSeasonSlotProviderSeeds, setSeasonSlotBracketSeats, type SeasonSlotBracketSeatsDto } from '@/lib/api';
 import { Button, FormField, FormModal, Input, Select, Text } from '@/features/shared/ui';
 import { throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
@@ -46,17 +46,18 @@ export function SeasonSlotSeatsDialog({
   const groupValues = groupsForm.watch();
 
   const saveMutation = useInvalidatingMutation({
+    // One request (#3132): the region names and the seats are saved together or not at all.
     mutationFn: async ({ values, names, groups }: { values: SeatValues; names: GroupNameValues; groups: SeatGroupValues }) => {
       const nameWrites = groupNameChanges(names, currentNames);
-      if (nameWrites.length > 0) {
-        const response = await setSeasonSeedGroupNames({ path: { seasonSlotId: seats.seasonSlotId }, body: { names: nameWrites } });
-        if (!response.data?.groups) throwApiError(response.error, 'The region names response is missing data.');
-      }
       const seatWrites = seats.editable ? seatChanges(values, current, groups, currentGroups) : [];
-      if (seatWrites.length > 0) {
-        const response = await setSeasonSlotBracketSeats({ path: { seasonSlotId: seats.seasonSlotId }, body: { seats: seatWrites } });
-        if (!response.data?.slot) throwApiError(response.error, 'The bracket seats response is missing data.');
-      }
+      const response = await setSeasonSlotBracketSeats({
+        path: { seasonSlotId: seats.seasonSlotId },
+        body: {
+          ...(nameWrites.length > 0 ? { seedGroupNames: nameWrites } : {}),
+          ...(seatWrites.length > 0 ? { seats: seatWrites } : {}),
+        },
+      });
+      if (!response.data?.slot) throwApiError(response.error, 'The bracket seats response is missing data.');
     },
     invalidates: [QueryKeys.rootAdmin.manageSport.seasonSlotBracketSeats(seats.seasonSlotId), ...invalidates],
     onSuccess: onClose,

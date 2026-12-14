@@ -30,6 +30,9 @@ import {
   isSlotStatusSettled,
   PLAYER_PICK_CONTEST_TYPES,
   rankTallies,
+  CONTEST_SETTLES_FROM,
+  CONTEST_STATUS_MOVES,
+  isDeclaredStatusMove,
 } from '@poolmaster/shared/domain';
 import type { FinalBoxScoreWait, FinalBoxScoreWaiting } from '../ingestion/stats/final-box-score-wait';
 import { loadPickEmScoring, loadPickEmWeekStandings, PickEmRulesMissingError } from './pick-em-standings';
@@ -77,14 +80,14 @@ function createNoopLogger(): LifecycleLogger {
 
 
 /**
- * What settlement never touches: a contest already settled, and a DRAFT. A draft
- * leaves only by being opened or deleted (#117), so completing one would publish a contest
- * nobody could enter to the league as finished. Its event starting leaves it a draft too.
+ * Whether settlement leaves a contest be: one already settled, and a DRAFT, the statuses
+ * `CONTEST_STATUS_MOVES` declares no move to COMPLETED from. A draft leaves only by being opened
+ * or deleted (#117), so completing one would publish a contest nobody could enter to the league
+ * as finished. Its event starting leaves it a draft too.
  */
-const NOT_SETTLED: readonly ContestStatus[] = [ContestStatus.COMPLETED, ContestStatus.DRAFT];
-
-/** Every status settlement may complete a contest from. */
-const SETTLEABLE = Object.values(ContestStatus).filter((status) => !NOT_SETTLED.includes(status));
+function isNotSettled(status: ContestStatus): boolean {
+  return !isDeclaredStatusMove(CONTEST_STATUS_MOVES, status, ContestStatus.COMPLETED);
+}
 
 /*
  * A covered slot settles once it is COMPLETED or CANCELLED (18.A, `isSlotStatusSettled`). A
@@ -232,7 +235,7 @@ export class ContestSettlementService {
    * `settleContest` leaves them alone, so the slot's job may queue them without harm.
    */
   async contestIdsToSettleOnSlot(seasonSlotId: string): Promise<string[]> {
-    return this.deps.contests.findIdsCoveringSeasonSlot(seasonSlotId, SETTLEABLE);
+    return this.deps.contests.findIdsCoveringSeasonSlot(seasonSlotId, CONTEST_SETTLES_FROM);
   }
 
   /**
@@ -246,7 +249,7 @@ export class ContestSettlementService {
    */
   async settleContest(contestId: string, input: { settleAt: Date }): Promise<ContestSettlementSummary> {
     const contest = await this.deps.contests.findById(contestId);
-    if (!contest || NOT_SETTLED.includes(contest.status)) return { contestId, ...NOTHING_SETTLED };
+    if (!contest || isNotSettled(contest.status)) return { contestId, ...NOTHING_SETTLED };
     return this.settle(contest, { settleAt: input.settleAt, resettleSeasonSlotId: null });
   }
 
@@ -403,7 +406,7 @@ export class ContestSettlementService {
       this.logger.info({ sportEventRoundMatchGameId, status: played?.game.status ?? null }, 'Skipped settling a Game\'s squares contests because the Game is no longer decided');
       return { contestIds: [], gameCancelled: false };
     }
-    const contests = await this.deps.contests.findSquaresOnGames([sportEventRoundMatchGameId], SETTLEABLE);
+    const contests = await this.deps.contests.findSquaresOnGames([sportEventRoundMatchGameId], CONTEST_SETTLES_FROM);
     return { contestIds: contests.map((contest) => contest.id), gameCancelled: played.game.status === MatchStatus.CANCELLED };
   }
 
@@ -420,7 +423,7 @@ export class ContestSettlementService {
       this.deps.contests.findById(input.contestId),
     ]);
     if (sportEvent === null || played === null || !isMatchDecided(played.game.status)) return false;
-    if (contest === null || contest.contestType !== ContestType.SQUARES || NOT_SETTLED.includes(contest.status)) return false;
+    if (contest === null || contest.contestType !== ContestType.SQUARES || isNotSettled(contest.status)) return false;
     const settled = await this.settleSquaresContest(contest, sportEvent, played, input.completedAt);
     return settled.completed;
   }
@@ -746,7 +749,7 @@ export class ContestSettlementService {
     if (contest.status === ContestStatus.COMPLETED) return false;
     // Its handler tells the league F1 or F2, the final results, by a job written with the move.
     return this.contestLifecycle.transition(contest.id, {
-      from: SETTLEABLE,
+      from: CONTEST_SETTLES_FROM,
       to: ContestStatus.COMPLETED,
       endsAt: finishedAt,
       settledAt: finishedAt,

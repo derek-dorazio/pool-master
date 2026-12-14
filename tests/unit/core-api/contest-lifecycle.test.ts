@@ -1,4 +1,4 @@
-import type { ContestRepository, ContestStatusTransition } from '@poolmaster/shared/db';
+import type { ContestRepository, ContestStatusMoveWrite } from '@poolmaster/shared/db';
 import { BackgroundJobType, ContestStatus } from '@poolmaster/shared/domain';
 import { ContestLifecycle } from '../../../packages/core-api/src/modules/contests/contest-lifecycle';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
@@ -14,17 +14,16 @@ const STARTS_AT = new Date('2026-05-02T20:00:00.000Z');
  * a `from` status move, and the write keeps the jobs it was handed for the ones that did.
  */
 function guardedContests(statuses: Record<string, ContestStatus>, options: { fails?: boolean } = {}) {
-  const written: Array<{ ids: readonly string[]; transition: ContestStatusTransition; jobTypes: string[] }> = [];
-  const move = (ids: readonly string[], transition: ContestStatusTransition): string[] => {
+  const written: Array<{ ids: readonly string[]; transition: ContestStatusMoveWrite; jobTypes: string[] }> = [];
+  const move = (ids: readonly string[], transition: ContestStatusMoveWrite): string[] => {
     if (options.fails) throw new Error('database unavailable');
-    const moved = ids.filter((id) => id in statuses && transition.from.includes(statuses[id]));
+    const moved = ids.filter((id) => id in statuses && (transition.from as readonly ContestStatus[]).includes(statuses[id]));
     for (const id of moved) statuses[id] = transition.to;
     written.push({ ids, transition, jobTypes: moved.length > 0 && transition.jobs ? transition.jobs(moved).map((job) => job.type) : [] });
     return moved;
   };
   const contests: ContestRepository = fakeContestRepo({
-    transitionStatus: mockFn<ContestRepository['transitionStatus']>(async (id, transition) => move([id], transition).length > 0),
-    transitionStatuses: mockFn<ContestRepository['transitionStatuses']>(async (ids, transition) => move(ids, transition)),
+    moveStatus: mockFn<ContestRepository['moveStatus']>(async (ids, transition) => move(ids, transition)),
   });
   return { contests, written, statuses };
 }
@@ -82,13 +81,13 @@ describe('ContestLifecycle.transition, one contest', () => {
   });
 
   it('keeps the causing event off the write: the sport event is the event\'s, not a contest column', async () => {
-    const { contests, written } = guardedContests({ 'contest-1': ContestStatus.ACTIVE });
+    const { contests, written } = guardedContests({ 'contest-1': ContestStatus.OPEN });
     const { contestLifecycle } = lifecycle(contests);
 
-    await contestLifecycle.transition('contest-1', { from: [ContestStatus.ACTIVE], to: ContestStatus.OPEN, startsAt: STARTS_AT, sportEventId: 'sport-event-1' });
+    await contestLifecycle.transition('contest-1', { from: [ContestStatus.OPEN], to: ContestStatus.ACTIVE, startsAt: STARTS_AT, sportEventId: 'sport-event-1' });
 
     expect(written[0]?.transition).not.toHaveProperty('sportEventId');
-    expect(written[0]?.jobTypes).toEqual([BackgroundJobType.CONTEST_REOPENED_EMAILS, BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.ACTIVATE_EVENT_CONTESTS]);
+    expect(written[0]?.jobTypes).toEqual([BackgroundJobType.CONTEST_STARTED_EMAILS, BackgroundJobType.REBUILD_LEADERBOARDS]);
   });
 });
 
