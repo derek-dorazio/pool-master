@@ -77,7 +77,7 @@ export function requireAuthUser(request: FastifyRequest): AuthUser {
 // ---------------------------------------------------------------------------
 
 /** The access token a request carries: the Bearer header, else the session cookie. */
-export function readRequestAccessToken(request: FastifyRequest): string | undefined {
+function readRequestAccessToken(request: FastifyRequest): string | undefined {
   const authHeader = request.headers.authorization;
   return authHeader?.startsWith('Bearer ')
     ? authHeader.slice(7)
@@ -93,7 +93,7 @@ export function readRequestAccessToken(request: FastifyRequest): string | undefi
  * user id, which Prisma reads as "omit this filter" — a widened query rather than an error. Every
  * caller turns the throw into a 401.
  */
-export function verifyAccessToken(accessToken: string, jwtSecret: string): AuthUser {
+function verifyAccessToken(accessToken: string, jwtSecret: string): AuthUser {
   const payload = jwt.verify(accessToken, jwtSecret);
   if (typeof payload === 'string') {
     throw new Error('Access token payload is not an object');
