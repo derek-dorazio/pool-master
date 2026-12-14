@@ -407,7 +407,7 @@ export type RegisterRequest = {
  */
 export type LoginRequest = {
     /**
-     * Username or email used to sign in to an existing account.
+     * Username or email used to sign in to an existing account: as long as the longest email or username an account can have.
      */
     identifier: string;
     /**
@@ -421,7 +421,7 @@ export type LoginRequest = {
  */
 export type PasswordResetRequest = {
     /**
-     * Email or username of the account to reset, matched the same way as sign in.
+     * Email or username of the account to reset, matched the same way as sign in, with the same length limit.
      */
     identifier: string;
 };

@@ -21,7 +21,7 @@
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import { AuthProvider, ColorScheme, PasswordResetLinkOutcome, TimeFormat, UserStatus } from '@poolmaster/shared/domain';
-import { EmailInputSchema, NewPasswordInputSchema } from './common.dto';
+import { EmailInputSchema, NewPasswordInputSchema, UsernameInputSchema } from './common.dto';
 
 export const UserStatusSchema = z.enum(UserStatus).describe(
   'An account\'s standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back '
@@ -78,14 +78,6 @@ export type UserResponse = z.infer<typeof UserResponseSchema>;
 // who is allowed to send it is the route's business, not the schema's. `account.dto.ts` is
 // deleted with them.
 
-/** A login username: unique across usernames and emails, because login accepts either. */
-const UsernameSchema = z
-  .string()
-  .trim()
-  .min(3)
-  .max(100)
-  .regex(/^\S+$/, 'Username cannot contain spaces');
-
 export const UserProfileUpdateRequestSchema = z.object({
   email: EmailInputSchema.describe('Updated primary contact email address.'),
   firstName: z
@@ -100,7 +92,7 @@ export const UserProfileUpdateRequestSchema = z.object({
     .min(1)
     .max(100)
     .describe('Updated last name.'),
-  username: UsernameSchema.optional().describe('Updated login username, unique across usernames AND emails because login accepts either (409 ACCOUNT_USERNAME_TAKEN). Left out, it is unchanged.'),
+  username: UsernameInputSchema.optional().describe('Updated login username, unique across usernames AND emails because login accepts either (409 ACCOUNT_USERNAME_TAKEN). Left out, it is unchanged.'),
   isRootAdmin: z.boolean().optional().describe('Whether the user holds the platform root-admin role after the save. Root admin only (403 otherwise); the platform keeps at least one root admin (409 ACCOUNT_LAST_ROOT_ADMIN), and a demotion revokes the user\'s sessions. Left out, it is unchanged.'),
 }).describe("Profile update payload: every field of one save, written together or not at all (#3132). Sent by the user themselves or by a root admin (access rule A6).");
 export type UserProfileUpdateRequest = z.infer<typeof UserProfileUpdateRequestSchema>;
