@@ -5,7 +5,6 @@ import {
   EventGrouping,
   LeaguePhase,
   MatchEnding,
-  MatchSide,
   MatchStatus,
   SlotKind,
   TemplateCoverageMode,
@@ -50,7 +49,7 @@ import { scoreKnockoutField } from '../../../packages/core-api/src/modules/scori
 import { expectDefined } from '../../support/expect-defined';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { roundSlot } from '../../support/round-slots';
-import { legacyMatch } from '../../support/match-sides';
+import { legacyMatch, MatchSide } from '../../support/match-sides';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { copiedRulesConfigurationId, newRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import type { ContestConfigTemplateDto } from '@poolmaster/shared/dto';

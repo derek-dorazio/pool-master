@@ -26,10 +26,8 @@ import {
 } from '@poolmaster/shared/generated/hey-api';
 import {
   ContestEntryStatus,
-
   ContestStatus,
   isAtPlace,
-  MatchSide,
   PickEmMode,
   PickOutcome,
   ContestType,
@@ -59,6 +57,7 @@ import { insertTestSportLeague } from '../support/test-sport-league';
 import { bracketMatch, dtoSideTeam, resultBody } from '../support/match-requests';
 import { setFieldRows } from './field-rows';
 import { tierSetSlotPath } from './tier-set-slot';
+import { MatchSide } from '../support/match-sides';
 
 // A two-week confidence pick'em season end to end over HTTP (#717). An admin releases two weeks,
 // each an eight-team basketball event whose four first-round games are the week (its later

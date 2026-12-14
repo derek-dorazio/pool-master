@@ -16,7 +16,7 @@ import {
   saveGamePicks,
   submitGamePicks,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestEntryStatus, ContestStatus, MatchSide, PickEmMode, ContestType, Sport } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, PickEmMode, ContestType, Sport } from '@poolmaster/shared/domain';
 import {
   BracketLeaderboardResponseSchema,
   GamePicksResponseSchema,
@@ -32,7 +32,7 @@ import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, t
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { entrySlotIdOf } from '../support/entry-slots';
 import { expectDefined } from '../support/expect-defined';
-import { HOME_SIDE, pickSideOf } from '../support/match-sides';
+import { HOME_SIDE, MatchSide, pickSideOf } from '../support/match-sides';
 import { withCurrentSeason } from '../support/event-edition';
 import { removeTestDefinition, TEST_DEFINITION_KEY, withTestDefinition } from '../support/test-slots';
 import { expectMatchesSchema } from '../support/expect-matches-schema';

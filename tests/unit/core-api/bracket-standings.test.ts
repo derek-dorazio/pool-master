@@ -13,7 +13,6 @@ import { expect } from '@jest/globals';
 import {
   ContestEntryStatus,
   ContestStatus,
-  MatchSide,
   PickOutcome,
   ContestType,
   SportEventStatus,
@@ -47,6 +46,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { buildPickEmLeaderboard } from '../../factories';
+import { MatchSide } from '../../support/match-sides';
 
 const T0 = new Date('2027-03-01T00:00:00.000Z');
 /** The bracket tips off at noon on 18 March; the test's clock is set either side of it. */

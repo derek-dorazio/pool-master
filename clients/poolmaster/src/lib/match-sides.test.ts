@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { HomeAway, MatchSide, MatchSideOutcome } from '@poolmaster/shared/domain';
-import { homeAwayMatchFixture } from '@/features/contests/test/match-fixtures';
+import { HomeAway, MatchSideOutcome } from '@poolmaster/shared/domain';
+import { homeAwayMatchFixture, MatchSide } from '@/features/contests/test/match-fixtures';
 import { billedSides, isTied, opposingSide, sideOfTeam, teamOn, winningSide } from './match-sides';
 
 describe('match sides', () => {

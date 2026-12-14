@@ -5,7 +5,7 @@
  * published match DTO, so an assertion on the API names home and away while the wire carries
  * sides.
  */
-import { HomeAway, MatchSide, MatchSideOutcome, PeriodKind, sideNumberOfMatchSide, type MatchEnding } from '@poolmaster/shared/domain';
+import { HomeAway, MatchSideOutcome, PeriodKind, type MatchEnding } from '@poolmaster/shared/domain';
 import type {
   LoadSportEventBracketRequest,
   RecordSportEventMatchPeriodScoreRequest,
@@ -14,6 +14,7 @@ import type {
   SportEventRoundMatchDto,
   UpdateSportEventRoundMatchRequest,
 } from '@poolmaster/shared/dto/bracket.dto';
+import { MatchSide, sideNumberOfMatchSide } from './match-sides';
 
 const HOME = sideNumberOfMatchSide(MatchSide.HOME);
 const AWAY = sideNumberOfMatchSide(MatchSide.AWAY);
