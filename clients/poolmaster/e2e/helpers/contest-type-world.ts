@@ -48,18 +48,26 @@ export async function servedTemplates(admin: Call): Promise<ContestConfigTemplat
 }
 
 /**
- * The sport league the world plays in: the one whose templates cover the most of the contest
- * types the API serves, so one kind of event (a game between two teams) holds every row. Ties go
- * to the league the API lists first. A league is chosen by what it offers, never by its name.
+ * The sport leagues the world may play in: those whose templates cover the most of the contest
+ * types the API serves, so one kind of event (a game between two teams) holds every row, in the
+ * order the API lists them. A league is chosen by what it offers, never by its name; the spec takes
+ * the first whose rows' slots each release one game (`NotOneGameError` moves it to the next).
  */
-export function widestSportLeague(templates: readonly ContestConfigTemplateDto[]): string {
+export function widestSportLeagues(templates: readonly ContestConfigTemplateDto[]): string[] {
   const typesByLeague = new Map<string, Set<string>>();
   for (const template of templates) {
     typesByLeague.set(template.sportLeagueId, (typesByLeague.get(template.sportLeagueId) ?? new Set()).add(template.contestType));
   }
-  const widest = [...typesByLeague].sort((left, right) => right[1].size - left[1].size).at(0);
-  if (!widest) throw new Error('the API serves no active contest template');
-  return widest[0];
+  const most = Math.max(0, ...[...typesByLeague.values()].map((types) => types.size));
+  if (most === 0) throw new Error('the API serves no active contest template');
+  return [...typesByLeague].filter(([, types]) => types.size === most).map(([sportLeagueId]) => sportLeagueId);
+}
+
+/** A slot definition whose released test event holds other than one game: its row needs another league's slot. */
+export class NotOneGameError extends Error {
+  constructor(readonly seasonSlotId: string, message: string) {
+    super(message);
+  }
 }
 
 /** The template a commissioner starts from for a contest type in the league: its default, else its first. */
@@ -127,7 +135,7 @@ export async function buildGameEvent(
   await admin('post', `/api/v1/events/${event.id}/release`);
   const { games } = await admin<{ games: unknown[] }>('get', `/api/v1/events/${event.id}/squares-games`);
   if (games.length !== 1) {
-    throw new Error(`slot definition ${input.slotDefinitionId} released with ${games.length} games, not one: pick a single-game definition for its row`);
+    throw new NotOneGameError(slot.id, `slot definition ${input.slotDefinitionId} released with ${games.length} games, not one: pick a single-game definition for its row`);
   }
   return { eventId: event.id, seasonSlotId: slot.id };
 }
