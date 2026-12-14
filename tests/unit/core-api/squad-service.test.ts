@@ -98,8 +98,8 @@ describe('SquadService', () => {
   };
   const prisma = asPrismaClient(prismaDouble);
 
-  const userRepo = fakeUserRepo({ findById: jest.fn() });
-  const userFindById = userRepo.findById as jest.Mock;
+  const userFindById = jest.fn();
+  const userRepo = fakeUserRepo({ findById: userFindById });
 
   beforeEach(() => {
     jest.resetAllMocks();

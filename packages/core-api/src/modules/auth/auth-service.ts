@@ -136,10 +136,13 @@ export class AuthService {
       authProvider: AuthProvider.EMAIL,
       ...(preferences.timezone !== undefined && { timezone: preferences.timezone }),
       ...(preferences.locale !== undefined && { locale: preferences.locale }),
-    }, { passwordHash }).catch((error: unknown) => {
+    }, { passwordHash }).catch(async (error: unknown) => {
       // A sign-up sent at the same moment passed the check above too and took the address or
-      // username first (#2869): answer as the check does.
+      // username first (#2869): answer as the check does, by running it again. Which unique
+      // index Postgres reports when both are taken (a username that is the email) depends on
+      // the indexes' build order, so the key alone cannot say which refusal comes first.
       const taken = takenKeyOf(error);
+      if (taken !== null) await this.assertIdentifierAvailability(normalizedUsername, normalizedEmail);
       if (taken === UniqueKey.USER_EMAIL) throw emailTakenError();
       if (taken === UniqueKey.USER_USERNAME) throw usernameTakenError();
       throw error;

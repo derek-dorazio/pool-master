@@ -1816,7 +1816,7 @@ export interface paths {
         };
         /**
          * Get the championship calendar
-         * @description The league's championship years, open and closed, the year it is in now and what still holds each open year open: each sport league's last Season slot of the year still to finish ("closes after the Super Bowl") and its contests not yet final. Every screen that names a championship year reads it from here, never from the calendar (#2021). Names only years, slots and contest names, so it is not gated by plan. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. Who may call: LEAGUE_MEMBER, ROOT_ADMIN.
+         * @description The league's championship years, open and closed, the year it is in now and what still holds each open year open: each sport league's last Season slot of the year still to finish ("closes after the Super Bowl") and its contests not yet final. Every screen that names a championship year reads it from here, never from the calendar (#2021). Also `offeredYears`, the years the year pickers offer, which follow the league's plan (PAST_YEARS, CUP_STANDINGS) so no page merges or filters year lists (#3135). Names only years, slots and contest names, so it is not gated by plan. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. Who may call: LEAGUE_MEMBER, ROOT_ADMIN.
          */
         get: operations["getChampionshipCalendar"];
         put?: never;
@@ -1996,9 +1996,49 @@ export interface paths {
         };
         /**
          * List a year's final contests
-         * @description Every completed contest of the league in the championship year (its Season's year, however late it went final), newest first, with its winners and whether it counted. With squadId, only the counted contests that squad placed in; with squadId and place, only those it finished in that place, so each list matches the finish matrix. With finishOf, each contest carries that squad's finish (its place, from its best entry) without the list narrowing: Contests > Past shows the viewer's team's place this way (#1570). With finishedSince, only the contests that went final at or after it: League Home's last few days of finals (#1782). No paging: a league finishes a few hundred contests a year at most. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. Who may call: LEAGUE_MEMBER, ROOT_ADMIN.
+         * @description Every completed contest of the league in the championship year (its Season's year, however late it went final), newest first, with its winners and whether it counted. With squadId, only the counted contests that squad placed in; with squadId and place, only those it finished in that place, so each list matches the finish matrix. With finishOf, each contest carries that squad's finish (its place, from its best entry) without the list narrowing: Contests > Past shows the viewer's team's place this way (#1570). League Home's last few days of finals are `listRecentlyFinalContests`. No paging: a league finishes a few hundred contests a year at most. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. Who may call: LEAGUE_MEMBER, ROOT_ADMIN.
          */
         get: operations["listContestResults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leagues/{id}/history/squads/{squadId}/latest-contests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a squad's latest past contests
+         * @description A team's newest three past contests, the ones it entered, newest first, each with its finish, and whether All would show more (#1763, #3135): My team's Past contests before All. Early in a year they run back into the year before. All lists a year at a time with `listContestResults` (finishOf and enteredOnly). A squad of another league is 404 SQUAD_NOT_FOUND. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. Who may call: LEAGUE_MEMBER, ROOT_ADMIN.
+         */
+        get: operations["getSquadLatestContests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leagues/{id}/history/recently-final": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the recently final contests
+         * @description The league's contests that went final in the last three days, whatever championship year each counts in, newest first (#1763, #3135): League Home's More contests. Each is listed as `listContestResults` lists it; with finishOf, each carries that squad's finish. The window is the API's, so a page neither keeps it nor re-filters or re-sorts the answer. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. Who may call: LEAGUE_MEMBER, ROOT_ADMIN.
+         */
+        get: operations["listRecentlyFinalContests"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4793,14 +4833,14 @@ export interface components {
         };
         /** @description Login payload for an existing username-or-email/password account. */
         LoginRequest: {
-            /** @description Username or email used to sign in to an existing account. */
+            /** @description Username or email used to sign in to an existing account: as long as the longest email or username an account can have. */
             identifier: string;
             /** @description Existing password for the account. */
             password: string;
         };
         /** @description Asks for a password reset link. The answer is the same whether or not an account matches. */
         PasswordResetRequest: {
-            /** @description Email or username of the account to reset, matched the same way as sign in. */
+            /** @description Email or username of the account to reset, matched the same way as sign in, with the same length limit. */
             identifier: string;
         };
         /** @description The answer to a password reset request, the same whether or not an account matched. */
@@ -6980,6 +7020,8 @@ export interface components {
                     name: string;
                 }[];
             }[];
+            /** @description The years Championships and a team's history offer in their year picker (#3135), newest first, for the league's plan: with PAST_YEARS every year in `years` and, with CUP_STANDINGS, every season the league has a cup in; without PAST_YEARS only the open years. The pages read this one list and merge nothing. */
+            offeredYears: number[];
         };
         /** @description Commissioner request payload for creating a new private league. */
         CreateLeagueRequest: {
@@ -32125,15 +32167,72 @@ export interface components {
             /** @description With squadId, only the counted contests the squad finished in this place: its matrix cell. Refused without squadId (400 SQUAD_ID_REQUIRED). */
             place?: number;
             /**
-             * Format: date-time
-             * @description Only the contests that went final at or after this instant, within the year (#1782): League Home lists the last few days' finals without reading the whole year.
-             */
-            finishedSince?: string;
-            /**
              * Format: uuid
              * @description The squad whose finish each listed contest carries in squadFinish, without narrowing the list (#1570): any finish of its in the contest, counted or not. Defaults to squadId. A squad outside the league is 404 SQUAD_NOT_FOUND.
              */
             finishOf?: string;
+            /** @description True lists only the contests finishOf's squad has an entry in, placed or not (#3135): a team's Past contests, a year at a time. Refused without finishOf or squadId (400 SQUAD_ID_REQUIRED). */
+            enteredOnly?: boolean;
+        };
+        /** @description Whose finish each recently final contest carries. */
+        ListRecentlyFinalContestsQuery: {
+            /**
+             * Format: uuid
+             * @description The squad whose finish each listed contest carries in squadFinish: the viewer's team on League Home. A squad outside the league is 404 SQUAD_NOT_FOUND.
+             */
+            finishOf?: string;
+        };
+        /** @description A team's latest past contests (#3135), for My team's Past contests before All. */
+        SquadLatestContestsResponse: {
+            /** @description The team's newest past contests, the ones it entered, newest first, at most three: early in a year they run back into the year before. */
+            contests: {
+                /** Format: uuid */
+                contestId: string;
+                name: string;
+                /** @description The sports league its events are in, such as "PGA Tour". */
+                sportLeagueName: string;
+                /** @enum {string} */
+                contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
+                /**
+                 * Format: date-time
+                 * @description When it went final (instant).
+                 */
+                completedAt: string;
+                /** @description Entries ranked in it; for a squares contest, every entry in it. 0 when nobody placed. */
+                rankedEntryCount: number;
+                /**
+                 * @description COUNTED: squads placed and earned championship points. NOT_COUNTED: its places earn nothing, as the championship profile decides (#2035); not written since cup weights went (#2023). NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes.
+                 * @enum {string}
+                 */
+                count: "COUNTED" | "NOT_COUNTED" | "NO_RESULT" | "NOT_IN_CHAMPIONSHIP";
+                /** @description The squads that finished 1st, several on a tie, in name order; empty when nobody placed, and for a squares contest. */
+                winners: {
+                    /** Format: uuid */
+                    squadId: string;
+                    /** @description The squad's current name. */
+                    squadName: string;
+                    /**
+                     * @description The squad's built-in team icon.
+                     * @enum {string}
+                     */
+                    squadIconKey: "CAPTAIN_SMILE_SUNSET" | "CAPTAIN_SMILE_FIELD" | "CAPTAIN_SMILE_OCEAN" | "CAPTAIN_SMILE_MIDNIGHT" | "CAPTAIN_SMILE_CANDY" | "CAPTAIN_WINK_SUNSET" | "CAPTAIN_WINK_FIELD" | "CAPTAIN_WINK_OCEAN" | "CAPTAIN_WINK_MIDNIGHT" | "CAPTAIN_WINK_CANDY" | "CHAMPION_BEARD_SUNSET" | "CHAMPION_BEARD_FIELD" | "CHAMPION_BEARD_OCEAN" | "CHAMPION_BEARD_MIDNIGHT" | "CHAMPION_BEARD_CANDY" | "MAVERICK_MASK_SUNSET" | "MAVERICK_MASK_FIELD" | "MAVERICK_MASK_OCEAN" | "MAVERICK_MASK_MIDNIGHT" | "MAVERICK_MASK_CANDY" | "STARFACE_SUNSET" | "STARFACE_FIELD" | "STARFACE_OCEAN" | "STARFACE_MIDNIGHT" | "STARFACE_CANDY" | "HELMET_STRIPE_SUNSET" | "HELMET_STRIPE_FIELD" | "HELMET_STRIPE_OCEAN" | "HELMET_STRIPE_MIDNIGHT" | "HELMET_STRIPE_CANDY" | "HELMET_BOLT_SUNSET" | "HELMET_BOLT_FIELD" | "HELMET_BOLT_OCEAN" | "HELMET_BOLT_MIDNIGHT" | "HELMET_BOLT_CANDY" | "HELMET_HORN_SUNSET" | "HELMET_HORN_FIELD" | "HELMET_HORN_OCEAN" | "HELMET_HORN_MIDNIGHT" | "HELMET_HORN_CANDY" | "HELMET_WING_SUNSET" | "HELMET_WING_FIELD" | "HELMET_WING_OCEAN" | "HELMET_WING_MIDNIGHT" | "HELMET_WING_CANDY" | "HELMET_GRID_SUNSET" | "HELMET_GRID_FIELD" | "HELMET_GRID_OCEAN" | "HELMET_GRID_MIDNIGHT" | "HELMET_GRID_CANDY" | "GOLF_BAG_SUNSET" | "GOLF_BAG_FIELD" | "GOLF_BAG_OCEAN" | "GOLF_BAG_MIDNIGHT" | "GOLF_BAG_CANDY" | "WHISTLE_BADGE_SUNSET" | "WHISTLE_BADGE_FIELD" | "WHISTLE_BADGE_OCEAN" | "WHISTLE_BADGE_MIDNIGHT" | "WHISTLE_BADGE_CANDY" | "STOPWATCH_BADGE_SUNSET" | "STOPWATCH_BADGE_FIELD" | "STOPWATCH_BADGE_OCEAN" | "STOPWATCH_BADGE_MIDNIGHT" | "STOPWATCH_BADGE_CANDY" | "MEGAPHONE_SUNSET" | "MEGAPHONE_FIELD" | "MEGAPHONE_OCEAN" | "MEGAPHONE_MIDNIGHT" | "MEGAPHONE_CANDY" | "FOAM_FINGER_SUNSET" | "FOAM_FINGER_FIELD" | "FOAM_FINGER_OCEAN" | "FOAM_FINGER_MIDNIGHT" | "FOAM_FINGER_CANDY" | "BULL_HEAD_SUNSET" | "BULL_HEAD_FIELD" | "BULL_HEAD_OCEAN" | "BULL_HEAD_MIDNIGHT" | "BULL_HEAD_CANDY" | "LUCKY_DUCK_SUNSET" | "LUCKY_DUCK_FIELD" | "LUCKY_DUCK_OCEAN" | "LUCKY_DUCK_MIDNIGHT" | "LUCKY_DUCK_CANDY" | "TURBO_TURTLE_SUNSET" | "TURBO_TURTLE_FIELD" | "TURBO_TURTLE_OCEAN" | "TURBO_TURTLE_MIDNIGHT" | "TURBO_TURTLE_CANDY" | "FIRE_PIZZA_SUNSET" | "FIRE_PIZZA_FIELD" | "FIRE_PIZZA_OCEAN" | "FIRE_PIZZA_MIDNIGHT" | "FIRE_PIZZA_CANDY" | "BANANA_BAT_SUNSET" | "BANANA_BAT_FIELD" | "BANANA_BAT_OCEAN" | "BANANA_BAT_MIDNIGHT" | "BANANA_BAT_CANDY";
+                }[];
+                /** @description The finish of `finishOf`, else of the squadId filter's squad; null without either, when that squad did not place in the contest, and for a squares contest. */
+                squadFinish: {
+                    /** @description The squad's place from its best entry, 1 best. */
+                    place: number;
+                    /** @description Whether another squad shares this place. */
+                    tied: boolean;
+                    /** @description The place as shown: "T2" for a shared 2nd. */
+                    displayPlace: string;
+                    /** @description Championship points in tenths of a point, as earned at settlement: 725 is 72.5. */
+                    points: number;
+                } | null;
+                /** @description Whether the squad `squadFinish` is for had an entry in the contest, placed or not: a team's Past contests are the ones it entered. False without `finishOf` or the squadId filter. */
+                squadEntered: boolean;
+            }[];
+            /** @description Whether All would show more: a contest past these, or another year with finished contests. */
+            hasMore: boolean;
         };
         /** @description A squad's finish in one Season's contest of a recurring contest. */
         RecurringContestFinishDto: {
@@ -41102,10 +41201,10 @@ export interface operations {
                 squadId?: string;
                 /** @description With squadId, only the counted contests the squad finished in this place: its matrix cell. Refused without squadId (400 SQUAD_ID_REQUIRED). */
                 place?: number;
-                /** @description Only the contests that went final at or after this instant, within the year (#1782): League Home lists the last few days' finals without reading the whole year. */
-                finishedSince?: string;
                 /** @description The squad whose finish each listed contest carries in squadFinish, without narrowing the list (#1570): any finish of its in the contest, counted or not. Defaults to squadId. A squad outside the league is 404 SQUAD_NOT_FOUND. */
                 finishOf?: string;
+                /** @description True lists only the contests finishOf's squad has an entry in, placed or not (#3135): a team's Past contests, a year at a time. Refused without finishOf or squadId (400 SQUAD_ID_REQUIRED). */
+                enteredOnly?: boolean;
             };
             header?: never;
             path: {
@@ -41131,6 +41230,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getSquadLatestContests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                squadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A team's latest past contests (#3135), for My team's Past contests before All. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SquadLatestContestsResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listRecentlyFinalContests: {
+        parameters: {
+            query?: {
+                /** @description The squad whose finish each listed contest carries in squadFinish: the viewer's team on League Home. A squad outside the league is 404 SQUAD_NOT_FOUND. */
+                finishOf?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A year's final contests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContestResultListResponse"];
                 };
             };
             /** @description Standard API error envelope. */

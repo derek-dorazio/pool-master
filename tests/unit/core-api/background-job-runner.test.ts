@@ -724,13 +724,11 @@ describe('background job runner (#1440)', () => {
   it('never rejects a drain when a claim fails: it logs the error and the next drain runs the job', async () => {
     const { jobs, handler, runner, queue, logger } = setup();
     await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
-    const claimDue = jobs.claimDue;
-    jobs.claimDue = () => Promise.reject(new Error('connection reset'));
+    jest.spyOn(jobs, 'claimDue').mockRejectedValueOnce(new Error('connection reset'));
 
     await expect(runner.drain()).resolves.toBeUndefined();
     expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'backgroundJobs.runner.failure' }), expect.any(String));
 
-    jobs.claimDue = claimDue;
     await runner.drain();
     expect(handler).toHaveBeenCalledTimes(1);
   });

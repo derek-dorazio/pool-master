@@ -471,22 +471,22 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     };
   }
 
-  membershipRepo.create = outsideTransactionGuard('memberships.create', membershipRepo.create);
-  membershipRepo.changeRole = outsideTransactionGuard('memberships.changeRole', membershipRepo.changeRole);
-  membershipRepo.rejoinAsMember = outsideTransactionGuard('memberships.rejoinAsMember', membershipRepo.rejoinAsMember);
-  membershipRepo.inactivate = outsideTransactionGuard('memberships.inactivate', membershipRepo.inactivate);
-  squadRepo.create = outsideTransactionGuard('squads.create', squadRepo.create);
-  squadRepo.editDetails = outsideTransactionGuard('squads.editDetails', squadRepo.editDetails);
-  squadRepo.inactivate = outsideTransactionGuard('squads.inactivate', squadRepo.inactivate);
-  squadRepo.activate = outsideTransactionGuard('squads.activate', squadRepo.activate);
-  squadMembershipRepo.create = outsideTransactionGuard('squadMemberships.create', squadMembershipRepo.create);
-  squadMembershipRepo.reactivate = outsideTransactionGuard('squadMemberships.reactivate', squadMembershipRepo.reactivate);
-  squadMembershipRepo.reseat = outsideTransactionGuard('squadMemberships.reseat', squadMembershipRepo.reseat);
-  squadMembershipRepo.inactivate = outsideTransactionGuard('squadMemberships.inactivate', squadMembershipRepo.inactivate);
-  ownerInvitationRepo.create = outsideTransactionGuard('ownerInvitations.create', ownerInvitationRepo.create);
-  ownerInvitationRepo.revokePending = outsideTransactionGuard('ownerInvitations.revokePending', ownerInvitationRepo.revokePending);
-  ownerInvitationRepo.acceptPending = outsideTransactionGuard('ownerInvitations.acceptPending', ownerInvitationRepo.acceptPending);
-  ownerInvitationRepo.revokePendingBySquad = outsideTransactionGuard('ownerInvitations.revokePendingBySquad', ownerInvitationRepo.revokePendingBySquad);
+  membershipRepo.create = outsideTransactionGuard('memberships.create', membershipRepo.create.bind(membershipRepo));
+  membershipRepo.changeRole = outsideTransactionGuard('memberships.changeRole', membershipRepo.changeRole.bind(membershipRepo));
+  membershipRepo.rejoinAsMember = outsideTransactionGuard('memberships.rejoinAsMember', membershipRepo.rejoinAsMember.bind(membershipRepo));
+  membershipRepo.inactivate = outsideTransactionGuard('memberships.inactivate', membershipRepo.inactivate.bind(membershipRepo));
+  squadRepo.create = outsideTransactionGuard('squads.create', squadRepo.create.bind(squadRepo));
+  squadRepo.editDetails = outsideTransactionGuard('squads.editDetails', squadRepo.editDetails.bind(squadRepo));
+  squadRepo.inactivate = outsideTransactionGuard('squads.inactivate', squadRepo.inactivate.bind(squadRepo));
+  squadRepo.activate = outsideTransactionGuard('squads.activate', squadRepo.activate.bind(squadRepo));
+  squadMembershipRepo.create = outsideTransactionGuard('squadMemberships.create', squadMembershipRepo.create.bind(squadMembershipRepo));
+  squadMembershipRepo.reactivate = outsideTransactionGuard('squadMemberships.reactivate', squadMembershipRepo.reactivate.bind(squadMembershipRepo));
+  squadMembershipRepo.reseat = outsideTransactionGuard('squadMemberships.reseat', squadMembershipRepo.reseat.bind(squadMembershipRepo));
+  squadMembershipRepo.inactivate = outsideTransactionGuard('squadMemberships.inactivate', squadMembershipRepo.inactivate.bind(squadMembershipRepo));
+  ownerInvitationRepo.create = outsideTransactionGuard('ownerInvitations.create', ownerInvitationRepo.create.bind(ownerInvitationRepo));
+  ownerInvitationRepo.revokePending = outsideTransactionGuard('ownerInvitations.revokePending', ownerInvitationRepo.revokePending.bind(ownerInvitationRepo));
+  ownerInvitationRepo.acceptPending = outsideTransactionGuard('ownerInvitations.acceptPending', ownerInvitationRepo.acceptPending.bind(ownerInvitationRepo));
+  ownerInvitationRepo.revokePendingBySquad = outsideTransactionGuard('ownerInvitations.revokePendingBySquad', ownerInvitationRepo.revokePendingBySquad.bind(ownerInvitationRepo));
 
   /**
    * The repository a transaction's work sees. Each call is looked up on the world's repository

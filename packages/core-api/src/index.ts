@@ -375,6 +375,8 @@ export function buildApp(options: BuildAppOptions = {}) {
     championship: championshipService,
     cups: cupService,
     closedYears: adapters.leagueChampionshipYears,
+    contests: adapters.contests,
+    now: systemClock,
     logger: app.log,
   });
   // A closed year's review goes out by itself (#2666), on its own job.

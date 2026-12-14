@@ -32,6 +32,9 @@ import { buildLeague } from '../../factories';
 import { CUP_CONTESTS_PROFILE, STANDARD_PROFILE, scoringOn } from '../../support/points-profiles';
 import type { ChampionshipScoring } from '../../../packages/core-api/src/modules/championship/service';
 
+/** The history service's clock: only where League Home's recently final window opens. */
+const HISTORY_NOW = new Date('2026-04-10T12:00:00.000Z');
+
 const LEAGUE = 'league-1';
 
 function squad(id: string, name: string, leagueId = LEAGUE): Squad {
@@ -52,6 +55,11 @@ const BIRDIES = squad('birdies', 'Birdies');
 const BOGEYS = squad('bogeys', 'Bogeys');
 const SQUADS = [EAGLES, BIRDIES, BOGEYS];
 
+/** The league's years with a final contest, newest first, as the contest repository answers. */
+function finishedYears(finishes: InMemoryChampionship): number[] {
+  return [...new Set(finishes.finalContests.map((row) => row.contest.championshipYear))].sort((left, right) => right - left);
+}
+
 function build({ hallOfLameVisible = true, scoring = scoringOn() }: { hallOfLameVisible?: boolean; scoring?: ChampionshipScoring } = {}) {
   const finishes = new InMemoryChampionship();
   const service = new HistoryService({
@@ -64,6 +72,8 @@ function build({ hallOfLameVisible = true, scoring = scoringOn() }: { hallOfLame
     championship: { scoringOf: jest.fn().mockResolvedValue(scoring), getAllYears: jest.fn().mockResolvedValue([]), getYear: jest.fn(), listYears: jest.fn().mockResolvedValue([]) },
     cups: { listLeagueSeasons: jest.fn().mockResolvedValue([]), listSeasonCups: jest.fn().mockResolvedValue([]) },
     closedYears: finishes,
+    now: () => HISTORY_NOW,
+    contests: { findFinishedYearsByLeague: jest.fn(() => Promise.resolve(finishedYears(finishes))) },
   });
   const contest = (id: string, completedAt: string | null, overrides: Partial<FinalContest> = {}) => {
     finishes.finalContests.push({
@@ -295,6 +305,110 @@ describe('HistoryService (#837)', () => {
     expect(read.mock.calls).toEqual([[LEAGUE, { championshipYear: 2026, finishedSince: since }], [LEAGUE, { championshipYear: 2026 }]]);
   });
 
+  it('lists the contests gone final in the last three days by the service\'s clock, whatever year each counts in, newest first, each with finishOf\'s finish (#3135)', async () => {
+    const { contest, finish, service } = build();
+    // HISTORY_NOW is 2026-04-10 12:00: the window opens 2026-04-07 12:00.
+    contest('bowl', '2026-04-08T03:00:00.000Z', { championshipYear: 2025 });
+    finish('bowl', 2025, [['eagles', 1, 1]], new Date('2026-04-08T04:00:00.000Z'));
+    contest('masters', '2026-04-09T22:00:00.000Z');
+    finish('masters', 2026, [['bogeys', 1, 1], ['eagles', 2, 1]], new Date('2026-04-09T23:00:00.000Z'));
+    contest('too-old', '2026-04-07T11:00:00.000Z');
+    finish('too-old', 2026, [['eagles', 1, 1]], new Date('2026-04-07T11:30:00.000Z'));
+
+    const recent = await service.listRecentlyFinal(LEAGUE, 'eagles');
+
+    expect(recent.map((row) => [row.contestId, row.squadFinish?.place])).toEqual([['masters', 2], ['bowl', 1]]);
+  });
+
+  it('lists no recent finals and reads no year when nothing went final in the window', async () => {
+    const { contest, finish, finishes, service } = build();
+    contest('too-old', '2026-03-01T11:00:00.000Z');
+    finish('too-old', 2026, [['eagles', 1, 1]], new Date('2026-03-01T11:30:00.000Z'));
+    const read = jest.spyOn(finishes, 'findFinalContests');
+
+    await expect(service.listRecentlyFinal(LEAGUE, undefined)).resolves.toEqual([]);
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('lists only the contests finishOf\'s team entered when asked for entered contests, placed or not', async () => {
+    const { contest, finish, finishes, service } = build();
+    contest('masters', '2026-04-13T22:00:00.000Z');
+    finish('masters', 2026, [['eagles', 1, 1]]);
+    contest('open', '2026-06-15T22:00:00.000Z');
+    finish('open', 2026, [['eagles', 1, 1]]);
+    finishes.entrySquads.push({ contestId: 'masters', squadId: 'eagles' }, { contestId: 'masters', squadId: 'birdies' }, { contestId: 'open', squadId: 'eagles' });
+
+    const birdies = await service.listYearContests(LEAGUE, 2026, { finishOf: 'birdies', enteredOnly: true });
+
+    expect(birdies.map((row) => [row.contestId, row.squadFinish, row.squadEntered])).toEqual([['masters', null, true]]);
+  });
+
+  it('refuses entered contests asked for without a team', async () => {
+    const { service } = build();
+
+    await expect(service.listYearContests(LEAGUE, 2026, { enteredOnly: true })).rejects.toBeInstanceOf(HistorySquadRequiredError);
+  });
+
+  describe('a team\'s latest past contests (#3135)', () => {
+    function entered(context: ReturnType<typeof build>, id: string, completedAt: string, championshipYear: number, squadId = 'eagles') {
+      context.contest(id, completedAt, { championshipYear });
+      context.finish(id, championshipYear, [[squadId, 1, 1]]);
+      context.finishes.entrySquads.push({ contestId: id, squadId });
+    }
+
+    it('lists the newest three contests the team entered in the newest year, newest first, and says All shows more', async () => {
+      const context = build();
+      entered(context, 'jan', '2026-01-10T00:00:00.000Z', 2026);
+      entered(context, 'feb', '2026-02-10T00:00:00.000Z', 2026);
+      entered(context, 'mar', '2026-03-10T00:00:00.000Z', 2026);
+      entered(context, 'apr', '2026-04-10T00:00:00.000Z', 2026);
+      entered(context, 'not-ours', '2026-04-11T00:00:00.000Z', 2026, 'birdies');
+
+      const latest = await context.service.listSquadLatestContests(LEAGUE, 'eagles');
+
+      expect(latest.contests.map((row) => row.contestId)).toEqual(['apr', 'mar', 'feb']);
+      expect(latest.hasMore).toBe(true);
+    });
+
+    it('runs back into the year before when the newest year holds fewer than three of the team\'s contests', async () => {
+      const context = build();
+      entered(context, 'old-1', '2025-05-10T00:00:00.000Z', 2025);
+      entered(context, 'old-2', '2025-09-10T00:00:00.000Z', 2025);
+      entered(context, 'old-3', '2025-11-10T00:00:00.000Z', 2025);
+      entered(context, 'new', '2026-01-10T00:00:00.000Z', 2026);
+
+      const latest = await context.service.listSquadLatestContests(LEAGUE, 'eagles');
+
+      expect(latest.contests.map((row) => row.contestId)).toEqual(['new', 'old-3', 'old-2']);
+      expect(latest.hasMore).toBe(true);
+    });
+
+    it('lists every contest and says All shows nothing more when the league has one year with at most three', async () => {
+      const context = build();
+      entered(context, 'jan', '2026-01-10T00:00:00.000Z', 2026);
+      entered(context, 'feb', '2026-02-10T00:00:00.000Z', 2026);
+
+      await expect(context.service.listSquadLatestContests(LEAGUE, 'eagles')).resolves.toMatchObject({ hasMore: false });
+    });
+
+    it('lists nothing and reads no year when the league has no final contest', async () => {
+      const context = build();
+      const read = jest.spyOn(context.finishes, 'findFinalContests');
+
+      await expect(context.service.listSquadLatestContests(LEAGUE, 'eagles')).resolves.toEqual({ contests: [], hasMore: false });
+      expect(read).not.toHaveBeenCalled();
+    });
+
+    it('refuses a team of another league, with or without a finished year', async () => {
+      const empty = build();
+      const withYear = build();
+      entered(withYear, 'jan', '2026-01-10T00:00:00.000Z', 2026);
+
+      await expect(empty.service.listSquadLatestContests(LEAGUE, 'elsewhere')).rejects.toBeInstanceOf(HistorySquadNotFoundError);
+      await expect(withYear.service.listSquadLatestContests(LEAGUE, 'elsewhere')).rejects.toBeInstanceOf(HistorySquadNotFoundError);
+    });
+  });
+
   it('keeps a contest in the year its finishes were written for when its end time was never kept, dated by its settlement', async () => {
     const { contest, finish, service } = build();
     contest('old-pool', null);
@@ -456,6 +570,8 @@ describe('HistoryService summary (#837)', () => {
         listSeasonCups: jest.fn(),
       },
       closedYears: { findClosedYears: jest.fn().mockResolvedValue(closed.map((championshipYear) => ({ championshipYear, closedAt: NOW }))) },
+      now: () => HISTORY_NOW,
+      contests: { findFinishedYearsByLeague: jest.fn().mockResolvedValue([]) },
     });
   }
 
@@ -561,6 +677,8 @@ describe('HistoryService squad year (#872)', () => {
       championship: { scoringOf: jest.fn().mockResolvedValue(scoringOn()), getAllYears: jest.fn(), getYear, listYears: jest.fn() },
       cups: { listLeagueSeasons: jest.fn(), listSeasonCups },
       closedYears: new InMemoryChampionship(),
+      now: () => HISTORY_NOW,
+      contests: { findFinishedYearsByLeague: jest.fn().mockResolvedValue([]) },
     });
     return { service, getYear, listSeasonCups };
   }
@@ -677,6 +795,8 @@ describe('HistoryService squad history (#872)', () => {
         listSeasonCups: jest.fn(),
       },
       closedYears: finishes,
+      now: () => HISTORY_NOW,
+      contests: { findFinishedYearsByLeague: jest.fn().mockResolvedValue([]) },
     });
   }
 
