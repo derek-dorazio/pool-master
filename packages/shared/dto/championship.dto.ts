@@ -132,6 +132,7 @@ export type ChampionshipYearAdminDto = z.infer<typeof ChampionshipYearAdminDtoSc
 const ChampionshipCalendarResponseSchema = z.object({
   currentYear: z.number().int().nullable().describe('The year the league is in now, which Championships opens on: the earliest open year with a live contest, else its earliest open year, else the earliest current Season year of an active sport league that it has not closed. Never the calendar year. Null only when there is none.'),
   years: z.array(ChampionshipCalendarYearDtoSchema).describe('Every year the league has a counted contest in, every closed year and the current year, newest first.'),
+  offeredYears: z.array(z.number().int()).describe('The years Championships and a team\'s history offer in their year picker (#3135), newest first, for the league\'s plan: with PAST_YEARS every year in `years` and, with CUP_STANDINGS, every season the league has a cup in; without PAST_YEARS only the open years. The pages read this one list and merge nothing.'),
 }).describe('The league\'s championship years, open and closed, and the one it is in now (#2021).');
 export type ChampionshipCalendarResponse = z.infer<typeof ChampionshipCalendarResponseSchema>;
 

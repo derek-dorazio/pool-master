@@ -5,7 +5,7 @@ import { type ChampionshipsYearTab, championshipsYearTabPaths } from './champion
 
 type SeasonPicker = {
   onChange: (year: number) => void;
-  /** The years offered, newest first; the one being read is among them. */
+  /** The years offered, newest first, as the calendar answers; the one being read may be absent. */
   years: number[];
   /** The years still open (#2021), marked Open. */
   openYears: readonly number[];

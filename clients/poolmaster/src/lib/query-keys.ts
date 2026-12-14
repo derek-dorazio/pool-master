@@ -185,7 +185,6 @@ export const QueryKeys = {
   championship: {
     all: ['poolmaster', 'championship'] as const,
     byYear: (leagueId: QueryKeyId, year: number) => ['poolmaster', 'championship', leagueId, year] as const,
-    years: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'years'] as const,
     /** The league's championship years open and closed, and the one it is in now (#2021). */
     calendar: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'calendar'] as const,
     /** What the league's championship settings pick from, counted for one year (#2035). */
@@ -199,14 +198,19 @@ export const QueryKeys = {
       ['poolmaster', 'championship', leagueId, 'squad', squadId] as const,
     squadRecurringContests: (leagueId: QueryKeyId, squadId: QueryKeyId) =>
       ['poolmaster', 'championship', leagueId, 'squad', squadId, 'recurring-contests'] as const,
-    contests: (leagueId: QueryKeyId, year: number | null, squadId: QueryKeyId | null, place: number | null, finishOf: QueryKeyId | null = null, finishedSince: string | null = null) =>
-      ['poolmaster', 'championship', leagueId, year, 'contests', squadId, place, finishOf, finishedSince] as const,
+    contests: (leagueId: QueryKeyId, year: number | null, squadId: QueryKeyId | null, place: number | null, enteredBy: QueryKeyId | null = null) =>
+      ['poolmaster', 'championship', leagueId, year, 'contests', squadId, place, enteredBy] as const,
+    /** A team's newest past contests and whether All shows more (#3135). */
+    squadLatestContests: (leagueId: QueryKeyId, squadId: QueryKeyId) =>
+      ['poolmaster', 'championship', leagueId, 'squad', squadId, 'latest-contests'] as const,
+    /** League Home's recently final contests (#3135), each with `finishOf`'s finish. */
+    recentlyFinal: (leagueId: QueryKeyId, finishOf: QueryKeyId | null) =>
+      ['poolmaster', 'championship', leagueId, 'recently-final', finishOf] as const,
   },
   cups: {
     all: ['poolmaster', 'cups'] as const,
     bySeason: (leagueId: QueryKeyId, championshipYear: number) =>
       ['poolmaster', 'cups', leagueId, championshipYear] as const,
-    seasons: (leagueId: QueryKeyId) => ['poolmaster', 'cups', leagueId, 'seasons'] as const,
     /** One squad's points in a cup (#2036), by the cup's id. */
     squadPoints: (leagueId: QueryKeyId, cupId: QueryKeyId, squadId: QueryKeyId) =>
       ['poolmaster', 'cups', leagueId, 'squad-points', cupId, squadId] as const,

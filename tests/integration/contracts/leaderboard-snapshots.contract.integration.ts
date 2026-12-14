@@ -10,6 +10,7 @@ import { InMemoryLeaderboardSnapshots } from '../../support/in-memory-leaderboar
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { seedContest, seedEvent, seedLeague } from './postgres-rows';
+import { standingSlotOfEventRow } from '../../support/contest-rows';
 
 type Board = { label: string };
 
@@ -45,8 +46,8 @@ describeRepositoryContract<SnapshotsWorld>(
       const sportEventId = await seedEvent();
       const contestId = await seedContest(leagueId, [sportEventId]);
       const otherContestId = await seedContest(leagueId, [await seedEvent()]);
-      const slot = await getPrisma().contestSeasonSlot.findFirstOrThrow({ where: { contestId }, select: { id: true } });
-      return { snapshots: new PrismaContestLeaderboardSnapshotRepository<Board>(getAppPrisma()), contestId, slotId: slot.id, sportEventId, otherContestId };
+      const slotId = await standingSlotOfEventRow(getPrisma(), contestId, sportEventId);
+      return { snapshots: new PrismaContestLeaderboardSnapshotRepository<Board>(getAppPrisma()), contestId, slotId, sportEventId, otherContestId };
     },
     inMemory: () => {
       const contestId = randomUUID();

@@ -2,7 +2,12 @@ import { useId } from "react";
 import { Select } from "./form-field";
 
 /** One choice a filter picker offers. */
-export type FilterPickerOption = { label: string; value: string };
+export type FilterPickerOption = {
+  label: string;
+  value: string;
+  /** Shown as the current value but not offered in the list (a value the choices leave out). */
+  hidden?: boolean;
+};
 
 /** A run of choices under a name, such as a sport's leagues under the sport. */
 export type FilterPickerGroup = { label: string; options: readonly FilterPickerOption[] };
@@ -25,7 +30,7 @@ export function FilterPicker({
   onChange: (value: string) => void;
   options: readonly (FilterPickerOption | FilterPickerGroup)[];
   testId?: string;
-  /** The value being shown; it must be among `options`. */
+  /** The value being shown; it must be among `options` (a `hidden` one shows without being offered). */
   value: string;
 }) {
   const id = useId();
@@ -41,10 +46,10 @@ export function FilterPicker({
       >
         {options.map((option) => ("options" in option ? (
           <optgroup key={option.label} label={option.label}>
-            {option.options.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
+            {option.options.map((choice) => <option hidden={choice.hidden} key={choice.value} value={choice.value}>{choice.label}</option>)}
           </optgroup>
         ) : (
-          <option key={option.value} value={option.value}>{option.label}</option>
+          <option hidden={option.hidden} key={option.value} value={option.value}>{option.label}</option>
         )))}
       </Select>
     </div>

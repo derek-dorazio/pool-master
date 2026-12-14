@@ -342,6 +342,7 @@ export function buildChampionshipCalendar(overrides: Partial<ChampionshipCalenda
       { championshipYear: 2025, isClosed: true, settlesAt: null, closesAfter: [], unfinishedContests: [] },
       { championshipYear: 2024, isClosed: true, settlesAt: null, closesAfter: [], unfinishedContests: [] },
     ],
+    offeredYears: [2026, 2025, 2024],
     ...overrides,
   };
 }
