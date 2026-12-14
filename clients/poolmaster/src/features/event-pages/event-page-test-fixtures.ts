@@ -23,6 +23,7 @@ export function offerFixture(templateKey: string, overrides: Partial<EventPageOf
       fixedEntryLimit: 1,
       scoring: { scoringDefinition: 'SQUARES_PERIOD_WIN' },
       scoringBounds: SCORING_BOUNDS,
+      byeCountsAsWin: true,
       tiebreaker: null,
     },
     sortOrder: 1,

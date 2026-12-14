@@ -65,6 +65,14 @@ export function isPredictionContestType(contestType: ContestType): contestType i
   return contestFormatForContestType(contestType) === ContestFormat.PREDICTION;
 }
 
+/**
+ * Whether a bye counts as a win in a contest of `contestType` (#2170): it does where the contest
+ * scores the teams an entry holds. A prediction contest scores its picks, and a bye is never a pick.
+ */
+export function byeCountsAsWin(contestType: ContestType): boolean {
+  return !isPredictionContestType(contestType);
+}
+
 /** Whether the contest type picks a lineup from the field: neither a prediction type nor squares. */
 export function isRosterContestType(contestType: ContestType): contestType is RosterContestType {
   return contestFormatForContestType(contestType) === ContestFormat.ROSTER;

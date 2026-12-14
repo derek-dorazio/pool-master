@@ -17778,6 +17778,8 @@ export interface components {
                     max: number;
                 };
             };
+            /** @description Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick. */
+            byeCountsAsWin: boolean;
             /** @description A budget contest's salary cap in whole dollars: the pricing of the first slot it covers holding a set (#2050), read there and never copied into the rules. Null for any other contest type, and for a budget contest whose slot is not priced yet. */
             salaryCap: number | null;
             /**
@@ -18102,6 +18104,8 @@ export interface components {
                     max: number;
                 };
             };
+            /** @description Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick. */
+            byeCountsAsWin: boolean;
             /** @description The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none. */
             tiebreaker: {
                 /**
@@ -18379,6 +18383,8 @@ export interface components {
                         max: number;
                     };
                 };
+                /** @description Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick. */
+                byeCountsAsWin: boolean;
                 /** @description A budget contest's salary cap in whole dollars: the pricing of the first slot it covers holding a set (#2050), read there and never copied into the rules. Null for any other contest type, and for a budget contest whose slot is not priced yet. */
                 salaryCap: number | null;
                 /**
@@ -18687,6 +18693,8 @@ export interface components {
                         max: number;
                     };
                 };
+                /** @description Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick. */
+                byeCountsAsWin: boolean;
                 /** @description The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none. */
                 tiebreaker: {
                     /**
@@ -19486,6 +19494,8 @@ export interface components {
                         max: number;
                     };
                 };
+                /** @description Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick. */
+                byeCountsAsWin: boolean;
                 /** @description The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none. */
                 tiebreaker: {
                     /**
@@ -30609,6 +30619,8 @@ export interface components {
                         max: number;
                     };
                 };
+                /** @description Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick. */
+                byeCountsAsWin: boolean;
                 /** @description The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none. */
                 tiebreaker: {
                     /**
@@ -30994,6 +31006,8 @@ export interface components {
                             max: number;
                         };
                     };
+                    /** @description Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick. */
+                    byeCountsAsWin: boolean;
                     /** @description The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none. */
                     tiebreaker: {
                         /**
@@ -31382,6 +31396,8 @@ export interface components {
                                 max: number;
                             };
                         };
+                        /** @description Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick. */
+                        byeCountsAsWin: boolean;
                         /** @description The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none. */
                         tiebreaker: {
                             /**
@@ -31768,6 +31784,8 @@ export interface components {
                                 max: number;
                             };
                         };
+                        /** @description Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick. */
+                        byeCountsAsWin: boolean;
                         /** @description The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none. */
                         tiebreaker: {
                             /**
@@ -32170,6 +32188,8 @@ export interface components {
                                 max: number;
                             };
                         };
+                        /** @description Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick. */
+                        byeCountsAsWin: boolean;
                         /** @description The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none. */
                         tiebreaker: {
                             /**
