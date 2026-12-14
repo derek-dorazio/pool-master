@@ -62,7 +62,7 @@ describe('service version metadata', () => {
   it('keeps /version public when the auth guard is registered before the route', async () => {
     const app = buildTestFastify();
 
-    app.register(authGuard);
+    await app.register(authGuard);
     app.register(versionModule, {
       prefix: '/version',
       operationId: 'getRootVersion',
@@ -74,6 +74,24 @@ describe('service version metadata', () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.json<ServiceVersionResponse>().service.version).toBe('2026.04.27+abcdef');
+
+    await app.close();
+  });
+
+  it('keeps the documented /version/ spelling public too: the prefix root answers under both', async () => {
+    const app = buildTestFastify();
+
+    await app.register(authGuard);
+    await app.register(versionModule, {
+      prefix: '/version',
+      operationId: 'getRootVersion',
+      versionService: serviceFor(BUILD),
+    });
+    await app.ready();
+
+    const response = await app.inject({ method: 'GET', url: '/version/' });
+
+    expect(response.statusCode).toBe(200);
 
     await app.close();
   });

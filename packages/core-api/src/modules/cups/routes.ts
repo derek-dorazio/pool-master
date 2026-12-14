@@ -12,11 +12,12 @@ import '@poolmaster/shared/dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import { getAppPrisma } from '../../core/prisma-context';
 import { PrismaCupRepository, PrismaLeagueMembershipRepository } from '../../adapters';
-import { leagueFromPath, requireMemberOfLeague } from '../leagues/permissions';
+import { leagueFromPath, leagueScope } from '../leagues/permissions';
 import { describePlanFeatureGate, requirePlanFeatures } from '../plans/plan-feature-gate';
 import type { YearGatedModuleOptions } from '../plans/routes';
 import { createCupHandlers } from './handler';
 import { createCupService } from './wiring';
+import { AccessRole } from '../../plugins/route-access';
 
 const MEMBERS_ONLY = 'Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.';
 
@@ -25,7 +26,7 @@ export function cupsModule(fastify: FastifyInstance, opts: YearGatedModuleOption
 
   const prisma = getAppPrisma(fastify);
   const membershipRepo = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
-  const membersOnly = requireMemberOfLeague(membershipRepo, leagueFromPath);
+  const membersLeague = leagueScope(membershipRepo, leagueFromPath);
   const cups = new PrismaCupRepository(prisma);
   // A cup read by id is a read of its Season's year: a closed one needs PAST_YEARS (#961). A cup
   // that is not there reads no year, and the handler answers 404.
@@ -52,9 +53,10 @@ export function cupsModule(fastify: FastifyInstance, opts: YearGatedModuleOption
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [membersOnly, requirePlanFeatures(opts.planEntitlements, [PlanFeature.CUP_STANDINGS], {
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
+    preHandler: requirePlanFeatures(opts.planEntitlements, [PlanFeature.CUP_STANDINGS], {
       year: { yearOf: (request) => (request.query as ListCupsQuery).championshipYear, closedYears: opts.closedYears },
-    })],
+    }),
     handler: handlers.listCups,
   });
 
@@ -70,7 +72,8 @@ export function cupsModule(fastify: FastifyInstance, opts: YearGatedModuleOption
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [membersOnly, requirePlanFeatures(opts.planEntitlements, [PlanFeature.CUP_STANDINGS, PlanFeature.PAST_YEARS])],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
+    preHandler: requirePlanFeatures(opts.planEntitlements, [PlanFeature.CUP_STANDINGS, PlanFeature.PAST_YEARS]),
     handler: handlers.listCupSeasons,
   });
 
@@ -88,7 +91,8 @@ export function cupsModule(fastify: FastifyInstance, opts: YearGatedModuleOption
         409: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [membersOnly, withStandings],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
+    preHandler: withStandings,
     handler: handlers.getCupProjection,
   });
 
@@ -105,7 +109,8 @@ export function cupsModule(fastify: FastifyInstance, opts: YearGatedModuleOption
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [membersOnly, withStandings],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
+    preHandler: withStandings,
     handler: handlers.getCupSquadPoints,
   });
 }

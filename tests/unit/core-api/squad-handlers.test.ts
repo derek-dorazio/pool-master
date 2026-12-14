@@ -143,11 +143,11 @@ describe('team route handlers: refusals', () => {
     expect(fake[method]).not.toHaveBeenCalled();
   });
 
-  it.each(gated)('%s refuses to run without the actor its team gate resolves, calling no service', async (handler) => {
+  it.each(gated)('%s refuses to run without the actor its team scope resolves, calling no service', async (handler) => {
     const fake = squadService();
     const { method, request } = operations[handler];
 
-    await expect(callHandler(handlersOver(fake)[handler], request(null))).rejects.toThrow(/No team gate resolved an actor/);
+    await expect(callHandler(handlersOver(fake)[handler], request(null))).rejects.toThrow(/No team scope resolved an actor/);
     expect(fake[method]).not.toHaveBeenCalled();
   });
 });

@@ -85,7 +85,7 @@ function isRootAdmin(request: FastifyRequest): boolean {
   return request.authUser?.isRootAdmin === true;
 }
 
-/** The signed-in root admin's user id, on a route `requireRootAdmin` guards; throws when none is signed in. */
+/** The signed-in root admin's user id, on a route whose access is `ROOT_ADMIN`; throws when none is signed in. */
 function rootAdminUserId(request: FastifyRequest): string {
   const userId = request.authUser?.userId;
   if (userId === undefined) throw new Error('A root admin route ran without a signed-in user.');

@@ -418,7 +418,7 @@ export class ContestService {
 
   /**
    * Whether the viewer manages the league's contests (#2873): `managesLeague` (#2894), the rule
-   * the contest-management routes' `requireCommissioner` gate applies. Only they see a contest
+   * the contest-management routes' `COMMISSIONER` access applies. Only they see a contest
    * in Set up (#117), and the single-contest read answers `canManage` from it, so a client
    * offers its manage page on this answer alone.
    */
@@ -2083,7 +2083,7 @@ export class ContestService {
    *
    * `access` says what the operation does with them:
    * - `'read'` — inactive rows confer nothing and nothing is refused here. League access for the
-   *   reads is the route's `requireMemberOfLeague` pre-check, which also carries the root-admin
+   *   reads is the route's `LEAGUE_MEMBER` access, which also carries the root-admin
    *   bypass; a caller with no active squad simply owns nothing.
    * - `'act'` — the operation acts for the caller's squad, so the caller must be an ACTIVE league
    *   member (403 `LEAGUE_MEMBERSHIP_REQUIRED` absent, `LEAGUE_MEMBERSHIP_INACTIVE` ended). An
