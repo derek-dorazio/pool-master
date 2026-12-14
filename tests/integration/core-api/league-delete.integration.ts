@@ -1,8 +1,9 @@
 /**
  * `LeagueService.deleteInactiveLeague` deletes the league and everything in it by its league id,
- * in one transaction: picks, entries, contest configurations, contests, invitations, team seats,
- * memberships and teams. Every one of those writes picks its rows by the league, so another
- * league's rows must come through untouched. No mocks.
+ * through `LeagueRepository.deleteLeagueCascade` (#3004): picks, entries, contest configurations,
+ * contests, invitations, team seats, memberships and teams. Every one of those writes picks its
+ * rows by the league, so another league's rows must come through untouched, and the writes land
+ * together in the write route's unit of work or not at all. No mocks.
  */
 import { randomUUID } from 'node:crypto';
 import {
@@ -16,7 +17,8 @@ import {
 } from '../../../packages/core-api/src/adapters';
 import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
 import { runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache } from '../helpers';
+import { asWriteRoute, asWriteRouteCalls, cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache, integrationAdapters } from '../helpers';
+import { whileTableRefuses } from '../refused-writes';
 import { seedContest, seedEvent, seedLeague } from '../contracts/postgres-rows';
 
 beforeAll(() => setupIntegrationTests());
@@ -34,7 +36,7 @@ function leagueService(): LeagueService {
     pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()),
     championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()),
     cupSettings: new PrismaLeagueCupSettingsTransaction(getAppPrisma()),
-    prisma: getAppPrisma(),
+    contests: integrationAdapters().contests,
   });
 }
 
@@ -82,5 +84,34 @@ describe('LeagueService.deleteInactiveLeague', () => {
     expect(await rowsOf(doomed.leagueId)).toEqual({ leagues: 0, contests: 0, entries: 0, invitations: 0, ownerInvitations: 0, seats: 0, memberships: 0, squads: 0 });
     expect(before).toEqual({ leagues: 1, contests: 1, entries: 1, invitations: 1, ownerInvitations: 1, seats: 1, memberships: 1, squads: 1 });
     expect(await rowsOf(other.leagueId)).toEqual(before);
+  });
+});
+
+describe('LeagueRepository', () => {
+  describe('deleteLeagueCascade', () => {
+    it('[leaves-others] deletes the league with every row it holds, leaving another league\'s every row', async () => {
+      const eventId = await seedEvent();
+      const doomed = await fullLeague(eventId);
+      const other = await fullLeague(eventId);
+      const before = await rowsOf(other.leagueId);
+
+      await asWriteRoute(() => integrationAdapters().leagues.deleteLeagueCascade(doomed.leagueId));
+
+      expect(await rowsOf(doomed.leagueId)).toEqual({ leagues: 0, contests: 0, entries: 0, invitations: 0, ownerInvitations: 0, seats: 0, memberships: 0, squads: 0 });
+      expect(await rowsOf(other.leagueId)).toEqual(before);
+    });
+  });
+});
+
+describe('Deleting a league lands whole or not at all', () => {
+  it('keeps every contest, entry and member of the league when the league row\'s own delete is refused last', async () => {
+    const eventId = await seedEvent();
+    const doomed = await fullLeague(eventId);
+    const before = await rowsOf(doomed.leagueId);
+
+    await expect(whileTableRefuses(getPrisma(), 'leagues', 'DELETE', () =>
+      asWriteRouteCalls(leagueService()).deleteInactiveLeague(doomed.leagueId, doomed.leagueCode))).rejects.toThrow('test refuses DELETE on leagues');
+
+    expect(await rowsOf(doomed.leagueId)).toEqual(before);
   });
 });

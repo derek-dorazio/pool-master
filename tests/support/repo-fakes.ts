@@ -217,6 +217,7 @@ export function fakeLeagueRepo(overrides: Partial<LeagueRepository> = {}): Leagu
     findActive: many(),
     findByUser: many(),
     create: echoCreate('league'),
+    deleteLeagueCascade: nothing(),
     replaceDetails: echoUpdate(),
     inactivate: echoChange(() => ({ isActive: false })),
     activate: echoChange(() => ({ isActive: true })),
@@ -259,6 +260,8 @@ export function fakeSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRe
     editDetails: echoUpdate(),
     inactivate: echoChange(() => ({ isActive: false })),
     activate: echoChange(() => ({ isActive: true })),
+    lockEnteredContests: nothing(),
+    deleteSquadCascade: nothing(),
     ...overrides,
   };
 }
@@ -548,6 +551,7 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     findOpenByLeague: many(),
     findSportLeagueIdsByYear: many(),
     findSportLeagueIdsOfEveryYear: jest.fn().mockResolvedValue(new Map()),
+    countActiveByLeagues: jest.fn().mockResolvedValue(new Map()),
     findBySportEvent: many(),
     findSquaresOnGames: many(),
     findIdsCoveringSeasonSlot: many(),
@@ -632,6 +636,7 @@ export function fakeContestEntryStandingRepo(
   return {
     findByContest: many(),
     findWinnersByContests: many(),
+    countFinishedPlacesOfSquad: jest.fn().mockResolvedValue(0),
     upsertMany: nothing(),
     ...overrides,
   };

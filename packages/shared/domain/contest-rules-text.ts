@@ -6,10 +6,10 @@
  */
 
 import { displayString, enumLabel } from '../display-strings/display-strings';
-import type { ContestRules, SurvivorContestRules } from './contest-rules';
-import { isPickEmScoring, type ContestScoring, type CorrectPickSettings, type KnockoutRoundPointsSettings } from './contest-scoring';
+import type { ContestRules, PickEmContestRules, SurvivorContestRules } from './contest-rules';
+import type { ContestScoring, CorrectPickSettings, KnockoutRoundPointsSettings } from './contest-scoring';
 import { isPredictionContestType } from './contest-validity';
-import { GamePickBasis, PickEmMode, ContestType } from './enums';
+import { GamePickBasis, PickEmMode, ContestType, ScoringDefinition } from './enums';
 import type { SportNoun } from './sports';
 import { getTieredRosterSize } from './tiered-roster';
 
@@ -139,21 +139,44 @@ function describeCorrectPickPoints(mode: PickEmMode, pointsPerWin: number, local
   return displayString('word.rulesCorrectPick', { count: pointsPerWin }, locale);
 }
 
+/** A pick'em's rules with the settings of its scoring (#2018, #2452): what its sentence words. */
+type PickEmRulesToWord = PickEmContestRules & CorrectPickSettings;
+
 /**
- * A pick'em contest's rules: the winner of every game, or the team that covers when its scoring's
- * pick basis is against the spread (#720, #2018), and what a correct pick scores when its
- * settings are known (#2452).
+ * The rules `formatContestRules` words: a contest's rules, a pick'em's with its scoring settings,
+ * since its sentence says what a pick names and scores.
  */
-function describePickEmRules(mode: PickEmMode, rankedTopN: number | null, settings: CorrectPickSettings | null, locale: string | null | undefined) {
-  const againstTheSpread = (settings?.pickBasis ?? GamePickBasis.STRAIGHT_UP) !== GamePickBasis.STRAIGHT_UP;
-  const pick = !againstTheSpread
+type ContestRulesToWord = Exclude<ContestRules, PickEmContestRules> | PickEmRulesToWord;
+
+/**
+ * A contest's rules paired with its scoring, as the API sends them side by side (the contest's or
+ * its setup's): a pick'em's rules take its correct-pick settings. A pick'em always scores correct
+ * picks with settings (the contest's scoring is copied from its setup, #2018), so any other pairing
+ * is an answer the model forbids and throws rather than reading as a default.
+ */
+function rulesToWord(rules: ContestRules, scoring: ContestScoring): ContestRulesToWord {
+  if (rules.contestType !== ContestType.PICK_EM) return rules;
+  if (scoring.scoringDefinition !== ScoringDefinition.CORRECT_PICK || scoring.settings === null) {
+    throw new Error(`A pick'em's rules came with ${scoring.scoringDefinition} scoring and no correct-pick settings`);
+  }
+  return { ...rules, ...scoring.settings };
+}
+
+/**
+ * A pick'em contest's rules: the winner of every game, or the team that covers when its pick basis
+ * is against the spread (#720, #2018), what a correct pick scores (#2452), and its ranked top N
+ * (#2165). Every value is the contest's or its setup's, as the API sends it: this words them and
+ * decides none.
+ */
+function describePickEmRules({ mode, rankedTopN, pickBasis, pointsPerWin }: PickEmRulesToWord, locale: string | null | undefined) {
+  const pick = pickBasis === GamePickBasis.STRAIGHT_UP
     ? describePickEmMode(mode, locale)
     : mode === PickEmMode.CONFIDENCE
       ? displayString('word.rulesAgainstTheSpreadConfidence', undefined, locale)
       : displayString('word.rulesAgainstTheSpread', undefined, locale);
   return sentences([
     pick,
-    settings === null ? '' : describeCorrectPickPoints(mode, settings.pointsPerWin, locale),
+    describeCorrectPickPoints(mode, pointsPerWin, locale),
     describeRankedTopN(rankedTopN, locale),
   ], locale);
 }
@@ -192,19 +215,19 @@ export function describeBracketRules(locale?: string | null) {
  * 4 scores count." Keyed by contest type, so each new way of picking adds its own arm here.
  * `tierCount` is the event's; an event with no tiers yet still reads sensibly. `participant` is
  * what the event's sport calls a competitor. `salaryCap` is the event's too, named in a budget
- * sentence when it is known. `scoring` is the contest's or its template's: a pick'em's picks name
- * the team that covers where its pick basis is against the spread (#2018), and say what a correct
- * pick scores (#2452); null before a setup has one, when a pick'em reads straight up. `locale` is
- * the reader's (#1962); none reads the app's language.
+ * sentence when it is known. `scoring` is the contest's or its setup's, as the API sends it beside
+ * the rules: a pick'em's sentence says what a pick names and scores from its settings (#2018,
+ * #2452). `locale` is the reader's (#1962); none reads the app's language.
  */
 export function formatContestRules(
-  configuration: ContestRules,
+  rules: ContestRules,
+  scoring: ContestScoring,
   tierCount: number,
   participant: SportNoun,
   salaryCap: number | null,
-  scoring: ContestScoring | null,
   locale?: string | null,
 ) {
+  const configuration = rulesToWord(rules, scoring);
   switch (configuration.contestType) {
     case ContestType.TIERED:
       return formatTieredRules(configuration, tierCount, participant, locale);
@@ -215,7 +238,7 @@ export function formatContestRules(
     case ContestType.CLUTCH_CARD:
       return formatClutchCardRules(configuration, tierCount, locale);
     case ContestType.PICK_EM:
-      return describePickEmRules(configuration.mode, configuration.rankedTopN, scoring !== null && isPickEmScoring(scoring) ? scoring.settings : null, locale);
+      return describePickEmRules(configuration, locale);
     case ContestType.BRACKET:
       return describeBracketRules(locale);
     case ContestType.SURVIVOR:

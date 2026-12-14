@@ -1,7 +1,7 @@
 import type { Clock } from '../../core/clock';
-import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
+  ContestEntryStandingRepository,
   LeagueMembershipRepository,
   MembershipTransaction,
   SquadMembershipRepository,
@@ -9,7 +9,6 @@ import type {
   UserRepository,
 } from '@poolmaster/shared/db';
 import {
-  ContestStatus,
   LeagueMembershipStatus,
   SquadMembershipStatus,
   TeamIconKey,
@@ -17,7 +16,6 @@ import {
   type SquadMembership,
 } from '@poolmaster/shared/domain';
 import type { SquadDto, SquadMembershipDto } from '@poolmaster/shared/dto';
-import { lockContestRows } from '../../adapters';
 import { forgetReads, ReadMemoKey } from '../../core/request-read-memo';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import { toSquadDetailsDto, toSquadMembershipDto } from '../../mappers/squads.mapper';
@@ -57,7 +55,7 @@ export interface SquadServiceDeps {
   squadMemberships: SquadMembershipRepository;
   leagueMemberships: LeagueMembershipRepository;
   users: UserRepository;
-  prisma: PrismaClient;
+  standings: Pick<ContestEntryStandingRepository, 'countFinishedPlacesOfSquad'>;
   membershipTransaction: MembershipTransaction;
   logger?: FastifyBaseLogger;
 }
@@ -68,7 +66,7 @@ export class SquadService {
   private readonly squadMembershipRepo: SquadMembershipRepository;
   private readonly leagueMembershipRepo: LeagueMembershipRepository;
   private readonly users: UserRepository;
-  private readonly prisma: PrismaClient;
+  private readonly standings: Pick<ContestEntryStandingRepository, 'countFinishedPlacesOfSquad'>;
   private readonly membershipTransaction: MembershipTransaction;
   private readonly logger?: FastifyBaseLogger;
   private readonly now: Clock;
@@ -79,7 +77,7 @@ export class SquadService {
     this.squadMembershipRepo = deps.squadMemberships;
     this.leagueMembershipRepo = deps.leagueMemberships;
     this.users = deps.users;
-    this.prisma = deps.prisma;
+    this.standings = deps.standings;
     this.membershipTransaction = deps.membershipTransaction;
     this.logger = deps.logger;
   }
@@ -455,51 +453,23 @@ export class SquadService {
       );
     }
 
-    await this.prisma.$transaction(async (tx) => {
-      // The contests' row locks come before any entry is touched, the order a random draw
-      // takes them in, so a delete racing a draw waits for it instead of deadlocking (#646).
-      const entries = await tx.contestEntry.findMany({ where: { squadId }, select: { id: true, contestId: true } });
-      await lockContestRows(tx, entries.map((entry) => entry.contestId));
-      // A place in a finished contest is a cup's and a championship year's input (#841): the team
-      // that earned it stays, inactive, so no past standing loses a finisher.
-      const finishedPlaces = await tx.contestEntryStanding.count({
-        where: { contestEntry: { squadId }, contest: { status: ContestStatus.COMPLETED }, position: { not: null } },
-      });
-      if (finishedPlaces > 0) {
-        this.logger?.warn({
-          action: 'squad.delete.hasResults',
-          data: { leagueId, squadId, userId, finishedPlaces },
-        }, 'Rejected squad delete because the team has places in finished contests');
-        throw new SquadOperationError(
-          `${squad.name} has finished contests behind it, so it stays in the league's results. It can stay inactive instead.`,
-          'SQUAD_DELETE_HAS_RESULTS',
-        );
-      }
-      const entryIds = entries.map((entry) => entry.id);
-
-      if (entryIds.length > 0) {
-        await tx.contestEntryPick.deleteMany({
-          where: {
-            entryId: { in: entryIds },
-          },
-        });
-        await tx.contestEntry.deleteMany({
-          where: {
-            id: { in: entryIds },
-          },
-        });
-      }
-
-      await tx.squadOwnerInvitation.deleteMany({
-        where: { squadId },
-      });
-      await tx.squadMembership.deleteMany({
-        where: { squadId },
-      });
-      await tx.squad.delete({
-        where: { id: squadId },
-      });
-    });
+    // The contests' row locks come before any entry is touched, the order a random draw takes
+    // them in, so a delete racing a draw waits for it instead of deadlocking (#646).
+    await this.squadRepo.lockEnteredContests(squadId);
+    // A place in a finished contest is a cup's and a championship year's input (#841): the team
+    // that earned it stays, inactive, so no past standing loses a finisher.
+    const finishedPlaces = await this.standings.countFinishedPlacesOfSquad(squadId);
+    if (finishedPlaces > 0) {
+      this.logger?.warn({
+        action: 'squad.delete.hasResults',
+        data: { leagueId, squadId, userId, finishedPlaces },
+      }, 'Rejected squad delete because the team has places in finished contests');
+      throw new SquadOperationError(
+        `${squad.name} has finished contests behind it, so it stays in the league's results. It can stay inactive instead.`,
+        'SQUAD_DELETE_HAS_RESULTS',
+      );
+    }
+    await this.squadRepo.deleteSquadCascade(squadId);
     forgetReads(ReadMemoKey.squad);
     forgetReads(ReadMemoKey.squadMembership);
 

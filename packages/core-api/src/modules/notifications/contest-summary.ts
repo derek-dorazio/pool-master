@@ -101,7 +101,7 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
     sportEvents,
     firstEvent: first,
     sportLeagueName: sportLeague?.name ?? '',
-    rules: (locale) => formatContestRules(rules, tierCount, sportVocabulary(sportDefinition, locale).participant, salaryCap, configuration.scoring, locale),
+    rules: (locale) => formatContestRules(rules, configuration.scoring, tierCount, sportVocabulary(sportDefinition, locale).participant, salaryCap, locale),
     entriesPerMember: (locale) => formatEntriesPerTeamSentence(configuration.maxEntriesPerSquad, locale),
     closesAt,
   };

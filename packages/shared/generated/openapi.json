@@ -49344,7 +49344,7 @@
             "description": "When the contest entry was last updated."
           },
           "participants": {
-            "description": "The entry's picked participants, each naming its event. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.",
+            "description": "The entry's picked participants, each naming its event, in lineup order (#3140): by the contest's event order, then tier 1 first, then the dearest first, a pick with no tier or price after those with one, then by name; a client keeps this order. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.",
             "type": "array",
             "items": {
               "type": "object",
@@ -49369,6 +49369,22 @@
                   "type": "string",
                   "format": "date-time",
                   "description": "When the participant was added to the contest entry."
+                },
+                "tierNumber": {
+                  "description": "In a tiered contest, the pick's tier (1 is the top) in the set its event's picks come from (#3140); null in any other contest, or for a pick in no tier. Show it as given.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "price": {
+                  "description": "In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given.",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -49377,10 +49393,56 @@
                 "sportEventId",
                 "participantId",
                 "participantName",
-                "pickedAt"
+                "pickedAt",
+                "tierNumber",
+                "price"
               ],
               "additionalProperties": false,
               "description": "Contest entry participant detail. Picks remain pointers to event participants; scores are returned by the contest leaderboard endpoint."
+            }
+          },
+          "lineupValue": {
+            "description": "The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "TIER",
+              "PRICE",
+              null
+            ]
+          },
+          "spends": {
+            "description": "In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sportEventId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "One of the contest's events the entry has picks in."
+                },
+                "spent": {
+                  "type": "number",
+                  "description": "What the entry's picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by."
+                },
+                "salaryCap": {
+                  "description": "The event's salary cap (#2050); null when its set has none.",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "sportEventId",
+                "spent",
+                "salaryCap"
+              ],
+              "additionalProperties": false,
+              "description": "A budget entry's spend in one event (#3140)."
             }
           }
         },
@@ -49421,6 +49483,22 @@
             "type": "string",
             "format": "date-time",
             "description": "When the participant was added to the contest entry."
+          },
+          "tierNumber": {
+            "description": "In a tiered contest, the pick's tier (1 is the top) in the set its event's picks come from (#3140); null in any other contest, or for a pick in no tier. Show it as given.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "price": {
+            "description": "In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given.",
+            "type": [
+              "number",
+              "null"
+            ]
           }
         },
         "required": [
@@ -49429,10 +49507,40 @@
           "sportEventId",
           "participantId",
           "participantName",
-          "pickedAt"
+          "pickedAt",
+          "tierNumber",
+          "price"
         ],
         "additionalProperties": false,
         "description": "Contest entry participant detail. Picks remain pointers to event participants; scores are returned by the contest leaderboard endpoint."
+      },
+      "ContestEntrySpendDto": {
+        "type": "object",
+        "properties": {
+          "sportEventId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "One of the contest's events the entry has picks in."
+          },
+          "spent": {
+            "type": "number",
+            "description": "What the entry's picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by."
+          },
+          "salaryCap": {
+            "description": "The event's salary cap (#2050); null when its set has none.",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "sportEventId",
+          "spent",
+          "salaryCap"
+        ],
+        "additionalProperties": false,
+        "description": "A budget entry's spend in one event (#3140)."
       },
       "ParticipantScoringDefinitionId": {
         "type": "string",
@@ -52685,7 +52793,7 @@
                 "description": "When the contest entry was last updated."
               },
               "participants": {
-                "description": "The entry's picked participants, each naming its event. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.",
+                "description": "The entry's picked participants, each naming its event, in lineup order (#3140): by the contest's event order, then tier 1 first, then the dearest first, a pick with no tier or price after those with one, then by name; a client keeps this order. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.",
                 "type": "array",
                 "items": {
                   "type": "object",
@@ -52710,6 +52818,22 @@
                       "type": "string",
                       "format": "date-time",
                       "description": "When the participant was added to the contest entry."
+                    },
+                    "tierNumber": {
+                      "description": "In a tiered contest, the pick's tier (1 is the top) in the set its event's picks come from (#3140); null in any other contest, or for a pick in no tier. Show it as given.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "price": {
+                      "description": "In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given.",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -52718,10 +52842,56 @@
                     "sportEventId",
                     "participantId",
                     "participantName",
-                    "pickedAt"
+                    "pickedAt",
+                    "tierNumber",
+                    "price"
                   ],
                   "additionalProperties": false,
                   "description": "Contest entry participant detail. Picks remain pointers to event participants; scores are returned by the contest leaderboard endpoint."
+                }
+              },
+              "lineupValue": {
+                "description": "The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "TIER",
+                  "PRICE",
+                  null
+                ]
+              },
+              "spends": {
+                "description": "In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "sportEventId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "One of the contest's events the entry has picks in."
+                    },
+                    "spent": {
+                      "type": "number",
+                      "description": "What the entry's picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by."
+                    },
+                    "salaryCap": {
+                      "description": "The event's salary cap (#2050); null when its set has none.",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "sportEventId",
+                    "spent",
+                    "salaryCap"
+                  ],
+                  "additionalProperties": false,
+                  "description": "A budget entry's spend in one event (#3140)."
                 }
               }
             },
@@ -52826,7 +52996,7 @@
                 "description": "When the contest entry was last updated."
               },
               "participants": {
-                "description": "The entry's picked participants, each naming its event. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.",
+                "description": "The entry's picked participants, each naming its event, in lineup order (#3140): by the contest's event order, then tier 1 first, then the dearest first, a pick with no tier or price after those with one, then by name; a client keeps this order. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.",
                 "type": "array",
                 "items": {
                   "type": "object",
@@ -52851,6 +53021,22 @@
                       "type": "string",
                       "format": "date-time",
                       "description": "When the participant was added to the contest entry."
+                    },
+                    "tierNumber": {
+                      "description": "In a tiered contest, the pick's tier (1 is the top) in the set its event's picks come from (#3140); null in any other contest, or for a pick in no tier. Show it as given.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "price": {
+                      "description": "In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given.",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -52859,10 +53045,56 @@
                     "sportEventId",
                     "participantId",
                     "participantName",
-                    "pickedAt"
+                    "pickedAt",
+                    "tierNumber",
+                    "price"
                   ],
                   "additionalProperties": false,
                   "description": "Contest entry participant detail. Picks remain pointers to event participants; scores are returned by the contest leaderboard endpoint."
+                }
+              },
+              "lineupValue": {
+                "description": "The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "TIER",
+                  "PRICE",
+                  null
+                ]
+              },
+              "spends": {
+                "description": "In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "sportEventId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "One of the contest's events the entry has picks in."
+                    },
+                    "spent": {
+                      "type": "number",
+                      "description": "What the entry's picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by."
+                    },
+                    "salaryCap": {
+                      "description": "The event's salary cap (#2050); null when its set has none.",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "sportEventId",
+                    "spent",
+                    "salaryCap"
+                  ],
+                  "additionalProperties": false,
+                  "description": "A budget entry's spend in one event (#3140)."
                 }
               }
             },
@@ -53001,7 +53233,7 @@
                   "description": "When the contest entry was last updated."
                 },
                 "participants": {
-                  "description": "The entry's picked participants, each naming its event. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.",
+                  "description": "The entry's picked participants, each naming its event, in lineup order (#3140): by the contest's event order, then tier 1 first, then the dearest first, a pick with no tier or price after those with one, then by name; a client keeps this order. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -53026,6 +53258,22 @@
                         "type": "string",
                         "format": "date-time",
                         "description": "When the participant was added to the contest entry."
+                      },
+                      "tierNumber": {
+                        "description": "In a tiered contest, the pick's tier (1 is the top) in the set its event's picks come from (#3140); null in any other contest, or for a pick in no tier. Show it as given.",
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "price": {
+                        "description": "In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given.",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
                       }
                     },
                     "required": [
@@ -53034,10 +53282,56 @@
                       "sportEventId",
                       "participantId",
                       "participantName",
-                      "pickedAt"
+                      "pickedAt",
+                      "tierNumber",
+                      "price"
                     ],
                     "additionalProperties": false,
                     "description": "Contest entry participant detail. Picks remain pointers to event participants; scores are returned by the contest leaderboard endpoint."
+                  }
+                },
+                "lineupValue": {
+                  "description": "The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "TIER",
+                    "PRICE",
+                    null
+                  ]
+                },
+                "spends": {
+                  "description": "In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "sportEventId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "One of the contest's events the entry has picks in."
+                      },
+                      "spent": {
+                        "type": "number",
+                        "description": "What the entry's picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by."
+                      },
+                      "salaryCap": {
+                        "description": "The event's salary cap (#2050); null when its set has none.",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "sportEventId",
+                      "spent",
+                      "salaryCap"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A budget entry's spend in one event (#3140)."
                   }
                 }
               },
@@ -53190,7 +53484,7 @@
                   "description": "When the contest entry was last updated."
                 },
                 "participants": {
-                  "description": "The entry's picked participants, each naming its event. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.",
+                  "description": "The entry's picked participants, each naming its event, in lineup order (#3140): by the contest's event order, then tier 1 first, then the dearest first, a pick with no tier or price after those with one, then by name; a client keeps this order. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -53215,6 +53509,22 @@
                         "type": "string",
                         "format": "date-time",
                         "description": "When the participant was added to the contest entry."
+                      },
+                      "tierNumber": {
+                        "description": "In a tiered contest, the pick's tier (1 is the top) in the set its event's picks come from (#3140); null in any other contest, or for a pick in no tier. Show it as given.",
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "price": {
+                        "description": "In a budget contest, the pick's price in the set its event's picks come from (#3140); null in any other contest, or for a pick with no price. Show it as given.",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
                       }
                     },
                     "required": [
@@ -53223,10 +53533,56 @@
                       "sportEventId",
                       "participantId",
                       "participantName",
-                      "pickedAt"
+                      "pickedAt",
+                      "tierNumber",
+                      "price"
                     ],
                     "additionalProperties": false,
                     "description": "Contest entry participant detail. Picks remain pointers to event participants; scores are returned by the contest leaderboard endpoint."
+                  }
+                },
+                "lineupValue": {
+                  "description": "The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "TIER",
+                    "PRICE",
+                    null
+                  ]
+                },
+                "spends": {
+                  "description": "In a budget contest, the entry's spend in each of the contest's events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "sportEventId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "One of the contest's events the entry has picks in."
+                      },
+                      "spent": {
+                        "type": "number",
+                        "description": "What the entry's picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by."
+                      },
+                      "salaryCap": {
+                        "description": "The event's salary cap (#2050); null when its set has none.",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "sportEventId",
+                      "spent",
+                      "salaryCap"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A budget entry's spend in one event (#3140)."
                   }
                 }
               },
