@@ -42,3 +42,16 @@ export function leagueRoleChanges(
     canDemote: active && membership.role === LeagueRole.COMMISSIONER,
   };
 }
+
+/**
+ * Whether a seat takes a move to `newRole` (#3134): promotion to commissioner for a seat that
+ * `canPromote`, demotion to member for one that `canDemote`. `changeMemberRole` refuses through
+ * this, so the flags a screen reads and the write cannot drift.
+ */
+export function takesRoleChange(
+  membership: Pick<LeagueMembership, 'status' | 'role'> | null | undefined,
+  newRole: LeagueRole,
+): boolean {
+  const changes = leagueRoleChanges(membership);
+  return newRole === LeagueRole.COMMISSIONER ? changes.canPromote : changes.canDemote;
+}

@@ -1353,6 +1353,7 @@ export const enUS = {
     LEAGUE_MEMBER_ALREADY_INACTIVE: 'Member is already inactive.',
     LEAGUE_MEMBER_INACTIVE: 'Cannot change the role of an inactive league member.',
     LEAGUE_MEMBER_NOT_FOUND: 'Member not found.',
+    LEAGUE_MEMBER_ROLE_UNCHANGED: 'The member already has that role.',
     LEAGUE_NOT_FOUND: 'League not found.',
     LEAGUE_PERMISSION_DENIED: 'Only a league commissioner can do this.',
     LEAGUE_PLAN_CHANGED: 'The plan was just changed by someone else. Reload to see it, then try again.',

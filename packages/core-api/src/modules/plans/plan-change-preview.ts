@@ -10,6 +10,14 @@
 import { LeaguePlanOrder, PlanCap, PlanFeature, type LeaguePlan } from '@poolmaster/shared/domain';
 import type { PlanEntitlements } from './plan-entitlements-service';
 
+/**
+ * Whether an actor may move a league to a plan (#3134): a root admin any plan, a commissioner only
+ * one offered now. The one answer the Plan page's preview shows and `changePlan` enforces.
+ */
+export function mayPickPlan(actor: { isRootAdmin: boolean }, target: Pick<PlanEntitlements, 'commissionerSelectable'>): boolean {
+  return actor.isRootAdmin || target.commissionerSelectable;
+}
+
 /** One contest still taking entries, with its entries as the entry cap counts them. */
 export interface OpenContestUsage {
   contestId: string;
@@ -98,7 +106,7 @@ function planChangePreview(
   const busiest = busiestYear(usage);
   return {
     plan: target.plan,
-    selectable: viewer.isRootAdmin || target.commissionerSelectable,
+    selectable: mayPickPlan(viewer, target),
     isUpgrade: LeaguePlanOrder.orderIndex[target.plan] > LeaguePlanOrder.orderIndex[current.plan],
     entriesLimit: contestsOverEntries.length ? entriesCap : null,
     contestsOverEntries,

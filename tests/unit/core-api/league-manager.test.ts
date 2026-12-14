@@ -1,5 +1,5 @@
 import { LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
-import { isActiveCommissioner, leagueRoleChanges, managesLeague } from '../../../packages/core-api/src/modules/leagues/league-manager';
+import { isActiveCommissioner, leagueRoleChanges, managesLeague, takesRoleChange } from '../../../packages/core-api/src/modules/leagues/league-manager';
 
 describe('managesLeague', () => {
   const member = { isRootAdmin: false };
@@ -39,5 +39,16 @@ describe('leagueRoleChanges', () => {
     expect(leagueRoleChanges({ status: LeagueMembershipStatus.INACTIVE, role: LeagueRole.MEMBER })).toEqual({ canPromote: false, canDemote: false });
     expect(leagueRoleChanges({ status: LeagueMembershipStatus.INACTIVE, role: LeagueRole.COMMISSIONER })).toEqual({ canPromote: false, canDemote: false });
     expect(leagueRoleChanges(null)).toEqual({ canPromote: false, canDemote: false });
+  });
+});
+
+describe('takesRoleChange', () => {
+  it('takes a promotion only where the seat can be promoted and a demotion only where it can be demoted', () => {
+    const member = { status: LeagueMembershipStatus.ACTIVE, role: LeagueRole.MEMBER };
+    const commissioner = { status: LeagueMembershipStatus.ACTIVE, role: LeagueRole.COMMISSIONER };
+
+    expect([takesRoleChange(member, LeagueRole.COMMISSIONER), takesRoleChange(member, LeagueRole.MEMBER)]).toEqual([true, false]);
+    expect([takesRoleChange(commissioner, LeagueRole.MEMBER), takesRoleChange(commissioner, LeagueRole.COMMISSIONER)]).toEqual([true, false]);
+    expect(takesRoleChange({ status: LeagueMembershipStatus.INACTIVE, role: LeagueRole.MEMBER }, LeagueRole.COMMISSIONER)).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
 import { LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
-import { capUsage, fullestOpenContest, planChangePreviews } from '../../../packages/core-api/src/modules/plans/plan-change-preview';
+import { capUsage, fullestOpenContest, mayPickPlan, planChangePreviews } from '../../../packages/core-api/src/modules/plans/plan-change-preview';
 import type { PlanEntitlements } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 
 // What moving a league to another plan would do (#972, #3134): the API works it out so the Plan
@@ -30,6 +30,14 @@ const USAGE = {
   ],
 };
 const commissioner = { isRootAdmin: false };
+
+describe('mayPickPlan', () => {
+  it('lets a root admin pick any plan and a commissioner only a plan offered now', () => {
+    expect(mayPickPlan({ isRootAdmin: true }, { commissionerSelectable: false })).toBe(true);
+    expect(mayPickPlan({ isRootAdmin: false }, { commissionerSelectable: true })).toBe(true);
+    expect(mayPickPlan({ isRootAdmin: false }, { commissionerSelectable: false })).toBe(false);
+  });
+});
 
 describe('planChangePreviews', () => {
   it('lists the open contests over a lower plan\'s entry limit fullest first, leaving one exactly at it, plus the busiest open year\'s sports leagues over and the features it hides', () => {
