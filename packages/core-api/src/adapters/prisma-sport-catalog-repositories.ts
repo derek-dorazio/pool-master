@@ -352,6 +352,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
       sportLeagueId: sportLeague.id,
       sport: sportLeague.sport.sport,
       scoringFamily: sportLeague.scoringFamily,
+      // An event never crosses competitions (#2154), so its slots' competitions agree.
       fieldSource: row.slots.some(({ seasonSlot }) => seasonSlot.definition.competition.fieldSource === CompetitionFieldSource.SEATS)
         ? CompetitionFieldSource.SEATS
         : CompetitionFieldSource.FEED,
