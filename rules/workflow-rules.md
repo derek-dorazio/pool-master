@@ -541,10 +541,13 @@ sport and every sport league. Never plan, ticket or build something for a single
 league: no "NBA-only" path, no "golf for now, the rest later", no flag or table that only one
 league fills in.
 
-- **Every active league is provider-synced; a league with no feed stays off.** There is no
-  admin-authored path for a live league: its Seasons, events, fields and results come from
-  its provider (`domain-model-concepts.md` §1 *The sync owns events*). Admin edits
-  correct a feed's mistake; they do not stand in for a missing feed. Seeded test data on QA
+- **Every active league gets its data through a provider; a league with none stays off.** A
+  provider is a licensed feed or the push provider of loaded documents, and both run through
+  the same sync. There is no admin-authored path for a live league: its Seasons, events, fields
+  and results come from its provider (`domain-model-concepts.md` §1 *The sync owns events*).
+  Admin overrides fill or correct single values
+  (`domain-model-conventions-rules.md` §17 *A fed value and an admin's override*); they do not stand in
+  for a missing provider. Seeded test data on QA
   is not a second path.
 - **More than one global path is fine** where a property any league can have chooses it (a
   provider, a scoring family, a participant type, a match format), never a league's or

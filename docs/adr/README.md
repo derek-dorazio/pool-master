@@ -7,7 +7,7 @@ alternatives that were rejected. Nothing else goes here.
 |---|---|
 | What one table or column means, where its facts come from, its odd cases | That table's `///` comment in `packages/core-api/prisma/schema.prisma` |
 | A concept that spans several tables (a contest covers Season slots; what differs between team and individual events) | `rules/domain-model-concepts.md` |
-| A product choice that holds for now but could change (no multi-event field pools; results come only from the feed) | `rules/domain-model-concepts.md` §4 *Not in the model* or §5 *Deferred Concepts*, edited when it changes |
+| A product choice that holds for now but could change (no multi-event field pools; where results come from) | `rules/domain-model-concepts.md` §4 *Not in the model* or §5 *Deferred Concepts*, edited when it changes |
 | How we work: tracker, plans, skills, review, docs lifecycle | `rules/workflow-rules.md` |
 | A convention or prohibition that governs code not yet written | the matching `rules/*.md` |
 | Why *this* code is shaped this way | a code comment at the implementation site |

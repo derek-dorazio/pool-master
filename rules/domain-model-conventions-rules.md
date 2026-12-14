@@ -1039,22 +1039,60 @@ never works one out from other data, however reliable the inference looks.
   send, filled in by our code because it is usually right. "It is on the slot" covers only
   what the slot actually records.
 - **Results and box scores are fed; facts the feed does not state are entered.** A Game's
-  status, scores, period scores, positions and player stats come from the feed (`domain-model-concepts.md` §4 *Not in the model*). A
-  root admin writes them only on a test event: the admin result routes refuse a real event
-  (409 `SPORT_EVENT_NOT_TEST_DATA`, #2074), and the test data loader writes them for test
-  events only. The two exceptions on a real event are a one-off remediation of a feed failure
-  that was not foreseen, which is never designed in as a path, and period scores a root admin
-  enters for a real big game (a Super Bowl's quarters, slice 18d); both stand behind a waived
-  finding, so the feed does not overwrite them. A fact the feed does not send at all (playoff
-  seeds, a slot's games the feed names no place for) is not a result: it is entered on real
-  events by a root admin or a skill, as above. So is a Game's kickoff the feed sends none of, or
-  only its day (#3066): a root admin's entry stands behind the Game's waived GAME_KICKOFF_MISSING
-  until the feed's first timed kickoff replaces it and resolves the finding (`fedKickoffWriteOf`).
+  status, scores, period scores, positions and player stats come from the feed. A fact the feed
+  does not send at all (playoff seeds, a slot's games the feed names no place for) is not a
+  result: it is entered on real events by a root admin or a skill, as above. A value the feed
+  does send, or will send later, that a root admin fills in early or corrects is an admin
+  override, and *A fed value and an admin's override* below is its one rule.
 - **Known violations.** None left for seeds: the BALLDONTLIE adapters' standings ranks
   (`toMlbSeeds`, `toNbaSeedRanks`, `toNhlSeedRanks`) and the bracket built from them were
   deleted by #2182. A seed is always set by a root admin: loaded with one press from a provider
   league whose `playoff_seeds` is `SENT` (NFL, WNBA `playoff_seed`), or keyed in or pasted
   through the `set-bracket-seeds` skill. No sync writes a seat.
+
+### A fed value and an admin's override
+
+A feed and a root admin can both write the same fact. This section is the one answer to "may an
+admin change a value the feed owns, and what does the next sync do?" (Derek, 2026-12-14,
+decisions log #3260; the architecture is `docs/adr/0016-fed-values-and-admin-overrides.md`). A
+ticket never asks it again for one field: it reads the fact's policy, or proposes one.
+
+1. **One writer per fact, and every write says where it came from.** A fact a feed can state is
+   saved by one writer, used by the sync and by the admin route alike. Its command carries a
+   required source: the feed (provider and sync run), an admin (user and a required note) or the
+   system (which calculation). A write with no source does not compile.
+2. **Each fact has one policy**, in one exhaustive table beside the writers, which is the one
+   place to look:
+   - **Feed only.** Identity: provider ids and mappings. No admin entry.
+   - **Fill.** An admin may enter the value while the feed has none.
+   - **Correct.** An admin may also replace a value the feed has stated.
+   Results, box scores, names and statuses on real events are *correct* facts. Corrections are
+   exceptions and are expected to be rare.
+3. **An admin's entry is an `AdminOverride` row**, a fill or a correction, keyed to our own row
+   (never a provider id, so it survives a provider switch), with who, when and why. Only an
+   admin's entry makes a row; a feed's changes are the sync run's change rows. A closed row is
+   history and is never edited or reopened: changing or putting back an override is a new row.
+   At most one override stands per fact and subject.
+4. **A sync is never blocked by an override.** The writer asks one decision function what an
+   automatic write may do, and the run goes on either way:
+   - A **fill** gives way to the feed's value. If the feed's value differs from the fill, the
+     run raises a warning that stays until a root admin acknowledges it or puts the value back
+     as a correction.
+   - A **correction** is held. While the feed sends a different value, the run raises a warning
+     that stays until a root admin removes the override (the feed's value is then written) or
+     keeps it, with a reason, as a final decision recorded on the override. A kept override is
+     quiet while the feed repeats the value the admin ruled on, and is flagged again if the
+     feed sends a new different value. When the feed comes to agree, the override closes.
+   - Entering the value the feed already has is refused; nothing is overridden.
+   - Removing a fill returns the value to missing.
+5. **A value the system works out from fed data** (a tier, a price) follows the same rule: an
+   admin's placement holds for that one row, and every other row keeps following the feed.
+6. **The API states each action's consequence** (what the value becomes, whether a settled slot
+   settles again) and the screen confirms it before acting. The screen works nothing out.
+
+In transition: the facts move onto this rule one family at a time. Until a family's slice lands
+it keeps the mechanism it has today (`architecture-principles.md` §5 *In transition*, row G),
+and no new one is added.
 
 ### The model, not the clock, says what happened
 
