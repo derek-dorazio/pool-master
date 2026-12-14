@@ -8,6 +8,7 @@
  * including those passed through `cn(...)` or a conditional, so the same classes on a `<span>` or in
  * a comment never match. A class string built in a variable elsewhere is out of its reach.
  *
+ * Rule: rules/react-ui-rules.md §5 *Theme And Styling Discipline*
  * Why lint until #3163: the button row will take typed placement props instead of `className`;
  * today `className` is a legal prop.
  */

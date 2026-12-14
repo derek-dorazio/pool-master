@@ -36,6 +36,7 @@
  * something validates them. Those are opted out by path via `ignores` in
  * eslint.config.js, not by weakening the rule.
  *
+ * Rule: rules/domain-model-conventions-rules.md §17 *The web app holds no domain values*
  * Why lint until #3164: with branded enums a widened `string` field would not accept enum values
  * without a cast; until the spike, `string` accepts them silently.
  */

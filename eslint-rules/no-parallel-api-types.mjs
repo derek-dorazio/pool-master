@@ -17,6 +17,7 @@
  * fail lint for a reason that has nothing to do with the code being linted --
  * `api:check` is the gate that owns generated-file freshness, and it is blocking.
  *
+ * Rule: rules/react-ui-rules.md §4 *Query-Key Factory Discipline*
  * Why lint: structural typing accepts a hand-written copy of an API type wherever the generated
  * one is used.
  */

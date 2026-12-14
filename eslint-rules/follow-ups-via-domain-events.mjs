@@ -23,6 +23,7 @@
  * on the line before the call or before the statement holding it. A missing reason is an error,
  * and so is a marker that no longer covers a call.
  *
+ * Rule: rules/architecture-rules.md §4 *Follow-up work is a domain event handler*
  * Why lint until #3152: a typed BACKGROUND_JOB_STARTS map and one queue per start way will make
  * an inline follow-up impossible to write; until then a writer is handed the queue, so only lint
  * sees the call.

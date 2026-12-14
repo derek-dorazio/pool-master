@@ -9,6 +9,7 @@
  * (`text-[color:…]`, `text-[var(--x)]`), so `text-[length:12px]`, `text-[clamp(…)]` and
  * `text-[2vw]` are caught too.
  *
+ * Rule: rules/react-ui-rules.md §5 *Theme And Styling Discipline*
  * Why lint: Tailwind arbitrary values live inside class strings, which the compiler does not
  * parse.
  */

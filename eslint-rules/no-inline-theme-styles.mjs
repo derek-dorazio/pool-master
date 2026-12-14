@@ -13,6 +13,7 @@
  * A computed value is allowed: `style={{ color: theme.accent }}` is the pattern
  * this rule exists to push people toward.
  *
+ * Rule: rules/react-ui-rules.md §5 *Theme And Styling Discipline*
  * Why lint: a `style` prop and a class string are legal on every element; the compiler cannot
  * tell a theme value from layout.
  */

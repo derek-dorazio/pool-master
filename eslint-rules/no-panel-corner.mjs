@@ -10,6 +10,7 @@
  * prop (`radius={radius}`) is the caller's choice and is checked where the caller writes it. It
  * cannot see "panel" held in a variable first (`const corner = 'panel'`); review catches that.
  *
+ * Rule: rules/ux-rules.md §12 *League Pages and Commissioner Tools*
  * Why lint until #3163: the panel corner will be reachable only through a `PanelCard` component;
  * today Tile takes it as a prop.
  */

@@ -12,6 +12,7 @@
  * violation is a local definition and there is no non-canonical module to ban
  * importing from.
  *
+ * Rule: rules/ux-rules.md §16 *Display Strings*
  * Why lint: a second helper with the same body is legal; only the rule knows the shared one
  * exists.
  */

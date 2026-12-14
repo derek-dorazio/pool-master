@@ -16,6 +16,7 @@
  * (this rule reads `.tsx` feature code) and a mutation's own "could not load" refusal, which is a
  * save failing rather than a read.
  *
+ * Rule: rules/ux-rules.md §6 *Page-Level State Communication*
  * Why lint: a loading or error branch is ordinary JSX and conditionals; only the rule knows the
  * shared QueryState exists for it.
  */

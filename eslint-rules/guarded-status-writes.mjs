@@ -16,6 +16,7 @@
  * object literal (`...(c && { status })`). A `data` built elsewhere or passed into a helper is not
  * seen, so review holds that shape (rules/review-triggers.md).
  *
+ * Rule: rules/architecture-rules.md §5 *One function per question*
  * Why lint until #3160: write types generated from the schema will leave status columns out of a
  * model's write data; today Prisma's update type accepts them.
  */

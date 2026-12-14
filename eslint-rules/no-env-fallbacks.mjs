@@ -34,6 +34,7 @@
  *     explicit absence. Promoting a tunable to bootstrap is a separate decision.
  *   - names in `allow` — see the option below.
  *
+ * Rule: rules/service-rules.md §2 *No Silent Configuration Failures*
  * Why lint: `process.env` is untyped global state; one validated config module plus this ban is
  * the smallest guard.
  */

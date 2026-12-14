@@ -15,6 +15,7 @@
  * A string that only happens to equal an enum value (a local tone, a CSS keyword) takes
  * `// poolmaster-allow-enum-literal: <reason>` on the line before.
  *
+ * Rule: rules/domain-model-conventions-rules.md §17 *The web app holds no domain values*
  * Why lint until #3164: branded enum values would refuse a bare string where an enum is due; the
  * spike measures whether that holds across the SDK and zod.
  */

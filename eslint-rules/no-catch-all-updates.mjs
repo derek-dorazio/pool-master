@@ -11,6 +11,7 @@
  * Linted where ports are declared (`packages/shared/db/**ports.ts`), so a type alias declared
  * there is caught where it is written.
  *
+ * Rule: rules/architecture-rules.md §5 *One function per question*
  * Why lint: a port may legally declare `Partial<Entity>`; the rule bans that one type shape in
  * ports, which no compiler setting can.
  */

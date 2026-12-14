@@ -10,6 +10,7 @@
  * (or its `modal` module), and Radix's dialog parts used directly (`Dialog.Root`, or `Root`
  * or its alias `Dialog` imported from `@radix-ui/react-dialog`) are all caught.
  *
+ * Rule: rules/ux-rules.md §3 *Placement And Layout Conventions*
  * Why lint until #3163: shared/ui will stop exporting `Modal`, so a page cannot import it; today
  * it is exported for the shared dialogs.
  */

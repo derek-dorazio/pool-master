@@ -17,6 +17,7 @@
  *
  * Grandfathered files sit on a shrink-only count (`eslint-rules/positional-pick-baseline.json`).
  *
+ * Rule: rules/domain-model-conventions-rules.md §17 *Identify by key, never by position*
  * Why lint: `noUncheckedIndexedAccess` (#3153) makes `list[0]` possibly undefined, but whether a
  * position is being used as identity (which round, which slot) is a meaning the compiler cannot
  * see.

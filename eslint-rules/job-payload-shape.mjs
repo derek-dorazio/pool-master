@@ -17,6 +17,7 @@
  *   // poolmaster-allow-job-payload-shape: <the ticket that settles it>
  * A marker without a reason is an error, and so is one that excuses nothing.
  *
+ * Rule: rules/architecture-rules.md §4 *Background jobs run on one server task*
  * Why lint until #3152: a mapped payload type built only from ids, instants and the actor will
  * refuse other fields; today the payload schema is a free zod object.
  */

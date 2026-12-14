@@ -35,6 +35,7 @@
  *   // poolmaster-allow-list-lookup: <reason>
  * on the line before. A missing reason is an error, and so is a marker that covers nothing.
  *
+ * Rule: rules/react-ui-rules.md §3 *The web never reworks an API answer*
  * Why lint: `.find` on a list is legal TypeScript; whether the row should come from a keyed read
  * is a design fact the compiler cannot see.
  */

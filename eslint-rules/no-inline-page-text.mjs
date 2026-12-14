@@ -19,6 +19,7 @@
  * Root admin pages (`features/root-admin/**`) are not localized (Derek, 2026-12-04), so the
  * config leaves them out, with tests and stories.
  *
+ * Rule: rules/ux-rules.md §16 *Display Strings*
  * Why lint: JSX text is a string to the compiler; whether it is member-facing English is a
  * meaning only the rule sees.
  */

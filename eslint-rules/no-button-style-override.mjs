@@ -20,6 +20,7 @@
  * counts only go down (`rules:check:baseline-ratchet`), and
  * `scripts/button-style-baseline.test.mjs` fails a count above what the file has now.
  *
+ * Rule: rules/react-ui-rules.md §5 *Theme And Styling Discipline*
  * Why lint until #3163: Button and LinkButton will drop `className` for typed placement props;
  * today `className` is a legal prop.
  */

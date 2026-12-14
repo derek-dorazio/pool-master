@@ -10,6 +10,7 @@
  * `<T>x` assertion form. The property name may be an identifier or a quoted
  * string -- `{ 'queryKey': [...] }` is the same violation.
  *
+ * Rule: rules/react-ui-rules.md §4 *Query-Key Factory Discipline*
  * Why lint until #3163: the key factory will return a branded `AppQueryKey` that the app's query
  * hooks require; today a literal array type-checks as a key.
  */

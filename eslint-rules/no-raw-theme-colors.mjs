@@ -26,6 +26,7 @@
  * Complementary to `no-inline-theme-styles`, which checks literal values on theme-bearing
  * `style` props. This one checks class strings and colour literals wherever they appear.
  *
+ * Rule: rules/react-ui-rules.md §5 *Theme And Styling Discipline*
  * Why lint: a colour in a class string or style is just a string to the compiler.
  */
 const RAW_TAILWIND_COLOR =

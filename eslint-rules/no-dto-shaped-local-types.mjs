@@ -17,6 +17,7 @@
  * The generated file is read once per lint process; a checkout without it reports nothing, since
  * `api:check` owns that failure.
  *
+ * Rule: rules/domain-model-conventions-rules.md §17 *The web app holds no domain values*
  * Why lint: a structurally identical local type is legal by design (structural typing), so the
  * compiler accepts it in place of the DTO.
  */

@@ -14,6 +14,7 @@
  *
  * Grandfathered files sit on a shrink-only count (`eslint-rules/local-enum-baseline.json`).
  *
+ * Rule: rules/domain-model-conventions-rules.md §17 *The web app holds no domain values*
  * Why lint: a local union or const object with the same values is legal TypeScript; only the
  * rule knows a shared enum exists for it.
  */

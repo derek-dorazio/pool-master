@@ -11,6 +11,7 @@
  * Component props named `title` (a SectionCard's title, a Notice's title) are not tooltips and
  * are left alone: only lowercase, intrinsic elements are checked.
  *
+ * Rule: rules/ux-rules.md §15 *Showing More*
  * Why lint: a hand-built "more info" control is ordinary JSX; only the rule knows the shared one
  * exists.
  */

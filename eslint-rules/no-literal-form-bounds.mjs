@@ -20,6 +20,7 @@
  *
  * Rule text: rules/react-ui-rules.md §5 *Form State Discipline*.
  *
+ * Rule: rules/react-ui-rules.md §5 *Form State Discipline*
  * Why lint: a bound read from the request schema and a number typed in the form are both
  * `number`, so the compiler cannot tell where a bound came from.
  */

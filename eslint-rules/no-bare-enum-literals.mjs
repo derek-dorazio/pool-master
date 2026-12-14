@@ -14,6 +14,7 @@
  * converted the last `status` columns, which is how `status` came under both rules
  * with no edit here.
  *
+ * Rule: rules/domain-model-conventions-rules.md §17 *The web app holds no domain values*
  * Why lint until #3164: branded enum values would make a bare string unassignable to the enum
  * type; the spike measures whether the generated SDK, JSON and zod can carry the brand.
  */
