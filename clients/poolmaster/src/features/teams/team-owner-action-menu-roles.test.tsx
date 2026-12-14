@@ -11,6 +11,11 @@ import { TeamOwnerActionMenu } from './team-owner-action-menu';
 
 type MenuProps = ComponentProps<typeof TeamOwnerActionMenu>;
 
+/** An owner whose league seat the API says may be made commissioner (#3134). */
+const memberOwner = { userId: 'user-2', user: { id: 'user-2', name: 'Jordan Rivers' }, canPromote: true, canDemote: false };
+/** An owner whose league seat the API says may be made a member (#3134). */
+const commissionerOwner = { ...memberOwner, canPromote: false, canDemote: true };
+
 function renderMenu(overrides: Partial<MenuProps> = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const props: MenuProps = {
@@ -18,9 +23,7 @@ function renderMenu(overrides: Partial<MenuProps> = {}) {
     canManageLeagueRole: true,
     leagueCode: 'BIGDAWGS',
     leagueId: 'league-1',
-    ownerName: 'Jordan Rivers',
-    ownerRole: 'MEMBER',
-    ownerUserId: 'user-2',
+    owner: memberOwner,
     teamId: 'team-1',
     ...overrides,
   };
@@ -47,7 +50,7 @@ async function chooseAction(name: string) {
 
 describe('TeamOwnerActionMenu by viewer role', () => {
   it('offers promote and remove, but not demote, for an owner who is a league member', async () => {
-    renderMenu({ ownerRole: 'MEMBER' });
+    renderMenu({ owner: memberOwner });
 
     await openMenu();
 
@@ -57,7 +60,7 @@ describe('TeamOwnerActionMenu by viewer role', () => {
   });
 
   it('offers demote, but not promote, for an owner who is a commissioner', async () => {
-    renderMenu({ ownerRole: 'COMMISSIONER' });
+    renderMenu({ owner: commissionerOwner });
 
     await openMenu();
 
@@ -66,7 +69,7 @@ describe('TeamOwnerActionMenu by viewer role', () => {
   });
 
   it('offers only removal when the viewer may remove owners but not change league roles', async () => {
-    renderMenu({ canManageLeagueRole: false, ownerRole: 'MEMBER' });
+    renderMenu({ canManageLeagueRole: false, owner: memberOwner });
 
     await openMenu();
 
@@ -79,7 +82,7 @@ describe('TeamOwnerActionMenu by viewer role', () => {
     mockApi.changeMemberRole.mockResolvedValue(apiSuccess({
       membership: buildLeagueMembership({ userId: 'user-2', role: 'COMMISSIONER' }),
     }));
-    renderMenu({ ownerRole: 'MEMBER' });
+    renderMenu({ owner: memberOwner });
 
     await chooseAction('Make commissioner');
     const dialog = within(screen.getByRole('dialog', { name: 'Make commissioner' }));
@@ -103,7 +106,7 @@ describe('TeamOwnerActionMenu by viewer role', () => {
         },
       },
     });
-    renderMenu({ ownerRole: 'COMMISSIONER' });
+    renderMenu({ owner: commissionerOwner });
 
     await chooseAction('Remove as commissioner');
     const dialog = within(screen.getByRole('dialog', { name: 'Remove as commissioner' }));
@@ -119,7 +122,7 @@ describe('TeamOwnerActionMenu by viewer role', () => {
     mockApi.changeMemberRole.mockResolvedValue({
       error: { error: { code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED', message: 'Cannot demote the last commissioner.' } },
     });
-    renderMenu({ ownerRole: 'COMMISSIONER' });
+    renderMenu({ owner: commissionerOwner });
 
     await chooseAction('Remove as commissioner');
     const dialog = within(screen.getByRole('dialog', { name: 'Remove as commissioner' }));

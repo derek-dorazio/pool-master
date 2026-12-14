@@ -80,6 +80,8 @@ const SHAPE_HASH_BY_FORMAT: Readonly<Record<number, string>> = {
   35: '93a41cc647a12b60459a6382b4314b87d1fea17c365c98f9c4da9adc08976c7a',
   // #2695: the survivor board names its current week and whether it is live, and each week whether it is decided.
   36: '8e2a4e7cfc7f2903bca2dc5af4041dab0b99b511b431ccc894180e21a579c940',
+  // #3140: a knockout pick carries its games, the round it went out in and its next game, so the web never scans the bracket.
+  37: 'b4104126d741153b596f6c28fb8529513fb7fcaf4f0dd98e46a7db95c0096dd1',
 };
 
 const LEADERBOARD_RESPONSES = ['ContestLeaderboardResponse', 'BracketLeaderboardResponse', 'PickEmLeaderboardResponse', 'SurvivorLeaderboardResponse'];

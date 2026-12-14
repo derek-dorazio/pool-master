@@ -7,7 +7,7 @@
 import type * as Enums from '../domain/enums';
 import type { ApiErrorCode } from '../dto/api-error-codes';
 import type { Sport } from '../domain/enums';
-import type { GenericSportWordRole, SportWordEntryKey } from './sport-word-roles';
+import type { GenericSportWordRole, OwnSportWordRole, SportWordEntryKey } from './sport-word-roles';
 
 /**
  * The words for one key: a plain string, or a name with a shorter form for tight spaces (a grid
@@ -180,6 +180,13 @@ export type SharedEnumName = keyof SharedEnums;
 /** An entry for every value of every shared enum. */
 export type EnumDisplayStrings = { readonly [E in SharedEnumName]: { readonly [V in SharedEnums[E]]: DisplayEntry } };
 
+/**
+ * One sentence about each value of a shared enum, apart from its name: what a sign-in method
+ * reads as in the account header, who a plan is for, what a plan feature does. An enum that has
+ * sentences has one for every value, so a screen never keeps its own map of them.
+ */
+export type EnumLineDisplayStrings = { readonly [E in SharedEnumName]?: { readonly [V in SharedEnums[E]]: string } };
+
 /** One message for every API error code. */
 export type ErrorDisplayStrings = { readonly [C in ApiErrorCode]: string };
 
@@ -197,7 +204,8 @@ export type ErrorContextDisplayStrings = {
  * holds generic words, with numbers or plurals in them
  * (`weekNumber: 'Week {{n}}'`, `round_one` / `round_other`), and the generic word for every sport
  * word role; `sport` holds the words that differ by sport, keyed by sport code then role
- * (`sport.GOLF.participant_one`), and a role a sport leaves out reads the generic word. Proper
+ * (`sport.GOLF.participant_one`), and a role a sport leaves out reads the generic word; every sport
+ * has its own `blurb` and `sceneLabel`. Proper
  * names (teams, players, tournaments, named slots) are model columns and never go in a module.
  * `tierProfile` and `pricingProfile` hold what commissioners and members read about a platform
  * profile, keyed by the profile's code (`tierProfile.SEEDS_2_5_REST.name`, #2194): a profile is
@@ -206,10 +214,11 @@ export type ErrorContextDisplayStrings = {
  */
 export type DisplayStringsModule = {
   readonly enum: EnumDisplayStrings;
+  readonly enumLine: EnumLineDisplayStrings;
   readonly error: ErrorDisplayStrings;
   readonly errorContext: ErrorContextDisplayStrings;
   readonly word: { readonly [key: string]: DisplayEntry } & { readonly [K in SportWordEntryKey<GenericSportWordRole>]: DisplayEntry };
-  readonly sport: { readonly [S in Sport]?: { readonly [K in SportWordEntryKey]?: DisplayEntry } };
+  readonly sport: { readonly [S in Sport]: { readonly [K in SportWordEntryKey]?: DisplayEntry } & { readonly [K in OwnSportWordRole]: DisplayEntry } };
   readonly tierProfile: ProfileDisplayStrings;
   readonly pricingProfile: ProfileDisplayStrings;
   /** A scoring profile (#2027) also carries its (?) text: how the composite is worked out. */

@@ -13,7 +13,7 @@ import {
   sportWord,
   type DisplayStringsModule,
 } from '@poolmaster/shared/display-strings';
-import { ContestStatus, Sport, SUPPORTED_SPORTS } from '@poolmaster/shared/domain';
+import { AuthProvider, ContestStatus, LeaguePlan, Sport, SUPPORTED_SPORTS } from '@poolmaster/shared/domain';
 
 /** A second language for the lookups to choose between: French words for two entries, and a plural. */
 const frFR: DisplayStringsModule = {
@@ -23,6 +23,7 @@ const frFR: DisplayStringsModule = {
     ContestStatus: { ...enUS.enum.ContestStatus, ACTIVE: 'En direct' },
     Sport: { ...enUS.enum.Sport, FOOTBALL: 'Football américain' },
   },
+  enumLine: { ...enUS.enumLine, LeaguePlan: { ...enUS.enumLine.LeaguePlan, PRO: 'Pour une ligue de bureau toute la saison.' } },
   error: { ...enUS.error, CONTEST_FULL: 'Ce concours est complet.' },
   word: { ...enUS.word, roundCount_one: '{{count}} manche', roundCount_other: '{{count}} manches', participant_one: 'concurrent', participant_other: 'concurrents' },
   sport: { ...enUS.sport, GOLF: { ...enUS.sport.GOLF, participant_one: 'golfeur', participant_other: 'golfeurs' } },
@@ -48,6 +49,12 @@ const lookup = strings.displayString as (
 ) => string;
 
 describe('display string lookups', () => {
+  it("reads an enum value's sentence in the reader's language, and the source language's for a locale with none", () => {
+    expect(strings.enumLine('LeaguePlan', LeaguePlan.PRO, 'fr-FR')).toBe('Pour une ligue de bureau toute la saison.');
+    expect(strings.enumLine('LeaguePlan', LeaguePlan.PRO, 'de-DE')).toBe(enUS.enumLine.LeaguePlan.PRO);
+    expect(strings.enumLine('AuthProvider', AuthProvider.GOOGLE)).toBe('Signs in with Google');
+  });
+
   it('give an enum value the words the en-US module holds for it', () => {
     expect(enumLabel('ContestStatus', ContestStatus.ACTIVE)).toBe(enUS.enum.ContestStatus.ACTIVE);
     expect(enumLabel('Sport', Sport.GOLF)).toBe(enUS.enum.Sport.GOLF);

@@ -25,13 +25,21 @@ export const GENERIC_SPORT_WORD_ROLES = [
  */
 export const OPTIONAL_SPORT_WORD_ROLES = ['rider', 'topPlaces', 'shootout'] as const;
 
+/**
+ * Roles every sport has its own words for, with no generic word: its one line on the How to Play
+ * and event pages, and the words its picture is announced by. The module's type requires them of
+ * every sport, so a new sport cannot ship without them.
+ */
+const OWN_SPORT_WORD_ROLES = ['blurb', 'sceneLabel'] as const;
+
 /** Every role, in one list: what `rules:check:display-strings` holds the sport entries to. */
-export const SPORT_WORD_ROLES = [...GENERIC_SPORT_WORD_ROLES, ...OPTIONAL_SPORT_WORD_ROLES] as const;
+export const SPORT_WORD_ROLES = [...GENERIC_SPORT_WORD_ROLES, ...OPTIONAL_SPORT_WORD_ROLES, ...OWN_SPORT_WORD_ROLES] as const;
 
 export type SportNounRole = (typeof SPORT_NOUN_ROLES)[number];
 export type GenericSportWordRole = (typeof GENERIC_SPORT_WORD_ROLES)[number];
 export type OptionalSportWordRole = (typeof OPTIONAL_SPORT_WORD_ROLES)[number];
-export type SportWordRole = GenericSportWordRole | OptionalSportWordRole;
+export type OwnSportWordRole = (typeof OWN_SPORT_WORD_ROLES)[number];
+export type SportWordRole = GenericSportWordRole | OptionalSportWordRole | OwnSportWordRole;
 
 /** The entry keys one role has: a noun's `_one` and `_other`, any other role's own name. */
 export type SportWordEntryKey<R extends SportWordRole = SportWordRole> = R extends SportNounRole ? `${R}_one` | `${R}_other` : R;

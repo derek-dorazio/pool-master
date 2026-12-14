@@ -14,9 +14,10 @@
  *    `SportWordRole` (#1960); a role that is not one fails;
  * 4. a language's module does not have exactly the `en-US` keys, or an entry's placeholders
  *    (`{{n}}`) differ from the `en-US` entry's;
- * 5. a `Record<SharedEnum | ApiErrorCode, string>` is declared outside display-strings/ and is
- *    not on the allowlist (`scripts/display-strings-allowlist.json`), or the allowlist names a
- *    map that is gone — each migration ticket deletes its own entries until none are left.
+ * 5. a `Record<SharedEnum | ApiErrorCode, string>` is declared outside display-strings/: a
+ *    value's name is `enumLabel`, a sentence about it is `enumLine`, and nothing keeps a map;
+ * 6. an `enumLine` enum misses a value or names one that is not its own, or no source file reads
+ *    it through `enumLine('<Enum>', …)`.
  *
  * Run as `node --import tsx scripts/check-display-strings.mjs`: it reads the modules themselves.
  * Tests, stories and comment lines are exempt from 5.
@@ -30,7 +31,6 @@ export const ENUMS_FILE = 'packages/shared/domain/enums.ts';
 export const MODULE_TYPES_FILE = 'packages/shared/display-strings/display-strings-module.ts';
 export const ERROR_CODES_FILE = 'packages/shared/dto/api-error-codes.ts';
 export const DISPLAY_STRINGS_DIR = 'packages/shared/display-strings/';
-export const ALLOWLIST_FILE = 'scripts/display-strings-allowlist.json';
 export const SPORT_WORD_ROLES_FILE = 'packages/shared/display-strings/sport-word-roles.ts';
 export const SOURCE_LOCALE = 'en-US';
 const SOURCE = /^(packages|clients)\/.+\.(ts|tsx)$/;
@@ -87,6 +87,19 @@ export function completenessFailures(locale, module, enums, errorCodes) {
   for (const enumName of Object.keys(words)) {
     if (!(enumName in enums)) failures.push(`${locale}: ${enumName} has display strings but is not a shared enum.`);
   }
+  for (const [enumName, lines] of Object.entries(module.enumLine ?? {})) {
+    const values = enums[enumName];
+    if (values === undefined) {
+      failures.push(`${locale}: enumLine ${enumName} is not a shared enum.`);
+      continue;
+    }
+    for (const value of values) {
+      if (!(value in lines)) failures.push(`${locale}: enumLine ${enumName} has no sentence for ${value}.`);
+    }
+    for (const value of Object.keys(lines)) {
+      if (!values.includes(value)) failures.push(`${locale}: enumLine ${enumName} has a sentence for ${value}, which is not one of its values.`);
+    }
+  }
   const messages = module.error ?? {};
   for (const code of errorCodes) {
     if (!(code in messages)) failures.push(`${locale}: error code ${code} has no display string.`);
@@ -113,6 +126,9 @@ export function flatKeys(module) {
   };
   for (const [enumName, values] of Object.entries(module.enum ?? {})) {
     for (const [code, entry] of Object.entries(values)) add(`enum.${enumName}.${code}`, entry);
+  }
+  for (const [enumName, values] of Object.entries(module.enumLine ?? {})) {
+    for (const [code, entry] of Object.entries(values)) add(`enumLine.${enumName}.${code}`, entry);
   }
   for (const [code, entry] of Object.entries(module.error ?? {})) add(`error.${code}`, entry);
   for (const [code, contexts] of Object.entries(module.errorContext ?? {})) {
@@ -156,6 +172,11 @@ export function unusedKeyFailures(module, sourceTexts, sportWordRoles = []) {
   }
   const roles = new Set(sportWordRoles);
   const bases = new Set(keys.map((key) => key.replace(PLURAL, '')));
+  for (const enumName of Object.keys(module.enumLine ?? {})) {
+    if (!sourceTexts.some((text) => text.includes(`enumLine('${enumName}'`))) {
+      failures.push(`${SOURCE_LOCALE}: enumLine ${enumName} is read nowhere. Delete it, or read it through enumLine('${enumName}', …).`);
+    }
+  }
   for (const base of bases) {
     if (base.startsWith('sport.')) {
       const role = base.split('.')[2];
@@ -188,6 +209,9 @@ export function flatEntries(module) {
   };
   for (const [enumName, values] of Object.entries(module.enum ?? {})) {
     for (const [code, entry] of Object.entries(values)) add(`enum.${enumName}.${code}`, entry);
+  }
+  for (const [enumName, values] of Object.entries(module.enumLine ?? {})) {
+    for (const [code, entry] of Object.entries(values)) add(`enumLine.${enumName}.${code}`, entry);
   }
   for (const [code, entry] of Object.entries(module.error ?? {})) add(`error.${code}`, entry);
   for (const [key, entry] of Object.entries(module.word ?? {})) add(`word.${key}`, entry);
@@ -242,28 +266,13 @@ export function findLabelMaps(text, enumNames) {
   return found;
 }
 
-/**
- * 5: label maps against the allowlist (`{ path: [enumName, …] }`, one entry per map). A map
- * not on it fails; so does an entry whose map is gone, so the allowlist only shrinks.
- */
-export function labelMapFailures(mapsByPath, allowlist) {
-  const failures = [];
-  const paths = new Set([...Object.keys(mapsByPath), ...Object.keys(allowlist)]);
-  for (const path of [...paths].sort()) {
-    const remaining = [...(allowlist[path] ?? [])];
-    for (const { enumName, line } of mapsByPath[path] ?? []) {
-      const index = remaining.indexOf(enumName);
-      if (index >= 0) {
-        remaining.splice(index, 1);
-      } else {
-        failures.push(`${path}:${line} maps ${enumName} to words of its own. Read them with enumLabel or displayString from @poolmaster/shared/display-strings (${RULE}).`);
-      }
-    }
-    for (const enumName of remaining) {
-      failures.push(`${ALLOWLIST_FILE}: ${path} no longer maps ${enumName} to words. Delete that entry, so the allowlist only shrinks.`);
-    }
-  }
-  return failures;
+/** 5: every label map a source file declares fails: the words live in the display-string modules. */
+export function labelMapFailures(mapsByPath) {
+  return Object.entries(mapsByPath)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .flatMap(([path, maps]) =>
+      maps.map(({ enumName, line }) => `${path}:${line} maps ${enumName} to words of its own. Read them with enumLabel, enumLine or displayString from @poolmaster/shared/display-strings (${RULE}).`),
+    );
 }
 
 function listSources(repoRoot) {
@@ -304,17 +313,14 @@ async function main() {
     ...Object.entries(DISPLAY_STRING_MODULES)
       .filter(([locale]) => locale !== SOURCE_LOCALE)
       .flatMap(([locale, module]) => parityFailures(locale, module, source)),
-    ...labelMapFailures(mapsByPath, JSON.parse(read(ALLOWLIST_FILE))),
+    ...labelMapFailures(mapsByPath),
   ];
   for (const failure of failures) console.error(failure);
   if (failures.length > 0) {
     process.exitCode = 1;
     return;
   }
-  const allowed = Object.values(mapsByPath).reduce((count, maps) => count + maps.length, 0);
-  console.log(
-    `Display strings complete: ${declared.length} enums and ${errorCodes.length} error codes in ${Object.keys(DISPLAY_STRING_MODULES).length} language(s); ${allowed} allowlisted label maps left.`,
-  );
+  console.log(`Display strings complete: ${declared.length} enums and ${errorCodes.length} error codes in ${Object.keys(DISPLAY_STRING_MODULES).length} language(s); no label maps.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

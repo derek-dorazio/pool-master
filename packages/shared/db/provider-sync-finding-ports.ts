@@ -113,13 +113,13 @@ export interface ProviderSyncFindingRepository {
   /** The findings of one sync's subject (#2092): its league, its event (null for a league's events sync), Provider and sync kind. */
   resolveOpenOfSyncRun(question: OpenOfKind & { sportLeagueId: string; sportEventId: string | null; providerId: string; syncKind: ProviderSyncKind }, resolvedAt: Date): Promise<number>;
   /**
-   * A Provider's findings in every league.
+   * Providers' findings in every league, in one statement however many Providers are named (#3150).
    *
    * Cases:
    * - every-league: every league's (a Provider that answers again, a secret now set)
-   * - except-leagues: every league's but those of `exceptSportLeagueIds` (#2070): the leagues the Provider still syncs
+   * - except-leagues: every league's but those of the Provider's `exceptSportLeagueIds` (#2070): the leagues it still syncs
    */
-  resolveOpenOfProvider(question: OpenOfKind & { providerId: string; exceptSportLeagueIds?: readonly string[] }, resolvedAt: Date): Promise<number>;
+  resolveOpenOfProviders(question: OpenOfKind & { providers: readonly { providerId: string; exceptSportLeagueIds?: readonly string[] }[] }, resolvedAt: Date): Promise<number>;
   /** A Provider's findings in every league but those about one of `exceptProviderValues` (#2013): the Games that still hold one. A finding naming no subject always stays open (#2997). */
   resolveOpenOfProviderExceptValues(question: OpenOfKind & { providerId: string; exceptProviderValues: readonly string[] }, resolvedAt: Date): Promise<number>;
   /** A Provider's findings in every league but those naming one of `exceptSeasonSlotIds` (#2383): the slots that still hold one. A finding naming no subject always stays open (#2997). */

@@ -32,6 +32,10 @@ import { toPickEmLeaderboardSnapshotResponse } from '../../mappers/pick-em-leade
 import { toSurvivorLeaderboardSnapshotResponse } from '../../mappers/survivor-leaderboard.mapper';
 import { createRequestContextLogger } from '../../core/logger';
 import { sendError } from '../../core/error-handler';
+import { LEAGUE_PLANS } from '@poolmaster/shared/domain';
+import { toLeaguePlanUsageResponse } from '../../mappers/plans.mapper';
+import { planChangePreviews } from '../plans/plan-change-preview';
+import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import type { ContestService, ContestViewer } from './service';
 import {
   type ContestManagementService,
@@ -558,22 +562,33 @@ export function createListSportLeaguesUsedHandler(contestManagementService: Cont
 
 /**
  * `getLeaguePlanUsage` (#972): what the league uses of its plan's caps now, for the commissioner
- * Plan page: each open championship year's sports leagues, and every contest still taking entries with its entries.
+ * Plan page: each open championship year's sports leagues, and every contest still taking entries with its entries;
+ * and what moving to each other plan would do and whether this viewer may (#3134), so the page
+ * only shows the answer.
  */
 export function createGetLeaguePlanUsageHandler(
   contestService: ContestService,
   contestManagementService: ContestManagementService,
+  planEntitlements: Pick<PlanEntitlementsService, 'forLeague' | 'forPlan'>,
 ) {
   return async function getLeaguePlanUsage(
     request: FastifyRequest<{ Params: { id: string } }>,
   ): Promise<LeaguePlanUsageResponse> {
     const logger = createRequestContextLogger(request);
     const leagueId = request.params.id;
-    const [years, openContests] = await Promise.all([
+    const [years, openContests, current] = await Promise.all([
       contestManagementService.listOpenYearSportLeagues(leagueId),
       contestService.listOpenContestUsage(leagueId),
+      planEntitlements.forLeague(leagueId),
     ]);
-    logger.debug({ leagueId, years: years.length, openContests: openContests.length }, 'league plan usage route completed');
-    return { years, openContests };
+    const usage = { years, openContests };
+    const planChanges = planChangePreviews(
+      current,
+      LEAGUE_PLANS.map((plan) => planEntitlements.forPlan(plan)),
+      usage,
+      { isRootAdmin: request.authUser?.isRootAdmin === true },
+    );
+    logger.debug({ leagueId, years: years.length, openContests: openContests.length, planChanges: planChanges.length }, 'league plan usage route completed');
+    return toLeaguePlanUsageResponse(usage, planChanges);
   };
 }

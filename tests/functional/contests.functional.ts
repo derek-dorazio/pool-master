@@ -16,6 +16,8 @@ import {
   updateContestEntry,
   selectContestPick,
 } from '@poolmaster/shared/generated/hey-api';
+import { ContestEntryDeletionResponseSchema } from '@poolmaster/shared/dto';
+import { expectMatchesSchema } from '../support/expect-matches-schema';
 import {
   ContestStatus,
 
@@ -662,7 +664,7 @@ describe('SDK Functional: Contests and Entries', () => {
       },
     });
 
-    expect(leaveResponse.data).toBeDefined();
+    expectMatchesSchema(ContestEntryDeletionResponseSchema, leaveResponse.data);
     expect(leaveResponse.data?.contestId).toBe(contestId);
     expect(leaveResponse.data?.deleted).toBe(true);
 

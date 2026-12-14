@@ -100,11 +100,36 @@ const YearSportLeagueUsageDtoSchema = z.object({
   sportLeagueIds: z.array(z.uuid()).describe('The different sports leagues of the league\'s contests that year, drafts included: what the plan\'s `SPORTS_LEAGUES_PER_YEAR` cap counts.'),
 }).describe('One open championship year\'s sports leagues used.');
 
+const PlanCapUsageDtoSchema = z.object({
+  ENTRIES_PER_CONTEST: z.number().int().min(0).describe('Entries in the league\'s fullest open contest, drafts included; 0 when none is open.'),
+  SPORTS_LEAGUES_PER_YEAR: z.number().int().min(0).describe('Different sports leagues of the league\'s busiest open championship year; 0 when it has none.'),
+} satisfies Record<PlanCap, z.ZodNumber>).describe('The most the league uses of each cap now, for the comparison\'s "you use" line.');
+
+const PlanSportLeaguesOverDtoSchema = z.object({
+  championshipYear: z.number().int().describe('The open championship year using the most sports leagues.'),
+  sportLeagueIds: z.array(z.uuid()).describe('Its different sports leagues.'),
+  limit: z.number().int().describe('The plan\'s sports leagues a year, which that year is over.'),
+}).describe('The open championship year over a plan\'s sports leagues a year.');
+
+const PlanChangeDtoSchema = z.object({
+  plan: z.enum(LeaguePlan).describe('The plan the league could move to.'),
+  selectable: z.boolean().describe('Whether this viewer may move the league to it now: a root admin any plan, a commissioner only a plan offered now (`commissionerSelectable`). The page offers the move on this alone.'),
+  isUpgrade: z.boolean().describe('Whether the plan is above the one the league is on.'),
+  entriesLimit: z.number().int().nullable().describe('The plan\'s entries per contest when some open contest is over it, else null.'),
+  contestsOverEntries: z.array(OpenContestUsageDtoSchema).describe('Open contests holding more entries than the plan takes, fullest first: on that plan they take no new entry. Empty for a higher plan.'),
+  sportLeaguesOver: PlanSportLeaguesOverDtoSchema.nullable().describe('The open championship year using more sports leagues than the plan allows, or null: on that plan the year takes no contest in another sports league.'),
+  hiddenFeatures: z.array(z.enum(PlanFeature)).describe('Features the league has now and the plan lacks, in `PlanFeature` order: hidden on that plan, never deleted. Empty for a higher plan.'),
+}).describe('What moving the league to one plan would stop and hide (#3134), worked out by the API so the page only shows it.');
+
 export const LeaguePlanUsageResponseSchema = z.object({
   years: z.array(YearSportLeagueUsageDtoSchema).describe('Each championship year not yet closed that the league has a contest in, oldest first: a closed year takes no new contest, so it no longer counts.'),
   openContests: z.array(OpenContestUsageDtoSchema).describe('Every contest still taking entries, newest first.'),
-}).describe('What a league uses of its plan\'s caps now (#972), for the commissioner Plan page.');
+  fullestOpenContest: OpenContestUsageDtoSchema.nullable().describe('The open contest with the most entries, or null when none is open.'),
+  capUsage: PlanCapUsageDtoSchema,
+  planChanges: z.array(PlanChangeDtoSchema).describe('What moving to each other plan would do, lowest plan first; the league\'s own plan is left out.'),
+}).describe('What a league uses of its plan\'s caps now (#972), and what moving to each other plan would do (#3134), for the commissioner Plan page.');
 export type LeaguePlanUsageResponse = z.infer<typeof LeaguePlanUsageResponseSchema>;
+export type PlanChangeDto = z.infer<typeof PlanChangeDtoSchema>;
 
 registerSchema('PlanCapsDto', PlanCapsDtoSchema);
 registerSchema('YearSportLeagueUsageDto', YearSportLeagueUsageDtoSchema);
@@ -118,4 +143,7 @@ registerSchema('ExtendRunningPlanRenewalsResponse', ExtendRunningPlanRenewalsRes
 registerSchema('ListSportLeaguesUsedQuery', ListSportLeaguesUsedQuerySchema);
 registerSchema('SportLeaguesUsedResponse', SportLeaguesUsedResponseSchema);
 registerSchema('OpenContestUsageDto', OpenContestUsageDtoSchema);
+registerSchema('PlanCapUsageDto', PlanCapUsageDtoSchema);
+registerSchema('PlanSportLeaguesOverDto', PlanSportLeaguesOverDtoSchema);
+registerSchema('PlanChangeDto', PlanChangeDtoSchema);
 registerSchema('LeaguePlanUsageResponse', LeaguePlanUsageResponseSchema);

@@ -1,6 +1,6 @@
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
-import { BoardLayout, ContestEntryStatus, ContestType, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { BoardLayout, ContestEntryStatus, ContestType, MatchSideOutcome, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { ContestLeaderboardResponseSchema } from '@poolmaster/shared/dto';
 import {
   type ContestSportEventRow,
@@ -16,6 +16,7 @@ import {
   toContestResponse,
   toMyContestEntriesResponse,
 } from '../../../packages/core-api/src/mappers/contests.mapper';
+import type { ParticipantScore } from '../../../packages/core-api/src/modules/contests/contest-leaderboard-calculator';
 import { buildContest, buildCoveredSlot } from '../../factories';
 
 describe('toContestListResponse', () => {
@@ -312,24 +313,44 @@ describe('toContestLeaderboardResponse per-sport pick detail', () => {
   it('states every score as the board\'s scoring definition shows it: a golf total and pick to par, a level board at E, an unplayed round at its to-par, and no text for a score not yet scored', () => {
     const response = board(Sport.GOLF, { sportEventParticipantId: 'sep-1', name: 'Scottie', score: 0, detail: { scoringFamily: ScoringFamily.STROKE_PLAY, unplayedRoundNumbers: [] }, asOf: null }, null, 'STROKES_TO_PAR_TOTAL', 8);
     const unscored = board(Sport.GOLF, { sportEventParticipantId: 'sep-1', name: 'Scottie', score: null, detail: { scoringFamily: ScoringFamily.STROKE_PLAY, unplayedRoundNumbers: [] }, asOf: null }, null);
-    const points = board(Sport.BASKETBALL, { sportEventParticipantId: 'sep-1', name: 'Duke', score: 7, detail: { scoringFamily: ScoringFamily.HEAD_TO_HEAD, wins: 2, upsetBonusPoints: 0, isAlive: true }, asOf: null }, null, 'KNOCKOUT_ROUND_POINTS');
+    const points = board(Sport.BASKETBALL, { sportEventParticipantId: 'sep-1', name: 'Duke', score: 7, detail: { scoringFamily: ScoringFamily.HEAD_TO_HEAD, wins: 2, upsetBonusPoints: 0, isAlive: true, outInRoundNumber: null, games: [], nextGame: null }, asOf: null }, null, 'KNOCKOUT_ROUND_POINTS');
 
     expect([response.entries[0].totalScoreText, response.entries[0].picks[0].golf?.scoreToParText, response.levelScoreText, response.unplayedRoundToParText]).toEqual(['+3', 'E', 'E', '+8']);
     expect(unscored.entries[0].picks[0].golf?.scoreToParText).toBeNull();
     expect([points.entries[0].totalScoreText, points.levelScoreText, points.unplayedRoundToParText]).toEqual(['3', '0', null]);
   });
 
-  it('publishes a knockout team pick\'s points with their text, wins, upset bonus and whether it is alive on the knockout block, the others null', () => {
+  it('publishes a knockout team pick\'s points with their text, wins, upset bonus, whether it is alive, the round it went out in and its games on the knockout block, the others null', () => {
+    const games = [
+      { roundNumber: 1, opponentId: 'sep-9', outcome: MatchSideOutcome.WON, score: 81, opponentScore: 76 },
+      { roundNumber: 2, opponentId: 'sep-3', outcome: MatchSideOutcome.LOST, score: 70, opponentScore: null },
+    ];
     const response = board(Sport.BASKETBALL, {
       sportEventParticipantId: 'sep-1',
       name: 'Duke',
       score: 7,
-      detail: { scoringFamily: ScoringFamily.HEAD_TO_HEAD, wins: 2, upsetBonusPoints: 3, isAlive: false },
+      detail: { scoringFamily: ScoringFamily.HEAD_TO_HEAD, wins: 2, upsetBonusPoints: 3, isAlive: false, outInRoundNumber: 2, games, nextGame: null },
       asOf: null,
     }, null, 'KNOCKOUT_ROUND_POINTS');
 
     const [pick] = response.entries[0].picks;
-    expect(pick).toEqual(expect.objectContaining({ golf: null, race: null, knockout: { points: 7, pointsText: '7', wins: 2, upsetBonusPoints: 3, isAlive: false } }));
+    expect(pick).toEqual(expect.objectContaining({ golf: null, race: null, knockout: { points: 7, pointsText: '7', wins: 2, upsetBonusPoints: 3, isAlive: false, outInRoundNumber: 2, games, nextGame: null } }));
+    expect(response.asOf).toBeNull();
+  });
+
+  it('publishes a team still in with its next game\'s round, opponent, start as an ISO string and whether it is under way (#3140)', () => {
+    const response = board(Sport.BASKETBALL, {
+      sportEventParticipantId: 'sep-1',
+      name: 'Duke',
+      score: 1,
+      detail: {
+        scoringFamily: ScoringFamily.HEAD_TO_HEAD, wins: 1, upsetBonusPoints: 0, isAlive: true, outInRoundNumber: null, games: [],
+        nextGame: { roundNumber: 2, opponentId: null, scheduledDate: new Date('2026-03-28T22:09:00.000Z'), inProgress: false },
+      },
+      asOf: null,
+    }, null, 'KNOCKOUT_ROUND_POINTS');
+
+    expect(response.entries[0].picks[0]?.knockout?.nextGame).toEqual({ roundNumber: 2, opponentId: null, startsAt: '2026-03-28T22:09:00.000Z', inProgress: false });
     expect(response.asOf).toBeNull();
   });
 
@@ -349,20 +370,20 @@ describe('toContestLeaderboardResponse per-sport pick detail', () => {
   it('sends no points text for a race, knockout or composite pick not yet scored, so a client shows the pick as unscored', () => {
     const unscored = [
       board(Sport.HORSE_RACING, { sportEventParticipantId: 'sep-1', name: 'Arrow', score: null, detail: { scoringFamily: ScoringFamily.FINISH_POSITION }, asOf: null }, null, 'FINISH_POSITION_POINTS'),
-      board(Sport.BASKETBALL, { sportEventParticipantId: 'sep-1', name: 'Duke', score: null, detail: { scoringFamily: ScoringFamily.HEAD_TO_HEAD, wins: 0, upsetBonusPoints: 0, isAlive: true }, asOf: null }, null, 'KNOCKOUT_ROUND_POINTS'),
+      board(Sport.BASKETBALL, { sportEventParticipantId: 'sep-1', name: 'Duke', score: null, detail: { scoringFamily: ScoringFamily.HEAD_TO_HEAD, wins: 0, upsetBonusPoints: 0, isAlive: true, outInRoundNumber: null, games: [], nextGame: null }, asOf: null }, null, 'KNOCKOUT_ROUND_POINTS'),
       board(Sport.FOOTBALL, { sportEventParticipantId: 'sep-1', name: 'Quinn Barr', score: null, detail: { scoringDefinition: 'COMPOSITE_TOTAL', gameCount: 0, stats: [] }, asOf: null }, null, 'COMPOSITE_TOTAL'),
     ].map((response) => response.entries[0].picks[0]);
 
     expect(unscored.map((pick) => [pick.race, pick.knockout, pick.composite].find((detail) => detail !== null))).toEqual([
       { points: null, pointsText: null },
-      { points: null, pointsText: null, wins: 0, upsetBonusPoints: 0, isAlive: true },
+      { points: null, pointsText: null, wins: 0, upsetBonusPoints: 0, isAlive: true, outInRoundNumber: null, games: [], nextGame: null },
       { points: null, pointsText: null, gameCount: 0, stats: [] },
     ]);
   });
 
   it('lays out a composite total board as a field of the picked players although its football event is head to head, and a knockout board on the same event as matchups', () => {
     const player = { sportEventParticipantId: 'sep-1', name: 'Quinn Barr', score: 31, detail: { scoringDefinition: 'COMPOSITE_TOTAL' as const, gameCount: 1, stats: [] }, asOf: null };
-    const team = { sportEventParticipantId: 'sep-2', name: 'Eagles', score: 4, detail: { scoringFamily: ScoringFamily.HEAD_TO_HEAD, wins: 2, upsetBonusPoints: 0, isAlive: true }, asOf: null } as const;
+    const team: ParticipantScore = { sportEventParticipantId: 'sep-2', name: 'Eagles', score: 4, detail: { scoringFamily: ScoringFamily.HEAD_TO_HEAD, wins: 2, upsetBonusPoints: 0, isAlive: true, outInRoundNumber: null, games: [], nextGame: null }, asOf: null };
 
     const clutch = board(Sport.FOOTBALL, player, null, 'COMPOSITE_TOTAL');
     const knockout = board(Sport.FOOTBALL, team, null, 'KNOCKOUT_ROUND_POINTS');

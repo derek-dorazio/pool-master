@@ -19,6 +19,7 @@ import type { LeagueRepository } from '@poolmaster/shared/db';
 import { giftEndsAt, LeaguePlan, type League } from '@poolmaster/shared/domain';
 import { LeagueNotFoundError, LeagueOperationError } from '../leagues/service';
 import type { PlanEntitlementsService } from './plan-entitlements-service';
+import { mayPickPlan } from './plan-change-preview';
 
 /**
  * How long the Premium gift every new league starts with runs (the #931 plan §3). The
@@ -76,7 +77,7 @@ export class LeaguePlanService {
       logger?.debug({ action: 'leaguePlan.change.unchanged', data: { leagueId, plan } }, 'League is already on that plan');
       return league;
     }
-    if (!actor.isRootAdmin && !this.deps.planEntitlements.forPlan(plan).commissionerSelectable) {
+    if (!mayPickPlan(actor, this.deps.planEntitlements.forPlan(plan))) {
       logger?.warn({ action: 'leaguePlan.change.notSelectable', data: { leagueId, plan } }, 'Rejected a plan commissioners cannot pick yet');
       throw new LeagueOperationError('That plan is not available yet.', 'LEAGUE_PLAN_NOT_AVAILABLE');
     }

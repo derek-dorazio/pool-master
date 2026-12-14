@@ -972,7 +972,7 @@ export const listSportLeaguesUsed = <ThrowOnError extends boolean = false>(optio
 /**
  * Show what a league uses of its plan's caps
  *
- * What the league uses of its plan's caps now (#972), for the commissioner Plan page: the different sports leagues of each championship year not yet closed, drafts included, and every contest still taking entries with its entries, drafts included, as the entry cap counts them. The page warns before a lower plan whose caps these are over. Commissioners of the league only. Who may call: COMMISSIONER, ROOT_ADMIN.
+ * What the league uses of its plan's caps now (#972), for the commissioner Plan page: the different sports leagues of each championship year not yet closed, drafts included, and every contest still taking entries with its entries, drafts included, as the entry cap counts them; the fullest open contest and the most it uses of each cap; and, for each other plan, what moving there would stop and hide and whether this viewer may pick it (#3134): a root admin any plan, a commissioner one offered now. The page shows these answers and works none of them out. Commissioners of the league only (root admins bypass). Who may call: COMMISSIONER, ROOT_ADMIN.
  */
 export const getLeaguePlanUsage = <ThrowOnError extends boolean = false>(options: Options<GetLeaguePlanUsageData, ThrowOnError>): RequestResult<GetLeaguePlanUsageResponses, GetLeaguePlanUsageErrors, ThrowOnError> => (options.client ?? client).get<GetLeaguePlanUsageResponses, GetLeaguePlanUsageErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

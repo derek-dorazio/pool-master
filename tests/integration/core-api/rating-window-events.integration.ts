@@ -1,3 +1,4 @@
+import { testDomainEvents } from '../../support/domain-events';
 /**
  * Rating-window events (#2030, slice 26.4) against real Postgres: the events sync reads the week a
  * short rating window names, of the current or the previous Season, and the import makes that
@@ -76,6 +77,7 @@ function buildSync(named: RatingWeekSlot, games: ProviderRegularSeasonGame[]) {
     sportEvents: integrationSportEventServices(prisma).sportEvents,
     runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), () => new Date(), undefined, integrationSyncFindings(prisma)),
     jobs: integrationBackgroundJobs(prisma).queue,
+    domainEvents: testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }),
     now: () => NOW,
   });
   return { sync, asked, seasonsRead };

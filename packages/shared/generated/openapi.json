@@ -3675,6 +3675,197 @@
         "additionalProperties": false,
         "description": "One contest still taking entries, with its entries as the entry cap counts them."
       },
+      "PlanCapUsageDto": {
+        "type": "object",
+        "properties": {
+          "ENTRIES_PER_CONTEST": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Entries in the league's fullest open contest, drafts included; 0 when none is open."
+          },
+          "SPORTS_LEAGUES_PER_YEAR": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Different sports leagues of the league's busiest open championship year; 0 when it has none."
+          }
+        },
+        "required": [
+          "ENTRIES_PER_CONTEST",
+          "SPORTS_LEAGUES_PER_YEAR"
+        ],
+        "additionalProperties": false,
+        "description": "The most the league uses of each cap now, for the comparison's \"you use\" line."
+      },
+      "PlanSportLeaguesOverDto": {
+        "type": "object",
+        "properties": {
+          "championshipYear": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The open championship year using the most sports leagues."
+          },
+          "sportLeagueIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Its different sports leagues."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The plan's sports leagues a year, which that year is over."
+          }
+        },
+        "required": [
+          "championshipYear",
+          "sportLeagueIds",
+          "limit"
+        ],
+        "additionalProperties": false,
+        "description": "The open championship year over a plan's sports leagues a year."
+      },
+      "PlanChangeDto": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "string",
+            "enum": [
+              "FREE",
+              "PRO",
+              "PREMIUM",
+              "PLATINUM"
+            ],
+            "description": "The plan the league could move to."
+          },
+          "selectable": {
+            "type": "boolean",
+            "description": "Whether this viewer may move the league to it now: a root admin any plan, a commissioner only a plan offered now (`commissionerSelectable`). The page offers the move on this alone."
+          },
+          "isUpgrade": {
+            "type": "boolean",
+            "description": "Whether the plan is above the one the league is on."
+          },
+          "entriesLimit": {
+            "description": "The plan's entries per contest when some open contest is over it, else null.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "contestsOverEntries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "contestId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The contest's name."
+                },
+                "entryCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "Its entries, drafts included: what the plan's `ENTRIES_PER_CONTEST` cap counts."
+                }
+              },
+              "required": [
+                "contestId",
+                "name",
+                "entryCount"
+              ],
+              "additionalProperties": false,
+              "description": "One contest still taking entries, with its entries as the entry cap counts them."
+            },
+            "description": "Open contests holding more entries than the plan takes, fullest first: on that plan they take no new entry. Empty for a higher plan."
+          },
+          "sportLeaguesOver": {
+            "description": "The open championship year using more sports leagues than the plan allows, or null: on that plan the year takes no contest in another sports league.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "championshipYear": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The open championship year using the most sports leagues."
+              },
+              "sportLeagueIds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "Its different sports leagues."
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The plan's sports leagues a year, which that year is over."
+              }
+            },
+            "required": [
+              "championshipYear",
+              "sportLeagueIds",
+              "limit"
+            ],
+            "additionalProperties": false
+          },
+          "hiddenFeatures": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "EMAIL_CONTEST_OPENED",
+                "EMAIL_CONTEST_ENTRY_COMPLETED",
+                "EMAIL_CONTEST_RESULTS",
+                "EMAIL_CONTEST_EVENT_CHANGED",
+                "EMAIL_CONTEST_STARTED_SUMMARY",
+                "EMAIL_CONTEST_ENTRY_REMINDER",
+                "EMAIL_CONTEST_STANDINGS",
+                "EMAIL_EVENT_COMING_UP",
+                "EMAIL_EVENT_READY_FOR_CONTESTS",
+                "EMAIL_CONTEST_NOT_OPEN",
+                "EMAIL_YEAR_IN_REVIEW",
+                "EMAIL_LEAGUE_MEMBER_JOINED",
+                "CUP_STANDINGS",
+                "CHAMPIONSHIP",
+                "TROPHY_SHELF",
+                "CUP_SETTINGS",
+                "PAST_YEARS",
+                "ALL_TIME_SUMMARY",
+                "RECORD_BOOK"
+              ]
+            },
+            "description": "Features the league has now and the plan lacks, in `PlanFeature` order: hidden on that plan, never deleted. Empty for a higher plan."
+          }
+        },
+        "required": [
+          "plan",
+          "selectable",
+          "isUpgrade",
+          "entriesLimit",
+          "contestsOverEntries",
+          "sportLeaguesOver",
+          "hiddenFeatures"
+        ],
+        "additionalProperties": false,
+        "description": "What moving the league to one plan would stop and hide (#3134), worked out by the API so the page only shows it."
+      },
       "LeaguePlanUsageResponse": {
         "type": "object",
         "properties": {
@@ -3736,14 +3927,209 @@
               "description": "One contest still taking entries, with its entries as the entry cap counts them."
             },
             "description": "Every contest still taking entries, newest first."
+          },
+          "fullestOpenContest": {
+            "description": "The open contest with the most entries, or null when none is open.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "contestId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string",
+                "description": "The contest's name."
+              },
+              "entryCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Its entries, drafts included: what the plan's `ENTRIES_PER_CONTEST` cap counts."
+              }
+            },
+            "required": [
+              "contestId",
+              "name",
+              "entryCount"
+            ],
+            "additionalProperties": false
+          },
+          "capUsage": {
+            "type": "object",
+            "properties": {
+              "ENTRIES_PER_CONTEST": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Entries in the league's fullest open contest, drafts included; 0 when none is open."
+              },
+              "SPORTS_LEAGUES_PER_YEAR": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Different sports leagues of the league's busiest open championship year; 0 when it has none."
+              }
+            },
+            "required": [
+              "ENTRIES_PER_CONTEST",
+              "SPORTS_LEAGUES_PER_YEAR"
+            ],
+            "additionalProperties": false,
+            "description": "The most the league uses of each cap now, for the comparison's \"you use\" line."
+          },
+          "planChanges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "plan": {
+                  "type": "string",
+                  "enum": [
+                    "FREE",
+                    "PRO",
+                    "PREMIUM",
+                    "PLATINUM"
+                  ],
+                  "description": "The plan the league could move to."
+                },
+                "selectable": {
+                  "type": "boolean",
+                  "description": "Whether this viewer may move the league to it now: a root admin any plan, a commissioner only a plan offered now (`commissionerSelectable`). The page offers the move on this alone."
+                },
+                "isUpgrade": {
+                  "type": "boolean",
+                  "description": "Whether the plan is above the one the league is on."
+                },
+                "entriesLimit": {
+                  "description": "The plan's entries per contest when some open contest is over it, else null.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "contestsOverEntries": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "contestId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "The contest's name."
+                      },
+                      "entryCount": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "Its entries, drafts included: what the plan's `ENTRIES_PER_CONTEST` cap counts."
+                      }
+                    },
+                    "required": [
+                      "contestId",
+                      "name",
+                      "entryCount"
+                    ],
+                    "additionalProperties": false,
+                    "description": "One contest still taking entries, with its entries as the entry cap counts them."
+                  },
+                  "description": "Open contests holding more entries than the plan takes, fullest first: on that plan they take no new entry. Empty for a higher plan."
+                },
+                "sportLeaguesOver": {
+                  "description": "The open championship year using more sports leagues than the plan allows, or null: on that plan the year takes no contest in another sports league.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "championshipYear": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The open championship year using the most sports leagues."
+                    },
+                    "sportLeagueIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "description": "Its different sports leagues."
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The plan's sports leagues a year, which that year is over."
+                    }
+                  },
+                  "required": [
+                    "championshipYear",
+                    "sportLeagueIds",
+                    "limit"
+                  ],
+                  "additionalProperties": false
+                },
+                "hiddenFeatures": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "EMAIL_CONTEST_OPENED",
+                      "EMAIL_CONTEST_ENTRY_COMPLETED",
+                      "EMAIL_CONTEST_RESULTS",
+                      "EMAIL_CONTEST_EVENT_CHANGED",
+                      "EMAIL_CONTEST_STARTED_SUMMARY",
+                      "EMAIL_CONTEST_ENTRY_REMINDER",
+                      "EMAIL_CONTEST_STANDINGS",
+                      "EMAIL_EVENT_COMING_UP",
+                      "EMAIL_EVENT_READY_FOR_CONTESTS",
+                      "EMAIL_CONTEST_NOT_OPEN",
+                      "EMAIL_YEAR_IN_REVIEW",
+                      "EMAIL_LEAGUE_MEMBER_JOINED",
+                      "CUP_STANDINGS",
+                      "CHAMPIONSHIP",
+                      "TROPHY_SHELF",
+                      "CUP_SETTINGS",
+                      "PAST_YEARS",
+                      "ALL_TIME_SUMMARY",
+                      "RECORD_BOOK"
+                    ]
+                  },
+                  "description": "Features the league has now and the plan lacks, in `PlanFeature` order: hidden on that plan, never deleted. Empty for a higher plan."
+                }
+              },
+              "required": [
+                "plan",
+                "selectable",
+                "isUpgrade",
+                "entriesLimit",
+                "contestsOverEntries",
+                "sportLeaguesOver",
+                "hiddenFeatures"
+              ],
+              "additionalProperties": false,
+              "description": "What moving the league to one plan would stop and hide (#3134), worked out by the API so the page only shows it."
+            },
+            "description": "What moving to each other plan would do, lowest plan first; the league's own plan is left out."
           }
         },
         "required": [
           "years",
-          "openContests"
+          "openContests",
+          "fullestOpenContest",
+          "capUsage",
+          "planChanges"
         ],
         "additionalProperties": false,
-        "description": "What a league uses of its plan's caps now (#972), for the commissioner Plan page."
+        "description": "What a league uses of its plan's caps now (#972), and what moving to each other plan would do (#3134), for the commissioner Plan page."
       },
       "ContestExpansionOffer": {
         "type": "object",
@@ -4354,6 +4740,14 @@
               "MEMBER",
               null
             ]
+          },
+          "canPromote": {
+            "type": "boolean",
+            "description": "Whether the owner's league seat may be made commissioner (#3134): an active member. Only a viewer who manages the league may do it."
+          },
+          "canDemote": {
+            "type": "boolean",
+            "description": "Whether the owner's league seat may be made a member (#3134): an active commissioner. The write still refuses demoting the last active commissioner (LEAGUE_LAST_COMMISSIONER_REQUIRED)."
           }
         },
         "required": [
@@ -4366,7 +4760,9 @@
           "joinedAt",
           "createdAt",
           "updatedAt",
-          "leagueRole"
+          "leagueRole",
+          "canPromote",
+          "canDemote"
         ],
         "additionalProperties": false,
         "description": "A squad owner: the squad membership with the owner's league role."
@@ -4590,6 +4986,14 @@
                     "MEMBER",
                     null
                   ]
+                },
+                "canPromote": {
+                  "type": "boolean",
+                  "description": "Whether the owner's league seat may be made commissioner (#3134): an active member. Only a viewer who manages the league may do it."
+                },
+                "canDemote": {
+                  "type": "boolean",
+                  "description": "Whether the owner's league seat may be made a member (#3134): an active commissioner. The write still refuses demoting the last active commissioner (LEAGUE_LAST_COMMISSIONER_REQUIRED)."
                 }
               },
               "required": [
@@ -4602,7 +5006,9 @@
                 "joinedAt",
                 "createdAt",
                 "updatedAt",
-                "leagueRole"
+                "leagueRole",
+                "canPromote",
+                "canDemote"
               ],
               "additionalProperties": false,
               "description": "A squad owner: the squad membership with the owner's league role."
@@ -4847,6 +5253,14 @@
                         "MEMBER",
                         null
                       ]
+                    },
+                    "canPromote": {
+                      "type": "boolean",
+                      "description": "Whether the owner's league seat may be made commissioner (#3134): an active member. Only a viewer who manages the league may do it."
+                    },
+                    "canDemote": {
+                      "type": "boolean",
+                      "description": "Whether the owner's league seat may be made a member (#3134): an active commissioner. The write still refuses demoting the last active commissioner (LEAGUE_LAST_COMMISSIONER_REQUIRED)."
                     }
                   },
                   "required": [
@@ -4859,7 +5273,9 @@
                     "joinedAt",
                     "createdAt",
                     "updatedAt",
-                    "leagueRole"
+                    "leagueRole",
+                    "canPromote",
+                    "canDemote"
                   ],
                   "additionalProperties": false,
                   "description": "A squad owner: the squad membership with the owner's league role."
@@ -5113,6 +5529,14 @@
                           "MEMBER",
                           null
                         ]
+                      },
+                      "canPromote": {
+                        "type": "boolean",
+                        "description": "Whether the owner's league seat may be made commissioner (#3134): an active member. Only a viewer who manages the league may do it."
+                      },
+                      "canDemote": {
+                        "type": "boolean",
+                        "description": "Whether the owner's league seat may be made a member (#3134): an active commissioner. The write still refuses demoting the last active commissioner (LEAGUE_LAST_COMMISSIONER_REQUIRED)."
                       }
                     },
                     "required": [
@@ -5125,7 +5549,9 @@
                       "joinedAt",
                       "createdAt",
                       "updatedAt",
-                      "leagueRole"
+                      "leagueRole",
+                      "canPromote",
+                      "canDemote"
                     ],
                     "additionalProperties": false,
                     "description": "A squad owner: the squad membership with the owner's league role."
@@ -50319,6 +50745,114 @@
               "isAlive": {
                 "type": "boolean",
                 "description": "False once the team has lost a match."
+              },
+              "outInRoundNumber": {
+                "description": "The round of the knockout match the team lost (#3140); null while it is in, and for a team out without losing one (withdrawn, or left out of the knockout by a group stage). A client says which round a team went out in from this alone.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "games": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "roundNumber": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The round the match was played in; the board's round names name it."
+                    },
+                    "opponentId": {
+                      "description": "The field row (`sportEventParticipantId`, as `participants[].id`) the team played; null where the other side was never filled, as in a walkover.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "WON",
+                        "LOST",
+                        "TIED"
+                      ],
+                      "description": "How the match went for the team: WON, LOST, or TIED for a group matchday that ended level."
+                    },
+                    "score": {
+                      "description": "The team's score in the match; null for a match with no score, such as a walkover.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "opponentScore": {
+                      "description": "The opponent's score in the match; null as `score` is.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "roundNumber",
+                    "opponentId",
+                    "outcome",
+                    "score",
+                    "opponentScore"
+                  ],
+                  "additionalProperties": false,
+                  "description": "One completed match of a picked team's, from its own side (#3140)."
+                },
+                "description": "Every completed match of the team's, group matchdays included, in round then match order (#3140). A client lists these as the team's results and never reads them off the bracket."
+              },
+              "nextGame": {
+                "description": "While the team is in, its next match (#3140); null once it is out or has no match left.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "roundNumber": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "The round the match is in."
+                  },
+                  "opponentId": {
+                    "description": "The field row the team plays; null until the other side is decided.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "startsAt": {
+                    "description": "The match's scheduled start; null until one is set.",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "inProgress": {
+                    "type": "boolean",
+                    "description": "Whether the match is under way now."
+                  }
+                },
+                "required": [
+                  "roundNumber",
+                  "opponentId",
+                  "startsAt",
+                  "inProgress"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -50326,7 +50860,10 @@
               "pointsText",
               "wins",
               "upsetBonusPoints",
-              "isAlive"
+              "isAlive",
+              "outInRoundNumber",
+              "games",
+              "nextGame"
             ],
             "additionalProperties": false
           },
@@ -50703,6 +51240,114 @@
                     "isAlive": {
                       "type": "boolean",
                       "description": "False once the team has lost a match."
+                    },
+                    "outInRoundNumber": {
+                      "description": "The round of the knockout match the team lost (#3140); null while it is in, and for a team out without losing one (withdrawn, or left out of the knockout by a group stage). A client says which round a team went out in from this alone.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "games": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "roundNumber": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "The round the match was played in; the board's round names name it."
+                          },
+                          "opponentId": {
+                            "description": "The field row (`sportEventParticipantId`, as `participants[].id`) the team played; null where the other side was never filled, as in a walkover.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "outcome": {
+                            "type": "string",
+                            "enum": [
+                              "WON",
+                              "LOST",
+                              "TIED"
+                            ],
+                            "description": "How the match went for the team: WON, LOST, or TIED for a group matchday that ended level."
+                          },
+                          "score": {
+                            "description": "The team's score in the match; null for a match with no score, such as a walkover.",
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "opponentScore": {
+                            "description": "The opponent's score in the match; null as `score` is.",
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "roundNumber",
+                          "opponentId",
+                          "outcome",
+                          "score",
+                          "opponentScore"
+                        ],
+                        "additionalProperties": false,
+                        "description": "One completed match of a picked team's, from its own side (#3140)."
+                      },
+                      "description": "Every completed match of the team's, group matchdays included, in round then match order (#3140). A client lists these as the team's results and never reads them off the bracket."
+                    },
+                    "nextGame": {
+                      "description": "While the team is in, its next match (#3140); null once it is out or has no match left.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "roundNumber": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "The round the match is in."
+                        },
+                        "opponentId": {
+                          "description": "The field row the team plays; null until the other side is decided.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "startsAt": {
+                          "description": "The match's scheduled start; null until one is set.",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "inProgress": {
+                          "type": "boolean",
+                          "description": "Whether the match is under way now."
+                        }
+                      },
+                      "required": [
+                        "roundNumber",
+                        "opponentId",
+                        "startsAt",
+                        "inProgress"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -50710,7 +51355,10 @@
                     "pointsText",
                     "wins",
                     "upsetBonusPoints",
-                    "isAlive"
+                    "isAlive",
+                    "outInRoundNumber",
+                    "games",
+                    "nextGame"
                   ],
                   "additionalProperties": false
                 },
@@ -51790,6 +52438,114 @@
                           "isAlive": {
                             "type": "boolean",
                             "description": "False once the team has lost a match."
+                          },
+                          "outInRoundNumber": {
+                            "description": "The round of the knockout match the team lost (#3140); null while it is in, and for a team out without losing one (withdrawn, or left out of the knockout by a group stage). A client says which round a team went out in from this alone.",
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "games": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "roundNumber": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "The round the match was played in; the board's round names name it."
+                                },
+                                "opponentId": {
+                                  "description": "The field row (`sportEventParticipantId`, as `participants[].id`) the team played; null where the other side was never filled, as in a walkover.",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "outcome": {
+                                  "type": "string",
+                                  "enum": [
+                                    "WON",
+                                    "LOST",
+                                    "TIED"
+                                  ],
+                                  "description": "How the match went for the team: WON, LOST, or TIED for a group matchday that ended level."
+                                },
+                                "score": {
+                                  "description": "The team's score in the match; null for a match with no score, such as a walkover.",
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "opponentScore": {
+                                  "description": "The opponent's score in the match; null as `score` is.",
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "roundNumber",
+                                "opponentId",
+                                "outcome",
+                                "score",
+                                "opponentScore"
+                              ],
+                              "additionalProperties": false,
+                              "description": "One completed match of a picked team's, from its own side (#3140)."
+                            },
+                            "description": "Every completed match of the team's, group matchdays included, in round then match order (#3140). A client lists these as the team's results and never reads them off the bracket."
+                          },
+                          "nextGame": {
+                            "description": "While the team is in, its next match (#3140); null once it is out or has no match left.",
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "roundNumber": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "The round the match is in."
+                              },
+                              "opponentId": {
+                                "description": "The field row the team plays; null until the other side is decided.",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "startsAt": {
+                                "description": "The match's scheduled start; null until one is set.",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "inProgress": {
+                                "type": "boolean",
+                                "description": "Whether the match is under way now."
+                              }
+                            },
+                            "required": [
+                              "roundNumber",
+                              "opponentId",
+                              "startsAt",
+                              "inProgress"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -51797,7 +52553,10 @@
                           "pointsText",
                           "wins",
                           "upsetBonusPoints",
-                          "isAlive"
+                          "isAlive",
+                          "outInRoundNumber",
+                          "games",
+                          "nextGame"
                         ],
                         "additionalProperties": false
                       },
@@ -95201,7 +95960,8 @@
               "SPORT_EVENT_STILL_DRAFT_EMAILS",
               "DRAW_SWEEPSTAKES",
               "CHECK_PROVIDER_FINDINGS",
-              "REOPEN_VOIDED_ENTRY_WEEKS"
+              "REOPEN_VOIDED_ENTRY_WEEKS",
+              "TELL_SETTLED_EVENT_START"
             ],
             "description": "The job's handler. Its kind follows from it."
           },
@@ -95561,7 +96321,8 @@
                     "SPORT_EVENT_STILL_DRAFT_EMAILS",
                     "DRAW_SWEEPSTAKES",
                     "CHECK_PROVIDER_FINDINGS",
-                    "REOPEN_VOIDED_ENTRY_WEEKS"
+                    "REOPEN_VOIDED_ENTRY_WEEKS",
+                    "TELL_SETTLED_EVENT_START"
                   ],
                   "description": "The job's handler. Its kind follows from it."
                 },
@@ -95901,7 +96662,8 @@
                   "SPORT_EVENT_STILL_DRAFT_EMAILS",
                   "DRAW_SWEEPSTAKES",
                   "CHECK_PROVIDER_FINDINGS",
-                  "REOPEN_VOIDED_ENTRY_WEEKS"
+                  "REOPEN_VOIDED_ENTRY_WEEKS",
+                  "TELL_SETTLED_EVENT_START"
                 ],
                 "description": "The job's handler. Its kind follows from it."
               },
@@ -103157,7 +103919,7 @@
         "tags": [
           "Contests"
         ],
-        "description": "What the league uses of its plan's caps now (#972), for the commissioner Plan page: the different sports leagues of each championship year not yet closed, drafts included, and every contest still taking entries with its entries, drafts included, as the entry cap counts them. The page warns before a lower plan whose caps these are over. Commissioners of the league only. Who may call: COMMISSIONER, ROOT_ADMIN.",
+        "description": "What the league uses of its plan's caps now (#972), for the commissioner Plan page: the different sports leagues of each championship year not yet closed, drafts included, and every contest still taking entries with its entries, drafts included, as the entry cap counts them; the fullest open contest and the most it uses of each cap; and, for each other plan, what moving there would stop and hide and whether this viewer may pick it (#3134): a root admin any plan, a commissioner one offered now. The page shows these answers and works none of them out. Commissioners of the league only (root admins bypass). Who may call: COMMISSIONER, ROOT_ADMIN.",
         "parameters": [
           {
             "schema": {
@@ -103175,7 +103937,7 @@
         ],
         "responses": {
           "200": {
-            "description": "What a league uses of its plan's caps now (#972), for the commissioner Plan page.",
+            "description": "What a league uses of its plan's caps now (#972), and what moving to each other plan would do (#3134), for the commissioner Plan page.",
             "content": {
               "application/json": {
                 "schema": {
