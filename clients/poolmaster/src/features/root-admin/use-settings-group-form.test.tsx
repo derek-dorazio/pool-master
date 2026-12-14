@@ -17,7 +17,6 @@ function renderForm(queryClient: QueryClient) {
   return renderHook(() => useSettingsGroupForm({
     group: planGroupFixture(),
     resolver: passThrough,
-    subject: 'Plans settings',
     toForm: (value: PlanConfig) => value,
     toValue: (values: PlanConfig) => values,
   }), { wrapper });

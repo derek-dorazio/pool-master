@@ -11,7 +11,7 @@ import {
   SectionRows,
   showToast,
 } from '@/features/shared/ui';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { type LeagueListCache, removeLeague } from './league-cache';
@@ -30,9 +30,6 @@ export function LeaveLeagueSection({ league }: { league: LeagueDto }) {
   const leaveMutation = useInvalidatingMutation({
     mutationFn: async () => {
       const response = await leaveLeague({ path: { id: league.id } });
-      if (!response.data) {
-        throwApiError(response.error, 'Leave league response is missing data.');
-      }
       return response.data;
     },
     onSuccess: () => {

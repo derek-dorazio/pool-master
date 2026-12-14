@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/shared/display-strings';
 import { formatParticipantCount, type SportNoun } from '@poolmaster/shared/domain';
 import { useState } from 'react';
 import { runContestDraw } from '@/lib/api';
-import { ApiError, extractErrorMessage, throwApiError } from '@/lib/errors';
+import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -33,9 +33,6 @@ export function RunDrawAction({
   const runDrawMutation = useInvalidatingMutation({
     mutationFn: async () => {
       const response = await runContestDraw({ path: { contestId } });
-      if (!response.data) {
-        throwApiError(response.error, 'Run draw response is missing data.');
-      }
       return response.data;
     },
     onMutate: () => {

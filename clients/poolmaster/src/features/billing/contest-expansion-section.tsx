@@ -6,7 +6,7 @@ import {
   type ContestExpansionOffer,
   type ContestExpansionResponse,
 } from '@/lib/api';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { Button, ErrorState, formatMoneyCents, formatNumber, FormField, Input, LoadingState, Notice, SectionBody, SectionCard, SectionNote, SectionRow, SectionRows, SectionStack, useDisplayPreferences } from '@/features/shared/ui';
@@ -56,9 +56,6 @@ export function ContestExpansionSection({
   const expandMutation = useInvalidatingMutation({
     mutationFn: async (entriesPerContest: number) => {
       const response = await expandContest({ path: { id: leagueId, contestId }, body: { entriesPerContest } });
-      if (!response.data) {
-        throwApiError(response.error, 'Contest expansion response is missing data.');
-      }
       return response.data;
     },
     invalidates,
@@ -173,9 +170,6 @@ function GrantExpansionForm({
         path: { id: leagueId, contestId },
         body: { entriesPerContest: Number(entries), reason },
       });
-      if (!response.data) {
-        throwApiError(response.error, 'Contest expansion response is missing data.');
-      }
       return response.data;
     },
     onSuccess: () => {

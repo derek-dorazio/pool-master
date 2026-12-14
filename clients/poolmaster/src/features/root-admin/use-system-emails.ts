@@ -10,7 +10,6 @@ import {
   type SystemEmailLatestSendResponse,
   type SystemEmailResendResponse,
 } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 
@@ -20,9 +19,6 @@ export function useSystemEmailsQuery() {
     queryKey: QueryKeys.rootAdmin.systemEmails,
     queryFn: async (): Promise<SystemEmailDto[]> => {
       const response = await listSystemEmails();
-      if (!response.data) {
-        throwApiError(response.error, 'System emails response is missing data.');
-      }
       return response.data.emails;
     },
     retry: false,
@@ -35,9 +31,6 @@ export function useSystemEmailLatestSendQuery(templateKey: EmailTemplateKey) {
     queryKey: QueryKeys.rootAdmin.systemEmailLatestSend(templateKey),
     queryFn: async (): Promise<SystemEmailLatestSendResponse> => {
       const response = await getSystemEmailLatestSend({ path: { templateKey } });
-      if (!response.data) {
-        throwApiError(response.error, 'Latest send response is missing data.');
-      }
       return response.data;
     },
     retry: false,
@@ -49,9 +42,6 @@ export function useSendLatestToMe() {
   return useInvalidatingMutation({
     mutationFn: async (templateKey: EmailTemplateKey): Promise<SystemEmailResendResponse> => {
       const response = await sendSystemEmailLatestSendToMe({ path: { templateKey } });
-      if (!response.data) {
-        throwApiError(response.error, 'Send me this email response is missing data.');
-      }
       return response.data;
     },
     // A copy is never counted as a send (#1877); refreshing the list keeps it current all the same.
@@ -64,9 +54,6 @@ export function useCheckDelivery() {
   return useInvalidatingMutation({
     mutationFn: async (to: string): Promise<EmailTestResponse> => {
       const response = await sendTestEmail({ body: { to } });
-      if (!response.data) {
-        throwApiError(response.error, 'Test email response is missing data.');
-      }
       return response.data;
     },
     invalidates: [QueryKeys.rootAdmin.systemEmails],

@@ -96,10 +96,6 @@ export async function buildRegisteredUser(overrides?: {
     },
   });
 
-  if (!registration.data) {
-    throw new Error(`Builder: registerUser failed for ${email} (${describeSdkFailure(registration)})`);
-  }
-
   const login = await loginUser({
     client: getSdkClient(),
     body: {
@@ -107,10 +103,6 @@ export async function buildRegisteredUser(overrides?: {
       password,
     },
   });
-
-  if (!login.data) {
-    throw new Error(`Builder: loginUser failed for ${email} (${describeSdkFailure(login)})`);
-  }
 
   const token = login.data.tokens.accessToken;
   const client = createAuthenticatedClient(token);
@@ -158,7 +150,7 @@ export async function promoteToRootAdmin(user: RegisteredUserContext): Promise<v
     body: { identifier: user.username, password: user.password },
   });
 
-  const token = login.data?.tokens.accessToken;
+  const token = login.data.tokens.accessToken;
   if (!token) {
     throw new Error(
       `Builder: could not re-issue a session after promoting ${user.userId} (${describeSdkFailure(login)})`,
@@ -209,13 +201,6 @@ export async function buildLeagueWithCommissioner(overrides?: {
       leagueCode: `FUNC${randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()}`,
     },
   });
-
-  if (!leagueResponse.data) {
-    throw new Error(
-      `Builder: createLeague failed for commissioner ${commissioner.userId} `
-      + `(${describeSdkFailure(leagueResponse)})`,
-    );
-  }
 
   return {
     league: leagueResponse.data.league,
@@ -511,7 +496,7 @@ export async function setEventSlotsStatus(client: Client, eventId: string, toSta
     if (!set.data) throw new Error(`Could not set slot ${slot.id} to ${toStatus}: ${JSON.stringify(set.error)}`);
     response = set;
   }
-  for (let attempt = 0; attempt < 50 && response.data?.event.status !== toStatus; attempt += 1) {
+  for (let attempt = 0; attempt < 50 && response.data.event.status !== toStatus; attempt += 1) {
     await new Promise((resolve) => setTimeout(resolve, 100));
     response = await getEvent({ client, path: { eventId } });
   }

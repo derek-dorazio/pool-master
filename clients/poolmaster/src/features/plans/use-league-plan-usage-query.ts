@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { getLeaguePlanUsage, type LeaguePlanUsageResponse } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 
 /**
@@ -12,9 +11,6 @@ export function useLeaguePlanUsageQuery(leagueId: string) {
     queryKey: QueryKeys.plans.usage(leagueId),
     queryFn: async (): Promise<LeaguePlanUsageResponse> => {
       const response = await getLeaguePlanUsage({ path: { id: leagueId } });
-      if (!response.data) {
-        throwApiError(response.error, 'Plan usage response is missing data.');
-      }
       return response.data;
     },
     retry: false,

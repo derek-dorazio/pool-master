@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
 import { setSeasonSlotGames, type SeasonSlotGamesDto, type SportLeagueSeasonCompetitionSlotDto } from '@/lib/api';
 import { Checkbox, Chip, FormModal, HelpTip, LinkButton, QueryState, StatusBadge, Text, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
-import { throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -63,8 +62,7 @@ function SeasonSlotGamesForm({
 
   const saveMutation = useInvalidatingMutation({
     mutationFn: async (gameIds: string[]) => {
-      const response = await setSeasonSlotGames({ path: { seasonSlotId: slot.seasonSlotId }, body: { gameIds } });
-      if (!response.data?.slot) throwApiError(response.error, 'The slot games response is missing data.');
+      await setSeasonSlotGames({ path: { seasonSlotId: slot.seasonSlotId }, body: { gameIds } });
     },
     invalidates: [QueryKeys.rootAdmin.manageSport.seasonSlotGames(slot.seasonSlotId), ...invalidates],
     onSuccess: onClose,

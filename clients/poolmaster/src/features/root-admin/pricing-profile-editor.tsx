@@ -4,7 +4,6 @@ import { explicitOrderValues, FieldOrderBasisOrder, formatDollars } from '@poolm
 import { PlatformPricingProfileWriteRequestSchema } from '@poolmaster/shared/dto';
 import { createPlatformPricingProfile, type PlatformPricingProfileDto, type PlatformPricingProfileWriteRequest } from '@/lib/api';
 import { FormField, Input, useMutationActionWorkflow } from '@/features/shared/ui';
-import { throwApiError } from '@/lib/errors';
 import { numberFieldErrors } from '@/lib/number-field-errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { clearsSaveError } from './clears-save-error';
@@ -48,9 +47,6 @@ export function PlatformPricingProfileEditor(dialog: ProfileEditorProps<Platform
   const save = useMutationActionWorkflow({
     action: async (body: PlatformPricingProfileWriteRequest) => {
       const response = await createPlatformPricingProfile({ body });
-      if (!response.data?.platformPricingProfile) {
-        throwApiError(response.error, 'Pricing profile response is missing data.');
-      }
       return response.data.platformPricingProfile;
     },
     invalidateQueries: [QueryKeys.rootAdmin.platformPricingProfiles],

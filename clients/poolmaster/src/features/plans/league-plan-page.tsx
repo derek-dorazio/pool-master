@@ -4,7 +4,7 @@ import { Navigate, useParams } from 'react-router';
 import { PlanCap, PlanFeatureGroup, type LeaguePlan } from '@poolmaster/shared/domain';
 import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import { updateLeaguePlan, type LeagueDto, type LeaguePlanUsageResponse, type PlanChangeDto, type PlanEntitlementsDto, type PlanFeatureGroupDto } from '@/lib/api';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
@@ -59,9 +59,6 @@ function LeaguePlanView({ league }: { league: LeagueDto }) {
   const saveMutation = useInvalidatingMutation({
     mutationFn: async (chosen: LeaguePlan) => {
       const response = await updateLeaguePlan({ path: { id: league.id }, body: { plan: chosen } });
-      if (!response.data?.league) {
-        throwApiError(response.error, 'Plan change response is missing data.');
-      }
       return response.data.league;
     },
     onSuccess: (updated) => {

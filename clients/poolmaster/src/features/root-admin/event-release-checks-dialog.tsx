@@ -11,7 +11,7 @@ import {
   SectionRows,
   useDisplayPreferences,
 } from '@/features/shared/ui';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -45,7 +45,6 @@ export function EventReleaseChecksDialog({
   const releaseMutation = useInvalidatingMutation({
     mutationFn: async () => {
       const response = await releaseEvent({ path: { eventId: event.id } });
-      if (!response.data?.event) throwApiError(response.error, 'Release event response is missing data.');
       return response.data.event;
     },
     invalidates: [

@@ -124,7 +124,7 @@ describe('SDK Functional: Horse racing Win/Place/Show', () => {
       created.participantIds.add(id);
       horseIds.push(id);
     }
-    expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: horseIds } })).data?.added).toBe(4);
+    expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: horseIds } })).data.added).toBe(4);
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
     const horseByFieldRow = new Map(field.map((row) => [row.id, row.participant.name.replace(` ${RUN}`, '')]));
     // Release needs every runner tiered and priced and no tier empty: the admin enters each horse's
@@ -137,7 +137,7 @@ describe('SDK Functional: Horse racing Win/Place/Show', () => {
     });
     expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: {} })).response?.status).toBe(200);
     expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
-    expect((await releaseEvent({ client: a, path: { eventId } })).data?.event.status).toBe('SCHEDULED');
+    expect((await releaseEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
 
     // --- A Win/Place/Show contest from the sport's template, entered and drawn ------------------
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Race Commissioner', leagueName: `Paddock ${RUN}` });
@@ -177,7 +177,7 @@ describe('SDK Functional: Horse racing Win/Place/Show', () => {
     });
     expect(contest.response?.status).toBe(201);
     const contestId = expectDefined(contest.data).contest.id;
-    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+    expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
     const commissionerEntryId = expectDefined((await enterContest({ client: commissioner.client, path: { contestId } })).data).entry.id;
     const memberEntryId = expectDefined((await enterContest({ client: member.client, path: { contestId } })).data).entry.id;
     expect((await runContestDraw({ throwOnError: false, client: commissioner.client, path: { contestId } })).response?.status).toBe(200);
@@ -186,7 +186,7 @@ describe('SDK Functional: Horse racing Win/Place/Show', () => {
     expect(horseOfEntry.size).toBe(2);
 
     // The race runs.
-    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
 
     // --- The finishing order: previewed, provisional, refused incomplete, then official -----
     const rows = await byParticipantId(a, eventId, [
@@ -233,7 +233,7 @@ describe('SDK Functional: Horse racing Win/Place/Show', () => {
     expect(board.scoringDefinitionId).toBe('FINISH_POSITION_POINTS');
     expect(standingsOf(board.entries)).toEqual(expected);
 
-    expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     expect(expectDefined((await getContest({ client: member.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
     const settled = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data);
     expect(standingsOf(settled.entries)).toEqual(expected);

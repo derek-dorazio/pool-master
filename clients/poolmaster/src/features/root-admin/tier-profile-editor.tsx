@@ -9,7 +9,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { createPlatformTierProfile, type PlatformTierProfileDto } from '@/lib/api';
 import { Button, FormField, Input, Select, useMutationActionWorkflow } from '@/features/shared/ui';
-import { hasErrorCode, throwApiError } from '@/lib/errors';
+import { hasErrorCode } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { clearsSaveError } from './clears-save-error';
 import type { ProfileEditorProps } from './profile-dialog';
@@ -38,9 +38,6 @@ export function PlatformTierProfileEditor(dialog: ProfileEditorProps<PlatformTie
     action: async (values: TierProfileFormValues) => {
       const body = requestOf(values);
       const response = await createPlatformTierProfile({ body });
-      if (!response.data?.platformTierProfile) {
-        throwApiError(response.error, 'Tier profile response is missing data.');
-      }
       return response.data.platformTierProfile;
     },
     invalidateQueries: [QueryKeys.rootAdmin.platformTierProfiles],

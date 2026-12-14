@@ -15,7 +15,7 @@ import {
   showToast,
   useDisplayPreferences,
 } from '@/features/shared/ui';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -57,7 +57,6 @@ export function TestSlotCreateForm({ onCreated, sportLeagueId }: { onCreated: (s
           ...(endsAt === undefined ? {} : { endsAt }),
         },
       });
-      if (!response.data?.slot) throwApiError(response.error, 'The test slot creation response is missing data.');
       return response.data.slot;
     },
     invalidates: [QueryKeys.sportLeagues.seasons(sportLeagueId)],

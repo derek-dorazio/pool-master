@@ -15,7 +15,6 @@ import {
   type SportLeaguePositionDto,
   type SportLeagueConferenceDto,
 } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 
 /** The League page's Syncs card (#1866): one row per sync kind, in kind order. */
@@ -24,7 +23,6 @@ export function useSportLeagueSyncsQuery(sportLeagueId: string) {
     queryKey: QueryKeys.rootAdmin.manageSport.leagueSyncs(sportLeagueId),
     queryFn: async (): Promise<SportLeagueSyncDto[]> => {
       const response = await listSportLeagueSyncs({ path: { sportLeagueId } });
-      if (!response.data?.syncs) throwApiError(response.error, 'Sport league syncs response is missing data.');
       return response.data.syncs;
     },
     retry: false,
@@ -37,7 +35,6 @@ export function useSportLeagueEventOverviewsQuery(sportLeagueId: string) {
     queryKey: QueryKeys.rootAdmin.manageSport.leagueEventOverviews(sportLeagueId),
     queryFn: async (): Promise<SportLeagueEventOverviewDto[]> => {
       const response = await listSportLeagueEventOverviews({ path: { sportLeagueId } });
-      if (!response.data?.events) throwApiError(response.error, 'Sport league events response is missing data.');
       return response.data.events;
     },
     retry: false,
@@ -50,7 +47,6 @@ export function useSportLeagueParticipantOverviewsQuery(sportLeagueId: string) {
     queryKey: QueryKeys.rootAdmin.manageSport.leagueParticipantOverviews(sportLeagueId),
     queryFn: async (): Promise<SportLeagueParticipantOverviewDto[]> => {
       const response = await listSportLeagueParticipantOverviews({ path: { sportLeagueId } });
-      if (!response.data?.participants) throwApiError(response.error, 'Sport league participants response is missing data.');
       return response.data.participants;
     },
     retry: false,
@@ -63,7 +59,6 @@ export function useSportLeagueContestTemplatesQuery(sportLeagueId: string) {
     queryKey: QueryKeys.contestConfigTemplates.ofSportLeague(sportLeagueId),
     queryFn: async (): Promise<ContestConfigTemplateDto[]> => {
       const response = await listContestConfigTemplates({ query: { sportLeagueId } });
-      if (!response.data?.templates) throwApiError(response.error, 'Contest template response is missing data.');
       return [...response.data.templates].sort((left, right) => left.sortOrder - right.sortOrder || left.name.localeCompare(right.name));
     },
     retry: false,
@@ -76,7 +71,6 @@ export function useSportLeagueStructureQuery(sportLeagueId: string) {
     queryKey: QueryKeys.rootAdmin.manageSport.leagueStructure(sportLeagueId),
     queryFn: async (): Promise<SportLeaguePhaseDefinitionDto[]> => {
       const response = await getSportLeagueStructure({ path: { sportLeagueId } });
-      if (!response.data?.phases) throwApiError(response.error, 'Sport league structure response is missing data.');
       return response.data.phases;
     },
     retry: false,
@@ -89,7 +83,6 @@ export function useSportLeaguePositionsQuery(sportLeagueId: string) {
     queryKey: QueryKeys.rootAdmin.manageSport.leaguePositions(sportLeagueId),
     queryFn: async (): Promise<SportLeaguePositionDto[]> => {
       const response = await listSportLeaguePositions({ path: { sportLeagueId } });
-      if (!response.data?.positions) throwApiError(response.error, 'Sport league positions response is missing data.');
       return response.data.positions;
     },
     retry: false,
@@ -102,7 +95,6 @@ export function useSportLeagueConferencesQuery(sportLeagueId: string) {
     queryKey: QueryKeys.rootAdmin.manageSport.leagueConferences(sportLeagueId),
     queryFn: async (): Promise<SportLeagueConferenceDto[]> => {
       const response = await listSportLeagueConferences({ path: { sportLeagueId } });
-      if (!response.data?.conferences) throwApiError(response.error, 'Sport league conferences response is missing data.');
       return response.data.conferences;
     },
     retry: false,

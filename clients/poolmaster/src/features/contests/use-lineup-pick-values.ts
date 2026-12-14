@@ -8,7 +8,6 @@ import {
   type SportEventParticipantDto,
   type SportEventTierDto,
 } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { sportEventQueryOptions } from './use-contest-schedule';
 
@@ -32,9 +31,6 @@ export function slotFieldQueryOptions(sportEventId: string, seasonSlotId: string
     queryKey: QueryKeys.sportEvents.slotField(sportEventId, seasonSlotId),
     queryFn: async (): Promise<SportEventParticipantDto[]> => {
       const response = await listEventSlotParticipants({ path: { eventId: sportEventId, seasonSlotId } });
-      if (!response.data?.participants) {
-        throwApiError(response.error, 'Event slot field response is missing data.');
-      }
       return response.data.participants;
     },
     enabled: sportEventId !== '' && seasonSlotId !== '',
@@ -48,9 +44,6 @@ export function slotTiersQueryOptions(sportEventId: string, seasonSlotId: string
     queryKey: QueryKeys.sportEvents.slotTiers(sportEventId, seasonSlotId),
     queryFn: async (): Promise<SportEventTierDto[]> => {
       const response = await listEventSlotTiers({ path: { eventId: sportEventId, seasonSlotId } });
-      if (!response.data?.tiers) {
-        throwApiError(response.error, 'Event slot tiers response is missing data.');
-      }
       return response.data.tiers;
     },
     enabled: sportEventId !== '' && seasonSlotId !== '',

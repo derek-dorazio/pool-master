@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { extendRunningPlanRenewals } from '@/lib/api';
 import { Button, ConfirmDialog, FormField, Select, formatDateDisplay, showToast, useDisplayPreferences } from '@/features/shared/ui';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { PREVIEW_EXTEND_MONTHS, previewExtendMonthsLabel } from '@/features/plans/preview-extend-months';
@@ -21,9 +21,6 @@ export function ExtendPreviewsButton() {
   const extendMutation = useInvalidatingMutation({
     mutationFn: async (chosen: number) => {
       const response = await extendRunningPlanRenewals({ body: { months: chosen } });
-      if (!response.data) {
-        throwApiError(response.error, 'Plan extension response is missing data.');
-      }
       return response.data;
     },
     onSuccess: (result) => {
