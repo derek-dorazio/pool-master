@@ -26,7 +26,7 @@ import type {
   ContestEntryStandingResult,
   ContestEntryWithSquad,
   ContestRepository,
-  ContestStatusTransition,
+  ContestStatusMoveWrite,
   LeagueMembershipRepository,
   LeagueRepository,
   SportEventRepository,
@@ -542,8 +542,7 @@ export class InMemoryContestWorld {
       recordDrawReceiptsFailed: async () => undefined,
       create: unexercised('ContestRepository.create'),
       replaceCoveredSlots: unexercised('ContestRepository.replaceCoveredSlots'),
-      transitionStatus: async (id, transition) => this.transitionContests([id], transition).length > 0,
-      transitionStatuses: unexercised('ContestRepository.transitionStatuses'),
+      moveStatus: async (ids, move) => this.transitionContests(ids, move),
       delete: async (id) => {
         this.contests.delete(id);
       },
@@ -908,16 +907,16 @@ export class InMemoryContestWorld {
   }
 
   /** The guarded status write `transitionStatuses` makes, and the jobs it writes with the contests it moved. */
-  private transitionContests(ids: readonly string[], transition: ContestStatusTransition): string[] {
+  private transitionContests(ids: readonly string[], transition: ContestStatusMoveWrite): string[] {
     const moved = ids.filter((id) => this.transitionContest(id, transition));
     if (moved.length > 0) this.backgroundJobs.push(...(transition.jobs?.(moved) ?? []));
     return moved;
   }
 
   /** Whether one contest moved. */
-  private transitionContest(id: string, transition: ContestStatusTransition): boolean {
+  private transitionContest(id: string, transition: ContestStatusMoveWrite): boolean {
     const existing = this.contests.get(id);
-    if (!existing || !transition.from.includes(existing.status)) return false;
+    if (!existing || !(transition.from as readonly ContestStatus[]).includes(existing.status)) return false;
     this.contests.set(id, {
       ...existing,
       status: transition.to,
