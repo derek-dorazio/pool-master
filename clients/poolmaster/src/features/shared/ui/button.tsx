@@ -7,7 +7,7 @@ import { cn } from "./class-names";
 
 /**
  * Where a button sits, never how it looks: its look is `variant`, `size` and `layout`, and a look
- * they don't offer is a new variant here. So a button takes no `className` (#1615, #3163).
+ * they don't offer is a new variant here. So a button takes no `className` or `style` (#1615, #3163).
  */
 export type ButtonPlacement = {
   /** `full`: its container's width. `fullOnPhone`: full on a phone, its own width from `sm` up. */
@@ -45,7 +45,7 @@ type ButtonLook = Omit<VariantProps<typeof buttonVariants>, "className"> & {
   placement?: ButtonPlacement;
 };
 
-export type ButtonProps = Omit<ComponentProps<"button">, "className"> &
+export type ButtonProps = Omit<ComponentProps<"button">, "className" | "style"> &
   ButtonLook & {
     asChild?: boolean;
     isLoading?: boolean;
@@ -79,7 +79,7 @@ export function Button({
   );
 }
 
-export type LinkButtonProps = Omit<LinkProps, "className"> &
+export type LinkButtonProps = Omit<LinkProps, "className" | "style"> &
   Omit<ButtonLook, "isSelected"> & {
     isDisabled?: boolean;
   };
