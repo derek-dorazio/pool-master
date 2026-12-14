@@ -24,15 +24,15 @@ import {
   PrismaLeagueRepository,
 } from '../../adapters';
 import { getAppPrisma } from '../../core/prisma-context';
-import { requireRootAdmin } from '../../core/root-admin-guard';
 import { requireAuthUser } from '../../plugins/auth-guard';
-import { requireCommissioner } from '../leagues/permissions';
+import { leagueFromPath, leagueScope } from '../leagues/permissions';
 import { createContestService } from '../contests/wiring';
 import type { PlanModuleOptions } from '../plans/routes';
 import { toLeaguePaymentListResponse } from '../../mappers/billing.mapper';
 import type { ContestExpandedNotices } from '../notifications/contest-expanded-notices';
 import { ContestExpansionService } from './contest-expansion-service';
 import { PaymentHistoryService } from './payment-history-service';
+import { AccessRole } from '../../plugins/route-access';
 
 export interface BillingModuleOptions extends PlanModuleOptions {
   /** BILLING_CONFIG as it stands now. */
@@ -79,7 +79,7 @@ export function billingModule(fastify: FastifyInstance, opts: BillingModuleOptio
         404: notFound,
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: async (request: FastifyRequest<{ Params: { id: string } }>, _reply: FastifyReply): Promise<LeaguePaymentListResponse> =>
       toLeaguePaymentListResponse(await history.listForLeague(request.params.id)),
   });
@@ -98,7 +98,7 @@ export function billingModule(fastify: FastifyInstance, opts: BillingModuleOptio
         404: notFound,
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: async (request: FastifyRequest<ContestParams>, _reply: FastifyReply): Promise<ContestExpansionResponse> =>
       expansions.getExpansion(request.params.id, request.params.contestId),
   });
@@ -120,7 +120,7 @@ export function billingModule(fastify: FastifyInstance, opts: BillingModuleOptio
         409: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: async (request: FastifyRequest<ContestParams & { Body: ExpandContestRequest }>, _reply: FastifyReply): Promise<ContestExpansionResponse> =>
       expansions.expand(request.params.id, request.params.contestId, request.body.entriesPerContest, requireAuthUser(request).userId),
   });
@@ -142,7 +142,7 @@ export function billingModule(fastify: FastifyInstance, opts: BillingModuleOptio
         409: schemaRef('ErrorEnvelope'),
       },
     },
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     handler: async (request: FastifyRequest<ContestParams & { Body: GrantContestExpansionRequest }>, _reply: FastifyReply): Promise<ContestExpansionResponse> =>
       expansions.grant(
         request.params.id,

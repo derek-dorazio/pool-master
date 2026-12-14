@@ -9,6 +9,7 @@ import '@poolmaster/shared/dto/client-logs.dto';
 import { systemClock } from '../../core/clock';
 import { createClientLogHandlers } from './handler';
 import { ClientLogService } from './service';
+import { AccessRole, PublicReason } from '../../plugins/route-access';
 
 export function clientLogsModule(fastify: FastifyInstance): void {
   void fastify.register(schemaComponentsPlugin);
@@ -22,6 +23,7 @@ export function clientLogsModule(fastify: FastifyInstance): void {
   fastify.post<{ Body: ClientLogBatch }>(
     '/',
     {
+      access: { roles: [AccessRole.PUBLIC], reason: PublicReason.OPTIONAL_SESSION },
       schema: {
         tags: ['Observability'],
         summary: 'Ingest browser log batches for operational diagnostics',

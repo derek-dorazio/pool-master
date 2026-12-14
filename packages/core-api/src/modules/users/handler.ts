@@ -28,10 +28,8 @@ import {
 import type { AuthService } from '../auth/auth-service';
 import type { EmailPreferencesService } from '../email/email-preferences-service';
 import type { PaymentHistoryService } from '../billing/payment-history-service';
-import type { UserService, UserWriteActor } from './user-service';
-
-/** `me` is the caller. Every other value is a user id the authority rules then check. */
-const SELF = 'me';
+import type { UserService } from './user-service';
+import { subjectOf, userActorOf, type UserWriteActor } from './user-access';
 
 /** The user route handlers, account and root admin alike; each calls `UserService`. */
 export function createUserHandlers(
@@ -57,21 +55,6 @@ export function createUserHandlers(
     setRootAdmin,
   };
 
-  function actorOf(request: FastifyRequest): UserWriteActor | null {
-    const authUser = request.authUser;
-    if (!authUser) {
-      return null;
-    }
-    return {
-      userId: authUser.userId,
-      isRootAdmin: authUser.isRootAdmin,
-    };
-  }
-
-  function subjectOf(actor: UserWriteActor, userId: string): string {
-    return userId === SELF ? actor.userId : userId;
-  }
-
   /**
    * One error arm for every user operation. `UserOperationError` and `AuthError` both carry
    * `code` and `statusCode`; anything else is a bug and propagates to the error handler.
@@ -83,7 +66,7 @@ export function createUserHandlers(
     work: (actor: UserWriteActor) => Promise<unknown>,
   ): Promise<unknown> {
     const logger = request.contextLogger ?? request.log;
-    const actor = actorOf(request);
+    const actor = userActorOf(request);
     if (!actor) {
       logger.warn({ action: `${action}.unauthenticated` }, 'Rejected user operation without a session');
       return sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');

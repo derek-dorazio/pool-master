@@ -240,9 +240,8 @@ export function createLeagueHandlers(
    * copy each of the same membership authorization — the non-member 403 and the
    * inactive-membership 403 — which is two places for one rule to drift.
    *
-   * `getLeague` is also gated by `requireMemberOfLeague` (#458), so for it the check below
-   * never refuses; it stays here for `getLeagueByCode`, which has no league id for a hook to
-   * read until the code is resolved.
+   * Who may read it is decided before the handler: both routes declare
+   * `LEAGUE_MEMBER` access (#458; `getLeagueByCode` through `leagueFromCodeInPath`, #2825).
    *
    * A8: this is the ONE response carrying the viewer's relationship to a league, and it
    * carries it as the canonical edges rather than as flags. The client fetches it once on
@@ -277,32 +276,10 @@ export function createLeagueHandlers(
       return sendError(reply, 404, 'LEAGUE_NOT_FOUND', 'League not found');
     }
 
+    // Both routes declare `LEAGUE_MEMBER` access (#458, #2825): the caller is an active
+    // member or a root admin.
     const { membership } = result;
     const rootAdminViewer = request.authUser?.isRootAdmin === true;
-    if (!membership && !rootAdminViewer) {
-      logger.warn({
-        action: `leagueRoute.${action}.membershipMissing`,
-        data: { ...logData, leagueId: result.league.id, userId },
-      }, 'Rejected league request for non-member');
-      return sendError(
-        reply,
-        403,
-        'LEAGUE_MEMBERSHIP_REQUIRED',
-        'You must be an active member of this league to view it',
-      );
-    }
-    if (membership && membership.status !== LeagueMembershipStatus.ACTIVE && !rootAdminViewer) {
-      logger.warn({
-        action: `leagueRoute.${action}.membershipInactive`,
-        data: { ...logData, leagueId: result.league.id, userId, status: membership.status },
-      }, 'Rejected league request for inactive membership');
-      return sendError(
-        reply,
-        403,
-        'LEAGUE_MEMBERSHIP_INACTIVE',
-        'Your membership in this league is inactive',
-      );
-    }
 
     const [squadContext, counts] = await Promise.all([
       loadViewerSquadContext(result.league.id, userId),
@@ -315,8 +292,8 @@ export function createLeagueHandlers(
     }, 'Loaded league context');
     return reply.send({
       league: leagueDto(result.league, counts),
-      // Both edges are the viewer's own, so the embedded member is the viewer. A root admin past
-      // the inactive check above gets no edge for a membership that has ended.
+      // Both edges are the viewer's own, so the embedded member is the viewer. A root admin the
+      // gate let past gets no edge for a membership that has ended.
       membership: membership?.status === LeagueMembershipStatus.ACTIVE && squadContext.viewer
         ? mapLeagueMembershipToDto(membership, squadContext.viewer)
         : null,
@@ -444,7 +421,7 @@ export function createLeagueHandlers(
     return reply.send({ league: await changedLeagueDto(league) });
   }
 
-  /** Root admin only: the route's `onRequest: requireRootAdmin` refuses everyone else (#986). */
+  /** Root admin only: the route's `ROOT_ADMIN` access refuses everyone else (#986). */
   async function extendLeaguePlanRenewal(
     request: FastifyRequest<{
       Params: { id: string };
