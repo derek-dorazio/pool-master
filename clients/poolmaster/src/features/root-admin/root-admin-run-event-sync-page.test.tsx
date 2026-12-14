@@ -284,6 +284,24 @@ describe('RootAdminRunEventSyncPage', () => {
     expect(screen.getByTestId('root-admin-event-sync-now')).toBeDisabled();
   });
 
+  it('drops the selected event when another Season is picked, even if the new Season lists an event with the same id', async () => {
+    listSyncableEventsMock.mockResolvedValue({ data: { events: [{ ...SCHEDULED_EVENT }] } });
+    renderPage();
+    await pickSportLeague();
+
+    await screen.findByRole('option', { name: /Manual Test Golf Tournament/ });
+    fireEvent.change(screen.getByTestId('root-admin-event-sync-event-id'), {
+      target: { value: 'event-internal-1' },
+    });
+    expect(screen.getByTestId('root-admin-event-sync-now')).toBeEnabled();
+
+    fireEvent.change(await screen.findByTestId('root-admin-event-sync-season'), { target: { value: 'season-2025' } });
+
+    await waitFor(() => expect(listSyncableEventsMock).toHaveBeenCalledWith({ query: { sportLeagueSeasonId: 'season-2025', kind: 'FIELD' } }));
+    expect(screen.getByTestId('root-admin-event-sync-event-id')).toHaveValue('');
+    expect(screen.getByTestId('root-admin-event-sync-now')).toBeDisabled();
+  });
+
   it('offers under each sync kind the events the API lists for that kind, and filters none itself', async () => {
     const inPlay = {
       providerMappings: [{ providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE', externalId: '7' }],
