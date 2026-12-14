@@ -121,7 +121,7 @@ function StartForUser({ request }: { request: StartRequest }) {
     return <LoadingState body={displayString('page.eventPages.startGettingYourLeague')} testId="start-loading" />;
   }
 
-  const page = pageQuery.data;
+  const page = pageQuery.data.eventPage;
   const copy = eventPageCopy(page);
   const offer = request.templateId
     ? page.offers.find((candidate) => candidate.template.id === request.templateId) ?? null

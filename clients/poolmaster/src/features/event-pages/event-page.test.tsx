@@ -61,8 +61,7 @@ describe('Event page', () => {
   it('dates the page by its offered slot, and says the date is to be set while that slot has none', async () => {
     const fixture = championshipWeekendFixture();
     const undated = { ...fixture, offers: fixture.offers.map((offer) => ({ ...offer, nextSlot: { ...offer.nextSlot, startDate: null } })) };
-    getEventPageMock.mockResolvedValue({ data: { eventPage: undated } });
-    listEventPagesMock.mockResolvedValue({ data: { eventPages: [undated] } });
+    getEventPageMock.mockResolvedValue({ data: { eventPage: undated, nextUp: null } });
     listLeaguePlansMock.mockResolvedValue({ data: { plans: [], previewPeriodMonths: 6, previewPlan: 'PREMIUM', paymentsEnabled: false, expansionPrices: {} } });
     renderPage();
 
@@ -70,8 +69,7 @@ describe('Event page', () => {
   });
 
   it('shows Championship Weekend\'s hook, its date, and a card per way to play, the bracket saying when it opens', async () => {
-    getEventPageMock.mockResolvedValue({ data: { eventPage: championshipWeekendFixture() } });
-    listEventPagesMock.mockResolvedValue({ data: { eventPages: [championshipWeekendFixture()] } });
+    getEventPageMock.mockResolvedValue({ data: { eventPage: championshipWeekendFixture(), nextUp: null } });
     listLeaguePlansMock.mockResolvedValue({ data: { plans: [], previewPeriodMonths: 6, previewPlan: 'PREMIUM', paymentsEnabled: false, expansionPrices: {} } });
     renderPage();
 
@@ -88,8 +86,7 @@ describe('Event page', () => {
   });
 
   it('shows no gift chip while the plan list offers no preview', async () => {
-    getEventPageMock.mockResolvedValue({ data: { eventPage: championshipWeekendFixture() } });
-    listEventPagesMock.mockResolvedValue({ data: { eventPages: [championshipWeekendFixture()] } });
+    getEventPageMock.mockResolvedValue({ data: { eventPage: championshipWeekendFixture(), nextUp: null } });
     listLeaguePlansMock.mockResolvedValue({ data: { plans: [], previewPeriodMonths: 6, previewPlan: null, paymentsEnabled: false, expansionPrices: {} } });
     renderPage();
 
@@ -101,8 +98,7 @@ describe('Event page', () => {
   });
 
   it('heads the page with its sport\'s photo, the same file as the email header, as decoration the screen reader skips', async () => {
-    getEventPageMock.mockResolvedValue({ data: { eventPage: championshipWeekendFixture() } });
-    listEventPagesMock.mockResolvedValue({ data: { eventPages: [championshipWeekendFixture()] } });
+    getEventPageMock.mockResolvedValue({ data: { eventPage: championshipWeekendFixture(), nextUp: null } });
     listLeaguePlansMock.mockResolvedValue({ data: { plans: [], previewPeriodMonths: 6, previewPlan: 'PREMIUM', paymentsEnabled: false, expansionPrices: {} } });
     renderPage();
 
@@ -112,8 +108,7 @@ describe('Event page', () => {
   });
 
   it('sends every button to the start flow with its page and contest setup, the top one with the headline offer\'s', async () => {
-    getEventPageMock.mockResolvedValue({ data: { eventPage: championshipWeekendFixture() } });
-    listEventPagesMock.mockResolvedValue({ data: { eventPages: [] } });
+    getEventPageMock.mockResolvedValue({ data: { eventPage: championshipWeekendFixture(), nextUp: null } });
     listLeaguePlansMock.mockResolvedValue({ data: { plans: [], previewPeriodMonths: 6, previewPlan: 'PREMIUM', paymentsEnabled: false, expansionPrices: {} } });
     renderPage();
 
@@ -123,27 +118,34 @@ describe('Event page', () => {
     expect(screen.getByTestId('event-page-offer-nfl-squares-start')).toHaveAttribute('href', `${start}template-nfl-squares`);
   });
 
-  it('links the sport\'s next event page after this one under Next up', async () => {
+  it('links the page the API names as next up, reading no list of the sport\'s pages', async () => {
     const superBowl = championshipWeekendFixture({
       id: 'page-sb',
       urlSegment: 'super-bowl',
       path: '/play/football/nfl/super-bowl',
       offers: [championshipWeekendFixture().offers[0]].map((offer) => ({ ...offer, nextSlot: { ...offer.nextSlot, startDate: '2027-02-07T23:30:00.000Z' } })),
     });
-    getEventPageMock.mockResolvedValue({ data: { eventPage: championshipWeekendFixture() } });
-    listEventPagesMock.mockResolvedValue({ data: { eventPages: [championshipWeekendFixture(), superBowl] } });
+    getEventPageMock.mockResolvedValue({ data: { eventPage: championshipWeekendFixture(), nextUp: superBowl } });
     listLeaguePlansMock.mockResolvedValue({ data: { plans: [], previewPeriodMonths: 6, previewPlan: 'PREMIUM', paymentsEnabled: false, expansionPrices: {} } });
     renderPage();
 
     const nextUp = await screen.findByTestId('event-page-next-up');
     expect(nextUp).toHaveTextContent('Super bowl');
     expect(screen.getByRole('link', { name: 'See ways to play' })).toHaveAttribute('href', '/play/football/nfl/super-bowl');
-    expect(listEventPagesMock).toHaveBeenCalledWith(expect.objectContaining({ query: { sport: 'FOOTBALL' } }));
+    expect(listEventPagesMock).not.toHaveBeenCalled();
+  });
+
+  it('shows no next up when the API names none', async () => {
+    getEventPageMock.mockResolvedValue({ data: { eventPage: championshipWeekendFixture(), nextUp: null } });
+    listLeaguePlansMock.mockResolvedValue({ data: { plans: [], previewPeriodMonths: 6, previewPlan: 'PREMIUM', paymentsEnabled: false, expansionPrices: {} } });
+    renderPage();
+
+    expect(await screen.findByTestId('event-page')).toBeInTheDocument();
+    expect(screen.queryByTestId('event-page-next-up')).not.toBeInTheDocument();
   });
 
   it('says when the next slot is not on the schedule yet for a page between seasons', async () => {
-    getEventPageMock.mockResolvedValue({ data: { eventPage: championshipWeekendFixture({ offers: [] }) } });
-    listEventPagesMock.mockResolvedValue({ data: { eventPages: [] } });
+    getEventPageMock.mockResolvedValue({ data: { eventPage: championshipWeekendFixture({ offers: [] }), nextUp: null } });
     listLeaguePlansMock.mockResolvedValue({ data: { plans: [], previewPeriodMonths: 6, previewPlan: 'PREMIUM', paymentsEnabled: false, expansionPrices: {} } });
     renderPage();
 
@@ -156,7 +158,6 @@ describe('Event page', () => {
     getEventPageMock.mockImplementation((options: { path?: { urlSegment?: string } }) => ({
       data: { eventPage: options.path?.urlSegment === 'conference-weekend' ? retired : championshipWeekendFixture() },
     }));
-    listEventPagesMock.mockResolvedValue({ data: { eventPages: [] } });
     listLeaguePlansMock.mockResolvedValue({ data: { plans: [], previewPeriodMonths: 6, previewPlan: 'PREMIUM', paymentsEnabled: false, expansionPrices: {} } });
     renderPage('/play/football/nfl/conference-weekend');
 
@@ -166,8 +167,7 @@ describe('Event page', () => {
 
   it('moves an address from before the league was in it to the page\'s own path, asking for the page by its sport and page segments', async () => {
     getEventPageAtSportAddressMock.mockResolvedValue({ data: { eventPage: championshipWeekendFixture() } });
-    getEventPageMock.mockResolvedValue({ data: { eventPage: championshipWeekendFixture() } });
-    listEventPagesMock.mockResolvedValue({ data: { eventPages: [] } });
+    getEventPageMock.mockResolvedValue({ data: { eventPage: championshipWeekendFixture(), nextUp: null } });
     listLeaguePlansMock.mockResolvedValue({ data: { plans: [], previewPeriodMonths: 6, previewPlan: 'PREMIUM', paymentsEnabled: false, expansionPrices: {} } });
     renderPage('/play/football/championship-weekend');
 
@@ -196,7 +196,7 @@ describe('Event page', () => {
   });
 
   it('says a retired page with no successor has moved, linking to How to Play', async () => {
-    getEventPageMock.mockResolvedValue({ data: { eventPage: championshipWeekendFixture({ isActive: false, offers: [] }) } });
+    getEventPageMock.mockResolvedValue({ data: { eventPage: championshipWeekendFixture({ isActive: false, offers: [] }), nextUp: null } });
     renderPage();
 
     expect(await screen.findByTestId('event-page-moved')).toHaveTextContent('This page has moved');

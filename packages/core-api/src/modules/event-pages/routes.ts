@@ -13,7 +13,7 @@ import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import { readPublicReadCacheTtlMs } from '../../core/public-cache';
 import { ReadCache } from '../../core/read-cache';
 import { createEventPageHandlers } from './handler';
-import type { EventPageService, EventPageView } from './service';
+import type { EventPageReadView, EventPageService, EventPageView } from './service';
 import { AccessRole, PublicReason } from '../../plugins/route-access';
 
 const TAGS = ['Event pages'];
@@ -51,7 +51,7 @@ export function eventPagesModule(fastify: FastifyInstance, opts: EventPagesModul
   const ttlMs = readPublicReadCacheTtlMs(process.env);
   const handlers = createEventPageHandlers(opts.eventPageService, {
     lists: new ReadCache<EventPageView[]>(ttlMs),
-    pages: new ReadCache<EventPageView>(ttlMs),
+    pages: new ReadCache<EventPageReadView>(ttlMs),
   }, systemClock);
 
   fastify.get('/', {

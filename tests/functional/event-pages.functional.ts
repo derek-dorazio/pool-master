@@ -37,7 +37,7 @@ afterAll(async () => {
 async function readPage(client: Client) {
   const response = await getEventPage({ throwOnError: false, client, path: { sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' } });
   expect(response.response?.status).toBe(200);
-  return EventPageResponseSchema.parse(response.data).eventPage;
+  return EventPageResponseSchema.parse(response.data);
 }
 
 describe('SDK Functional: event pages (#1007)', () => {
@@ -74,7 +74,7 @@ describe('SDK Functional: event pages (#1007)', () => {
     const visitor = getSdkClient();
 
     // --- The page: its squares offer is the primary -------------------------------------------
-    const page = await readPage(visitor);
+    const { eventPage: page, nextUp } = await readPage(visitor);
     const primary = expectDefined(page.offers.find((offer) => offer.isPrimary));
     expect([page.sportLeagueName, primary.template.templateKey]).toEqual(['NFL', 'nfl-squares']);
     expect([EventPageOfferState.NOT_YET, EventPageOfferState.OPEN]).toContain(primary.state);
@@ -86,6 +86,15 @@ describe('SDK Functional: event pages (#1007)', () => {
       .toBe('nfl-squares');
     const starts = upcoming.eventPages.map((listed) => expectDefined(listed.offers.find((offer) => offer.isPrimary)).nextSlot.startDate);
     expect(starts).toEqual([...starts].sort((left, right) => (left ?? '\uffff').localeCompare(right ?? '\uffff')));
+
+    // --- Next up (#3140): the soonest other football page whose slot starts after this one's (any
+    // other, while this page's slot has no date), or none
+    const pageStart = primary.nextSlot.startDate;
+    const after = upcoming.eventPages.find((listed) => {
+      const start = expectDefined(listed.offers.find((offer) => offer.isPrimary)).nextSlot.startDate;
+      return listed.id !== page.id && (pageStart === null || (start !== null && start > pageStart));
+    });
+    expect(nextUp?.id ?? null).toBe(after?.id ?? null);
 
     // --- Filtered by contest type: only that type's offers, each with its cutoff and no composite (#2507)
     const squares = EventPageListResponseSchema.parse((await listEventPages({ client: visitor, query: { sport: Sport.FOOTBALL, contestType: ContestType.SQUARES } })).data);
