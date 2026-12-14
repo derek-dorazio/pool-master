@@ -14,8 +14,7 @@ import {
   integrationBackgroundJobs,
   integrationSyncFindings,
   withBackgroundJobsFailing,
-  integrationEventLifecycle,
-} from '../helpers';
+  integrationEventLifecycle, integrationDrawReceipts, integrationEmailOutboxDeps, integrationSelectionService } from '../helpers';
 import { moveEventStart } from '../../support/clock-passes';
 import { refreshSlotLockRows } from '../../support/lock-rows';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
@@ -27,7 +26,6 @@ import {
 } from '../../../packages/core-api/src/modules/contest-entry-picks';
 import { PrismaContestEntryRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
-import { createDrawReceipts, createSelectionService } from '../../../packages/core-api/src/modules/selections/wiring';
 import { SweepstakesAutoDrawScheduler } from '../../../packages/core-api/src/modules/selections/sweepstakes-auto-draw-scheduler';
 import { drawSweepstakesJobHandler } from '../../../packages/core-api/src/modules/selections/sweepstakes-draw-job-handler';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
@@ -352,14 +350,14 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     const logger = fakeLogger();
     const planEntitlements = integrationPlanEntitlements(prisma);
     const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
-    const { email } = createEmailOutbox({ prisma, readConfig, planEntitlements, env: process.env, logger });
+    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements, env: process.env, logger });
     const jobs = integrationBackgroundJobs(prisma);
     const options = { email, appBaseUrl: 'https://app.example.test', planEntitlements, domainEvents: testDomainEvents() };
-    const drawReceipts = createDrawReceipts(prisma, logger, { ...options, jobs: jobs.queue });
+    const drawReceipts = integrationDrawReceipts(prisma, { logger: logger, ...options, jobs: jobs.queue });
     // Made on the first sweep, so a test that only queues the jobs runs none of them.
     let runner: ReturnType<typeof jobs.runWith> | undefined;
     return {
-      selections: createSelectionService(prisma, logger, options),
+      selections: integrationSelectionService(prisma, { ...options, logger: logger }),
       drawReceipts,
       /** One receipts sweep as the app runs it (#2853): the sweep queues each draw's job, then the jobs run. */
       sweepReceipts: async () => {
@@ -593,7 +591,7 @@ describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
     const prisma = getAppPrisma();
     const logger = fakeLogger();
     const planEntitlements = integrationPlanEntitlements(prisma);
-    return drawSweepstakesJobHandler(createSelectionService(prisma, logger, { planEntitlements, domainEvents: testDomainEvents() }), integrationSyncFindings(prisma), logger);
+    return drawSweepstakesJobHandler(integrationSelectionService(prisma, { logger: logger, planEntitlements, domainEvents: testDomainEvents() }), integrationSyncFindings(prisma), logger);
   };
 
   beforeEach(() => getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.DRAW_SWEEPSTAKES } }));

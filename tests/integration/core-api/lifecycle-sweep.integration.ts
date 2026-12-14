@@ -1,3 +1,4 @@
+import { ProviderSeasonScheduleReader } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 /**
  * #1303 — the event lifecycle sweep and every clock-driven email's own sweep, through the app's client
  * against real Postgres, so the missing-index check plans what each pass sends. The unit tests
@@ -31,7 +32,6 @@ import {
   DueNotificationKind,
   DueNotificationsScheduler,
 } from '../../../packages/core-api/src/modules/notifications';
-import { createDrawReceipts } from '../../../packages/core-api/src/modules/selections/wiring';
 import { fakeLogger } from '../../support/fake-logger';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { SportEventStillDraftEmailsJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/draft-event-notices-job';
@@ -40,7 +40,7 @@ import { planPreviewEndingJobHandler } from '../../../packages/core-api/src/modu
 import { memberJoinedNextDayJobHandler } from '../../../packages/core-api/src/modules/notifications/member-joined-job-handler';
 import { commissionerNoticesJobHandler } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job-handler';
 import { sportEventStillDraftEmailsJobHandler } from '../../../packages/core-api/src/modules/notifications/draft-event-notices-job-handler';
-import { integrationSettlementWiring, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationEmailConfig, integrationSyncFindings, integrationEventPages, deliverQueuedIntegrationEmail } from '../helpers';
+import { integrationSettlementWiring, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationEmailConfig, integrationSyncFindings, integrationEventPages, deliverQueuedIntegrationEmail, integrationAdapters, integrationContestService, integrationDrawReceipts, integrationEmailOutboxDeps, integrationOfferings, integrationTiers, integrationPlayerFieldRows } from '../helpers';
 import { DAY, HOUR, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { contestOnEvents, contestTemplateId, entrySlotOfEventRow, standingSlotOfEventRow } from '../../support/contest-rows';
@@ -124,15 +124,15 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
   const planEntitlements = integrationPlanEntitlements(prisma);
   const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
   const appBaseUrl = 'https://app.example.test';
-  const { email } = createEmailOutbox({ prisma, readConfig, planEntitlements, env: process.env, logger, wakesSender });
+  const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements, env: process.env, logger, wakesSender });
   const jobs = integrationBackgroundJobs(prisma);
-  const contestNotices = createContestNotices(prisma, { email, jobs: jobs.queue, appBaseUrl, logger });
-  const contestEmailJobs = createContestEmailJobs(prisma, { notices: contestNotices, logger });
+  const contestNotices = createContestNotices(integrationAdapters(prisma), { tiers: integrationTiers(), email, jobs: jobs.queue, appBaseUrl, logger });
+  const contestEmailJobs = createContestEmailJobs(integrationAdapters(prisma), { notices: contestNotices, logger });
   // Each contest's entry reminder check is a job the reminder sweep queues (#2848).
-  const entryReminders = createEntryReminders(prisma, { email, jobs: jobs.queue, readConfig, appBaseUrl, logger });
-  const commissionerNotices = createCommissionerNotices(prisma, { email, jobs: jobs.queue, readConfig, appBaseUrl, logger, eventPages: integrationEventPages(prisma) });
-  const memberJoined = createMemberJoinedNotices(prisma, { email, jobs: jobs.queue, readConfig, appBaseUrl, logger });
-  const planPreviewNotices = createPlanPreviewNotices(prisma, { email, jobs: jobs.queue, readConfig, appBaseUrl, logger, planEntitlements });
+  const entryReminders = createEntryReminders(integrationAdapters(prisma), { tiers: integrationTiers(), email, jobs: jobs.queue, readConfig, appBaseUrl, logger });
+  const commissionerNotices = createCommissionerNotices(integrationAdapters(prisma), { offerings: integrationOfferings(), email, jobs: jobs.queue, readConfig, appBaseUrl, logger, eventPages: integrationEventPages(prisma) });
+  const memberJoined = createMemberJoinedNotices(integrationAdapters(prisma), { email, jobs: jobs.queue, readConfig, appBaseUrl, logger });
+  const planPreviewNotices = createPlanPreviewNotices(integrationAdapters(prisma), { email, jobs: jobs.queue, readConfig, appBaseUrl, logger, planEntitlements });
   const runner = jobs.runWith({
     CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(entryReminders, () => now),
     // Each draw's receipts are a job the receipts sweep queues (#2853).
@@ -155,12 +155,12 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
     queue: jobs.queue,
     sportEventChanged: contestNotices,
   });
-  const drawReceipts = createDrawReceipts(prisma, logger, { email, appBaseUrl, planEntitlements, domainEvents, jobs: jobs.queue });
-  const eventLifecycleService = createEventLifecycleService(prisma, {
+  const drawReceipts = integrationDrawReceipts(prisma, { logger: logger, email, appBaseUrl, planEntitlements, domainEvents, jobs: jobs.queue });
+  const eventLifecycleService = createEventLifecycleService(integrationAdapters(prisma), {
     now: () => now,
     domainEvents,
     logger,
-    contestSettlement: createContestSettlementService(prisma, logger, { domainEvents, ...integrationSettlementWiring() }),
+    contestSettlement: createContestSettlementService(integrationAdapters(prisma), logger, { domainEvents, ...integrationSettlementWiring() }),
     jobs: jobs.queue,
     findings: integrationSyncFindings(prisma),
     goLiveJobs: jobs.queue,
@@ -173,12 +173,12 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
     logger,
     now: () => now,
   }));
-  const draftEventNotices = createDraftEventNotices(prisma, {
+  const draftEventNotices = createDraftEventNotices(integrationAdapters(prisma), {
     email,
     jobs: jobs.queue,
     appBaseUrl,
     logger,
-    releaseReadiness: createSportEventServices(prisma, logger, eventLifecycleService, domainEvents, integrationSyncFindings(prisma), integrationEmailConfig).sportEvents,
+    releaseReadiness: createSportEventServices(integrationAdapters(prisma), logger, integrationTiers(prisma), eventLifecycleService, domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, undefined, new ProviderSeasonScheduleReader(prisma), integrationPlayerFieldRows(domainEvents, prisma)).sportEvents,
   });
   // Each clock-driven email on its own sweep and lock, as index.ts wires them.
   const dueSchedulers = [
@@ -199,7 +199,7 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
     await runner.drain();
   };
   // Live standings have no sweep (#2849): the job a results write queued tells a contest its standings.
-  const liveStandings = createLiveStandings(prisma, { email, jobs: jobs.queue, readConfig, appBaseUrl, logger, planEntitlements });
+  const liveStandings = createLiveStandings(integrationAdapters(prisma), { leaderboards: integrationContestService(), email, jobs: jobs.queue, readConfig, appBaseUrl, logger, planEntitlements });
   return { sweep, logger, liveStandings, draftEventNotices };
 }
 
@@ -499,8 +499,8 @@ describe('draft event notices, a job per draft (#2917)', () => {
     const monday = nextMonday();
     const first = await draftsDue(2, monday);
     // A queue with no runner, so only the sweep's own statements are recorded. The sweep never asks what a draft still needs.
-    const draftEventNotices = createDraftEventNotices(getAppPrisma(), {
-      email: createEmailOutbox({ prisma: getAppPrisma(), readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), planEntitlements: integrationPlanEntitlements(getAppPrisma()), env: process.env, logger: fakeLogger() }).email,
+    const draftEventNotices = createDraftEventNotices(integrationAdapters(), {
+      email: createEmailOutbox({ ...integrationEmailOutboxDeps(getAppPrisma()), readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), planEntitlements: integrationPlanEntitlements(getAppPrisma()), env: process.env, logger: fakeLogger() }).email,
       jobs: integrationBackgroundJobs(getAppPrisma()).queue,
       appBaseUrl: 'https://app.example.test',
       logger: fakeLogger(),

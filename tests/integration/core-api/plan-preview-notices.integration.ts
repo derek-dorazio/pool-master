@@ -9,7 +9,7 @@ import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/b
 import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { createPlanPreviewNotices } from '../../../packages/core-api/src/modules/notifications';
 import { fakeLogger } from '../../support/fake-logger';
-import { cleanupTestData, deliverQueuedIntegrationEmail, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, deliverQueuedIntegrationEmail, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationEmailOutboxDeps } from '../helpers';
 import { DAY, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { recordStatements, statementCounts, statementsOn, StatementVerb } from '../statement-log';
@@ -31,8 +31,8 @@ function planPreviewNotices() {
   const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
   const planEntitlements = integrationPlanEntitlements(prisma);
   // The suite's own sender delivers what this queues, so deliverQueuedIntegrationEmail waits for it.
-  const { email } = createEmailOutbox({ prisma, readConfig, planEntitlements, env: process.env, logger, wakesSender: false });
-  return createPlanPreviewNotices(prisma, { email, jobs: integrationBackgroundJobs(prisma).queue, readConfig, appBaseUrl: 'https://app.example.test', logger, planEntitlements });
+  const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements, env: process.env, logger, wakesSender: false });
+  return createPlanPreviewNotices(integrationAdapters(prisma), { email, jobs: integrationBackgroundJobs(prisma).queue, readConfig, appBaseUrl: 'https://app.example.test', logger, planEntitlements });
 }
 
 /** A league on Premium whose preview period ends a week after NOW, so its 7-day reminder is due. */

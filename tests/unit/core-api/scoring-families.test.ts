@@ -20,6 +20,8 @@ import {
 import { expectDefined } from '../../support/expect-defined';
 import { FIELD_MATCH_WHERE } from '../../../packages/core-api/src/adapters/season-slot-select';
 import { asPrismaClient } from '../../support/prisma-double';
+import { buildAdapters } from '../../../packages/core-api/src/composition/adapters';
+import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
 
 // The scoring-family conformance suite (#606): every family in the registry gets these checks.
 
@@ -56,6 +58,9 @@ describe.each(Object.values(ScoringFamily))('scoring family %s', (family) => {
   });
 });
 
+/** The live score writers' ports over a stubbed client, built as the composition root builds them (#3004). */
+const portsOver = (prisma: ReturnType<typeof asPrismaClient>) => buildAdapters(prisma, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) });
+
 describe('stroke play', () => {
   it('accepts GOLF live scores, the category its golf round rows are written from', () => {
     expect(getScoringFamilyModule(ScoringFamily.STROKE_PLAY).liveScores?.category).toBe('GOLF');
@@ -74,7 +79,7 @@ describe('head to head', () => {
     const findGames = jest.fn().mockResolvedValue([]);
 
     const result = await writer.persist(
-      { prisma: asPrismaClient({ sportEventRoundMatch: { findMany }, sportEventRoundMatchGame: { findMany: findGames } }), providerId: 'balldontlie', domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED },
+      { ports: portsOver(asPrismaClient({ sportEventRoundMatch: { findMany }, sportEventRoundMatchGame: { findMany: findGames } })), providerId: 'balldontlie', domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED },
       { id: 'event-1', fieldSource: CompetitionFieldSource.FEED },
       { category: 'GAME', games: [] },
     );
@@ -100,7 +105,7 @@ describe('finish position', () => {
     const session = { providerSessionId: '5503', sessionType: 'Race', startsAt: '2025-05-25T13:00:00.000Z', isOfficial: true, runners: [{ participantExternalId: '31', status: 'FINISHED' as const, position: 1 }] };
 
     const result = await writer.persist(
-      { prisma: asPrismaClient({ sportLeagueProviderSessionTypeMapping: { findMany: findSessionTypes } }), providerId: 'balldontlie', domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED },
+      { ports: portsOver(asPrismaClient({ sportLeagueProviderSessionTypeMapping: { findMany: findSessionTypes } })), providerId: 'balldontlie', domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED },
       { id: 'event-1', fieldSource: CompetitionFieldSource.FEED },
       { category: 'RACE', externalEventId: 'f1-1108', sessions: [session] },
     );
