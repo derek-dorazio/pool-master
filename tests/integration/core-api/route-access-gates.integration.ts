@@ -75,6 +75,19 @@ describe('league routes gated to the league\'s members (#2825)', () => {
     expect([response.statusCode, errorCodeOf(response)]).toEqual([403, 'LEAGUE_MEMBERSHIP_REQUIRED']);
     expect(await getPrisma().leagueMembership.findMany({ where: { leagueId: leagueB.id }, orderBy: { id: 'asc' } })).toEqual(before);
   });
+
+  it('answers a root admin who already left the league and leaves again 400 LEAGUE_MEMBER_ALREADY_INACTIVE: root admins pass the member access, the service refuses the repeat', async () => {
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
+    await getPrisma().leagueMembership.create({ data: { leagueId: leagueB.id, userId: rootAdmin.user.id, role: 'MEMBER', status: 'INACTIVE' } });
+
+    const response = await getApp().inject({
+      method: 'DELETE',
+      url: `/api/v1/leagues/${leagueB.id}/members/me`,
+      headers: withoutJsonBodyHeaders(rootAdmin.headers),
+    });
+
+    expect([response.statusCode, errorCodeOf(response)]).toEqual([400, 'LEAGUE_MEMBER_ALREADY_INACTIVE']);
+  });
 });
 
 describe('user routes gated to the account\'s own user (#2825)', () => {
