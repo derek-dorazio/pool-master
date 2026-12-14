@@ -1,9 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
 import { InviteType } from '@poolmaster/shared/domain';
 import { useMemo } from 'react';
-import { listLeagueInvitations, type LeagueInvitationDto, type LeagueMembershipDto } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
+import type { LeagueMembershipDto } from '@/lib/api';
 import { QueryKeys } from '@/lib/query-keys';
+import { useLeagueInvitationsQuery } from './use-league-invitations-query';
 import { isExpiredInvitation } from './invites-page-helpers';
 import { InvitesPageInvitePeopleSection } from './invites-page-invite-people-section';
 import { InvitesPageWaitingInvitesSection } from './invites-page-waiting-invites-section';
@@ -28,19 +27,7 @@ type LeagueInvitationsProps = {
 
 export function LeagueInvitations({ isInactiveLeague, leagueId, membersByUserId }: LeagueInvitationsProps) {
   const invitationsKey = QueryKeys.leagueInvitations.byLeague(leagueId);
-
-  const invitationsQuery = useQuery({
-    queryKey: invitationsKey,
-    queryFn: async (): Promise<LeagueInvitationDto[]> => {
-      const response = await listLeagueInvitations({ path: { id: leagueId } });
-      if (!response.data?.invitations) {
-        throwApiError(response.error, 'League invitation list response is missing data.');
-      }
-      return response.data.invitations;
-    },
-    enabled: Boolean(leagueId),
-    retry: false,
-  });
+  const invitationsQuery = useLeagueInvitationsQuery(leagueId);
 
   const invitations = invitationsQuery.data;
 

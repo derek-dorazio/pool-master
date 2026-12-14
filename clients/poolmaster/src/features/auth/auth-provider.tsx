@@ -1,16 +1,11 @@
 import { type ReactNode, useEffect, useMemo, useRef } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { getUser, logoutUser, refreshToken } from '@/lib/api';
+import { useQueryClient } from '@tanstack/react-query';
+import { logoutUser } from '@/lib/api';
 import { useAppliedColorScheme } from '@/lib/color-scheme';
 import { getLogger } from '@/lib/logger';
 import { DisplayPreferencesContext, displayPreferencesOf } from '@/features/shared/ui';
-import {
-  AUTH_ME_QUERY_KEY,
-  AUTH_REFRESH_QUERY_KEY,
-  clearAuthSession,
-  setAuthSessionUser,
-  type AuthSessionData,
-} from './auth-session-cache';
+import { clearAuthSession, setAuthSessionUser } from './auth-session-cache';
+import { useAuthMeQuery, useAuthRefreshQuery } from './use-auth-session-queries';
 import { AuthContext, type AuthContextValue } from './auth-context';
 import { forgetSignedInUserId, rememberSignedInUserId } from './signed-in-user';
 
@@ -27,43 +22,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // and clear the local session each time refresh fails. See pool-master-dxd.12.
   const attemptedRefreshRef = useRef(false);
 
-  const meQuery = useQuery<AuthSessionData>({
-    queryKey: AUTH_ME_QUERY_KEY,
-    queryFn: async () => {
-      logger.debug(
-        {
-          action: 'auth.me.started',
-        },
-        'Loading current auth user',
-      );
-
-      // #202 — `GET /users/me`. Reading a user is one operation whose subject is a
-      // parameter; `me` resolves to the authenticated caller. There is no `/auth/me`.
-      const response = await getUser({ path: { userId: 'me' } });
-      if (!response.data?.user) {
-        throw new Error('Current user profile is missing from the auth response.');
-      }
-      return response.data.user;
-    },
-    retry: false,
-  });
-
-  const refreshQuery = useQuery({
-    queryKey: AUTH_REFRESH_QUERY_KEY,
-    queryFn: async () => {
-      logger.debug(
-        {
-          action: 'auth.refresh.started',
-        },
-        'Refreshing auth session',
-      );
-
-      const response = await refreshToken();
-      return response.data ?? null;
-    },
-    enabled: false,
-    retry: false,
-  });
+  const meQuery = useAuthMeQuery(logger);
+  const refreshQuery = useAuthRefreshQuery(logger);
 
   useEffect(() => {
     if (!meQuery.data) {

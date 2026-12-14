@@ -1,7 +1,7 @@
 import { eventNameLabel, enumLabel } from '@poolmaster/shared/display-strings';
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { submitEventSync, listEvents, type SportEventDto } from '@/lib/api';
+import { submitEventSync, type SportEventDto } from '@/lib/api';
+import { useEventSyncEventsQuery } from './use-event-sync-events-query';
 import { getLogger } from '@/lib/logger';
 import {
   Notice,
@@ -79,20 +79,7 @@ export function RootAdminRunEventSyncPage() {
   const chosenSeason = seasonsQuery.data?.find((season) => season.id === chosenSeasonId);
   const seasonId = seasonIdOrCurrent(chosenSeason?.id ?? null, sportLeague);
 
-  const eventsQuery = useQuery({
-    queryKey: QueryKeys.rootAdmin.eventSyncEvents(seasonId),
-    queryFn: async (): Promise<SportEventDto[]> => {
-      const response = await listEvents({ query: { sportLeagueSeasonId: seasonId ?? undefined } });
-
-      if (!response.data?.events) {
-        throwApiError(response.error, 'Event list response is missing data.');
-      }
-
-      return response.data.events;
-    },
-    enabled: eventSyncSport !== undefined && seasonId !== null,
-    retry: false,
-  });
+  const eventsQuery = useEventSyncEventsQuery(seasonId, eventSyncSport !== undefined);
 
   // The events the API says can run the chosen sync now (#2234); a test event runs none.
   const selectableEvents = useMemo(

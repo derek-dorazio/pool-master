@@ -1,4 +1,4 @@
-import { queryOptions, skipToken, useQueries } from '@tanstack/react-query';
+import { queryOptions, skipToken, useQueries, useQuery } from '@tanstack/react-query';
 import { listSportLeaguesUsed, type SportLeaguesUsedResponse } from '@/lib/api';
 import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
@@ -53,4 +53,9 @@ export function useSportLeaguesUsed(
     queries: (enabled ? offerings : []).map((year) => sportLeaguesUsedQuery(leagueId, year.championshipYear, year.sportLeagueIds)),
     combine: byChampionshipYear,
   });
+}
+
+/** One championship year's sports leagues used, read only while `enabled` (a capped plan). */
+export function useSportLeaguesUsedQuery(leagueId: string | undefined, championshipYear: number | null, offered: readonly string[], enabled: boolean) {
+  return useQuery({ ...sportLeaguesUsedQuery(leagueId, championshipYear, offered), enabled });
 }

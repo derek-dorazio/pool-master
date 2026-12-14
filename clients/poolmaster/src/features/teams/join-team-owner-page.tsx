@@ -1,6 +1,5 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { useEffect, useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
 import { acceptTeamOwnerInvitation } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-context';
@@ -24,10 +23,7 @@ import {
   buildTeamInvitePath,
   rememberRecentLeagueCode,
 } from '@/features/leagues/league-routing';
-import {
-  fetchTeamOwnerInvitationPreview,
-  getTeamOwnerInvitationPreviewQueryKey,
-} from './team-owner-invitation-preview';
+import { useTeamOwnerInvitationPreviewQuery } from './use-team-owner-invitation-preview-query';
 import { QueryKeys } from '@/lib/query-keys';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { ApiError, extractErrorMessage, hasErrorCode, throwApiError } from '@/lib/errors';
@@ -41,12 +37,7 @@ export function JoinTeamOwnerPage() {
   const { inviteCode = '' } = useParams<{ inviteCode: string }>();
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
-  const invitationQuery = useQuery({
-    queryKey: getTeamOwnerInvitationPreviewQueryKey(inviteCode),
-    queryFn: () => fetchTeamOwnerInvitationPreview(inviteCode),
-    enabled: Boolean(inviteCode),
-    retry: false,
-  });
+  const invitationQuery = useTeamOwnerInvitationPreviewQuery(inviteCode);
 
   useEffect(() => {
     if (!invitationQuery.isError) {

@@ -1,7 +1,6 @@
 import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
 import { ContestFormat, ContestStatus, type ContestScoringRequest, formatContestTypeName, sportVocabulary } from '@poolmaster/shared/domain';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQuery } from '@tanstack/react-query';
 import { Lock } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -39,7 +38,7 @@ import {
   type ContestRulesBounds,
   type ContestRulesValues,
 } from './contest-rules-form';
-import { sportEventQueryOptions } from './use-contest-schedule';
+import { useContestEventQuery } from './use-contest-schedule';
 import { useContestQuery } from './use-contest-query';
 import { useManagedContestQuery } from './use-managed-contest-query';
 import { MemberPreview } from './member-preview';
@@ -297,7 +296,7 @@ export function EditContestPage() {
   const contestQuery = useContestQuery(contestId);
   const managedContestQuery = useManagedContestQuery(league?.id, contestId);
   const contest = contestQuery.data ?? null;
-  const eventQuery = useQuery(sportEventQueryOptions((contest ? eventOfFirstSlot(contest)?.sportEventId : undefined) ?? ''));
+  const eventQuery = useContestEventQuery((contest ? eventOfFirstSlot(contest)?.sportEventId : undefined) ?? '');
   const contestPath = buildLeagueAdminContestPath(leagueCode, contestId);
 
   if (!league) {
