@@ -4,14 +4,14 @@
  * (#721), whose later games offer the entry's own picked winners. Whether a guess is owed is the contest's tiebreaker, checked by the prediction service.
  */
 import { expect } from '@jest/globals';
-import { MatchSide, PickEmMode, PickOutcome, ContestType, SlotKind, type ContestScoringSettings } from '@poolmaster/shared/domain';
+import { PickEmMode, PickOutcome, ContestType, SlotKind, type ContestScoringSettings } from '@poolmaster/shared/domain';
 import { PickWindow } from '../../../packages/core-api/src/modules/contests/entry-window';
 import { bracketPredictionEngine } from '../../../packages/core-api/src/modules/selections/prediction-engines/bracket';
 import { pickEmPredictionEngine } from '../../../packages/core-api/src/modules/selections/prediction-engines/pick-em';
 import { PredictionIssueKind } from '../../../packages/core-api/src/modules/selections/prediction-engines/prediction-engine';
 import { getPredictionEngine } from '../../../packages/core-api/src/modules/selections/prediction-engines/registry';
 import { expectDefined } from '../../support/expect-defined';
-import { homeAndAwayOf } from '../../support/match-sides';
+import { homeAndAwayOf, MatchSide } from '../../support/match-sides';
 import { EIGHT_SEEDS, NONE_WITHDRAWN, bracketPick, eightTeamBracket, withResults } from '../../support/bracket-fixtures';
 import { CORRECT_PICK_SCORING, PICK_EM_SCORING } from '../../support/scoring-fixtures';
 

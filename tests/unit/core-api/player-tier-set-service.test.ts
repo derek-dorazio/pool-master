@@ -2,7 +2,6 @@ import { expect } from '@jest/globals';
 import type { PlayerSetPlacement, PlayerSetRow, ValuedSlot, SportEventSlotTierDefinition } from '@poolmaster/shared/db';
 import {
   FieldOrderBasis,
-  MatchSide,
   MatchStatus,
   PlatformTierProfileLastTier,
   SeasonSlotStatus,
@@ -18,7 +17,7 @@ import {
 import { PlayerTierSetService, type PlayerTierSetServiceDeps } from '../../../packages/core-api/src/modules/events/player-tier-set-service';
 import { buildParticipant, buildSportLeague } from '../../factories';
 import { fakeLogger } from '../../support/fake-logger';
-import { legacyMatch } from '../../support/match-sides';
+import { legacyMatch, MatchSide } from '../../support/match-sides';
 import { roundSlot } from '../../support/round-slots';
 import type { FastifyBaseLogger } from 'fastify';
 

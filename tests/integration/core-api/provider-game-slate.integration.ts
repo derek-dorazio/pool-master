@@ -1,7 +1,7 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { HomeAway, MatchSide, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SlotWindowStatus, Sport, SportEventStatus, sideNumberOfMatchSide, type ProviderPlace } from '@poolmaster/shared/domain';
+import { HomeAway, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SlotWindowStatus, Sport, SportEventStatus, type ProviderPlace } from '@poolmaster/shared/domain';
 import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { ProviderLeagueRefusedError, type ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import type { BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
@@ -13,7 +13,7 @@ import { SYNCED_PROVIDER_ID, syncLeagueTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
 import { eventRoundSlots, fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
-import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
+import { AWAY_SIDE, HOME_SIDE, MatchSide, sideNumberOfMatchSide } from '../../support/match-sides';
 import { rowSideTeam, testMatchResults } from '../../support/match-rows';
 import { SeasonSlotBracketSeatsResponseSchema } from '@poolmaster/shared/dto';
 import { get, okBody } from '../list-route-seeds';

@@ -3,10 +3,9 @@
  * from its own picks, which picks stand once an earlier one changes, how the picks score against
  * the results, and how entries level on points are ranked by their tiebreaker.
  */
-import { AWAY_SIDE, homeAndAwayOf, withHomeAway } from '../../support/match-sides';
+import { AWAY_SIDE, homeAndAwayOf, MatchSide, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import {
-  MatchSide,
   MatchStatus,
   SportEventParticipantStatus,
   PickOutcome,

@@ -1,10 +1,10 @@
 import { sportEventSlots } from '../../support/sport-play';
 import { expectDefined } from '../../support/expect-defined';
-import { withHomeAway, homeAwayOf } from '../../support/match-sides';
+import { homeAwayOf, MatchSide, sideNumberOfMatchSide, withHomeAway } from '../../support/match-sides';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
 import type { ContestRepository } from '@poolmaster/shared/db';
-import { compareMatchPlaces, EventGrouping, isAtPlace, matchIsNeutralSite, MatchSide, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, type SportEventStatus as Status, HomeAway, sideNumberOfMatchSide, SeriesFormat, type ProviderPlace } from '@poolmaster/shared/domain';
+import { compareMatchPlaces, EventGrouping, isAtPlace, matchIsNeutralSite, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, type SportEventStatus as Status, HomeAway, SeriesFormat, type ProviderPlace } from '@poolmaster/shared/domain';
 import { ProviderGameSlateService, type ProviderGameSlateDeps } from '../../../packages/core-api/src/modules/events/provider-game-slate';
 import { SportEventBracketService, type BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { SportEventRoundService } from '../../../packages/core-api/src/modules/events/sport-event-round-service';

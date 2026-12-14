@@ -1,6 +1,10 @@
-import { HomeAway, MatchEnding, MatchSide, MatchSideOutcome, MatchStatus, PeriodKind, SlotKind } from '@poolmaster/shared/domain';
+import { HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, SlotKind } from '@poolmaster/shared/domain';
 import type { SportEventRoundMatchDto } from '@/lib/api';
 import { roundSlot } from './round-slots';
+
+/** Home or away, as these fixtures name a match's sides: home is side 2 and away side 1. */
+export const MatchSide = { HOME: 'HOME', AWAY: 'AWAY' } as const;
+export type MatchSide = (typeof MatchSide)[keyof typeof MatchSide];
 
 /** Side 1 and side 2: a synced game has its away team on side 1 and its home team on side 2. */
 const AWAY_SIDE = 1;

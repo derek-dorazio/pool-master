@@ -529,22 +529,6 @@ export const MatchStatusOrder = explicitOrder<MatchStatus>({
 });
 
 /**
- * One side of a match as a prediction names it (#698): HOME is side 2 and AWAY side 1
- * (`sideNumberOfMatchSide`). Match DTOs name sides by number (#2184); predictions and game
- * picks move to side numbers with #2016.
- */
-export const MatchSide = {
-  HOME: 'HOME',
-  AWAY: 'AWAY',
-} as const;
-export type MatchSide = (typeof MatchSide)[keyof typeof MatchSide];
-/** The order the values are declared in. */
-export const MatchSideOrder = explicitOrder<MatchSide>({
-  [MatchSide.HOME]: 0,
-  [MatchSide.AWAY]: 1,
-});
-
-/**
  * How one side of a match came out (#2046), rolled up from the match's Games by the result writer
  * alone: PENDING until the match is decided, then WON and LOST, or TIED on both sides of a match
  * that can end level (`canEndTied`).

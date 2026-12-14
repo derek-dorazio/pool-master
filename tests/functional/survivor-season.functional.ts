@@ -24,9 +24,7 @@ import {
 } from '@poolmaster/shared/generated/hey-api';
 import {
   ContestEntryStatus,
-
   ContestStatus,
-  MatchSide,
   ContestType,
   Sport,
   SurvivorWeekOutcome,
@@ -56,6 +54,7 @@ import { bracketMatch, dtoSideTeam, resultBody } from '../support/match-requests
 import { setFieldRows } from './field-rows';
 import { tierSetSlotPath } from './tier-set-slot';
 import { weekPlaceOf } from './survivor-week-place';
+import { MatchSide } from '../support/match-sides';
 
 // A two-week survivor season end to end over HTTP (#719). An admin releases two weeks, each four
 // unlinked basketball games between the same eight teams. A commissioner runs a survivor contest
