@@ -75,7 +75,13 @@ export function mapScoring(row: ScoringConfigurationRow): ContestScoring {
 }
 
 /** The settings rows a scoring writes, as nested creates under its configuration. */
-function settingsCreate(scoring: ContestScoring): Omit<Prisma.ContestScoringConfigurationCreateInput, 'scoringDefinition'> {
+/**
+ * A scoring configuration's rows, named by its own relations only, so no write of it can reach a
+ * model with a status transition table through the template or contest it hangs from (#3223).
+ */
+type ScoringSettingsCreate = Pick<Prisma.ContestScoringConfigurationCreateInput, 'strokesToPar' | 'finishPoints' | 'gamePoints'>;
+
+function settingsCreate(scoring: ContestScoring): ScoringSettingsCreate {
   switch (scoring.scoringDefinition) {
     case ScoringDefinition.STROKES_TO_PAR_TOTAL:
       return { strokesToPar: { create: { unplayedRoundToPar: scoring.settings.unplayedRoundToPar } } };
@@ -104,7 +110,7 @@ function settingsCreate(scoring: ContestScoring): Omit<Prisma.ContestScoringConf
 }
 
 /** A new scoring configuration holding this scoring and tiebreaker, as one nested create. */
-export function scoringConfigurationCreate(scoring: ContestScoring, tiebreaker: ContestTiebreaker | null): Prisma.ContestScoringConfigurationCreateInput {
+export function scoringConfigurationCreate(scoring: ContestScoring, tiebreaker: ContestTiebreaker | null): ScoringSettingsCreate & Pick<Prisma.ContestScoringConfigurationCreateInput, 'scoringDefinition' | 'tiebreaker'> {
   return {
     scoringDefinition: scoring.scoringDefinition,
     ...settingsCreate(scoring),

@@ -8,6 +8,7 @@ import { Prisma, type PrismaClient } from '@prisma/client';
 import type { CompositeTotal, GamePlayerScoreRepository, GamePlayerScoreRow, ScoringGame, ScoringProfileWeight } from '@poolmaster/shared/db';
 import { SeasonSlotStatus, type BackgroundJobRequest, type SportStat, UNFINISHED_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
+import { updateGamesWhere } from './match-status';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 
 /** A contest still running names its composite: it has not gone final. */
@@ -170,9 +171,6 @@ export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepositor
 
   /** Marks the Games' final box score read, once (#2670): a Game already marked keeps its first final read's time. */
   private markFinalBoxScores(sportEventRoundMatchGameIds: readonly string[], at: Date) {
-    return this.prisma.sportEventRoundMatchGame.updateMany({
-      where: { id: { in: [...sportEventRoundMatchGameIds] }, finalBoxScoreAt: null },
-      data: { finalBoxScoreAt: at },
-    });
+    return updateGamesWhere(this.prisma, { id: { in: [...sportEventRoundMatchGameIds] }, finalBoxScoreAt: null }, { finalBoxScoreAt: at });
   }
 }

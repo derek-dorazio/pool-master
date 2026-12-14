@@ -41,6 +41,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { takenKeyOf, UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache } from '../helpers';
+import { writeEntryTiebreaker } from '../../../packages/core-api/src/adapters/contest-entry-slot-status';
 import { describeRepositoryContract } from '../repository-contract';
 import { seedContest, seedEvent } from './postgres-rows';
 
@@ -554,3 +555,22 @@ describeRepositoryContract<EntriesWorld>(
     });
   },
 );
+
+// The entry slot owner's tiebreaker writer, against Postgres only (#3223): the repository's
+// update calls it for a roster contest's one row.
+describe('the entry slot tiebreaker writer', () => {
+  it('[leaves-others] writeEntryTiebreaker writes the tiebreaker on every row of its own entry, leaving their status and another entry\'s rows', async () => {
+    const w = await postgresWorld();
+    const league = await w.league();
+    const { contest } = await w.contest(league);
+    const squad = await w.squad(league);
+    const mine = await enter(w, contest, squad);
+    const other = await enter(w, contest, squad);
+
+    await writeEntryTiebreaker(getAppPrisma(), mine, 42);
+
+    const rows = await getPrisma().contestEntrySlot.findMany({ where: { contestEntryId: { in: [mine, other] } }, select: { contestEntryId: true, status: true, tiebreakerValue: true } });
+    expect(rows.filter((row) => row.contestEntryId === mine).map((row) => [row.status, row.tiebreakerValue])).toEqual(entrySlotIdsOf(contest).map(() => [ContestEntryStatus.DRAFT, 42]));
+    expect(rows.filter((row) => row.contestEntryId === other).map((row) => [row.status, row.tiebreakerValue])).toEqual(entrySlotIdsOf(contest).map(() => [ContestEntryStatus.DRAFT, null]));
+  });
+});

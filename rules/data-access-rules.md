@@ -50,7 +50,7 @@ whose file, `§` number or section name does not resolve. It lists the pending r
 | Rule | Stated in | Check |
 |---|---|---|
 | One named port method per change; no `Partial<Entity>` update | `rules/architecture-rules.md` §5 *One function per question* | `poolmaster/no-catch-all-updates` |
-| A lifecycle status has one transition table, one `moveStatus` port method and one adapter file that writes it | `rules/architecture-rules.md` §5 *One function per question* | The move type derived from the table (compile error); `poolmaster/guarded-status-writes` for the owner file |
+| A lifecycle status has one transition table, one `moveStatus` port method and one adapter file that writes the model (#3223: every write of it, other columns and nested writes included) | `rules/architecture-rules.md` §5 *One function per question* | The move type derived from the table (compile error); `poolmaster/guarded-status-writes` for the owner file |
 | A status with no table yet moves only through a write guarded by the status it moves from | `rules/architecture-rules.md` §5 *One function per question* | `poolmaster/guarded-status-writes` |
 | A filtered write has a `[leaves-others]` test | `rules/testing-rules.md` §9C *A filtered write leaves other rows alone.* | `npm run rules:check:query-cases` |
 | Every write route and every job is one unit of work; a write outside one throws | `rules/architecture-rules.md` §5 *What shares a transaction* | `tests/integration/core-api/unit-of-work.integration.ts`; Pending: #3005 part 3 lint that no repository write is reachable from a GET |
