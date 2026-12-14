@@ -195,7 +195,9 @@ export function toPlayInGames(playIn: readonly PlayoffGame[]): ProviderScheduled
 /**
  * Each game listed before its teams are known (#3252) as a game of the slate with no teams, for its
  * kickoff alone: a play-in game placed by its season type, a series game with no place (the vendor
- * names no round, so the slate finds no round for it, and it gives nothing until its teams arrive).
+ * names no round). With no place, a series game gives a kickoff only where its start falls in a
+ * one-match round's week or window slot and it is that round's only teamless game; otherwise nothing
+ * until its teams arrive.
  */
 export function toTeamlessGames({ series, playIn }: PostseasonGames['teamless']): ProviderScheduledGame[] {
   const teamless = (game: TeamlessPlayoffGame) => ({ games: [{ providerGameId: String(game.id), gameNumber: 1 }], teams: null, scheduledAt: playoffGameStart(game) });
