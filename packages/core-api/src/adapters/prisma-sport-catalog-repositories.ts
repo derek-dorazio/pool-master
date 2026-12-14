@@ -43,7 +43,7 @@ import type {
   SportEventSlotTierDefinition,
   TierPlacementCount,
   SportEventSlotTierRepository,
-  SportEventStatusTransition,
+  SportEventStatusMoveWrite,
   SportEventUpdate,
   SportLeagueFilters,
   SportLeagueRepository,
@@ -75,7 +75,7 @@ import type {
   SlotPricing,
   SlotTierSettings, CompetitionFormat, ContestStatus, ProviderCode
 } from '@poolmaster/shared/domain';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, previousSeasonIds, providerCodeOfSourceId, providerSourceIdOf, requireProviderCodeOfSourceId, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SportEventStatus, ValuationSource } from '@poolmaster/shared/domain';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, previousSeasonIds, providerCodeOfSourceId, providerSourceIdOf, requireProviderCodeOfSourceId, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, ValuationSource } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
 import { TIER_PROFILE_INCLUDE, toPlatformTierProfile } from './prisma-profile-repositories';
@@ -517,7 +517,8 @@ export class PrismaSportEventRepository implements SportEventRepository {
           format: input.format ?? null,
           startDate: input.startDate,
           endDate: input.endDate ?? null,
-          status: input.status,
+          // A new event is a draft until it is released, whatever the column's default (#3160).
+          status: SPORT_EVENT_INITIAL_STATUS,
           sportLeagueId: input.sportLeagueId,
           sportLeagueSeasonId: input.sportLeagueSeasonId,
           autoLifecycleEnabled: input.autoLifecycleEnabled,
@@ -596,27 +597,28 @@ export class PrismaSportEventRepository implements SportEventRepository {
       : write(this.prisma))));
   }
 
-  async transitionStatus(id: string, transition: SportEventStatusTransition): Promise<SportEvent | null> {
-    const jobs = transition.jobs ?? [];
-    const move = async (db: PrismaClient | Prisma.TransactionClient): Promise<boolean> => {
-      const result = await db.sportEvent.updateMany({
-        where: { id, status: transition.from },
+  async moveStatus(ids: readonly string[], move: SportEventStatusMoveWrite): Promise<string[]> {
+    if (ids.length === 0) return [];
+    const jobs = move.jobs ?? [];
+    const write = async (db: PrismaClient | Prisma.TransactionClient): Promise<string[]> => {
+      const moved = (await db.sportEvent.updateManyAndReturn({
+        where: { id: { in: [...ids] }, status: { in: [...move.from] } },
         data: {
-          status: transition.to,
-          ...(transition.endDate && { endDate: transition.endDate }),
-          ...(transition.release && {
-            releasedAt: transition.release.releasedAt,
-            autoReleaseCheckedAt: transition.release.autoReleaseCheck?.checkedAt ?? null,
-            autoReleaseOutcome: transition.release.autoReleaseCheck?.outcome ?? null,
-            autoReleaseFailedChecks: transition.release.autoReleaseCheck?.failedChecks ?? [],
+          status: move.to,
+          ...(move.endDate && { endDate: move.endDate }),
+          ...(move.release && {
+            releasedAt: move.release.releasedAt,
+            autoReleaseCheckedAt: move.release.autoReleaseCheck?.checkedAt ?? null,
+            autoReleaseOutcome: move.release.autoReleaseCheck?.outcome ?? null,
+            autoReleaseFailedChecks: move.release.autoReleaseCheck?.failedChecks ?? [],
           }),
         },
-      });
-      if (result.count > 0 && jobs.length > 0) await insertBackgroundJobs(db, jobs);
-      return result.count > 0;
+        select: { id: true },
+      })).map((row) => row.id);
+      if (moved.length > 0 && jobs.length > 0) await insertBackgroundJobs(db, jobs);
+      return moved;
     };
-    const moved = await forgettingReads(ReadMemoKey.sportEvent, () => (jobs.length > 0 ? this.prisma.$transaction(move) : move(this.prisma)));
-    return moved ? this.findById(id) : null;
+    return forgettingReads(ReadMemoKey.sportEvent, () => (jobs.length > 0 ? this.prisma.$transaction(write) : write(this.prisma)));
   }
 
   async delete(id: string): Promise<void> {

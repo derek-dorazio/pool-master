@@ -107,7 +107,12 @@ export default {
           type: 'object',
           additionalProperties: {
             type: 'object',
-            properties: { model: { type: 'string' }, column: { type: 'string' }, file: { type: 'string' } },
+            properties: {
+              // One model, or every model whose column shares the status (a Match and its Games).
+              model: { oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' }, minItems: 1 }] },
+              column: { type: 'string' },
+              file: { type: 'string' },
+            },
             required: ['model', 'column', 'file'],
             additionalProperties: false,
           },
@@ -131,7 +136,13 @@ export default {
     if (unowned.length > 0) {
       throw new Error(`poolmaster/guarded-status-writes: ${unowned.join(', ')} in packages/shared/domain has no owner. Name its Prisma model, status column and the one adapter file that writes it in the rule's "owners" option (eslint.config.js).`);
     }
-    const ownerOfModel = new Map(Object.entries(owners).map(([table, owner]) => [owner.model, { table, ...owner }]));
+    /** Each model's tabled status columns, with the table and the file that owns each. */
+    const ownersOfModel = new Map();
+    for (const [table, owner] of Object.entries(owners)) {
+      for (const model of [owner.model].flat()) {
+        ownersOfModel.set(model, [...(ownersOfModel.get(model) ?? []), { table, model, column: owner.column, file: owner.file }]);
+      }
+    }
     const filename = context.filename.split(path.sep).join('/');
 
     /** The object literals a tabled write's data is made of: `data` (one or a list), or an upsert's `create` and `update`. */
@@ -149,13 +160,16 @@ export default {
     function checkTabled(node, method, argument) {
       const delegate = node.callee.object;
       if (delegate.type !== 'MemberExpression' || delegate.computed || delegate.property.type !== 'Identifier') return false;
-      const owner = ownerOfModel.get(delegate.property.name);
-      if (owner === undefined) return false;
-      const sets = writtenObjects(argument, method).some((object) => statusKeys(object).includes(owner.column));
-      if (sets && !filename.endsWith(owner.file)) {
-        context.report({ node, messageId: 'notOwner', data: { model: owner.model, column: owner.column, table: owner.table, file: owner.file } });
+      const modelOwners = ownersOfModel.get(delegate.property.name);
+      if (modelOwners === undefined) return false;
+      const keys = writtenObjects(argument, method).flatMap(statusKeys);
+      for (const owner of modelOwners) {
+        if (keys.includes(owner.column) && !filename.endsWith(owner.file)) {
+          context.report({ node, messageId: 'notOwner', data: { model: owner.model, column: owner.column, table: owner.table, file: owner.file } });
+        }
       }
-      return true;
+      // A status column of the model with no table yet still falls to the guard below.
+      return modelOwners.length > 0 && keys.every((key) => modelOwners.some((owner) => owner.column === key));
     }
 
     function unguardedReason(node) {

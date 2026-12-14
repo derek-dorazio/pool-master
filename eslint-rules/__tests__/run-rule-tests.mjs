@@ -2074,6 +2074,19 @@ ruleTester.run('guarded-status-writes (a status with a transition table)', guard
   ]),
 });
 
+// One table may cover two models (a match and its games): both are written only in the owner's file.
+const TWO_MODEL_OWNERS = [{ tables: ['MATCH_STATUS_MOVES'], owners: { MATCH_STATUS_MOVES: { model: ['match', 'matchGame'], column: 'status', file: 'src/adapters/match-status.ts' } } }];
+ruleTester.run('guarded-status-writes (one table, two models)', guardedStatusWrites, {
+  valid: [
+    { filename: '/repo/packages/core-api/src/adapters/match-status.ts', code: 'export async function moveGame(tx, ids, move) { await tx.matchGame.updateMany({ where: { id: { in: ids }, status: { in: move.from } }, data: { status: move.to } }); }' },
+    { filename: '/repo/packages/core-api/src/adapters/prisma-match-repositories.ts', code: 'class R { async score(tx, id, ending) { await tx.matchGame.update({ where: { id }, data: { ending } }); } }' },
+  ].map((each) => ({ ...each, options: TWO_MODEL_OWNERS })),
+  invalid: [
+    { filename: '/repo/packages/core-api/src/adapters/prisma-match-repositories.ts', code: 'class R { async end(tx, id) { await tx.match.update({ where: { id }, data: { status: "COMPLETED" } }); } }', errors: [{ messageId: 'notOwner' }] },
+    { filename: '/repo/packages/core-api/src/adapters/prisma-match-repositories.ts', code: 'class R { async end(tx, id) { await tx.matchGame.update({ where: { id }, data: { status: "COMPLETED" } }); } }', errors: [{ messageId: 'notOwner' }] },
+  ].map((each) => ({ ...each, options: TWO_MODEL_OWNERS })),
+});
+
 // A transition table with no owner stops the lint run: the rule cannot hold a column nobody owns.
 {
   let refused = null;

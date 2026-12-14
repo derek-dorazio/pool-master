@@ -7,17 +7,24 @@ import type {
   SportEventSlotTierDefinition,
   SportEventSlotTierRepository,
 } from '@poolmaster/shared/db';
-import { previousSeasonIds, type SportEvent } from '@poolmaster/shared/domain';
+import { previousSeasonIds, SPORT_EVENT_INITIAL_STATUS, type SportEventStatus, type SportEvent } from '@poolmaster/shared/domain';
 import { expectDefined } from './expect-defined';
+import { moveEventStatus } from './sport-event-status';
 import { linkTestSlot } from './test-slots';
 
 // One-row fixtures over the catalog repositories' batch writes (#1253), for tests that set up
 // a single event, or one event's rounds or tiers.
 
-/** One event, created through the repository's batch insert. */
-export async function createSportEventRow(events: SportEventRepository, input: SportEventCreate): Promise<SportEvent> {
+/** A test event to create, and the status it should stand in: a draft when none is named. */
+export type SportEventRowCreate = SportEventCreate & { status?: SportEventStatus };
+
+/** One event, created through the repository's batch insert and taken to its status by the owner's moves. */
+export async function createSportEventRow(events: SportEventRepository, { status, ...input }: SportEventRowCreate): Promise<SportEvent> {
   const [event] = await events.createMany([input], newEventIds(1));
-  return expectDefined(event, 'created sport event');
+  const created = expectDefined(event, 'created sport event');
+  if (status === undefined || status === SPORT_EVENT_INITIAL_STATUS) return created;
+  await moveEventStatus(events, created.id, status);
+  return expectDefined(await events.findById(created.id), 'moved sport event');
 }
 
 /**

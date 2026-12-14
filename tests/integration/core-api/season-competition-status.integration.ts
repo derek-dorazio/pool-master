@@ -21,6 +21,7 @@ import {
   PrismaSportEventRoundRepository,
 } from '../../../packages/core-api/src/adapters';
 import { PrismaSeasonCompetitionStatusRepository } from '../../../packages/core-api/src/adapters/prisma-season-competition-status-repository';
+import { moveSeasonCompetitionStatus, moveSeasonPhaseStatus } from '../../../packages/core-api/src/adapters/season-competition-status';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { SeasonCompetitionRefreshOf } from '../../../packages/core-api/src/modules/events/season-competition-status-job-requests';
 import { competitionFor, seasonCompetitionFor } from '../../support/competitions';
@@ -200,9 +201,9 @@ describe('a Season competition\'s and phase\'s status (#2158)', () => {
     const semi = await fixture.slot(SlotKind.SEMIFINAL);
     await setSlot(semi, SeasonSlotStatus.IN_PROGRESS);
 
-    const moved = await new PrismaSeasonCompetitionStatusRepository(getAppPrisma()).moveCompetition(
+    const moved = await new PrismaSeasonCompetitionStatusRepository(getAppPrisma()).moveCompetitionStatus(
       fixture.playoffs,
-      { from: { status: SeasonCompetitionStatus.IN_PROGRESS, championParticipantId: null }, to: { status: SeasonCompetitionStatus.COMPLETED, championParticipantId: null } },
+      { status: { from: [SeasonCompetitionStatus.IN_PROGRESS], to: SeasonCompetitionStatus.COMPLETED }, champion: { from: null, to: null } },
       [],
     );
 
@@ -297,27 +298,57 @@ describe('the Season competition status reads and writes (#2158)', () => {
     const fixture = await season();
     const phaseId = await fixture.phaseOf(fixture.playoffs);
 
-    await expect(repository().movePhase(phaseId, { from: SeasonCompetitionStatus.IN_PROGRESS, to: SeasonCompetitionStatus.COMPLETED })).resolves.toBe(false);
+    await expect(repository().movePhaseStatus(phaseId, { from: [SeasonCompetitionStatus.IN_PROGRESS], to: SeasonCompetitionStatus.COMPLETED })).resolves.toBe(false);
 
     expect(await phaseStatus(phaseId)).toBe(SeasonCompetitionStatus.SCHEDULED);
   });
 
-  it('[leaves-others] PrismaSeasonCompetitionStatusRepository.moveCompetition moves its own competition, leaving the Season\'s other competition', async () => {
+  it('[leaves-others] PrismaSeasonCompetitionStatusRepository.moveCompetitionStatus moves its own competition, leaving the Season\'s other competition', async () => {
     const fixture = await season();
-    const none = { status: SeasonCompetitionStatus.SCHEDULED, championParticipantId: null };
 
-    expect(await repository().moveCompetition(fixture.playoffs, { from: none, to: { status: SeasonCompetitionStatus.IN_PROGRESS, championParticipantId: null } }, [])).toBe(true);
+    expect(await repository().moveCompetitionStatus(fixture.playoffs, { status: { from: [SeasonCompetitionStatus.SCHEDULED], to: SeasonCompetitionStatus.IN_PROGRESS }, champion: { from: null, to: null } }, [])).toBe(true);
 
     const statuses = await getPrisma().sportLeagueSeasonCompetition.findMany({ where: { id: { in: [fixture.playoffs, fixture.regular.id] } }, select: { id: true, status: true } });
     expect(new Map(statuses.map((row) => [row.id, row.status]))).toEqual(new Map([[fixture.playoffs, SeasonCompetitionStatus.IN_PROGRESS], [fixture.regular.id, SeasonCompetitionStatus.SCHEDULED]]));
   });
 
-  it('[leaves-others] PrismaSeasonCompetitionStatusRepository.movePhase moves its own phase, leaving the Season\'s other phase', async () => {
+  it('[leaves-others] [moves] moveSeasonCompetitionStatus moves its own competition by a declared move, leaving the Season\'s other competition, and writes nothing once another writer moved it', async () => {
+    const fixture = await season();
+    const move = { status: { from: [SeasonCompetitionStatus.SCHEDULED], to: SeasonCompetitionStatus.IN_PROGRESS }, champion: { from: null, to: null } } as const;
+
+    const moved = await getAppPrisma().$transaction((tx) => moveSeasonCompetitionStatus(tx, fixture.playoffs, move));
+    const again = await getAppPrisma().$transaction((tx) => moveSeasonCompetitionStatus(tx, fixture.playoffs, move));
+
+    expect([moved, again]).toEqual([true, false]);
+    const statuses = await getPrisma().sportLeagueSeasonCompetition.findMany({ where: { id: { in: [fixture.playoffs, fixture.regular.id] } }, select: { id: true, status: true } });
+    expect(new Map(statuses.map((row) => [row.id, row.status]))).toEqual(new Map([[fixture.playoffs, SeasonCompetitionStatus.IN_PROGRESS], [fixture.regular.id, SeasonCompetitionStatus.SCHEDULED]]));
+  });
+
+  it('[keeps] moveSeasonCompetitionStatus writes a competition that keeps its status only while it still has that status', async () => {
+    const fixture = await season();
+    const keep = (status: SeasonCompetitionStatus) => getAppPrisma().$transaction((tx) => moveSeasonCompetitionStatus(tx, fixture.playoffs, { status: { keeps: status }, champion: { from: null, to: null } }));
+
+    expect([await keep(SeasonCompetitionStatus.SCHEDULED), await keep(SeasonCompetitionStatus.IN_PROGRESS)]).toEqual([true, false]);
+    expect((await getPrisma().sportLeagueSeasonCompetition.findUniqueOrThrow({ where: { id: fixture.playoffs }, select: { status: true } })).status).toBe(SeasonCompetitionStatus.SCHEDULED);
+  });
+
+  it('[leaves-others] moveSeasonPhaseStatus moves its own phase, answering its id, leaving the Season\'s other phase', async () => {
     const fixture = await season();
     const mine = await fixture.phaseOf(fixture.playoffs);
     const other = await fixture.phaseOf(fixture.regular.id);
 
-    expect(await repository().movePhase(mine, { from: SeasonCompetitionStatus.SCHEDULED, to: SeasonCompetitionStatus.IN_PROGRESS })).toBe(true);
+    const moved = await getAppPrisma().$transaction((tx) => moveSeasonPhaseStatus(tx, [mine], { from: [SeasonCompetitionStatus.SCHEDULED], to: SeasonCompetitionStatus.IN_PROGRESS }));
+
+    expect(moved).toEqual([mine]);
+    expect([await phaseStatus(mine), await phaseStatus(other)]).toEqual([SeasonCompetitionStatus.IN_PROGRESS, SeasonCompetitionStatus.SCHEDULED]);
+  });
+
+  it('[leaves-others] PrismaSeasonCompetitionStatusRepository.movePhaseStatus moves its own phase, leaving the Season\'s other phase', async () => {
+    const fixture = await season();
+    const mine = await fixture.phaseOf(fixture.playoffs);
+    const other = await fixture.phaseOf(fixture.regular.id);
+
+    expect(await repository().movePhaseStatus(mine, { from: [SeasonCompetitionStatus.SCHEDULED], to: SeasonCompetitionStatus.IN_PROGRESS })).toBe(true);
 
     expect([await phaseStatus(mine), await phaseStatus(other)]).toEqual([SeasonCompetitionStatus.IN_PROGRESS, SeasonCompetitionStatus.SCHEDULED]);
   });

@@ -9,7 +9,8 @@ import {
   MatchStatus,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
-  isDeclaredSportEventTransition,
+  isDeclaredStatusMove,
+  SPORT_EVENT_STATUS_MOVES,
   SeasonSlotStatus,
   ContestType,
   SlotKind,
@@ -199,9 +200,9 @@ function seededEvents(overrides: Partial<SportEvent> = {}) {
   return { sportEvents: store.sportEventRepo(), storedEvent: () => store.events[0], statusJobs: () => store.backgroundJobs };
 }
 
-describe('isDeclaredSportEventTransition DRAFT moves (#431)', () => {
+describe('SPORT_EVENT_STATUS_MOVES DRAFT moves (#431)', () => {
   it('lets a draft move only to SCHEDULED (its release) or CANCELLED', () => {
-    expect(Object.values(SportEventStatus).filter((to) => isDeclaredSportEventTransition(SportEventStatus.DRAFT, to))).toEqual([
+    expect(Object.values(SportEventStatus).filter((to) => isDeclaredStatusMove(SPORT_EVENT_STATUS_MOVES, SportEventStatus.DRAFT, to))).toEqual([
       SportEventStatus.SCHEDULED,
       SportEventStatus.CANCELLED,
     ]);
@@ -209,7 +210,7 @@ describe('isDeclaredSportEventTransition DRAFT moves (#431)', () => {
 
   it('gives no status a way back to DRAFT', () => {
     for (const from of Object.values(SportEventStatus)) {
-      expect(isDeclaredSportEventTransition(from, SportEventStatus.DRAFT)).toBe(false);
+      expect(isDeclaredStatusMove(SPORT_EVENT_STATUS_MOVES, from, SportEventStatus.DRAFT)).toBe(false);
     }
   });
 });
@@ -243,14 +244,14 @@ describe('EventLifecycleService release guard (#431)', () => {
 
   it('records when a draft was released and clears its automatic release check with its release, and writes neither on any other move', async () => {
     const { sportEvents } = seededEvents({ status: SportEventStatus.DRAFT });
-    const transitionStatus = jest.spyOn(sportEvents, 'transitionStatus');
+    const moveStatus = jest.spyOn(sportEvents, 'moveStatus');
     const service = lifecycleService(contestDeps(), sportEvents, fakeLogger());
     const before = Date.now();
 
     await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.SCHEDULED, actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null } });
     await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.IN_PROGRESS, actor: { type: 'SYSTEM' } });
 
-    const [release, start] = transitionStatus.mock.calls.map(([, transition]) => transition);
+    const [release, start] = moveStatus.mock.calls.map(([, move]) => move);
     expect(release.release?.releasedAt.getTime()).toBeGreaterThanOrEqual(before);
     expect(release.release?.autoReleaseCheck).toBeNull();
     expect(start.release).toBeUndefined();
@@ -284,7 +285,7 @@ describe('EventLifecycleService release guard (#431)', () => {
     const findById = repo.findById.bind(repo);
     jest.spyOn(repo, 'findById').mockImplementationOnce(async (id) => {
       const seen = structuredClone(await findById(id));
-      await repo.transitionStatus(id, { from: SportEventStatus.DRAFT, to: SportEventStatus.SCHEDULED });
+      await repo.moveStatus([id], { from: [SportEventStatus.DRAFT], to: SportEventStatus.SCHEDULED });
       return seen;
     });
     const service = lifecycleService(contestDeps(), repo, fakeLogger(), jobs);
@@ -443,7 +444,7 @@ describe('EventLifecycleService.applySportEventStatusTransition', () => {
     const findById = repo.findById.bind(repo);
     jest.spyOn(repo, 'findById').mockImplementationOnce(async (id) => {
       const seen = await findById(id);
-      await repo.transitionStatus(id, { from: SportEventStatus.IN_PROGRESS, to: SportEventStatus.COMPLETED });
+      await repo.moveStatus([id], { from: [SportEventStatus.IN_PROGRESS], to: SportEventStatus.COMPLETED });
       return seen;
     });
     const service = lifecycleService(contestDeps(), repo, fakeLogger(), jobs, fakeSettlement());
@@ -1013,10 +1014,10 @@ describe('EventLifecycleService when another caller changes the status first (#1
   /** The event's status moves to `movedTo` between this caller's read and its write. */
   function racedTo(movedTo: SportEventStatus) {
     const { sportEvents, storedEvent } = seededEvents({ status: SportEventStatus.IN_PROGRESS });
-    const transitionStatus = sportEvents.transitionStatus.bind(sportEvents);
-    sportEvents.transitionStatus = async (id, transition) => {
+    const moveStatus = sportEvents.moveStatus.bind(sportEvents);
+    sportEvents.moveStatus = async (ids, move) => {
       storedEvent().status = movedTo;
-      return transitionStatus(id, transition);
+      return moveStatus(ids, move);
     };
     const settlement = fakeSettlement();
     const service = lifecycleService(contestDeps(), sportEvents, fakeLogger(), undefined, settlement);
@@ -1053,9 +1054,9 @@ describe('EventLifecycleService when another caller changes the status first (#1
     store.addEvent({ id: 'sport-event-1', status: SportEventStatus.DRAFT });
     const sportEvents = store.sportEventRepo();
     // Another root admin's delete lands between this release's read and its write.
-    sportEvents.transitionStatus = async () => {
+    sportEvents.moveStatus = async () => {
       store.events.length = 0;
-      return null;
+      return [];
     };
     const jobs = startedJobs();
     const service = lifecycleService(contestDeps(), sportEvents, fakeLogger(), jobs);
@@ -1104,7 +1105,7 @@ describe('EventLifecycleService — leaderboard rebuild (#1466)', () => {
     const findById = repo.findById.bind(repo);
     jest.spyOn(repo, 'findById').mockImplementationOnce(async (id) => {
       const seen = await findById(id);
-      await repo.transitionStatus(id, { from: SportEventStatus.SCHEDULED, to: SportEventStatus.IN_PROGRESS });
+      await repo.moveStatus([id], { from: [SportEventStatus.SCHEDULED], to: SportEventStatus.IN_PROGRESS });
       return seen;
     });
     const jobs = startedJobs();

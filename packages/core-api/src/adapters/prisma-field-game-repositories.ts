@@ -9,7 +9,8 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import type { FieldGameRepository, FieldGameWrite, FieldResultsApply, FieldSideResult, FieldStanding } from '@poolmaster/shared/db';
-import { HomeAway, MatchStatus, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
+import { HomeAway, MatchStatus, DECIDED_MATCH_STATUSES, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo } from '@poolmaster/shared/domain';
+import { moveGamesWhere, moveGameStatus, moveMatchesWhere, moveMatchStatus } from './match-status';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { rewriteStandings } from './prisma-standing-rewrite';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
@@ -93,10 +94,8 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
    * In a fixed number of statements however big the field (#1252), and two more for each round
    * written (its Match's and Game's statuses): the rounds' Matches and Games are found or
    * created, a competitor new to a round gets its next side number, and the named competitors'
-   * side results are deleted and inserted again.
-   *
-   * Unguarded: a game's status is the feed's value (or a test event's entered one) and replaces the
-   * last one written whatever it was: a result is reported, not a move a request makes.
+   * side results are deleted and inserted again. A round's status is the feed's value, moved by
+   * the one writer of Match and Game status (`match-status.ts`).
    */
   async applyResults(sportEventId: string, apply: FieldResultsApply): Promise<void> {
     // A round named twice keeps the later write, and in it a competitor named twice the later result.
@@ -108,10 +107,9 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
       if (games.length > 0) {
         const rounds = await findOrCreateFieldMatches(tx, sportEventId, games);
         for (const { match, game } of rounds) {
-          // poolmaster-allow-query-in-loop: one status update per round written, never per competitor
-          await tx.sportEventRoundMatch.update({ where: { id: match.id }, data: { status: game.status } });
-          // poolmaster-allow-query-in-loop: one status update per round written, never per competitor
-          await tx.sportEventRoundMatchGame.update({ where: { id: match.gameId }, data: { status: game.status, completedAt: game.completedAt } });
+          // One status update per round written, never per competitor.
+          await moveMatchStatus(tx, [match.id], matchStatusMoveTo(game.status));
+          await moveGameStatus(tx, [match.gameId], matchStatusMoveTo(game.status), game.completedAt);
         }
         await writeSideResults(tx, sportEventId, rounds, apply.writtenAt);
       }
@@ -120,9 +118,10 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
         // A round never played has no FIELD Match yet: it gets one, CANCELLED, with no side.
         const unplayed = await tx.sportEventRound.findMany({ where: { sportEventId, NOT: { matches: { some: FIELD_MATCH_WHERE } } }, select: { roundNumber: true } });
         if (unplayed.length > 0) await findOrCreateFieldMatches(tx, sportEventId, unplayed.map(({ roundNumber }) => ({ roundNumber, status: MatchStatus.CANCELLED, completedAt: null, sides: [] })));
-        const unfinished = { notIn: [...DECIDED_MATCH_STATUSES] };
-        await tx.sportEventRoundMatch.updateMany({ where: { sportEventId, ...FIELD_MATCH_WHERE, status: unfinished }, data: { status: MatchStatus.CANCELLED } });
-        await tx.sportEventRoundMatchGame.updateMany({ where: { sportEventId, match: FIELD_MATCH_WHERE, status: unfinished }, data: { status: MatchStatus.CANCELLED } });
+        // Only a round still unfinished is cancelled: one decided stands.
+        const cancelUnfinished = matchStatusMoveFrom(MatchStatus.CANCELLED, Object.values(MatchStatus).filter((status) => !isMatchDecided(status)));
+        await moveMatchesWhere(tx, { sportEventId, ...FIELD_MATCH_WHERE }, cancelUnfinished);
+        await moveGamesWhere(tx, { sportEventId, match: FIELD_MATCH_WHERE }, cancelUnfinished);
       }
       if (apply.feedFinalAt) await tx.sportEventSlot.updateMany({ where: { sportEventId, feedFinalAt: null }, data: { feedFinalAt: apply.feedFinalAt } });
       await insertBackgroundJobs(tx, apply.jobs ?? []);

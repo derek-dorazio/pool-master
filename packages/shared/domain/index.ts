@@ -20,7 +20,7 @@ export * from './clutch-card';
 export * from './player-rating';
 export * from './contest-rules';
 export * from './contest-rules-text';
-export * from './sport-event-lifecycle';
+export * from './sport-event-status';
 export * from './status-moves';
 export * from './contest-status';
 export * from './contest-entry-status';

@@ -6,6 +6,27 @@
 import { MatchStatus, SeasonSlotStatus, SportEventStatus } from './enums';
 import { isMatchDecided, isMatchUnplayed } from './match-status';
 import { ScoringFamily } from './sports/scoring-family';
+import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
+
+/**
+ * A Season slot's declared status moves (#3160), keyed by the status it is in. Its Matches start it,
+ * complete it or cancel it (`seasonSlotStatusOf`), and take a slot set IN_PROGRESS by hand back to
+ * SCHEDULED when none of them has started. A root admin starts, completes or cancels it by hand
+ * (`adminSlotStatusMoves`, a part of these), and the feed cancels a slot nobody plays. COMPLETED and
+ * CANCELLED are final: corrections go through Re-settle. `moveSeasonSlotStatus` in the core-api
+ * adapters is the one writer.
+ */
+export const SEASON_SLOT_STATUS_MOVES = {
+  [SeasonSlotStatus.SCHEDULED]: [SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED],
+  [SeasonSlotStatus.IN_PROGRESS]: [SeasonSlotStatus.SCHEDULED, SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED],
+  [SeasonSlotStatus.COMPLETED]: [],
+  [SeasonSlotStatus.CANCELLED]: [],
+} as const satisfies StatusMoves<SeasonSlotStatus>;
+
+/** A declared move of a Season slot's status: into `To`, or any declared move. */
+export type SeasonSlotStatusMove<To extends SeasonSlotStatus = SeasonSlotStatus> = To extends SeasonSlotStatus
+  ? ([To] extends [AnyStatusMove<typeof SEASON_SLOT_STATUS_MOVES>['to']] ? StatusMove<typeof SEASON_SLOT_STATUS_MOVES, To> : never)
+  : never;
 
 /** What a slot's status is computed from: where it stands, its Matches' statuses, and the feed's word that its play is over. */
 export interface SlotStatusFacts {
@@ -89,6 +110,7 @@ export function isSlotChangedAfterCompleted(scoringFamily: ScoringFamily, facts:
  * started; COMPLETED and CANCELLED hold.
  */
 const ADMIN_SLOT_STATUS_MOVES: Readonly<Record<SeasonSlotStatus, readonly SeasonSlotStatus[]>> = {
+  // A part of SEASON_SLOT_STATUS_MOVES: a root admin never takes a slot back to SCHEDULED.
   [SeasonSlotStatus.SCHEDULED]: [SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED],
   [SeasonSlotStatus.IN_PROGRESS]: [SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED],
   [SeasonSlotStatus.COMPLETED]: [],
