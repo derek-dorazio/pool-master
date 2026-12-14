@@ -94,6 +94,7 @@ export function toChampionshipCalendarResponse(calendar: ChampionshipCalendarVie
       })),
       unfinishedContests: year.unfinishedContests.map((contest) => ({ contestId: contest.id, name: contest.name })),
     })),
+    offeredYears: [...calendar.offeredYears],
   };
 }
 

@@ -3733,6 +3733,10 @@ export type ChampionshipCalendarResponse = {
             name: string;
         }>;
     }>;
+    /**
+     * The years Championships and a team's history offer in their year picker (#3135), newest first, for the league's plan: with PAST_YEARS every year in `years` and, with CUP_STANDINGS, every season the league has a cup in; without PAST_YEARS only the open years. The pages read this one list and merge nothing.
+     */
+    offeredYears: Array<number>;
 };
 
 /**
@@ -38229,13 +38233,96 @@ export type ListContestResultsQuery = {
      */
     place?: number;
     /**
-     * Only the contests that went final at or after this instant, within the year (#1782): League Home lists the last few days' finals without reading the whole year.
-     */
-    finishedSince?: string;
-    /**
      * The squad whose finish each listed contest carries in squadFinish, without narrowing the list (#1570): any finish of its in the contest, counted or not. Defaults to squadId. A squad outside the league is 404 SQUAD_NOT_FOUND.
      */
     finishOf?: string;
+    /**
+     * True lists only the contests finishOf's squad has an entry in, placed or not (#3135): a team's Past contests, a year at a time. Refused without finishOf or squadId (400 SQUAD_ID_REQUIRED).
+     */
+    enteredOnly?: boolean;
+};
+
+/**
+ * Whose finish each recently final contest carries.
+ */
+export type ListRecentlyFinalContestsQuery = {
+    /**
+     * The squad whose finish each listed contest carries in squadFinish: the viewer's team on League Home. A squad outside the league is 404 SQUAD_NOT_FOUND.
+     */
+    finishOf?: string;
+};
+
+/**
+ * A team's latest past contests (#3135), for My team's Past contests before All.
+ */
+export type SquadLatestContestsResponse = {
+    /**
+     * The team's newest past contests, the ones it entered, newest first, at most three: early in a year they run back into the year before.
+     */
+    contests: Array<{
+        contestId: string;
+        name: string;
+        /**
+         * The sports league its events are in, such as "PGA Tour".
+         */
+        sportLeagueName: string;
+        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
+        /**
+         * When it went final (instant).
+         */
+        completedAt: string;
+        /**
+         * Entries ranked in it; for a squares contest, every entry in it. 0 when nobody placed.
+         */
+        rankedEntryCount: number;
+        /**
+         * COUNTED: squads placed and earned championship points. NOT_COUNTED: its places earn nothing, as the championship profile decides (#2035); not written since cup weights went (#2023). NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes.
+         */
+        count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT' | 'NOT_IN_CHAMPIONSHIP';
+        /**
+         * The squads that finished 1st, several on a tie, in name order; empty when nobody placed, and for a squares contest.
+         */
+        winners: Array<{
+            squadId: string;
+            /**
+             * The squad's current name.
+             */
+            squadName: string;
+            /**
+             * The squad's built-in team icon.
+             */
+            squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
+        }>;
+        /**
+         * The finish of `finishOf`, else of the squadId filter's squad; null without either, when that squad did not place in the contest, and for a squares contest.
+         */
+        squadFinish: {
+            /**
+             * The squad's place from its best entry, 1 best.
+             */
+            place: number;
+            /**
+             * Whether another squad shares this place.
+             */
+            tied: boolean;
+            /**
+             * The place as shown: "T2" for a shared 2nd.
+             */
+            displayPlace: string;
+            /**
+             * Championship points in tenths of a point, as earned at settlement: 725 is 72.5.
+             */
+            points: number;
+        } | null;
+        /**
+         * Whether the squad `squadFinish` is for had an entry in the contest, placed or not: a team's Past contests are the ones it entered. False without `finishOf` or the squadId filter.
+         */
+        squadEntered: boolean;
+    }>;
+    /**
+     * Whether All would show more: a contest past these, or another year with finished contests.
+     */
+    hasMore: boolean;
 };
 
 /**
@@ -46460,13 +46547,13 @@ export type ListContestResultsData = {
          */
         place?: number;
         /**
-         * Only the contests that went final at or after this instant, within the year (#1782): League Home lists the last few days' finals without reading the whole year.
-         */
-        finishedSince?: string;
-        /**
          * The squad whose finish each listed contest carries in squadFinish, without narrowing the list (#1570): any finish of its in the contest, counted or not. Defaults to squadId. A squad outside the league is 404 SQUAD_NOT_FOUND.
          */
         finishOf?: string;
+        /**
+         * True lists only the contests finishOf's squad has an entry in, placed or not (#3135): a team's Past contests, a year at a time. Refused without finishOf or squadId (400 SQUAD_ID_REQUIRED).
+         */
+        enteredOnly?: boolean;
     };
     url: '/api/v1/leagues/{id}/history/contests';
 };
@@ -46500,6 +46587,82 @@ export type ListContestResultsResponses = {
 };
 
 export type ListContestResultsResponse = ListContestResultsResponses[keyof ListContestResultsResponses];
+
+export type GetSquadLatestContestsData = {
+    body?: never;
+    path: {
+        id: string;
+        squadId: string;
+    };
+    query?: never;
+    url: '/api/v1/leagues/{id}/history/squads/{squadId}/latest-contests';
+};
+
+export type GetSquadLatestContestsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+};
+
+export type GetSquadLatestContestsError = GetSquadLatestContestsErrors[keyof GetSquadLatestContestsErrors];
+
+export type GetSquadLatestContestsResponses = {
+    /**
+     * A team's latest past contests (#3135), for My team's Past contests before All.
+     */
+    200: SquadLatestContestsResponse;
+};
+
+export type GetSquadLatestContestsResponse = GetSquadLatestContestsResponses[keyof GetSquadLatestContestsResponses];
+
+export type ListRecentlyFinalContestsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * The squad whose finish each listed contest carries in squadFinish: the viewer's team on League Home. A squad outside the league is 404 SQUAD_NOT_FOUND.
+         */
+        finishOf?: string;
+    };
+    url: '/api/v1/leagues/{id}/history/recently-final';
+};
+
+export type ListRecentlyFinalContestsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+};
+
+export type ListRecentlyFinalContestsError = ListRecentlyFinalContestsErrors[keyof ListRecentlyFinalContestsErrors];
+
+export type ListRecentlyFinalContestsResponses = {
+    /**
+     * A year's final contests.
+     */
+    200: ContestResultListResponse;
+};
+
+export type ListRecentlyFinalContestsResponse = ListRecentlyFinalContestsResponses[keyof ListRecentlyFinalContestsResponses];
 
 export type ListContestConfigTemplatesData = {
     body?: never;

@@ -583,6 +583,8 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     championship: championshipService,
     cups: cupService,
     closedYears: adapters.leagueChampionshipYears,
+    contests: adapters.contests,
+    now: () => new Date(),
     logger: testApp.log,
   });
   const eventPageService = integrationEventPages(prisma, adapters);
