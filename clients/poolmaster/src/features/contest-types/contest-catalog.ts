@@ -117,10 +117,11 @@ export interface PublicCatalogSport extends ContestCatalogSport<ContestTypeTile>
 }
 
 /**
- * One tile per format, in the sport's format order (`contestTypes`, the API's), each led by its
- * default, with no variations. A sport's templates span its leagues, so the tiles follow the sport's
- * format list rather than the order the templates come in; each format's default is the first
- * listed, since the API lists defaults first.
+ * One tile per format, in the sport's format order (`contestTypes`, the API's), with no
+ * variations. A sport's templates span its leagues, so the tiles follow the sport's format list
+ * rather than the order the templates come in. Each tile is led by the first template the API
+ * lists for the format: the first offering league's default when it has one (the API lists
+ * defaults first within a league, not across a sport's leagues).
  */
 function toFormatTiles(
   key: string,
