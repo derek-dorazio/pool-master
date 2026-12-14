@@ -2,14 +2,7 @@
 
 import type { BackgroundJobRequest, ContestEntryStatus } from '@poolmaster/shared/domain';
 
-/** One of an entry's picks in an event, as a pick change reads it under the entry's lock (#1259). */
-export interface LockedEntryPick {
-  id: string;
-  sportEventParticipantId: string;
-  /** The canonical participant, which is what tiers list. */
-  participantId: string;
-  lineupSlot: number | null;
-}
+import type { LockedEntryPick } from '@poolmaster/shared/db';
 
 /** What one pick change writes: a pick to remove, a pick to add, or both, as a swap does. */
 export interface EntryPickWrite {

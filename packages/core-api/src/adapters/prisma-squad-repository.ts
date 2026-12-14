@@ -5,6 +5,7 @@ import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read
 import { mapToSquadMembership } from './prisma-squad-membership-repository';
 import { mapToUser } from './prisma-user-repository';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
+import { lockContestRows } from './contest-row-lock';
 
 /** A team created or renamed at the same moment as another of its name names the name it lost (#2869, #3131). */
 const SQUAD_UNIQUE_KEYS: readonly UniqueIndexKey[] = [{ columns: ['league_id', 'name'], key: UniqueKey.SQUAD_NAME }];
@@ -98,6 +99,19 @@ export class PrismaSquadRepository implements SquadRepository {
       ...(details.name !== undefined && { name: details.name }),
       ...(details.iconKey !== undefined && { iconKey: details.iconKey }),
     }));
+  }
+
+  async lockEnteredContests(squadId: string): Promise<void> {
+    const entries = await this.prisma.contestEntry.findMany({ where: { squadId }, select: { contestId: true } });
+    await lockContestRows(this.prisma, entries.map((entry) => entry.contestId));
+  }
+
+  async deleteSquadCascade(squadId: string): Promise<void> {
+    await this.prisma.contestEntryPick.deleteMany({ where: { entry: { squadId } } });
+    await this.prisma.contestEntry.deleteMany({ where: { squadId } });
+    await this.prisma.squadOwnerInvitation.deleteMany({ where: { squadId } });
+    await this.prisma.squadMembership.deleteMany({ where: { squadId } });
+    await this.prisma.squad.delete({ where: { id: squadId }, select: { id: true } });
   }
 
   async inactivate(id: string): Promise<Squad> {

@@ -5,10 +5,8 @@ import { mapLeagueMembershipToDto } from '../../mappers/leagues-extra.mapper';
 /**
  * The league member roster (#202 step 3.4).
  *
- * This service had no ports: it was a raw `prisma.leagueMembership.findMany` with a nested
- * user select, flattened into `LeagueMemberDto` — the edge with three of the user's columns
- * on it and the rest thrown away. It now composes the two ports the roster actually needs
- * and returns the canonical edge with the canonical `UserDto` embedded.
+ * It composes the two ports the roster needs and returns the canonical membership edge with the
+ * canonical `UserDto` embedded.
  *
  * `UserRepository.findActiveByLeague` is the scoped peer read access rules A4 and A6 require: the
  * league join IS the scope, so there is no way to call it unscoped.

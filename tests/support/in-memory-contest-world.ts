@@ -489,6 +489,7 @@ export class InMemoryContestWorld {
         return contest ? { id: contest.id, leagueId: contest.leagueId, updatedAt: contest.updatedAt } : null;
       },
       findByIds: async (ids) => ids.flatMap((id) => this.contests.get(id) ?? []),
+      countActiveByLeagues: unexercised('ContestRepository.countActiveByLeagues'),
       findByLeague: async (leagueId, statuses) =>
         [...this.contests.values()].filter((contest) => contest.leagueId === leagueId && statuses.includes(contest.status)).sort(newestFirst),
       findCurrentByLeague: async (leagueId, now) =>
@@ -809,6 +810,8 @@ export class InMemoryContestWorld {
       editDetails: async (id, details) => this.patchSquad(id, details),
       inactivate: async (id) => this.patchSquad(id, { isActive: false }),
       activate: async (id) => this.patchSquad(id, { isActive: true }),
+      lockEnteredContests: unexercised('SquadRepository.lockEnteredContests'),
+      deleteSquadCascade: unexercised('SquadRepository.deleteSquadCascade'),
     };
   }
 
@@ -934,6 +937,7 @@ export class InMemoryContestWorld {
     return {
       findByContest: async (contestId) =>
         [...this.standings.values()].filter((row) => row.contestId === contestId).sort(bestFirst),
+      countFinishedPlacesOfSquad: unexercised('ContestEntryStandingRepository.countFinishedPlacesOfSquad'),
       findWinnersByContests: async (contestIds) => [...this.standings.values()]
         .filter((row) => contestIds.includes(row.contestId) && row.position === 1)
         .flatMap((row) => {
