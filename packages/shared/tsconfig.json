@@ -17,5 +17,6 @@
     "dto/**/*",
     "openapi/**/*",
     "generated/**/*"
-  ]
+  ],
+  "exclude": ["generated/hey-api/@tanstack/**/*"]
 }

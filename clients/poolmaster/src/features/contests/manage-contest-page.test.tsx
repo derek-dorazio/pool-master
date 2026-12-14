@@ -1127,7 +1127,7 @@ describe('Commissioner tools › Contests › one bracket contest › Edit', () 
 describe('Commissioner tools › Contests › one pick\'em contest › Edit', () => {
   function primePickEmMocks() {
     const managedContest = buildManagedContest({
-      configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1, contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP' },
+      configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1, contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP', rankedTopN: null },
       scoring: { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'AGAINST_THE_SPREAD' } },
     });
     primeMocks({

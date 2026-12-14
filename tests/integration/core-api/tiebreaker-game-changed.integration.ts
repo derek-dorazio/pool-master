@@ -58,7 +58,7 @@ describe('CONTEST_EVENT_CHANGED_EMAILS job: a slot\'s tiebreaker game replaced b
       data: { leagueId: seeded.league.id, ...(await contestOnEvents(prisma, [week.event.id])), name: `Tiebreaker ${seeded.suffix}`, status: ContestStatus.OPEN, contestType: ContestType.PICK_EM },
     });
     await prisma.contestConfiguration.create({
-      data: { scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)), contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP })},
+      data: { scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)), contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null })},
     });
     const contestSeasonSlotId = expectDefined(entrySlotOfEventInFixture(expectDefined(await new PrismaContestRepository(getAppPrisma()).findById(contest.id)), week.event.id));
     const [guessing, silent] = seeded.squads;

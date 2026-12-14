@@ -49,7 +49,7 @@ describe('formatContestRules — the other contest types', () => {
   });
 
   const pickEm = (mode: PickEmMode, pickBasis: GamePickBasis, pointsPerWin = 1) => formatContestRules(
-    rules({ contestType: ContestType.PICK_EM, mode }),
+    rules({ contestType: ContestType.PICK_EM, mode, rankedTopN: null }),
     0,
     golfer,
     null,
@@ -68,7 +68,7 @@ describe('formatContestRules — the other contest types', () => {
   });
 
   it('reads a pick\'em with no scoring yet as picking every game\'s winner', () => {
-    expect(formatContestRules(rules({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP }), 0, golfer, null, null)).toBe('Pick the winner of every game.');
+    expect(formatContestRules(rules({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }), 0, golfer, null, null)).toBe('Pick the winner of every game.');
   });
 
   it('reads a ranked pick\'em as counting only the week\'s games with a team in its poll\'s top N, set when the poll comes out', () => {

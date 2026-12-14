@@ -143,7 +143,7 @@ export async function seedSeasonOfTwoWeeks() {
       scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, created.id)),
       contestId: created.id,
       templateId: await contestTemplateId(prisma, created.id),
-      rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP }),
+      rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }),
     },
   });
   const contest = expectDefined(await new PrismaContestRepository(prisma).findById(created.id));

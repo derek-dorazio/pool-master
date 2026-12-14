@@ -36,6 +36,26 @@ export interface SportEventRoundMatchWrite {
   seedGroupId: string | null;
 }
 
+/**
+ * A match the sync makes from a feed game (#3265): its Game 1 is written holding the game's
+ * provider id, so the match is known by that id from the moment it exists, never matched up later
+ * by its teams. Null for a match whose Game holds no id of the feed yet (a seated match, or a game
+ * whose id another event's Game holds: a moved game, which the score sync settles).
+ */
+export interface FeedMatchWrite extends SportEventRoundMatchWrite {
+  gameOneExternalId: string | null;
+}
+
+/**
+ * A bracket write from a feed (#3265): the provider whose league mapping its Game 1 ids are
+ * written at, and its matches. An admin's write is a plain list of `SportEventRoundMatchWrite`,
+ * which has no id to write.
+ */
+export interface FeedBracketWrite {
+  providerCode: ProviderCode;
+  matches: readonly FeedMatchWrite[];
+}
+
 /** A side's team set, or emptied, by its number. */
 export interface MatchSideTeam {
   sideNumber: number;
@@ -161,13 +181,16 @@ export interface SportEventRoundMatchRepository {
    * Replaces every match of the event with `matches`, each with its two sides and its Game 1
    * (#2007, #2046), all or none. Every round named must exist. Each bracket write takes the
    * background jobs it causes (the event's leaderboard rebuild, #1466) and writes them with it.
+   * A feed's write also gives each Game 1 its provider id at the league's mapping, in the same
+   * transaction (#3265); the event's old Games go first, so their ids are free again.
    */
-  replaceBracket(sportEventId: string, matches: readonly SportEventRoundMatchWrite[], jobs?: readonly BackgroundJobRequest[]): Promise<void>;
+  replaceBracket(sportEventId: string, matches: readonly SportEventRoundMatchWrite[] | FeedBracketWrite, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
   /**
    * Adds `matches` to the event, each with its two sides and its Game 1, as `replaceBracket` writes
-   * them, all or none, leaving every stored match as it is (#2241). Every round named must exist.
+   * them (a feed's Game 1 with its provider id), all or none, leaving every stored match as it is
+   * (#2241). Every round named must exist.
    */
-  addMatches(sportEventId: string, matches: readonly SportEventRoundMatchWrite[], jobs?: readonly BackgroundJobRequest[]): Promise<void>;
+  addMatches(sportEventId: string, matches: readonly SportEventRoundMatchWrite[] | FeedBracketWrite, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
   /** The edit, at `at` (#3082): a side whose team changes takes it as the time its team was set. */
   update(id: string, patch: SportEventRoundMatchPatch, at: Date, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
   /**

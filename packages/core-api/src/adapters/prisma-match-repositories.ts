@@ -23,6 +23,7 @@ import type {
   SportEventRoundMatchPatch,
   SportEventRoundMatchRepository,
   SportEventRoundMatchWrite,
+  FeedBracketWrite,
 } from '@poolmaster/shared/db';
 import { MATCH_INITIAL_STATUS, MatchStatus, PeriodKind, UNPLAYED_MATCH_STATUSES, matchStatusMoveFrom, matchStatusMoveTo, seedGroupNameOf } from '@poolmaster/shared/domain';
 import { createGames, createMatches, moveGameStatus, moveMatchStatus, updateGame, updateGamesWhere, updateMatch } from './match-status';
@@ -105,7 +106,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     return slots;
   }
 
-  async replaceBracket(sportEventId: string, matches: readonly SportEventRoundMatchWrite[], jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
+  async replaceBracket(sportEventId: string, matches: readonly SportEventRoundMatchWrite[] | FeedBracketWrite, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
     const inserts = await this.matchInserts(sportEventId, matches);
     await this.prisma.$transaction([
       // The event's head-to-head matches; a FIELD match keeps its side results.
@@ -115,17 +116,27 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     ]);
   }
 
-  async addMatches(sportEventId: string, matches: readonly SportEventRoundMatchWrite[], jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
+  async addMatches(sportEventId: string, matches: readonly SportEventRoundMatchWrite[] | FeedBracketWrite, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
     const inserts = await this.matchInserts(sportEventId, matches);
     await this.prisma.$transaction([...inserts, ...(jobs.length > 0 ? [backgroundJobsInsert(this.prisma, jobs)] : [])]);
   }
 
-  /** The inserts of `matches` with their sides, Game 1s and side results, one per table; ids chosen here. */
-  private async matchInserts(sportEventId: string, matches: readonly SportEventRoundMatchWrite[]) {
-    const rounds = await this.prisma.sportEventRound.findMany({
-      where: { sportEventId },
-      select: { id: true, roundNumber: true, sportEventSlotId: true },
-    });
+  /**
+   * The inserts of `matches` with their sides, Game 1s and side results, one per table, and for a
+   * feed's write each Game 1's provider id at the league's mapping (#3265); ids chosen here.
+   */
+  private async matchInserts(sportEventId: string, write: readonly SportEventRoundMatchWrite[] | FeedBracketWrite) {
+    const feed = 'providerCode' in write ? write : null;
+    // A feed match's Game 1 id is written beside it, never as a column of the match.
+    const matches: readonly SportEventRoundMatchWrite[] = 'providerCode' in write ? write.matches.map(({ gameOneExternalId: _gameOneExternalId, ...match }) => match) : write;
+    const [rounds, mapping] = await Promise.all([
+      this.prisma.sportEventRound.findMany({
+        where: { sportEventId },
+        select: { id: true, roundNumber: true, sportEventSlotId: true },
+      }),
+      feed !== null && feed.matches.some((match) => match.gameOneExternalId !== null) ? eventLeagueMappingOf(this.prisma, sportEventId, feed.providerCode) : Promise.resolve(null),
+    ]);
+    const idOfMatch = new Map((feed?.matches ?? []).flatMap((match) => (match.gameOneExternalId === null ? [] : [[match.id, match.gameOneExternalId] as const])));
     const roundByNumber = new Map(rounds.map((round) => [round.roundNumber, round]));
     // Ids chosen here, so the sides, Games and side results go in one insert each.
     const data = matches.map(({ roundNumber, sides, isNeutralSite, ...match }) => {
@@ -154,6 +165,13 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
           sportEventRoundMatchId: match.id, sportEventRoundMatchGameId: gameId, sportEventRoundMatchSideId: side.id, homeAway: side.homeAway,
         }))),
       }),
+      // A feed's Game 1 holds its game's provider id from the moment it is written (#3265).
+      ...(mapping === null ? [] : [this.prisma.sportEventRoundMatchGameProviderMapping.createMany({
+        data: data.flatMap(({ match, gameId }) => {
+          const externalId = idOfMatch.get(match.id);
+          return externalId === undefined ? [] : [{ sportEventRoundMatchGameId: gameId, externalId, ...mapping }];
+        }),
+      })]),
     ];
   }
 

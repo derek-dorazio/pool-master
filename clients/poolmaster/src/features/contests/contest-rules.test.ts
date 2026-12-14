@@ -163,17 +163,17 @@ describe('pick\'em rules', () => {
   });
 
   it('reads a straight-up contest as picking every game\'s winner, and a confidence one as also ranking each week\'s picks', () => {
-    expect(formatContestRules({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP }, 0, TEAM, null, null))
+    expect(formatContestRules({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }, 0, TEAM, null, null))
       .toBe('Pick the winner of every game.');
-    expect(formatContestRules({ contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE }, 0, TEAM, null, null))
+    expect(formatContestRules({ contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, rankedTopN: null }, 0, TEAM, null, null))
       .toBe('Pick the winner of every game, then rank each week’s picks by confidence.');
   });
 
   it('reads a pool scored against the spread as picking the team that covers, with a game on the spread scoring nothing', () => {
     const againstTheSpread = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 1, pickBasis: GamePickBasis.AGAINST_THE_SPREAD } } as const;
-    expect(formatContestRules({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP }, 0, TEAM, null, againstTheSpread))
+    expect(formatContestRules({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }, 0, TEAM, null, againstTheSpread))
       .toBe('Pick the team that covers the spread in every game. A game that lands exactly on the spread scores nothing. A correct pick scores 1 point.');
-    expect(formatContestRules({ contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE }, 0, TEAM, null, againstTheSpread))
+    expect(formatContestRules({ contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, rankedTopN: null }, 0, TEAM, null, againstTheSpread))
       .toBe('Pick the team that covers the spread in every game, then rank each week’s picks by confidence. A game that lands exactly on the spread scores nothing. A correct pick scores its confidence rank in points.');
   });
 
@@ -204,7 +204,7 @@ describe('pick\'em rules', () => {
 
   it('fills only the mode and entry limit from saved pick\'em rules, keeping the roster fields as they were', () => {
     const current = { ...SETUP_RULES_VALUES, countedScores: '5', rosterSize: '8' };
-    expect(toContestRulesValues({ contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, maxEntriesPerSquad: 2 }, current))
+    expect(toContestRulesValues({ contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, maxEntriesPerSquad: 2, rankedTopN: null }, current))
       .toEqual({ ...current, pickEmMode: PickEmMode.CONFIDENCE, maxEntriesPerTeam: '2', unlimitedEntries: false });
   });
 });
