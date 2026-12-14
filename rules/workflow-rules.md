@@ -203,8 +203,8 @@ project files, never in the repo, and each belongs to one issue:
 A plan that moves facts into the model is two lists: each fact and its model home, and every
 place in the code that reads the fact today. The second list is what the league model plan
 lacked. Three review rounds read the plan against itself, so they never saw a reader the plan
-had not named, and a later pass over the code found about seventy. So, for every plan that
-retires or moves a fact:
+had not named, and a later pass over the code found about seventy. So, for every plan or
+ticket that adds, changes, moves or retires a fact:
 
 - **Generate the readers; never recall them.** For each name the plan retires (a column, a
   field, a constant, a helper, a registry entry, an enum value), `git grep -nw` it across
@@ -212,6 +212,12 @@ retires or moves a fact:
   the hits, grouped by owning slice, into the ticket's *Readers* section. A fact held under
   no single name (the current year worked out from the clock, a round found by position)
   gets the search that finds it, from `review-triggers.md` §9, and its hits.
+- **Search both sides, by meaning as well as by name.** A new answer retires no name, and the
+  web's copy of a fact goes by another one: the API gained `canEnter` while the web kept
+  `isContestFull`, and no search by name found it. So for a fact a screen shows or decides,
+  run `review-triggers.md` §9 items 5 and 13 (a second computation; the web reworking an
+  answer: a clock comparison, re-sort, recount or role check) over the screens that show it,
+  and list every web reader and every web or server copy of the computation.
 - **This comes before the plan reviews.** Reviewers get the plan, the tickets and the reader
   lists, and check each list against the code, not the plan against itself. A plan review
   that cites no code has not done this.
@@ -243,7 +249,14 @@ sections, each a list of lines the PR can tick:
   code is (`architecture-rules.md` §5 *One function per question*).
 - **Retires** — each name the slice deletes, and **Readers**, the generated hits for each
   (above). The slice is done when none is left, or each one left is a line with a linked
-  deferral ticket.
+  deferral ticket. Both cover **both sides**: every web reader of a fact the slice adds or
+  changes, and every web or server copy of its computation. A change to a fact (a response
+  field, a route, or a server rule a screen shows) is one full-stack change, made in one PR
+  (`architecture-principles.md` §2 principle 3, *One computation per fact*).
+- **Facts**, on a ticket that changes only one side — one line saying why nothing on the
+  other side changes. A web-only ticket also names each fact its screens show or decide and
+  the DTO field or route it reads it from. Web-only is for layout, copy and display strings;
+  a fact with no API source makes the ticket full stack, and it goes to `main`.
 - **Tests** — for each Scope line, the layer or layers that prove it (unit, data
   integration, contract verification, functional API, web unit or MSW integration, browser
   journey: `testing-rules.md` §2 *Test Layers*), plus a pinned query-count case for each list
@@ -1338,7 +1351,11 @@ service work included, stays on the normal flow to `main`.
   them (`scripts/ci-changed-areas.mjs`): a change to
   `packages/shared`, the service, `tests/`, a script, a migration or a dependency (a
   `package.json` anywhere included) needs the full suites and goes to `main` as its own PR.
-  Split the ticket if it must. Browser e2e specs under `clients/` may change in a batch;
+  A ticket enters a batch only with its *Facts* line (§1 *A slice ticket is a checklist*),
+  and the coordinator checks it before routing. A ticket that turns out to need an API change
+  leaves the batch and lands full stack on `main` in one PR: a fact is never split across
+  tickets, and only unrelated web work may be split off. Browser e2e specs under `clients/`
+  may change in a batch;
   they first run when the batch lands. So a ticket that changes a test id or a dialog's
   structure first greps `clients/poolmaster/e2e` for the old ids and runs every journey that
   uses them on the local stack (the `run-local-stack` skill) before it merges into the
