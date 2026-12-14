@@ -4,13 +4,11 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
-import {
-  authMeQueryKey,
-  type AuthSessionEntry,
-} from './auth-session-cache';
+import { type AuthSessionEntry, AUTH_ME_READ } from './auth-session-cache';
 import { AuthHomePage } from './auth-home-page';
 import type { fetchInvitationPreview } from '@/features/leagues/invitation-preview';
 import type { fetchTeamOwnerInvitationPreview } from '@/features/teams/team-owner-invitation-preview';
+import { getUserQueryKey } from '@/lib/api';
 
 const {
   authState,
@@ -206,7 +204,7 @@ describe('AuthHomePage', () => {
 
     await screen.findByTestId('welcome-destination');
 
-    expect(queryClient.getQueryData<AuthSessionEntry>(authMeQueryKey())?.user.id).toBe('user-1');
+    expect(queryClient.getQueryData<AuthSessionEntry>(getUserQueryKey(AUTH_ME_READ))?.user.id).toBe('user-1');
     expect(mockLogger.info).toHaveBeenCalledWith(
       expect.objectContaining<Record<string, unknown>>({
         action: 'auth.login.succeeded',
@@ -484,7 +482,7 @@ describe('AuthHomePage', () => {
 
     await screen.findByTestId('welcome-destination');
 
-    expect(queryClient.getQueryData<AuthSessionEntry>(authMeQueryKey())?.user).toMatchObject({
+    expect(queryClient.getQueryData<AuthSessionEntry>(getUserQueryKey(AUTH_ME_READ))?.user).toMatchObject({
       id: 'user-registered',
       email: 'registered@example.com',
       username: 'registered',

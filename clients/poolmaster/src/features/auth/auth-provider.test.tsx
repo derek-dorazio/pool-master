@@ -5,12 +5,8 @@ import { bindApiMocks } from '@/test/msw-api';
 import { ApiUnexpectedAnswerError } from '@/lib/errors';
 import { AuthProvider } from './auth-provider';
 import { useAuth } from './auth-context';
-import {
-  authMeQueryKey,
-  setAuthSessionUser,
-  type AuthSessionUser,
-  type AuthSessionEntry,
-} from './auth-session-cache';
+import { setAuthSessionUser, type AuthSessionUser, type AuthSessionEntry, AUTH_ME_READ } from './auth-session-cache';
+import { getUserQueryKey } from '@/lib/api';
 
 const {
   getCurrentUserMock,
@@ -145,7 +141,7 @@ describe('AuthProvider', () => {
 
     await screen.findByText('user-1');
 
-    expect(queryClient.getQueryData<AuthSessionEntry>(authMeQueryKey())?.user.id).toBe('user-1');
+    expect(queryClient.getQueryData<AuthSessionEntry>(getUserQueryKey(AUTH_ME_READ))?.user.id).toBe('user-1');
     expect(mockLogger.info).toHaveBeenCalledWith(
       expect.objectContaining<Record<string, unknown>>({
         action: 'auth.me.succeeded',
@@ -179,7 +175,7 @@ describe('AuthProvider', () => {
 
     // #206 — the recovered user is the evidence of recovery; there is no session id
     // in any response body any more.
-    expect(queryClient.getQueryData<AuthSessionEntry>(authMeQueryKey())?.user.id).toBe('user-2');
+    expect(queryClient.getQueryData<AuthSessionEntry>(getUserQueryKey(AUTH_ME_READ))?.user.id).toBe('user-2');
     expect(mockLogger.info).toHaveBeenCalledWith(
       expect.objectContaining<Record<string, unknown>>({
         action: 'auth.refresh.succeeded',
@@ -199,7 +195,7 @@ describe('AuthProvider', () => {
 
     await waitFor(() => expect(screen.getByTestId('auth-state')).toHaveTextContent('guest'));
 
-    expect(queryClient.getQueryData(authMeQueryKey())).toBeNull();
+    expect(queryClient.getQueryData(getUserQueryKey(AUTH_ME_READ))).toBeNull();
     expect(mockLogger.warn).toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'auth.refresh.failed',
@@ -233,19 +229,19 @@ describe('AuthProvider', () => {
       expect(refreshTokenMock).toHaveBeenCalledTimes(1);
     });
     await waitFor(() => {
-      expect(queryClient.getQueryData(authMeQueryKey())).toBeNull();
+      expect(queryClient.getQueryData(getUserQueryKey(AUTH_ME_READ))).toBeNull();
     });
 
     // Step 2: external invalidation that succeeds. This is the "recovery
     // without refresh" the bug used to re-arm on. The guard must absorb it.
-    await queryClient.invalidateQueries({ queryKey: authMeQueryKey() });
+    await queryClient.invalidateQueries({ queryKey: getUserQueryKey(AUTH_ME_READ) });
     await waitFor(() => {
-      expect(queryClient.getQueryData<AuthSessionEntry>(authMeQueryKey())?.user.id).toBe('user-1');
+      expect(queryClient.getQueryData<AuthSessionEntry>(getUserQueryKey(AUTH_ME_READ))?.user.id).toBe('user-1');
     });
 
     // Step 3: external invalidation that fails. With the broken guard this
     // triggers a second refresh attempt. With the fix the guard stays armed.
-    await queryClient.invalidateQueries({ queryKey: authMeQueryKey() });
+    await queryClient.invalidateQueries({ queryKey: getUserQueryKey(AUTH_ME_READ) });
 
     // Allow any pending effects to flush before asserting the count.
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -299,7 +295,7 @@ describe('AuthProvider', () => {
 
     await waitFor(() => expect(screen.getByTestId('auth-state')).toHaveTextContent('guest'));
 
-    expect(queryClient.getQueryData(authMeQueryKey())).toBeNull();
+    expect(queryClient.getQueryData(getUserQueryKey(AUTH_ME_READ))).toBeNull();
     expect(mockLogger.warn).toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'auth.logout.failed',
@@ -336,7 +332,7 @@ describe('AuthProvider', () => {
 
     await waitFor(() => expect(screen.getByTestId('auth-state')).toHaveTextContent('guest'));
 
-    expect(queryClient.getQueryData(authMeQueryKey())).toBeNull();
+    expect(queryClient.getQueryData(getUserQueryKey(AUTH_ME_READ))).toBeNull();
     expect(mockLogger.warn).toHaveBeenCalledWith(
       expect.objectContaining<Record<string, unknown>>({
         action: 'auth.logout.failed',

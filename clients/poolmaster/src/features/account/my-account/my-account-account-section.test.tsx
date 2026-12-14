@@ -1,8 +1,9 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { authMeQueryKey, type AuthSessionEntry } from '@/features/auth/auth-session-cache';
+import { type AuthSessionEntry, AUTH_ME_READ } from '@/features/auth/auth-session-cache';
 import { mockApi } from '@/test/msw-api';
 import { buildCurrentUser, primeMyAccount, primeMyAccountThenRefetches, renderMyAccount } from '@/test/my-account-harness';
+import { getUserQueryKey } from '@/lib/api';
 
 async function openDelete() {
   fireEvent.click(await screen.findByTestId('my-account-delete-open'));
@@ -37,7 +38,7 @@ describe('My account › Account', () => {
     expect(await screen.findByText('Account inactivated')).toBeVisible();
     expect(await screen.findByTestId('my-account-inactive-status')).toBeVisible();
     expect(screen.getByTestId('my-account-lifecycle')).toHaveTextContent('Show me in my leagues');
-    expect(queryClient.getQueryData<AuthSessionEntry>(authMeQueryKey())?.user).toMatchObject({ status: 'INACTIVE' });
+    expect(queryClient.getQueryData<AuthSessionEntry>(getUserQueryKey(AUTH_ME_READ))?.user).toMatchObject({ status: 'INACTIVE' });
   });
 
   it('reactivates an inactive account after the member confirms', async () => {

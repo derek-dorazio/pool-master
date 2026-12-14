@@ -1,12 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
-import {
-  authMeQueryKey,
-  clearAuthSession,
-  setAuthSessionUser,
-  type AuthSessionUser,
-  type AuthSessionEntry,
-} from './auth-session-cache';
+import { clearAuthSession, setAuthSessionUser, type AuthSessionUser, type AuthSessionEntry, AUTH_ME_READ } from './auth-session-cache';
+import { getUserQueryKey } from '@/lib/api';
 
 function createQueryClient() {
   return new QueryClient({
@@ -39,12 +34,12 @@ describe('pool-master-rop.78.11 auth session cache', () => {
   // the behaviour under test is the plain replacement that remains.
   it('pool-master-rop.78.11 caches the user an account update returns', () => {
     const queryClient = createQueryClient();
-    queryClient.setQueryData(authMeQueryKey(), { user: buildUser() });
+    queryClient.setQueryData(getUserQueryKey(AUTH_ME_READ), { user: buildUser() });
 
     const updatedUser = setAuthSessionUser(queryClient, buildUser({ firstName: 'Dee' }));
 
     expect(updatedUser.firstName).toBe('Dee');
-    expect(queryClient.getQueryData<AuthSessionEntry>(authMeQueryKey())?.user).toMatchObject({
+    expect(queryClient.getQueryData<AuthSessionEntry>(getUserQueryKey(AUTH_ME_READ))?.user).toMatchObject({
       id: 'user-1',
       firstName: 'Dee',
     });
@@ -52,10 +47,10 @@ describe('pool-master-rop.78.11 auth session cache', () => {
 
   it('pool-master-rop.78.11 clears auth server-state without a Zustand mirror', () => {
     const queryClient = createQueryClient();
-    queryClient.setQueryData(authMeQueryKey(), { user: buildUser() });
+    queryClient.setQueryData(getUserQueryKey(AUTH_ME_READ), { user: buildUser() });
 
     clearAuthSession(queryClient);
 
-    expect(queryClient.getQueryData(authMeQueryKey())).toBeNull();
+    expect(queryClient.getQueryData(getUserQueryKey(AUTH_ME_READ))).toBeNull();
   });
 });

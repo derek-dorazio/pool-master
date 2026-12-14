@@ -11,7 +11,7 @@ export const AUTH_ME_READ = { path: { userId: SELF_USER_ID } };
  * API's whole answer (`{ user }`), or null once the session is gone. Built when asked, since the
  * generated key carries the client's base URL.
  */
-export function authMeQueryKey() {
+function authMeQueryKey() {
   return getUserQueryKey(AUTH_ME_READ);
 }
 
