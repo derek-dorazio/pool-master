@@ -158,9 +158,12 @@ backend/web boundary: a fact the web works out is a second computation of it, wh
 ## 4. TanStack Query Rules
 
 - Use TanStack Query for server state.
-- Query functions should call real generated SDK functions.
-- Query keys should come from the shared query-key factory, not inline array
-  literals in pages/hooks.
+- A read is the generated query options of its API operation (`listCupsOptions(...)`
+  through `@/lib/api`): the query function and the key are generated together from the API
+  contract, so no read writes either by hand. See *Generated Query Options* below.
+- In a feature folder not yet moved to generated options, query functions call the
+  generated SDK functions and keys come from the shared query-key factory, never inline
+  array literals in pages or hooks.
 - Handle invalidation intentionally after mutations.
 - Components must handle:
   - loading
@@ -170,7 +173,44 @@ backend/web boundary: a fact the web works out is a second computation of it, wh
 
 Do not hide broken requests with local fallbacks.
 
+### Generated Query Options
+
+Every read has one generated options function and one generated key function, named for
+its API operation (`getSquadYearOptions`, `getSquadYearQueryKey`). The SDK generator's
+TanStack Query plugin writes them beside the SDK into
+`packages/shared/generated/hey-api/@tanstack/`, `npm run api:refresh` rewrites them and
+`npm run api:check` fails when they are out of date. The web's typecheck is what compiles
+that folder: the shared package's build leaves it out, and the API never imports it.
+
+- **A hook adds policy only.** It spreads the generated options and adds `enabled`,
+  `staleTime`, retry and refetch settings, and a `select` that only picks the answer's data
+  out of its envelope (`select: (answer) => answer.cups`). A `select` never sorts, filters,
+  joins or renames (§3 *API Integration*).
+- **One read, one cache entry**, the generated one, holding the API's whole answer. A write
+  that puts an answer in the cache (`setQueryData`) writes that whole answer under the
+  generated key.
+- **A read that cannot be asked yet** (an id or a year still loading) is
+  `readWhenKnown(getSquadYearOptions, year === null ? null : { ... })` from
+  `@/lib/api-reads`: no request and no data until the values are known.
+- **A write names the reads it makes stale by operation**, with
+  `readsOf(listCupsQueryKey, { path: { id: leagueId } })` from `@/lib/api-reads`: every
+  cached read of that operation asked with those path or query values. With no values it is
+  every read of the operation. A hook file may export a named list of its feature's reads
+  for writes to spread (`cupReads(leagueId)`). No hand-written key array and no operation
+  name as a string anywhere.
+- **Mutations stay hand-written in hook files**, on `useInvalidatingMutation`, because they
+  carry the invalidation. The generator writes no mutation options.
+- **A feature folder is one style at any commit.** Moving a folder moves every read in it,
+  deletes its entries from `lib/query-keys.ts`, and moves every write elsewhere that named
+  one of those entries to `readsOf` in the same pull request: a read cached under an old
+  key and a generated key at once is two keys for one fact. `lib/query-keys.ts` and the
+  `poolmaster/no-inline-query-keys` rule are deleted when the last folder has moved.
+
 ### Query-Key Factory Discipline
+
+These apply to a feature folder not yet moved to generated options. Add no new entry to the
+factory for a folder that has moved.
+
 
 - Define feature query keys in `clients/poolmaster/src/lib/query-keys.ts` or a
   feature-owned factory exported through that module.

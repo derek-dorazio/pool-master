@@ -14,7 +14,7 @@
  *     from the caller's own optional parameter (a pass-through answers to that caller's callers).
  *   - **Route query parameters.** Each query parameter of a route in the OpenAPI document is sent by
  *     at least one production client call: a call of a generated-SDK function, imported from the
- *     SDK (`<operationId>({ query: { ... } })`), in the web app's source, a repo script or core-api
+ *     SDK (`<operationId>({ query: { ... } })`, or its generated query options `<operationId>Options(...)`), in the web app's source, a repo script or core-api
  *     source; a `GET` by path with `params` in an operational script (the QA residue sweep); or a
  *     URL the API itself writes (`?<name>=` in core-api source, such as an email's unsubscribe
  *     link). A call with no options sends nothing; each arm of a conditional spread in a `query`
@@ -422,6 +422,14 @@ export function queryKeys(options) {
   return new Set();
 }
 
+/** The options a call may be handed: each arm of a conditional, leaving out a `null` arm, which sends nothing. */
+function optionArms(node) {
+  if (!node || node.kind === ts.SyntaxKind.NullKeyword) return [];
+  if (ts.isParenthesizedExpression(node)) return optionArms(node.expression);
+  if (ts.isConditionalExpression(node)) return [...optionArms(node.whenTrue), ...optionArms(node.whenFalse)];
+  return [node];
+}
+
 /** Where the generated SDK is imported from: the shared package's hey-api client, or the web app's `@/lib/api`. */
 const SDK_MODULE = /^(@\/lib\/api|@poolmaster\/shared\/generated\/hey-api(\/index|\/sdk\.gen)?)$/;
 
@@ -434,7 +442,9 @@ function sdkImports(source, operationIds) {
     if (!bindings || !ts.isNamedImports(bindings)) continue;
     for (const element of bindings.elements) {
       const imported = (element.propertyName ?? element.name).text;
-      if (operationIds.has(imported)) names.set(element.name.text, imported);
+      // A read's generated query options (`listCupsOptions`) take the same options as its SDK function.
+      const operationId = operationIds.has(imported) ? imported : imported.replace(/Options$/, '');
+      if (operationIds.has(operationId)) names.set(element.name.text, operationId);
     }
   }
   return names;
@@ -467,6 +477,11 @@ export function queryKeysOfSource(fileName, text, routes, { operational = false 
   const visit = (node) => {
     if (ts.isCallExpression(node)) {
       if (ts.isIdentifier(node.expression) && imports.has(node.expression.text)) add(imports.get(node.expression.text), queryKeys(node.arguments[0]));
+      // A read that waits (`readWhenKnown(listCupsOptions, year === null ? null : { ... })`): the options are the second argument.
+      const [handed, handedOptions] = node.arguments;
+      if (handed && ts.isIdentifier(handed) && imports.has(handed.text)) {
+        for (const arm of optionArms(handedOptions)) add(imports.get(handed.text), queryKeys(arm));
+      }
       const [url, options] = node.arguments;
       if (gets.length > 0 && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'get' && url && ts.isStringLiteralLike(url)) {
         const match = gets.find(({ pattern }) => pattern.test(url.text));
