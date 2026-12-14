@@ -1114,18 +1114,21 @@ describe('ContestConfigTemplateRepository', () => {
    * Every template belongs to one sport league (#1825); one with no league named goes in a scratch
    * league. It covers the slot definitions given (#2010), which must be its league's.
    */
-  async function createTemplate(key: string, slotDefinitionIds: readonly string[], sortOrder: number, sportLeagueId?: string) {
+  async function createTemplate(key: string, slotDefinitionIds: readonly string[], sortOrder: number, sportLeagueId?: string, { isDefault = false, pickEm = false } = {}) {
     const template = await getPrisma().contestConfigTemplate.create({
       data: {
         scoringConfigurationId: await newScoringConfigurationId(getPrisma()),
         sportLeagueId: sportLeagueId ?? (await createGolfLeagues()).pga.id,
         coverageMode: TemplateCoverageMode.ONE_SLOT,
-        contestType: 'TIERED',
+        contestType: pickEm ? ContestType.PICK_EM : ContestType.TIERED,
         templateKey: `${prefix}${key}`,
         name: `Template ${key}`,
         description: 'Integration template',
         sortOrder,
-        rulesConfigurationId: await newRulesConfigurationId(getPrisma(), { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 }),
+        isDefault,
+        rulesConfigurationId: await newRulesConfigurationId(getPrisma(), pickEm
+          ? { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP' }
+          : { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 }),
       },
     });
     await getPrisma().contestConfigTemplateSlot.createMany({
@@ -1178,6 +1181,30 @@ describe('ContestConfigTemplateRepository', () => {
       [`${prefix}lpga`, lpga.id, true],
       [`${prefix}lpga-retired`, lpga.id, false],
     ]);
+  });
+
+  it('findOfLeague lists a league\'s templates in the catalog order, its defaults first, then by sort order, so a client keeps the order (#3140)', async () => {
+    const { pga } = await createGolfLeagues();
+    await createTemplate('variation', [], 1, pga.id);
+    await createTemplate('pick-em-default', [], 7, pga.id, { isDefault: true, pickEm: true });
+    await createTemplate('tiered-default', [], 5, pga.id, { isDefault: true });
+
+    const listed = await new PrismaContestConfigTemplateRepository(getAppPrisma()).findOfLeague(pga.id);
+
+    expect(ours(listed).map((template) => template.templateKey)).toEqual([`${prefix}tiered-default`, `${prefix}pick-em-default`, `${prefix}variation`]);
+  });
+
+  it('findOfferedContestTypes lists each league\'s formats where their defaults sit, not where a lower-sorted variation sits, and only active ones (#3140)', async () => {
+    const { pga, lpga } = await createGolfLeagues();
+    await createTemplate('tiered-variation', [], 1, pga.id);
+    await createTemplate('pick-em-default', [], 3, pga.id, { isDefault: true, pickEm: true });
+    await createTemplate('tiered-default', [], 5, pga.id, { isDefault: true });
+    await switchOff((await createTemplate('lpga-retired', [], 1, lpga.id)).id);
+
+    const offered = await new PrismaContestConfigTemplateRepository(getAppPrisma()).findOfferedContestTypes([pga.id, lpga.id]);
+
+    expect(offered.get(pga.id)).toEqual([ContestType.PICK_EM, ContestType.TIERED]);
+    expect(offered.has(lpga.id)).toBe(false);
   });
 
   it('findActive returns every sport league\'s active templates, leaving out a switched-off one', async () => {

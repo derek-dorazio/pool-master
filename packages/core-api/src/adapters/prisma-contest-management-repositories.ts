@@ -100,7 +100,8 @@ export class PrismaContestConfigTemplateRepository
     const rows = await this.prisma.contestConfigTemplate.findMany({
       where: { sportLeagueId: { in: [...new Set(sportLeagueIds)] }, active: true },
       select: { sportLeagueId: true, contestType: true },
-      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }, { templateKey: 'asc' }],
+      // The catalog's template order (#3140): a format sits where its default does.
+      orderBy: [{ isDefault: 'desc' }, { sortOrder: 'asc' }, { name: 'asc' }, { templateKey: 'asc' }],
     });
     const offered = new Map<string, ContestType[]>();
     for (const row of rows) {
@@ -140,9 +141,13 @@ export class PrismaContestConfigTemplateRepository
       where,
       include: TEMPLATE_INCLUDE,
       relationLoadStrategy: 'join',
+      // The catalog order (#3140): the platform's sport league order (sport, league place, name),
+      // then each league's defaults first, then by sort order, so a client lists them as sent.
       orderBy: [
         { sportLeague: { sport: { displayOrder: 'asc' } } },
+        { sportLeague: { displayOrder: { sort: 'asc', nulls: 'last' } } },
         { sportLeague: { name: 'asc' } },
+        { isDefault: 'desc' },
         { sortOrder: 'asc' },
         { name: 'asc' },
         { templateKey: 'asc' },

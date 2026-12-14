@@ -31,13 +31,6 @@ export interface ContestCatalogSport<Group> {
   groups: Group[];
 }
 
-/** The default first, then by sort order, then by key, so a page reads the same on every load. */
-function byFeaturedOrder(left: ContestConfigTemplateDto, right: ContestConfigTemplateDto) {
-  return Number(right.isDefault) - Number(left.isDefault)
-    || left.sortOrder - right.sortOrder
-    || left.templateKey.localeCompare(right.templateKey);
-}
-
 function groupBy<Item>(items: readonly Item[], keyOf: (item: Item) => string) {
   const groups = new Map<string, Item[]>();
   for (const item of items) {
@@ -48,21 +41,17 @@ function groupBy<Item>(items: readonly Item[], keyOf: (item: Item) => string) {
 }
 
 /**
- * One tile per format, in the league's format order, each led by its default, the format's other
- * templates as its variations. `key` names the sport league, so the same setup under two leagues
- * is two tiles.
+ * One tile per format, each led by its default, the format's other templates as its variations.
+ * The API lists a league's templates in the catalog order (#3140): its formats in its own format
+ * order, each format's default first, so the tiles keep it. `key` names the sport league, so the
+ * same setup under two leagues is two tiles.
  */
-function toTiles(
-  key: string,
-  templates: readonly ContestConfigTemplateDto[],
-  contestTypes: readonly ContestType[],
-): ContestTypeTile[] {
+function toTiles(key: string, templates: readonly ContestConfigTemplateDto[]): ContestTypeTile[] {
   return groupBy(templates, (template) => template.contestType)
     .map((group) => {
-      const [featured, ...variations] = [...group].sort(byFeaturedOrder) as [ContestConfigTemplateDto, ...ContestConfigTemplateDto[]];
+      const [featured, ...variations] = group as [ContestConfigTemplateDto, ...ContestConfigTemplateDto[]];
       return { key: `${key}/${featured.contestType}`, contestType: featured.contestType, featured, variations };
-    })
-    .sort((left, right) => contestTypes.indexOf(left.contestType) - contestTypes.indexOf(right.contestType));
+    });
 }
 
 /** How many contest types sport league sections list together: the number beside a sport on Contest types. */
@@ -72,8 +61,8 @@ export function contestTypeCount(leagues: readonly Pick<ContestCatalogLeague, 't
 
 /**
  * Each sport with an active sport league, as its first such league carries it (its URL segment and
- * name), in the sports' display order (SportDto.displayOrder, which each league
- * carries), the NFL's sport first: the order both catalogs list sports in.
+ * name). The API lists sport leagues by sport in the sports' display order (#3140), the NFL's sport
+ * first, so the sports keep it: the order both catalogs list sports in.
  */
 function sportsInDisplayOrder(sportLeagues: readonly SportLeagueDto[]): SportLeagueDto[] {
   const bySport = new Map<Sport, SportLeagueDto>();
@@ -82,7 +71,7 @@ function sportsInDisplayOrder(sportLeagues: readonly SportLeagueDto[]): SportLea
       bySport.set(sportLeague.sport, sportLeague);
     }
   }
-  return [...bySport.values()].sort((left, right) => left.sportDisplayOrder - right.sportDisplayOrder);
+  return [...bySport.values()];
 }
 
 /**
@@ -103,7 +92,7 @@ export function buildLeagueContestCatalog(
         sportLeagueId: sportLeague.id,
         name: sportLeague.name,
         urlSegment: sportLeague.urlSegment,
-        tiles: toTiles(sportLeague.id, offeredIn(sportLeague, templates), sportLeague.contestTypes),
+        tiles: toTiles(sportLeague.id, offeredIn(sportLeague, templates)),
       }))
       .filter((league) => league.tiles.length > 0);
     return groups.length ? [{ sport, urlSegment, name, groups }] : [];
@@ -124,31 +113,26 @@ export interface PublicCatalogSport extends ContestCatalogSport<ContestTypeTile>
   leagues: PublicCatalogLeague[];
 }
 
-/** One tile per format, in the sport's format order, each led by its default, with no variations. */
+/**
+ * One tile per format, in the sport's format order (`contestTypes`, the API's), each led by its
+ * default, with no variations. A sport's templates span its leagues, so the tiles follow the sport's
+ * format list rather than the order the templates come in; each format's default is the first
+ * listed, since the API lists defaults first.
+ */
 function toFormatTiles(
   key: string,
   templates: readonly ContestConfigTemplateDto[],
   contestTypes: readonly ContestType[],
 ): ContestTypeTile[] {
-  return groupBy(templates, (template) => template.contestType)
-    .map((group) => {
-      const [featured] = [...group].sort(byFeaturedOrder) as [ContestConfigTemplateDto, ...ContestConfigTemplateDto[]];
-      return { key: `${key}/${featured.contestType}`, contestType: featured.contestType, featured, variations: [] };
-    })
-    .sort((left, right) => contestTypes.indexOf(left.contestType) - contestTypes.indexOf(right.contestType));
+  return contestTypes.flatMap((contestType) => {
+    const featured = templates.find((template) => template.contestType === contestType);
+    return featured ? [{ key: `${key}/${contestType}`, contestType, featured, variations: [] }] : [];
+  });
 }
 
-/** Sport leagues in their display order, the NFL before NCAA Men's Football; unordered ones after, by name. */
-function bySportLeagueDisplayOrder(left: SportLeagueDto, right: SportLeagueDto) {
-  return (left.displayOrder ?? Number.MAX_SAFE_INTEGER) - (right.displayOrder ?? Number.MAX_SAFE_INTEGER)
-    || left.name.localeCompare(right.name);
-}
-
-/** A sport's active sport leagues, in display order. */
+/** A sport's active sport leagues, in the API's platform order (#3140). */
 function activeSportLeaguesOf(sport: Sport, sportLeagues: readonly SportLeagueDto[]) {
-  return sportLeagues
-    .filter((sportLeague) => sportLeague.sport === sport && sportLeague.isActive)
-    .sort(bySportLeagueDisplayOrder);
+  return sportLeagues.filter((sportLeague) => sportLeague.sport === sport && sportLeague.isActive);
 }
 
 /** The templates a contest in a sport league can be created from: its own, in the formats it plays. */

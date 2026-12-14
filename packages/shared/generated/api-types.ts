@@ -18576,6 +18576,7 @@ export interface components {
         };
         /** @description Available seeded contest templates for commissioner create flow. */
         ContestConfigTemplateListResponse: {
+            /** @description In the catalog order: the platform's sport league order (by sport, then each league's place among its sport's, then name), then each league's defaults first, then by sort order, name and key. A league's formats come in the order of SportLeagueDto.contestTypes, each led by its default. A client keeps this order. */
             templates: {
                 /**
                  * Format: uuid

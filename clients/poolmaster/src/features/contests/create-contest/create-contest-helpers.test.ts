@@ -97,14 +97,15 @@ describe('defaultPresetOf', () => {
 });
 
 describe('leagueStartingFormatOf', () => {
-  it('starts on the format of the sport league\'s first default by sort order', () => {
+  it('starts on the format of the first default the API lists, never a non-default and never re-sorting by sort order', () => {
+    // The API lists defaults first, by sort order (#3140); a sort here would move BUDGET_PICK first.
     const templates = [
       template({ isDefault: true, contestType: ContestType.TIERED, sortOrder: 2, sportLeagueId: 'f1' }),
       template({ isDefault: true, contestType: ContestType.BUDGET_PICK, sortOrder: 1, sportLeagueId: 'f1' }),
       template({ isDefault: false, contestType: ContestType.PICK_EM, sortOrder: 0, sportLeagueId: 'f1' }),
     ];
 
-    expect(leagueStartingFormatOf(templates, () => true)).toBe(ContestType.BUDGET_PICK);
+    expect(leagueStartingFormatOf(templates, () => true)).toBe(ContestType.TIERED);
   });
 
   it('skips a format the event cannot take, and keeps the chosen format when the league has no default left', () => {
