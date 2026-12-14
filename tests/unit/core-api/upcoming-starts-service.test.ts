@@ -5,10 +5,11 @@
 
 import { expect } from '@jest/globals';
 import type { UpcomingStartSlotView, UpcomingStartsReader } from '@poolmaster/shared/db';
-import { MatchStatus, ProviderSyncFindingKind, SeasonSlotStatus, SlotKind, Sport, SportEventStatus, StartPrecision, StartWatchAction, StartWatchState } from '@poolmaster/shared/domain';
+import { MatchStatus, ProviderSyncFindingKind, type AdminOverrideFact, SeasonSlotStatus, SlotKind, Sport, SportEventStatus, StartPrecision, StartWatchAction, StartWatchState } from '@poolmaster/shared/domain';
 import { UpcomingStartsResponseSchema } from '@poolmaster/shared/dto';
 import { toUpcomingStartsResponse } from '../../../packages/core-api/src/mappers/upcoming-starts.mapper';
 import { UpcomingStartsService } from '../../../packages/core-api/src/modules/ingestion/upcoming-starts-service';
+import { standingOverrideOn } from '../../support/standing-overrides';
 
 const NOW = new Date('2026-12-10T18:00:00.000Z');
 const HOUR = 60 * 60 * 1000;
@@ -31,21 +32,21 @@ const slotView = (overrides: Partial<UpcomingStartSlotView>): UpcomingStartSlotV
   ...overrides,
 });
 
-/** The reader answering `views`, and the findings service answering the Games in `entered` as entered kickoffs (#3066). */
+/** The reader answering `views`, and the overrides answering the Games in `entered` as holding a root admin's kickoff (#3281). */
 function serviceReading(views: UpcomingStartSlotView[], entered: readonly string[] = []) {
   const calls: Array<{ from: Date; to: Date }> = [];
   const asked: string[][] = [];
   const reader: UpcomingStartsReader = { findUpcomingStarts: async (input) => { calls.push(input); return views; } };
-  const findings = {
-    enteredKickoffsOf: async (games: readonly { id: string }[]) => {
-      asked.push(games.map((game) => game.id));
-      return new Set(games.map((game) => game.id).filter((id) => entered.includes(id)));
+  const overrides = {
+    standingOverridesForGames: async (gameIds: readonly string[], facts: readonly AdminOverrideFact[]) => {
+      asked.push([...gameIds]);
+      return gameIds.filter((id) => entered.includes(id)).flatMap((gameId) => facts.map((fact) => standingOverrideOn(gameId, { fact })));
     },
   };
-  return { calls, asked, service: new UpcomingStartsService({ reader, findings, now: () => NOW }) };
+  return { calls, asked, service: new UpcomingStartsService({ reader, overrides, now: () => NOW }) };
 }
 
-const MAPPED = { sportEventId: '00000000-0000-4000-8000-000000000003', providerMappings: [{ providerId: 'provider-1', externalId: 'bdl-1' }] };
+const MAPPED = { sportEventId: '00000000-0000-4000-8000-000000000003' };
 
 describe('UpcomingStartsService.list', () => {
   it('asks the reader for 12 hours back to 48 ahead of the one moment it judges every row at', async () => {

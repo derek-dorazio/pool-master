@@ -6,7 +6,7 @@ import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, Pris
 import { ProviderLeagueRefusedError, type ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import type { BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, setupIntegrationTests, teardownIntegrationTests, integrationLockTimes, integrationSportEventServices, integrationSyncFindings } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, setupIntegrationTests, teardownIntegrationTests, integrationLockTimes, integrationSportEventServices } from '../helpers';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { SYNCED_PROVIDER_ID, syncLeagueTo } from '../../support/league-sync';
@@ -23,6 +23,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { dateOnly, timed } from '../../support/timed-starts';
 import { dateSyncedSlot } from '../../support/test-slots';
+import { PrismaAdminOverrideRepository } from '../../../packages/core-api/src/adapters/prisma-admin-override-repository';
 import { PrismaUpcomingStartsReader } from '../../../packages/core-api/src/adapters/prisma-upcoming-starts-reader';
 import { UpcomingStartsService } from '../../../packages/core-api/src/modules/ingestion/upcoming-starts-service';
 
@@ -296,45 +297,115 @@ describe('Provider game slate (#1728)', () => {
     ]);
   });
 
-  it('keeps a root admin\'s kickoff for a game the feed sends as a day only, held by its waived GAME_KICKOFF_MISSING, until the feed\'s timed kickoff replaces it and resolves the finding; the Upcoming starts row showing it entered and then not; then refuses a new entry with 409 GAME_KICKOFF_FED, and one for a Game not in the event with 404', async () => {
-    const { event, externalId, field, game } = await syncedWeek();
-    const { providerGames } = integrationSportEventServices();
-    const admin = await createTestUser({ isRootAdmin: true });
+  describe('a root admin\'s kickoff on a synced Game (#3281)', () => {
     const day = new Date('2026-11-15T00:00:00.000Z');
-    const untimed = { ...game('g1', 'Bears', 'Lions', 0), scheduledAt: dateOnly(day) };
-    const sync = (games: ProviderScheduledGame[]) => providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games });
-    await sync([untimed]);
-    await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
-    const gameOne = await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId: event.id, gameNumber: 1 }, select: { id: true } });
-    const enter = (kickoff: Date) => getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/games/${gameOne.id}/kickoff`, headers: admin.headers, payload: { kickoff: kickoff.toISOString() } });
-    const kickoffFinding = () => getPrisma().providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING }, select: { status: true, providerValue: true } });
     const entered = new Date(KICKOFF.getTime() + HOUR);
-    const notInEvent = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/games/${randomUUID()}/kickoff`, headers: admin.headers, payload: { kickoff: entered.toISOString() } });
-    expect([notInEvent.statusCode, notInEvent.json<{ error: { code: string } }>().error.code]).toEqual([404, 'GAME_KICKOFF_GAME_NOT_FOUND']);
 
-    // Upcoming starts, read at an hour before the kickoff, as the root admin's screen reads it: an
-    // active league, its slot dated around the kickoff as its dating job leaves it.
-    await getPrisma().sportLeague.update({ where: { id: event.sportLeagueId }, data: { isActive: true } });
-    const { sportLeagueSeasonCompetitionSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
-    await dateSyncedSlot(getPrisma(), sportLeagueSeasonCompetitionSlotId, { startsAt: KICKOFF, endsAt: new Date(KICKOFF.getTime() + 4 * HOUR) });
-    const watch = new UpcomingStartsService({ reader: new PrismaUpcomingStartsReader(getAppPrisma()), findings: integrationSyncFindings(getAppPrisma()), now: () => new Date(KICKOFF.getTime() - HOUR) });
-    const gameOneRow = async () => (await watch.list()).slots.flatMap((slot) => slot.games).find((row) => row.id === gameOne.id);
+    /** A released week whose one game the feed sends with its day only, and what a test reads of it. */
+    async function untimedWeek() {
+      const { event, externalId, field, game } = await syncedWeek();
+      const { providerGames } = integrationSportEventServices();
+      const admin = await createTestUser({ isRootAdmin: true });
+      const untimed = { ...game('g1', 'Bears', 'Lions', 0), scheduledAt: dateOnly(day) };
+      const sync = (games: ProviderScheduledGame[]) => providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games });
+      await sync([untimed]);
+      await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
+      const gameOne = await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId: event.id, gameNumber: 1 }, select: { id: true } });
+      const enter = (kickoff: Date, payload: object = { note: 'The league published it.' }, gameId = gameOne.id) => getApp()
+        .inject({ method: 'PUT', url: `/api/v1/events/${event.id}/games/${gameId}/kickoff`, headers: admin.headers, payload: { kickoff: kickoff.toISOString(), ...payload } });
+      const overrides = async () => (await getPrisma().adminOverride.findMany({
+        where: { sportEventRoundMatchGameId: gameOne.id },
+        select: { kind: true, status: true, note: true, enteredByUserId: true, closeReason: true, closedValue: true },
+        orderBy: { enteredAt: 'asc' },
+      })).map((row) => [row.kind, row.status, row.closeReason, row.closedValue]);
+      const overrideFindings = () => getPrisma().providerSyncFinding.findMany({
+        where: { sportEventId: event.id, adminOverrideId: { not: null } },
+        select: { kind: true, status: true, seenCount: true },
+      });
+      return { event, field, game, admin, untimed, sync, gameOne, enter, overrides, overrideFindings, kickoff: async () => (await matchesOf(event.id))[0]?.[3] };
+    }
+    const codeOf = (response: Awaited<ReturnType<ReturnType<typeof getApp>['inject']>>) => [response.statusCode, response.json<{ error: { code: string } }>().error.code];
 
-    expect((await enter(entered)).statusCode).toBe(200);
-    expect(await matchesOf(event.id)).toEqual([[1, field.Bears, field.Lions, entered.toISOString()]]);
-    expect(await kickoffFinding()).toEqual([{ status: ProviderSyncFindingStatus.WAIVED, providerValue: 'g1' }]);
-    expect(await gameOneRow()).toMatchObject({ kickoffEntered: true, kickoff: entered });
+    it('fills a kickoff the feed sent as a day only: the Game takes it, a FILL override records who and why, and the Upcoming starts row shows it entered', async () => {
+      const { event, admin, gameOne, enter, overrides, kickoff } = await untimedWeek();
+      // Upcoming starts, read at an hour before the kickoff, as the root admin's screen reads it: an
+      // active league, its slot dated around the kickoff as its dating job leaves it.
+      await getPrisma().sportLeague.update({ where: { id: event.sportLeagueId }, data: { isActive: true } });
+      const { sportLeagueSeasonCompetitionSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+      await dateSyncedSlot(getPrisma(), sportLeagueSeasonCompetitionSlotId, { startsAt: KICKOFF, endsAt: new Date(KICKOFF.getTime() + 4 * HOUR) });
+      const watch = new UpcomingStartsService({ reader: new PrismaUpcomingStartsReader(getAppPrisma()), overrides: new PrismaAdminOverrideRepository(getAppPrisma()), now: () => new Date(KICKOFF.getTime() - HOUR) });
 
-    await sync([untimed]);
-    expect(await matchesOf(event.id)).toEqual([[1, field.Bears, field.Lions, entered.toISOString()]]);
+      expect((await enter(entered)).statusCode).toBe(200);
 
-    await sync([game('g1', 'Bears', 'Lions', 0)]);
-    expect(await matchesOf(event.id)).toEqual([[1, field.Bears, field.Lions, KICKOFF.toISOString()]]);
-    expect(await kickoffFinding()).toEqual([{ status: ProviderSyncFindingStatus.RESOLVED, providerValue: 'g1' }]);
-    expect(await gameOneRow()).toMatchObject({ kickoffEntered: false, kickoff: KICKOFF });
+      expect(await kickoff()).toBe(entered.toISOString());
+      expect(await overrides()).toEqual([['FILL', 'OPEN', null, null]]);
+      await expect(getPrisma().adminOverride.findFirstOrThrow({ where: { sportEventRoundMatchGameId: gameOne.id }, select: { note: true, enteredByUserId: true, fact: true } }))
+        .resolves.toEqual({ note: 'The league published it.', enteredByUserId: admin.user.id, fact: 'GAME_KICKOFF' });
+      expect((await watch.list()).slots.flatMap((slot) => slot.games).find((row) => row.id === gameOne.id)).toMatchObject({ kickoffEntered: true, kickoff: entered });
+    });
 
-    const refused = await enter(entered);
-    expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([409, 'GAME_KICKOFF_FED']);
+    it('refuses an entry with no note, one for a Game not in the event with 404, and the kickoff the Game already has with 409, writing no override', async () => {
+      const { enter, overrides, kickoff } = await untimedWeek();
+
+      expect((await enter(entered, {})).statusCode).toBe(400);
+      expect(codeOf(await enter(entered, undefined, randomUUID()))).toEqual([404, 'GAME_KICKOFF_GAME_NOT_FOUND']);
+      expect(await overrides()).toEqual([]);
+
+      expect((await enter(entered)).statusCode).toBe(200);
+      expect(codeOf(await enter(entered))).toEqual([409, 'ADMIN_OVERRIDE_SAME_AS_FEED']);
+      expect(await overrides()).toEqual([['FILL', 'OPEN', null, null]]);
+      expect(await kickoff()).toBe(entered.toISOString());
+    });
+
+    it('replaces the admin\'s own kickoff with a newer entry: the first override closes as superseded carrying the kickoff it held, and a new FILL stands', async () => {
+      const { enter, overrides, kickoff } = await untimedWeek();
+      const later = new Date(entered.getTime() + HOUR);
+      await enter(entered);
+
+      expect((await enter(later, { note: 'The league moved it.' })).statusCode).toBe(200);
+
+      expect(await kickoff()).toBe(later.toISOString());
+      expect(await overrides()).toEqual([
+        ['FILL', 'CLOSED', 'SUPERSEDED_BY_ADMIN', { at: entered.toISOString(), precision: 'DATE_TIME' }],
+        ['FILL', 'OPEN', null, null],
+      ]);
+    });
+
+    it('keeps the fill while the feed still sends the day only, run after run, raising nothing', async () => {
+      const { untimed, sync, enter, overrides, overrideFindings, kickoff } = await untimedWeek();
+      await enter(entered);
+
+      await sync([untimed]);
+      await sync([untimed]);
+
+      expect(await kickoff()).toBe(entered.toISOString());
+      expect(await overrides()).toEqual([['FILL', 'OPEN', null, null]]);
+      expect(await overrideFindings()).toEqual([]);
+    });
+
+    it('takes the feed\'s different timed kickoff over the fill: the override closes carrying the admin\'s kickoff, ADMIN_FILL_REPLACED is raised once however often the sync runs, and a new entry is refused with 409 GAME_KICKOFF_FED', async () => {
+      const { game, sync, enter, overrides, overrideFindings, kickoff } = await untimedWeek();
+      await enter(entered);
+
+      await sync([game('g1', 'Bears', 'Lions', 0)]);
+      await sync([game('g1', 'Bears', 'Lions', 0)]);
+
+      expect(await kickoff()).toBe(KICKOFF.toISOString());
+      expect(await overrides()).toEqual([['FILL', 'CLOSED', 'FEED_STATED', { at: entered.toISOString(), precision: 'DATE_TIME' }]]);
+      expect(await overrideFindings()).toEqual([{ kind: ProviderSyncFindingKind.ADMIN_FILL_REPLACED, status: ProviderSyncFindingStatus.OPEN, seenCount: 1 }]);
+      expect(codeOf(await enter(entered))).toEqual([409, 'GAME_KICKOFF_FED']);
+    });
+
+    it('closes the fill with no finding when the feed\'s timed kickoff is the one the admin entered', async () => {
+      const { game, sync, enter, overrides, overrideFindings, kickoff } = await untimedWeek();
+      await enter(entered);
+
+      await sync([game('g1', 'Bears', 'Lions', 1)]);
+
+      expect(await kickoff()).toBe(entered.toISOString());
+      expect(await overrides()).toEqual([['FILL', 'CLOSED', 'FEED_STATED', null]]);
+      expect(await overrideFindings()).toEqual([]);
+    });
   });
 
   it('loads a week whose feed also lists a game before its teams are known, writing nothing for that game in a round of several matches (#3252)', async () => {
@@ -934,7 +1005,7 @@ describe('Provider game slate (#1728)', () => {
       await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
       const [finalGame] = (await finalOf(event.id)).games;
       const admin = await createTestUser({ isRootAdmin: true });
-      const entered = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/games/${finalGame.id}/kickoff`, headers: admin.headers, payload: { kickoff: '2027-02-14T22:00:00.000Z' } });
+      const entered = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/games/${finalGame.id}/kickoff`, headers: admin.headers, payload: { kickoff: '2027-02-14T22:00:00.000Z', note: 'The league published it.' } });
       expect(entered.statusCode).toBe(200);
 
       await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [listed('final', 2, FINAL_KICKOFF, null, false)] });
@@ -942,6 +1013,9 @@ describe('Provider game slate (#1728)', () => {
 
       await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [listed('final', 2, FINAL_KICKOFF)] });
       expect(await finalOf(event.id)).toMatchObject({ scheduledDate: FINAL_KICKOFF, scheduledDatePrecision: 'DATE_TIME' });
+      // The fill is on the Game itself, so it stood before any provider id was linked, and the feed's timed kickoff closed it.
+      await expect(getPrisma().adminOverride.findMany({ where: { sportEventRoundMatchGameId: finalGame.id }, select: { kind: true, status: true, closeReason: true } }))
+        .resolves.toEqual([{ kind: 'FILL', status: 'CLOSED', closeReason: 'FEED_STATED' }]);
     });
   });
 

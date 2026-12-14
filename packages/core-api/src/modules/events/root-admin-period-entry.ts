@@ -71,7 +71,8 @@ export class RootAdminPeriodEntry {
       if (sideResult === undefined) throw new SportEventError(`Side ${String(sideNumber)} of the game has no result to enter periods on.`, 'ADMIN_OVERRIDE_NO_SUBJECT', 409);
       const subject = { fact: AdminOverrideFact.GAME_PERIOD_SCORES, subjectId: sideResult.id } as const;
       // One read per side of the one Game the entry is about: two, never a batch.
-      const decision = decideAdminEntry(PERIOD_SCORES, await this.readStanding(subject), before.ofSide(sideNumber), after.ofSide(sideNumber));
+      const held = before.ofSide(sideNumber);
+      const decision = decideAdminEntry(PERIOD_SCORES, await this.readStanding(subject), held.length === 0 ? null : held, after.ofSide(sideNumber));
       if (decision.refused !== null) continue;
       await this.deps.entries.record(subject, decision, source, at);
       entered += 1;

@@ -1,19 +1,21 @@
 import { jest } from '@jest/globals';
-import { buildSportEvent } from '../../factories';
-import { gameNumbered, StartPrecision, type BackgroundJobRequest, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, gameNumbered, StartPrecision, type AdminOverrideStoredValue, type AdminOverrideSubject, type BackgroundJobRequest, type FactSource, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import type { SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
+import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { RootAdminKickoffEntry } from '../../../packages/core-api/src/modules/events/root-admin-kickoff-entry';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import { eightTeamBracket } from '../../support/bracket-fixtures';
 import { testDomainEvents } from '../../support/domain-events';
 import { expectDefined } from '../../support/expect-defined';
+import { standingOverrideOn } from '../../support/standing-overrides';
 
-// A root admin's kickoff for a synced Game whose feed sent none, or its day only (#3066): written
-// through the kickoff's owner, then held from the feed by the Game's waived GAME_KICKOFF_MISSING.
+// A root admin's kickoff for a synced Game whose feed sent none, or its day only (#3066, #3281):
+// written through the kickoff's owner, with an AdminOverride on the Game saying whose it is and why.
 
 const EVENT_ID = 'event-bracket';
 const KICKOFF = new Date('2027-01-12T01:30:00.000Z');
-const MAPPINGS = [{ providerId: 'provider-1', externalId: 'g1' }];
+const NOW = new Date('2027-01-10T12:00:00.000Z');
+const ADMIN: Extract<FactSource, { kind: 'ADMIN' }> = { kind: 'ADMIN', userId: 'admin-1', note: 'The league published it.' };
 
 /** The bracket with match 1 holding the kickoff given for Game 1, and a Game 2 of its own. */
 function bracketWith(gameOne: { scheduledDate: Date | null; scheduledDatePrecision: StartPrecision | null }): SportEventRoundMatch[] {
@@ -24,74 +26,92 @@ function bracketWith(gameOne: { scheduledDate: Date | null; scheduledDatePrecisi
   });
 }
 
-function entry({ isTest = false, gameOne = { scheduledDate: null, scheduledDatePrecision: null }, entered = false, mappings = MAPPINGS }: {
+/** The entry over a bracket, with the Games in `standing` already holding an admin's kickoff. */
+function entry({ isTest = false, gameOne = { scheduledDate: null, scheduledDatePrecision: null }, standing = false }: {
   isTest?: boolean | null;
   gameOne?: { scheduledDate: Date | null; scheduledDatePrecision: StartPrecision | null };
-  entered?: boolean;
-  mappings?: { providerId: string; externalId: string }[];
+  standing?: boolean;
 } = {}) {
   const bracket = bracketWith(gameOne);
   const match = expectDefined(bracket.find((each) => each.roundNumber === 1 && each.matchNumber === 1), 'match 1');
   const updateMatch = jest.fn(async () => match);
   const applySync = jest.fn(async (_sync: SportEventRoundMatchGameSync, _jobs?: readonly BackgroundJobRequest[]) => undefined);
-  const holdGameKickoffForRootAdmin = jest.fn(async () => undefined);
-  const enteredKickoffsOf = jest.fn(async (games: readonly { id: string }[]) => new Set(entered ? games.map((game) => game.id) : []));
+  const opened: Array<{ subject: AdminOverrideSubject; kind: AdminOverrideKind; enteredByUserId: string | null; enteredAt: Date; note: string }> = [];
+  const closed: Array<{ id: string; reason: string; closedValue: AdminOverrideStoredValue | null }> = [];
+  const overrides = {
+    standingOverride: async (subject: AdminOverrideSubject): Promise<StandingAdminOverride | null> => (standing ? standingOverrideOn(subject.subjectId) : null),
+    open: async (opening: (typeof opened)[number]) => { opened.push(opening); return standingOverrideOn(opening.subject.subjectId, { id: 'opened', kind: opening.kind }); },
+    closeByAdmin: async (id: string, close: { reason: string; closedValue: AdminOverrideStoredValue | null }) => { closed.push({ id, reason: close.reason, closedValue: close.closedValue }); return true; },
+  };
   const kickoffEntry = new RootAdminKickoffEntry({
-    sportEvents: { isTestEvent: async () => isTest, findById: async () => buildSportEvent({ id: EVENT_ID, sportLeagueId: 'league-1' }) },
+    sportEvents: { isTestEvent: async () => isTest },
     matches: { findBySportEvent: async () => bracket },
     bracket: { updateMatch },
-    games: { findProviderIdsOfGame: async () => mappings, applySync },
-    findings: { holdGameKickoffForRootAdmin, enteredKickoffsOf },
+    games: { applySync },
+    overrides,
+    entries: new AdminOverrideEntries({ overrides }),
     domainEvents: testDomainEvents(),
+    now: () => NOW,
   });
   const gameOneId = expectDefined(gameNumbered(match, 1), 'game 1').id;
-  return { kickoffEntry, bracket, updateMatch, applySync, holdGameKickoffForRootAdmin, gameOneId };
+  return { kickoffEntry, bracket, updateMatch, applySync, opened, closed, gameOneId };
 }
 
 describe('RootAdminKickoffEntry', () => {
-  it('writes Game 1\'s kickoff on its match as a time of day, then holds it from the feed at each Provider mapping it, in the admin\'s name', async () => {
-    const { kickoffEntry, bracket, updateMatch, applySync, holdGameKickoffForRootAdmin, gameOneId } = entry();
+  it('writes Game 1\'s kickoff on its match as a time of day and opens a FILL override on the Game with the admin, the moment and the note', async () => {
+    const { kickoffEntry, bracket, updateMatch, applySync, opened, closed, gameOneId } = entry();
 
-    await expect(kickoffEntry.enter(EVENT_ID, gameOneId, KICKOFF, 'admin-1')).resolves.toBe(bracket);
+    await expect(kickoffEntry.enter(EVENT_ID, gameOneId, KICKOFF, ADMIN)).resolves.toBe(bracket);
 
     expect(updateMatch).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 1 }, { scheduledDate: KICKOFF, scheduledDatePrecision: StartPrecision.DATE_TIME });
     expect(applySync).not.toHaveBeenCalled();
-    expect(holdGameKickoffForRootAdmin).toHaveBeenCalledWith({ sportLeagueId: 'league-1', sportEventId: EVENT_ID, mappings: MAPPINGS, userId: 'admin-1' });
+    expect(opened).toEqual([{ subject: { fact: AdminOverrideFact.GAME_KICKOFF, subjectId: gameOneId }, kind: AdminOverrideKind.FILL, enteredByUserId: 'admin-1', enteredAt: NOW, note: ADMIN.note }]);
+    expect(closed).toEqual([]);
   });
 
-  it('writes a later Game\'s kickoff on the Game itself with the job that dates its slot again', async () => {
-    const { kickoffEntry, updateMatch, applySync } = entry();
+  it('writes a later Game\'s kickoff on the Game itself as the admin\'s, with the job that dates its slot again, and opens its override', async () => {
+    const { kickoffEntry, updateMatch, applySync, opened } = entry();
 
-    await kickoffEntry.enter(EVENT_ID, 'game-2', KICKOFF, 'admin-1');
+    await kickoffEntry.enter(EVENT_ID, 'game-2', KICKOFF, ADMIN);
 
     expect(updateMatch).not.toHaveBeenCalled();
     const [sync, jobs] = expectDefined(applySync.mock.calls[0], 'the Game write');
     expect(sync.rescheduled).toEqual([{ id: 'game-2', scheduledDate: KICKOFF, scheduledDatePrecision: StartPrecision.DATE_TIME }]);
+    expect(sync.enterableFacts).toEqual({ source: ADMIN, at: NOW, overrideEffects: [] });
     expect((jobs ?? []).map((job) => job.type)).toContain('REFRESH_SEASON_SLOT_DATES');
+    expect(opened.map((each) => each.subject.subjectId)).toEqual(['game-2']);
   });
 
-  it('takes a kickoff over a fed day only, and corrects one an admin entered, but refuses one the feed sent with its time with 409 GAME_KICKOFF_FED', async () => {
-    const dayOnly = { scheduledDate: new Date('2027-01-12T00:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE };
+  it('fills over a fed day only, but refuses a kickoff the feed sent with its time with 409 GAME_KICKOFF_FED, writing nothing', async () => {
+    const overDay = entry({ gameOne: { scheduledDate: new Date('2027-01-12T00:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE } });
+    const fed = entry({ gameOne: { scheduledDate: new Date('2027-01-12T03:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } });
+
+    await overDay.kickoffEntry.enter(EVENT_ID, overDay.gameOneId, KICKOFF, ADMIN);
+    await expect(fed.kickoffEntry.enter(EVENT_ID, fed.gameOneId, KICKOFF, ADMIN)).rejects.toMatchObject({ code: 'GAME_KICKOFF_FED', statusCode: 409 });
+
+    expect([overDay.updateMatch.mock.calls.length, overDay.opened.map((each) => each.kind), fed.updateMatch.mock.calls.length, fed.opened]).toEqual([1, [AdminOverrideKind.FILL], 0, []]);
+  });
+
+  it('replaces the admin\'s own standing kickoff: the old override closes as superseded carrying the kickoff it held, and a new one opens', async () => {
+    const earlier = new Date('2027-01-12T02:00:00.000Z');
+    const { kickoffEntry, updateMatch, opened, closed, gameOneId } = entry({ gameOne: { scheduledDate: earlier, scheduledDatePrecision: StartPrecision.DATE_TIME }, standing: true });
+
+    await kickoffEntry.enter(EVENT_ID, gameOneId, KICKOFF, ADMIN);
+
+    expect(updateMatch).toHaveBeenCalledTimes(1);
+    expect(closed).toEqual([{ id: `override-${gameOneId}`, reason: 'SUPERSEDED_BY_ADMIN', closedValue: { at: earlier.toISOString(), precision: StartPrecision.DATE_TIME } }]);
+    expect(opened.map((each) => each.kind)).toEqual([AdminOverrideKind.FILL]);
+  });
+
+  it('refuses the kickoff the Game already has with 409 ADMIN_OVERRIDE_SAME_AS_FEED, the feed\'s or the admin\'s own, writing nothing', async () => {
     const timed = { scheduledDate: KICKOFF, scheduledDatePrecision: StartPrecision.DATE_TIME };
-    const overDay = entry({ gameOne: dayOnly });
-    const correcting = entry({ gameOne: timed, entered: true });
     const fed = entry({ gameOne: timed });
+    const own = entry({ gameOne: timed, standing: true });
 
-    await overDay.kickoffEntry.enter(EVENT_ID, overDay.gameOneId, KICKOFF, 'admin-1');
-    await correcting.kickoffEntry.enter(EVENT_ID, correcting.gameOneId, new Date('2027-01-12T02:00:00.000Z'), 'admin-1');
-    await expect(fed.kickoffEntry.enter(EVENT_ID, fed.gameOneId, KICKOFF, 'admin-1')).rejects.toMatchObject({ code: 'GAME_KICKOFF_FED', statusCode: 409 });
+    await expect(fed.kickoffEntry.enter(EVENT_ID, fed.gameOneId, KICKOFF, ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED', statusCode: 409 });
+    await expect(own.kickoffEntry.enter(EVENT_ID, own.gameOneId, KICKOFF, ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED', statusCode: 409 });
 
-    expect([overDay.updateMatch, correcting.updateMatch, fed.updateMatch].map((fn) => fn.mock.calls.length)).toEqual([1, 1, 0]);
-    expect(fed.holdGameKickoffForRootAdmin).not.toHaveBeenCalled();
-  });
-
-  it('writes the kickoff but holds nothing for a Game the feed has not linked yet', async () => {
-    const { kickoffEntry, updateMatch, holdGameKickoffForRootAdmin, gameOneId } = entry({ mappings: [] });
-
-    await kickoffEntry.enter(EVENT_ID, gameOneId, KICKOFF, 'admin-1');
-
-    expect(updateMatch).toHaveBeenCalled();
-    expect(holdGameKickoffForRootAdmin).not.toHaveBeenCalled();
+    expect([fed, own].flatMap(({ updateMatch, opened, closed }) => [updateMatch.mock.calls.length, opened.length, closed.length])).toEqual([0, 0, 0, 0, 0, 0]);
   });
 
   it('refuses a test event with 409 GAME_KICKOFF_TEST_EVENT, no such event with 404 EVENT_NOT_FOUND, and a Game not in the event with 404, writing nothing', async () => {
@@ -99,11 +119,11 @@ describe('RootAdminKickoffEntry', () => {
     const missing = entry({ isTest: null });
     const synced = entry();
 
-    await expect(test.kickoffEntry.enter(EVENT_ID, test.gameOneId, KICKOFF, 'admin-1')).rejects.toMatchObject({ code: 'GAME_KICKOFF_TEST_EVENT', statusCode: 409 });
-    await expect(missing.kickoffEntry.enter(EVENT_ID, missing.gameOneId, KICKOFF, 'admin-1')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
-    await expect(synced.kickoffEntry.enter(EVENT_ID, 'no-such-game', KICKOFF, 'admin-1')).rejects.toBeInstanceOf(SportEventError);
-    await expect(synced.kickoffEntry.enter(EVENT_ID, 'no-such-game', KICKOFF, 'admin-1')).rejects.toMatchObject({ code: 'GAME_KICKOFF_GAME_NOT_FOUND', statusCode: 404 });
+    await expect(test.kickoffEntry.enter(EVENT_ID, test.gameOneId, KICKOFF, ADMIN)).rejects.toMatchObject({ code: 'GAME_KICKOFF_TEST_EVENT', statusCode: 409 });
+    await expect(missing.kickoffEntry.enter(EVENT_ID, missing.gameOneId, KICKOFF, ADMIN)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    await expect(synced.kickoffEntry.enter(EVENT_ID, 'no-such-game', KICKOFF, ADMIN)).rejects.toBeInstanceOf(SportEventError);
+    await expect(synced.kickoffEntry.enter(EVENT_ID, 'no-such-game', KICKOFF, ADMIN)).rejects.toMatchObject({ code: 'GAME_KICKOFF_GAME_NOT_FOUND', statusCode: 404 });
 
-    expect([test, missing, synced].flatMap(({ updateMatch, applySync }) => [updateMatch.mock.calls.length, applySync.mock.calls.length])).toEqual([0, 0, 0, 0, 0, 0]);
+    expect([test, missing, synced].flatMap(({ updateMatch, applySync, opened }) => [updateMatch.mock.calls.length, applySync.mock.calls.length, opened.length])).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0]);
   });
 });

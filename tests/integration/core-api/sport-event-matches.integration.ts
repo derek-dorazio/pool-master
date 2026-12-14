@@ -4,6 +4,7 @@ import { BackgroundJobType, HomeAway, ProviderCode, JobTrigger, MatchEnding, Mat
 import type { SportEventRoundMatch } from '@poolmaster/shared/domain';
 import type { MatchResultWrite, MatchSideWrite, SportEventRoundMatchWrite } from '@poolmaster/shared/db';
 import { expectDefined } from '../../support/expect-defined';
+import { FED_FACTS } from '../../support/fed-facts';
 import { recordStatements, StatementVerb, statementsOn } from '../statement-log';
 import {
   PrismaSportEventRoundMatchGameRepository,
@@ -307,7 +308,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     await repos().matches.replaceBracket(event.id, fourTeamBracket(entryOf));
     const [first] = await repos().matches.findBySportEvent(event.id);
     const gameOne = gameOneOf(first);
-    await repos().games.applySync({
+    await repos().games.applySync({ enterableFacts: FED_FACTS,
       providerCode: 'BALLDONTLIE',
       sportEventId: event.id,
       created: [{ id: randomUUID(), sportEventId: event.id, sportEventRoundMatchId: first.id, sportEventSlotId: gameOne.sportEventSlotId, gameNumber: 2, isNeutralSite: false, scheduledDate: null, scheduledDatePrecision: null}],
@@ -329,14 +330,14 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     const [first] = await repos().matches.findBySportEvent(event.id);
     const gameOne = gameOneOf(first);
     const gameTwoId = randomUUID();
-    await repos().games.applySync({
+    await repos().games.applySync({ enterableFacts: FED_FACTS,
       providerCode: 'BALLDONTLIE',
       sportEventId: event.id,
       created: [{ id: gameTwoId, sportEventId: event.id, sportEventRoundMatchId: first.id, sportEventSlotId: gameOne.sportEventSlotId, gameNumber: 2, isNeutralSite: false, scheduledDate: new Date('2027-04-22T23:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME}],
       mapped: [], moved: [], rescheduled: [], scores: [], periods: [],
     });
 
-    await repos().games.applySync({
+    await repos().games.applySync({ enterableFacts: FED_FACTS,
       providerCode: 'BALLDONTLIE',
       sportEventId: event.id,
       created: [], mapped: [], moved: [], scores: [], periods: [],

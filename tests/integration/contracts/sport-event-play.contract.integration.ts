@@ -21,6 +21,7 @@ import {
   scoresDueSince,
   StartPrecision,
 } from '@poolmaster/shared/domain';
+import { FED_FACTS } from '../../support/fed-facts';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
@@ -266,7 +267,7 @@ describeRepositoryContract<SportEventsWorld>(
         const { semiOne, semiTwo } = await fourTeamBracket(w, event, rowOf);
         await w.matches.replaceBracket(other.event, [matchWrite(1, 1, [other.rowOf('A'), other.rowOf('B')])]);
         const gameOf = async (matchId: string) => (await matchOf(w, event, matchId)).games[0].id;
-        await w.games.applySync({ sportEventId: event, providerCode: ProviderCode.BALLDONTLIE, created: [], mapped: [{ sportEventRoundMatchGameId: await gameOf(semiTwo), externalId: 'G-2' }], moved: [], rescheduled: [], scores: [], periods: [] });
+        await w.games.applySync({ enterableFacts: FED_FACTS, sportEventId: event, providerCode: ProviderCode.BALLDONTLIE, created: [], mapped: [{ sportEventRoundMatchGameId: await gameOf(semiTwo), externalId: 'G-2' }], moved: [], rescheduled: [], scores: [], periods: [] });
         const games = await w.games.findBySportEvent(event, ProviderCode.BALLDONTLIE);
         const matchIds = [semiOne, semiTwo, (await w.matches.findBySportEvent(event)).find((match) => match.roundNumber === 2)?.id ?? ''];
         expect(games.map((each) => each.game.sportEventRoundMatchId)).toEqual([...matchIds].sort(byText));
@@ -286,7 +287,7 @@ describeRepositoryContract<SportEventsWorld>(
         await w.matches.replaceBracket(theirs.event, [matchWrite(1, 1, [theirs.rowOf('A'), theirs.rowOf('B')])]);
         const gameOf = async (event: string, matchId: string) => (await matchOf(w, event, matchId)).games[0].id;
         const theirMatch = (await w.matches.findBySportEvent(theirs.event))[0].id;
-        const map = async (event: string, gameId: string, externalId: string) => w.games.applySync({ sportEventId: event, providerCode: ProviderCode.BALLDONTLIE, created: [], mapped: [{ sportEventRoundMatchGameId: gameId, externalId }], moved: [], rescheduled: [], scores: [], periods: [] });
+        const map = async (event: string, gameId: string, externalId: string) => w.games.applySync({ enterableFacts: FED_FACTS, sportEventId: event, providerCode: ProviderCode.BALLDONTLIE, created: [], mapped: [{ sportEventRoundMatchGameId: gameId, externalId }], moved: [], rescheduled: [], scores: [], periods: [] });
         await map(mine.event, await gameOf(mine.event, semiOne), 'X-1');
         await map(mine.event, await gameOf(mine.event, semiTwo), 'X-2');
         await map(theirs.event, await gameOf(theirs.event, theirMatch), 'X-1');
@@ -303,7 +304,7 @@ describeRepositoryContract<SportEventsWorld>(
         const { semiOne, semiTwo } = await fourTeamBracket(w, event, rowOf);
         const one = (await matchOf(w, event, semiOne)).games[0];
         const two = (await matchOf(w, event, semiTwo)).games[0];
-        const sync = (overrides: Partial<Parameters<SportEventsWorld['games']['applySync']>[0]>) => w.games.applySync({ sportEventId: event, providerCode: ProviderCode.BALLDONTLIE, created: [], mapped: [], moved: [], rescheduled: [], scores: [], periods: [], ...overrides });
+        const sync = (overrides: Partial<Parameters<SportEventsWorld['games']['applySync']>[0]>) => w.games.applySync({ enterableFacts: FED_FACTS, sportEventId: event, providerCode: ProviderCode.BALLDONTLIE, created: [], mapped: [], moved: [], rescheduled: [], scores: [], periods: [], ...overrides });
         await sync({ mapped: [{ sportEventRoundMatchGameId: one.id, externalId: 'S-1' }] });
         const gameTwoId = randomUUID();
         await sync({
@@ -342,7 +343,7 @@ describeRepositoryContract<SportEventsWorld>(
         await w.matches.replaceBracket(event, Object.values(matches));
         await w.matches.replaceBracket(other.event, [matchWrite(1, 1, [other.rowOf('A'), other.rowOf('B')], { scheduledDate: new Date(receivedAt.getTime() - HOUR) })]);
         const gameOf = async (id: string) => (await matchOf(w, event, id)).games[0].id;
-        const status = async (id: string, gameStatus: MatchStatus) => w.games.applySync({
+        const status = async (id: string, gameStatus: MatchStatus) => w.games.applySync({ enterableFacts: null,
           sportEventId: event, providerCode: null, created: [], mapped: [], moved: [], rescheduled: [], periods: [],
           scores: [{ id: await gameOf(id), sportEventRoundMatchId: id, status: gameStatus, completedAt: gameStatus === MatchStatus.COMPLETED ? receivedAt : null, sides: [] }],
         });

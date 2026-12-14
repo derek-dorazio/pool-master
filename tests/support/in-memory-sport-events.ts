@@ -1160,6 +1160,8 @@ export class InMemorySportEvents {
     return {
       // In memory a Provider is named by its code alone, which stands for its id.
       findProviderIdsOfGame: unexercised('SportEventRoundMatchGameRepository.findProviderIdsOfGame'),
+      // In memory a side result has no id of its own: nothing here hangs an override on one.
+      findSideResultIds: unexercised('SportEventRoundMatchGameRepository.findSideResultIds'),
       findBySportEvent: async (sportEventId, providerCode) => this.gameRows
         .filter((game) => game.sportEventId === sportEventId)
         .sort((left, right) => left.sportEventRoundMatchId.localeCompare(right.sportEventRoundMatchId) || left.gameNumber - right.gameNumber)
@@ -1178,7 +1180,8 @@ export class InMemorySportEvents {
           .filter((game) => inScope(game) && this.gameMappings.some((mapping) => mapping.sportEventRoundMatchGameId === game.id && mapping.providerCode === providerCode && externalIds.includes(mapping.externalId)))
           .map((game) => mapped(game, providerCode));
       },
-      applySync: async ({ sportEventId, providerCode, created, mapped: maps, moved, rescheduled, scores, periods }) => {
+      applySync: async ({ sportEventId, providerCode, created, mapped: maps, moved, rescheduled, scores, periods, enterableFacts }) => {
+        if (enterableFacts === null && (rescheduled.length > 0 || periods.length > 0)) throw new Error('A Game sync that writes a kickoff or periods says who writes them.');
         for (const game of created) {
           const match = this.matchRows.find((row) => row.id === game.sportEventRoundMatchId);
           if (!match) throw new Error('unknown match');

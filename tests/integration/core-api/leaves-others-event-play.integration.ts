@@ -3,6 +3,7 @@
  * (rules/testing-rules.md §9C *A filtered write leaves other rows alone*): each seeds a second
  * event like the first, writes to the first, and asserts every stored row of the second is as it was.
  */
+import { FED_FACTS } from '../../support/fed-facts';
 import { randomUUID } from 'node:crypto';
 import type { SportEventRoundMatchWrite } from '@poolmaster/shared/db';
 import { GameSideStatus, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, PeriodKind, ProviderCode, Sport, StartPrecision } from '@poolmaster/shared/domain';
@@ -138,7 +139,7 @@ describe('PrismaSportEventRoundMatchGameRepository.applySync', () => {
     const { w, mine, other, before } = await twoBrackets();
     const one = await mine.gameOf(mine.semiOne);
     const two = await mine.gameOf(mine.semiTwo);
-    await w.games.applySync({
+    await w.games.applySync({ enterableFacts: FED_FACTS,
       sportEventId: mine.event, providerCode: ProviderCode.BALLDONTLIE, created: [], moved: [], rescheduled: [{ id: one.id, scheduledDate: at(8), scheduledDatePrecision: StartPrecision.DATE_TIME}], periods: [],
       mapped: [{ sportEventRoundMatchGameId: one.id, externalId: `S-${randomUUID().slice(0, 6)}` }],
       scores: [{ id: two.id, sportEventRoundMatchId: mine.semiTwo, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [{ sideNumber: 1, score: 7, shootoutScore: null, homeAway: HomeAway.HOME }, { sideNumber: 2, score: 3, shootoutScore: null, homeAway: HomeAway.AWAY }] }],
