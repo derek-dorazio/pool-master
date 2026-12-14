@@ -32,7 +32,7 @@ export const SQUAD_OWNER_INVITATION_STATUS_MOVES = {
  * The statuses a team-owner invitation is created in: ACCEPTED when it is sent to someone who
  * already has an account, who is seated at once; PENDING otherwise.
  */
-export const SQUAD_OWNER_INVITATION_CREATED_IN = [SquadOwnerInvitationStatus.PENDING, SquadOwnerInvitationStatus.ACCEPTED] as const;
+const SQUAD_OWNER_INVITATION_CREATED_IN = [SquadOwnerInvitationStatus.PENDING, SquadOwnerInvitationStatus.ACCEPTED] as const;
 
 /** A status a team-owner invitation may be created in. */
 export type SquadOwnerInvitationCreatedIn = (typeof SQUAD_OWNER_INVITATION_CREATED_IN)[number];
