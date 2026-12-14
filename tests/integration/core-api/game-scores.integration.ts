@@ -1394,8 +1394,9 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
 
     const { result, statements } = await recordStatements(() => overrides().standingOverridesForGames([first.id], both));
 
-    expect(statements).toHaveLength(1);
-    expect(new Map(result.map((each) => [each.id, each.subjectId]))).toEqual(new Map([[kickoff.id, first.id], [periods.id, first.sideResultIds[1]]]));
+    // The overrides, then the side results and sides of those keyed by one: three statements however many Games.
+    expect(statements).toHaveLength(3);
+    expect(new Map(result.map((each) => [each.id, [each.subjectId, each.gameId, each.sideNumber]]))).toEqual(new Map([[kickoff.id, [first.id, first.id, null]], [periods.id, [first.sideResultIds[1], first.id, 2]]]));
     expect((await overrides().standingOverridesForGames([first.id, second.id], [AdminOverrideFact.GAME_KICKOFF])).map((each) => each.id).sort()).toEqual([kickoff.id, elsewhere.id].sort());
     await expect(overrides().standingOverridesForGames([], both)).resolves.toEqual([]);
     await expect(overrides().standingOverridesForGames([first.id], [])).resolves.toEqual([]);
@@ -1407,7 +1408,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     const opened = await overrides().open(entryBy(admin.id, subject));
 
     await expect(overrides().standingOverride(subject)).resolves.toEqual({
-      id: opened.id, fact: AdminOverrideFact.GAME_PERIOD_SCORES, kind: AdminOverrideKind.CORRECTION, status: AdminOverrideStatus.OPEN, subjectId: subject.subjectId,
+      id: opened.id, fact: AdminOverrideFact.GAME_PERIOD_SCORES, kind: AdminOverrideKind.CORRECTION, status: AdminOverrideStatus.OPEN, subjectId: subject.subjectId, gameId: first.id, sideNumber: 1,
       enteredByUserId: admin.id, enteredAt: ENTERED_AT, note: 'Scoring change announced by the league', keptAgainstFeedValue: null, heldFeedValue: null, heldFeedValueAt: null,
     });
     await expect(overrides().standingOverride(kickoffOf(first.id))).resolves.toBeNull();

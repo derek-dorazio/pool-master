@@ -37,6 +37,10 @@ export interface StandingAdminOverride {
   status: Exclude<AdminOverrideStatus, typeof AdminOverrideStatus.CLOSED>;
   /** The row it is keyed by: the Game for a kickoff, the Game side result for a side's period scores. */
   subjectId: string;
+  /** The Game the subject is, or is a side of: what a sync batch groups by. */
+  gameId: string;
+  /** Which side of that Game a side result's override is about; null for an override of the Game itself. */
+  sideNumber: number | null;
   enteredByUserId: string | null;
   enteredAt: Date;
   note: string;

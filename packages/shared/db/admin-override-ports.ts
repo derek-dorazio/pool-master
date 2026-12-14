@@ -42,8 +42,7 @@ export interface AdminOverrideKeep {
 export interface AdminOverrideRepository {
   /**
    * The standing overrides of these facts on these Games and on their sides: one read for a whole
-   * sync batch, however many Games. Each names the row it is keyed by (the Game, or the Game side
-   * result), which the caller holds from its own read of the Games.
+   * sync batch, however many Games. Each names its Game, and the side of it for a side's override.
    */
   standingOverridesForGames(gameIds: readonly string[], facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverride[]>;
   /** The standing override of one fact of one row; null when none stands. */
