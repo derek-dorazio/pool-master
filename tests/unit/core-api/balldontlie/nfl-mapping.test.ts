@@ -13,6 +13,7 @@ import {
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-mapping';
 import { readBalldontlieFixture, readRecordedResponse } from '../../../support/balldontlie-vendor-spec';
 import { post, reg } from '../../../support/provider-places';
+import { timed } from '../../../support/timed-starts';
 import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 
 const gamesIn = (file: string): NflGame[] => NFL_GAMES_ENDPOINT.schema.parse(readBalldontlieFixture('nfl', file)).data;
@@ -159,6 +160,24 @@ describe('NFL postseason field and games', () => {
     expect(scheduled.map((game) => game.games[0]?.providerGameId)).not.toContain('999');
     expect(scheduled.map((game) => game.games[0]?.providerGameId)).not.toContain('998');
     expect(scheduled.at(-1)).toMatchObject({ games: [{ providerGameId: '402513', gameNumber: 1 }], slotPlace: post(5) });
+  });
+});
+
+describe('NFL games listed before their teams are known (#3252)', () => {
+  const superBowl = postseason2025[12];
+  const listedEarly: NflGame = { ...superBowl, home_team: undefined, visitor_team: undefined, status_state: CompetitionStatusState.SCHEDULED };
+
+  it('passes on a Super Bowl listed before its teams with its place and kickoff and no teams, adding no team to the field', () => {
+    const detail = toNflPostseasonDetail(Sport.FOOTBALL, 'postseason-event', [...postseason2025.slice(0, 12), listedEarly], field2025);
+    expect(detail.games?.at(-1)).toEqual({ games: [{ providerGameId: String(superBowl.id), gameNumber: 1 }], slotPlace: post(5), teams: null, scheduledAt: timed(new Date(superBowl.date ?? '')) });
+    expect(toNflFieldParticipants(Sport.FOOTBALL, [weekFinal, listedEarly]).map((team) => team.externalId)).toEqual(['25', '27']);
+  });
+
+  it('passes on a week\'s game listed before its teams with no teams, and refuses one naming one team only or none once it has started', () => {
+    const teamless: NflGame = { ...weekFinal, home_team: undefined, visitor_team: undefined, status_state: CompetitionStatusState.SCHEDULED };
+    expect(weekEvent([weekLive, teamless]).games?.at(-1)).toMatchObject({ games: [{ providerGameId: String(weekFinal.id), gameNumber: 1 }], teams: null });
+    expect(() => weekEvent([{ ...teamless, home_team: weekFinal.home_team }])).toThrow(`game ${String(weekFinal.id)} has no visitor_team`);
+    expect(() => weekEvent([{ ...teamless, status_state: CompetitionStatusState.IN_PROGRESS }])).toThrow(`game ${String(weekFinal.id)} has no home_team; game ${String(weekFinal.id)} has no visitor_team`);
   });
 });
 

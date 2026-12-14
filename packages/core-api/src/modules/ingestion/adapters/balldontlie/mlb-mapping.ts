@@ -11,9 +11,10 @@
 
 import { BalldontlieContractError, type BalldontlieClient } from './balldontlie-client';
 import { MLB_LEAGUES, mlbGameListSchema, mlbPlayerListSchema, mlbTeamListSchema, type MlbGame, type MlbTeam } from './mlb-contract';
-import { type PlayoffGame, type PlayoffTeam } from './series-playoffs';
+import { listedPlayoffGame, type ListedPlayoffGame, type PlayoffTeam } from './series-playoffs';
 import type { PlayoffsSource, SeriesLeaguePaths } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
+import { listedTeamsOf, statusHasStarted } from './competition-status';
 import { POSTSEASON_FLAG_REQUEST } from './provider-slot-places';
 import { readRoster } from './roster-read';
 import { StartPrecision } from '@poolmaster/shared/domain';
@@ -34,21 +35,21 @@ export function toMlbPlayoffTeam(team: MlbTeam, path: string): PlayoffTeam {
   };
 }
 
-export function toMlbPlayoffGame(game: MlbGame, path: string): PlayoffGame {
+/** A game with both its teams, or none while the league lists it before they are known (#3252). */
+export function toMlbPlayoffGame(game: MlbGame, path: string): ListedPlayoffGame {
   const row = `game ${game.id === undefined ? '(no id)' : String(game.id)}`;
-  return {
+  const teams = listedTeamsOf(game.home_team, game.away_team, { path, game: row, homeField: 'home_team', awayField: 'away_team' }, statusHasStarted(game.status_state));
+  return listedPlayoffGame({
     id: required(game.id, path, row, 'id'),
     season: required(game.season, path, row, 'season'),
     postseason: required(game.postseason, path, row, 'postseason'),
     start: Date.parse(required(game.date, path, row, 'date')),
     startPrecision: StartPrecision.DATE_TIME,
-    home: toMlbPlayoffTeam(required(game.home_team, path, row, 'home_team'), path),
-    away: toMlbPlayoffTeam(required(game.away_team, path, row, 'away_team'), path),
     state: game.status_state,
     // A side's runs are its score; the vendor sends no line before the first pitch.
     homeScore: game.home_team_data?.runs ?? null,
     awayScore: game.away_team_data?.runs ?? null,
-  };
+  }, teams === null ? null : { home: toMlbPlayoffTeam(teams.home, path), away: toMlbPlayoffTeam(teams.away, path) });
 }
 
 /** Whether a team is an MLB club, in the American or the National League. */

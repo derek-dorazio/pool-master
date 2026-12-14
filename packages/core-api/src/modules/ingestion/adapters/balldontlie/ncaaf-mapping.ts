@@ -15,9 +15,9 @@
 
 import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, type Sport, StartPrecision } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
-import type { ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
+import type { ProviderGameTeams, ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
-import { bothTeamsStated, CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
+import { bothTeamsStated, CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted, listedTeamsOf, statusHasStarted } from './competition-status';
 import type { NcaafGame, NcaafTeam } from './ncaaf-contract';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { teamConference } from './team-conference';
@@ -38,7 +38,9 @@ const gameName = (game: NcaafGame) => `game ${game.id === undefined ? '(no id)' 
  * One event for a season's games, which must be at least one: the season's whole slate, since the
  * vendor marks no playoff game. It is the Season's slate, named by the vendor's season id (#2182,
  * 10h.2d), as the NFL's is: its events are found by their Season slots and hold no copy of the id.
- * Each game is a play at its feed week (none when the feed sends no week) with its two teams.
+ * Each game is a play at its feed week (none when the feed sends no week) with its two teams. A
+ * game listed before its teams are known (#3252) is no play: with no week a slot takes, and no
+ * teams, nothing could place it but a guess; the slate gives its kickoff to its round's one match.
  */
 export function toNcaafSeasonEvent(sport: Sport, season: number, games: readonly NcaafGame[], path: string): SportEvent {
   const times = games.map((game) => Date.parse(required(game.date, path, gameName(game), 'date')));
@@ -49,13 +51,16 @@ export function toNcaafSeasonEvent(sport: Sport, season: number, games: readonly
     sport,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
-    providerSlots: games.map((game, index) => ({
-      place: game.week === undefined ? null : seasonPlace(ProviderSeasonType.WHOLE_SEASON, game.week),
-      startsAt: new Date(times[index]),
-      endsAt: new Date(times[index]),
-      teams: teamFeedIdsOf(game, path),
-      gameIds: [providerGameIdOf(game, path)],
-    })),
+    providerSlots: games.flatMap((game, index) => {
+      const teams = teamFeedIdsOf(game, path);
+      return teams === null ? [] : [{
+        place: game.week === undefined ? null : seasonPlace(ProviderSeasonType.WHOLE_SEASON, game.week),
+        startsAt: new Date(times[index]),
+        endsAt: new Date(times[index]),
+        teams: [teams.homeExternalId, teams.awayExternalId],
+        gameIds: [providerGameIdOf(game, path)],
+      }];
+    }),
     teams: teamsNamedBy(games.flatMap((game) => [game.home_team?.id, game.visitor_team?.id])),
   };
 }
@@ -69,24 +74,22 @@ const providerGameIdOf = (game: NcaafGame, path: string) => String(required(game
  * already the one confirmed, so a scheduled game carries no place of its own (#2442, #2165). The feed names no venue, so the home team it names is the home side.
  */
 export function toNcaafScheduledGames(games: readonly NcaafGame[], path: string): ProviderScheduledGame[] {
-  return games.map((game) => {
-    const [homeTeamExternalId, awayTeamExternalId] = teamFeedIdsOf(game, path);
-    return {
-      games: [{ providerGameId: providerGameIdOf(game, path), gameNumber: 1 }],
-      homeTeamExternalId,
-      awayTeamExternalId,
-      scheduledAt: { at: new Date(required(game.date, path, gameName(game), 'date')), precision: StartPrecision.DATE_TIME },
-    };
-  });
+  return games.map((game) => ({
+    games: [{ providerGameId: providerGameIdOf(game, path), gameNumber: 1 }],
+    teams: teamFeedIdsOf(game, path),
+    scheduledAt: { at: new Date(required(game.date, path, gameName(game), 'date')), precision: StartPrecision.DATE_TIME },
+  }));
 }
 
-/** A game's home and visiting teams by their feed ids. */
-function teamFeedIdsOf(game: NcaafGame, path: string): [home: string, visitor: string] {
+/** A game's home and visiting teams by their feed ids; null for a game listed before its teams are known (#3252). */
+function teamFeedIdsOf(game: NcaafGame, path: string): ProviderGameTeams | null {
+  const teams = listedTeamsOf(game.home_team, game.visitor_team, { path, game: gameName(game), homeField: 'home_team', awayField: 'visitor_team' }, statusHasStarted(game.status_state));
+  if (teams === null) return null;
   const name = gameName(game);
-  return [
-    participantFeedId(required(required(game.home_team, path, name, 'home_team').id, path, name, 'home_team.id')),
-    participantFeedId(required(required(game.visitor_team, path, name, 'visitor_team').id, path, name, 'visitor_team.id')),
-  ];
+  return {
+    homeExternalId: participantFeedId(required(teams.home.id, path, name, 'home_team.id')),
+    awayExternalId: participantFeedId(required(teams.away.id, path, name, 'visitor_team.id')),
+  };
 }
 
 export function toNcaafTeamParticipant(sport: Sport, team: NcaafTeam, path: string): ProviderParticipant {
@@ -110,6 +113,8 @@ export function toNcaafTeamParticipant(sport: Sport, team: NcaafTeam, path: stri
 export function teamsOfGames(sport: Sport, games: readonly NcaafGame[], path: string): ProviderParticipant[] {
   const field = new Map<string, ProviderParticipant>();
   for (const game of games) {
+    // A game listed before its teams are known (#3252) adds none.
+    if (game.home_team === undefined && game.visitor_team === undefined) continue;
     for (const team of [required(game.home_team, path, gameName(game), 'home_team'), required(game.visitor_team, path, gameName(game), 'visitor_team')]) {
       const participant = toNcaafTeamParticipant(sport, team, path);
       field.set(participant.externalId, participant);

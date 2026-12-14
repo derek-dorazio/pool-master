@@ -16,9 +16,10 @@ import { START_END_DATE_REQUEST } from './provider-slot-places';
 import { readRoster } from './roster-read';
 import { wnbaGameListSchema, wnbaPlayerListSchema, wnbaStandingListSchema, wnbaTeamListSchema, type WnbaGame, type WnbaStanding, type WnbaTeam } from './wnba-contract';
 import { participantFeedId } from './participant-feed-id';
-import { type PlayoffGame, type PlayoffTeam } from './series-playoffs';
+import { listedPlayoffGame, type ListedPlayoffGame, type PlayoffTeam } from './series-playoffs';
 import type { PlayoffsSource, SeriesLeaguePaths } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
+import { listedTeamsOf, statusHasStarted } from './competition-status';
 import { StartPrecision } from '@poolmaster/shared/domain';
 
 /** A field the document leaves optional but without which a row cannot be placed or scored. */
@@ -37,21 +38,21 @@ export function toWnbaPlayoffTeam(team: WnbaTeam, path: string): PlayoffTeam {
   };
 }
 
-export function toWnbaPlayoffGame(game: WnbaGame, path: string): PlayoffGame {
+/** A game with both its teams, or none while the league lists it before they are known (#3252). */
+export function toWnbaPlayoffGame(game: WnbaGame, path: string): ListedPlayoffGame {
   const row = `game ${game.id === undefined ? '(no id)' : String(game.id)}`;
-  return {
+  const teams = listedTeamsOf(game.home_team, game.visitor_team, { path, game: row, homeField: 'home_team', awayField: 'visitor_team' }, statusHasStarted(game.status_state));
+  return listedPlayoffGame({
     id: required(game.id, path, row, 'id'),
     season: required(game.season, path, row, 'season'),
     // A game that does not say whether it is a playoff game cannot be placed.
     postseason: required(game.postseason, path, row, 'postseason'),
     start: Date.parse(required(game.date, path, row, 'date')),
     startPrecision: StartPrecision.DATE_TIME,
-    home: toWnbaPlayoffTeam(required(game.home_team, path, row, 'home_team'), path),
-    away: toWnbaPlayoffTeam(required(game.visitor_team, path, row, 'visitor_team'), path),
     state: game.status_state,
     homeScore: game.home_score ?? null,
     awayScore: game.away_score ?? null,
-  };
+  }, teams === null ? null : { home: toWnbaPlayoffTeam(teams.home, path), away: toWnbaPlayoffTeam(teams.away, path) });
 }
 
 

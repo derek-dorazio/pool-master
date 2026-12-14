@@ -349,7 +349,7 @@ describe('IngestionPersistence', () => {
     it('writes the whole feed\'s field and hands its games sync every feed game for an event of a feed-fielded competition, though its matchday slots are placed by date window (#2241)', async () => {
       const createField = jest.fn().mockResolvedValue([{ id: 'sport-event-participant-1', participantId: 'participant-1' }]);
       const domainEvents = new RecordingDomainEvents();
-      const games: SportEventDetail['games'] = [{ games: [{ providerGameId: 'match-1', gameNumber: 1 }], homeTeamExternalId: 'team-a', awayTeamExternalId: 'team-b', scheduledAt: timed(new Date('2026-06-12T19:00:00.000Z')) }];
+      const games: SportEventDetail['games'] = [{ games: [{ providerGameId: 'match-1', gameNumber: 1 }], teams: { homeExternalId: 'team-a', awayExternalId: 'team-b' }, scheduledAt: timed(new Date('2026-06-12T19:00:00.000Z')) }];
       const prisma = fieldSyncPrisma({
         externalId: 'golfer-01',
         eventRow: linkedRow(),
@@ -370,7 +370,7 @@ describe('IngestionPersistence', () => {
     it('adds no feed team to the field of an event whose competition takes its field from its seats, and hands its games sync the feed\'s games, which date the matches its seated teams play', async () => {
       const createField = jest.fn().mockResolvedValue([]);
       const domainEvents = new RecordingDomainEvents();
-      const games: SportEventDetail['games'] = [{ games: [{ providerGameId: 'semifinal-1', gameNumber: 1 }], homeTeamExternalId: 'team-a', awayTeamExternalId: 'team-b', scheduledAt: timed(new Date('2026-12-31T19:00:00.000Z')) }];
+      const games: SportEventDetail['games'] = [{ games: [{ providerGameId: 'semifinal-1', gameNumber: 1 }], teams: { homeExternalId: 'team-a', awayExternalId: 'team-b' }, scheduledAt: timed(new Date('2026-12-31T19:00:00.000Z')) }];
       const prisma = fieldSyncPrisma({
         externalId: 'golfer-01',
         eventRow: linkedRow(),

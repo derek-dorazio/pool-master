@@ -36,7 +36,10 @@ git grep -nw "<name>" -- packages clients/poolmaster tests scripts docs rules .c
 
 For a fact held under no single name (a year from the clock, a round found by position, a
 web helper restating a server rule), use the matching search from `rules/review-triggers.md`
-§9 *Reviewing for hard-coded rules*, and read the hits. Group the hits by the slice that will
+§9 *Reviewing for hard-coded rules*, and read the hits. Do the same for every fact a slice
+adds or changes, not only those it retires, on both sides: a new API answer retires no name,
+and the web's copy goes by another one (`rules/workflow-rules.md` §1 *Grounding a plan in
+code before it is reviewed*). Group the hits by the slice that will
 own them. Every hit has exactly one owner, including tests, test builders, the test-data
 loader, the browser journeys and docs.
 
@@ -44,7 +47,7 @@ loader, the browser journeys and docs.
 
 Use the sections in `rules/workflow-rules.md` §1 *A slice ticket is a checklist*: Scope (with
 the model home for each fact), Retires and Readers (the hits from step 2, pasted, not
-summarised), Tests (the test types each scope line needs, from the table in `rules/testing-rules.md` §2
+summarised, web and server), Facts on a one-sided ticket, Tests (the test types each scope line needs, from the table in `rules/testing-rules.md` §2
 *Which tests a change needs*, plus query-count cases and failing tests first for defects), Blocked
 by and Done when. A ticket that says only "see the plan, section N" is not written yet.
 

@@ -574,6 +574,12 @@ every review of a ticketed slice also reads the ticket against the whole branch:
 4. **The fact is not now held twice.** When the slice moves a fact into the model, search for
    the old computation by what it computes, not by its name (§9 item 5), so a copy under
    another name does not survive beside the new column.
+5. **Both sides changed together.** When the slice adds or changes a fact a screen shows or
+   decides, the web reads the new answer and no web copy of the computation is left (§9
+   items 5 and 13 over the screens that show it), in this PR (`architecture-principles.md`
+   §2 principle 3, *One computation per fact*). A one-sided ticket's *Facts* line
+   (`workflow-rules.md` §1 *A slice ticket is a checklist*) is checked against the code: a
+   web-only diff that shows or decides a fact with no API source is blocking.
 
 ## 11. Reviewing data access
 
