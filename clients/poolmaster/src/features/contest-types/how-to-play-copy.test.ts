@@ -1,7 +1,7 @@
+import { sportWord } from '@poolmaster/shared/display-strings';
 import { ContestType, Sport } from '@poolmaster/shared/domain';
 import { describe, expect, it } from 'vitest';
 import { FORMAT_GUIDES } from './format-guides';
-import { SPORT_BLURBS } from './sport-blurbs';
 
 /** A word read from the display strings, not a missing key echoed back as its own name. */
 function isWritten(text: string): boolean {
@@ -10,7 +10,7 @@ function isWritten(text: string): boolean {
 
 describe('How to Play copy', () => {
   it('gives every sport a written line on How to Play', () => {
-    const lines = Object.values(Sport).map((sport) => SPORT_BLURBS[sport]);
+    const lines = Object.values(Sport).map((sport) => sportWord(sport, 'blurb'));
     expect(lines.filter((line) => !isWritten(line))).toEqual([]);
   });
 

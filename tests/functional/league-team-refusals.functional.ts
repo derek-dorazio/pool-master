@@ -20,6 +20,8 @@ import {
   sendLeagueInvitations,
   updateLeagueSquad,
 } from '@poolmaster/shared/generated/hey-api';
+import { SquadMembershipResponseSchema, TeamOwnerInvitationResponseSchema } from '@poolmaster/shared/dto';
+import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { ContestType } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, seedContestFixture, type RegisteredUserContext } from './builders';
@@ -156,6 +158,7 @@ describe('Team refusals and owner routes (#2687)', () => {
     const { league, commissioner, member, memberTeamId } = await leagueWithMember();
     const coOwner = await buildRegisteredUser();
     const invited = await createSquadOwnerInvitation({ client: member.client, path: { id: league.id, squadId: memberTeamId }, body: { email: coOwner.email } });
+    expectMatchesSchema(TeamOwnerInvitationResponseSchema, invited.data);
     expect(invited.data?.invitation.status).toBe('ACCEPTED');
 
     const again = await addSquadOwner({ client: member.client, path: { id: league.id, squadId: memberTeamId }, body: { userId: coOwner.userId } });
@@ -164,7 +167,7 @@ describe('Team refusals and owner routes (#2687)', () => {
     const last = await removeSquadOwner({ client: commissioner.client, path: { id: league.id, squadId: memberTeamId, userId: member.userId } });
 
     expect(again.response?.status).toBeLessThan(300);
-    expect(again.data?.membership.status).toBe('ACTIVE');
+    expect(expectMatchesSchema(SquadMembershipResponseSchema, again.data).membership.status).toBe('ACTIVE');
     expectFunctionalError(other, { status: 400, code: 'SQUAD_MEMBERSHIP_CONFLICT' });
     expect(removed.response?.status).toBeLessThan(300);
     expectFunctionalError(last, { status: 400, code: 'SQUAD_OWNER_REMOVE_REQUIRES_MULTIPLE_OWNERS' });

@@ -160,18 +160,28 @@ describe('check-display-strings (#1956)', () => {
     ]);
   });
 
-  it('passes a label map on the allowlist, fails one that is not, and fails an allowlist entry whose map is gone', () => {
-    const maps = { 'web/a.ts': [{ enumName: 'Sport', line: 3 }], 'web/b.ts': [{ enumName: 'ContestStatus', line: 9 }] };
-    const failures = labelMapFailures(maps, { 'web/a.ts': ['Sport'], 'web/c.ts': ['CupTrophy'] });
-    assert.equal(failures.length, 2);
-    assert.match(failures[0], /^web\/b\.ts:9 maps ContestStatus to words of its own/);
-    assert.match(failures[1], /web\/c\.ts no longer maps CupTrophy to words/);
-    assert.deepEqual(labelMapFailures(maps, { 'web/a.ts': ['Sport'], 'web/b.ts': ['ContestStatus'] }), []);
+  it('fails every label map outside the display-string modules, each with its file and line', () => {
+    const maps = { 'web/b.ts': [{ enumName: 'ContestStatus', line: 9 }], 'web/a.ts': [{ enumName: 'PlanCap', line: 1 }, { enumName: 'PlanCap', line: 9 }] };
+    const failures = labelMapFailures(maps);
+    assert.equal(failures.length, 3);
+    assert.match(failures[0], /^web\/a\.ts:1 maps PlanCap to words of its own/);
+    assert.match(failures[2], /^web\/b\.ts:9 maps ContestStatus to words of its own/);
+    assert.deepEqual(labelMapFailures({}), []);
   });
 
-  it('counts two maps of the same enum in one file as two allowlist entries', () => {
-    const maps = { 'web/a.ts': [{ enumName: 'PlanCap', line: 1 }, { enumName: 'PlanCap', line: 9 }] };
-    assert.equal(labelMapFailures(maps, { 'web/a.ts': ['PlanCap'] }).length, 1);
-    assert.deepEqual(labelMapFailures(maps, { 'web/a.ts': ['PlanCap', 'PlanCap'] }), []);
+  it('fails an enumLine enum that misses a value, names a value not its own, or is not a shared enum', () => {
+    const module = { enum: {}, error: {}, enumLine: { PlanCap: { A: 'a', Z: 'z' }, Nope: { X: 'x' } } };
+    const failures = completenessFailures('en-US', module, { PlanCap: ['A', 'B'] }, []).filter((line) => line.includes('enumLine'));
+    assert.deepEqual(failures, [
+      'en-US: enumLine PlanCap has no sentence for B.',
+      'en-US: enumLine PlanCap has a sentence for Z, which is not one of its values.',
+      'en-US: enumLine Nope is not a shared enum.',
+    ]);
+  });
+
+  it('fails an enumLine enum no source file reads through enumLine', () => {
+    const module = { enumLine: { PlanCap: { A: 'a' }, LeaguePlan: { FREE: 'f' } } };
+    const failures = unusedKeyFailures(module, ["enumLine('PlanCap', cap)"]);
+    assert.deepEqual(failures, ["en-US: enumLine LeaguePlan is read nowhere. Delete it, or read it through enumLine('LeaguePlan', …)."]);
   });
 });

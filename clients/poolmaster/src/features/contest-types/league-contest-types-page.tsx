@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString, sportWord } from '@poolmaster/shared/display-strings';
 import { useQueries } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 import { useParams } from 'react-router';
@@ -16,7 +16,6 @@ import { Heading, PageHeader, QueryState, refetchFailed, SectionCard } from '@/f
 import { getLogger } from '@/lib/logger';
 import { buildLeagueContestCatalog, contestTypeCount } from './contest-catalog';
 import { ContestTypeTileCard } from './contest-type-tile';
-import { SPORT_BLURBS } from './sport-blurbs';
 import { EveryLeagueCard } from './every-league-card';
 import { SportChipRow } from './sport-chip-row';
 import { useSportLeagueChoice } from './sport-league-choice';
@@ -113,7 +112,7 @@ export function LeagueContestTypesPage() {
             <SportChipRow choice={choice} className="md:hidden" sports={filterable} testId="contest-types-sport-chips" />
             <div className="scroll-mt-4 space-y-10" id={CONTEST_TYPES_ANCHOR}>
               {shownSports.map((sport) => (
-                <SectionCard bare help={SPORT_BLURBS[sport.sport]} key={sport.sport} testId={`contest-types-sport-${sport.sport}`} title={sport.name}>
+                <SectionCard bare help={sportWord(sport.sport, 'blurb')} key={sport.sport} testId={`contest-types-sport-${sport.sport}`} title={sport.name}>
                   {sport.groups.map((group) => (
                     <div className="space-y-3" key={group.sportLeagueId}>
                       <Heading level={4} variant="eyebrow">{group.name}</Heading>

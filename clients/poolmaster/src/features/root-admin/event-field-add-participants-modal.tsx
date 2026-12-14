@@ -4,6 +4,8 @@ import { useMemo, useState } from 'react';
 import { addEventParticipants } from '@/lib/api';
 import {
   Button,
+  ErrorState,
+  LoadingState,
   PickerModal,
   showToast,
   Text,
@@ -122,16 +124,22 @@ export function EventFieldAddParticipantsModal({
   }
 
   const emptyMessage = rosterQuery.isLoading
-    ? 'Loading roster...'
-    : searchTerm !== ''
-      ? `No new ${participant.many} matched that search.`
-      : `Every active ${participant.one} in this ${sportLeague.one} is already in the field.`;
+    ? <LoadingState body="Loading roster..." size="plain" />
+    : rosterQuery.isError
+      ? (
+        <ErrorState
+          body={extractErrorMessage(rosterQuery.error, { fallback: `We could not load this ${sportLeague.one}'s roster.` })}
+          onRetry={() => void rosterQuery.refetch()}
+          size="plain"
+        />
+      )
+      : searchTerm !== ''
+        ? `No new ${participant.many} matched that search.`
+        : `Every active ${participant.one} in this ${sportLeague.one} is already in the field.`;
 
   const failure = addMutation.isError
     ? extractErrorMessage(addMutation.error, { fallback: `We could not add the selected ${participant.many}.` })
-    : rosterQuery.isError
-      ? extractErrorMessage(rosterQuery.error, { fallback: `We could not load this ${sportLeague.one}'s roster.` })
-      : null;
+    : null;
 
   return (
     <PickerModal<AddCandidate>

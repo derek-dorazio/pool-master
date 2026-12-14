@@ -1621,6 +1621,8 @@ ruleTester.run('no-clock-year-or-league-tables', noClockYearOrLeagueTables, {
     'const month = date.getUTCMonth();',
     // Date arithmetic that is not a season, with its reason.
     '// poolmaster-allow-clock-year: the last day of a month for billing\nconst last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0));',
+    // A whole Record<Sport, …> names every sport, so the compiler holds it complete.
+    'const scenes: Record<Sport, Scene> = { GOLF: golf };',
     // A table keyed by a status or a plan is not a fact about a league.
     'const tones: Record<SportEventStatus, string> = {};',
     'const caps: Record<LeaguePlan, number> = {};',
@@ -1629,26 +1631,22 @@ ruleTester.run('no-clock-year-or-league-tables', noClockYearOrLeagueTables, {
     // A lookup by id.
     'const byId = new Map<string, League>();',
     'const bySport = new Map<Sport, SportLeagueDto>();',
-    // A file at or under its baseline passes.
-    { code: 'const y = now.getUTCFullYear();', filename: 'legacy.ts', options: [{ baseline: { 'legacy.ts': 1 } }] },
   ],
   invalid: [
     { code: 'const year = new Date().getUTCFullYear();', errors: [{ messageId: 'clockYear' }] },
     { code: 'const year = today.getFullYear() - 1;', errors: [{ messageId: 'clockYear' }] },
-    { code: 'const months: Record<Sport, number> = {};', errors: [{ messageId: 'leagueTable' }] },
     { code: 'const windows: Readonly<Record<ProviderLeagueCode, string>> = {};', errors: [{ messageId: 'leagueTable' }] },
     { code: 'const editions = new Map<SportLeagueCode, number>([[SportLeagueCode.NFL, 1]]);', errors: [{ messageId: 'leagueTable' }] },
     { code: 'type T = Record<NcaaTournamentLeague, { window: string }>;', errors: [{ messageId: 'leagueTable' }] },
     // A marker needs a reason, and one that excuses nothing is reported.
     { code: '// poolmaster-allow-clock-year\nconst y = d.getUTCFullYear();', errors: [{ messageId: 'missingReason' }] },
     { code: '// poolmaster-allow-clock-year: nothing here\nconst m = d.getUTCMonth();', errors: [{ messageId: 'unusedAllow' }] },
-    // A file over its baseline reports every hit, so it cannot add one.
+    // A marker never excuses a table, and a partial sport table or a league-keyed one still fails.
     {
-      code: 'const a = d.getUTCFullYear();\nconst b = e.getUTCFullYear();',
-      filename: 'legacy.ts',
-      options: [{ baseline: { 'legacy.ts': 1 } }],
-      errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
+      code: '// poolmaster-allow-clock-year: a drawing per league\nconst scenes: Record<SportLeagueCode, Scene> = {};',
+      errors: [{ messageId: 'unusedAllow' }, { messageId: 'leagueTable' }],
     },
+    { code: 'const some: Partial<Record<Sport, number>> = {};', errors: [{ messageId: 'leagueTable' }] },
   ],
 });
 
@@ -1758,7 +1756,6 @@ ruleTester.run('no-positional-pick', noPositionalPick, {
     // Sorted by a declared field, then first, says the order it relies on.
     'events.sort(byStartsAt);\n// poolmaster-allow-position: sorted by startsAt, the earliest event\nconst first = events.at(0);',
     '// poolmaster-allow-position: the one Season this nested create writes\nconst id = created.seasons[0]?.id;',
-    { code: 'const g = series.games[0];', filename: 'legacy.ts', options: [{ baseline: { 'legacy.ts': 1 } }] },
   ],
   invalid: [
     { code: 'const final = rounds.at(-1);', errors: [{ messageId: 'positionalPick' }] },
@@ -1771,12 +1768,6 @@ ruleTester.run('no-positional-pick', noPositionalPick, {
     { code: '// poolmaster-allow-position: nothing here\nconst x = 1;', errors: [{ messageId: 'unusedAllow' }] },
     // A marker excuses one pick: a second list in the same statement still needs its own reason.
     { code: '// poolmaster-allow-position: sorted ascending, the last round is the final\nconst pair = [rounds.at(-1), games[0]];', errors: [{ messageId: 'positionalPick' }] },
-    {
-      code: 'const a = rounds[0];\nconst b = games.at(-1);',
-      filename: 'legacy.ts',
-      options: [{ baseline: { 'legacy.ts': 1 } }],
-      errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
-    },
   ],
 });
 
@@ -1848,12 +1839,10 @@ ruleTester.run('no-raw-sql', noRawSql, {
     {
       code: '// poolmaster-allow-raw-sql: a row lock (SELECT … FOR UPDATE): Prisma has no row locks\nawait tx.$queryRaw`SELECT id FROM "contests" WHERE id = ${id}::uuid FOR UPDATE`;',
       filename: 'locks.ts',
-      options: [{ baseline: { 'locks.ts': 1 } }],
     },
     {
       code: '// poolmaster-allow-raw-sql: a set-based update from unnest arrays\nawait prisma.$executeRaw<number>`UPDATE x SET y = 1`;',
       filename: 'locks.ts',
-      options: [{ baseline: { 'locks.ts': 1 } }],
     },
   ],
   invalid: [
@@ -1863,7 +1852,6 @@ ruleTester.run('no-raw-sql', noRawSql, {
     {
       code: '// poolmaster-allow-raw-sql: dynamic table name\nawait prisma.$queryRawUnsafe(sql);',
       filename: 'locks.ts',
-      options: [{ baseline: { 'locks.ts': 1 } }],
       errors: [{ messageId: 'unusedAllow' }, { messageId: 'unsafe' }],
     },
     { code: 'await tx.$executeRawUnsafe(`DELETE FROM ${table}`);', errors: [{ messageId: 'unsafe' }] },
@@ -1871,17 +1859,14 @@ ruleTester.run('no-raw-sql', noRawSql, {
     {
       code: '// poolmaster-allow-raw-sql: a row lock\nawait tx.$queryRaw`SELECT id FROM ${Prisma.raw(table)} FOR UPDATE`;',
       filename: 'locks.ts',
-      options: [{ baseline: { 'locks.ts': 1 } }],
       errors: [{ messageId: 'unsafe' }],
     },
-    { code: '// poolmaster-allow-raw-sql\nawait tx.$queryRaw`SELECT 1`;', filename: 'locks.ts', options: [{ baseline: { 'locks.ts': 1 } }], errors: [{ messageId: 'missingReason' }] },
+    { code: '// poolmaster-allow-raw-sql\nawait tx.$queryRaw`SELECT 1`;', filename: 'locks.ts', errors: [{ messageId: 'missingReason' }] },
     { code: '// poolmaster-allow-raw-sql: nothing here\nconst x = 1;', errors: [{ messageId: 'unusedAllow' }] },
-    // A new marker beyond the file's count is a raise a reviewer must see.
+    // Each marker excuses only its own call: a second raw query needs its own reason.
     {
-      code: '// poolmaster-allow-raw-sql: a row lock\nawait tx.$queryRaw`SELECT 1 FOR UPDATE`;\n// poolmaster-allow-raw-sql: another row lock\nawait tx.$queryRaw`SELECT 2 FOR UPDATE`;',
-      filename: 'locks.ts',
-      options: [{ baseline: { 'locks.ts': 1 } }],
-      errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
+      code: '// poolmaster-allow-raw-sql: a row lock\nawait tx.$queryRaw`SELECT 1 FOR UPDATE`;\nawait tx.$queryRaw`SELECT 2 FOR UPDATE`;',
+      errors: [{ messageId: 'rawSql' }],
     },
   ],
 });

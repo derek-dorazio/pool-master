@@ -1,8 +1,7 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString, sportWord } from '@poolmaster/shared/display-strings';
 import { formatContestTypeName, type EventPageAddress } from '@poolmaster/shared/domain';
 import type { EventPageDto, EventPageOfferDto } from '@/lib/api';
 import { daysUntil } from '@/features/shared/ui';
-import { SPORT_BLURBS } from '@/features/contest-types/sport-blurbs';
 
 /** One way to play as its card tells it: the contest type, a line on how it plays, a few facts. */
 export interface EventPageOfferCopy {
@@ -137,7 +136,7 @@ export function eventPageCopy(page: Pick<EventPageDto, 'sport' | 'sportUrlSegmen
   return copyEntryAt(page) ?? {
     name: nameFromUrlSegment(page.urlSegment),
     eyebrow: '',
-    hook: SPORT_BLURBS[page.sport],
+    hook: sportWord(page.sport, 'blurb'),
     picksClose: displayString('page.eventPages.fallbackPicksClose'),
     leagueName: displayString('page.eventPages.fallbackLeagueName'),
     offers: {},
