@@ -703,6 +703,8 @@ describe('the sync findings routes (contract)', () => {
     expect(Object.fromEntries([error, warning, info, resolved, waived].map((finding) => [finding.id, needsAction.get(finding.id)]))).toEqual({
       [error.id]: true, [warning.id]: true, [info.id]: false, [resolved.id]: false, [waived.id]: false,
     });
+    // The menu's count and the list's flags are one rule: the count is the list's needsAction rows, whatever else the table holds.
+    expect(listed.filter((finding) => finding.needsAction)).toHaveLength(ProviderSyncFindingCountsResponseSchema.parse(countRes.json()).needsAction);
     expect(listed.filter((finding) => [error.id, warning.id, info.id].includes(finding.id)).map((finding) => finding.severity)).toEqual([
       ProviderSyncFindingSeverity.ERROR, ProviderSyncFindingSeverity.WARNING, ProviderSyncFindingSeverity.INFO,
     ]);

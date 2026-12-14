@@ -378,7 +378,7 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     const rows = await this.prisma.providerSyncFinding.findMany({
       include: FINDING_INCLUDE,
       // The severity enum is declared most serious first (ERROR, WARNING, INFO), so it sorts that way.
-      orderBy: [{ severity: 'asc' }, { lastSeenAt: 'desc' }, { id: 'asc' }],
+      orderBy: [{ lastSeenAt: 'desc' }, { id: 'asc' }],
     });
     return this.toFindings(rows);
   }

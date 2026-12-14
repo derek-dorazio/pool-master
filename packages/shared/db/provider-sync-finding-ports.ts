@@ -192,7 +192,7 @@ export interface ProviderSyncFindingRepository {
    * many changed.
    */
   escalateOpenOfLeagueValues(question: OfLeagueAtProvider & { providerValues: readonly string[] }, severity: ProviderSyncFindingSeverity, seenAt: Date): Promise<number>;
-  /** Every finding kept, with its league, event, Provider and changer: most serious first (#3308), then most recently seen first. */
+  /** Every finding kept, with its league, event, Provider and changer: most recently seen first. */
   findAll(): Promise<ProviderSyncFinding[]>;
   /**
    * The OPEN findings of each kind in its league about one of its provider values, as `findAll`

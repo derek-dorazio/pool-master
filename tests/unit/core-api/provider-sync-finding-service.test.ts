@@ -892,6 +892,21 @@ describe('ProviderSyncFindingService reads', () => {
     await expect(findings.get('finding-1')).resolves.toEqual(finding());
   });
 
+  it('lists the most serious first by the severity\'s declared order, keeping the repository\'s most-recently-seen order within a severity', async () => {
+    const { ERROR, WARNING, INFO } = ProviderSyncFindingSeverity;
+    const table = inMemoryFindings([
+      finding({ id: 'info-newest', severity: INFO }),
+      finding({ id: 'warning-newer', severity: WARNING }),
+      finding({ id: 'error-newer', severity: ERROR }),
+      finding({ id: 'warning-older', severity: WARNING }),
+      finding({ id: 'error-older', severity: ERROR }),
+    ]);
+
+    const listed = await service({ repository: table.repository }).findings.list();
+
+    expect(listed.map((row) => row.id)).toEqual(['error-newer', 'error-older', 'warning-newer', 'warning-older', 'info-newest']);
+  });
+
   it('answers 404 SYNC_FINDING_NOT_FOUND for an unknown finding', async () => {
     await expect(service().findings.get('missing')).rejects.toMatchObject({ code: 'SYNC_FINDING_NOT_FOUND', statusCode: 404 });
   });
