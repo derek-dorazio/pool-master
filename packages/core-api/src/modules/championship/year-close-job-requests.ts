@@ -7,7 +7,7 @@
 
 import { z } from 'zod';
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 
 /** A league and the year to close. */
 export const CloseLeagueChampionshipYearJobPayloadSchema = z.object({
@@ -17,7 +17,7 @@ export const CloseLeagueChampionshipYearJobPayloadSchema = z.object({
 export type CloseLeagueChampionshipYearJobPayload = z.infer<typeof CloseLeagueChampionshipYearJobPayloadSchema>;
 
 /** The year-end job for one league's year. */
-export function closeLeagueChampionshipYearJob(jobs: Pick<BackgroundJobQueue, 'request'>, payload: CloseLeagueChampionshipYearJobPayload): BackgroundJobRequest {
+export function closeLeagueChampionshipYearJob(jobs: JobRequests, payload: CloseLeagueChampionshipYearJobPayload): BackgroundJobRequest {
   return jobs.request(BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR, payload, {
     dedupeKey: `${BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR}:${payload.leagueId}:${String(payload.championshipYear)}`,
   });

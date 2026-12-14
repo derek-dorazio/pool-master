@@ -7,7 +7,7 @@
 
 import { z } from 'zod';
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 
 export const ContestEntryRemindersJobPayloadSchema = z.object({
   contestId: z.string().min(1),
@@ -19,7 +19,7 @@ export type ContestEntryRemindersJobPayload = z.infer<typeof ContestEntryReminde
  * contest still waiting for its first try, so a sweep that finds the contest again before it runs
  * queues nothing more.
  */
-export function contestEntryRemindersJob(jobs: Pick<BackgroundJobQueue, 'request'>, contestId: string): BackgroundJobRequest {
+export function contestEntryRemindersJob(jobs: JobRequests, contestId: string): BackgroundJobRequest {
   return jobs.request(BackgroundJobType.CONTEST_ENTRY_REMINDERS, { contestId }, {
     dedupeKey: `${BackgroundJobType.CONTEST_ENTRY_REMINDERS}:${contestId}`,
   });

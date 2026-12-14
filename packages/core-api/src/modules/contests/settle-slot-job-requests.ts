@@ -9,8 +9,8 @@
 
 import { z } from 'zod';
 import { BackgroundJobType, isSlotStatusSettled, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import { RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import { QueuesJobs, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 import type { ContestSettlementService } from './contest-settlement-service';
@@ -36,7 +36,7 @@ export type SettleContestJobPayload = z.infer<typeof SettleContestJobPayloadSche
  * The job for one slot that just finished. A finished slot never moves again, so one such job per
  * slot is all there is; its dedupe key keeps it one however often it is asked for.
  */
-function settleSlotContestsJob(jobs: Pick<BackgroundJobQueue, 'request'>, payload: { seasonSlotId: string; sportEventId: string; settleAt: Date }): BackgroundJobRequest {
+function settleSlotContestsJob(jobs: JobRequests, payload: { seasonSlotId: string; sportEventId: string; settleAt: Date }): BackgroundJobRequest {
   return jobs.request(BackgroundJobType.SETTLE_SLOT_CONTESTS, { ...payload, settleAt: payload.settleAt.toISOString() }, {
     dedupeKey: `${BackgroundJobType.SETTLE_SLOT_CONTESTS}:${payload.seasonSlotId}`,
   });
@@ -47,7 +47,7 @@ function settleSlotContestsJob(jobs: Pick<BackgroundJobQueue, 'request'>, payloa
  * two of its slots finishing before it runs settle it once: the job reads the contest's slots as
  * they then stand and settles every finished one not settled yet.
  */
-export function settleContestJob(jobs: Pick<BackgroundJobQueue, 'request'>, contestId: string, settleAt: Date): BackgroundJobRequest {
+export function settleContestJob(jobs: JobRequests, contestId: string, settleAt: Date): BackgroundJobRequest {
   return jobs.request(BackgroundJobType.SETTLE_CONTEST, { contestId, settleAt: settleAt.toISOString() }, {
     dedupeKey: `${BackgroundJobType.SETTLE_CONTEST}:${contestId}`,
   });
@@ -79,7 +79,8 @@ export function settleContestJobHandler(settlement: Pick<ContestSettlementServic
     const settled = await settlement.settleContest(payload.contestId, { settleAt: new Date(payload.settleAt) });
     // A contest picking players waits on its Games' final box scores (#2670): the job looks again,
     // and never gives up, since it must not settle on unseen stats; a root admin is told meanwhile.
-    if (settled.recheckAt !== null) return new RunAgainLater(settled.recheckAt, `contest ${payload.contestId} waits on final box scores`);
+    const { waiting } = settled;
+    if (waiting !== null) return new QueuesJobs(waiting.readJobs, () => new RunAgainLater(waiting.recheckAt, `contest ${payload.contestId} waits on final box scores`));
     return { changedCount: settled.slotsSettled + (settled.completed ? 1 : 0) };
   };
 }

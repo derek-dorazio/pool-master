@@ -5,7 +5,7 @@
  */
 
 import type { BackgroundJobRequest, BackgroundJobType } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { SportEventChangedNotice } from '../notifications/contest-notices';
 import type { DomainEventOf, DomainEventType } from './domain-event';
 
@@ -14,7 +14,7 @@ import type { DomainEventOf, DomainEventType } from './domain-event';
  * built (`index.ts`), so a missing wire fails typecheck rather than queue nothing.
  */
 export interface DomainEventHandlerContext {
-  queue: Pick<BackgroundJobQueue, 'request'>;
+  queue: JobRequests;
   /** The contests told an event was moved or cancelled (#1458, #1464), or a slot's tiebreaker game replaced (#2016). */
   sportEventChanged: Pick<SportEventChangedNotice, 'sportEventChangedJobs' | 'tiebreakerGamesChangedJobs'>;
 }
