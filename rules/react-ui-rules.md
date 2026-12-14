@@ -214,7 +214,6 @@ that folder: the shared package's build leaves it out, and the API never imports
 These apply to a feature folder not yet moved to generated options. Add no new entry to the
 factory for a folder that has moved.
 
-
 - Define feature query keys in `clients/poolmaster/src/lib/query-keys.ts` or a
   feature-owned factory exported through that module.
 - Query keys must encode the domain identity they depend on (`leagueId`,

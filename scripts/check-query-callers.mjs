@@ -14,7 +14,8 @@
  *     from the caller's own optional parameter (a pass-through answers to that caller's callers).
  *   - **Route query parameters.** Each query parameter of a route in the OpenAPI document is sent by
  *     at least one production client call: a call of a generated-SDK function, imported from the
- *     SDK (`<operationId>({ query: { ... } })`, or its generated query options `<operationId>Options(...)`), in the web app's source, a repo script or core-api
+ *     SDK (`<operationId>({ query: { ... } })`, or its generated query options
+ *     `<operationId>Options(...)`), in the web app's source, a repo script or core-api
  *     source; a `GET` by path with `params` in an operational script (the QA residue sweep); or a
  *     URL the API itself writes (`?<name>=` in core-api source, such as an email's unsubscribe
  *     link). A call with no options sends nothing; each arm of a conditional spread in a `query`
