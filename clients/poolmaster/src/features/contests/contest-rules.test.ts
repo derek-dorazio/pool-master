@@ -97,8 +97,8 @@ describe('contest rules form', () => {
   });
 
   it('refuses a picks-per-tier or entry limit that is not a positive whole number', () => {
-    expect(parseContestRules({ ...valid, picksPerTier: '0' }, ContestType.TIERED, NO_TIERS, GOLFER).error).toBe('Picks per tier must be a positive whole number.');
-    expect(parseContestRules({ ...valid, maxEntriesPerTeam: '1.5' }, ContestType.TIERED, SIX_TIERS, GOLFER).error).toBe('Entries per member must be a positive whole number.');
+    expect(parseContestRules({ ...valid, picksPerTier: '0' }, ContestType.TIERED, NO_TIERS, GOLFER).error).toBe('Picks per tier must be a whole number of at least 1.');
+    expect(parseContestRules({ ...valid, maxEntriesPerTeam: '1.5' }, ContestType.TIERED, SIX_TIERS, GOLFER).error).toBe('Entries per member must be a whole number of at least 1.');
   });
 
   it('refuses more picks per tier than the API offers for the event\'s smallest tier, naming that size', () => {
@@ -109,7 +109,7 @@ describe('contest rules form', () => {
   it('leaves picks per tier and scores that count to the API while the event\'s tiers are not filled', () => {
     expect(parseContestRules({ ...valid, picksPerTier: '9', countedScores: '40' }, ContestType.TIERED, NO_TIERS, GOLFER).configuration)
       .toEqual({ contestType: ContestType.TIERED, picksPerTier: 9, countedScores: 40, maxEntriesPerSquad: 2 });
-    expect(parseContestRules({ ...valid, countedScores: '0' }, ContestType.TIERED, NO_TIERS, GOLFER).error).toBe('Scores that count must be a positive whole number.');
+    expect(parseContestRules({ ...valid, countedScores: '0' }, ContestType.TIERED, NO_TIERS, GOLFER).error).toBe('Scores that count must be a whole number of at least 1.');
   });
 
   it('turns a Clutch Card\'s fields into its own configuration and names players, not the event\'s participants, in its errors', () => {
@@ -119,12 +119,13 @@ describe('contest rules form', () => {
       .toBe('Scores that count must be between 1 and the 6 players picked.');
   });
 
-  it('checks a count only for a whole number until a setup brings the API\'s limits', () => {
+  it("checks each count against its range in the rules request schema before a setup brings the API's limits", () => {
     const unbounded: ContestRulesBounds = { limits: null, fixedEntryLimit: null, tieredRosterChoices: [] };
-    expect(parseContestRules({ ...valid, rosterSize: '13', countedScores: '4' }, ContestType.BUDGET_PICK, unbounded, GOLFER).error).toBeNull();
-    expect(parseContestRules({ ...valid, rosterSize: '0' }, ContestType.BUDGET_PICK, unbounded, GOLFER).error).toBe('Golfers per entry must be a positive whole number.');
-    expect(parseContestRules({ ...valid, picksPerEntry: '0' }, ContestType.RANDOM_DRAW, unbounded, GOLFER).error).toBe('Golfers per entry must be a positive whole number.');
-    expect(parseContestRules({ ...valid, maxSquaresPerEntry: '0' }, ContestType.SQUARES, unbounded, GOLFER).error).toBe('Boxes per entry must be a positive whole number.');
+    expect(parseContestRules({ ...valid, rosterSize: '12', countedScores: '4' }, ContestType.BUDGET_PICK, unbounded, GOLFER).error).toBeNull();
+    expect(parseContestRules({ ...valid, rosterSize: '13', countedScores: '4' }, ContestType.BUDGET_PICK, unbounded, GOLFER).error).toBe('Golfers per entry must be between 1 and 12.');
+    expect(parseContestRules({ ...valid, rosterSize: '0' }, ContestType.BUDGET_PICK, unbounded, GOLFER).error).toBe('Golfers per entry must be between 1 and 12.');
+    expect(parseContestRules({ ...valid, picksPerEntry: '0' }, ContestType.RANDOM_DRAW, unbounded, GOLFER).error).toBe('Golfers per entry must be between 1 and 12.');
+    expect(parseContestRules({ ...valid, maxSquaresPerEntry: '0' }, ContestType.SQUARES, unbounded, GOLFER).error).toBe('Boxes per entry must be between 1 and 100.');
   });
 
   it('turns budget fields into budget rules, leaving the salary cap to the event', () => {
