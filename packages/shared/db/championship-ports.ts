@@ -20,10 +20,7 @@ export interface FinalContest {
  * or after `finishedSince`; those of every year that went final at or after `finishedSince`
  * (League Home's recent finals, #3135); or the listed contests.
  */
-export type FinalContestFilter =
-  | { championshipYear: number; finishedSince?: Date }
-  | { finishedSince: Date }
-  | { contestIds: readonly string[] };
+export type FinalContestFilter = { championshipYear: number; finishedSince?: Date } | { contestIds: readonly string[] };
 
 /** A slot definition a contest covers, as its perpetual trophy is keyed and named by (#2024). */
 export interface TrophySlotDefinition {
@@ -102,6 +99,11 @@ export interface ChampionshipRepository {
    * Due: a since-window: League Home's recent finals, the contests ended or settled in the last few days.
    */
   findFinalContests(leagueId: string, filter: FinalContestFilter): Promise<FinalContest[]>;
+  /**
+   * The league's completed contests of every championship year that went final at or after the
+   * moment (#3135): League Home's recent finals, which can count in two years around a year's close.
+   */
+  findFinalContestsSince(leagueId: string, since: Date): Promise<FinalContest[]>;
   /** How many entries each contest named has (#2022), keyed by contest id; a contest with none is left out. */
   countContestEntries(contestIds: readonly string[]): Promise<ReadonlyMap<string, number>>;
   /** The contests named that the squad has an entry in, placed or not (#2022: a team's Past contests), each once. */

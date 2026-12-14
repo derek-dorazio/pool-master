@@ -2,7 +2,7 @@
  * Prisma adapter for the ChampionshipRepository port (#863).
  */
 
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import type { ChampionshipRepository, FinalContest, FinalContestFilter, TrophyContest } from '@poolmaster/shared/db';
 import { compareCoveredSlots, contestCountsInCup, ContestStatus, previousSeasonIds, type ContestSquadFinish, type SettledContestSquadFinish, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
@@ -119,21 +119,25 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
   }
 
   async findFinalContests(leagueId: string, filter: FinalContestFilter): Promise<FinalContest[]> {
+    return this.findCompletedContests({
+      leagueId,
+      ...('contestIds' in filter
+        ? { id: { in: [...filter.contestIds] } }
+        : {
+          championshipYear: filter.championshipYear,
+          ...(filter.finishedSince !== undefined && wentFinalSince(filter.finishedSince)),
+        }),
+    });
+  }
+
+  async findFinalContestsSince(leagueId: string, since: Date): Promise<FinalContest[]> {
+    return this.findCompletedContests({ leagueId, ...wentFinalSince(since) });
+  }
+
+  /** The completed contests a fixed where picks, each with its sports league's name. */
+  private async findCompletedContests(where: Prisma.ContestWhereInput): Promise<FinalContest[]> {
     const rows = await this.prisma.contest.findMany({
-      where: {
-        leagueId,
-        status: ContestStatus.COMPLETED,
-        ...('contestIds' in filter
-          ? { id: { in: [...filter.contestIds] } }
-          : {
-            ...('championshipYear' in filter && { championshipYear: filter.championshipYear }),
-            // Went final at or after the moment: its end, or for a contest with no end the time it
-            // settled, as the history list dates a contest.
-            ...(filter.finishedSince !== undefined && {
-              OR: [{ endsAt: { gte: filter.finishedSince } }, { endsAt: null, settledAt: { gte: filter.finishedSince } }],
-            }),
-          }),
-      },
+      where: { ...where, status: ContestStatus.COMPLETED },
       select: {
         id: true,
         name: true,
@@ -228,4 +232,12 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
       }];
     });
   }
+}
+
+/**
+ * Went final at or after the moment: its end, or for a contest with no end the time it settled,
+ * as the history list dates a contest.
+ */
+function wentFinalSince(since: Date): Prisma.ContestWhereInput {
+  return { OR: [{ endsAt: { gte: since } }, { endsAt: null, settledAt: { gte: since } }] };
 }

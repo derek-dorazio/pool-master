@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import type { GetSquadYearQuery, ListContestResultsQuery, ListRecentlyFinalContestsQuery } from '@poolmaster/shared/dto';
+import type { GetSquadYearQuery, ListContestResultsQuery, ListRecentlyFinalContestsQuery, SquadLatestContestsResponseSchema } from '@poolmaster/shared/dto';
+import type { z } from 'zod';
 import { sendError } from '../../core/error-handler';
 import { toContestResultSummaryDto, toHistorySummaryDto, toPerpetualTrophyDto, toRecordDto, toRecurringSportLeagueDto, toSquadHistoryDto, toSquadYearDto } from '../../mappers/history.mapper';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
@@ -87,7 +88,8 @@ export function createHistoryHandlers(
   ): Promise<void> {
     try {
       const latest = await service.listSquadLatestContests(request.params.id, request.params.squadId);
-      return reply.send({ contests: latest.contests.map(toContestResultSummaryDto), hasMore: latest.hasMore });
+      const body: z.infer<typeof SquadLatestContestsResponseSchema> = { contests: latest.contests.map(toContestResultSummaryDto), hasMore: latest.hasMore };
+      return reply.send(body);
     } catch (error) {
       if (error instanceof HistorySquadNotFoundError) {
         return sendError(reply, 404, error.code, error.message);

@@ -225,7 +225,7 @@ export interface RecurringSportLeagueView {
 }
 
 export interface HistoryServiceDeps {
-  finishes: Pick<ChampionshipRepository, 'findByLeague' | 'findByLeagueYear' | 'findFinalContests' | 'findSquadPlaces' | 'countContestEntries' | 'findEnteredContestIds' | 'findTrophyContests'>;
+  finishes: Pick<ChampionshipRepository, 'findByLeague' | 'findByLeagueYear' | 'findFinalContests' | 'findFinalContestsSince' | 'findSquadPlaces' | 'countContestEntries' | 'findEnteredContestIds' | 'findTrophyContests'>;
   squads: Pick<SquadRepository, 'findById' | 'findByLeague'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   championship: Pick<ChampionshipService, 'getAllYears' | 'getYear' | 'listYears' | 'scoringOf'>;
@@ -240,12 +240,12 @@ export interface HistoryServiceDeps {
 }
 
 /** How long a contest stays on League Home's More contests once it is final (#1763), before only My team lists it. */
-export const RECENTLY_FINAL_DAYS = 3;
+const RECENTLY_FINAL_DAYS = 3;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** How many of a team's newest past contests My team shows before All (#1763). */
-export const LATEST_PAST_CONTESTS = 3;
+const LATEST_PAST_CONTESTS = 3;
 
 /** A team's newest past contests, and whether All would show more. */
 export interface SquadLatestContestsView {
@@ -475,12 +475,6 @@ export class HistoryService {
   }
 
   /**
-   * The contests that went final in a championship year, newest first. Unfiltered, every one,
-   * counted or not. For a squad, only the counted contests it placed in (its Played count); with a
-   * place, only those it finished in that place (its matrix cell). Each contest carries the finish
-   * of `finishOf`, else of the filtered squad: any finish of `finishOf` in it, counted or not.
-   */
-  /**
    * The contests that went final in the last `RECENTLY_FINAL_DAYS` days (#1763, #3135), newest
    * first, whatever championship year each counts in: League Home's More contests. Each carries
    * `finishOf`'s finish, as a year's list does. The window is the API's, so the web neither keeps
@@ -489,7 +483,7 @@ export class HistoryService {
   async listRecentlyFinal(leagueId: string, finishOf: string | undefined): Promise<ContestResultView[]> {
     const finishedSince = new Date(this.deps.now().getTime() - RECENTLY_FINAL_DAYS * DAY_MS);
     // The years the recent finals count in: usually one, two around a year's close.
-    const recent = await this.deps.finishes.findFinalContests(leagueId, { finishedSince });
+    const recent = await this.deps.finishes.findFinalContestsSince(leagueId, finishedSince);
     const years = [...new Set(recent.map((contest) => contest.championshipYear))];
     const lists = await Promise.all(years.map((year) => this.listYearContests(leagueId, year, { finishOf, finishedSince })));
     const views = lists.flat().sort(newestFinalFirst);
@@ -526,6 +520,13 @@ export class HistoryService {
     };
   }
 
+  /**
+   * The contests that went final in a championship year, newest first. Unfiltered, every one,
+   * counted or not. For a squad, only the counted contests it placed in (its Played count); with a
+   * place, only those it finished in that place (its matrix cell). Each contest carries the finish
+   * of `finishOf`, else of the filtered squad: any finish of `finishOf` in it, counted or not.
+   * With `enteredOnly`, only the contests `finishOf`'s team entered.
+   */
   async listYearContests(leagueId: string, year: number, filter: ContestResultFilter = {}): Promise<ContestResultView[]> {
     const { squadId, place } = filter;
     const finishOf = filter.finishOf ?? squadId;

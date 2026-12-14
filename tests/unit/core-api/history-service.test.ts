@@ -327,7 +327,7 @@ describe('HistoryService (#837)', () => {
     const read = jest.spyOn(finishes, 'findFinalContests');
 
     await expect(service.listRecentlyFinal(LEAGUE, undefined)).resolves.toEqual([]);
-    expect(read).toHaveBeenCalledTimes(1);
+    expect(read).not.toHaveBeenCalled();
   });
 
   it('lists only the contests finishOf\'s team entered when asked for entered contests, placed or not', async () => {

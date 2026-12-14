@@ -89,8 +89,15 @@ export class InMemoryChampionship implements ChampionshipRepository, Pick<League
     return this.finalContests
       .filter((row) => row.leagueId === leagueId && (row.status ?? ContestStatus.COMPLETED) === ContestStatus.COMPLETED && ('contestIds' in filter
         ? filter.contestIds.includes(row.contest.id)
-        : (!('championshipYear' in filter) || row.contest.championshipYear === filter.championshipYear)
+        : row.contest.championshipYear === filter.championshipYear
           && wentFinalSince(row.contest, this.contestSettledAt.get(row.contest.id), filter.finishedSince)))
+      .map((row) => row.contest);
+  }
+
+  async findFinalContestsSince(leagueId: string, since: Date): Promise<FinalContest[]> {
+    return this.finalContests
+      .filter((row) => row.leagueId === leagueId && (row.status ?? ContestStatus.COMPLETED) === ContestStatus.COMPLETED
+        && wentFinalSince(row.contest, this.contestSettledAt.get(row.contest.id), since))
       .map((row) => row.contest);
   }
 

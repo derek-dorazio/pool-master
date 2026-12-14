@@ -24,7 +24,7 @@ describe('SDK Functional: the championship calendar (#2021)', () => {
 
     const currentSeasons = await prisma.sportLeague.findMany({ where: { isActive: true, currentSeasonId: { not: null } }, select: { currentSeason: { select: { championshipYear: true } } } });
     const earliestCurrentSeason = Math.min(...currentSeasons.map((row) => expectDefined(row.currentSeason).championshipYear));
-    expect(await calendar()).toEqual({ currentYear: earliestCurrentSeason, years: [{ championshipYear: earliestCurrentSeason, isClosed: false, settlesAt: null, closesAfter: [], unfinishedContests: [] }] });
+    expect(await calendar()).toEqual({ currentYear: earliestCurrentSeason, offeredYears: [earliestCurrentSeason], years: [{ championshipYear: earliestCurrentSeason, isClosed: false, settlesAt: null, closesAfter: [], unfinishedContests: [] }] });
 
     const { contestId: openId } = await seedContestFixture(league.id, { name: 'Open 2026 pool', contestType: ContestType.TIERED });
     const later = await anySeason(prisma, 2027);

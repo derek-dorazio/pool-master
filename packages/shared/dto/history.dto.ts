@@ -20,7 +20,7 @@ export const ListContestResultsQuerySchema = z.object({
 }).describe('Which year\'s contests to list, for which squad or matrix cell, and whose finish each carries.');
 export type ListContestResultsQuery = z.infer<typeof ListContestResultsQuerySchema>;
 
-export const ListRecentlyFinalContestsQuerySchema = z.object({
+const ListRecentlyFinalContestsQuerySchema = z.object({
   finishOf: z.uuid().optional().describe('The squad whose finish each listed contest carries in squadFinish: the viewer\'s team on League Home. A squad outside the league is 404 SQUAD_NOT_FOUND.'),
 }).describe('Whose finish each recently final contest carries.');
 export type ListRecentlyFinalContestsQuery = z.infer<typeof ListRecentlyFinalContestsQuerySchema>;
@@ -51,7 +51,6 @@ export const SquadLatestContestsResponseSchema = z.object({
   contests: z.array(ContestResultSummaryDtoSchema).describe('The team\'s newest past contests, the ones it entered, newest first, at most three: early in a year they run back into the year before.'),
   hasMore: z.boolean().describe('Whether All would show more: a contest past these, or another year with finished contests.'),
 }).describe('A team\'s latest past contests (#3135), for My team\'s Past contests before All.');
-export type SquadLatestContestsResponse = z.infer<typeof SquadLatestContestsResponseSchema>;
 
 export const ContestResultListResponseSchema = z.object({
   contests: z.array(ContestResultSummaryDtoSchema).describe('Newest final first. Unfiltered: every contest that went final in the year, counted or not. Filtered by squad or cell: only the counted contests the matrix counts there.'),
