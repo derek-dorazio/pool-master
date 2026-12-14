@@ -3,11 +3,12 @@
  * root admin's Findings list, one finding, and the actions on one. Root admin only.
  */
 import type { FastifyInstance } from 'fastify';
+import type { z } from 'zod';
 // Registers ErrorEnvelope, which this module's error responses $ref (#192).
 import '@poolmaster/shared/dto/errors.dto';
 // Registers the named components these routes $ref.
 import '@poolmaster/shared/dto/sync-findings.dto';
-import type { ChangeProviderSyncFindingStatusRequest, LinkProviderSyncFindingSlotRequest, MapProviderSyncFindingParticipantRequest } from '@poolmaster/shared/dto';
+import type { ChangeProviderSyncFindingStatusRequest, LinkProviderSyncFindingSlotRequest, MapProviderSyncFindingParticipantRequest, ProviderSyncFindingCountsResponseSchema } from '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { toProviderSyncFindingDto, toProviderSyncFindingSlotChoiceDto } from '../../../mappers/sync-findings.mapper';
 import { requireAuthUser } from '../../../plugins/auth-guard';
@@ -58,7 +59,8 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
       response: { 200: schemaRef('ProviderSyncFindingCountsResponse'), ...errors() },
     },
   }, async (_request, reply) => {
-    return reply.send({ needsAction: await opts.syncFindings.countNeedingAction() });
+    const body: z.infer<typeof ProviderSyncFindingCountsResponseSchema> = { needsAction: await opts.syncFindings.countNeedingAction() };
+    return reply.send(body);
   });
 
   fastify.get<{ Params: { findingId: string } }>('/:findingId', {

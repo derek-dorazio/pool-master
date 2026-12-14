@@ -75,7 +75,7 @@ const UpcomingStartSlotDtoSchema = z.object({
   games: z.array(UpcomingStartGameDtoSchema).describe('Its Games on the watch, earliest kickoff first, those with none last.'),
 }).describe('A synced Season slot starting in the window, holding an open start finding, or holding a Game that is.');
 
-export const UpcomingStartsQuerySchema = z.object({
+const UpcomingStartsQuerySchema = z.object({
   horizon: z.enum(StartWatchHorizon).optional().describe('How far ahead to read posted starts (#3308): NEXT_2_DAYS (48 hours, the watch\'s own horizon) or NEXT_7_DAYS. Omitted: NEXT_2_DAYS.'),
 }).describe('How far ahead Starting soon reads.');
 export type UpcomingStartsQuery = z.infer<typeof UpcomingStartsQuerySchema>;

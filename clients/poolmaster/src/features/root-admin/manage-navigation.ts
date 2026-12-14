@@ -58,9 +58,6 @@ export const PROFILES_PATH = `${SPORTS_PATH}/profiles`;
 /** The global championship years (#2666), the Sports page's third tab. */
 export const CHAMPIONSHIP_YEARS_PATH = `${SPORTS_PATH}/championship-years`;
 
-/** Where Upcoming starts was, a Sports tab, before it became Findings' Starting soon tab (#3308). */
-export const LEGACY_UPCOMING_STARTS_PATH = `${SPORTS_PATH}/upcoming-starts`;
-
 /**
  * Findings (#3308), the root admin's start page and a top menu item: what needs them, on its Open
  * tab, and what starts soon, on its Starting soon tab.
@@ -121,9 +118,6 @@ export const LEGACY_SYNC_PATH = '/manage/sync';
 
 /** A root admin's manual sync of one event's feeds. */
 export const RUN_EVENT_SYNC_PATH = `${PROVIDERS_PATH}/run-event-sync`;
-
-/** Where Findings was, under Providers, before it became a top menu item (#3308). */
-export const LEGACY_SYNC_FINDINGS_PATH = `${PROVIDERS_PATH}/findings`;
 
 /** The page that maps an unmapped participant finding's feed id to a participant of its league. */
 export function buildSyncFindingMapParticipantPath(findingId: string) {
