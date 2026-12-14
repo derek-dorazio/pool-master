@@ -350,6 +350,12 @@ describe('placePlaysByBracket', () => {
     expect(coded.map((each) => each.place)).toEqual([post(1), post(2)]);
   });
 
+  it('codes a game the feed marks as the postseason with no round by the match its two teams hold, as one with no place (#3214)', () => {
+    const holders = [{ seasonSlotId: 'first-round', teamFeedIds: ['t1', 't8'] as const }];
+
+    expect(placePlaysByBracket([{ ...series(['t8', 't1']), place: post() }], holders, [firstRound, semis]).map((each) => each.place)).toEqual([post(1)]);
+  });
+
   it('makes one play of the games coded for one slot, from the first game\'s start to the last\'s, with every game id', () => {
     const holders = [
       { seasonSlotId: 'first-round', teamFeedIds: ['t1', 't8'] as const },
@@ -457,7 +463,17 @@ describe('matchProviderSlots by calendar week (#2142)', () => {
     const numbered = { ...play(reg(5)), startsAt: new Date('2026-11-03T00:00:00Z'), endsAt: new Date('2026-11-03T00:00:00Z') };
     const postseason = { ...play(post()), startsAt: new Date('2026-11-03T00:00:00Z'), endsAt: new Date('2026-11-03T00:00:00Z') };
 
-    expect(matchProviderSlots([numbered, postseason], [week1]).unmatched).toEqual([numbered, postseason]);
+    const matches = matchProviderSlots([numbered, postseason], [week1]);
+
+    expect({ matched: matches.matched, unmatched: matches.unmatched, unplaced: matches.unplaced }).toEqual({ matched: [], unmatched: [numbered], unplaced: [postseason] });
+  });
+
+  it('leaves a postseason game with no round that no match holds yet unplaced, never in the week its start falls in, even with its teams named (#3214)', () => {
+    const firstRoundSeries = { ...play(post()), startsAt: new Date('2026-11-08T00:00:00Z'), endsAt: new Date('2026-11-12T00:00:00Z'), teams: ['duke', 'army'] };
+
+    const matches = matchProviderSlots(placePlaysByBracket([firstRoundSeries], [], [slot('first-round', post(1))]), [week1, slot('first-round', post(1))]);
+
+    expect({ matched: matches.matched, unplaced: matches.unplaced }).toEqual({ matched: [], unplaced: [firstRoundSeries] });
   });
 });
 

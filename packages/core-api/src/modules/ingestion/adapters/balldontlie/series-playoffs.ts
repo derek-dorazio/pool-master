@@ -60,6 +60,8 @@ export interface PostseasonGames {
 
 /** The place a play-in game is in: its season type alone, as the vendor places it (#2369). */
 const PLAY_IN_PLACE = seasonPlace(ProviderSeasonType.PLAY_IN);
+/** A series game's place: the postseason, with no round, since the vendor names none (#3214). */
+const SERIES_PLACE = seasonPlace(ProviderSeasonType.POSTSEASON);
 
 /** A game's two teams as one key, whichever is at home: two teams meet in one series a postseason. */
 function pairOf(game: PlayoffGame): string {
@@ -115,6 +117,8 @@ export function toPlayoffSeriesGames(games: readonly PlayoffGame[]): ProviderSch
     return {
       // A later game carries its own start (#2773); Game 1's is the series' `scheduledAt`.
       games: series.games.map(({ game, gameNumber }) => ({ providerGameId: String(game.id), gameNumber, ...(gameNumber > 1 && { startsAt: playoffGameStart(game) }) })),
+      // The feed's postseason mark, with no round: found by its two teams, never by a week its start falls in (#3214).
+      slotPlace: SERIES_PLACE,
       homeTeamExternalId: participantFeedId(first.home.id),
       awayTeamExternalId: participantFeedId(first.away.id),
       scheduledAt: playoffGameStart(first),
@@ -135,14 +139,15 @@ export function toPlayoffsEvent(sport: Sport, providerSeasonId: string, { series
     sport,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
-    // The vendor names no round, so a series' play has no place, only its two teams: the events sync
-    // places it in the slot of the bracket match they hold (#2182). The play-in's games are placed
-    // by their season type (#2369).
+    // The vendor names no round, so a series' play is the postseason with no round, and its two teams:
+    // the events sync places it in the slot of the bracket match they hold (#2182), and never in a
+    // regular-season week, even one the playoffs start in (#3214). The play-in's games are placed by
+    // their season type (#2369).
     providerSlots: [...playInSlots(playIn), ...seriesOf(games).map((series) => {
       const first = seriesGameOne(series);
       const times = series.games.map(({ game }) => game.start);
       return {
-        place: null,
+        place: SERIES_PLACE,
         startsAt: new Date(Math.min(...times)),
         endsAt: new Date(Math.max(...times)),
         teams: [participantFeedId(first.home.id), participantFeedId(first.away.id)],

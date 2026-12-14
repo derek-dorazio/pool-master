@@ -14,16 +14,14 @@
  * the request arrived on — which is how the two halves came to disagree about their guards in the
  * first place.
  *
- * `prisma` is a constructor parameter for the three things that are not single-aggregate
- * operations — `$transaction`, the five-table delete cascade, the refresh-token revoke, all
- * in `user-lifecycle.ts` — plus the one column `UserRepository` deliberately never serves,
- * `passwordHash`.
+ * Every write here runs in its caller's unit of work (a write route's), so the several
+ * repository calls of one operation commit together or not at all. `passwordHash`, the one column
+ * `UserRepository` deliberately never serves, is read and set through `UserCredentialsRepository`.
  */
 import type { Clock } from '../../core/clock';
-import type { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import type { FastifyBaseLogger } from 'fastify';
-import type { UserRepository } from '@poolmaster/shared/db';
+import type { PasswordResetTokenRepository, RefreshTokenRepository, UserCredentials, UserCredentialsRepository, UserRepository } from '@poolmaster/shared/db';
 import {
   declaredStatusMove,
   isActiveAccount,
@@ -38,20 +36,12 @@ import {
   type User,
 } from '@poolmaster/shared/domain';
 import { UserOperationError } from './user-errors';
-import { lockMemberRow, moveUserStatus } from '../../adapters';
 import type { PasswordChangedNotifier } from '../auth/password-changed-notifier';
 import type { EmailChangeUndoService } from '../auth/email-change-undo-service';
 import type { PasswordResetService } from '../auth/password-reset-service';
 import { EmailChangedBy } from '../email';
-import { forgettingReads, ReadMemoKey } from '../../core/request-read-memo';
-import {
-  cancelOpenPasswordResetTokens,
-  countUserDeleteDependencies,
-  deleteUserCascade,
-  hasUserDeleteDependencies,
-  requireRootAdminLeft,
-  revokeUserSessions,
-} from './user-lifecycle';
+import { hashRefreshToken } from '../auth/refresh-token-hash';
+import { hasUserDeleteDependencies, requireRootAdminLeft } from './user-lifecycle';
 import { UserAccess, userAccessRefusal, type UserWriteActor } from './user-access';
 
 const BCRYPT_ROUNDS = 12;
@@ -87,7 +77,9 @@ export interface PasswordChangeRequest {
 export class UserService {
   constructor(
     private readonly users: UserRepository,
-    private readonly prisma: PrismaClient,
+    private readonly userCredentials: Pick<UserCredentialsRepository, 'findByUserId' | 'setPasswordHash'>,
+    private readonly refreshTokens: Pick<RefreshTokenRepository, 'revokeAllOfUser'>,
+    private readonly passwordResetTokens: Pick<PasswordResetTokenRepository, 'cancelOpen'>,
     private readonly passwordChanged: PasswordChangedNotifier,
     private readonly emailChanged: Pick<EmailChangeUndoService, 'changeEmail'>,
     private readonly resetLinks: Pick<PasswordResetService, 'sendResetLink'>,
@@ -215,14 +207,11 @@ export class UserService {
     const passwordHash = await bcrypt.hash(request.newPassword, BCRYPT_ROUNDS);
     const changedAt = this.now();
 
-    await forgettingReads(ReadMemoKey.user, () => this.prisma.$transaction(async (tx) => {
-      await tx.user.update({ where: { id: targetUserId }, data: { passwordHash } });
-
-      // Every other session ends; the caller's own stays signed in.
-      await revokeUserSessions(tx, targetUserId, this.now(), request.currentRefreshToken);
-      // A reset link sent before the change must not undo it (#847).
-      await cancelOpenPasswordResetTokens(tx, targetUserId, changedAt);
-    }));
+    await this.userCredentials.setPasswordHash(targetUserId, passwordHash);
+    // Every other session ends; the caller's own stays signed in.
+    await this.revokeSessions(targetUserId, request.currentRefreshToken);
+    // A reset link sent before the change must not undo it (#847).
+    await this.passwordResetTokens.cancelOpen(targetUserId, changedAt);
     this.logger?.info({
       action: 'userService.changePassword.success',
       data: { userId: targetUserId },
@@ -328,21 +317,22 @@ export class UserService {
     if (move === null) throw new Error(`USER_STATUS_MOVES declares no move from ${user.status} to ${status}.`);
     const updated = isActiveAccount({ status })
       ? await this.users.moveStatus(user.id, move)
-      // One transaction, so the account is never out of ACTIVE with live refresh tokens.
-      : await this.rejectingLastRootAdmin('setStatus', user.id, () => forgettingReads(ReadMemoKey.user, () => this.prisma.$transaction(async (tx) => {
+      // One unit of work, so the account is never out of ACTIVE with live refresh tokens.
+      : await this.rejectingLastRootAdmin('setStatus', user.id, async () => {
         // Leaving ACTIVE, an account must not take the platform's last active root admin with it.
         // The root admins' lock comes first; the member's row is among them or is no root admin's.
         if (isActiveAccount(user)) {
-          await requireRootAdminLeft(tx, user, 'This is the only root admin. Promote another root admin before deactivating the account.');
+          await requireRootAdminLeft(this.users, user, 'This is the only root admin. Promote another root admin before deactivating the account.');
         }
         // Behind the member's lock, so a refresh in flight commits its new
         // token first and is revoked with the rest (#1264). The status update would take the same
         // row lock; taking it first says so, and keeps the order if the update ever moves.
-        await lockMemberRow(tx, user.id);
-        if (await moveUserStatus(tx, user.id, move) === null) return null;
-        await revokeUserSessions(tx, user.id, this.now(), keepRefreshToken);
-        return user.id;
-      }))).then((movedId) => (movedId === null ? null : this.requireUser(movedId)));
+        await this.users.lockForSessionChange(user.id);
+        const moved = await this.users.moveStatus(user.id, move);
+        if (moved === null) return null;
+        await this.revokeSessions(user.id, keepRefreshToken);
+        return moved;
+      });
 
     if (updated === null) {
       this.logger?.warn({
@@ -399,7 +389,7 @@ export class UserService {
       );
     }
 
-    const counts = await countUserDeleteDependencies(this.prisma, user.id);
+    const counts = await this.users.countDeleteDependencies(user.id);
     if (hasUserDeleteDependencies(counts)) {
       this.logger?.warn({
         action: 'userService.delete.dependenciesExist',
@@ -412,13 +402,13 @@ export class UserService {
       );
     }
 
-    await this.rejectingLastRootAdmin('delete', user.id, () => forgettingReads(ReadMemoKey.user, () => this.prisma.$transaction(async (tx) => {
+    await this.rejectingLastRootAdmin('delete', user.id, async () => {
       // Belt and braces with the disable gate: a root admin who went inactive before that rule
       // existed can still reach delete, and that must not be the path that empties the
       // root-admin set.
-      await requireRootAdminLeft(tx, user, 'This is the only root admin. Promote another root admin before deleting the account.');
-      await deleteUserCascade(tx, user.id);
-    })));
+      await requireRootAdminLeft(this.users, user, 'This is the only root admin. Promote another root admin before deleting the account.');
+      await this.users.deleteUserCascade(user.id);
+    });
 
     this.logger?.info({
       action: 'userService.delete.success',
@@ -449,16 +439,16 @@ export class UserService {
       return;
     }
 
-    await this.rejectingLastRootAdmin('setRootAdmin', user.id, () => forgettingReads(ReadMemoKey.user, () => this.prisma.$transaction(async (tx) => {
+    await this.rejectingLastRootAdmin('setRootAdmin', user.id, async () => {
       if (!nextValue) {
-        await requireRootAdminLeft(tx, user, 'Cannot remove the last remaining root admin.');
+        await requireRootAdminLeft(this.users, user, 'Cannot remove the last remaining root admin.');
       }
-      await tx.user.update({ where: { id: user.id }, data: { isRootAdmin: nextValue } });
+      await this.users.update(user.id, { isRootAdmin: nextValue });
       if (!nextValue) {
         // Demotion revokes sessions so the removed authority cannot be used until re-login.
-        await revokeUserSessions(tx, user.id, this.now());
+        await this.refreshTokens.revokeAllOfUser(user.id, this.now(), null);
       }
-    })));
+    });
 
     this.logger?.info({
       action: 'userService.setRootAdmin.success',
@@ -578,14 +568,16 @@ export class UserService {
   }
 
   /**
-   * The one read that stays on Prisma: `passwordHash` is a secret, so `UserRepository`
-   * deliberately never returns it, and the password change has to compare against it.
+   * Revokes the user's live refresh tokens, all but the one `keepRefreshToken` names: the
+   * caller's own, when they change their password or inactivate themselves and stay signed in.
    */
-  private async requireCredentials(userId: string): Promise<{ passwordHash: string | null }> {
-    const credentials = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { passwordHash: true },
-    });
+  private revokeSessions(userId: string, keepRefreshToken: string | null | undefined): Promise<number> {
+    return this.refreshTokens.revokeAllOfUser(userId, this.now(), keepRefreshToken ? hashRefreshToken(keepRefreshToken) : null);
+  }
+
+  /** `passwordHash` is a secret `UserRepository` never returns; the password change compares against it. */
+  private async requireCredentials(userId: string): Promise<UserCredentials> {
+    const credentials = await this.userCredentials.findByUserId(userId);
     if (!credentials) {
       throw new UserOperationError(`User not found: ${userId}`, 'USER_NOT_FOUND', 404);
     }

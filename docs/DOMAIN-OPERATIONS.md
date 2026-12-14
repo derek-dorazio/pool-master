@@ -242,8 +242,9 @@ Leaving `ACTIVE` revokes the account's sessions in the same transaction (a membe
 the session they did it from). Neither `INACTIVE` nor `SUSPENDED` counts toward the
 last-root-admin rule, and delete's precondition is "not `ACTIVE`". That rule is
 `requireRootAdminLeft` in `users/user-lifecycle.ts`: every write that takes a root admin out of
-`ACTIVE` or out of the role checks it inside its own transaction, after locking the active root
-admins' rows in id order, so two root admins removing each other at once leave one (#2474). Who may make which move is
+`ACTIVE` or out of the role checks it in the request's unit of work, after
+`UserRepository.lockActiveRootAdmins` locks the active root admins' rows in id order, so two root
+admins removing each other at once leave one (#2474). Who may make which move is
 `userStatusMoveAllowed` in `packages/shared/domain/user-status.ts`; which accounts count as active
 is `isActiveAccount` beside it.
 

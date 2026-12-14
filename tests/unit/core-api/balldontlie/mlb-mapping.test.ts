@@ -1,5 +1,5 @@
 import { expectDefined } from '../../../support/expect-defined';
-import { Sport } from '../../../../packages/shared/domain';
+import { isRoundlessPostseason, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { mlbGameListSchema, mlbTeamListSchema, type MlbGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/mlb-contract';
 import { isMlbClub, toMlbPlayoffGame, toMlbPlayoffTeam } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/mlb-mapping';
@@ -104,10 +104,10 @@ describe('toMlbPlayoffGame', () => {
     });
   });
 
-  it('gives each series one play with no code and its two teams, from Game 1 to its last game, so the events sync places it by the bracket match they hold and never by a counted round', () => {
+  it('gives each series one play marked the postseason with no round and its two teams, from Game 1 to its last game, so the events sync places it by the bracket match they hold and never by a counted round', () => {
     const event = toPlayoffsEvent(Sport.BASEBALL, '2025', { series: postseason2025.map((game) => toMlbPlayoffGame(game, BALLDONTLIE_PATHS.mlb.games)), playIn: [] });
     expect(event.providerSlots).toHaveLength(11);
-    expect(event.providerSlots.every((play) => play.place === null && play.teams?.length === 2)).toBe(true);
+    expect(event.providerSlots.every((play) => isRoundlessPostseason(play.place) && play.teams?.length === 2)).toBe(true);
     expect(event.providerSlots.at(-1)?.endsAt).toEqual(new Date('2025-10-30T23:08:00.000Z'));
   });
 

@@ -930,6 +930,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
   function survivorBoard(contestId: string, weekIds: string[], entries: Array<{ entryId: string; squad: { id: string; name: string }; position: number; displayPosition?: string; weeksSurvived: number; outInWeek1?: { team: string | null }; lifeLostInWeek1?: { team: string } }>): SurvivorLeaderboardModel {
     return {
       contestId,
+      rules: { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true },
       currentWeekId: weekIds.length === 0 ? null : slotOf(world, contestId, expectDefined(weekIds[0])),
       currentWeekLive: false,
       weeks: weekIds.map((sportEventId, index) => ({

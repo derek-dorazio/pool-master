@@ -1661,7 +1661,7 @@ export const autoAssignEventSlotTiers = <ThrowOnError extends boolean = true>(op
 /**
  * Replace a sport event slot's tier assignments
  *
- * Saves the slot's whole set of tier assignments, all or none. Returns the field with the slot's valuations. 409 SPORT_EVENT_TIERS_LOCKED once the set is locked: the event's tier-set slot (its first slot holding a set) at release, any other slot once it starts. 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set. Root admin only. No screen calls it yet. It is kept because it is the only writer of a hand-placed tier, until the Field tab gets its correction or hand-placed tiers are retired. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+ * Saves the slot's whole set of tier assignments, all or none. Returns the field with the slot's valuations. 409 SPORT_EVENT_TIERS_LOCKED once the set is locked: the event's tier-set slot (its first slot holding a set) at release, any other slot once it starts. 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set. Root admin only. No screen calls this route. Kept on purpose (#3081): It is the only writer of a hand-placed tier. Until #3109 decides. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
  */
 export const replaceEventSlotTierAssignments = <ThrowOnError extends boolean = true>(options: Options<ReplaceEventSlotTierAssignmentsData, ThrowOnError>): RequestResult<ReplaceEventSlotTierAssignmentsResponses, ReplaceEventSlotTierAssignmentsErrors, ThrowOnError> => (options.client ?? client).put<ReplaceEventSlotTierAssignmentsResponses, ReplaceEventSlotTierAssignmentsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -2629,7 +2629,7 @@ export const bindParticipantProviderMapping = <ThrowOnError extends boolean = tr
 /**
  * List settings groups
  *
- * Returns every settings group with its value in use, its defaults, whether the value is stored or the defaults, and who last saved it. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+ * Returns every settings group with its value in use, its defaults, whether the value is stored or the defaults, and who last saved it. No screen calls this route. Kept on purpose (#3081): A root admin reads every settings group at once by calling the API. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
  */
 export const listSettingsGroups = <ThrowOnError extends boolean = true>(options?: Options<ListSettingsGroupsData, ThrowOnError>): RequestResult<ListSettingsGroupsResponses, ListSettingsGroupsErrors, ThrowOnError> => (options?.client ?? client).get<ListSettingsGroupsResponses, ListSettingsGroupsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -2666,7 +2666,7 @@ export const updateSettingsGroup = <ThrowOnError extends boolean = true>(options
 /**
  * List recent changes to a settings group
  *
- * Returns the group's most recent saved changes, newest first, with who made each. Root admin API with no screen, kept on purpose: this is the settings audit, read by calling the API. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+ * Returns the group's most recent saved changes, newest first, with who made each. No screen calls this route. Kept on purpose (#3081): It is the settings audit, and a root admin reads it by calling the API. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
  */
 export const listSettingsGroupHistory = <ThrowOnError extends boolean = true>(options: Options<ListSettingsGroupHistoryData, ThrowOnError>): RequestResult<ListSettingsGroupHistoryResponses, ListSettingsGroupHistoryErrors, ThrowOnError> => (options.client ?? client).get<ListSettingsGroupHistoryResponses, ListSettingsGroupHistoryErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

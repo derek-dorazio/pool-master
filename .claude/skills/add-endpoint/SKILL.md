@@ -46,9 +46,10 @@ Contract Documentation Checklist you run before calling the work done.
   generated SDK and OpenAPI descriptions are the frontend's spec. If a frontend question
   exposes a documentation gap, the fix is in the contract source — route summary,
   description, tags, DTO field and enum descriptions — not an answer in chat.
-- **Leaving a deliberate choice out of the description.** A route kept with no screen, or one
-  that answers a certain way because the owner decided it, says so in its `description`, so
-  the next scan does not report it as dead or wrong (`rules/workflow-rules.md` §1 *Decisions
+- **Leaving a deliberate choice out of the contract.** A route kept with no screen declares
+  `noScreen` beside its `access`, and never writes the sentence by hand; one that answers a
+  certain way because the owner decided it says so in its `description`. The next scan then
+  does not report it as dead or wrong (`rules/workflow-rules.md` §1 *Decisions
   are written once, where the thing lives, and logged*).
 - **Changing a leaderboard response without bumping its board format.** Stored boards written
   before the deploy then lack the new field and answer 500. See `rules/service-rules.md` §4

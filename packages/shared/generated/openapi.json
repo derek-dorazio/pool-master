@@ -34625,12 +34625,6 @@
             "maximum": 9007199254740991,
             "description": "The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this."
           },
-          "livesDefault": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991,
-            "description": "The lives a survivor entry has when the rules leave them out."
-          },
           "rankedTopNMax": {
             "description": "The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.",
             "type": [
@@ -34646,11 +34640,10 @@
           "picksPerEntryMax",
           "maxSquaresPerEntryMax",
           "livesMax",
-          "livesDefault",
           "rankedTopNMax"
         ],
         "additionalProperties": false,
-        "description": "The bounds and defaults of the rules a commissioner sets (#2107), the same ones the API checks the rules against."
+        "description": "The bounds of the rules a commissioner sets (#2107), the same ones the API checks the rules against."
       },
       "ContestConfigurationRequest": {
         "description": "Contest rules and entries-per-team limit, one shape per contest type. `contestType` must match the contest's.",
@@ -39713,14 +39706,14 @@
                     ]
                   },
                   "lives": {
-                    "description": "How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.",
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 2
+                    "maximum": 2,
+                    "description": "How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second."
                   },
                   "reuseTeamsOnceAllUsed": {
-                    "description": "Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes.",
-                    "type": "boolean"
+                    "type": "boolean",
+                    "description": "Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams."
                   },
                   "id": {
                     "type": "string",
@@ -39742,6 +39735,8 @@
                 },
                 "required": [
                   "contestType",
+                  "lives",
+                  "reuseTeamsOnceAllUsed",
                   "id",
                   "contestId",
                   "maxEntriesPerSquad"
@@ -39814,12 +39809,6 @@
                 "maximum": 9007199254740991,
                 "description": "The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this."
               },
-              "livesDefault": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 9007199254740991,
-                "description": "The lives a survivor entry has when the rules leave them out."
-              },
               "rankedTopNMax": {
                 "description": "The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.",
                 "type": [
@@ -39835,11 +39824,10 @@
               "picksPerEntryMax",
               "maxSquaresPerEntryMax",
               "livesMax",
-              "livesDefault",
               "rankedTopNMax"
             ],
             "additionalProperties": false,
-            "description": "The bounds and defaults of the rules the commissioner may set on the contest (#2107)."
+            "description": "The bounds of the rules the commissioner may set on the contest (#2107)."
           },
           "fixedEntryLimit": {
             "description": "The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.",
@@ -40809,14 +40797,14 @@
                     ]
                   },
                   "lives": {
-                    "description": "How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.",
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 2
+                    "maximum": 2,
+                    "description": "How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second."
                   },
                   "reuseTeamsOnceAllUsed": {
-                    "description": "Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes.",
-                    "type": "boolean"
+                    "type": "boolean",
+                    "description": "Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams."
                   },
                   "maxEntriesPerSquad": {
                     "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
@@ -40830,6 +40818,8 @@
                 },
                 "required": [
                   "contestType",
+                  "lives",
+                  "reuseTeamsOnceAllUsed",
                   "maxEntriesPerSquad"
                 ],
                 "additionalProperties": false,
@@ -40890,12 +40880,6 @@
                 "maximum": 9007199254740991,
                 "description": "The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this."
               },
-              "livesDefault": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 9007199254740991,
-                "description": "The lives a survivor entry has when the rules leave them out."
-              },
               "rankedTopNMax": {
                 "description": "The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.",
                 "type": [
@@ -40911,11 +40895,10 @@
               "picksPerEntryMax",
               "maxSquaresPerEntryMax",
               "livesMax",
-              "livesDefault",
               "rankedTopNMax"
             ],
             "additionalProperties": false,
-            "description": "The bounds and defaults of the rules a contest from the template may set (#2107)."
+            "description": "The bounds of the rules a contest from the template may set (#2107)."
           },
           "fixedEntryLimit": {
             "description": "The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.",
@@ -41808,14 +41791,14 @@
                         ]
                       },
                       "lives": {
-                        "description": "How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.",
                         "type": "integer",
                         "minimum": 1,
-                        "maximum": 2
+                        "maximum": 2,
+                        "description": "How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second."
                       },
                       "reuseTeamsOnceAllUsed": {
-                        "description": "Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes.",
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams."
                       },
                       "id": {
                         "type": "string",
@@ -41837,6 +41820,8 @@
                     },
                     "required": [
                       "contestType",
+                      "lives",
+                      "reuseTeamsOnceAllUsed",
                       "id",
                       "contestId",
                       "maxEntriesPerSquad"
@@ -41909,12 +41894,6 @@
                     "maximum": 9007199254740991,
                     "description": "The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this."
                   },
-                  "livesDefault": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 9007199254740991,
-                    "description": "The lives a survivor entry has when the rules leave them out."
-                  },
                   "rankedTopNMax": {
                     "description": "The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.",
                     "type": [
@@ -41930,11 +41909,10 @@
                   "picksPerEntryMax",
                   "maxSquaresPerEntryMax",
                   "livesMax",
-                  "livesDefault",
                   "rankedTopNMax"
                 ],
                 "additionalProperties": false,
-                "description": "The bounds and defaults of the rules the commissioner may set on the contest (#2107)."
+                "description": "The bounds of the rules the commissioner may set on the contest (#2107)."
               },
               "fixedEntryLimit": {
                 "description": "The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.",
@@ -42860,14 +42838,14 @@
                           ]
                         },
                         "lives": {
-                          "description": "How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.",
                           "type": "integer",
                           "minimum": 1,
-                          "maximum": 2
+                          "maximum": 2,
+                          "description": "How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second."
                         },
                         "reuseTeamsOnceAllUsed": {
-                          "description": "Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes.",
-                          "type": "boolean"
+                          "type": "boolean",
+                          "description": "Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams."
                         },
                         "maxEntriesPerSquad": {
                           "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
@@ -42881,6 +42859,8 @@
                       },
                       "required": [
                         "contestType",
+                        "lives",
+                        "reuseTeamsOnceAllUsed",
                         "maxEntriesPerSquad"
                       ],
                       "additionalProperties": false,
@@ -42941,12 +42921,6 @@
                       "maximum": 9007199254740991,
                       "description": "The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this."
                     },
-                    "livesDefault": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 9007199254740991,
-                      "description": "The lives a survivor entry has when the rules leave them out."
-                    },
                     "rankedTopNMax": {
                       "description": "The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.",
                       "type": [
@@ -42962,11 +42936,10 @@
                     "picksPerEntryMax",
                     "maxSquaresPerEntryMax",
                     "livesMax",
-                    "livesDefault",
                     "rankedTopNMax"
                   ],
                   "additionalProperties": false,
-                  "description": "The bounds and defaults of the rules a contest from the template may set (#2107)."
+                  "description": "The bounds of the rules a contest from the template may set (#2107)."
                 },
                 "fixedEntryLimit": {
                   "description": "The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.",
@@ -45840,14 +45813,14 @@
                         ]
                       },
                       "lives": {
-                        "description": "How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.",
                         "type": "integer",
                         "minimum": 1,
-                        "maximum": 2
+                        "maximum": 2,
+                        "description": "How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second."
                       },
                       "reuseTeamsOnceAllUsed": {
-                        "description": "Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes.",
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams."
                       },
                       "maxEntriesPerSquad": {
                         "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
@@ -45861,6 +45834,8 @@
                     },
                     "required": [
                       "contestType",
+                      "lives",
+                      "reuseTeamsOnceAllUsed",
                       "maxEntriesPerSquad"
                     ],
                     "additionalProperties": false,
@@ -45921,12 +45896,6 @@
                     "maximum": 9007199254740991,
                     "description": "The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this."
                   },
-                  "livesDefault": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 9007199254740991,
-                    "description": "The lives a survivor entry has when the rules leave them out."
-                  },
                   "rankedTopNMax": {
                     "description": "The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.",
                     "type": [
@@ -45942,11 +45911,10 @@
                   "picksPerEntryMax",
                   "maxSquaresPerEntryMax",
                   "livesMax",
-                  "livesDefault",
                   "rankedTopNMax"
                 ],
                 "additionalProperties": false,
-                "description": "The bounds and defaults of the rules a contest from the template may set (#2107)."
+                "description": "The bounds of the rules a contest from the template may set (#2107)."
               },
               "fixedEntryLimit": {
                 "description": "The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.",
@@ -54026,6 +53994,34 @@
             "type": "string",
             "format": "uuid"
           },
+          "rules": {
+            "type": "object",
+            "properties": {
+              "contestType": {
+                "type": "string",
+                "enum": [
+                  "SURVIVOR"
+                ]
+              },
+              "lives": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2,
+                "description": "How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second."
+              },
+              "reuseTeamsOnceAllUsed": {
+                "type": "boolean",
+                "description": "Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams."
+              }
+            },
+            "required": [
+              "contestType",
+              "lives",
+              "reuseTeamsOnceAllUsed"
+            ],
+            "additionalProperties": false,
+            "description": "The contest's survivor rules, the ones its standings are worked out by (#3162): its lives and whether teams can be picked again. The board words its rules from these and assumes neither."
+          },
           "currentWeekId": {
             "description": "The week the board opens on, by its `contestSeasonSlotId`: the latest week that has started, else the first. Null for a contest with no weeks.",
             "type": [
@@ -54345,6 +54341,7 @@
         },
         "required": [
           "contestId",
+          "rules",
           "currentWeekId",
           "currentWeekLive",
           "weeks",
@@ -56072,18 +56069,20 @@
                     ]
                   },
                   "lives": {
-                    "description": "How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.",
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 2
+                    "maximum": 2,
+                    "description": "How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second."
                   },
                   "reuseTeamsOnceAllUsed": {
-                    "description": "Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes.",
-                    "type": "boolean"
+                    "type": "boolean",
+                    "description": "Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams."
                   }
                 },
                 "required": [
-                  "contestType"
+                  "contestType",
+                  "lives",
+                  "reuseTeamsOnceAllUsed"
                 ],
                 "additionalProperties": false,
                 "description": "Survivor rules: pick one team to win each week, each team once (a cycle, when teams can be picked again). A loss, a tie or a week left unsubmitted costs a life, and the entry is out when its last life is gone; the last entries standing win."
@@ -79864,14 +79863,14 @@
                         ]
                       },
                       "lives": {
-                        "description": "How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.",
                         "type": "integer",
                         "minimum": 1,
-                        "maximum": 2
+                        "maximum": 2,
+                        "description": "How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second."
                       },
                       "reuseTeamsOnceAllUsed": {
-                        "description": "Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes.",
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams."
                       },
                       "maxEntriesPerSquad": {
                         "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
@@ -79885,6 +79884,8 @@
                     },
                     "required": [
                       "contestType",
+                      "lives",
+                      "reuseTeamsOnceAllUsed",
                       "maxEntriesPerSquad"
                     ],
                     "additionalProperties": false,
@@ -79945,12 +79946,6 @@
                     "maximum": 9007199254740991,
                     "description": "The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this."
                   },
-                  "livesDefault": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 9007199254740991,
-                    "description": "The lives a survivor entry has when the rules leave them out."
-                  },
                   "rankedTopNMax": {
                     "description": "The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.",
                     "type": [
@@ -79966,11 +79961,10 @@
                   "picksPerEntryMax",
                   "maxSquaresPerEntryMax",
                   "livesMax",
-                  "livesDefault",
                   "rankedTopNMax"
                 ],
                 "additionalProperties": false,
-                "description": "The bounds and defaults of the rules a contest from the template may set (#2107)."
+                "description": "The bounds of the rules a contest from the template may set (#2107)."
               },
               "fixedEntryLimit": {
                 "description": "The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.",
@@ -81129,14 +81123,14 @@
                               ]
                             },
                             "lives": {
-                              "description": "How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.",
                               "type": "integer",
                               "minimum": 1,
-                              "maximum": 2
+                              "maximum": 2,
+                              "description": "How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second."
                             },
                             "reuseTeamsOnceAllUsed": {
-                              "description": "Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes.",
-                              "type": "boolean"
+                              "type": "boolean",
+                              "description": "Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams."
                             },
                             "maxEntriesPerSquad": {
                               "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
@@ -81150,6 +81144,8 @@
                           },
                           "required": [
                             "contestType",
+                            "lives",
+                            "reuseTeamsOnceAllUsed",
                             "maxEntriesPerSquad"
                           ],
                           "additionalProperties": false,
@@ -81210,12 +81206,6 @@
                           "maximum": 9007199254740991,
                           "description": "The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this."
                         },
-                        "livesDefault": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 9007199254740991,
-                          "description": "The lives a survivor entry has when the rules leave them out."
-                        },
                         "rankedTopNMax": {
                           "description": "The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.",
                           "type": [
@@ -81231,11 +81221,10 @@
                         "picksPerEntryMax",
                         "maxSquaresPerEntryMax",
                         "livesMax",
-                        "livesDefault",
                         "rankedTopNMax"
                       ],
                       "additionalProperties": false,
-                      "description": "The bounds and defaults of the rules a contest from the template may set (#2107)."
+                      "description": "The bounds of the rules a contest from the template may set (#2107)."
                     },
                     "fixedEntryLimit": {
                       "description": "The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.",
@@ -82418,14 +82407,14 @@
                                   ]
                                 },
                                 "lives": {
-                                  "description": "How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.",
                                   "type": "integer",
                                   "minimum": 1,
-                                  "maximum": 2
+                                  "maximum": 2,
+                                  "description": "How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second."
                                 },
                                 "reuseTeamsOnceAllUsed": {
-                                  "description": "Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes.",
-                                  "type": "boolean"
+                                  "type": "boolean",
+                                  "description": "Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams."
                                 },
                                 "maxEntriesPerSquad": {
                                   "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
@@ -82439,6 +82428,8 @@
                               },
                               "required": [
                                 "contestType",
+                                "lives",
+                                "reuseTeamsOnceAllUsed",
                                 "maxEntriesPerSquad"
                               ],
                               "additionalProperties": false,
@@ -82499,12 +82490,6 @@
                               "maximum": 9007199254740991,
                               "description": "The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this."
                             },
-                            "livesDefault": {
-                              "type": "integer",
-                              "minimum": 1,
-                              "maximum": 9007199254740991,
-                              "description": "The lives a survivor entry has when the rules leave them out."
-                            },
                             "rankedTopNMax": {
                               "description": "The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.",
                               "type": [
@@ -82520,11 +82505,10 @@
                             "picksPerEntryMax",
                             "maxSquaresPerEntryMax",
                             "livesMax",
-                            "livesDefault",
                             "rankedTopNMax"
                           ],
                           "additionalProperties": false,
-                          "description": "The bounds and defaults of the rules a contest from the template may set (#2107)."
+                          "description": "The bounds of the rules a contest from the template may set (#2107)."
                         },
                         "fixedEntryLimit": {
                           "description": "The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.",
@@ -83754,14 +83738,14 @@
                                     ]
                                   },
                                   "lives": {
-                                    "description": "How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.",
                                     "type": "integer",
                                     "minimum": 1,
-                                    "maximum": 2
+                                    "maximum": 2,
+                                    "description": "How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second."
                                   },
                                   "reuseTeamsOnceAllUsed": {
-                                    "description": "Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes.",
-                                    "type": "boolean"
+                                    "type": "boolean",
+                                    "description": "Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams."
                                   },
                                   "maxEntriesPerSquad": {
                                     "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
@@ -83775,6 +83759,8 @@
                                 },
                                 "required": [
                                   "contestType",
+                                  "lives",
+                                  "reuseTeamsOnceAllUsed",
                                   "maxEntriesPerSquad"
                                 ],
                                 "additionalProperties": false,
@@ -83835,12 +83821,6 @@
                                 "maximum": 9007199254740991,
                                 "description": "The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this."
                               },
-                              "livesDefault": {
-                                "type": "integer",
-                                "minimum": 1,
-                                "maximum": 9007199254740991,
-                                "description": "The lives a survivor entry has when the rules leave them out."
-                              },
                               "rankedTopNMax": {
                                 "description": "The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.",
                                 "type": [
@@ -83856,11 +83836,10 @@
                               "picksPerEntryMax",
                               "maxSquaresPerEntryMax",
                               "livesMax",
-                              "livesDefault",
                               "rankedTopNMax"
                             ],
                             "additionalProperties": false,
-                            "description": "The bounds and defaults of the rules a contest from the template may set (#2107)."
+                            "description": "The bounds of the rules a contest from the template may set (#2107)."
                           },
                           "fixedEntryLimit": {
                             "description": "The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.",
@@ -109638,7 +109617,7 @@
         "tags": [
           "Events"
         ],
-        "description": "Saves the slot's whole set of tier assignments, all or none. Returns the field with the slot's valuations. 409 SPORT_EVENT_TIERS_LOCKED once the set is locked: the event's tier-set slot (its first slot holding a set) at release, any other slot once it starts. 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set. Root admin only. No screen calls it yet. It is kept because it is the only writer of a hand-placed tier, until the Field tab gets its correction or hand-placed tiers are retired. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "Saves the slot's whole set of tier assignments, all or none. Returns the field with the slot's valuations. 409 SPORT_EVENT_TIERS_LOCKED once the set is locked: the event's tier-set slot (its first slot holding a set) at release, any other slot once it starts. 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set. Root admin only. No screen calls this route. Kept on purpose (#3081): It is the only writer of a hand-placed tier. Until #3109 decides. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {
@@ -109672,6 +109651,11 @@
         "x-roles": [
           "ROOT_ADMIN"
         ],
+        "x-no-screen": {
+          "decision": "#3081",
+          "why": "It is the only writer of a hand-placed tier.",
+          "until": "#3109"
+        },
         "x-rate-limit": {
           "perMinute": 600,
           "per": "user"
@@ -117102,10 +117086,14 @@
         "tags": [
           "Platform"
         ],
-        "description": "Returns every settings group with its value in use, its defaults, whether the value is stored or the defaults, and who last saved it. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "Returns every settings group with its value in use, its defaults, whether the value is stored or the defaults, and who last saved it. No screen calls this route. Kept on purpose (#3081): A root admin reads every settings group at once by calling the API. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "x-roles": [
           "ROOT_ADMIN"
         ],
+        "x-no-screen": {
+          "decision": "#3081",
+          "why": "A root admin reads every settings group at once by calling the API."
+        },
         "x-rate-limit": {
           "perMinute": 600,
           "per": "user"
@@ -117349,7 +117337,7 @@
         "tags": [
           "Platform"
         ],
-        "description": "Returns the group's most recent saved changes, newest first, with who made each. Root admin API with no screen, kept on purpose: this is the settings audit, read by calling the API. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "Returns the group's most recent saved changes, newest first, with who made each. No screen calls this route. Kept on purpose (#3081): It is the settings audit, and a root admin reads it by calling the API. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "parameters": [
           {
             "schema": {
@@ -117364,6 +117352,10 @@
         "x-roles": [
           "ROOT_ADMIN"
         ],
+        "x-no-screen": {
+          "decision": "#3081",
+          "why": "It is the settings audit, and a root admin reads it by calling the API."
+        },
         "x-rate-limit": {
           "perMinute": 600,
           "per": "user"

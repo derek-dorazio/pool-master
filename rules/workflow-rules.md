@@ -389,7 +389,7 @@ hand-placed tier. Four things stop it, and all four are required.
 
   | The decision is about | Its home |
   |---|---|
-  | A route (kept with no screen, kept for root admins, answers a certain way on purpose) | The route's API `description`, or a typed annotation on the route that is rendered into it, so it is in the OpenAPI document and the generated SDK |
+  | A route (kept with no screen, kept for root admins, answers a certain way on purpose) | The route's API `description`, so it is in the OpenAPI document and the generated SDK. A route kept with no screen declares `noScreen` (the deciding ticket, why, and the ticket that ends a keep for now), which the auth guard renders into the description and `x-no-screen` (`service-rules.md` §4) |
   | A table, column, key or enum | Its `///` comment in `schema.prisma` |
   | A concept across tables, or a product choice that holds for now | `rules/domain-model-concepts.md` |
   | How we work | This file |

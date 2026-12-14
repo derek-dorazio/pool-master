@@ -15,7 +15,8 @@ import {
   ContestType,
   SportEventStatus,
   contestEntrySlotStatus,
-  } from '@poolmaster/shared/domain';
+  storedContestRules,
+} from '@poolmaster/shared/domain';
 import type { ContestEntryRoundMatchPredictionRepository } from '@poolmaster/shared/db';
 import {
   PrismaContestConfigurationRepository,
@@ -214,7 +215,7 @@ async function seedSameTeamTwice() {
       scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
-      rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.SURVIVOR }),
+      rulesConfigurationId: await newRulesConfigurationId(prisma, storedContestRules({ contestType: ContestType.SURVIVOR })),
     },
   });
   const stored = expectDefined(await new PrismaContestRepository(prisma).findById(contest.id));
