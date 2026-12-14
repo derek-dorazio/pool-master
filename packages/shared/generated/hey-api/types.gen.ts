@@ -407,7 +407,7 @@ export type RegisterRequest = {
  */
 export type LoginRequest = {
     /**
-     * Username or email used to sign in to an existing account.
+     * Username or email used to sign in to an existing account: as long as the longest email or username an account can have.
      */
     identifier: string;
     /**
@@ -421,7 +421,7 @@ export type LoginRequest = {
  */
 export type PasswordResetRequest = {
     /**
-     * Email or username of the account to reset, matched the same way as sign in.
+     * Email or username of the account to reset, matched the same way as sign in, with the same length limit.
      */
     identifier: string;
 };
@@ -3733,6 +3733,10 @@ export type ChampionshipCalendarResponse = {
             name: string;
         }>;
     }>;
+    /**
+     * The years Championships and a team's history offer in their year picker (#3135), newest first, for the league's plan: with PAST_YEARS every year in `years` and, with CUP_STANDINGS, every season the league has a cup in; without PAST_YEARS only the open years. The pages read this one list and merge nothing.
+     */
+    offeredYears: Array<number>;
 };
 
 /**
@@ -4708,6 +4712,9 @@ export type LeagueListResponse = {
  * League-members response. Each member is the membership edge with the user embedded.
  */
 export type LeagueMembersResponse = {
+    /**
+     * The league's active members in the order they joined, first member first; a client keeps this order.
+     */
     members: Array<{
         /**
          * Membership record identifier.
@@ -5133,6 +5140,10 @@ export type ListLeagueInvitationsResponse = {
          */
         updatedAt: string;
     }>;
+    /**
+     * The join link to share: the newest join link still usable (status PENDING), one of `invitations`; null when the league has none. Older join links keep working until cancelled and are listed with the rest.
+     */
+    joinLinkId: string | null;
 };
 
 /**
@@ -7831,21 +7842,11 @@ export type SportLeagueListQuery = {
 };
 
 /**
- * Which of a sport league's participants to list.
- */
-export type SportLeagueParticipantListQuery = {
-    /**
-     * True lists only the league's test participants, the ones a test event's field takes; false or omitted lists its roster, which holds no test participant.
-     */
-    testData?: boolean;
-};
-
-/**
  * Sport leagues matching the filters.
  */
 export type SportLeagueListResponse = {
     /**
-     * Matching sport leagues, by name.
+     * Matching sport leagues in the platform's sport league order: by their sport's display order, then each league's place among its sport's leagues (unplaced ones after), then by name. A client keeps this order.
      */
     sportLeagues: Array<{
         /**
@@ -12731,6 +12732,20 @@ export type SportEventListQuery = {
      * One Season's events (SportLeagueSeasonDto).
      */
     sportLeagueSeasonId?: string;
+};
+
+/**
+ * Which Season's events to list, and the sync they can run now (the Run event sync page).
+ */
+export type SyncableEventListQuery = {
+    /**
+     * The Season whose events are listed (SportLeagueSeasonDto).
+     */
+    sportLeagueSeasonId: string;
+    /**
+     * The sync the events can run now.
+     */
+    kind: 'FIELD' | 'SCORES';
 };
 
 /**
@@ -23122,6 +23137,9 @@ export type ContestResponse = {
  * Contest-list response.
  */
 export type ContestListResponse = {
+    /**
+     * The current contests in the order every screen lists them: OPEN first, then ACTIVE, then DRAFT, each by startsAt, soonest first, with no start yet last. With `finishedYear`, the finished contests, newest finished first. A client filters this list and keeps its order.
+     */
     contests: Array<{
         id: string;
         name: string;
@@ -37583,21 +37601,17 @@ export type EventPageListQuery = {
      */
     sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
     /**
-     * true: only the pages with a slot coming, the one their primary offer shows (with `contestType`, their soonest offer of that type), soonest first (#1202). Omitted or false: every active page, by sport then display order.
-     */
-    upcoming?: boolean;
-    /**
      * Only offers of this contest type, and only the pages left with one (#2507): the Clutch Card page's calendar asks for CLUTCH_CARD. Omitted: every offer.
      */
     contestType?: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
 };
 
 /**
- * The active event pages.
+ * The active event pages with a slot coming.
  */
 export type EventPageListResponse = {
     /**
-     * The active pages, by sport then display order, or soonest first when only the upcoming ones are asked for. A page between seasons has no offers.
+     * The active pages with a slot coming, the one their primary offer shows (with `contestType`, their soonest offer of that type), soonest first (#1202). A page between seasons has no offers, so it is not listed.
      */
     eventPages: Array<{
         id: string;
@@ -38219,13 +38233,96 @@ export type ListContestResultsQuery = {
      */
     place?: number;
     /**
-     * Only the contests that went final at or after this instant, within the year (#1782): League Home lists the last few days' finals without reading the whole year.
-     */
-    finishedSince?: string;
-    /**
      * The squad whose finish each listed contest carries in squadFinish, without narrowing the list (#1570): any finish of its in the contest, counted or not. Defaults to squadId. A squad outside the league is 404 SQUAD_NOT_FOUND.
      */
     finishOf?: string;
+    /**
+     * True lists only the contests finishOf's squad has an entry in, placed or not (#3135): a team's Past contests, a year at a time. Refused without finishOf or squadId (400 SQUAD_ID_REQUIRED).
+     */
+    enteredOnly?: boolean;
+};
+
+/**
+ * Whose finish each recently final contest carries.
+ */
+export type ListRecentlyFinalContestsQuery = {
+    /**
+     * The squad whose finish each listed contest carries in squadFinish: the viewer's team on League Home. A squad outside the league is 404 SQUAD_NOT_FOUND.
+     */
+    finishOf?: string;
+};
+
+/**
+ * A team's latest past contests (#3135), for My team's Past contests before All.
+ */
+export type SquadLatestContestsResponse = {
+    /**
+     * The team's newest past contests, the ones it entered, newest first, at most three: early in a year they run back into the year before.
+     */
+    contests: Array<{
+        contestId: string;
+        name: string;
+        /**
+         * The sports league its events are in, such as "PGA Tour".
+         */
+        sportLeagueName: string;
+        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
+        /**
+         * When it went final (instant).
+         */
+        completedAt: string;
+        /**
+         * Entries ranked in it; for a squares contest, every entry in it. 0 when nobody placed.
+         */
+        rankedEntryCount: number;
+        /**
+         * COUNTED: squads placed and earned championship points. NOT_COUNTED: its places earn nothing, as the championship profile decides (#2035); not written since cup weights went (#2023). NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes.
+         */
+        count: 'COUNTED' | 'NOT_COUNTED' | 'NO_RESULT' | 'NOT_IN_CHAMPIONSHIP';
+        /**
+         * The squads that finished 1st, several on a tie, in name order; empty when nobody placed, and for a squares contest.
+         */
+        winners: Array<{
+            squadId: string;
+            /**
+             * The squad's current name.
+             */
+            squadName: string;
+            /**
+             * The squad's built-in team icon.
+             */
+            squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
+        }>;
+        /**
+         * The finish of `finishOf`, else of the squadId filter's squad; null without either, when that squad did not place in the contest, and for a squares contest.
+         */
+        squadFinish: {
+            /**
+             * The squad's place from its best entry, 1 best.
+             */
+            place: number;
+            /**
+             * Whether another squad shares this place.
+             */
+            tied: boolean;
+            /**
+             * The place as shown: "T2" for a shared 2nd.
+             */
+            displayPlace: string;
+            /**
+             * Championship points in tenths of a point, as earned at settlement: 725 is 72.5.
+             */
+            points: number;
+        } | null;
+        /**
+         * Whether the squad `squadFinish` is for had an entry in the contest, placed or not: a team's Past contests are the ones it entered. False without `finishOf` or the squadId filter.
+         */
+        squadEntered: boolean;
+    }>;
+    /**
+     * Whether All would show more: a contest past these, or another year with finished contests.
+     */
+    hasMore: boolean;
 };
 
 /**
@@ -46450,13 +46547,13 @@ export type ListContestResultsData = {
          */
         place?: number;
         /**
-         * Only the contests that went final at or after this instant, within the year (#1782): League Home lists the last few days' finals without reading the whole year.
-         */
-        finishedSince?: string;
-        /**
          * The squad whose finish each listed contest carries in squadFinish, without narrowing the list (#1570): any finish of its in the contest, counted or not. Defaults to squadId. A squad outside the league is 404 SQUAD_NOT_FOUND.
          */
         finishOf?: string;
+        /**
+         * True lists only the contests finishOf's squad has an entry in, placed or not (#3135): a team's Past contests, a year at a time. Refused without finishOf or squadId (400 SQUAD_ID_REQUIRED).
+         */
+        enteredOnly?: boolean;
     };
     url: '/api/v1/leagues/{id}/history/contests';
 };
@@ -46490,6 +46587,82 @@ export type ListContestResultsResponses = {
 };
 
 export type ListContestResultsResponse = ListContestResultsResponses[keyof ListContestResultsResponses];
+
+export type GetSquadLatestContestsData = {
+    body?: never;
+    path: {
+        id: string;
+        squadId: string;
+    };
+    query?: never;
+    url: '/api/v1/leagues/{id}/history/squads/{squadId}/latest-contests';
+};
+
+export type GetSquadLatestContestsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+};
+
+export type GetSquadLatestContestsError = GetSquadLatestContestsErrors[keyof GetSquadLatestContestsErrors];
+
+export type GetSquadLatestContestsResponses = {
+    /**
+     * A team's latest past contests (#3135), for My team's Past contests before All.
+     */
+    200: SquadLatestContestsResponse;
+};
+
+export type GetSquadLatestContestsResponse = GetSquadLatestContestsResponses[keyof GetSquadLatestContestsResponses];
+
+export type ListRecentlyFinalContestsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * The squad whose finish each listed contest carries in squadFinish: the viewer's team on League Home. A squad outside the league is 404 SQUAD_NOT_FOUND.
+         */
+        finishOf?: string;
+    };
+    url: '/api/v1/leagues/{id}/history/recently-final';
+};
+
+export type ListRecentlyFinalContestsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+};
+
+export type ListRecentlyFinalContestsError = ListRecentlyFinalContestsErrors[keyof ListRecentlyFinalContestsErrors];
+
+export type ListRecentlyFinalContestsResponses = {
+    /**
+     * A year's final contests.
+     */
+    200: ContestResultListResponse;
+};
+
+export type ListRecentlyFinalContestsResponse = ListRecentlyFinalContestsResponses[keyof ListRecentlyFinalContestsResponses];
 
 export type ListContestConfigTemplatesData = {
     body?: never;
@@ -46666,6 +46839,52 @@ export type CreateEventResponses = {
 };
 
 export type CreateEventResponse = CreateEventResponses[keyof CreateEventResponses];
+
+export type ListSyncableEventsData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * The Season whose events are listed (SportLeagueSeasonDto).
+         */
+        sportLeagueSeasonId: string;
+        /**
+         * The sync the events can run now.
+         */
+        kind: 'FIELD' | 'SCORES';
+    };
+    url: '/api/v1/events/syncable';
+};
+
+export type ListSyncableEventsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListSyncableEventsError = ListSyncableEventsErrors[keyof ListSyncableEventsErrors];
+
+export type ListSyncableEventsResponses = {
+    /**
+     * Sport events matching the filters.
+     */
+    200: SportEventListResponse;
+};
+
+export type ListSyncableEventsResponse = ListSyncableEventsResponses[keyof ListSyncableEventsResponses];
 
 export type DeleteEventData = {
     body?: never;
@@ -47147,6 +47366,45 @@ export type AddEventParticipantsResponses = {
 };
 
 export type AddEventParticipantsResponse = AddEventParticipantsResponses[keyof AddEventParticipantsResponses];
+
+export type ListEventFieldCandidatesData = {
+    body?: never;
+    path: {
+        eventId: string;
+    };
+    query?: never;
+    url: '/api/v1/events/{eventId}/field-candidates';
+};
+
+export type ListEventFieldCandidatesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListEventFieldCandidatesError = ListEventFieldCandidatesErrors[keyof ListEventFieldCandidatesErrors];
+
+export type ListEventFieldCandidatesResponses = {
+    /**
+     * Participant-list response.
+     */
+    200: ParticipantListResponse;
+};
+
+export type ListEventFieldCandidatesResponse = ListEventFieldCandidatesResponses[keyof ListEventFieldCandidatesResponses];
 
 export type RefreshEventParticipantsData = {
     body?: never;
@@ -49796,12 +50054,7 @@ export type ListSportLeagueParticipantsData = {
     path: {
         sportLeagueId: string;
     };
-    query?: {
-        /**
-         * True lists only the league's test participants, the ones a test event's field takes; false or omitted lists its roster, which holds no test participant.
-         */
-        testData?: boolean;
-    };
+    query?: never;
     url: '/api/v1/sport-leagues/{sportLeagueId}/participants';
 };
 
@@ -49826,6 +50079,45 @@ export type ListSportLeagueParticipantsResponses = {
 };
 
 export type ListSportLeagueParticipantsResponse = ListSportLeagueParticipantsResponses[keyof ListSportLeagueParticipantsResponses];
+
+export type ListSportLeagueTestParticipantsData = {
+    body?: never;
+    path: {
+        sportLeagueId: string;
+    };
+    query?: never;
+    url: '/api/v1/sport-leagues/{sportLeagueId}/test-participants';
+};
+
+export type ListSportLeagueTestParticipantsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListSportLeagueTestParticipantsError = ListSportLeagueTestParticipantsErrors[keyof ListSportLeagueTestParticipantsErrors];
+
+export type ListSportLeagueTestParticipantsResponses = {
+    /**
+     * Participant-list response.
+     */
+    200: ParticipantListResponse;
+};
+
+export type ListSportLeagueTestParticipantsResponse = ListSportLeagueTestParticipantsResponses[keyof ListSportLeagueTestParticipantsResponses];
 
 export type UpdateSportLeagueParticipantRankingsData = {
     body: SportLeagueParticipantRankingsRequest;
@@ -50282,10 +50574,6 @@ export type ListEventPagesData = {
          */
         sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
         /**
-         * true: only the pages with a slot coming, the one their primary offer shows (with `contestType`, their soonest offer of that type), soonest first (#1202). Omitted or false: every active page, by sport then display order.
-         */
-        upcoming?: boolean;
-        /**
          * Only offers of this contest type, and only the pages left with one (#2507): the Clutch Card page's calendar asks for CLUTCH_CARD. Omitted: every offer.
          */
         contestType?: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
@@ -50295,7 +50583,7 @@ export type ListEventPagesData = {
 
 export type ListEventPagesResponses = {
     /**
-     * The active event pages.
+     * The active event pages with a slot coming.
      */
     200: EventPageListResponse;
 };

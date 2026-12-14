@@ -1,5 +1,4 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import { useQueries, useQuery } from '@tanstack/react-query';
 import { Check, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { PickOutcome, SportEventStatus, formatPickEmRulesName } from '@poolmaster/shared/domain';
@@ -9,13 +8,13 @@ import { formatPoints } from './bracket-layout';
 import { EventScheduleChip } from './event-schedule-chip';
 import { isMySquadsEntry, totalColumn } from './leaderboard-columns';
 import { LeaderboardFrame, YourBestNote } from './leaderboard-kit';
-import { pickEmBoardGames, pickEmShownWeeks, pickEmWeekCell, pickLabel, reportMissingTeam, teamNameIn, teamNamesOf, type PickEmBoardPick } from './pick-em-board';
+import { pickEmBoardGames, pickEmShownWeeks, pickEmWeekCell, pickLabel, reportMissingTeam, teamNameIn, type PickEmBoardPick } from './pick-em-board';
 import { SeasonWeeksGrid, type SeasonWeeksDetail } from './season-weeks-grid';
 import { useLeaderboardFallback } from './use-leaderboard-fallback';
 import { useContestLeague } from './use-contest-league';
 import { usePickEmLeaderboardQuery } from './use-contest-leaderboard';
-import { eventFieldQueryOptions, useLeaderboardEventGames } from './use-event-games';
-import { gamePicksQueryOptions } from './use-game-picks';
+import { useEventTeamNamesQuery, useLeaderboardEventGames } from './use-event-games';
+import { useGamePicksQueries } from './use-game-picks';
 
 type PickEmRow = PickEmLeaderboardResponse['entries'][number];
 type PickEmWeek = PickEmLeaderboardResponse['weeks'][number];
@@ -81,7 +80,7 @@ function PickCell({ label, pick, testId }: { label: string; pick: Pick<PickEmBoa
  * week's entry slot, its covered slot (18.A0).
  */
 function useOwnWeekPicks(contest: ContestDto, ownEntryIds: readonly string[], weekId: string): ReadonlyMap<string, ReadonlyMap<string, PickEmBoardPick>> {
-  const reads = useQueries({ queries: ownEntryIds.map((entryId) => gamePicksQueryOptions(contest, entryId, weekId)) });
+  const reads = useGamePicksQueries(contest, ownEntryIds, weekId);
   return new Map(ownEntryIds.map((entryId, index) => [entryId, new Map((reads[index]?.data?.games ?? []).flatMap((game) => (game.pick?.sportEventParticipantId ? [[game.sportEventRoundMatchId, {
     sportEventRoundMatchId: game.sportEventRoundMatchId,
     sportEventParticipantId: game.pick.sportEventParticipantId,
@@ -110,7 +109,7 @@ export function PickEmLeaderboard({ contest }: { contest: ContestDto }) {
   const currentEventId = currentWeek?.started ? currentWeek.sportEventId : '';
   const currentSeasonSlotId = contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === currentWeekId)?.seasonSlotId;
   const gamesQuery = useLeaderboardEventGames(currentEventId, contest.status, currentEventId !== '');
-  const namesQuery = useQuery({ ...eventFieldQueryOptions(currentEventId), select: teamNamesOf });
+  const namesQuery = useEventTeamNamesQuery(currentEventId);
   const ownEntryIds = (board?.entries ?? []).filter(isMySquadsEntry(mySquadId)).map((entry) => entry.entryId);
   const ownPicks = useOwnWeekPicks(contest, currentWeekId ? ownEntryIds : [], currentWeekId);
   const fallback = useLeaderboardFallback(leaderboardQuery, { action: 'pickEmLeaderboard.load.failed', contestId });

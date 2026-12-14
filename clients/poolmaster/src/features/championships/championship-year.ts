@@ -9,15 +9,6 @@ export function parseChampionshipYearParam(value: string | undefined): number | 
   return value && /^\d{4}$/.test(value) ? Number(value) : null;
 }
 
-/**
- * The years the Championships page offers, newest first: every championship year and cup season
- * the league has, and the calendar's years (#2021), which always hold the current year, so a
- * league with nothing counted yet still opens it.
- */
-export function championshipYearsOffered(championshipYears: readonly number[], cupSeasons: readonly number[], calendarYears: readonly number[]): number[] {
-  return [...new Set([...calendarYears, ...championshipYears, ...cupSeasons])].sort((left, right) => right - left);
-}
-
 /** Whether the league has closed the year (#2021), as the calendar says; a year it has nothing in is open. */
 export function isChampionshipYearClosed(calendar: ChampionshipCalendarResponse | undefined, year: number): boolean {
   return calendar?.years.some((row) => row.championshipYear === year && row.isClosed) ?? false;

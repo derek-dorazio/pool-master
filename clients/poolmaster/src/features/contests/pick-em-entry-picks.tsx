@@ -1,10 +1,9 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import { useQuery } from '@tanstack/react-query';
 import type { ContestDto } from '@/lib/api';
 import { Text, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
-import { pickEmBoardGames, pickLabel, reportMissingTeam, teamNameIn, teamNamesOf } from './pick-em-board';
-import { eventFieldQueryOptions, eventGamesQueryOptions } from './use-event-games';
-import { gamePicksQueryOptions } from './use-game-picks';
+import { pickEmBoardGames, pickLabel, reportMissingTeam, teamNameIn } from './pick-em-board';
+import { useEventGamesQuery, useEventTeamNamesQuery } from './use-event-games';
+import { useGamePicksQuery } from './use-game-picks';
 
 /** The game, then the pick. */
 const GRID_COLUMNS = 'minmax(6rem,1fr) minmax(48px,auto)';
@@ -25,9 +24,9 @@ export function PickEmEntryPicks({
 }) {
   const { sportEventId } = slot;
   const displayPreferences = useDisplayPreferences();
-  const gamesQuery = useQuery(eventGamesQueryOptions(sportEventId));
-  const namesQuery = useQuery({ ...eventFieldQueryOptions(sportEventId), select: teamNamesOf });
-  const picksQuery = useQuery(gamePicksQueryOptions(contest, entryId, slot.entrySlotId));
+  const gamesQuery = useEventGamesQuery(sportEventId);
+  const namesQuery = useEventTeamNamesQuery(sportEventId);
+  const picksQuery = useGamePicksQuery(contest, entryId, slot.entrySlotId);
   const names = namesQuery.data;
   if (!names || !gamesQuery.data || !picksQuery.data) {
     return null;

@@ -25,18 +25,6 @@ const BUTTON_STYLE_BASELINE = Object.fromEntries(
     .filter(([key]) => !key.startsWith('$')),
 );
 
-// #2107: the DTO-shaped local types each grandfathered web file may still have, by repo path.
-const DTO_SHAPE_BASELINE = Object.fromEntries(
-  Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/dto-shape-baseline.json', import.meta.url), 'utf8')))
-    .filter(([key]) => !key.startsWith('$')),
-);
-
-// #2107: the local enums each grandfathered web file may still have, by repo path.
-const LOCAL_ENUM_BASELINE = Object.fromEntries(
-  Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/local-enum-baseline.json', import.meta.url), 'utf8')))
-    .filter(([key]) => !key.startsWith('$')),
-);
-
 /**
  * Selector sets are hoisted to module scope on purpose.
  *
@@ -752,9 +740,9 @@ export default tseslint.config(
     rules: {
       'poolmaster/no-enum-string-literals': 'error',
       // #2107: no local copy of a generated hey-api type under another name.
-      'poolmaster/no-dto-shaped-local-types': ['error', { baseline: DTO_SHAPE_BASELINE }],
+      'poolmaster/no-dto-shaped-local-types': 'error',
       // #2107: no enum of the web app's own.
-      'poolmaster/no-local-enums': ['error', { baseline: LOCAL_ENUM_BASELINE }],
+      'poolmaster/no-local-enums': 'error',
     },
   },
   {
@@ -1078,10 +1066,10 @@ export default tseslint.config(
     // -------------------------------------------------------------------------
     files: ['tests/**/*.{ts,tsx}'],
     rules: {
-      // Off until #3197, which swaps in the Jest-aware `jest/unbound-method` (34 findings, about
-      // 30 with a plain fix). The core rule's 185 are mostly Jest's `expect(obj.method)`, which
-      // passes the reference to Jest and never calls it unbound.
+      // #3197 — the Jest-aware form: `expect(obj.method)` hands Jest a mock to read, never a call
+      // that loses `this`, which the core rule cannot tell from `const f = obj.method; f()`.
       '@typescript-eslint/unbound-method': 'off',
+      'jest/unbound-method': 'error',
 
       // PERMANENT, settled in #345 Phase 2 PR 2. 178 findings, and the fix the rule
       // accepts is wrong for every one of them.

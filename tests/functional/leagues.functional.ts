@@ -223,7 +223,7 @@ describe('SDK Functional: Leagues', () => {
     }
   });
 
-  it('lists a league\'s pending invites to its commissioner until each is accepted or cancelled, and refuses to cancel one already accepted', async () => {
+  it('lists a league\'s pending invites to its commissioner newest first with the newest usable join link named to share, until each is accepted or cancelled, and refuses to cancel one already accepted', async () => {
     const commissioner = await buildRegisteredUser({ displayName: 'Listing Commissioner' });
     const invitee = await buildRegisteredUser({ displayName: 'Accepting Invitee' });
     const createResponse = await createLeague({
@@ -249,6 +249,8 @@ describe('SDK Functional: Leagues', () => {
     expect(before.data?.invitations.map((invitation) => invitation.id).sort(byId)).toEqual(
       [acceptedInvite.id, cancelledInvite.id, linkInvite.data?.invitation.id as string].sort(byId),
     );
+    // The list names the join link to share, so the Invite people card never picks one itself (#3140).
+    expect(before.data?.joinLinkId).toBe(linkInvite.data?.invitation.id);
 
     await acceptInvitation({ client: invitee.client, body: { inviteCode: acceptedInvite.inviteCode } });
     const cancelled = await revokeInviteLink({
@@ -261,6 +263,10 @@ describe('SDK Functional: Leagues', () => {
     expect(after.data?.invitations.map((invitation) => invitation.id)).toEqual([
       linkInvite.data?.invitation.id,
     ]);
+    const newerLink = await generateInviteLink({ client: commissioner.client, path: { id: leagueId }, body: {} });
+    const withNewer = await listLeagueInvitations({ client: commissioner.client, path: { id: leagueId } });
+    expect(withNewer.data?.invitations.map((invitation) => invitation.id)).toEqual([newerLink.data?.invitation.id, linkInvite.data?.invitation.id]);
+    expect(withNewer.data?.joinLinkId).toBe(newerLink.data?.invitation.id);
     const cancelledAccept = await acceptInvitation({
       client: invitee.client,
       body: { inviteCode: cancelledInvite.inviteCode },

@@ -56,7 +56,7 @@ export function CustomerUserDialog({ onClose, user }: { onClose: () => void; use
       showToast({ title: `Saved ${name}`, tone: 'success' });
       setMode('view');
     },
-    invalidates: [QueryKeys.rootAdmin.users, QueryKeys.users.detail(user.id)],
+    invalidates: [QueryKeys.rootAdmin.users],
   });
 
   const cancelEdit = () => {

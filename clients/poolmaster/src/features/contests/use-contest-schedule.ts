@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { getEvent, type ContestDto, type SportEventDto } from '@/lib/api';
 import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
@@ -47,4 +48,9 @@ export function contestSchedule(contest: ScheduledContest | undefined): ContestS
 /** When a listed contest closes to entries and goes live: the API's computed `startsAt` (#2015), or null before its first game is scheduled. */
 export function listedContestStartsAt(contest: Pick<ContestDto, 'startsAt'>): string | null {
   return contest.startsAt ?? null;
+}
+
+/** One event, the shared read a contest's pages use; an empty `eventId` reads nothing. */
+export function useContestEventQuery(eventId: string) {
+  return useQuery(sportEventQueryOptions(eventId));
 }

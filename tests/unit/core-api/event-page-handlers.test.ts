@@ -124,12 +124,12 @@ describe('event page routes (#1181)', () => {
     await app.close();
   });
 
-  it('keeps the Coming up list apart from the full list, so neither is answered with the other', async () => {
+  it('keeps one sport\'s Coming up list apart from every sport\'s, so neither is answered with the other', async () => {
     const { app, computed } = await appClosingAt([inSeconds(7200)]);
 
     await app.inject({ method: 'GET', url: '/api/v1/event-pages' });
-    await app.inject({ method: 'GET', url: '/api/v1/event-pages?upcoming=true' });
-    await app.inject({ method: 'GET', url: '/api/v1/event-pages?upcoming=true' });
+    await app.inject({ method: 'GET', url: '/api/v1/event-pages?sport=FOOTBALL' });
+    await app.inject({ method: 'GET', url: '/api/v1/event-pages?sport=FOOTBALL' });
 
     expect(computed()).toBe(2);
     await app.close();

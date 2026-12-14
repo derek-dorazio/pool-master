@@ -646,7 +646,10 @@ export class InMemorySportEvents {
       findById: unexercised('ParticipantRepository.findById'),
       findByIds: async (ids) => this.participants.filter((row) => ids.includes(row.id)).sort((left, right) => compareText(left.name, right.name)),
       search: async () => [...this.participants],
-      findBySportLeague: unexercised('ParticipantRepository.findBySportLeague'),
+      // Best rank first, unranked last by name, as the adapter orders them.
+      findBySportLeague: async (sportLeagueId, testData = false) => this.participants
+        .filter((row) => row.sportLeagueId === sportLeagueId && row.isTestData === testData)
+        .sort((left, right) => (left.ranking ?? Number.POSITIVE_INFINITY) - (right.ranking ?? Number.POSITIVE_INFINITY) || compareText(left.name, right.name)),
       updateRankings: async () => undefined,
       countBySportLeagues: unexercised('ParticipantRepository.countBySportLeagues'),
       create: async () => { throw new Error('not used'); },

@@ -52,8 +52,8 @@ export function InvitesPageWaitingInvitesSection({
   const [filter, setFilter] = useState<InviteFilter>('pending');
 
   const rows = useMemo<InviteRow[]>(
-    () => [...(invitations ?? [])]
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    // Newest first, as the API lists them.
+    () => (invitations ?? [])
       .map((invitation) => {
         const isEmail = invitation.inviteType === InviteType.EMAIL;
         // The sender is null once their account is deleted, and missing from the members once they left.

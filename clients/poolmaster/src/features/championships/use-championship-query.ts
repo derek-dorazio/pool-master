@@ -1,26 +1,27 @@
-import { queryOptions, skipToken, useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import {
   getChampionship,
   getChampionshipCalendar,
   getHistorySummary,
   getSquadHistory,
+  getSquadLatestContests,
   getSquadRecurringContests,
   getSquadYear,
   listChampionshipProfiles,
-  listChampionshipYears,
   listContestResults,
+  listRecentlyFinalContests,
   listPerpetualTrophies,
   listRecords,
   type ChampionshipCalendarResponse,
   type ChampionshipDto,
   type ChampionshipProfilesResponse,
-  type ChampionshipYearDto,
   type LeagueDto,
   type ContestResultSummaryDto,
   type HistorySummaryDto,
   type PerpetualTrophyDto,
   type RecordDto,
   type SquadHistoryDto,
+  type SquadLatestContestsResponse,
   type RecurringSportLeagueDto,
   type SquadYearDto,
 } from '@/lib/api';
@@ -74,24 +75,6 @@ export function useChampionshipProfilesQuery(leagueId: string, year: number | nu
   });
 }
 
-/** The league championship's years with a counted contest, newest first (#863). */
-export function useChampionshipYearsQuery(leagueId: string) {
-  return useQuery({
-    queryKey: QueryKeys.championship.years(leagueId),
-    queryFn: async (): Promise<ChampionshipYearDto[]> => {
-      const response = await listChampionshipYears({ path: { id: leagueId } });
-
-      if (!response.data?.years) {
-        throwApiError(response.error, 'Championship years response is missing data.');
-      }
-
-      return response.data.years;
-    },
-    enabled: Boolean(leagueId),
-    retry: false,
-  });
-}
-
 /** One year of the league championship (#863): standings, medal tiles and progress. */
 export function useChampionshipQuery(leagueId: string, year: number) {
   return useQuery({
@@ -112,33 +95,20 @@ export function useChampionshipQuery(leagueId: string, year: number) {
 
 /**
  * The contests that went final in a championship year (#837), newest first: every one, or one
- * squad's counted contests, or one cell of its matrix row. `finishOf` puts one squad's finish on
- * every row without narrowing the list (the viewer's team on the Past tab); `finishedSince` keeps
- * only those gone final since an ISO instant (League Home's last few days, #1782). Asks for
- * nothing until a year is chosen.
+ * squad's counted contests, or one cell of its matrix row. `enteredBy` lists only the contests one
+ * team entered, each with its finish (My team's Past contests, All). Asks for nothing until a
+ * year is chosen.
  */
 export function useChampionshipContestsQuery(
   leagueId: string,
   year: number | null,
   filter: ContestResultFilter | null,
-  finishOf: string | null = null,
-  finishedSince: string | null = null,
-) {
-  return useQuery(championshipContestsQueryOptions(leagueId, year, filter, finishOf, finishedSince));
-}
-
-/** `useChampionshipContestsQuery`'s read, for a screen that reads several years at once (`useQueries`). */
-export function championshipContestsQueryOptions(
-  leagueId: string,
-  year: number | null,
-  filter: ContestResultFilter | null,
-  finishOf: string | null = null,
-  finishedSince: string | null = null,
+  enteredBy: string | null = null,
 ) {
   const squadId = filter?.squadId ?? null;
   const place = filter?.place ?? null;
-  return queryOptions({
-    queryKey: QueryKeys.championship.contests(leagueId, year, squadId, place, finishOf, finishedSince),
+  return useQuery({
+    queryKey: QueryKeys.championship.contests(leagueId, year, squadId, place, enteredBy),
     queryFn: async (): Promise<ContestResultSummaryDto[]> => {
       if (year === null) {
         throw new Error('Championship contests asked for without a year.');
@@ -149,8 +119,7 @@ export function championshipContestsQueryOptions(
           year,
           ...(squadId === null ? {} : { squadId }),
           ...(place === null ? {} : { place }),
-          ...(finishOf === null ? {} : { finishOf }),
-          ...(finishedSince === null ? {} : { finishedSince }),
+          ...(enteredBy === null ? {} : { finishOf: enteredBy, enteredOnly: true }),
         },
       });
 
@@ -161,6 +130,53 @@ export function championshipContestsQueryOptions(
       return response.data.contests;
     },
     enabled: Boolean(leagueId) && year !== null,
+    retry: false,
+  });
+}
+
+/**
+ * The league's contests that went final in the last few days (#1763, #3135), newest first, each
+ * with `finishOf`'s finish: League Home's More contests. The window, the years and the order are
+ * the API's; the page shows the list as it comes.
+ */
+export function useRecentlyFinalContestsQuery(leagueId: string, finishOf: string | null) {
+  return useQuery({
+    queryKey: QueryKeys.championship.recentlyFinal(leagueId, finishOf),
+    queryFn: async (): Promise<ContestResultSummaryDto[]> => {
+      const response = await listRecentlyFinalContests({
+        path: { id: leagueId },
+        query: finishOf === null ? {} : { finishOf },
+      });
+
+      if (!response.data?.contests) {
+        throwApiError(response.error, 'Recently final contests response is missing data.');
+      }
+
+      return response.data.contests;
+    },
+    enabled: Boolean(leagueId),
+    retry: false,
+  });
+}
+
+/**
+ * A team's newest past contests (#3135), the ones it entered, each with its finish, and whether
+ * All would show more: My team's Past contests. The API picks them, running back into the year
+ * before early in a year.
+ */
+export function useSquadLatestContestsQuery(leagueId: string, squadId: string, enabled = true) {
+  return useQuery({
+    queryKey: QueryKeys.championship.squadLatestContests(leagueId, squadId),
+    queryFn: async (): Promise<SquadLatestContestsResponse> => {
+      const response = await getSquadLatestContests({ path: { id: leagueId, squadId } });
+
+      if (!response.data) {
+        throwApiError(response.error, 'Latest past contests response is missing data.');
+      }
+
+      return response.data;
+    },
+    enabled: enabled && Boolean(leagueId) && Boolean(squadId),
     retry: false,
   });
 }

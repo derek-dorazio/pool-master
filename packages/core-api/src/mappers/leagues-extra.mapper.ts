@@ -1,7 +1,7 @@
 import type { EmailMessageState } from '@poolmaster/shared/db';
 import type { LeagueInvitation, LeagueMembership, User } from '@poolmaster/shared/domain';
 import { invitationStateOf } from '@poolmaster/shared/domain';
-import type { LeagueInvitationDto, LeagueMembershipDto } from '@poolmaster/shared/dto';
+import type { LeagueInvitationDto, LeagueMembershipDto, ListLeagueInvitationsResponse } from '@poolmaster/shared/dto';
 import { toMemberUserDto } from './users.mapper';
 
 /**
@@ -59,5 +59,20 @@ export function mapLeagueInvitationToDto(
     emailSkipReason: emailState?.skipReason ?? null,
     createdAt: invitation.createdAt.toISOString(),
     updatedAt: invitation.updatedAt.toISOString(),
+  };
+}
+
+/**
+ * A league's outstanding invitations → the list response: newest first as read, each with its
+ * state as of the read, and the join link the service named to share (#3140).
+ */
+export function mapLeagueInvitationListToDto(outstanding: {
+  invitations: readonly { invitation: LeagueInvitation; emailState: EmailMessageState | null }[];
+  joinLinkId: string | null;
+  asOf: Date;
+}): ListLeagueInvitationsResponse {
+  return {
+    invitations: outstanding.invitations.map(({ invitation, emailState }) => mapLeagueInvitationToDto(invitation, emailState, outstanding.asOf)),
+    joinLinkId: outstanding.joinLinkId,
   };
 }

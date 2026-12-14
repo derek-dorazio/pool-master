@@ -1,5 +1,4 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import { useQuery } from '@tanstack/react-query';
 import type { BracketLeaderboardResponse, ContestDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { ErrorState, LoadingState, ReadOnlyDetailModal, formatPlace } from '@/features/shared/ui';
@@ -9,7 +8,7 @@ import { drawBracket } from './bracket-view-model';
 import { contestScoreUnit } from './contest-sport';
 import { MineMarker } from './mine-marker';
 import { entrySlotIdOfEvent } from './contest-events';
-import { gamePicksQueryOptions } from './use-game-picks';
+import { useGamePicksQuery } from './use-game-picks';
 
 export type BracketBoardRow = BracketLeaderboardResponse['entries'][number];
 
@@ -26,7 +25,7 @@ function describeBracketStanding(row: BracketBoardRow): string {
 
 /** The entry's bracket, drawn read-only once its picks load. */
 function EntryBracket({ contest, entryId, isMine, sportEventId }: { contest: ContestDto; entryId: string; isMine: boolean; sportEventId: string }) {
-  const picksQuery = useQuery(gamePicksQueryOptions(contest, entryId, entrySlotIdOfEvent(contest, sportEventId) ?? ''));
+  const picksQuery = useGamePicksQuery(contest, entryId, entrySlotIdOfEvent(contest, sportEventId) ?? '');
   if (picksQuery.isError) {
     return (
       <ErrorState

@@ -336,7 +336,7 @@ export const ContestResponseSchema = z.object({
 export type ContestResponse = z.infer<typeof ContestResponseSchema>;
 
 export const ContestListResponseSchema = z.object({
-  contests: z.array(ContestDtoSchema),
+  contests: z.array(ContestDtoSchema).describe('The current contests in the order every screen lists them: OPEN first, then ACTIVE, then DRAFT, each by startsAt, soonest first, with no start yet last. With `finishedYear`, the finished contests, newest finished first. A client filters this list and keeps its order.'),
 }).describe('Contest-list response.');
 export type ContestListResponse = z.infer<typeof ContestListResponseSchema>;
 

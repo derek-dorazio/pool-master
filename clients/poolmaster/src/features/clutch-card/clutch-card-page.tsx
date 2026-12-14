@@ -6,7 +6,7 @@ import { FORMAT_GUIDES } from '@/features/contest-types/format-guides';
 import { LandingDisclaimer } from '@/features/event-pages/components/landing-disclaimer';
 import { LandingSection } from '@/features/event-pages/components/landing-section';
 import { StartButton } from '@/features/event-pages/components/start-button';
-import { useEventPagesQuery } from '@/features/event-pages/use-event-pages-query';
+import { useUpcomingEventPagesQuery } from '@/features/event-pages/use-event-pages-query';
 import { Eyebrow, FaqList, Heading, LinkButton, NumberedSteps, StickyActionBar, Text } from '@/features/shared/ui';
 import { CLUTCH_CARD_COPY as COPY } from './clutch-card-copy';
 import { ClutchCardCalendarSection } from './clutch-card-calendar-section';
@@ -23,7 +23,7 @@ import { ClutchCardWhySection } from './clutch-card-why-section';
  */
 export function ClutchCardPage() {
   const logger = useMemo(() => getLogger().child({ feature: 'clutch-card-page' }), []);
-  const pagesQuery = useEventPagesQuery(undefined, { upcoming: true, contestType: ContestType.CLUTCH_CARD });
+  const pagesQuery = useUpcomingEventPagesQuery(null, ContestType.CLUTCH_CARD);
   const entries = calendarEntries(pagesQuery.data ?? []);
   const cardTypes = clutchCardTypes(pagesQuery.data ?? []);
   const hero = useRef<HTMLDivElement>(null);
