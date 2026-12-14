@@ -1,5 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import { LineupValue, formatDollars, type SportNoun } from '@poolmaster/shared/domain';
+import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
+import { formatDollars, type LineupValue, type SportNoun } from '@poolmaster/shared/domain';
 import type { ContestEntryParticipantDetailDto } from '@/lib/api';
 import { Text } from '@/features/shared/ui';
 import { upperFirst } from '@/lib/upper-first';
@@ -7,17 +7,6 @@ import { upperFirst } from '@/lib/upper-first';
 /** The name track takes the slack; the value track is the leaderboard's total track. */
 const GRID_COLUMNS = 'minmax(6rem,1fr) minmax(48px,auto)';
 
-/** The value column's heading, for the value the API says the picks show (#3140); none when they show none. */
-function valueHeading(lineupValue: LineupValue | null) {
-  switch (lineupValue) {
-    case LineupValue.TIER:
-      return displayString('page.contests.lineupTier');
-    case LineupValue.PRICE:
-      return displayString('page.contests.lineupPrice');
-    case null:
-      return null;
-  }
-}
 
 /** A pick's value as the API gives it: its tier in a tiered contest, its price in a budget one, else nothing. */
 function pickValue(pick: ContestEntryParticipantDetailDto) {
@@ -47,7 +36,7 @@ export function EntryLineupPicks({
   if (picks.length === 0) {
     return <Text as="p" className="px-4 py-3" tone="muted" variant="meta">{displayString('page.contests.lineupNoPicks')}</Text>;
   }
-  const heading = valueHeading(lineupValue);
+  const heading = lineupValue === null ? null : enumLabel('LineupValue', lineupValue);
   return (
     <div className="divide-y divide-border" data-testid={`contest-entry-picks-${entryId}`}>
       <div
