@@ -88,12 +88,14 @@ function createMockInvitationRepo(
     findById: mockFn<LeagueInvitationRepository['findById']>(async (id) => (findByCode ? findByCode(id) : null)),
     create: mockFn<LeagueInvitationRepository['create']>(async (input) => ({
       ...input,
+      status: InvitationStatus.PENDING,
       id: 'new-invite-id',
       createdAt: new Date(),
       updatedAt: new Date(),
     })),
     createMany: mockFn<LeagueInvitationRepository['createMany']>(async (inputs) => inputs.map((input) => ({
       ...input,
+      status: InvitationStatus.PENDING,
       createdAt: new Date(),
       updatedAt: new Date(),
     }))),
@@ -107,6 +109,7 @@ function createMockMembershipRepo(
   return fakeLeagueMembershipRepo({
     create: mockFn<LeagueMembershipRepository['create']>(async (input) => ({
       ...input,
+      status: LeagueMembershipStatus.ACTIVE,
       id: 'new-membership-id',
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -142,6 +145,7 @@ function createMockSquadMembershipRepo(
     findByLeagueAndUserWithSquadName: JOINERS_TEAM.findByLeagueAndUserWithSquadName,
     create: mockFn<SquadMembershipRepository['create']>(async (input) => ({
       ...input,
+      status: SquadMembershipStatus.ACTIVE,
       id: 'new-squad-membership-id',
       createdAt: new Date(),
       updatedAt: new Date(),

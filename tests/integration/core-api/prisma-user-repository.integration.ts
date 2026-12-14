@@ -49,7 +49,7 @@ describe('PrismaUserRepository create and findByEmail', () => {
     const email = `created-${randomUUID()}@integration.test`;
 
     const created = await users.create(
-      { email, username: email, firstName: 'Cleo', lastName: 'Created', status: UserStatus.ACTIVE, timezone: 'America/Chicago' },
+      { email, username: email, firstName: 'Cleo', lastName: 'Created', timezone: 'America/Chicago' },
       { passwordHash: 'stored-hash' },
     );
 
@@ -75,12 +75,12 @@ describe('PrismaUserRepository.findByIds', () => {
   });
 });
 
-describe('PrismaUserRepository.moveStatus', () => {
+describe('PrismaUserRepository.moveStatus, through moveUserStatus', () => {
   it('[leaves-others] moves the account from the status named to the new one, leaving another account alone', async () => {
     const member = await createTestUser();
     const other = await createTestUser();
 
-    const moved = await new PrismaUserRepository(getAppPrisma()).moveStatus(member.user.id, UserStatus.ACTIVE, UserStatus.SUSPENDED);
+    const moved = await new PrismaUserRepository(getAppPrisma()).moveStatus(member.user.id, { from: [UserStatus.ACTIVE], to: UserStatus.SUSPENDED });
 
     expect(moved).toMatchObject({ id: member.user.id, status: UserStatus.SUSPENDED });
     await expect(getPrisma().user.findUniqueOrThrow({ where: { id: other.user.id } })).resolves.toMatchObject({ status: UserStatus.ACTIVE });
@@ -90,7 +90,7 @@ describe('PrismaUserRepository.moveStatus', () => {
     const member = await createTestUser();
     await getPrisma().user.update({ where: { id: member.user.id }, data: { status: UserStatus.SUSPENDED } });
 
-    await expect(new PrismaUserRepository(getAppPrisma()).moveStatus(member.user.id, UserStatus.INACTIVE, UserStatus.ACTIVE)).resolves.toBeNull();
+    await expect(new PrismaUserRepository(getAppPrisma()).moveStatus(member.user.id, { from: [UserStatus.INACTIVE], to: UserStatus.ACTIVE })).resolves.toBeNull();
 
     await expect(getPrisma().user.findUniqueOrThrow({ where: { id: member.user.id } })).resolves.toMatchObject({ status: UserStatus.SUSPENDED });
   });

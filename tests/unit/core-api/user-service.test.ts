@@ -18,7 +18,7 @@ import bcrypt from 'bcryptjs';
 import { UserService } from '../../../packages/core-api/src/modules/users/user-service';
 import type { UserRepository } from '@poolmaster/shared/db';
 import { fakePasswordResetTokenRepo, fakeRefreshTokenRepo, fakeUserCredentialsRepo, fakeUserRepo } from '../../support/repo-fakes';
-import { ColorScheme, PasswordResetLinkOutcome, TimeFormat, type User, type UserStatus } from '../../../packages/shared/domain';
+import { ColorScheme, PasswordResetLinkOutcome, TimeFormat, type User, type UserStatusMove } from '../../../packages/shared/domain';
 import { stubInstance } from '../../support/stub-instance';
 import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
 import type { EmailChange } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
@@ -87,7 +87,7 @@ function userServiceOver(users: UserRepository, ports: ReturnType<typeof createP
 function serviceFor(user: User | null, extra: Parameters<typeof fakeUserRepo>[0] = {}, activeRootAdminIds: readonly string[] = []) {
   const lockActiveRootAdmins = jest.fn().mockResolvedValue([...activeRootAdminIds]);
   // A status write matches while the account still has the status read (#3020): the user as moved.
-  const moveStatus = jest.fn().mockImplementation(async (_id: string, _from: UserStatus, to: UserStatus) => ({ ...(user ?? buildUser()), status: to }));
+  const moveStatus = jest.fn().mockImplementation(async (_id: string, move: UserStatusMove) => ({ ...(user ?? buildUser()), status: move.to }));
   const countDeleteDependencies = jest.fn().mockResolvedValue({ leagueCount: 0, squadMembershipCount: 0, createdSquadCount: 0 });
   const users = fakeUserRepo({
     findById: jest.fn().mockResolvedValue(user),
@@ -449,7 +449,7 @@ describe('leaving and coming back — the member\'s own account only', () => {
     const inactive = serviceFor(buildUser({ status: 'INACTIVE' }));
     await expect(inactive.service.enableUser(self, 'user-1'))
       .resolves.toMatchObject({ status: 'ACTIVE' });
-    expect(inactive.users.moveStatus).toHaveBeenCalledWith('user-1', 'INACTIVE', 'ACTIVE');
+    expect(inactive.users.moveStatus).toHaveBeenCalledWith('user-1', { from: ['INACTIVE'], to: 'ACTIVE' });
 
     const active = serviceFor(buildUser());
     await expect(active.service.enableUser(self, 'user-1')).resolves.toMatchObject({
@@ -484,7 +484,7 @@ describe('leaving and coming back — the member\'s own account only', () => {
     const { service, users, ports } = serviceFor(buildUser(), { moveStatus: jest.fn().mockResolvedValue(null) });
 
     await expect(service.disableUser(self, 'user-1')).rejects.toMatchObject({ code: 'ACCOUNT_STATUS_CHANGED', statusCode: 409 });
-    expect(users.moveStatus).toHaveBeenCalledWith('user-1', 'ACTIVE', 'INACTIVE');
+    expect(users.moveStatus).toHaveBeenCalledWith('user-1', { from: ['ACTIVE'], to: 'INACTIVE' });
     expect(ports.revokeAllOfUser).not.toHaveBeenCalled();
   });
 });
@@ -496,7 +496,7 @@ describe('setting a status — root admin only', () => {
     await service.setStatus(rootAdmin, 'user-1', 'SUSPENDED');
 
     expect(users.lockForSessionChange).toHaveBeenCalledWith('user-1');
-    expect(users.moveStatus).toHaveBeenCalledWith('user-1', 'ACTIVE', 'SUSPENDED');
+    expect(users.moveStatus).toHaveBeenCalledWith('user-1', { from: ['ACTIVE'], to: 'SUSPENDED' });
     expect(ports.revokeAllOfUser).toHaveBeenCalledWith('user-1', expect.any(Date), null);
   });
 
@@ -504,7 +504,7 @@ describe('setting a status — root admin only', () => {
     const { service, users, ports } = serviceFor(buildUser({ status: 'SUSPENDED' }));
 
     await expect(service.setStatus(rootAdmin, 'user-1', 'ACTIVE')).resolves.toMatchObject({ status: 'ACTIVE' });
-    expect(users.moveStatus).toHaveBeenCalledWith('user-1', 'SUSPENDED', 'ACTIVE');
+    expect(users.moveStatus).toHaveBeenCalledWith('user-1', { from: ['SUSPENDED'], to: 'ACTIVE' });
     expect(ports.revokeAllOfUser).not.toHaveBeenCalled();
   });
 

@@ -735,7 +735,8 @@ model's unique keys (read from the Prisma DMMF) with a plain value.
   `adapters/contest-entry-slot-status.ts` is the example). `poolmaster/guarded-status-writes`
   holds the owner file, with no marker and no exception, and refuses to run when a table has no
   owner named. Contest, contest entry slot, sport event, Season slot, Season competition and
-  phase, and Match and Game status are held this way; a status the feed or a root admin sets
+  phase, Match and Game, account, league and squad membership, and league and team-owner
+  invitation status are held this way; a status the feed or a root admin sets
   gets an any-to-any table and the same one writer. The other statuses follow (#3160), and
   until each has its table the next bullet holds it.
 - **A status column with no table yet moves only through a guarded write.** A write that sets a status (a column

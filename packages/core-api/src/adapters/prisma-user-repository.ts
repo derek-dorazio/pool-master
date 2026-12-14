@@ -7,7 +7,7 @@ import type {
   UserColorScheme as PrismaUserColorScheme,
 } from '@prisma/client';
 import type { UserDeleteDependencyCounts, UserRepository, UserUpdate } from '@poolmaster/shared/db';
-import { AuthProvider, ColorScheme, LeagueMembershipStatus, TimeFormat, UserStatus, type LeagueRole, type User } from '@poolmaster/shared/domain';
+import { AuthProvider, ColorScheme, LeagueMembershipStatus, TimeFormat, USER_INITIAL_STATUS, UserStatus, type LeagueRole, type User, type UserStatusMove } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { refusingTakenKeys, takenKeyOf, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
 import { lockMemberRow } from './member-row-lock';
@@ -119,7 +119,7 @@ export class PrismaUserRepository implements UserRepository {
    * operation accepts it separately. Omit it for a provider-authenticated account.
    */
   async create(
-    user: Omit<User, 'id' | 'createdAt' | 'updatedAt'>,
+    user: Omit<User, 'id' | 'createdAt' | 'updatedAt' | 'status'>,
     credentials?: { passwordHash?: string },
   ): Promise<User> {
     const row = await refusingTakenKeys(USER_UNIQUE_KEYS, () => this.prisma.user.create({
@@ -128,7 +128,7 @@ export class PrismaUserRepository implements UserRepository {
         username: user.username,
         firstName: user.firstName,
         lastName: user.lastName,
-        status: user.status,
+        status: USER_INITIAL_STATUS,
         isRootAdmin: user.isRootAdmin ?? false,
         ...(credentials?.passwordHash !== undefined
           ? { passwordHash: credentials.passwordHash }
@@ -183,12 +183,9 @@ export class PrismaUserRepository implements UserRepository {
     return mapToUser(row);
   }
 
-  async moveStatus(id: string, from: UserStatus, to: UserStatus): Promise<User | null> {
-    const rows = await forgettingReads(ReadMemoKey.user, () => this.prisma.user.updateManyAndReturn({
-      where: { id, status: from },
-      data: { status: to },
-    }));
-    return rows.length === 0 ? null : mapToUser(rows[0]);
+  async moveStatus(id: string, move: UserStatusMove): Promise<User | null> {
+    const row = await forgettingReads(ReadMemoKey.user, () => moveUserStatus(this.prisma, id, move));
+    return row === null ? null : mapToUser(row);
   }
 
   async restoreEmail(id: string, email: string): Promise<boolean> {
@@ -310,4 +307,16 @@ function fromPrismaTimeFormat(value: PrismaUserTimeFormat | null): TimeFormat | 
 
 function toPrismaTimeFormat(value: TimeFormat): PrismaUserTimeFormat {
   return TIME_FORMAT_TO_PRISMA[value];
+}
+
+/**
+ * The one writer of `User.status` besides create (#3160): an account's status moves only here, by
+ * a declared move of `USER_STATUS_MOVES`, while it still has a status the move starts from.
+ * `moveStatus` calls it; the user service's move out of ACTIVE reaches it through the port, in the
+ * unit of work that revokes the account's sessions. Answers the moved row, or null when another
+ * writer moved it first.
+ */
+async function moveUserStatus(tx: Prisma.TransactionClient, id: string, move: UserStatusMove): Promise<PrismaUser | null> {
+  const rows = await tx.user.updateManyAndReturn({ where: { id, status: { in: [...move.from] } }, data: { status: move.to } });
+  return rows.at(0) ?? null;
 }

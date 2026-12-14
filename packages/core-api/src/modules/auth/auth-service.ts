@@ -20,7 +20,7 @@ import { sign, type JwtPayload } from 'jsonwebtoken';
 import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { RefreshTokenRepository, UserCredentials, UserCredentialsRepository, UserRepository } from '@poolmaster/shared/db';
-import { AuthProvider, isKnownLocale, isKnownTimeZone, isSuspendedAccount, UserStatus, type User } from '@poolmaster/shared/domain';
+import { AuthProvider, isKnownLocale, isKnownTimeZone, isSuspendedAccount, type UserStatus, type User } from '@poolmaster/shared/domain';
 import { readJwtSecret } from '../../core/config';
 import { keepWhateverTheOutcome } from '../../core/unit-of-work';
 import { hashRefreshToken } from './refresh-token-hash';
@@ -130,7 +130,6 @@ export class AuthService {
       username: normalizedUsername,
       firstName,
       lastName,
-      status: UserStatus.ACTIVE,
       isRootAdmin: false,
       authProvider: AuthProvider.EMAIL,
       ...(preferences.timezone !== undefined && { timezone: preferences.timezone }),

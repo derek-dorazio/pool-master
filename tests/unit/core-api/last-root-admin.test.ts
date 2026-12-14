@@ -58,10 +58,10 @@ function createUserWorld(seed: User[]) {
       return { ...next };
     },
     // A status move matches only while the row still has the status it moves from (#3020).
-    moveStatus: async (id, from, to) => {
+    moveStatus: async (id, move) => {
       const row = expectDefined(rows.get(id));
-      if (row.status !== from) return null;
-      const next = { ...row, status: to };
+      if (!move.from.some((from) => from === row.status)) return null;
+      const next = { ...row, status: move.to };
       rows.set(id, next);
       return { ...next };
     },

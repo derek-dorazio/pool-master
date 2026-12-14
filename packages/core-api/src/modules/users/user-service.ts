@@ -23,9 +23,11 @@ import bcrypt from 'bcryptjs';
 import type { FastifyBaseLogger } from 'fastify';
 import type { PasswordResetTokenRepository, RefreshTokenRepository, UserCredentials, UserCredentialsRepository, UserRepository } from '@poolmaster/shared/db';
 import {
+  declaredStatusMove,
   isActiveAccount,
   isKnownLocale,
   isKnownTimeZone,
+  USER_STATUS_MOVES,
   userStatusMoveAllowed,
   UserStatus,
   type ColorScheme,
@@ -310,8 +312,11 @@ export class UserService {
         403,
       );
     }
+    // Any two statuses are a declared move (`USER_STATUS_MOVES`), and the same status returned above.
+    const move = declaredStatusMove(USER_STATUS_MOVES, user.status, status);
+    if (move === null) throw new Error(`USER_STATUS_MOVES declares no move from ${user.status} to ${status}.`);
     const updated = isActiveAccount({ status })
-      ? await this.users.moveStatus(user.id, user.status, status)
+      ? await this.users.moveStatus(user.id, move)
       // One unit of work, so the account is never out of ACTIVE with live refresh tokens.
       : await this.rejectingLastRootAdmin('setStatus', user.id, async () => {
         // Leaving ACTIVE, an account must not take the platform's last active root admin with it.
@@ -323,7 +328,7 @@ export class UserService {
         // token first and is revoked with the rest (#1264). The status update would take the same
         // row lock; taking it first says so, and keeps the order if the update ever moves.
         await this.users.lockForSessionChange(user.id);
-        const moved = await this.users.moveStatus(user.id, user.status, status);
+        const moved = await this.users.moveStatus(user.id, move);
         if (moved === null) return null;
         await this.revokeSessions(user.id, keepRefreshToken);
         return moved;
