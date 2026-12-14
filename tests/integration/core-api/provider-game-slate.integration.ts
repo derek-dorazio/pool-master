@@ -917,6 +917,36 @@ describe('Provider game slate (#1728)', () => {
       expect(await fieldOf(event.id)).toEqual([1, 2, 3].map((seed) => participantOf.get(seed) ?? '').sort(byText));
     });
 
+    it('dates each seated match from the feed game its two teams play after their seats were set, follows a later move of it, and takes no kickoff from their earlier meeting or a game of a team off the field (#3175)', async () => {
+      const { event, semifinal, externalId, team, participantOf } = await seatsFedPlayoff(new Set([1, 2, 3, 4]), new Set([1, 2, 3, 4]));
+      const { seats, providerGames } = integrationSportEventServices();
+      const announced = new Date('2026-01-04T18:00:00.000Z');
+      const slot = await seats.seasonSlotSeats(semifinal.id);
+      await seats.setSeasonSlotSeats(semifinal.id, slot.seats.map((seat) => ({ seatId: seat.id, participantId: participantOf.get(seat.seed ?? 0) ?? null, seedGroupId: null })), 'root-admin', announced);
+      const semifinalKickoff = new Date('2026-01-10T20:00:00.000Z');
+      const game = (id: string, home: string, away: string, at: Date): ProviderScheduledGame => ({ games: [{ providerGameId: id, gameNumber: 1 }], homeTeamExternalId: home, awayTeamExternalId: away, scheduledAt: timed(at) });
+      // The feed lists the league's whole season: seeds 1 and 2 met in the regular season too, and
+      // seed 3 played a team that is not on the playoff's field.
+      const feed = (kickoff: Date) => [
+        game('regular-season-meeting', team(1), team(2), new Date('2025-11-01T18:00:00.000Z')),
+        game('off-field', team(3), 'a-team-off-the-field', semifinalKickoff),
+        game('semifinal-1', team(1), team(2), kickoff),
+      ];
+      const kickoffs = async () => (await getPrisma().sportEventRoundMatch.findMany({
+        where: { sportEventId: event.id, sportEventRound: { roundNumber: 1 } },
+        select: { matchNumber: true, scheduledDate: true },
+        orderBy: { matchNumber: 'asc' },
+      })).map((match) => [match.matchNumber, match.scheduledDate]);
+
+      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: feed(semifinalKickoff) });
+      expect(await kickoffs()).toEqual([[1, semifinalKickoff], [2, null]]);
+
+      // The feed moves the semifinal an hour later: the match follows it.
+      const moved = new Date(semifinalKickoff.getTime() + 60 * 60 * 1000);
+      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: feed(moved) });
+      expect(await kickoffs()).toEqual([[1, moved], [2, null]]);
+    });
+
     it('adds a feed-fed competition\'s seated team to its field, so a team on a bye is on it before its first game, and takes none of the feed\'s teams off', async () => {
       const { event, semifinal, participantOf } = await seatedPlayoff(new Set([1, 2, 3]));
       await getPrisma().sportEventParticipant.deleteMany({ where: { sportEventId: event.id, participantId: participantOf.get(4) } });
