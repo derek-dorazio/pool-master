@@ -151,7 +151,11 @@ export interface KnockoutTeamRecord {
   nextGame: KnockoutTeamNextGame | null;
 }
 
-/** How a completed match went for `teamId`: won or lost by `decidedResult`, level when it names no winner. */
+/**
+ * How a completed match went for `teamId`: won or lost by `decidedResult`, level when it names no
+ * winner. Only a game that can end level (`canEndTied`, a group matchday) is completed without a
+ * winner: the result writer refuses a level score anywhere else, so a knockout match never reads TIED.
+ */
 function knockoutOutcomeOf(match: SportEventRoundMatch, teamId: string): KnockoutTeamGameOutcome {
   const result = decidedResult(match);
   if (result === null) return MatchSideOutcome.TIED;
