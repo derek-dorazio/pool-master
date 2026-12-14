@@ -24,8 +24,13 @@
 // would run the service suites, or that forces every area on, is refused here with a failing
 // `changes` job, and belongs in its own PR to main.
 //
+// `season` gates the full-season suite (tests/season), the stability gate on the API
+// (rules/architecture-principles.md §5, move A): it runs when the API, the shared package or the
+// suite itself changes, and with everything else when a shared build input or an unclassified path
+// changes. A web-app-only or test-only change elsewhere does not run it.
+//
 // CLI: node scripts/ci-changed-areas.mjs <file-list-path> [--all-or-nothing] [--ui-batch]
-// Writes `code=`, `service=`, `client=` and `batch=` lines to $GITHUB_OUTPUT, and a human summary
+// Writes `code=`, `service=`, `client=`, `season=` and `batch=` lines to $GITHUB_OUTPUT, and a human summary
 // to stdout. Exits 1 when a UI batch pull request carries a change that is not web-app only.
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -89,6 +94,13 @@ const CLIENT_PREFIXES = [
   'packages/shared/',
 ];
 
+// What the full-season suite plays through: the API, what it shares with the web app, and the suite.
+const SEASON_PREFIXES = [
+  'packages/core-api/',
+  'packages/shared/',
+  'tests/season/',
+];
+
 function matches(file, prefixes, files) {
   return prefixes.some((p) => file.startsWith(p)) || files.includes(file);
 }
@@ -99,9 +111,10 @@ const forcesEverything = (file) => !isDocOnly(file) && matches(file, EVERYTHING_
 // A doc-only file under a service prefix stays doc-only.
 const isService = (file) => !isDocOnly(file) && matches(file, SERVICE_PREFIXES, []);
 const isClient = (file) => matches(file, CLIENT_PREFIXES, []);
+const isSeason = (file) => !isDocOnly(file) && matches(file, SEASON_PREFIXES, []);
 
 /**
- * Returns { code, service, client, reason }. `code` gates lint, typecheck and build;
+ * Returns { code, service, client, season, reason }. `code` gates lint, typecheck and build;
  * `service` and `client` gate the test suites.
  *
  * An empty list means we could not determine what changed, which is not the same as "nothing
@@ -110,26 +123,27 @@ const isClient = (file) => matches(file, CLIENT_PREFIXES, []);
 export function classifyChanges(files, { allOrNothing = false } = {}) {
   const result = classifyFiles(files);
   if (allOrNothing && result.code) {
-    return { ...result, service: true, client: true };
+    return { ...result, service: true, client: true, season: true };
   }
   return result;
 }
 
 function classifyFiles(files) {
   if (!files || files.length === 0) {
-    return { code: true, service: true, client: true, reason: 'no file list; running everything' };
+    return { code: true, service: true, client: true, season: true, reason: 'no file list; running everything' };
   }
 
   if (files.every(isDocOnly)) {
-    return { code: false, service: false, client: false, reason: 'documentation and narrative only' };
+    return { code: false, service: false, client: false, season: false, reason: 'documentation and narrative only' };
   }
 
   if (files.some(forcesEverything)) {
-    return { code: true, service: true, client: true, reason: 'shared build input changed' };
+    return { code: true, service: true, client: true, season: true, reason: 'shared build input changed' };
   }
 
   let service = files.some(isService);
   let client = files.some(isClient);
+  let season = files.some(isSeason);
 
   // A path that is neither documentation nor anything we classified is unknown, and unknown runs
   // everything. This is the branch that keeps a new top-level directory from silently skipping
@@ -138,15 +152,17 @@ function classifyFiles(files) {
   if (unclassified.length > 0) {
     service = true;
     client = true;
+    season = true;
   }
 
   return {
     code: true,
     service,
     client,
+    season,
     reason: unclassified.length > 0
       ? `unclassified path(s), running everything: ${unclassified.slice(0, 3).join(', ')}`
-      : `service=${service} client=${client}`,
+      : `service=${service} client=${client} season=${season}`,
   };
 }
 
@@ -170,17 +186,17 @@ function main(argv) {
     files = fs.readFileSync(listPath, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean);
   }
 
-  const { code, service, client, reason } = classifyChanges(files, { allOrNothing });
+  const { code, service, client, season, reason } = classifyChanges(files, { allOrNothing });
 
   console.log(`${files.length} changed file(s); ${reason}`);
-  console.log(`  code=${code} service=${service} client=${client}`);
+  console.log(`  code=${code} service=${service} client=${client} season=${season}`);
   if (files.length > 0 && files.length <= 40) {
     for (const f of files) console.log(`    ${f}`);
   }
 
   const out = process.env.GITHUB_OUTPUT;
   if (out) {
-    fs.appendFileSync(out, `code=${code}\nservice=${service}\nclient=${client}\nbatch=${uiBatch}\n`);
+    fs.appendFileSync(out, `code=${code}\nservice=${service}\nclient=${client}\nseason=${season}\nbatch=${uiBatch}\n`);
   }
 
   if (uiBatch) {
