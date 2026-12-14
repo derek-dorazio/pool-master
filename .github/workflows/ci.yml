@@ -973,8 +973,18 @@ jobs:
         id: traces
         if: always()
         run: |
-          if find clients/poolmaster/test-results -name 'trace.zip' -print -quit 2>/dev/null | grep -q .; then
+          kept=$(find clients/poolmaster/test-results -name 'trace.zip' 2>/dev/null | sed 's|^clients/poolmaster/test-results/||; s|/[^/]*$||' | sort -u)
+          if [ -n "$kept" ]; then
             echo "found=true" >> "$GITHUB_OUTPUT"
+            # A passed-after-retry test is seen on the checks page, to be listed in
+            # tests/flaky-tests.json (rules/testing-rules.md §1C). An annotation, not a gate.
+            if [ "${{ job.status }}" = "success" ]; then
+              echo "### A browser test passed only on its retry; its failed attempt's trace is kept" >> "$GITHUB_STEP_SUMMARY"
+            fi
+            while IFS= read -r attempt; do
+              echo "::warning title=Browser test failed an attempt, trace kept::$attempt"
+              echo "- \`$attempt\`" >> "$GITHUB_STEP_SUMMARY"
+            done <<< "$kept"
           fi
       - name: Collect server logs
         if: failure() || steps.traces.outputs.found == 'true'
