@@ -32,7 +32,6 @@ function standing(overrides: Partial<StandingAdminOverride> = {}): StandingAdmin
     kind: AdminOverrideKind.CORRECTION,
     status: AdminOverrideStatus.OPEN,
     subjectId: 'side-result-1',
-    gameId: 'game-1',
     enteredByUserId: 'admin-1',
     enteredAt: new Date('2027-01-10T12:00:00Z'),
     note: 'Scoring change announced by the league',

@@ -36,6 +36,9 @@ import { templateScoringConfigurationId } from '../../support/scoring-configurat
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { mapGameAtProvider } from '../../support/game-provider-mappings';
 import { PrismaSportEventRoundMatchGameRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
+import { applyAdminOverrideSyncEffects, PrismaAdminOverrideRepository } from '../../../packages/core-api/src/adapters/prisma-admin-override-repository';
+import { Prisma } from '@prisma/client';
+import { ADMIN_OVERRIDE_SUBJECT_KEYS, AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, type AdminOverrideSubject, type AdminOverrideSyncEffect } from '@poolmaster/shared/domain';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
@@ -1298,5 +1301,195 @@ describe('SYNC_EVENT_SCORES job', () => {
     expect(second).toMatchObject({ status: MatchStatus.IN_PROGRESS, homeScore: 40, awayScore: 38 });
 
     await expectSecondRunWritesNothing(() => run(2), { addsOnly: SYNC_RUN_PER_TRY });
+  });
+});
+
+describe('PrismaAdminOverrideRepository (#3281)', () => {
+  const ENTERED_AT = new Date('2027-04-01T12:00:00.000Z');
+  const HELD_AT = new Date('2027-04-02T12:00:00.000Z');
+  const FEED_PERIODS = [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 7 }];
+  const overrides = () => new PrismaAdminOverrideRepository(getAppPrisma());
+
+  /** The two semifinal Games, each with its two side results, and a root admin. */
+  async function gamesWithSides() {
+    const { event } = await linkedBracket();
+    const admin = (await createTestUser({ isRootAdmin: true })).user;
+    const withSides = (await getPrisma().sportEventRoundMatchGame.findMany({
+      where: { sportEventId: event.id, providerMappings: { some: {} } },
+      select: { id: true, sideResults: { select: { id: true }, orderBy: { side: { sideNumber: 'asc' } } } },
+      orderBy: { match: { matchNumber: 'asc' } },
+    })).map((game) => ({ id: game.id, sideResultIds: game.sideResults.map((result) => result.id) }));
+    const [first, second] = withSides;
+    return { admin, first: expectDefined(first, 'first game'), second: expectDefined(second, 'second game') };
+  }
+
+  const kickoffOf = (gameId: string) => ({ fact: AdminOverrideFact.GAME_KICKOFF, subjectId: gameId }) as const;
+  const periodsOf = (sideResultId: string) => ({ fact: AdminOverrideFact.GAME_PERIOD_SCORES, subjectId: sideResultId }) as const;
+  const entryBy = (userId: string, subject: AdminOverrideSubject, kind: AdminOverrideKind = AdminOverrideKind.CORRECTION) => ({ subject, kind, enteredByUserId: userId, enteredAt: ENTERED_AT, note: 'Scoring change announced by the league' });
+  const rowOf = (id: string) => getPrisma().adminOverride.findUniqueOrThrow({ where: { id } });
+  const applyEffects = (effects: readonly AdminOverrideSyncEffect[]) => getAppPrisma().$transaction((tx) => applyAdminOverrideSyncEffects(tx, effects, HELD_AT));
+
+  it('keys each fact by the row ADMIN_OVERRIDE_SUBJECT_KEYS names, and the database refuses the fact under any other key', async () => {
+    const { first } = await gamesWithSides();
+    const subjectIds = { sportEventRoundMatchGameId: first.id, sportEventRoundMatchGameSideResultId: expectDefined(first.sideResultIds[0], 'side result') };
+    const base = { kind: AdminOverrideKind.CORRECTION, enteredAt: ENTERED_AT, note: 'A note' };
+    for (const fact of Object.values(AdminOverrideFact)) {
+      const itsKey = ADMIN_OVERRIDE_SUBJECT_KEYS[fact];
+      for (const key of Object.values(ADMIN_OVERRIDE_SUBJECT_KEYS)) {
+        const write = getPrisma().adminOverride.create({ data: { ...base, fact, [key]: subjectIds[key] } });
+        await (key === itsKey ? expect(write).resolves.toMatchObject({ fact }) : expect(write).rejects.toThrow(/admin_overrides_(kickoff|period_scores)_subject/));
+      }
+    }
+  });
+
+  it('refuses a row with no subject, both subjects, a blank note, a kept row missing its kept fields, a kept fill, close fields that do not match its status, a held value on a fill or without its time, and a closed value on a standing row', async () => {
+    const { first } = await gamesWithSides();
+    const sideResultId = expectDefined(first.sideResultIds[0], 'side result');
+    const kickoff = { fact: AdminOverrideFact.GAME_KICKOFF, kind: AdminOverrideKind.FILL, enteredAt: ENTERED_AT, note: 'A note', sportEventRoundMatchGameId: first.id };
+    const periods = { fact: AdminOverrideFact.GAME_PERIOD_SCORES, kind: AdminOverrideKind.CORRECTION, enteredAt: ENTERED_AT, note: 'A note', sportEventRoundMatchGameSideResultId: sideResultId };
+    const kept = { status: AdminOverrideStatus.KEPT_OVER_FEED, keptAt: HELD_AT, keptNote: 'The feed is wrong', keptAgainstFeedValue: FEED_PERIODS };
+    const refused: Array<[string, Prisma.AdminOverrideUncheckedCreateInput]> = [
+      // A row with no subject, or with both, breaks the count and its fact's pairing alike: either check refuses it.
+      ['subject', { ...kickoff, sportEventRoundMatchGameId: null }],
+      ['subject', { ...kickoff, sportEventRoundMatchGameSideResultId: sideResultId }],
+      ['admin_overrides_note_required', { ...kickoff, note: '  ' }],
+      ['admin_overrides_kept_fields', { ...periods, ...kept, keptNote: null }],
+      ['admin_overrides_kept_fields', { ...periods, ...kept, keptAgainstFeedValue: Prisma.DbNull }],
+      ['admin_overrides_kept_fields', { ...periods, ...kept, kind: AdminOverrideKind.FILL }],
+      ['admin_overrides_closed_fields', { ...kickoff, status: AdminOverrideStatus.CLOSED, closedAt: HELD_AT }],
+      ['admin_overrides_closed_fields', { ...kickoff, closeReason: AdminOverrideCloseReason.FEED_STATED }],
+      ['admin_overrides_fill_holds_no_feed_value', { ...kickoff, heldFeedValue: FEED_PERIODS, heldFeedValueAt: HELD_AT }],
+      ['admin_overrides_held_feed_value_at', { ...periods, heldFeedValue: FEED_PERIODS }],
+      ['admin_overrides_closed_value_only_closed', { ...periods, closedValue: FEED_PERIODS }],
+    ];
+    for (const [constraint, data] of refused) {
+      await expect(getPrisma().adminOverride.create({ data })).rejects.toThrow(constraint);
+    }
+    await expect(getPrisma().adminOverride.count()).resolves.toBe(0);
+  });
+
+  it('refuses a second standing override of one fact and subject, and opens a new one once the first is closed, keeping the closed row as history', async () => {
+    const { admin, first } = await gamesWithSides();
+    const opened = await overrides().open(entryBy(admin.id, kickoffOf(first.id), AdminOverrideKind.FILL));
+    await expect(overrides().open(entryBy(admin.id, kickoffOf(first.id), AdminOverrideKind.FILL))).rejects.toThrow(/Unique constraint/);
+
+    await expect(overrides().closeByAdmin(opened.id, { reason: AdminOverrideCloseReason.SUPERSEDED_BY_ADMIN, closedByUserId: admin.id, closedAt: HELD_AT, closedValue: { at: '2027-04-03T22:00:00.000Z', precision: 'DATE_TIME' } })).resolves.toBe(true);
+    const next = await overrides().open(entryBy(admin.id, kickoffOf(first.id), AdminOverrideKind.FILL));
+
+    expect(next.id).not.toBe(opened.id);
+    await expect(rowOf(opened.id)).resolves.toMatchObject({
+      status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.SUPERSEDED_BY_ADMIN, closedByUserId: admin.id, closedAt: HELD_AT,
+      closedValue: { at: '2027-04-03T22:00:00.000Z', precision: 'DATE_TIME' },
+    });
+  });
+
+  it('standingOverridesForGames reads a kickoff\'s override by its Game and a side\'s period scores\' override by the Game it is a side of, leaving out closed rows, other Games and facts not asked for', async () => {
+    const { admin, first, second } = await gamesWithSides();
+    const kickoff = await overrides().open(entryBy(admin.id, kickoffOf(first.id), AdminOverrideKind.FILL));
+    const periods = await overrides().open(entryBy(admin.id, periodsOf(expectDefined(first.sideResultIds[1], 'side result'))));
+    const closed = await overrides().open(entryBy(admin.id, periodsOf(expectDefined(first.sideResultIds[0], 'side result'))));
+    await overrides().closeByAdmin(closed.id, { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: admin.id, closedAt: HELD_AT, closedValue: null });
+    const elsewhere = await overrides().open(entryBy(admin.id, kickoffOf(second.id), AdminOverrideKind.FILL));
+    const both = [AdminOverrideFact.GAME_KICKOFF, AdminOverrideFact.GAME_PERIOD_SCORES];
+
+    const { result, statements } = await recordStatements(() => overrides().standingOverridesForGames([first.id], both));
+
+    expect(statements).toHaveLength(1);
+    expect(new Map(result.map((each) => [each.id, each.subjectId]))).toEqual(new Map([[kickoff.id, first.id], [periods.id, first.sideResultIds[1]]]));
+    expect((await overrides().standingOverridesForGames([first.id, second.id], [AdminOverrideFact.GAME_KICKOFF])).map((each) => each.id).sort()).toEqual([kickoff.id, elsewhere.id].sort());
+    await expect(overrides().standingOverridesForGames([], both)).resolves.toEqual([]);
+    await expect(overrides().standingOverridesForGames([first.id], [])).resolves.toEqual([]);
+  });
+
+  it('standingOverride reads the one standing override of a fact and subject with who entered it and why, and none once it is closed', async () => {
+    const { admin, first } = await gamesWithSides();
+    const subject = periodsOf(expectDefined(first.sideResultIds[0], 'side result'));
+    const opened = await overrides().open(entryBy(admin.id, subject));
+
+    await expect(overrides().standingOverride(subject)).resolves.toEqual({
+      id: opened.id, fact: AdminOverrideFact.GAME_PERIOD_SCORES, kind: AdminOverrideKind.CORRECTION, status: AdminOverrideStatus.OPEN, subjectId: subject.subjectId,
+      enteredByUserId: admin.id, enteredAt: ENTERED_AT, note: 'Scoring change announced by the league', keptAgainstFeedValue: null, heldFeedValue: null, heldFeedValueAt: null,
+    });
+    await expect(overrides().standingOverride(kickoffOf(first.id))).resolves.toBeNull();
+    await overrides().closeByAdmin(opened.id, { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: admin.id, closedAt: HELD_AT, closedValue: FEED_PERIODS });
+    await expect(overrides().standingOverride(subject)).resolves.toBeNull();
+  });
+
+  it('[leaves-others] keepOverFeed keeps an open correction with who, when, why and the feed value decided against, leaves another override as it was, and answers false for one already kept or closed', async () => {
+    const { admin, first } = await gamesWithSides();
+    const mine = await overrides().open(entryBy(admin.id, periodsOf(expectDefined(first.sideResultIds[0], 'side result'))));
+    const other = await overrides().open(entryBy(admin.id, periodsOf(expectDefined(first.sideResultIds[1], 'side result'))));
+    const otherBefore = await rowOf(other.id);
+    const keep = { keptByUserId: admin.id, keptAt: HELD_AT, keptNote: 'The league confirmed the change', keptAgainstFeedValue: FEED_PERIODS };
+
+    await expect(overrides().keepOverFeed(mine.id, keep)).resolves.toBe(true);
+
+    await expect(rowOf(mine.id)).resolves.toMatchObject({ status: AdminOverrideStatus.KEPT_OVER_FEED, ...keep });
+    await expect(rowOf(other.id)).resolves.toEqual(otherBefore);
+    await expect(overrides().keepOverFeed(mine.id, { ...keep, keptNote: 'Again' })).resolves.toBe(false);
+    await overrides().closeByAdmin(other.id, { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: admin.id, closedAt: HELD_AT, closedValue: null });
+    await expect(overrides().keepOverFeed(other.id, keep)).resolves.toBe(false);
+    await expect(rowOf(mine.id)).resolves.toMatchObject({ keptNote: 'The league confirmed the change' });
+  });
+
+  it('[leaves-others] closeByAdmin closes a standing override, open or kept, with its reason, who, when and what it held, leaves another override as it was, and answers false for one already closed', async () => {
+    const { admin, first } = await gamesWithSides();
+    const mine = await overrides().open(entryBy(admin.id, periodsOf(expectDefined(first.sideResultIds[0], 'side result'))));
+    const other = await overrides().open(entryBy(admin.id, periodsOf(expectDefined(first.sideResultIds[1], 'side result'))));
+    await overrides().keepOverFeed(mine.id, { keptByUserId: admin.id, keptAt: HELD_AT, keptNote: 'Kept', keptAgainstFeedValue: FEED_PERIODS });
+    const otherBefore = await rowOf(other.id);
+    const close = { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: admin.id, closedAt: HELD_AT, closedValue: FEED_PERIODS };
+
+    await expect(overrides().closeByAdmin(mine.id, close)).resolves.toBe(true);
+
+    await expect(rowOf(mine.id)).resolves.toMatchObject({ status: AdminOverrideStatus.CLOSED, closeReason: close.reason, closedByUserId: admin.id, closedAt: HELD_AT, closedValue: FEED_PERIODS, keptNote: 'Kept' });
+    await expect(rowOf(other.id)).resolves.toEqual(otherBefore);
+    await expect(overrides().closeByAdmin(mine.id, { ...close, reason: AdminOverrideCloseReason.SUPERSEDED_BY_ADMIN })).resolves.toBe(false);
+    await expect(rowOf(mine.id)).resolves.toMatchObject({ closeReason: AdminOverrideCloseReason.RELEASED_BY_ADMIN });
+  });
+
+  it('[leaves-others] applyAdminOverrideSyncEffects records a held feed value on a standing correction without moving its status, puts a kept one back to open, closes one the feed agreed with, and leaves an override it names no effect for as it was', async () => {
+    const { admin, first, second } = await gamesWithSides();
+    const [held, kept, agreed, untouched] = await Promise.all([...first.sideResultIds, ...second.sideResultIds].map((sideResultId) => overrides().open(entryBy(admin.id, periodsOf(sideResultId)))));
+    const [heldId, keptId, agreedId, untouchedId] = [expectDefined(held, 'held').id, expectDefined(kept, 'kept').id, expectDefined(agreed, 'agreed').id, expectDefined(untouched, 'untouched').id];
+    await overrides().keepOverFeed(keptId, { keptByUserId: admin.id, keptAt: ENTERED_AT, keptNote: 'Kept', keptAgainstFeedValue: FEED_PERIODS });
+    const untouchedBefore = await rowOf(untouchedId);
+    const newer = [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 3 }];
+
+    await applyEffects([
+      { overrideId: heldId, effect: 'HOLD', heldFeedValue: FEED_PERIODS, reopens: false },
+      { overrideId: keptId, effect: 'HOLD', heldFeedValue: newer, reopens: true },
+      { overrideId: agreedId, effect: 'CLOSE', reason: AdminOverrideCloseReason.FEED_AGREED, closedValue: null },
+    ]);
+
+    await expect(rowOf(heldId)).resolves.toMatchObject({ status: AdminOverrideStatus.OPEN, heldFeedValue: FEED_PERIODS, heldFeedValueAt: HELD_AT });
+    await expect(rowOf(keptId)).resolves.toMatchObject({ status: AdminOverrideStatus.OPEN, heldFeedValue: newer, heldFeedValueAt: HELD_AT, keptNote: 'Kept', keptAgainstFeedValue: FEED_PERIODS });
+    await expect(rowOf(agreedId)).resolves.toMatchObject({ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_AGREED, closedAt: HELD_AT, closedValue: null, closedByUserId: null });
+    await expect(rowOf(untouchedId)).resolves.toEqual(untouchedBefore);
+  });
+
+  it('applyAdminOverrideSyncEffects leaves an override that closed before the sync wrote as it closed: no held value, no second close, and no reopening', async () => {
+    const { admin, first } = await gamesWithSides();
+    const opened = await overrides().open(entryBy(admin.id, periodsOf(expectDefined(first.sideResultIds[0], 'side result'))));
+    await overrides().closeByAdmin(opened.id, { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: admin.id, closedAt: ENTERED_AT, closedValue: null });
+    const closed = await rowOf(opened.id);
+
+    await applyEffects([
+      { overrideId: opened.id, effect: 'HOLD', heldFeedValue: FEED_PERIODS, reopens: false },
+      { overrideId: opened.id, effect: 'HOLD', heldFeedValue: FEED_PERIODS, reopens: true },
+      { overrideId: opened.id, effect: 'CLOSE', reason: AdminOverrideCloseReason.FEED_STATED, closedValue: FEED_PERIODS },
+    ]);
+
+    await expect(rowOf(opened.id)).resolves.toEqual(closed);
+  });
+
+  it('applyAdminOverrideSyncEffects does not reopen an open override that an effect meant for a kept one names: only a kept override goes back to open', async () => {
+    const { admin, first } = await gamesWithSides();
+    const opened = await overrides().open(entryBy(admin.id, periodsOf(expectDefined(first.sideResultIds[0], 'side result'))));
+    const before = await rowOf(opened.id);
+
+    await applyEffects([{ overrideId: opened.id, effect: 'HOLD', heldFeedValue: FEED_PERIODS, reopens: true }]);
+
+    await expect(rowOf(opened.id)).resolves.toEqual(before);
   });
 });

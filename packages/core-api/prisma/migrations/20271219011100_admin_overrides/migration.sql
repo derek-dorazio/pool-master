@@ -63,7 +63,7 @@ ALTER TABLE "admin_overrides" ADD CONSTRAINT "admin_overrides_note_required" CHE
 -- Only a correction is kept over the feed, and a kept row says when, why and against which value.
 -- The kept fields stay as history once the feed sends a new value and the row goes back to OPEN.
 ALTER TABLE "admin_overrides" ADD CONSTRAINT "admin_overrides_kept_fields"
-  CHECK ("status" <> 'KEPT_OVER_FEED' OR ("kind" = 'CORRECTION' AND "kept_at" IS NOT NULL AND length(btrim("kept_note")) > 0 AND "kept_against_feed_value" IS NOT NULL));
+  CHECK ("status" <> 'KEPT_OVER_FEED' OR ("kind" = 'CORRECTION' AND "kept_at" IS NOT NULL AND "kept_note" IS NOT NULL AND length(btrim("kept_note")) > 0 AND "kept_against_feed_value" IS NOT NULL));
 
 -- A closed row says when and why, and a standing one says neither.
 ALTER TABLE "admin_overrides" ADD CONSTRAINT "admin_overrides_closed_fields"

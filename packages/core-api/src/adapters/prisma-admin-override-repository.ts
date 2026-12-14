@@ -37,7 +37,6 @@ const STANDING_SELECT = {
   keptAgainstFeedValue: true,
   heldFeedValue: true,
   heldFeedValueAt: true,
-  sideResult: { select: { sportEventRoundMatchGameId: true } },
 } as const satisfies Prisma.AdminOverrideSelect;
 
 type StandingRow = Prisma.AdminOverrideGetPayload<{ select: typeof STANDING_SELECT }>;
@@ -150,15 +149,13 @@ function storedOrNull(value: AdminOverrideStoredValue | null): Prisma.InputJsonV
 function toStanding(row: StandingRow): StandingAdminOverride {
   if (row.status === AdminOverrideStatus.CLOSED) throw new Error(`Override ${row.id} is closed, and was read as standing.`);
   const subjectId = row.sportEventRoundMatchGameId ?? row.sportEventRoundMatchGameSideResultId;
-  const gameId = row.sportEventRoundMatchGameId ?? row.sideResult?.sportEventRoundMatchGameId;
-  if (subjectId === null || gameId === undefined) throw new Error(`Override ${row.id} names no subject.`);
+  if (subjectId === null) throw new Error(`Override ${row.id} names no subject.`);
   return {
     id: row.id,
     fact: row.fact,
     kind: row.kind,
     status: row.status,
     subjectId,
-    gameId,
     enteredByUserId: row.enteredByUserId,
     enteredAt: row.enteredAt,
     note: row.note,
