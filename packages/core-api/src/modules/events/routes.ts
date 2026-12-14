@@ -30,7 +30,6 @@ import '@poolmaster/shared/dto/bracket.dto';
 import '@poolmaster/shared/dto/sport-catalog.dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import { getAppPrisma } from '../../core/prisma-context';
-import { requireRootAdmin } from '../../core/root-admin-guard';
 import type { ProviderRegistry } from '../ingestion/core/provider-registry';
 import type { IngestionService } from '../ingestion/ingestion-service';
 import type { EventLifecycleService } from './event-lifecycle-service';
@@ -45,6 +44,7 @@ import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { SlotResettleService } from './slot-resettle-service';
 import type { SlotStatusService } from './slot-status-service';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
+import { AccessRole, type RouteAccess } from '../../plugins/route-access';
 
 export interface EventsModuleOptions {
   /** The app's one status-change path, with its follow-ups (#1946). */
@@ -126,7 +126,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       logger: fastify.log.child({ module: 'events.slot-window' }),
     }),
   });
-  const write = { onRequest: requireRootAdmin };
+  const write: { readonly access: RouteAccess } = { access: { roles: [AccessRole.ROOT_ADMIN] } };
 
   // A write to an event forgets the field this container last read of it (#1163) before the
   // write answers, so the admin's next read, and every contest's on the event, is current.
@@ -146,6 +146,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   // --- SportEvent --------------------------------------------------------------------
 
   fastify.get('/', {
+    access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: TAGS,
       summary: 'List sport events',
@@ -162,6 +163,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   });
 
   fastify.get('/:eventId', {
+    access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: TAGS,
       summary: 'Get a sport event',
@@ -240,6 +242,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   // --- Rounds --------------------------------------------------------------------------
 
   fastify.get('/:eventId/rounds', {
+    access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: TAGS,
       summary: 'List a sport event\'s rounds',
@@ -268,7 +271,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   // --- The contests on the event (#1889) ---------------------------------------------
 
   fastify.get('/:eventId/contests', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: TAGS,
       summary: 'List the contests on a sport event',
@@ -281,7 +284,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   });
 
   fastify.get('/:eventId/overview', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: TAGS,
       summary: 'Get an event\'s syncs, health, issues, release and tier order',
@@ -299,7 +302,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   // --- The field (SportEventParticipant) -----------------------------------------------
 
   fastify.get('/:eventId/player-field', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: TAGS,
       summary: 'List a sport event\'s player rows',
@@ -316,6 +319,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   });
 
   fastify.get('/:eventId/participants', {
+    access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: TAGS,
       summary: 'List a sport event\'s field',
@@ -398,6 +402,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   const SLOT_LOCK = '409 SPORT_EVENT_TIERS_LOCKED once the set is locked: the event\'s tier-set slot (its first slot holding a set) at release, any other slot once it starts. 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set.';
 
   fastify.get('/:eventId/slots/:seasonSlotId/participants', {
+    access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: TAGS,
       summary: 'List a sport event\'s field with a slot\'s valuations',
@@ -410,6 +415,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   });
 
   fastify.get('/:eventId/slots/:seasonSlotId/tiers', {
+    access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: TAGS,
       summary: 'List a sport event slot\'s tiers',
@@ -595,6 +601,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   const BRACKET_NOT_A_BRACKET = 'SPORT_EVENT_NOT_BRACKET when the event\'s sport is not played as a bracket.';
 
   fastify.get('/:eventId/bracket', {
+    access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: TAGS,
       summary: 'Get a sport event\'s bracket',
@@ -608,6 +615,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   });
 
   fastify.get('/:eventId/squares-games', {
+    access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: TAGS,
       summary: 'List the games a squares contest can be played on',

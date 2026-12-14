@@ -36,24 +36,6 @@ export type ContestNextStep =
   | { kind: 'none' }
   | { kind: 'note'; note: string };
 
-/**
- * Whether a contest has no room for another entry: its cap counts every team's entries, drafts
- * too (#947, #987). `entryCount` is the count the caller has: `contestCapacityCount`, every entry
- * the contest holds, which both the list and the single-contest read carry (#1781).
- */
-export function isContestFull(contest: Pick<ContestDto, 'entriesPerContest'>, entryCount: number): boolean {
-  return contest.entriesPerContest !== null && entryCount >= contest.entriesPerContest;
-}
-
-/**
- * The count a contest's cap is checked against: every entry it holds, drafts included, which the
- * list and single-contest reads carry (#1781); a contest write's echo, which omits it, falls back
- * to the submitted count.
- */
-export function contestCapacityCount(contest: Pick<ContestDto, 'allEntryCount' | 'entryCount'>): number {
-  return Math.max(contest.allEntryCount ?? 0, contest.entryCount ?? 0);
-}
-
 /** The one entry's pick screen, or the contest page, where each of the team's entries has its ✎, when it has more than one. */
 function picksPathOf(leagueCode: string, contest: ContestDto, myEntries: readonly ContestEntryDto[]): string {
   const onlyEntry = myEntries.length === 1 ? myEntries[0] : undefined;
@@ -137,5 +119,6 @@ export function describeContestNextStep({
     return { kind: 'entered', canAddEntry: canEnter, edit: describeEditStep(leagueCode, contest, myEntries) };
   }
   if (canEnter) return { kind: 'start' };
-  return isContestFull(contest, contestCapacityCount(contest)) ? { kind: 'full' } : { kind: 'none' };
+  // Whether the contest is full is the API's answer too (#3133).
+  return contest.isFull === true ? { kind: 'full' } : { kind: 'none' };
 }

@@ -4,6 +4,7 @@
  * one of its checks other than the table expects, and review sees each one with its reason.
  *
  * #2818 adds the double-submit check: an entry for it leaves the route out, with its reason.
+ * #3161 adds the holder check (a read's role lets its holder past the access check).
  *
  * An entry does one of three things. It names the answer the route gives instead (`expect`), which
  * the test still asserts. It names an open defect (`defect`): the check still runs for the route and
@@ -15,7 +16,7 @@
 import type { LeagueScopedId } from './route-table-fixture';
 
 /** Which of the route table's checks an entry is about. */
-export type RouteTableCheck = 'crossLeague' | 'inactiveWrite' | 'inactiveWriteAsRootAdmin' | 'doubleSubmit';
+export type RouteTableCheck = 'crossLeague' | 'inactiveWrite' | 'inactiveWriteAsRootAdmin' | 'doubleSubmit' | 'holder';
 
 export interface RouteTableException {
   operationId: string;
@@ -52,6 +53,12 @@ function bothCallers(operationId: string, reason: string, expect?: RouteTableExc
 }
 
 export const ROUTE_TABLE_EXCEPTIONS: readonly RouteTableException[] = [
+  {
+    operationId: 'listEvents',
+    check: 'holder',
+    reason: 'Any signed-in user may list one Season\'s events or a sport\'s open ones, for contest setup; the other filters are a root admin\'s (#1348), a rule on the query the route documents. The table\'s request names a sport league, which only a root admin may list by.',
+    expect: { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' },
+  },
   ...bothCallers('deleteLeague', LIFECYCLE),
   ...bothCallers('activateLeague', LIFECYCLE),
   ...bothCallers('inactivateLeague', ALREADY_INACTIVE, { status: 400, code: 'LEAGUE_ALREADY_INACTIVE' }),
@@ -70,12 +77,6 @@ export const ROUTE_TABLE_EXCEPTIONS: readonly RouteTableException[] = [
   { operationId: 'deleteLeagueSquad', check: 'inactiveWrite', reason: ROOT_ADMIN_ONLY, expect: { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' } },
   { operationId: 'grantContestExpansion', check: 'inactiveWriteAsRootAdmin', reason: ROOT_ADMIN_BILLING },
   { operationId: 'extendLeaguePlanRenewal', check: 'inactiveWriteAsRootAdmin', reason: ROOT_ADMIN_BILLING },
-  {
-    operationId: 'leaveLeague',
-    check: 'inactiveWriteAsRootAdmin',
-    reason: 'Leaving acts on the caller\'s own membership: a root admin who is not a member has none to leave, which is refused first.',
-    expect: { status: 404, code: 'LEAGUE_MEMBER_NOT_FOUND' },
-  },
   {
     operationId: 'deleteLeagueSquad',
     check: 'inactiveWriteAsRootAdmin',

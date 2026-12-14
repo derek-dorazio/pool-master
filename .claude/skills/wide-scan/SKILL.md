@@ -1,6 +1,6 @@
 ---
 name: wide-scan
-description: A suite of periodic whole-codebase scans that find what one-diff reviews let through — model drift (facts derived, copied or recomputed instead of read from their definitive table), redundancy (logic or computation written more than once that belongs in one shared module), feed fit (facts read from the wrong feed, or derived where no feed states them) and data access (repository methods, writes and time reads against the data-access rules) — each reported as a findings document labelled Model, Logic/API, Feed or Timing, with a fix in the same kind, and no tickets filed. Use monthly, when an epic closes, or when the owner asks for a wide scan.
+description: A suite of whole-codebase scans that find what one-diff reviews let through — model drift (facts derived, copied or recomputed instead of read from their definitive table), redundancy (logic or computation written more than once that belongs in one shared module), feed fit (facts read from the wrong feed, or derived where no feed states them) and data access (repository methods, writes and time reads against the data-access rules) — each reported as a findings document labelled Model, Logic/API, Feed or Timing, with a fix in the same kind, and no tickets filed. Use only when the owner asks for a wide scan.
 user-invocable: true
 allowed-tools: [Read, Grep, Glob, Bash, Write]
 ---
@@ -82,6 +82,10 @@ Each finding has:
   league's (`rules/workflow-rules.md` §1 *One global solution, never one sport's*).
 - **Verdict**: real defect (with its severity and any date it is due by), acceptable (and
   why), or already ticketed.
+- **Prevention**, when the finding is a pattern that could recur: the earliest step that would
+  make it impossible to write (the model, the API contract, structure, a type, a startup
+  refusal, a real-path test), and, if the scan proposes lint, why no earlier step can hold it
+  (`rules/architecture-principles.md` §3 *How a rule is enforced*).
 
 ## Step 3 — write the report
 

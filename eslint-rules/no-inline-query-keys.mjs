@@ -9,6 +9,11 @@
  * literal, after unwrapping `as const`, `satisfies`, parentheses and the legacy
  * `<T>x` assertion form. The property name may be an identifier or a quoted
  * string -- `{ 'queryKey': [...] }` is the same violation.
+ *
+ * Rule: rules/react-ui-rules.md §4 *Query-Key Factory Discipline*
+ * Why lint until #3163: once each endpoint has a TanStack `queryOptions` factory (generated where
+ * hey-api provides one) and hooks consume it, no key is written by hand; until then a literal
+ * array type-checks as a query key.
  */
 const UNWRAPPED = new Set([
   'TSAsExpression',

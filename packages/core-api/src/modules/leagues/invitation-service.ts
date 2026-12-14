@@ -613,7 +613,7 @@ export class InvitationService {
       const changesIcon = team.iconKey !== undefined && team.iconKey !== squad.iconKey;
       if (renames || changesIcon) {
         // Refused inside the transaction, so a taken name rolls back the join itself (#3131).
-        await editSquadDetails(repos.squads, invitation.leagueId, squad.id, {
+        await editSquadDetails(repos.squads, squad.id, {
           ...(renames ? { name: chosenName } : {}),
           ...(changesIcon ? { iconKey: team.iconKey } : {}),
         });

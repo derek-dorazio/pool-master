@@ -36,12 +36,11 @@ import { InvitationService } from './invitation-service';
 import { MemberService } from './member-service';
 import { MemberDirectoryService } from './member-directory-service';
 import {
-  existingLeagueFromPath,
+  leagueFromCodeInPath,
   leagueFromPath,
-  leagueOfCallerMembership,
-  requireCommissioner,
-  requireMemberOfLeague,
+  leagueScope,
   requireWritableLeague,
+  existingLeagueFromPath,
 } from './permissions';
 import { createLeagueHandlers } from './handler';
 import { createLeagueEventEmailSettingsHandlers } from './event-email-settings-handler';
@@ -53,12 +52,12 @@ import { LeagueFeatureSwitchService } from './feature-switch-service';
 import { createLeagueSetupGuideHandlers } from './setup-guide-handler';
 import { LeagueSetupGuideService } from './setup-guide-service';
 import { getAppPrisma } from '../../core/prisma-context';
-import { requireRootAdmin } from '../../core/root-admin-guard';
 import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
 import { LeaguePlanService } from '../plans/league-plan-service';
 import type { PlanModuleOptions } from '../plans/routes';
 import { describePlanFeatureGate, requirePlanFeatures } from '../plans/plan-feature-gate';
 import type { MemberJoinedModuleOptions } from '../notifications/member-joined-notices';
+import { AccessRole } from '../../plugins/route-access';
 
 export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions & PlanModuleOptions & MemberJoinedModuleOptions): void {
   // Routes below $ref named components, so they must be registered on this instance.
@@ -134,6 +133,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
   // --- League CRUD ---
 
   fastify.get('/', {
+    access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: ['Leagues'],
       summary: 'List leagues',
@@ -150,6 +150,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
   });
 
   fastify.post('/', {
+    access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: ['Leagues'],
       summary: 'Create a new league',
@@ -180,7 +181,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireMemberOfLeague(membershipRepo, existingLeagueFromPath(leagueRepo)),
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leagueScope(membershipRepo, existingLeagueFromPath(leagueRepo)) },
     handler: league.getLeague,
   });
 
@@ -198,6 +199,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leagueScope(membershipRepo, leagueFromCodeInPath((leagueCode) => leagueService.findByCode(leagueCode))) },
     handler: league.getLeagueByCode,
   });
 
@@ -217,7 +219,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: league.updateLeagueDetails,
   });
 
@@ -238,7 +240,8 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         422: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [requireCommissioner(membershipRepo), requirePlanFeatures(opts.planEntitlements, [PlanFeature.CUP_SETTINGS])],
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
+    preHandler: requirePlanFeatures(opts.planEntitlements, [PlanFeature.CUP_SETTINGS]),
     handler: league.updateLeagueCupSettings,
   });
 
@@ -259,7 +262,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         409: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: league.updateLeaguePlan,
   });
 
@@ -278,7 +281,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     handler: league.extendRunningPlanRenewals,
   });
 
@@ -298,11 +301,12 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     handler: league.extendLeaguePlanRenewal,
   });
 
   fastify.put('/:id/customer-plan', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Leagues'],
       summary: 'Save a league\'s plan and gifted plan end as root admin',
@@ -319,7 +323,6 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         409: schemaRef('ErrorEnvelope'),
       },
     },
-    onRequest: requireRootAdmin,
     handler: league.updateCustomerLeaguePlan,
   });
 
@@ -337,7 +340,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: eventEmailSettings.getLeagueFavoriteSportLeagues,
   });
 
@@ -357,7 +360,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: eventEmailSettings.updateLeagueEventEmailSettings,
   });
 
@@ -377,7 +380,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: updateLeagueFeatureSwitches,
   });
 
@@ -397,7 +400,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: setupGuide.getLeagueSetupGuide,
   });
 
@@ -416,7 +419,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: setupGuide.confirmLeagueSetupSettings,
   });
 
@@ -435,7 +438,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: setupGuide.dismissLeagueSetupGuide,
   });
 
@@ -454,7 +457,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: league.inactivateLeague,
   });
 
@@ -473,7 +476,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: league.activateLeague,
   });
 
@@ -493,7 +496,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: league.deleteLeague,
   });
 
@@ -513,7 +516,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: invitation.sendInvitations,
   });
 
@@ -529,7 +532,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: invitation.listInvitations,
   });
 
@@ -547,7 +550,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         409: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: invitation.resendInvitation,
   });
 
@@ -565,7 +568,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: invitation.generateInviteLink,
   });
 
@@ -583,7 +586,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         409: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: invitation.revokeInviteLink,
   });
 
@@ -602,7 +605,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireMemberOfLeague(membershipRepo, leagueFromPath),
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: member.listMembers,
   });
 
@@ -621,7 +624,8 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [requireCommissioner(membershipRepo), writableLeague],
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
+    preHandler: writableLeague,
     handler: member.changeRole,
   });
 
@@ -630,16 +634,18 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
       tags: ['Leagues'],
       summary: 'Leave a league as the current member',
       description:
-        'Allows the authenticated user to leave a league through their own membership rather than through a commissioner-managed removal flow. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league: leaving ends the member\'s team there, which an inactive league keeps as it is.',
+        'Allows the authenticated user to leave a league through their own membership rather than through a commissioner-managed removal flow. Active members only: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE for anyone else. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league: leaving ends the member\'s team there, which an inactive league keeps as it is.',
       operationId: 'leaveLeague',
       response: {
         200: schemaRef('SuccessResponse'),
         400: schemaRef('ErrorEnvelope'),
         401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireWritableLeague(leagueRepo, leagueOfCallerMembership(membershipRepo)),
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leagueScope(membershipRepo, leagueFromPath) },
+    preHandler: writableLeague,
     handler: member.leaveLeague,
   });
 

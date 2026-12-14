@@ -9,9 +9,10 @@
  *
  * **Scope is a parameter of the operation, not a second operation.** Every method takes the
  * actor and the subject. When they are the same id it is self-service; when they differ the
- * actor must be a root admin. That rule is stated once, in `requireWritableUser` and
- * `requireReadableUser`, rather than being implicit in which route prefix the request arrived
- * on — which is how the two halves came to disagree about their guards in the first place.
+ * actor must be a root admin. That rule is stated once, in `user-access.ts`, which this service
+ * and the `/users/:userId` route gate both apply, rather than being implicit in which route prefix
+ * the request arrived on — which is how the two halves came to disagree about their guards in the
+ * first place.
  *
  * `prisma` is a constructor parameter for the three things that are not single-aggregate
  * operations — `$transaction`, the five-table delete cascade, the refresh-token revoke, all
@@ -49,14 +50,11 @@ import {
   requireRootAdminLeft,
   revokeUserSessions,
 } from './user-lifecycle';
+import { UserAccess, userAccessRefusal, type UserWriteActor } from './user-access';
 
 const BCRYPT_ROUNDS = 12;
 
-/** Who is asking. Both fields come straight off the authenticated request. */
-export interface UserWriteActor {
-  userId: string;
-  isRootAdmin: boolean;
-}
+export type { UserWriteActor } from './user-access';
 
 export interface UserProfileUpdate {
   firstName: string;
@@ -186,13 +184,8 @@ export class UserService {
     targetUserId: string,
     request: PasswordChangeRequest,
   ): Promise<void> {
-    if (actor.userId !== targetUserId) {
-      throw new UserOperationError(
-        'You may only change your own password. Use the password reset operation instead.',
-        'USER_WRITE_FORBIDDEN',
-        403,
-      );
-    }
+    const refusal = userAccessRefusal(UserAccess.OWN_ACCOUNT, actor, targetUserId);
+    if (refusal) throw refusal;
     const credentials = await this.requireCredentials(targetUserId);
 
     // Every account signs up with a password; provider sign-in, which would make one without, is
@@ -497,18 +490,7 @@ export class UserService {
    * access token expires.
    */
   private async requireWritableUser(actor: UserWriteActor, targetUserId: string): Promise<User> {
-    if (actor.userId !== targetUserId && !actor.isRootAdmin) {
-      this.logger?.warn({
-        action: 'userService.forbidden',
-        data: { userId: targetUserId, actorUserId: actor.userId },
-      }, 'Rejected user write by a caller who is neither the subject nor a root admin');
-      throw new UserOperationError(
-        'You may only change your own account.',
-        'USER_WRITE_FORBIDDEN',
-        403,
-      );
-    }
-    return this.requireUser(targetUserId);
+    return this.requireAccess(UserAccess.WRITE, actor, targetUserId);
   }
 
   /**
@@ -516,28 +498,23 @@ export class UserService {
    * account's status with `setStatus`, so these refuse anyone else's account.
    */
   private async requireOwnAccount(actor: UserWriteActor, targetUserId: string): Promise<User> {
-    if (actor.userId !== targetUserId) {
-      this.logger?.warn({
-        action: 'userService.ownAccountRequired',
-        data: { userId: targetUserId, actorUserId: actor.userId },
-      }, 'Rejected leaving or returning on another account');
-      throw new UserOperationError(
-        'You may only leave or come back with your own account. A root admin sets another account\'s status.',
-        'USER_WRITE_FORBIDDEN',
-        403,
-      );
-    }
-    return this.requireUser(targetUserId);
+    return this.requireAccess(UserAccess.OWN_ACCOUNT, actor, targetUserId);
   }
 
   /** A6 again — reads of one user are the same two callers. */
   private async requireReadableUser(actor: UserWriteActor, targetUserId: string): Promise<User> {
-    if (actor.userId !== targetUserId && !actor.isRootAdmin) {
-      throw new UserOperationError(
-        'You may only read your own account.',
-        'USER_READ_FORBIDDEN',
-        403,
-      );
+    return this.requireAccess(UserAccess.READ, actor, targetUserId);
+  }
+
+  /** The account `actor` may have `access` to (`user-access.ts`), or its 403. */
+  private async requireAccess(access: UserAccess, actor: UserWriteActor, targetUserId: string): Promise<User> {
+    const refusal = userAccessRefusal(access, actor, targetUserId);
+    if (refusal) {
+      this.logger?.warn({
+        action: 'userService.forbidden',
+        data: { access, userId: targetUserId, actorUserId: actor.userId },
+      }, 'Rejected a user operation by a caller who may not reach this account');
+      throw refusal;
     }
     return this.requireUser(targetUserId);
   }

@@ -13,6 +13,10 @@
  * is `String` on any model has no enum to name there, so it is left alone. #186
  * converted the last `status` columns, which is how `status` came under both rules
  * with no edit here.
+ *
+ * Rule: rules/domain-model-conventions-rules.md §17 *The web app holds no domain values*
+ * Why lint: a string-literal union accepts the bare literal `'OPEN'` exactly as it accepts
+ * `ContestStatus.OPEN`, so the compiler cannot see which spelling was used.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

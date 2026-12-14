@@ -152,13 +152,13 @@ context *is* `UserDto` + `LeagueMembership[]` + `SquadMembership[]`, all of whic
 exist as canonical shapes. This satisfies working rule 5 — the apparent gap turned out to
 already exist under another name.
 
-### Why the leagues list is the one exception
+### The leagues list is not an exception
 
-It is inherently N leagues and the viewer's relationship differs per league:
-`getLeagueSelectorOptions()` filters on `leagueRelationship.commissioner` and
-`sortLeaguesForOverview()` sorts by it, because the selector must show which of your
-leagues you run. That needs the relationship **as a set** — which is
-`LeagueMembership[]`, one array, not a field repeated on every row.
+This section once excused the web filtering and sorting the leagues list by the viewer's
+relationship. `rules/react-ui-rules.md` §3 *The web never reworks an API answer* now forbids
+that: `getLeagueSelectorOptions()` dropping inactive leagues unless the viewer runs them, and
+the start and plans pages picking the leagues the viewer runs, are defects under epic #3017.
+#3169 has the API answer those lists; #3140 has it send them in display order.
 
 ### Evidence that these were already residue, not design
 
@@ -294,8 +294,7 @@ late.
 
 ### Every root admin route is rate limited per address
 
-**#1834, #1858.** A route `requireRootAdmin` guards, as its own `onRequest` or through
-`restrictToRootAdmin` on its module, takes 600 requests a minute from one address, counted per
+**#1834, #1858.** A route whose `access` is `ROOT_ADMIN` alone (#3161) takes 600 requests a minute from one address, counted per
 route and per process; more answer 429 `ROOT_ADMIN_RATE_LIMITED`. One plugin
 (`plugins/root-admin-rate-limit.ts`, `@fastify/rate-limit`) is registered at the root, before every
 module, and marks each such route as it is declared, adding the 429 and its sentence to the route's
@@ -404,13 +403,13 @@ of the contest: the template is where it came from, not what it is.
 
 **Settled 2026-10-01 with the repo owner (#193).** League membership and squad affiliation —
 the authority a caller has *relative to a resource* — are resolved per request, by query, inside
-the pre-check that gates the route. They are never carried on the access token as claims.
+the scope of the route's `access` (#3161). They are never carried on the access token as claims.
 
-The pre-checks are `requireMemberOfLeague` for read-only access within a league's scope
-(browsing contests, the leaderboard, other squads and members), the commissioner gates for
-league administration, and squad affiliation (`requireMemberOfSquad`, #292) for anything done on
-a named squad's behalf. Entries act for the caller's own squad (#458): `requireMemberOfLeague` on
-the contest's league gates them, and the service reads the caller's one active squad membership,
+The roles are `LEAGUE_MEMBER` for read-only access within a league's scope (browsing contests,
+the leaderboard, other squads and members), `COMMISSIONER` for league administration, and
+`SQUAD_ACTOR` with the team in the path (#292) for anything done on a named squad's behalf.
+Entries act for the caller's own squad (#458): `LEAGUE_MEMBER` on the contest's league admits
+them, and the service reads the caller's one active squad membership,
 which every active league member holds (`domain-model-conventions-rules.md` §12). Each one resolves the resource's league from the database and reads the caller's
 membership there.
 
@@ -646,8 +645,8 @@ parent — take one.
 **`SportLeague` is never abbreviated to "league"** (decision 6). `League` is the product's
 pool of players; `SportLeague` is the PGA Tour or the NFL.
 
-**One guard for every write** (#236). Each write on these objects takes the route-level
-`requireRootAdmin` hook (`core/root-admin-guard.ts`): 403 `ROOT_ADMIN_ACCESS_REQUIRED` from the
+**One guard for every write** (#236). Each write on these objects declares `ROOT_ADMIN` access, which the
+auth guard decides (`plugins/auth-guard.ts`, #3161): 403 `ROOT_ADMIN_ACCESS_REQUIRED` from the
 access-token claim (A10). It runs at `onRequest`, before validation, so a non-admin never learns
 an operation's shape from a 400 — the answer the `/admin` routes these replaced gave too.
 
@@ -1065,7 +1064,7 @@ and by the seeded-template test. A slot definition a template covers cannot be d
 | Operation | Role | Notes |
 |---|---|---|
 | List | `public` | `listContestConfigTemplates` (#245; public since #803, see A11). The query asks one of three questions, each its own repository read (#2984): `sportLeagueId` alone, that league's templates active or not (the root admin League page); `active=true` alone, every active template (How to Play); `sportLeagueId` with `slotDefinitionIds` (repeated), that league's active templates covering any of them (#2010), Create contest's choices. Any other combination is refused (400 `CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED`). A `sportLeagueId` never lists another league's templates: every template belongs to one sport league (#1825), so golf's setups are copied to the PGA TOUR and the LPGA Tour, each league's to change on its own. The create flow asks for the chosen event's league and the slot definitions its slots play (`SportEventDto.slotDefinitionIds`), and starts on that league's default. One read for the create flow, the How to Play and Contest types pages, and the root-admin screens |
-| Update | `rootAdmin` | `updateContestConfigTemplate`, `PUT /api/v1/contest-config-templates/:templateId`, guarded by `requireRootAdmin` like every other global-object write. Seeded rows only; there is no create or delete. The rules keep the template's contest type: a body of another type is 422 `CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH` (#93). Only an active template can be the default: deactivating one clears it, and an inactive one cannot take it. Making one the default clears the default of the others with its sport league and contest type, so each sport league keeps one default for each format (#624, #802; a partial unique index since #2010). Until #248 it was `adminUpdateContestConfigTemplate` under `/api/v1/admin`, the last route there |
+| Update | `rootAdmin` | `updateContestConfigTemplate`, `PUT /api/v1/contest-config-templates/:templateId`, `ROOT_ADMIN` access like every other global-object write. Seeded rows only; there is no create or delete. The rules keep the template's contest type: a body of another type is 422 `CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH` (#93). Only an active template can be the default: deactivating one clears it, and an inactive one cannot take it. Making one the default clears the default of the others with its sport league and contest type, so each sport league keeps one default for each format (#624, #802; a partial unique index since #2010). Until #248 it was `adminUpdateContestConfigTemplate` under `/api/v1/admin`, the last route there |
 
 ### EventPage — `event-pages`
 
@@ -1548,8 +1547,8 @@ Cluster: `ProviderSyncRun`, `PlatformRuntimeConfig`, and the provider registry t
 **Every operation here is `rootAdmin`, reads included.** Neither object passes A11: a sync run
 can exist because a root admin submitted it (condition 3), and a runtime-config row names the
 user who last wrote it (condition 1). Nor is either tenant data — nothing here belongs to a
-league. They are operational state, so both halves stay behind the claim. Each module takes
-`requireRootAdmin` as one `onRequest` hook for all its routes. The one exception is the SES
+league. They are operational state, so both halves stay behind the claim. Each of its routes
+declares `ROOT_ADMIN` access (#3161). The one exception is the SES
 delivery-events route at the end of this section, which Amazon SNS calls.
 
 **`admin` is the permission, not a place** (#205). The operations live with what they

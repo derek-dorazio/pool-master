@@ -62,7 +62,7 @@ while passing on both sides. If the merge changed anything, push it and wait for
 ## Step 4 — close out
 
 1. Add the closing comment to each issue the merge closed: what shipped, and anything
-   deliberately left out with its follow-up issue (`rules/workflow-rules.md` §1 *Slice
+   deliberately left out with its follow-up issue (`rules/workflow-rules.md` §2 *Slice
    Completion Checklist (Required Before Marking Done)*).
 2. Watch main's run that the merge started. A red one is yours until shown otherwise (the
    `fix-broken-ci` skill).

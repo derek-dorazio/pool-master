@@ -25,12 +25,12 @@ import '@poolmaster/shared/dto/errors.dto';
 import '@poolmaster/shared/dto/profiles.dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { restrictToRootAdmin } from '../../core/root-admin-guard';
 import { toPlatformChampionshipProfileDto, toPlatformPointsProfileDto, toPlatformPricingProfileDto, toPlatformRatingProfileDto, toPlatformScoringProfileDto, toPlatformTierProfileDto } from '../../mappers';
 import type { PlatformChampionshipSettingsProfileService } from '../championship/platform-profile-service';
 import type { PlatformRatingProfileService } from '../player-ratings/rating-profile-service';
 import type { PlatformScoringProfileService } from '../player-scores/scoring-profile-service';
 import type { PlatformPricingProfileService, PlatformTierProfileService } from './profile-service';
+import { AccessRole } from '../../plugins/route-access';
 
 const PROFILE_PARAMS = {
   type: 'object',
@@ -51,11 +51,11 @@ export interface PlatformTierProfilesModuleOptions {
 
 export function platformTierProfilesModule(fastify: FastifyInstance, opts: PlatformTierProfilesModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
-  restrictToRootAdmin(fastify);
   const tags = ['Tier profiles'];
   const { platformTierProfiles } = opts;
 
   fastify.get('/', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags,
       summary: 'List tier profiles',
@@ -69,6 +69,7 @@ export function platformTierProfilesModule(fastify: FastifyInstance, opts: Platf
   });
 
   fastify.post('/', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags,
       summary: 'Create a tier profile',
@@ -84,6 +85,7 @@ export function platformTierProfilesModule(fastify: FastifyInstance, opts: Platf
   });
 
   fastify.delete('/:profileId', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags,
       summary: 'Delete a tier profile',
@@ -105,11 +107,11 @@ export interface PlatformPricingProfilesModuleOptions {
 
 export function platformPricingProfilesModule(fastify: FastifyInstance, opts: PlatformPricingProfilesModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
-  restrictToRootAdmin(fastify);
   const tags = ['Pricing profiles'];
   const { platformPricingProfiles } = opts;
 
   fastify.get('/', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags,
       summary: 'List pricing profiles',
@@ -123,6 +125,7 @@ export function platformPricingProfilesModule(fastify: FastifyInstance, opts: Pl
   });
 
   fastify.post('/', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags,
       summary: 'Create a pricing profile',
@@ -138,6 +141,7 @@ export function platformPricingProfilesModule(fastify: FastifyInstance, opts: Pl
   });
 
   fastify.delete('/:profileId', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags,
       summary: 'Delete a pricing profile',
@@ -160,10 +164,10 @@ export interface PlatformScoringProfilesModuleOptions {
 /** Scoring profiles (#2027): read only, since a migration seeds them. */
 export function platformScoringProfilesModule(fastify: FastifyInstance, opts: PlatformScoringProfilesModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
-  restrictToRootAdmin(fastify);
   const { platformScoringProfiles } = opts;
 
   fastify.get('/', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Scoring profiles'],
       summary: 'List scoring profiles',
@@ -184,10 +188,10 @@ export interface PlatformRatingProfilesModuleOptions {
 /** Rating profiles (#2028): read only, since a migration seeds them and a profile is never edited (#2364). */
 export function platformRatingProfilesModule(fastify: FastifyInstance, opts: PlatformRatingProfilesModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
-  restrictToRootAdmin(fastify);
   const { platformRatingProfiles } = opts;
 
   fastify.get('/', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Rating profiles'],
       summary: 'List rating profiles',
@@ -208,10 +212,10 @@ export interface PlatformChampionshipSettingsProfilesModuleOptions {
 /** Points profiles (#2483): read only, since a migration seeds them and a profile is never edited (#2364). */
 export function platformPointsProfilesModule(fastify: FastifyInstance, opts: PlatformChampionshipSettingsProfilesModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
-  restrictToRootAdmin(fastify);
   const { platformChampionshipSettingsProfiles } = opts;
 
   fastify.get('/', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Points profiles'],
       summary: 'List points profiles',
@@ -228,10 +232,10 @@ export function platformPointsProfilesModule(fastify: FastifyInstance, opts: Pla
 /** Championship profiles (#2483): read only, since a migration seeds them and a profile is never edited (#2364). */
 export function platformChampionshipProfilesModule(fastify: FastifyInstance, opts: PlatformChampionshipSettingsProfilesModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
-  restrictToRootAdmin(fastify);
   const { platformChampionshipSettingsProfiles } = opts;
 
   fastify.get('/', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Championship profiles'],
       summary: 'List platform championship profiles',
