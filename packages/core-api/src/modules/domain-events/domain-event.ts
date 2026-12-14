@@ -19,7 +19,8 @@ export const DomainEventType = {
   SPORT_EVENT_RESCHEDULED: 'SPORT_EVENT_RESCHEDULED',
   /**
    * The league events sync found an event's start where the feed left it after a move members were
-   * not told of (#1735): a start that may have settled away from the one they were last told. Said by
+   * not told of (#1735): a start that may have settled away from the one they were last told. A sync-run
+   * outcome (what the run observed), not a model change: no row changes when a start settles. Said by
    * `LeagueEventsSync` with its run's completion, one event per such event, so each is told in a job
    * of its own (#3150).
    */

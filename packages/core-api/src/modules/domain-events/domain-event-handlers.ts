@@ -68,7 +68,8 @@ export const DOMAIN_EVENT_HANDLERS = {
     buildPlayerTierSetsOnReleaseHandler,
   ],
   [DomainEventType.SPORT_EVENT_RESCHEDULED]: [tellLeaguesEventRescheduledHandler],
-  // Each event whose held-back start settled is told it in a job of its own (#1735, #3150).
+  // A sync-run outcome, not a model change: the run saw an event's held-back start settle (no row
+  // changed). Each such event is told it in a job of its own (#1735, #3150).
   [DomainEventType.SPORT_EVENT_START_SETTLED]: [tellSettledEventStartHandler],
   // A results write can finish a round or settle an event or week: its live contests hear their standings (#2849).
   [DomainEventType.SPORT_EVENT_RESULTS_CHANGED]: [rebuildChangedResultsLeaderboardsHandler, tellLiveStandingsOnResultsChangedHandler],

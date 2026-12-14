@@ -989,6 +989,7 @@ export class SportEventService {
     if (toldStart === undefined || !isToldOtherStart(toldStart, event)) return DISCARD_BACKGROUND_JOB;
     const told = await this.deps.lifecycle.sportEventRescheduledJobs(event, toldStart, { membersToldRecently: false });
     if (told.jobs.length === 0) return DISCARD_BACKGROUND_JOB;
+    // An empty write that only carries the jobs into a transaction: #3152 E1 makes this a returned fanOut.
     await this.deps.sportEvents.update(event.id, {}, { jobs: told.jobs });
     told.queued();
     this.deps.logger?.info({ sportEventId: event.id, toldStart: toldStart.toISOString(), startDate: event.startDate.toISOString() }, 'Told members the start a synced event settled on');
