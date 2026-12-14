@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { ProviderEventIdKind, ProviderGameState, Sport, StartPrecision } from '@poolmaster/shared/domain';
+import { EventGrouping, MatchFormat, matchProviderSlots, placePlaysByBracket, ProviderEventIdKind, ProviderGameState, SeasonSlotStatus, SlotKind, Sport, StartPrecision, type ProviderPlace, type SyncSeasonSlot } from '@poolmaster/shared/domain';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
 import {
   toPlayoffsEvent,
@@ -9,7 +9,7 @@ import {
   type PlayoffGame,
   type PlayoffTeam,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
-import { playIn } from '../../../support/provider-places';
+import { playIn, post } from '../../../support/provider-places';
 import { timed } from '../../../support/timed-starts';
 
 // The league-neutral half of a series playoffs (#1496, #1545), on a made-up four-team league
@@ -25,6 +25,15 @@ function game(day: number, home: number, away: number, homeScore: number | null,
 /** Semifinals 1 v 4 and 2 v 3, each won 2-0 by the home side, then the final 1 v 2. */
 function semifinals(): PlayoffGame[] {
   return [game(1, 1, 4, 100, 90), game(2, 2, 3, 99, 98), game(3, 4, 1, 80, 95), game(4, 3, 2, 70, 71)];
+}
+
+/** A Season slot as the events sync reads it: a playoff round mapped to its postseason round, or a regular-season calendar week. */
+function seasonSlot(seasonSlotId: string, providerPlace: ProviderPlace | null, calendarWeek: SyncSeasonSlot['calendarWeek'] = null): SyncSeasonSlot {
+  return {
+    seasonSlotId, status: SeasonSlotStatus.SCHEDULED, matchFormat: MatchFormat.HEAD_TO_HEAD, slotDefinitionId: `definition-${seasonSlotId}`, key: seasonSlotId, slotKind: SlotKind.FINAL, slotName: null,
+    providerPlace, linkedCode: null, coveredByTemplate: true, placedByWindow: false, sportEventId: null, eventGrouping: EventGrouping.EVENT_PER_SLOT, seasonCompetitionId: 'competition', competitionName: null,
+    restOfPhase: false, startsAt: null, endsAt: null, datedByGames: false, window: null, conferenceTeams: null, confirmedGameIds: new Set(), calendarWeek,
+  };
 }
 
 describe('toPlayoffsEvent', () => {
@@ -97,7 +106,7 @@ describe('a play-in the feed sends apart from the series', () => {
 
     expect(event.startDate).toEqual(new Date(Date.UTC(2026, 3, 0)));
     expect(event.providerSlots[0]).toEqual({ place: playIn(), startsAt: new Date(Date.UTC(2026, 3, 0)), endsAt: new Date(Date.UTC(2026, 3, 0)), gameIds: games.map((each) => String(each.id)) });
-    expect(event.providerSlots.slice(1).every((play) => play.place === null)).toBe(true);
+    expect(event.providerSlots.slice(1).map((play) => play.place)).toEqual([post(), post()]);
   });
 
   it('numbers a play-in game 1 and leaves it out of the series count of two teams who meet again', () => {
@@ -119,6 +128,29 @@ describe('a play-in the feed sends apart from the series', () => {
   });
 
   it('lists no play-in place for a league whose feed sends no play-in', () => {
-    expect(toPlayoffsEvent(Sport.BASKETBALL, '2025', { series: semifinals(), playIn: [] }).providerSlots.some((play) => play.place !== null)).toBe(false);
+    expect(toPlayoffsEvent(Sport.BASKETBALL, '2025', { series: semifinals(), playIn: [] }).providerSlots.map((play) => play.place)).not.toContainEqual(playIn());
+  });
+
+  it('marks each series as the postseason with no round, so a first-round series starting in the last regular-season week before its bracket is seated lands in no week and is left unplaced (#3214)', () => {
+    // The NHL and WNBA 2025 playoffs began two days after the last regular-season game, in the same Monday-to-Sunday week.
+    const lastWeek = seasonSlot('last-week', null, { weekNumber: 26, startsAt: new Date(Date.UTC(2026, 2, 30)), endsAt: new Date(Date.UTC(2026, 3, 6)) });
+    const firstRound = seasonSlot('first-round', post(1));
+    const event = toPlayoffsEvent(Sport.BASKETBALL, '2025', { series: semifinals(), playIn: [] });
+
+    const matches = matchProviderSlots(placePlaysByBracket(event.providerSlots, [], [firstRound]), [lastWeek, firstRound]);
+
+    expect({ placeOfEachSeries: event.providerSlots.map((play) => play.place), matched: matches.matched.map(({ slot }) => slot.seasonSlotId), unplaced: matches.unplaced.length })
+      .toEqual({ placeOfEachSeries: [post(), post()], matched: [], unplaced: 2 });
+  });
+
+  it('places a series marked postseason in the playoff round whose seated match holds its two teams, never in the week its games start in (#3214)', () => {
+    const lastWeek = seasonSlot('last-week', null, { weekNumber: 26, startsAt: new Date(Date.UTC(2026, 2, 30)), endsAt: new Date(Date.UTC(2026, 3, 6)) });
+    const firstRound = seasonSlot('first-round', post(1));
+    const event = toPlayoffsEvent(Sport.BASKETBALL, '2025', { series: semifinals(), playIn: [] });
+    const seated = [{ seasonSlotId: 'first-round', teamFeedIds: ['1', '4'] as const }, { seasonSlotId: 'first-round', teamFeedIds: ['2', '3'] as const }];
+
+    const matches = matchProviderSlots(placePlaysByBracket(event.providerSlots, seated, [firstRound]), [lastWeek, firstRound]);
+
+    expect({ matched: matches.matched.map(({ slot }) => slot.seasonSlotId), unplaced: matches.unplaced.length }).toEqual({ matched: ['first-round'], unplaced: 0 });
   });
 });

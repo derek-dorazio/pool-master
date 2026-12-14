@@ -1,4 +1,4 @@
-import { ProviderEventIdKind, ProviderGameState, Sport } from '../../../../packages/shared/domain';
+import { isRoundlessPostseason, ProviderEventIdKind, ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { ProviderSeasonScheduleReader } from '../../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { registryWith } from '../../../support/fake-sport-data-provider';
@@ -157,7 +157,7 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
         [playIn(), [{ providerGameId: '18443001', gameNumber: 1 }], '10', '18'],
         [playIn(), [{ providerGameId: '18443002', gameNumber: 1 }], '6', '20'],
       ]);
-      expect(detail?.providerSlots.filter((play) => play.place !== null)).toEqual([
+      expect(detail?.providerSlots.filter((play) => play.place !== null && !isRoundlessPostseason(play.place))).toEqual([
         { place: playIn(), startsAt: new Date('2025-04-16T02:00:00Z'), endsAt: new Date('2025-04-17T01:30:00Z'), gameIds: ['18443001', '18443002'] },
       ]);
     });
