@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mock: admin override control and open flags</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,700;0,800;0,900;1,800;1,900&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Mock only: root admin, desktop. One section per piece: the control in each state, the two dialogs, the open flags list. */
+:root{
+  --bg:#f5f5f2; --card:#ffffff; --fg:#0b1e3f; --text:#1f2329; --muted:#5b5e66; --line:#e2e2dc; --hover:#f0f0ec; --row-alt:#f9f9f6;
+  --label:#3d64a8; --link:#3d64a8; --gold:#f5b800;
+  --feed-bg:#eef1f6; --feed-fg:#44546f;
+  --fill-bg:#e6f0fb; --fill-fg:#1f5fae;
+  --corr-bg:#efe8fb; --corr-fg:#5a3aa6;
+  --kept-bg:#e8f3ec; --kept-fg:#2f6b47;
+  --flag-bg:#fff6dc; --flag-line:#e6c25a; --flag-fg:#6b4f00;
+  --danger:#a8322a;
+  --shadow:0 10px 28px rgba(5,18,42,.18);
+  --display:"Archivo",ui-sans-serif,system-ui,sans-serif; --body:"Inter",ui-sans-serif,system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#121316; --card:#1a1c20; --fg:#ececec; --text:#ececec; --muted:#9a9ca3; --line:#2c2f35; --hover:#23262b; --row-alt:#1e2025;
+  --label:#8ea3c4; --link:#7fa3e0; --gold:#dcb455;
+  --feed-bg:#262a31; --feed-fg:#aab4c4;
+  --fill-bg:#1c2a3d; --fill-fg:#8fbaf0;
+  --corr-bg:#2a2340; --corr-fg:#b9a2ee;
+  --kept-bg:#1d2c23; --kept-fg:#86c79f;
+  --flag-bg:#2f2a1c; --flag-line:#8a7232; --flag-fg:#e6c672;
+  --danger:#e58a82;
+  --shadow:0 10px 28px rgba(0,0,0,.5); color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--body);font-size:14px;line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding:32px 24px 64px;display:grid;gap:36px}
+h1{font-family:var(--display);font-weight:900;font-size:26px;margin:0;color:var(--fg)}
+h2{font-family:var(--display);font-weight:900;font-size:19px;margin:0;color:var(--fg)}
+.eyebrow{font-family:var(--display);font-weight:700;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--label)}
+p{margin:0;max-width:86ch;color:var(--muted)}
+.block{display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.card-h{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.card-t{font-family:var(--display);font-weight:900;font-style:italic;text-transform:uppercase;font-size:14px;color:var(--fg)}
+.card-s{color:var(--muted);font-size:13px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-family:var(--display);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--label);white-space:nowrap}
+tr:last-child td{border-bottom:none}
+tbody tr:nth-child(even){background:var(--row-alt)}
+td.state{width:230px;color:var(--muted);font-size:13px}
+td.state b{display:block;color:var(--fg);font-family:var(--display);font-size:13px}
+td.fact{width:150px;font-weight:600;color:var(--fg)}
+.sub{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+/* the control */
+.ov{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.val{font-weight:700;color:var(--fg);font-variant-numeric:tabular-nums}
+.badge{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.02em;white-space:nowrap}
+.b-feed{background:var(--feed-bg);color:var(--feed-fg)}
+.b-fill{background:var(--fill-bg);color:var(--fill-fg)}
+.b-corr{background:var(--corr-bg);color:var(--corr-fg)}
+.b-kept{background:var(--kept-bg);color:var(--kept-fg)}
+.b-flag{background:var(--flag-bg);color:var(--flag-fg);border:1px solid var(--flag-line)}
+.ic{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1.5px solid var(--muted);color:var(--muted);font-size:11px;font-weight:700;font-family:Georgia,serif;font-style:italic;flex:none}
+.who{font-size:12px;color:var(--muted)}
+.feedsays{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:6px;background:var(--flag-bg);border:1px solid var(--flag-line);color:var(--flag-fg);font-size:12px;font-weight:600}
+.feedsays s{opacity:.7;font-weight:500}
+.acts{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;height:28px;padding:0 11px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--fg);font:600 12px var(--body);white-space:nowrap}
+.btn.pri{background:var(--fg);color:var(--card);border-color:var(--fg)}
+.btn.dan{color:var(--danger)}
+.none{font-size:12px;color:var(--muted);margin-left:auto}
+/* dialogs, drawn open side by side */
+.dlgs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.dlg{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:18px;display:grid;gap:12px;align-content:start}
+.dlg h3{margin:0;font-family:var(--display);font-weight:900;font-size:16px;color:var(--fg)}
+.fld{display:grid;gap:4px}
+.fld label{font-size:12px;font-weight:600;color:var(--fg)}
+.inp{border:1px solid var(--line);border-radius:6px;padding:7px 10px;background:var(--card);color:var(--fg);font:500 13px var(--body);min-height:34px}
+.inp.area{min-height:58px;color:var(--text)}
+.inp.err{border-color:var(--danger)}
+.hint{font-size:12px;color:var(--muted)}
+.errmsg{font-size:12px;color:var(--danger);font-weight:600}
+.conseq{background:var(--flag-bg);border:1px solid var(--flag-line);color:var(--flag-fg);border-radius:8px;padding:10px 12px;font-size:13px;font-weight:500}
+.now{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px}
+.now dt{color:var(--muted)} .now dd{margin:0;font-weight:600;color:var(--fg)}
+.dlg-f{display:flex;gap:8px;justify-content:flex-end}
+.from{font-size:11px;color:var(--muted);font-style:italic}
+/* flags list */
+.chips{display:flex;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap;align-items:center}
+.chip{display:inline-flex;align-items:center;height:26px;padding:0 11px;border-radius:999px;border:1px solid var(--line);font-size:12px;font-weight:600;color:var(--muted);background:var(--card)}
+.chip.on{background:var(--fg);color:var(--card);border-color:var(--fg)}
+.count{margin-left:auto;font-size:12px;color:var(--muted)}
+.two{display:grid;gap:2px}
+.two .a{font-weight:700;color:var(--fg);font-variant-numeric:tabular-nums}
+.two .f{font-size:12px;color:var(--flag-fg);font-weight:600}
+.notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.note{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-size:13px;color:var(--text)}
+.note b{font-family:var(--display);color:var(--fg);display:block;margin-bottom:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="block">
+    <div class="eyebrow">Mock · root admin · desktop · not built</div>
+    <h1>Admin override control and open flags</h1>
+    <p>One control is used wherever a root admin can see a value that a feed or a calculation normally writes. It shows the value, where it came from, and the actions the API offers for it. Every badge, action and consequence sentence is sent by the API; the screen decides nothing.</p>
+  </div>
+
+  <div class="block">
+    <h2>1. The control in every state</h2>
+    <p>Shown as rows of an event's review tab. In the product each row is a different Game or participant; here each row is one state.</p>
+    <div class="card scroll">
+      <table>
+        <thead><tr><th>State</th><th>Fact</th><th>Value, source and actions</th></tr></thead>
+        <tbody>
+          <tr>
+            <td class="state"><b>From the feed</b>The normal case. No override.</td>
+            <td class="fact">Kickoff<span class="sub">Chiefs at Bills</span></td>
+            <td><div class="ov"><span class="val">Sun Jan 17, 4:30 PM</span><span class="badge b-feed">Feed</span><span class="acts"><span class="btn">Edit</span></span></div></td>
+          </tr>
+          <tr>
+            <td class="state"><b>Fill</b>The feed had no time. An admin entered one. The feed's time will replace it.</td>
+            <td class="fact">Kickoff<span class="sub">Ravens at Texans</span></td>
+            <td><div class="ov"><span class="val">Sat Jan 16, 8:15 PM</span><span class="badge b-fill">Fill</span><span class="ic">i</span><span class="who">Derek · Jan 11, 9:02 AM · "From the league's schedule release"</span><span class="acts"><span class="btn">Edit</span><span class="btn dan">Remove</span></span></div></td>
+          </tr>
+          <tr>
+            <td class="state"><b>Correction</b>The feed had a value. An admin replaced it. The feed has not sent anything different since.</td>
+            <td class="fact">Final score<span class="sub">Eagles, at Rams</span></td>
+            <td><div class="ov"><span class="val">24</span><span class="badge b-corr">Correction</span><span class="ic">i</span><span class="who">Derek · Jan 10, 11:40 PM · "Late safety not in the feed"</span><span class="acts"><span class="btn">Edit</span><span class="btn dan">Remove</span></span></div></td>
+          </tr>
+          <tr>
+            <td class="state"><b>Correction, feed disagrees</b>Flagged. The admin's value is still the one in use.</td>
+            <td class="fact">Final score<span class="sub">Packers, at Lions</span></td>
+            <td><div class="ov"><span class="val">27</span><span class="badge b-corr">Correction</span><span class="badge b-flag">Feed disagrees</span><span class="feedsays">Feed says 24</span><span class="ic">i</span><span class="acts"><span class="btn">Remove my override</span><span class="btn pri">Keep mine</span></span></div></td>
+          </tr>
+          <tr>
+            <td class="state"><b>Kept over the feed</b>An admin's final decision, with a reason. No longer flagged.</td>
+            <td class="fact">Name<span class="sub">Participant</span></td>
+            <td><div class="ov"><span class="val">Ludvig Åberg</span><span class="badge b-kept">Kept over feed</span><span class="ic">i</span><span class="who">Derek · Dec 2 · "Feed drops the accent"</span><span class="acts"><span class="btn">Edit</span><span class="btn dan">Remove</span></span></div></td>
+          </tr>
+          <tr>
+            <td class="state"><b>Fill replaced by the feed</b>Flagged. The feed's value is now the one in use.</td>
+            <td class="fact">Kickoff<span class="sub">49ers at Seahawks</span></td>
+            <td><div class="ov"><span class="val">Sun Jan 17, 1:00 PM</span><span class="badge b-feed">Feed</span><span class="badge b-flag">Replaced your fill</span><span class="feedsays"><s>You had 4:25 PM</s></span><span class="ic">i</span><span class="acts"><span class="btn">Put my value back</span><span class="btn pri">Acknowledge</span></span></div></td>
+          </tr>
+          <tr>
+            <td class="state"><b>Hand-placed tier</b>A value the system works out. Same control, same words.</td>
+            <td class="fact">Tier<span class="sub">Nelly Korda</span></td>
+            <td><div class="ov"><span class="val">Tier 1</span><span class="badge b-corr">Correction</span><span class="ic">i</span><span class="who">Derek · Mar 3 · "Returning from injury"</span><span class="acts"><span class="btn">Edit</span><span class="btn dan">Remove</span></span></div></td>
+          </tr>
+          <tr>
+            <td class="state"><b>Not editable</b>The feed has stated it and this fact only takes a fill, or it is the feed's alone.</td>
+            <td class="fact">Kickoff<span class="sub">Bears at Vikings</span></td>
+            <td><div class="ov"><span class="val">Mon Jan 18, 8:15 PM</span><span class="badge b-feed">Feed</span><span class="none">No actions offered</span></div></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="block">
+    <h2>2. The dialogs</h2>
+    <p>Three dialogs cover every action. The sentence in the yellow box is the consequence the API sends with the action.</p>
+    <div class="dlgs">
+      <div class="dlg">
+        <h3>Edit final score</h3>
+        <dl class="now"><dt>Now</dt><dd>24 <span class="badge b-feed">Feed</span></dd><dt>This will be</dt><dd>a correction</dd></dl>
+        <div class="fld"><label>New value</label><div class="inp">27</div></div>
+        <div class="fld"><label>Why (required)</label><div class="inp area">Scoring change announced by the league after the game</div><span class="hint">Shown to other root admins with your name and the time.</span></div>
+        <div class="conseq">Your value stays until the feed agrees with it or you remove it. This slot is settled, so its contests will be settled again and root admins emailed.</div>
+        <div class="dlg-f"><span class="btn">Cancel</span><span class="btn pri">Save correction</span></div>
+      </div>
+      <div class="dlg">
+        <h3>Edit final score</h3>
+        <dl class="now"><dt>Now</dt><dd>24 <span class="badge b-feed">Feed</span></dd></dl>
+        <div class="fld"><label>New value</label><div class="inp err">24</div><span class="errmsg">That is the value the feed already has. Nothing to override.</span></div>
+        <div class="fld"><label>Why (required)</label><div class="inp area"></div></div>
+        <span class="from">The API refuses it; the screen shows its message and stops the save.</span>
+        <div class="dlg-f"><span class="btn">Cancel</span><span class="btn pri" style="opacity:.45">Save correction</span></div>
+      </div>
+      <div class="dlg">
+        <h3>Remove your fill?</h3>
+        <dl class="now"><dt>Kickoff</dt><dd>Sat Jan 16, 8:15 PM <span class="badge b-fill">Fill</span></dd><dt>Entered by</dt><dd>Derek · Jan 11, 9:02 AM</dd></dl>
+        <div class="conseq">The feed has no kickoff for this game yet. The kickoff goes back to missing, and the game's lock time is worked out again.</div>
+        <span class="from">The same confirm step is used for Remove my override, Keep mine (which asks for a reason) and Put my value back.</span>
+        <div class="dlg-f"><span class="btn">Cancel</span><span class="btn pri">Remove</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="block">
+    <h2>3. Open flags</h2>
+    <p>Not a new page: the existing sync findings page with one more filter. A row is here until a root admin closes it.</p>
+    <div class="card">
+      <div class="card-h"><span class="card-t">Sync findings</span><span class="card-s">All sport leagues</span></div>
+      <div class="chips"><span class="chip">Errors · 2</span><span class="chip">Warnings · 9</span><span class="chip on">Override flags · 3</span><span class="chip">Info</span><span class="count">3 of 14 open</span></div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Flag</th><th>Sport league · Event</th><th>Fact</th><th>In use · Other value</th><th>Entered by</th><th>Flagged</th><th></th></tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="badge b-flag">Feed disagrees</span></td>
+              <td><b>NFL</b><span class="sub">Divisional round</span></td>
+              <td>Final score<span class="sub">Packers, at Lions</span></td>
+              <td><div class="two"><span class="a">27 <span class="badge b-corr">Correction</span></span><span class="f">Feed says 24</span></div></td>
+              <td>Derek<span class="sub">Jan 17, 7:55 PM</span></td>
+              <td>2 hours<span class="sub">seen in 14 runs</span></td>
+              <td><div class="acts"><span class="btn">Remove my override</span><span class="btn pri">Keep mine</span></div></td>
+            </tr>
+            <tr>
+              <td><span class="badge b-flag">Replaced your fill</span></td>
+              <td><b>NFL</b><span class="sub">Divisional round</span></td>
+              <td>Kickoff<span class="sub">49ers at Seahawks</span></td>
+              <td><div class="two"><span class="a">Sun 1:00 PM <span class="badge b-feed">Feed</span></span><span class="f">You had Sun 4:25 PM</span></div></td>
+              <td>Derek<span class="sub">Jan 11, 9:04 AM</span></td>
+              <td>3 days</td>
+              <td><div class="acts"><span class="btn">Put my value back</span><span class="btn pri">Acknowledge</span></div></td>
+            </tr>
+            <tr>
+              <td><span class="badge b-flag">Feed disagrees</span></td>
+              <td><b>LPGA Tour</b><span class="sub">Chevron Championship</span></td>
+              <td>Field status<span class="sub">Lydia Ko</span></td>
+              <td><div class="two"><span class="a">Active <span class="badge b-corr">Correction</span></span><span class="f">Feed no longer lists her</span></div></td>
+              <td>Derek<span class="sub">Apr 20, 6:10 PM</span></td>
+              <td>40 minutes<span class="sub">seen in 3 runs</span></td>
+              <td><div class="acts"><span class="btn">Remove my override</span><span class="btn pri">Keep mine</span></div></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="block">
+    <h2>What to react to</h2>
+    <div class="notes">
+      <div class="note"><b>Words</b>Feed, Fill, Correction, Kept over feed, Feed disagrees, Replaced your fill. Remove, Remove my override, Keep mine, Put my value back, Acknowledge.</div>
+      <div class="note"><b>Who and why</b>Shown inline here so you can see it. In the product it sits behind the (i), as the more-info pattern does elsewhere.</div>
+      <div class="note"><b>Where the flags live</b>A filter on the findings page, so there is one place to look. The alternative is its own page.</div>
+      <div class="note"><b>Not in this mock</b>Which screens get the control first, the push provider's upload screen, the dry-run report and the history lists. Those get a basic build and your feedback after.</div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
