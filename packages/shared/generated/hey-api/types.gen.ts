@@ -12514,7 +12514,7 @@ export type SportEventDto = {
  */
 export type SportEventListQuery = {
     /**
-     * A sport's events a contest can be made on now, soonest first: what contest setup chooses from. The API decides which events qualify (released and not finished or called off; for anyone but a root admin, only of sport leagues switched on).
+     * A sport's events a contest can be made on now, soonest first: what contest setup chooses from. The API decides which events qualify (not finished or called off; for anyone but a root admin, also released and only of sport leagues switched on).
      */
     sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
     /**
@@ -46273,7 +46273,7 @@ export type ListEventsData = {
     path?: never;
     query?: {
         /**
-         * A sport's events a contest can be made on now, soonest first: what contest setup chooses from. The API decides which events qualify (released and not finished or called off; for anyone but a root admin, only of sport leagues switched on).
+         * A sport's events a contest can be made on now, soonest first: what contest setup chooses from. The API decides which events qualify (not finished or called off; for anyone but a root admin, also released and only of sport leagues switched on).
          */
         sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
         /**

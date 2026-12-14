@@ -183,7 +183,7 @@ export type SportEventDto = z.infer<typeof SportEventDtoSchema>;
 
 /** Which events to list, never paged (§16): exactly one list, a Season, a sport league, or a sport (#1180, #2983, #3142). */
 export const SportEventListQuerySchema = z.object({
-  sport: z.enum(Sport).optional().describe('A sport\'s events a contest can be made on now, soonest first: what contest setup chooses from. The API decides which events qualify (released and not finished or called off; for anyone but a root admin, only of sport leagues switched on).'),
+  sport: z.enum(Sport).optional().describe('A sport\'s events a contest can be made on now, soonest first: what contest setup chooses from. The API decides which events qualify (not finished or called off; for anyone but a root admin, also released and only of sport leagues switched on).'),
   sportLeagueId: z.uuid().optional().describe('One sport league\'s events, every Season (root admin only).'),
   sportLeagueSeasonId: z.uuid().optional().describe('One Season\'s events (SportLeagueSeasonDto).'),
 }).describe('Which events to list: exactly one of a Season, a sport league, or a sport; 400 SPORT_EVENT_FILTER_REQUIRED otherwise.');
