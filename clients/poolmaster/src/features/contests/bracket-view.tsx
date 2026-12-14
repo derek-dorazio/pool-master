@@ -86,7 +86,7 @@ function PhoneRegion({ group, picking }: { group: BracketGroup; picking: Bracket
     <div className="flex flex-col gap-2">
       <nav aria-label={displayString('page.contests.viewRounds', { group: group.label })} className="flex items-center gap-2" data-testid="bracket-round-nav">
         {before ? (
-          <Button className="shrink-0" data-testid="bracket-round-nav-back" onClick={() => move(-1)} size="xs" type="button" variant="link">
+          <Button placement={{ noShrink: true }} data-testid="bracket-round-nav-back" onClick={() => move(-1)} size="xs" type="button" variant="link">
             <ChevronLeft aria-hidden size={14} />
             {before.label}
           </Button>
@@ -96,7 +96,7 @@ function PhoneRegion({ group, picking }: { group: BracketGroup; picking: Bracket
         ))}
         {showsWinner ? <Text variant="label">{displayString('page.contests.viewWinner')}</Text> : null}
         {after ? (
-          <Button className="ml-auto shrink-0" data-testid="bracket-round-nav-next" onClick={() => move(1)} size="xs" type="button" variant="link">
+          <Button placement={{ atRowEnd: true, noShrink: true }} data-testid="bracket-round-nav-next" onClick={() => move(1)} size="xs" type="button" variant="link">
             {after.label}
             <ChevronRight aria-hidden size={14} />
           </Button>

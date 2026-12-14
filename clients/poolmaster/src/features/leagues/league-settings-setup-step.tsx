@@ -21,7 +21,7 @@ export function LeagueSettingsSetupStep({ leagueId }: { leagueId: string }) {
     <Notice data-testid="league-settings-setup-step" title={displayString('page.setupGuide.settingsNoticeTitle')} tone="info">
       <p>{displayString('page.setupGuide.settingsNoticeBody')}</p>
       <Button
-        className="mt-3"
+        placement={{ spaceAbove: true }}
         data-testid="league-settings-looks-good"
         disabled={confirmMutation.isPending}
         onClick={() => void confirmMutation.mutateAsync().catch(() => undefined)}

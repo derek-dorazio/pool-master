@@ -534,15 +534,11 @@ accumulate.
   `score-total` (condensed), and a leaderboard's `DataGrid` takes `headerTone="scoreboard"`
   (navy header, gold column names). A `Button` or `LinkButton` used as a row or card, not as a button, takes
   `layout="row"` (sentence case, full width, left aligned, wraps; colour still comes from
-  `variant`), and a dropdown menu entry is a `MenuItem`. The `poolmaster/no-button-row-override`
-  ESLint rule flags a hand-typed `normal-case` or `tracking-normal` in their `className`. Beyond
-  that, a `Button`, `LinkButton` or `MenuItem`'s `className` only places it (margin, width, flex
-  or grid placement, visibility): `poolmaster/no-button-style-override` fails a class that sets
-  its height, padding, corner, colour, border, ring, outline, opacity, letter spacing or type
-  (#1615); `h-full` and `min-h-0` are placement and pass. A look the props don't offer is a new
-  variant in `shared/ui/button.tsx`. `eslint-rules/button-style-baseline.json` counts the
-  overrides each file still restyling one may have, per file, so a listed file cannot add one;
-  it only shrinks.
+  `variant`), and a dropdown menu entry is a `MenuItem`. A `Button`, `LinkButton` or `MenuItem`
+  takes no `className` at all (#1615, #3163): its look is `variant`, `size` and `layout`, and
+  where it sits is the typed `placement` prop (width, space above or after, row end, no shrink,
+  sitting in a line of text). A look the props don't offer is a new variant in
+  `shared/ui/button.tsx`; a placement they don't offer is a new `placement` field there.
 - **Text styles live in the shared parts; pages pick a part.** A title is a `Heading`, the small
   uppercase line over one is an `Eyebrow`, and every other piece of text is a `Text`: `body`
   (running text), `meta` (the muted line under a name: counts, dates, a team line), `caption`
