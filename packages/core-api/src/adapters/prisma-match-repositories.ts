@@ -24,8 +24,8 @@ import type {
   SportEventRoundMatchRepository,
   SportEventRoundMatchWrite,
 } from '@poolmaster/shared/db';
-import { MatchStatus, PeriodKind, UNPLAYED_MATCH_STATUSES, matchStatusMoveFrom, matchStatusMoveTo, seedGroupNameOf } from '@poolmaster/shared/domain';
-import { moveGameStatus, moveMatchStatus } from './match-status';
+import { MATCH_INITIAL_STATUS, MatchStatus, PeriodKind, UNPLAYED_MATCH_STATUSES, matchStatusMoveFrom, matchStatusMoveTo, seedGroupNameOf } from '@poolmaster/shared/domain';
+import { createGames, createMatches, moveGameStatus, moveMatchStatus } from './match-status';
 import type { BackgroundJobRequest, HomeAway, ProviderCode, SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundMatchGameSideResult, SportEventRoundSlot } from '@poolmaster/shared/domain';
 import { FIELD_MATCH_WHERE, ROUND_EVENT_SLOT_SELECT, toRoundSlot } from './season-slot-select';
 import { rewriteStandings } from './prisma-standing-rewrite';
@@ -134,7 +134,8 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
         throw new Error(`Sport event ${sportEventId} has no round ${roundNumber}`);
       }
       return {
-        match: { ...match, sportEventId, sportEventRoundId: round.id },
+        // A loaded bracket's Matches and Game 1s have not been played.
+        match: { ...match, sportEventId, sportEventRoundId: round.id, status: MATCH_INITIAL_STATUS },
         sportEventSlotId: round.sportEventSlotId,
         gameId: randomUUID(),
         isNeutralSite,
@@ -142,14 +143,12 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       };
     });
     return [
-      this.prisma.sportEventRoundMatch.createMany({ data: data.map((each) => each.match) }),
+      createMatches(this.prisma, data.map((each) => each.match)),
       this.prisma.sportEventRoundMatchSide.createMany({
         data: data.flatMap(({ match, sides }) => sides.map(({ homeAway: _homeAway, ...side }) => ({ ...side, sportEventId, sportEventRoundMatchId: match.id }))),
       }),
       // Every match has its Game 1 from the start, played in its round's slot, with both sides' results.
-      this.prisma.sportEventRoundMatchGame.createMany({
-        data: data.map(({ match, gameId, sportEventSlotId, isNeutralSite }) => ({ id: gameId, sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId, gameNumber: 1, scheduledDate: match.scheduledDate, scheduledDatePrecision: match.scheduledDatePrecision, isNeutralSite })),
-      }),
+      createGames(this.prisma, data.map(({ match, gameId, sportEventSlotId, isNeutralSite }) => ({ id: gameId, sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId, gameNumber: 1, status: match.status, scheduledDate: match.scheduledDate, scheduledDatePrecision: match.scheduledDatePrecision, isNeutralSite }))),
       this.prisma.sportEventRoundMatchGameSideResult.createMany({
         data: data.flatMap(({ match, gameId, sides }) => sides.map((side) => ({
           sportEventRoundMatchId: match.id, sportEventRoundMatchGameId: gameId, sportEventRoundMatchSideId: side.id, homeAway: side.homeAway,
@@ -479,7 +478,8 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
     if (created.length === 0 && mapped.length === 0 && moved.length === 0 && rescheduled.length === 0 && scores.length === 0 && periods.length === 0) return;
     if (mapped.length > 0 && providerCode === null) throw new Error('A Game sync that maps provider ids names its provider.');
     await this.prisma.$transaction(async (tx) => {
-      if (created.length > 0) await tx.sportEventRoundMatchGame.createMany({ data: [...created] });
+      // A Game a sync adds has not been played; its score, if any, moves it below.
+      if (created.length > 0) await createGames(tx, created.map((game) => ({ ...game, status: MATCH_INITIAL_STATUS })));
       if (mapped.length > 0 && providerCode !== null) {
         const mapping = await eventLeagueMappingOf(tx, sportEventId, providerCode);
         // A mapped id leaves the Game it was on (a moved game), and the Game's old id leaves it (a re-issued one), within the league's mapping (#2678).

@@ -17,6 +17,9 @@ export const MATCH_STATUS_MOVES = {
   [MatchStatus.POSTPONED]: [MatchStatus.SCHEDULED, MatchStatus.IN_PROGRESS, MatchStatus.COMPLETED, MatchStatus.CANCELLED],
 } as const satisfies StatusMoves<MatchStatus>;
 
+/** The status a Match or Game is created in when nothing has been played: a bracket load, or a Game a sync adds. A feed's result row is created in the feed's status. */
+export const MATCH_INITIAL_STATUS = MatchStatus.SCHEDULED;
+
 /** A declared move of a Match's or Game's status: into `To`, or any declared move. */
 export type MatchStatusMove<To extends MatchStatus = MatchStatus> = To extends MatchStatus
   ? ([To] extends [AnyStatusMove<typeof MATCH_STATUS_MOVES>['to']] ? StatusMove<typeof MATCH_STATUS_MOVES, To> : never)

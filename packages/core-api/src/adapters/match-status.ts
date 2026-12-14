@@ -1,14 +1,34 @@
 /**
- * The one writer of a Match's and a Game's status (#3160): both move only here, by a declared move
- * of `MATCH_STATUS_MOVES`. Every adapter that writes a result, a live status or a sync's scores
- * calls these inside its own transaction. A row already in the move's `to` is written too, so the
+ * The one writer of a Match's and a Game's status (#3160): both are created only here, each row
+ * with the status it starts in, and move only here, by a declared move of `MATCH_STATUS_MOVES`.
+ * Every adapter that loads a bracket, adds a sync's Games, writes a result, a live status or a
+ * sync's scores calls these inside its own transaction. A row already in the move's `to` is written too, so the
  * columns that ride along (a Game's completion time) are written again with a result that does not
  * change its status; a row in any status the move does not start from is left alone. Each answers
  * the ids it wrote.
  */
 
-import type { Prisma } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import type { MatchEnding, MatchStatus, MatchStatusMove } from '@poolmaster/shared/domain';
+
+/** A Match row to create: its status is always named, never left to the schema default. */
+export type MatchCreateRow = Prisma.SportEventRoundMatchCreateManyInput & { status: MatchStatus };
+
+/** A Game row to create, its status named as a Match's is. */
+export type GameCreateRow = Prisma.SportEventRoundMatchGameCreateManyInput & { status: MatchStatus };
+
+/**
+ * Creates the Matches, each in the status its row names. Answers the unsent statement, so an
+ * array-form transaction can hold it beside the bracket's other inserts.
+ */
+export function createMatches(db: PrismaClient | Prisma.TransactionClient, rows: readonly MatchCreateRow[]): Prisma.PrismaPromise<Prisma.BatchPayload> {
+  return db.sportEventRoundMatch.createMany({ data: [...rows] });
+}
+
+/** Creates the Games, each in the status its row names, as `createMatches` does Matches. */
+export function createGames(db: PrismaClient | Prisma.TransactionClient, rows: readonly GameCreateRow[]): Prisma.PrismaPromise<Prisma.BatchPayload> {
+  return db.sportEventRoundMatchGame.createMany({ data: [...rows] });
+}
 
 /** The statuses a move writes over: the ones it starts from, and its own `to`. */
 function writtenFrom(move: MatchStatusMove): MatchStatus[] {

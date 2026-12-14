@@ -109,8 +109,8 @@ export function isSlotChangedAfterCompleted(scoringFamily: ScoringFamily, facts:
  * slot set IN_PROGRESS by hand goes back to SCHEDULED on the next refresh of its Matches if none has
  * started; COMPLETED and CANCELLED hold.
  */
-const ADMIN_SLOT_STATUS_MOVES: Readonly<Record<SeasonSlotStatus, readonly SeasonSlotStatus[]>> = {
-  // A part of SEASON_SLOT_STATUS_MOVES: a root admin never takes a slot back to SCHEDULED.
+const ADMIN_SLOT_STATUS_MOVES: { readonly [From in SeasonSlotStatus]: readonly (typeof SEASON_SLOT_STATUS_MOVES)[From][number][] } = {
+  // A root admin never takes a slot back to SCHEDULED.
   [SeasonSlotStatus.SCHEDULED]: [SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED],
   [SeasonSlotStatus.IN_PROGRESS]: [SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED],
   [SeasonSlotStatus.COMPLETED]: [],

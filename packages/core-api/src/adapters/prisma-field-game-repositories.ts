@@ -10,7 +10,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import type { FieldGameRepository, FieldGameWrite, FieldResultsApply, FieldSideResult, FieldStanding } from '@poolmaster/shared/db';
 import { HomeAway, MatchStatus, DECIDED_MATCH_STATUSES, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo } from '@poolmaster/shared/domain';
-import { moveGamesWhere, moveGameStatus, moveMatchesWhere, moveMatchStatus } from './match-status';
+import { createGames, createMatches, moveGamesWhere, moveGameStatus, moveMatchesWhere, moveMatchStatus } from './match-status';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { rewriteStandings } from './prisma-standing-rewrite';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
@@ -181,12 +181,8 @@ async function findOrCreateFieldMatches(tx: Tx, sportEventId: string, games: rea
     const lastMatchNumberOf = (roundId: string): number => Math.max(0, ...lastMatchNumbers
       .filter((group) => group.sportEventRoundId === roundId)
       .map((group) => group._max.matchNumber ?? 0));
-    await tx.sportEventRoundMatch.createMany({
-      data: toCreate.map(({ round, game, match }) => ({ id: match.id, sportEventId, sportEventRoundId: round.id, matchNumber: lastMatchNumberOf(round.id) + 1, status: game.status })),
-    });
-    await tx.sportEventRoundMatchGame.createMany({
-      data: toCreate.map(({ round, game, match }) => ({ id: match.gameId, sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId: round.sportEventSlotId, gameNumber: 1, status: game.status })),
-    });
+    await createMatches(tx, toCreate.map(({ round, game, match }) => ({ id: match.id, sportEventId, sportEventRoundId: round.id, matchNumber: lastMatchNumberOf(round.id) + 1, status: game.status })));
+    await createGames(tx, toCreate.map(({ round, game, match }) => ({ id: match.gameId, sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId: round.sportEventSlotId, gameNumber: 1, status: game.status })));
   }
   return resolved;
 }
