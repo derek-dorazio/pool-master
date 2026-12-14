@@ -14,7 +14,7 @@ import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import { toPlanEntitlementsDto, toPlanFeatureGroupDtos } from '../../mappers/plans.mapper';
 import { PREMIUM_PREVIEW_PERIOD_MONTHS, PREVIEW_PLAN } from './league-plan-service';
 import type { PlanEntitlementsService } from './plan-entitlements-service';
-import { RouteAccess } from '../../plugins/route-access';
+import { AccessRole, PublicReason } from '../../plugins/route-access';
 
 /** What a route module that reports or checks a league's plan is registered with. */
 export interface PlanModuleOptions {
@@ -36,7 +36,7 @@ export function plansModule(fastify: FastifyInstance, opts: PlansModuleOptions):
 
   fastify.get('/', {
     // #971 — what each plan allows, read by the public Plans page; identical for every viewer.
-    config: { access: RouteAccess.PUBLIC },
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA },
     schema: {
       tags: ['Plans'],
       summary: 'List what each league plan allows',

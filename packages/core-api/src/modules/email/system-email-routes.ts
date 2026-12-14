@@ -19,11 +19,11 @@ import '@poolmaster/shared/dto/errors.dto';
 import '@poolmaster/shared/dto/system-emails.dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { restrictToRootAdmin } from '../../core/root-admin-guard';
 import { requireAuthUser } from '../../plugins/auth-guard';
 import { toSystemEmailDto, toSystemEmailLatestSendDto, toSystemEmailResendDto } from '../../mappers';
 import type { SystemEmailAdminService } from './system-email-admin-service';
 import type { SystemEmailTemplateKey } from './system-email-templates';
+import { AccessRole } from '../../plugins/route-access';
 
 const NOT_SENT = ' 404 SYSTEM_EMAIL_NOT_SENT when no send of the email in the last 30 days still keeps its content: never sent, '
   + 'content cleared 7 days after sending, or an email that carries a secret (a password reset) and keeps none.';
@@ -47,11 +47,11 @@ export interface SystemEmailModuleOptions {
 
 export function systemEmailModule(fastify: FastifyInstance, opts: SystemEmailModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
-  restrictToRootAdmin(fastify);
   const tags = ['Platform'];
   const { systemEmails } = opts;
 
   fastify.get('/', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags,
       summary: 'List the system emails',
@@ -66,6 +66,7 @@ export function systemEmailModule(fastify: FastifyInstance, opts: SystemEmailMod
   });
 
   fastify.get('/:templateKey/latest-send', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags,
       summary: 'Get a system email\'s latest send',
@@ -81,6 +82,7 @@ export function systemEmailModule(fastify: FastifyInstance, opts: SystemEmailMod
   });
 
   fastify.post('/:templateKey/latest-send/send-to-me', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags,
       summary: 'Send me a system email\'s latest send',

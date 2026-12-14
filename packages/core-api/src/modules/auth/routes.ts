@@ -27,7 +27,7 @@ import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 // Registers the named components this module's routes $ref (#192).
 import '@poolmaster/shared/dto/auth.dto';
-import { RouteAccess } from '../../plugins/route-access';
+import { AccessRole, PublicReason } from '../../plugins/route-access';
 
 export function authModule(fastify: FastifyInstance, opts: MailModuleOptions & SignInRateLimitModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
@@ -48,7 +48,7 @@ export function authModule(fastify: FastifyInstance, opts: MailModuleOptions & S
 
   // --- Registration ---
   fastify.post('/register', {
-    config: { access: RouteAccess.PUBLIC },
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.CREDENTIAL_IN_REQUEST },
     schema: {
       tags: ['Auth'],
       summary: 'Register a new user account',
@@ -68,7 +68,7 @@ export function authModule(fastify: FastifyInstance, opts: MailModuleOptions & S
 
   // --- Login ---
   fastify.post('/login', {
-    config: { access: RouteAccess.PUBLIC },
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.CREDENTIAL_IN_REQUEST },
     schema: {
       tags: ['Auth'],
       summary: 'Authenticate with username or email and password',
@@ -87,7 +87,7 @@ export function authModule(fastify: FastifyInstance, opts: MailModuleOptions & S
 
   // --- Token Refresh ---
   fastify.post('/refresh', {
-    config: { access: RouteAccess.PUBLIC },
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.CREDENTIAL_IN_REQUEST },
     schema: {
       tags: ['Auth'],
       summary: 'Exchange refresh token for new access token',
@@ -104,7 +104,7 @@ export function authModule(fastify: FastifyInstance, opts: MailModuleOptions & S
 
   // --- Logout ---
   fastify.post('/logout', {
-    config: { access: RouteAccess.PUBLIC },
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.CREDENTIAL_IN_REQUEST },
     schema: {
       tags: ['Auth'],
       summary: 'Revoke refresh token',
@@ -122,7 +122,7 @@ export function authModule(fastify: FastifyInstance, opts: MailModuleOptions & S
   // --- Password recovery (#847) ---
   fastify.post('/password-reset/request', {
     // #847 — for someone who cannot sign in; it answers the same whether or not an account matches.
-    config: { access: RouteAccess.PUBLIC },
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.CREDENTIAL_IN_REQUEST },
     schema: {
       tags: ['Auth'],
       summary: 'Email a password reset link',
@@ -141,7 +141,7 @@ export function authModule(fastify: FastifyInstance, opts: MailModuleOptions & S
 
   fastify.post('/password-reset/confirm', {
     // #847 — the reset token is its whole authority.
-    config: { access: RouteAccess.PUBLIC },
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.CREDENTIAL_IN_REQUEST },
     schema: {
       tags: ['Auth'],
       summary: 'Set a new password with a reset link',
@@ -161,7 +161,7 @@ export function authModule(fastify: FastifyInstance, opts: MailModuleOptions & S
   // --- Undoing an email change (#903 A5) ---
   fastify.post('/email-change/undo', {
     // #903 A5 — for someone whose account was taken over; the emailed token is its whole authority.
-    config: { access: RouteAccess.PUBLIC },
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.CREDENTIAL_IN_REQUEST },
     schema: {
       tags: ['Auth'],
       summary: 'Put back an account\'s old email address',

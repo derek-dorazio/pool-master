@@ -16,7 +16,7 @@ import { ReadCache } from '../../core/read-cache';
 import { createEventPageHandlers } from './handler';
 import type { EventPageView } from './service';
 import { createEventPageService } from './wiring';
-import { RouteAccess } from '../../plugins/route-access';
+import { AccessRole, PublicReason } from '../../plugins/route-access';
 
 const TAGS = ['Event pages'];
 const PUBLIC = 'Public: no session is needed, and it holds nothing about any league or user.';
@@ -54,7 +54,7 @@ export function eventPagesModule(fastify: FastifyInstance): void {
 
   fastify.get('/', {
     // #1007 — migration-seeded event pages, identical for every viewer and tied to no league or user.
-    config: { access: RouteAccess.PUBLIC },
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA },
     schema: {
       tags: TAGS,
       summary: 'List event pages',
@@ -67,7 +67,7 @@ export function eventPagesModule(fastify: FastifyInstance): void {
   });
 
   fastify.get('/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment', {
-    config: { access: RouteAccess.PUBLIC },
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA },
     schema: {
       tags: TAGS,
       summary: 'Get an event page',
@@ -80,7 +80,7 @@ export function eventPagesModule(fastify: FastifyInstance): void {
   });
 
   fastify.get('/:sportUrlSegment/:urlSegment', {
-    config: { access: RouteAccess.PUBLIC },
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA },
     schema: {
       tags: TAGS,
       summary: 'Get an event page by its address before the league was in it',

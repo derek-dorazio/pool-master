@@ -15,7 +15,7 @@ import '@poolmaster/shared/dto/email-events.dto';
 import { sendError } from '../../core/error-handler';
 import type { EmailDeliveryEvents } from './email-delivery-events';
 import { isSnsUrl, SNS_FETCH_TIMEOUT_MS, type SnsMessageVerifier } from './sns-message-verifier';
-import { RouteAccess } from '../../plugins/route-access';
+import { AccessRole } from '../../plugins/route-access';
 
 export interface EmailEventsModuleOptions {
   deliveryEvents: EmailDeliveryEvents;
@@ -42,7 +42,7 @@ export function emailEventsModule(fastify: FastifyInstance, opts: EmailEventsMod
 
   fastify.post<{ Body: SnsMessage }>('/ses-events', {
     // #844 — posted by Amazon SNS: the signature and this environment's topic are its whole authority.
-    config: { access: RouteAccess.PUBLIC },
+    access: { roles: [AccessRole.WEBHOOK_SIGNED] },
     schema: {
       tags: ['Email'],
       summary: 'Receive an SES delivery event from SNS',

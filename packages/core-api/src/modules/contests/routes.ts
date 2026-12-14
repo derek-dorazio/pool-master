@@ -17,12 +17,10 @@ import {
   PrismaLeagueRepository,
 } from '../../adapters';
 import {
-  requireCommissioner,
-  requireCommissionerForContest,
   leagueFromPath,
   leagueOfContest,
   leagueOfContestRow,
-  requireMemberOfLeague,
+  leagueScope,
   requireWritableLeague,
 } from '../leagues/permissions';
 import { createContestService } from './wiring';
@@ -37,6 +35,7 @@ import type { DomainEventsModuleOptions } from '../domain-events';
 import { getAppPrisma } from '../../core/prisma-context';
 import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
 import type { PlanModuleOptions } from '../plans/routes';
+import { AccessRole } from '../../plugins/route-access';
 
 export function contestsModule(fastify: FastifyInstance, opts: MailModuleOptions & PlanModuleOptions & DomainEventsModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
@@ -74,7 +73,7 @@ export function contestsModule(fastify: FastifyInstance, opts: MailModuleOptions
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireMemberOfLeague(membershipRepo, leagueFromPath),
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: handlers.listContests,
   });
 
@@ -91,7 +90,7 @@ export function contestsModule(fastify: FastifyInstance, opts: MailModuleOptions
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireMemberOfLeague(membershipRepo, leagueFromPath),
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: handlers.listFinishedYears,
   });
 
@@ -108,7 +107,7 @@ export function contestsModule(fastify: FastifyInstance, opts: MailModuleOptions
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireMemberOfLeague(membershipRepo, leagueFromPath),
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: handlers.listMyEntries,
   });
 
@@ -138,7 +137,8 @@ export function contestsModule(fastify: FastifyInstance, opts: MailModuleOptions
         },
       },
     },
-    preHandler: [requireCommissioner(membershipRepo), writableLeague],
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
+    preHandler: writableLeague,
     handler: createContest,
   });
 
@@ -157,7 +157,7 @@ export function contestsModule(fastify: FastifyInstance, opts: MailModuleOptions
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: listSportLeaguesUsed,
   });
 
@@ -174,7 +174,7 @@ export function contestsModule(fastify: FastifyInstance, opts: MailModuleOptions
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: getLeaguePlanUsage,
   });
 }
@@ -195,22 +195,15 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
   });
   const contestRepo = new PrismaContestRepository(prisma);
   const handlers = createContestHandlers(contestService);
-  // Sage Pass 3 — the update and delete routes below change contest state on behalf of a
-  // commissioner. The fastify-level auth guard only proves a valid session, not league
-  // commissioner role. The contest-scoped helper resolves leagueId from the contest's row.
-  const requireContestCommissioner = requireCommissionerForContest(
-    contestRepo,
-    membershipRepo,
-  );
-  // #193 — the read-only gate: any active member of the league that owns the contest. Every
-  // route here declares a gate; `npm run rules:check` fails a route that does not (#2825).
-  const requireContestLeagueMember = requireMemberOfLeague(membershipRepo, leagueOfContest(contestRepo));
+  // The league that owns the contest in the path (Sage Pass 3, #193): its members read, its
+  // commissioner changes contest state; every route declares which (#3161).
+  const contestLeague = leagueScope(membershipRepo, leagueOfContest(contestRepo));
   // Every write here is refused in an inactive league (#2692).
   const writableContestLeague = requireWritableLeague(new PrismaLeagueRepository(prisma), leagueOfContest(contestRepo));
-  // #2089 — the same gate for a leaderboard, which is answered from its stored board: the
+  // #2089 — the same league for a leaderboard, which is answered from its stored board: the
   // league comes from the contest's own row, the one read the service needs while the board is
   // current, so a poll reads nothing more of the contest.
-  const requireLeaderboardReader = requireMemberOfLeague(membershipRepo, leagueOfContestRow(contestRepo));
+  const leaderboardLeague = leagueScope(membershipRepo, leagueOfContestRow(contestRepo));
 
   // --- Contest CRUD ---
   fastify.get('/:contestId', {
@@ -227,7 +220,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireContestLeagueMember,
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
     handler: handlers.getContest,
   });
 
@@ -246,7 +239,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireContestLeagueMember,
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
     handler: handlers.listEntries,
   });
 
@@ -265,7 +258,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireContestLeagueMember,
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
     handler: handlers.getEntry,
   });
 
@@ -288,7 +281,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireLeaderboardReader,
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leaderboardLeague },
     handler: handlers.getLeaderboard,
   });
 
@@ -310,7 +303,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireLeaderboardReader,
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leaderboardLeague },
     handler: handlers.getBracketLeaderboard,
   });
 
@@ -332,7 +325,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireLeaderboardReader,
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leaderboardLeague },
     handler: handlers.getPickEmLeaderboard,
   });
 
@@ -354,7 +347,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireLeaderboardReader,
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leaderboardLeague },
     handler: handlers.getSurvivorLeaderboard,
   });
 
@@ -374,7 +367,8 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [requireContestLeagueMember, writableContestLeague],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
+    preHandler: writableContestLeague,
     handler: handlers.createMyEntry,
   });
 
@@ -393,7 +387,8 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [requireContestLeagueMember, writableContestLeague],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
+    preHandler: writableContestLeague,
     handler: handlers.withdrawEntry,
   });
 
@@ -416,7 +411,8 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
     },
     // League members only, then the read-only gate (#2692), so a caller from another league is told
     // they are not a member before anything about this one; the service then authorizes on the entry's team.
-    preHandler: [requireContestLeagueMember, writableContestLeague],
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
+    preHandler: writableContestLeague,
     handler: handlers.updateEntry,
   });
 
@@ -435,7 +431,8 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: [requireContestCommissioner, writableContestLeague],
+    access: { roles: [AccessRole.COMMISSIONER], scope: contestLeague },
+    preHandler: writableContestLeague,
     handler: handlers.deleteContest,
   });
 }

@@ -6,7 +6,7 @@ import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import { PrismaLeagueFavoriteSportLeagueRepository, PrismaLeagueMembershipRepository, PrismaSportRepository } from '../../adapters';
 import { LeaguePickerOrderReader } from './picker-order';
-import { requireCommissioner } from '../leagues/permissions';
+import { leagueFromPath, leagueScope } from '../leagues/permissions';
 import { createContestManagementHandlers } from './handler';
 import { createContestManagementService } from './wiring';
 import { getAppPrisma } from '../../core/prisma-context';
@@ -14,6 +14,7 @@ import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
 import { createContestNotices } from '../notifications/wiring';
 import type { PlanModuleOptions } from '../plans/routes';
 import type { DomainEventsModuleOptions } from '../domain-events';
+import { AccessRole } from '../../plugins/route-access';
 
 export function contestManagementModule(
   fastify: FastifyInstance,
@@ -51,7 +52,7 @@ export function contestManagementModule(
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: handlers.listOfferings,
   });
 
@@ -70,7 +71,7 @@ export function contestManagementModule(
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: handlers.getOfferingAtSlot,
   });
 
@@ -89,7 +90,7 @@ export function contestManagementModule(
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: handlers.getContest,
   });
 
@@ -117,7 +118,7 @@ export function contestManagementModule(
         },
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: handlers.updateContestConfiguration,
   });
 
@@ -147,7 +148,7 @@ export function contestManagementModule(
         },
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: handlers.openContest,
   });
 
@@ -178,7 +179,7 @@ export function contestManagementModule(
         },
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: handlers.setContestCoverage,
   });
 }

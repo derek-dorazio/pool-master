@@ -240,8 +240,8 @@ export function createLeagueHandlers(
    * copy each of the same membership authorization — the non-member 403 and the
    * inactive-membership 403 — which is two places for one rule to drift.
    *
-   * Who may read it is decided before the handler: both routes are gated by
-   * `requireMemberOfLeague` (#458; `getLeagueByCode` through `leagueFromCodeInPath`, #2825).
+   * Who may read it is decided before the handler: both routes declare
+   * `LEAGUE_MEMBER` access (#458; `getLeagueByCode` through `leagueFromCodeInPath`, #2825).
    *
    * A8: this is the ONE response carrying the viewer's relationship to a league, and it
    * carries it as the canonical edges rather than as flags. The client fetches it once on
@@ -276,7 +276,7 @@ export function createLeagueHandlers(
       return sendError(reply, 404, 'LEAGUE_NOT_FOUND', 'League not found');
     }
 
-    // Both routes are gated by `requireMemberOfLeague` (#458, #2825): the caller is an active
+    // Both routes declare `LEAGUE_MEMBER` access (#458, #2825): the caller is an active
     // member or a root admin.
     const { membership } = result;
     const rootAdminViewer = request.authUser?.isRootAdmin === true;
@@ -421,7 +421,7 @@ export function createLeagueHandlers(
     return reply.send({ league: await changedLeagueDto(league) });
   }
 
-  /** Root admin only: the route's `onRequest: requireRootAdmin` refuses everyone else (#986). */
+  /** Root admin only: the route's `ROOT_ADMIN` access refuses everyone else (#986). */
   async function extendLeaguePlanRenewal(
     request: FastifyRequest<{
       Params: { id: string };

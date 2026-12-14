@@ -1,13 +1,12 @@
 import { type FastifyRequest } from 'fastify';
 import jwt from 'jsonwebtoken';
 import { BackgroundJobType, JobTrigger, LeagueRole } from '@poolmaster/shared/domain';
-import { requireRootAdmin } from '../../../packages/core-api/src/core/root-admin-guard';
 import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { currentJobStart, JobStartMissingError } from '../../../packages/core-api/src/core/job-start';
-import { RouteAccess } from '../../../packages/core-api/src/plugins/route-access';
+import { AccessRole, PublicReason } from '../../../packages/core-api/src/plugins/route-access';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { actsAs, requestJobStart } from '../../../packages/core-api/src/plugins/request-job-start';
-import { leagueFromPath, requireCommissioner, requireMemberOfLeague } from '../../../packages/core-api/src/modules/leagues/permissions';
+import { leagueFromPath, leagueScope } from '../../../packages/core-api/src/modules/leagues/permissions';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { buildMembership } from '../../factories';
 import { fakeLeagueMembershipRepo } from '../../support/repo-fakes';
@@ -48,12 +47,12 @@ async function buildApp(role: LeagueRole = LeagueRole.COMMISSIONER) {
   app.addHook('onError', async (_request, _reply, error) => { errors.push(error); });
   await app.register(requestJobStart);
   await app.register(authGuard);
-  app.post('/admin/things', { onRequest: requireRootAdmin }, queueOne);
-  app.post('/leagues/:id/tools', { preHandler: requireCommissioner(memberships) }, queueOne);
-  app.post('/leagues/:id/admin-tools', { onRequest: requireRootAdmin, preHandler: requireCommissioner(memberships) }, queueOne);
-  app.post('/leagues/:id/picks', { preHandler: requireMemberOfLeague(memberships, leagueFromPath) }, queueOne);
+  const league = leagueScope(memberships, leagueFromPath);
+  app.post('/admin/things', { access: { roles: [AccessRole.ROOT_ADMIN] } }, queueOne);
+  app.post('/leagues/:id/tools', { access: { roles: [AccessRole.COMMISSIONER], scope: league } }, queueOne);
+  app.post('/leagues/:id/picks', { access: { roles: [AccessRole.LEAGUE_MEMBER], scope: league } }, queueOne);
   // A public route (no one signed in), here only to show what queueing a job from one does.
-  app.get('/api/v1/contest-config-templates', { config: { access: RouteAccess.PUBLIC } }, queueOne);
+  app.get('/api/v1/contest-config-templates', { access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA } }, queueOne);
   await app.ready();
   return { app, jobs, errors };
 }
@@ -83,11 +82,6 @@ describe('request job start', () => {
   it('records COMMISSIONER, not ADMIN, when a root admin uses a league\'s commissioner tools, since the route sets the role', async () => {
     await expect(startOf(`/leagues/${LEAGUE_ID}/tools`, bearer('admin-1', true)))
       .resolves.toEqual({ trigger: JobTrigger.COMMISSIONER, startedByUserId: 'admin-1' });
-  });
-
-  it('records ADMIN for a route behind both the root admin guard and a commissioner gate, the stronger role', async () => {
-    await expect(startOf(`/leagues/${LEAGUE_ID}/admin-tools`, bearer('admin-1', true)))
-      .resolves.toEqual({ trigger: JobTrigger.ADMIN, startedByUserId: 'admin-1' });
   });
 
   it('records SYSTEM with no person for upkeep a member\'s own request queues', async () => {

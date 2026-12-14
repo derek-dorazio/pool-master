@@ -1,9 +1,13 @@
 /**
- * Auth guard plugin — Fastify preHandler that validates JWT access tokens.
+ * Auth guard plugin — the one enforcer of every route's `access` (#3161, `route-access.ts`).
  *
- * Decodes the Bearer token from the Authorization header, verifies it,
- * and attaches user context to the request.
- * A route that declares public access on itself (`config: { access: RouteAccess.PUBLIC }`) is skipped.
+ * - At boot (`onRoute`) it refuses a route that declares no access, copies the access into the
+ *   route's config, and documents the route's session and roles in the API.
+ * - `onRequest`, before validation: a root-admin-only route refuses everyone else with 401/403, so
+ *   a non-admin's malformed request is not answered 400, which would tell them its shape.
+ * - `preHandler`: it verifies the access token and attaches the user, then checks the route's
+ *   league, team or account role in its scope. A route open without a session skips both, reading
+ *   an optional session where its reason says so.
  */
 
 import fp from 'fastify-plugin';
@@ -18,7 +22,18 @@ import {
   readCsrfCookie,
 } from '../core/session-cookies';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
-import { isPublicAccess, RouteAccess } from './route-access';
+import { JobTrigger } from '@poolmaster/shared/domain';
+import { actsAs } from './request-job-start';
+import {
+  AccessRole,
+  admitsWithoutSession,
+  declaredAccess,
+  effectiveRoles,
+  enforceScopedAccess,
+  isRootAdminOnly,
+  readsOptionalSession,
+  type RouteAccess,
+} from './route-access';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -58,20 +73,7 @@ export function requireAuthUser(request: FastifyRequest): AuthUser {
 }
 
 // ---------------------------------------------------------------------------
-// Public routes: each declares it on itself (`config.access`, #2825)
-// ---------------------------------------------------------------------------
-
-/**
- * The access a route declares (`route-access.ts`). Read from the route the request matched, so a
- * public route is public under every spelling Fastify serves it at (#212: `prefixTrailingSlash`),
- * and a route that does not say so needs a session.
- */
-function declaredAccess(config: { access?: RouteAccess } | undefined): RouteAccess | undefined {
-  return config?.access;
-}
-
-// ---------------------------------------------------------------------------
-// Token reading, shared with route-level guards that must decide before validation
+// Token reading
 // ---------------------------------------------------------------------------
 
 /** The access token a request carries: the Bearer header, else the session cookie. */
@@ -120,31 +122,89 @@ export function verifyAccessToken(accessToken: string, jwtSecret: string): AuthU
 // ---------------------------------------------------------------------------
 
 /**
- * The API documents which routes need a session (#2818), from each route's declared access, so the
- * spec says it rather than every route's schema: a public route's operation needs no security (`[]`),
- * or takes a session optionally (`[{}, BearerAuth]`); every other route keeps the spec's global
- * BearerAuth and documents the 401 it answers without one, unless it has no response map to
- * document it in.
+ * The API documents each route's access from its declaration (#2818, #3161), so the spec says it
+ * rather than every route's schema: `x-roles` lists every role that may call the operation (root
+ * admin included where a league or team role admits one) and the description says it in words. A
+ * route open without a session needs no security (`[]`), or takes a session optionally
+ * (`[{}, BearerAuth]`); every other route keeps the spec's global BearerAuth and documents the 401
+ * it answers without one, unless it has no response map to document it in.
  */
-function documentSession(routeOptions: RouteOptions): void {
-  const { schema } = routeOptions;
-  const access = declaredAccess(routeOptions.config);
+function documentAccess(routeOptions: RouteOptions, access: RouteAccess): void {
+  const roles = effectiveRoles(access);
   // A new schema object, never a write into one: modules share response maps between routes.
-  if (isPublicAccess(access)) {
-    const optional = access === RouteAccess.PUBLIC_OPTIONAL_SESSION;
-    routeOptions.schema = { ...schema, security: optional ? [{}, { BearerAuth: [] }] : [] };
+  const description = routeOptions.schema?.description;
+  const schema = {
+    ...routeOptions.schema,
+    'x-roles': roles,
+    ...(typeof description === 'string' ? { description: `${description} Who may call: ${roles.join(', ')}.` } : {}),
+  };
+  if (admitsWithoutSession(access)) {
+    routeOptions.schema = { ...schema, security: readsOptionalSession(access) ? [{}, { BearerAuth: [] }] : [] };
     return;
   }
-  const response = schema?.response;
-  if (schema === undefined || response === undefined || typeof response !== 'object' || response === null || '401' in response) return;
+  routeOptions.schema = schema;
+  const response = schema.response;
+  if (response === undefined || typeof response !== 'object' || response === null || '401' in response) return;
   routeOptions.schema = { ...schema, response: { ...(response as Record<string, unknown>), 401: schemaRef('ErrorEnvelope') } };
+}
+
+/**
+ * A root-admin-only route, decided in `onRequest` (A10): the guard's `preHandler` comes after
+ * validation, so it reads the token itself here. A root admin's request records ADMIN and the
+ * admin on any job it queues (#1861).
+ */
+async function admitRootAdmin(request: FastifyRequest, reply: FastifyReply, jwtSecret: string): Promise<void> {
+  const accessToken = readRequestAccessToken(request);
+  if (!accessToken) {
+    await sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
+    return;
+  }
+  let user: AuthUser;
+  try {
+    user = verifyAccessToken(accessToken, jwtSecret);
+  } catch {
+    await sendError(reply, 401, 'AUTH_ACCESS_TOKEN_INVALID', 'Invalid or expired access token');
+    return;
+  }
+  if (user.isRootAdmin) {
+    actsAs(request, JobTrigger.ADMIN);
+    return;
+  }
+  (request.contextLogger ?? request.log).warn(
+    { action: 'rootAdmin.route.forbidden', data: { method: request.method, route: request.routeOptions.url } },
+    'Rejected a root-admin route from a caller without the claim',
+  );
+  await sendError(reply, 403, 'ROOT_ADMIN_ACCESS_REQUIRED', 'Root-admin access is required');
+}
+
+/** What an unknown path asks for: a session, as before it answers 404 (no route, so no scope). */
+const NOT_FOUND_ACCESS: RouteAccess = { roles: [AccessRole.SIGNED_IN] };
+
+/** The access the guard copied into the route's config at boot. */
+function accessOf(request: FastifyRequest): RouteAccess {
+  const access = request.routeOptions.config.access;
+  if (access !== undefined) return access;
+  if (request.is404) return NOT_FOUND_ACCESS;
+  // Every route added after the guard has one (`onRoute` below); a route added before it is a wiring mistake.
+  throw new Error(`${request.method} ${request.routeOptions.url ?? request.url} was added before the auth guard and declares no access`);
 }
 
 function authGuardPlugin(fastify: FastifyInstance): void {
   // pool-master-rop.76.1 — single bootstrap source, throws if unset.
   const jwtSecret = readJwtSecret();
 
-  fastify.addHook('onRoute', documentSession);
+  // A route without access stops the app from starting (#3161); its access is kept in its config
+  // for the hooks below, and documented.
+  fastify.addHook('onRoute', (routeOptions) => {
+    const access = declaredAccess(routeOptions);
+    routeOptions.config = { ...routeOptions.config, access };
+    // A HEAD route copied from its GET arrives with its schema already documented.
+    if (routeOptions.method !== 'HEAD') documentAccess(routeOptions, access);
+  });
+
+  fastify.addHook('onRequest', async (request: FastifyRequest, reply: FastifyReply) => {
+    if (isRootAdminOnly(accessOf(request))) await admitRootAdmin(request, reply, jwtSecret);
+  });
 
   fastify.decorateRequest('authUser', undefined);
 
@@ -162,9 +222,9 @@ function authGuardPlugin(fastify: FastifyInstance): void {
   }
 
   fastify.addHook('preHandler', async (request: FastifyRequest, reply: FastifyReply) => {
-    const access = declaredAccess(request.routeOptions.config);
-    if (isPublicAccess(access)) {
-      if (access === RouteAccess.PUBLIC_OPTIONAL_SESSION) {
+    const access = accessOf(request);
+    if (admitsWithoutSession(access)) {
+      if (readsOptionalSession(access)) {
         tryAttachOptionalAuthUser(request);
       }
       return;
@@ -197,6 +257,7 @@ function authGuardPlugin(fastify: FastifyInstance): void {
         'Invalid or expired access token',
       );
     }
+    await enforceScopedAccess(access, request, reply);
   });
 }
 

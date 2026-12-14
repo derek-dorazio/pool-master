@@ -16,7 +16,6 @@ import '@poolmaster/shared/dto/sport-catalog.dto';
 import '@poolmaster/shared/dto/participants.dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import { getAppPrisma } from '../../core/prisma-context';
-import { requireRootAdmin } from '../../core/root-admin-guard';
 import type { CdnInvalidator } from '../../core/cdn-invalidator';
 import { PublicReadPath, readPublicReadCacheTtlMs } from '../../core/public-cache';
 import { ReadCache } from '../../core/read-cache';
@@ -30,7 +29,7 @@ import { SportLeaguePageService } from '../sport-catalog/sport-league-page';
 import { PrismaSportLeagueSeasonRepository } from '../../adapters/prisma-sport-league-season-repository';
 import { SeasonAdminService } from '../sport-catalog/season-admin-service';
 import type { DomainEvents } from '../domain-events/domain-events';
-import { RouteAccess } from '../../plugins/route-access';
+import { AccessRole, PublicReason, type RouteAccess } from '../../plugins/route-access';
 
 const TAGS = ['Sport leagues'];
 
@@ -77,7 +76,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
     logger: fastify.log,
   });
   const handler = buildSportLeagueHandlers(sportLeagues, lists, overviews, page, seasonAdmin, systemClock);
-  const write = { onRequest: requireRootAdmin };
+  const write: { readonly access: RouteAccess } = { access: { roles: [AccessRole.ROOT_ADMIN] } };
 
   // A ranking write changes the participants every event of the sport league shows on its field
   // (#1163, #1853). Rare enough to forget every event field this container read. A write that
@@ -94,7 +93,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
 
   fastify.get('/', {
     // Platform reference data read by How to Play, identical for every viewer; one sport league needs a session.
-    config: { access: RouteAccess.PUBLIC },
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA },
     schema: {
       tags: TAGS,
       summary: 'List sport leagues',
@@ -107,7 +106,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
   });
 
   fastify.get('/overview', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: TAGS,
       summary: 'List every sport league with its health, issues and season',
@@ -122,7 +121,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
   });
 
   fastify.get('/:sportLeagueId', {
-    config: { access: RouteAccess.ANY_SIGNED_IN_USER },
+    access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: TAGS,
       summary: 'Get a sport league',
@@ -203,7 +202,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
   });
 
   fastify.get('/:sportLeagueId/syncs', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: TAGS,
       summary: 'List a sport league\'s syncs with their health, latest run and what drives them',
@@ -218,7 +217,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
   });
 
   fastify.get('/:sportLeagueId/provider-leagues', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: TAGS,
       summary: 'List the provider leagues a sport league may sync from',
@@ -233,7 +232,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
   });
 
   fastify.get('/:sportLeagueId/positions', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: TAGS,
       summary: 'List a sport league\'s positions with their provider codes',
@@ -248,7 +247,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
   });
 
   fastify.get('/:sportLeagueId/conferences', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: TAGS,
       summary: 'List a sport league\'s conferences and divisions with their provider codes',
@@ -263,7 +262,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
   });
 
   fastify.get('/:sportLeagueId/structure', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: TAGS,
       summary: 'Get a sport league\'s phases, competitions and slot definitions with their provider mappings',
@@ -278,7 +277,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
   });
 
   fastify.get('/:sportLeagueId/seasons', {
-    config: { access: RouteAccess.ANY_SIGNED_IN_USER },
+    access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: TAGS,
       summary: 'List a sport league\'s Seasons with their provider ids, phases, competitions and slots',
@@ -294,7 +293,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
   });
 
   fastify.get('/:sportLeagueId/seasons/next-proposal', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: TAGS,
       summary: 'Get the values the next Season\'s form starts from',
@@ -346,7 +345,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
   });
 
   fastify.get('/:sportLeagueId/events/overview', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: TAGS,
       summary: 'List every event of a sport league with its release, field, issues and last sync',
@@ -361,7 +360,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
   });
 
   fastify.get('/:sportLeagueId/participants/overview', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: TAGS,
       summary: 'List every participant of a sport league with its feed id and who added it',
@@ -375,7 +374,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
   });
 
   fastify.get('/:sportLeagueId/participants', {
-    config: { access: RouteAccess.ANY_SIGNED_IN_USER },
+    access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: TAGS,
       summary: 'List a sport league\'s participants',

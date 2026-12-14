@@ -185,7 +185,7 @@ export function createSquadHandlers(service: SquadService) {
         action: 'squadRoute.delete.enter',
         data: { leagueId: request.params.id, squadId: request.params.squadId, userId: request.authUser?.userId ?? null },
       }, 'Handling delete squad request');
-      // Root admin only: the route's `onRequest: requireRootAdmin` refuses everyone else (#292).
+      // Root admin only: the route's `ROOT_ADMIN` access refuses everyone else (#292).
       try {
         const userId = requireAuthUser(request).userId;
         await service.deleteInactiveSquad(

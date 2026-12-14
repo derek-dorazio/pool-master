@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import jwt from 'jsonwebtoken';
-import { RouteAccess } from '../../../packages/core-api/src/plugins/route-access';
+import { AccessRole, PublicReason } from '../../../packages/core-api/src/plugins/route-access';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { requestLoggingContext } from '../../../packages/core-api/src/plugins/request-logging-context';
 import {
@@ -211,9 +211,9 @@ describe('auth guard optional auth binding for client logs', () => {
   it('binds authUser on the public client-logs route when a valid cookie is present', async () => {
     const app = buildTestFastify();
 
-    app.register(authGuard);
+    await app.register(authGuard);
     app.register(requestLoggingContext);
-    app.post('/api/v1/client-logs', { config: { access: RouteAccess.PUBLIC_OPTIONAL_SESSION } }, async (request) => ({
+    app.post('/api/v1/client-logs', { access: { roles: [AccessRole.PUBLIC], reason: PublicReason.OPTIONAL_SESSION } }, async (request) => ({
       authUser: request.authUser ?? null,
       contextBindings: request.contextLogger ? 'present' : 'missing',
     }));
@@ -262,7 +262,7 @@ describe('auth guard optional auth binding for client logs', () => {
     const handler = createClientLogHandlers(service);
 
     const app = buildTestFastify();
-    app.register(authGuard);
+    await app.register(authGuard);
     app.register(requestLoggingContext);
     // The service re-emits each entry through the request-scoped logger, so that is
     // what has to be captured here — not the service's own construction logger.
@@ -272,7 +272,7 @@ describe('auth guard optional auth binding for client logs', () => {
     // Registered without a body schema on purpose, so the forged fields survive
     // validation and reach the handler. This asserts the handler ignores them, not
     // that the schema strips them.
-    app.post('/api/v1/client-logs', { config: { access: RouteAccess.PUBLIC_OPTIONAL_SESSION } }, handler.ingest);
+    app.post('/api/v1/client-logs', { access: { roles: [AccessRole.PUBLIC], reason: PublicReason.OPTIONAL_SESSION } }, handler.ingest);
 
     await app.ready();
 
@@ -330,12 +330,12 @@ describe('auth guard optional auth binding for client logs', () => {
     const handler = createClientLogHandlers(service);
 
     const app = buildTestFastify();
-    app.register(authGuard);
+    await app.register(authGuard);
     app.register(requestLoggingContext);
     app.addHook('preHandler', async (request) => {
       request.contextLogger = logger;
     });
-    app.post('/api/v1/client-logs', { config: { access: RouteAccess.PUBLIC_OPTIONAL_SESSION } }, handler.ingest);
+    app.post('/api/v1/client-logs', { access: { roles: [AccessRole.PUBLIC], reason: PublicReason.OPTIONAL_SESSION } }, handler.ingest);
 
     await app.ready();
 

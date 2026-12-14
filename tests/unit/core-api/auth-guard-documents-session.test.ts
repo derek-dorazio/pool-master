@@ -1,5 +1,5 @@
 import { type FastifyInstance, type RouteOptions } from 'fastify';
-import { RouteAccess } from '../../../packages/core-api/src/plugins/route-access';
+import { AccessRole, PublicReason, ScopeKind, type AccessScope } from '../../../packages/core-api/src/plugins/route-access';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import '@poolmaster/shared/dto/errors.dto';
 import { schemaComponentsPlugin } from '../../../packages/core-api/src/plugins/schema-components';
@@ -7,32 +7,39 @@ import { buildTestFastify } from '../../support/test-fastify';
 
 process.env.JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
 
-// #2818 — the API documents which routes need a session: the auth guard marks each public route's
-// operation as needing none, and gives every other route the 401 it answers without one, as each
-// route is declared, so no route's own schema has to remember either.
+// #2818, #3161 — the API documents who may call each route: the auth guard writes its roles into
+// the spec, marks each route open without a session as needing none, and gives every other route
+// the 401 it answers without one, as each route is declared, so no route's own schema has to
+// remember any of it. And it refuses to start on a route that declares no access.
+
+/** A league scope that is never asked: these tests only declare routes. */
+const league: AccessScope<ScopeKind.LEAGUE> = { kind: ScopeKind.LEAGUE, authorize: () => Promise.resolve() };
+const signedIn = { access: { roles: [AccessRole.SIGNED_IN] } } as const;
 
 const ownUnauthorized = { $ref: 'ErrorEnvelope#', description: 'its own' };
 
-async function buildApp(): Promise<{ app: FastifyInstance; responses: (url: string) => Record<string, unknown> | undefined; schemas: (url: string) => { response?: Record<string, unknown>; security?: unknown } | undefined; shared: Record<string, unknown> }> {
+async function buildApp(): Promise<{ app: FastifyInstance; responses: (url: string) => Record<string, unknown> | undefined; schemas: (url: string) => { response?: Record<string, unknown>; security?: unknown; description?: string; 'x-roles'?: unknown } | undefined; shared: Record<string, unknown> }> {
   const app = buildTestFastify();
   const routes = new Map<string, RouteOptions>();
   app.addHook('onRoute', (route) => { if (route.method !== 'HEAD') routes.set(route.url, route); });
   await app.register(schemaComponentsPlugin);
   await app.register(authGuard);
   const shared = { 200: { type: 'object' } };
-  app.get('/api/v1/private', { schema: { response: shared } }, async () => ({}));
-  app.get('/api/v1/private-too', { schema: { response: shared } }, async () => ({}));
-  app.get('/api/v1/own-401', { schema: { response: { 200: { type: 'object' }, 401: ownUnauthorized } } }, async () => ({}));
-  app.get('/api/v1/no-response-map', async () => ({}));
-  const publicAccess = { access: RouteAccess.PUBLIC };
-  app.get('/api/v1/plans', { config: publicAccess, schema: { response: { 200: { type: 'object' } } } }, async () => ({}));
-  app.get('/api/v1/invitations/:inviteCode', { config: publicAccess, schema: { response: { 200: { type: 'object' } } } }, async () => ({}));
-  app.post('/api/v1/client-logs', { config: { access: RouteAccess.PUBLIC_OPTIONAL_SESSION }, schema: { response: { 204: { type: 'null' } } } }, async () => null);
-  app.post('/api/v1/auth/logout', { config: publicAccess }, async () => ({}));
+  app.get('/api/v1/private', { ...signedIn, schema: { response: shared } }, async () => ({}));
+  app.get('/api/v1/private-too', { ...signedIn, schema: { response: shared } }, async () => ({}));
+  app.get('/api/v1/own-401', { ...signedIn, schema: { response: { 200: { type: 'object' }, 401: ownUnauthorized } } }, async () => ({}));
+  app.get('/api/v1/no-response-map', signedIn, async () => ({}));
+  const referenceData = { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA } as const;
+  app.get('/api/v1/plans', { access: referenceData, schema: { response: { 200: { type: 'object' } } } }, async () => ({}));
+  app.get('/api/v1/invitations/:inviteCode', { access: { roles: [AccessRole.INVITE_HOLDER] }, schema: { response: { 200: { type: 'object' } } } }, async () => ({}));
+  app.post('/api/v1/client-logs', { access: { roles: [AccessRole.PUBLIC], reason: PublicReason.OPTIONAL_SESSION }, schema: { response: { 204: { type: 'null' } } } }, async () => null);
+  app.post('/api/v1/auth/logout', { access: { roles: [AccessRole.PUBLIC], reason: PublicReason.CREDENTIAL_IN_REQUEST } }, async () => ({}));
   // A global object any signed-in user may read still needs a session, so it documents the 401.
-  app.get('/api/v1/events/:eventId', { config: { access: RouteAccess.ANY_SIGNED_IN_USER }, schema: { response: { 200: { type: 'object' } } } }, async () => ({}));
+  app.get('/api/v1/events/:eventId', { ...signedIn, schema: { response: { 200: { type: 'object' } } } }, async () => ({}));
+  app.post('/api/v1/leagues/:id/contests', { access: { roles: [AccessRole.COMMISSIONER], scope: league }, schema: { description: 'Create a contest.' } }, async () => ({}));
+  app.get('/api/v1/users/:userId', { access: { roles: [AccessRole.ROOT_ADMIN] }, schema: { description: 'Read a user.' } }, async () => ({}));
   await app.ready();
-  const schemas = (url: string) => routes.get(url)?.schema as { response?: Record<string, unknown>; security?: unknown } | undefined;
+  const schemas = (url: string) => routes.get(url)?.schema as { response?: Record<string, unknown>; security?: unknown; description?: string; 'x-roles'?: unknown } | undefined;
   const responses = (url: string) => schemas(url)?.response;
   return { app, responses, schemas, shared };
 }
@@ -80,5 +87,57 @@ describe('auth guard documents the session it requires', () => {
     const { app, schemas } = await buildApp();
     expect(schemas('/api/v1/auth/logout')?.security).toEqual([]);
     await app.close();
+  });
+
+  it('writes each route\'s roles into the spec as x-roles and its description, with root admins where a league role admits them', async () => {
+    const { app, schemas } = await buildApp();
+    expect(schemas('/api/v1/leagues/:id/contests')?.['x-roles']).toEqual([AccessRole.COMMISSIONER, AccessRole.ROOT_ADMIN]);
+    expect(schemas('/api/v1/leagues/:id/contests')?.description).toBe('Create a contest. Who may call: COMMISSIONER, ROOT_ADMIN.');
+    expect(schemas('/api/v1/users/:userId')?.['x-roles']).toEqual([AccessRole.ROOT_ADMIN]);
+    expect(schemas('/api/v1/plans')?.['x-roles']).toEqual([AccessRole.PUBLIC]);
+    await app.close();
+  });
+});
+
+describe('auth guard refuses to start on a route whose access it cannot enforce', () => {
+  async function bootWith(declare: (app: FastifyInstance) => void): Promise<unknown> {
+    const app = buildTestFastify();
+    await app.register(authGuard);
+    try {
+      declare(app);
+      await app.ready();
+      return null;
+    } catch (error) {
+      return error;
+    } finally {
+      await app.close();
+    }
+  }
+
+  it('refuses a route that declares no access, the handler-only form the type cannot reach', async () => {
+    const error = await bootWith((app) => { app.get('/api/v1/leagues/:id/secrets', async () => ({})); });
+    expect(String(error)).toContain('GET /api/v1/leagues/:id/secrets declares no access');
+  });
+
+  it('refuses a PUBLIC route with no reason, as JavaScript past the type could declare it', async () => {
+    // Typed as a signed-in route, then turned PUBLIC at run time, as plain JavaScript could.
+    const declared: { roles: [AccessRole.SIGNED_IN] } = { roles: [AccessRole.SIGNED_IN] };
+    Object.assign(declared.roles, [AccessRole.PUBLIC]);
+    const error = await bootWith((app) => { app.get('/api/v1/anything', { access: declared }, async () => ({})); });
+    expect(String(error)).toContain('GET /api/v1/anything is PUBLIC without a reason');
+  });
+
+  it('refuses a PUBLIC route whose path parameter would address something someone owns', async () => {
+    const error = await bootWith((app) => {
+      app.post('/api/v1/leagues/:id/logs', { access: { roles: [AccessRole.PUBLIC], reason: PublicReason.OPTIONAL_SESSION } }, async () => ({}));
+    });
+    expect(String(error)).toContain('POST /api/v1/leagues/:id/logs has a path parameter');
+  });
+
+  it('starts with a PUBLIC route whose path parameter is a public page\'s address', async () => {
+    const error = await bootWith((app) => {
+      app.get('/api/v1/event-pages/:urlSegment', { access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA } }, async () => ({}));
+    });
+    expect(error).toBeNull();
   });
 });

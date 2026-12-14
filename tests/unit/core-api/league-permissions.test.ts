@@ -4,18 +4,18 @@ import {
   SquadMembershipStatus,
 } from '@poolmaster/shared/domain';
 import {
+  callersSquadInLeague,
   existingLeagueFromPath,
-  requireCommissioner,
-  requireCommissionerForContest,
-  leagueFromPath,
+  invitationSquadInPath,
   leagueFromCodeInPath,
+  leagueFromPath,
   leagueOfContest,
-  requireMemberOfLeague,
-  requireManagerOfInvitationSquad,
-  requireMemberOfSquad,
-  requireSquadActorInLeague,
+  leagueScope,
   requireWritableLeague,
+  squadInPath,
+  type LeagueResolver,
 } from '../../../packages/core-api/src/modules/leagues/permissions';
+import { AccessRole, type AccessScope } from '../../../packages/core-api/src/plugins/route-access';
 import { commissionerActor, ownerActor, rootAdminActor } from '../../support/squad-actors';
 import { buildContest, buildLeague, buildMembership } from '../../factories';
 import {
@@ -52,9 +52,41 @@ function payloadOf(reply: FastifyReply): unknown {
   return sentPayloads.get(reply);
 }
 
-/** Runs a preHandler hook as Fastify does, bound to an app. */
-async function runHook(hook: preHandlerAsyncHookHandler, request: FastifyRequest, reply: FastifyReply): Promise<void> {
-  await hook.call(APP, request, reply);
+/** Runs a check or a preHandler hook as Fastify does, bound to an app. */
+async function runHook(hook: Check | preHandlerAsyncHookHandler, request: FastifyRequest, reply: FastifyReply): Promise<void> {
+  await (hook as Check).call(APP, request, reply);
+}
+
+/** A check the auth guard runs for a route: its scope asked about its roles. */
+type Check = (this: unknown, request: FastifyRequest, reply: FastifyReply) => Promise<void>;
+
+/** The check the auth guard makes for a route declaring `roles` in `scope` (#3161). */
+function checkOf(scope: AccessScope, roles: readonly AccessRole[]): Check {
+  return (request, reply) => scope.authorize(roles, request, reply);
+}
+
+function memberOfLeague(membershipRepo: Parameters<typeof leagueScope>[0], leagueOf: LeagueResolver): Check {
+  return checkOf(leagueScope(membershipRepo, leagueOf), [AccessRole.LEAGUE_MEMBER]);
+}
+
+function commissionerOfLeague(membershipRepo: Parameters<typeof leagueScope>[0]): Check {
+  return checkOf(leagueScope(membershipRepo, leagueFromPath), [AccessRole.COMMISSIONER]);
+}
+
+function commissionerOfContest(contestRepo: Parameters<typeof leagueOfContest>[0], membershipRepo: Parameters<typeof leagueScope>[0]): Check {
+  return checkOf(leagueScope(membershipRepo, leagueOfContest(contestRepo)), [AccessRole.COMMISSIONER]);
+}
+
+function actorForSquadInPath(...args: Parameters<typeof squadInPath>): Check {
+  return checkOf(squadInPath(...args), [AccessRole.SQUAD_ACTOR]);
+}
+
+function actorForCallersSquad(...args: Parameters<typeof callersSquadInLeague>): Check {
+  return checkOf(callersSquadInLeague(...args), [AccessRole.SQUAD_ACTOR]);
+}
+
+function actorForInvitationSquad(...args: Parameters<typeof invitationSquadInPath>): Check {
+  return checkOf(invitationSquadInPath(...args), [AccessRole.SQUAD_ACTOR]);
 }
 
 const APP = buildTestFastify();
@@ -73,12 +105,12 @@ function expectReplyError(
 }
 
 describe('league permissions', () => {
-  it('allows any member through requireMemberOfLeague with the league from the path', async () => {
+  it('allows any member through the LEAGUE_MEMBER role with the league from the path', async () => {
     const membership = buildMembership({ role: LeagueRole.MEMBER });
     const repo = fakeLeagueMembershipRepo({
       findByLeagueAndUser: jest.fn().mockResolvedValue(membership),
     });
-    const hook = requireMemberOfLeague(repo, leagueFromPath);
+    const hook = memberOfLeague(repo, leagueFromPath);
     const reply = createReply();
     await runHook(
       hook,
@@ -93,11 +125,11 @@ describe('league permissions', () => {
     expect(payloadOf(reply)).toBeUndefined();
   });
 
-  it('rejects non-members on requireMemberOfLeague with the league from the path', async () => {
+  it('rejects non-members on the LEAGUE_MEMBER role with the league from the path', async () => {
     const repo = fakeLeagueMembershipRepo({
       findByLeagueAndUser: jest.fn().mockResolvedValue(null),
     });
-    const hook = requireMemberOfLeague(repo, leagueFromPath);
+    const hook = memberOfLeague(repo, leagueFromPath);
     const reply = createReply();
     await runHook(
       hook,
@@ -116,13 +148,13 @@ describe('league permissions', () => {
     );
   });
 
-  it('rejects inactive memberships on requireMemberOfLeague with the league from the path', async () => {
+  it('rejects inactive memberships on the LEAGUE_MEMBER role with the league from the path', async () => {
     const repo = fakeLeagueMembershipRepo({
       findByLeagueAndUser: jest
         .fn()
         .mockResolvedValue(buildMembership({ status: LeagueMembershipStatus.INACTIVE })),
     });
-    const hook = requireMemberOfLeague(repo, leagueFromPath);
+    const hook = memberOfLeague(repo, leagueFromPath);
     const reply = createReply();
     await runHook(
       hook,
@@ -137,9 +169,9 @@ describe('league permissions', () => {
     expectReplyError(reply, 'LEAGUE_MEMBERSHIP_INACTIVE', 'Your membership in this league is inactive');
   });
 
-  it('rejects requests without a user identity on requireMemberOfLeague with the league from the path', async () => {
+  it('rejects requests without a user identity on the LEAGUE_MEMBER role with the league from the path', async () => {
     const repo = fakeLeagueMembershipRepo();
-    const hook = requireMemberOfLeague(repo, leagueFromPath);
+    const hook = memberOfLeague(repo, leagueFromPath);
     const reply = createReply();
     await runHook(
       hook,
@@ -154,9 +186,9 @@ describe('league permissions', () => {
     expectReplyError(reply, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
   });
 
-  it('fails as a fault (a 500), answering nothing, when requireCommissioner is mounted on a route with no league id', async () => {
+  it('fails as a fault (a 500), answering nothing, when the COMMISSIONER role is declared on a route with no league id', async () => {
     const repo = fakeLeagueMembershipRepo();
-    const hook = requireCommissioner(repo);
+    const hook = commissionerOfLeague(repo);
     const reply = createReply();
     await expect(runHook(
       hook,
@@ -169,18 +201,18 @@ describe('league permissions', () => {
         log: fakeLogger(),
       }),
       reply,
-    )).rejects.toThrow('League gate mounted on GET /no-league, which has no :id');
+    )).rejects.toThrow('League scope used on GET /no-league, which has no :id');
     expect(payloadOf(reply)).toBeUndefined();
   });
 
-  it('allows commissioners through requireCommissioner', async () => {
+  it('allows commissioners through the COMMISSIONER role', async () => {
     const membership = buildMembership({
       role: LeagueRole.COMMISSIONER,
     });
     const repo = fakeLeagueMembershipRepo({
       findByLeagueAndUser: jest.fn().mockResolvedValue(membership),
     });
-    const hook = requireCommissioner(repo);
+    const hook = commissionerOfLeague(repo);
     const reply = createReply();
     await runHook(
       hook,
@@ -195,12 +227,12 @@ describe('league permissions', () => {
     expect(payloadOf(reply)).toBeUndefined();
   });
 
-  it('rejects regular members on requireCommissioner', async () => {
+  it('rejects regular members on the COMMISSIONER role', async () => {
     const membership = buildMembership({ role: LeagueRole.MEMBER });
     const repo = fakeLeagueMembershipRepo({
       findByLeagueAndUser: jest.fn().mockResolvedValue(membership),
     });
-    const hook = requireCommissioner(repo);
+    const hook = commissionerOfLeague(repo);
     const reply = createReply();
     await runHook(
       hook,
@@ -218,14 +250,14 @@ describe('league permissions', () => {
 
 /**
  * #193 — the contest-scoped gates resolve the contest's league from `:contestId` and read the
- * caller's membership there by query (access rule A12). `requireMemberOfLeague` admits any
- * active member; `requireCommissionerForContest` admits only commissioners.
+ * caller's membership there by query (access rule A12). `memberOfLeague` admits any
+ * active member; `commissionerOfContest` admits only commissioners.
  */
 describe('contest-scoped league permissions (#193)', () => {
   const contest = buildContest({ id: 'contest-1', leagueId: 'league-1' });
 
   async function runContestGate(
-    gate: typeof requireCommissionerForContest,
+    gate: typeof commissionerOfContest,
     options: {
       membership?: ReturnType<typeof buildMembership> | null;
       contestFound?: boolean;
@@ -258,10 +290,10 @@ describe('contest-scoped league permissions (#193)', () => {
   }
 
   // The member gate takes the league resolver; for these cases it resolves through the contest.
-  const memberOfContestLeague: typeof requireCommissionerForContest = (contestRepo, membershipRepo) =>
-    requireMemberOfLeague(membershipRepo, leagueOfContest(contestRepo));
+  const memberOfContestLeague: typeof commissionerOfContest = (contestRepo, membershipRepo) =>
+    memberOfLeague(membershipRepo, leagueOfContest(contestRepo));
 
-  describe('requireMemberOfLeague with the contest\'s league', () => {
+  describe('the LEAGUE_MEMBER role with the contest\'s league', () => {
     it('admits an active member who is not a commissioner, reading membership in the contest\'s league', async () => {
       const { reply, findById, findByLeagueAndUser } = await runContestGate(memberOfContestLeague, {
         membership: buildMembership({ role: LeagueRole.MEMBER }),
@@ -314,8 +346,8 @@ describe('contest-scoped league permissions (#193)', () => {
       expect(findById).not.toHaveBeenCalled();
     });
 
-    it('fails as a fault (a 500), reading no contest, when mounted on a route with no contest id', async () => {
-      await expect(runContestGate(memberOfContestLeague, { contestId: null })).rejects.toThrow('Contest gate mounted on GET /no-contest, which has no :contestId');
+    it('fails as a fault (a 500), reading no contest, when declared on a route with no contest id', async () => {
+      await expect(runContestGate(memberOfContestLeague, { contestId: null })).rejects.toThrow('Contest scope used on GET /no-contest, which has no :contestId');
     });
 
     it('lets a root admin through without a membership (access rule A10)', async () => {
@@ -328,9 +360,9 @@ describe('contest-scoped league permissions (#193)', () => {
     });
   });
 
-  describe('requireCommissionerForContest', () => {
+  describe('the COMMISSIONER role on the contest\'s league', () => {
     it('admits a commissioner of the contest\'s league', async () => {
-      const { reply } = await runContestGate(requireCommissionerForContest, {
+      const { reply } = await runContestGate(commissionerOfContest, {
         membership: buildMembership({ role: LeagueRole.COMMISSIONER }),
       });
       expect(reply.statusCode).toBe(200);
@@ -338,7 +370,7 @@ describe('contest-scoped league permissions (#193)', () => {
     });
 
     it('rejects an active member who is not a commissioner with 403', async () => {
-      const { reply } = await runContestGate(requireCommissionerForContest, {
+      const { reply } = await runContestGate(commissionerOfContest, {
         membership: buildMembership({ role: LeagueRole.MEMBER }),
       });
       expect(reply.statusCode).toBe(403);
@@ -346,7 +378,7 @@ describe('contest-scoped league permissions (#193)', () => {
     });
 
     it('rejects a non-member with 403', async () => {
-      const { reply } = await runContestGate(requireCommissionerForContest, { membership: null });
+      const { reply } = await runContestGate(commissionerOfContest, { membership: null });
       expect(reply.statusCode).toBe(403);
       expectReplyError(
         reply,
@@ -356,7 +388,7 @@ describe('contest-scoped league permissions (#193)', () => {
     });
 
     it('rejects an inactive commissioner with 403', async () => {
-      const { reply } = await runContestGate(requireCommissionerForContest, {
+      const { reply } = await runContestGate(commissionerOfContest, {
         membership: buildMembership({
           role: LeagueRole.COMMISSIONER,
           status: LeagueMembershipStatus.INACTIVE,
@@ -373,7 +405,7 @@ describe('contest-scoped league permissions (#193)', () => {
  * commissioner (access rule A7), or a root admin. Both memberships must be ACTIVE, because an
  * inactive squad membership survives leaving the league.
  */
-describe('requireMemberOfSquad (#292)', () => {
+describe('the team-in-path scope (#292)', () => {
   async function runSquadGate(options: {
     leagueMembership?: ReturnType<typeof buildMembership> | null;
     squadMembershipStatus?: SquadMembershipStatus | null;
@@ -394,7 +426,7 @@ describe('requireMemberOfSquad (#292)', () => {
         ? buildMembership({ role: LeagueRole.MEMBER })
         : options.leagueMembership,
     );
-    const hook = requireMemberOfSquad(
+    const hook = actorForSquadInPath(
       fakeSquadRepo({ findById }),
       fakeSquadMembershipRepo({ findBySquadAndUser }),
       fakeLeagueMembershipRepo({ findByLeagueAndUser }),
@@ -491,7 +523,7 @@ describe('requireMemberOfSquad (#292)', () => {
   });
 });
 
-describe('requireSquadActorInLeague and requireManagerOfInvitationSquad (#2410)', () => {
+describe('the caller\'s-team scope and the invitation\'s-team scope (#2410)', () => {
   async function runGate(options: {
     gate: 'league' | 'invitation';
     role?: LeagueRole | null;
@@ -511,8 +543,8 @@ describe('requireSquadActorInLeague and requireManagerOfInvitationSquad (#2410)'
     const squadMemberships = fakeSquadMembershipRepo({ findByLeagueAndUser: findSquadMembership });
     const memberships = fakeLeagueMembershipRepo({ findByLeagueAndUser });
     const hook = options.gate === 'league'
-      ? requireSquadActorInLeague(squadMemberships, memberships)
-      : requireManagerOfInvitationSquad({ findById: findInvitation }, squadMemberships, memberships);
+      ? actorForCallersSquad(squadMemberships, memberships)
+      : actorForInvitationSquad({ findById: findInvitation }, squadMemberships, memberships);
     const reply = createReply();
     const request = asFastifyRequest({
       authUser: { userId: 'user-1', email: 'user-1@integration.test', isRootAdmin: options.isRootAdmin ?? false, sessionId: null },
@@ -585,7 +617,7 @@ describe('existingLeagueFromPath', () => {
   async function runLeagueGate(options: { leagueExists: boolean; isRootAdmin?: boolean }) {
     const findById = jest.fn().mockResolvedValue(options.leagueExists ? buildLeague({ id: 'league-1' }) : null);
     const findByLeagueAndUser = jest.fn().mockResolvedValue(buildMembership({ role: LeagueRole.MEMBER }));
-    const hook = requireMemberOfLeague(
+    const hook = memberOfLeague(
       fakeLeagueMembershipRepo({ findByLeagueAndUser }),
       existingLeagueFromPath(fakeLeagueRepo({ findById })),
     );
@@ -622,14 +654,14 @@ describe('existingLeagueFromPath', () => {
   });
 });
 
-describe('requireMemberOfLeague with the league named by :leagueCode (#2825)', () => {
+describe('the LEAGUE_MEMBER role with the league named by :leagueCode (#2825)', () => {
   async function runCodeGate(options: { membership: 'active' | 'inactive' | 'none'; leagueExists?: boolean; isRootAdmin?: boolean }) {
     const findByCode = jest.fn().mockResolvedValue(options.leagueExists === false ? null : { id: 'league-1' });
     const membership = options.membership === 'none'
       ? null
       : buildMembership({ role: LeagueRole.MEMBER, status: options.membership === 'active' ? LeagueMembershipStatus.ACTIVE : LeagueMembershipStatus.INACTIVE });
     const findByLeagueAndUser = jest.fn().mockResolvedValue(membership);
-    const hook = requireMemberOfLeague(fakeLeagueMembershipRepo({ findByLeagueAndUser }), leagueFromCodeInPath(findByCode));
+    const hook = memberOfLeague(fakeLeagueMembershipRepo({ findByLeagueAndUser }), leagueFromCodeInPath(findByCode));
     const reply = createReply();
     await runHook(
       hook,

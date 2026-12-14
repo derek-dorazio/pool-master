@@ -1,13 +1,14 @@
 /**
  * Who may read or change one user account (access rule A6), stated once (#2825) and enforced in
  * two places: `UserService`, which every caller of a user operation goes through, and the route
- * gate `requireUserAccess`, so every `/users/:userId` route declares who may reach it.
+ * scope `accountInPath`, so every `/users/:userId` route declares who may reach it (#3161).
  *
- * - READ / WRITE: the account's own user, or a root admin.
- * - OWN_ACCOUNT: the account's own user only — changing your password, leaving the site and coming
+ * - READ / WRITE: the account's own user, or a root admin (`[ACCOUNT_OWNER, ROOT_ADMIN]`).
+ * - OWN_ACCOUNT: the account's own user only (`[ACCOUNT_OWNER]`) — changing your password, leaving the site and coming
  *   back (#2415). A root admin uses the reset or status operation, which has a different subject.
  */
-import type { FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
+import type { FastifyRequest } from 'fastify';
+import { AccessRole, ScopeKind, type AccessScope } from '../../plugins/route-access';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 import { sendError } from '../../core/error-handler';
 import { UserOperationError } from './user-errors';
@@ -61,11 +62,24 @@ export function userActorOf(request: FastifyRequest): UserWriteActor | null {
 }
 
 /**
- * Route gate for `/users/:userId` routes: 401 with no session, 403 when the caller may not have
- * `access` to the account the path names. Every rejection awaits `sendError`, as the league gates do.
+ * The access a route's roles grant: the account's own user alone, or a root admin too, who reads
+ * with a GET and writes with any other method.
  */
-export function requireUserAccess(access: UserAccess): preHandlerAsyncHookHandler {
-  return async function checkUserAccess(request, reply): Promise<void> {
+function accessOfRoles(roles: readonly AccessRole[], method: string): UserAccess {
+  if (!roles.includes(AccessRole.ROOT_ADMIN)) return UserAccess.OWN_ACCOUNT;
+  return method === 'GET' || method === 'HEAD' ? UserAccess.READ : UserAccess.WRITE;
+}
+
+/**
+ * The account a `/users/:userId` route's path names (#3161), for the `ACCOUNT_OWNER` role: 403
+ * when the caller may not reach it with the access the route's roles grant. The guard has refused
+ * a request with no session already; this answers 401 too if it ever runs without one. Every
+ * rejection awaits `sendError`, as the league scopes do.
+ */
+export const accountInPath: AccessScope<ScopeKind.ACCOUNT> = {
+  kind: ScopeKind.ACCOUNT,
+  async authorize(roles, request, reply) {
+    const access = accessOfRoles(roles, request.method);
     const logger = request.contextLogger ?? request.log;
     const actor = userActorOf(request);
     if (!actor) {
@@ -75,7 +89,7 @@ export function requireUserAccess(access: UserAccess): preHandlerAsyncHookHandle
     }
     const { userId } = request.params as { userId?: string };
     if (userId === undefined) {
-      throw new Error(`User gate mounted on ${request.method} ${request.routeOptions.url ?? request.url}, which has no :userId`);
+      throw new Error(`Account scope used on ${request.method} ${request.routeOptions.url ?? request.url}, which has no :userId`);
     }
     const targetUserId = subjectOf(actor, userId);
     const refusal = userAccessRefusal(access, actor, targetUserId);
@@ -86,5 +100,5 @@ export function requireUserAccess(access: UserAccess): preHandlerAsyncHookHandle
       }, 'Rejected user route by a caller who may not reach this account');
       await sendError(reply, refusal.statusCode, refusal.code, refusal.message);
     }
-  };
-}
+  },
+};

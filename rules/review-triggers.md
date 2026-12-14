@@ -290,17 +290,18 @@ classes; this is what is specific to *this* codebase.
 
 ### Auth and permission boundaries
 
-- Is every new route that reaches league-owned data guarded by the right authority
-  preHandler — `requireRootAdmin`, `requireCommissioner` / `requireCommissionerForContest`,
-  `requireMemberOfLeague` with the right league resolver (for the caller's own squad too, which the
-  service reads from the active membership), or `requireMemberOfSquad` for an action on a named
-  squad's behalf? Reads count too:
-  a read with no gate leaks a league's data to every signed-in user.
-- Does the diff declare a route `config: { access: RouteAccess.PUBLIC }` or
-  `RouteAccess.ANY_SIGNED_IN_USER`? Each one says who may call the route without a gate; check
-  that it is true: public only when what the request carries is its whole authority or the
-  answer is identical for every viewer, any signed-in user only for a global object owned by no
-  league (`service-rules.md` §3 *Route Authorization*).
+- Does every new route declare the right `access` roles and scope — `ROOT_ADMIN`;
+  `COMMISSIONER` or `LEAGUE_MEMBER` with the right league resolver (for the caller's own squad
+  too, which the service reads from the active membership); `SQUAD_ACTOR` with the team scope for
+  an action on a team's behalf; `[ACCOUNT_OWNER, ROOT_ADMIN]` or `[ACCOUNT_OWNER]` on an account?
+  Reads count too: `SIGNED_IN` on a read of league data leaks it to every signed-in user.
+- Does the diff declare a route `PUBLIC`, `INVITE_HOLDER`, `WEBHOOK_SIGNED` or `SIGNED_IN`? Each
+  one says who may call it with no league, team or account check; check that it is true: public
+  only when what the request carries is its whole authority or the answer is identical for every
+  viewer, any signed-in user only for a global object owned by no league (`service-rules.md` §3
+  *Route Authorization*).
+- Does a route add an access check of its own, in a hook or the handler? Access is the route's
+  `access` and nothing else; the route's own `preHandler` holds only what is not access.
 - Are the checks at the **route boundary**, not scattered as inline
   `if (request.authUser?.isRootAdmin)` inside handlers? Inline checks are how a route ends
   up with none.

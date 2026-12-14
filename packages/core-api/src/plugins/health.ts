@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify';
-import { RouteAccess } from './route-access';
+import { AccessRole, PublicReason } from './route-access';
 
 export function healthPlugin(fastify: FastifyInstance): void {
-  fastify.get('/health', { config: { access: RouteAccess.PUBLIC } }, () => {
+  fastify.get('/health', { access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA }}, () => {
     return { status: 'ok', service: 'core-api' };
   });
 }

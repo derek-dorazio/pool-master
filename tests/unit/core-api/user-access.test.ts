@@ -1,11 +1,8 @@
 import jwt from 'jsonwebtoken';
 import type { FastifyInstance } from 'fastify';
-import { RouteAccess } from '../../../packages/core-api/src/plugins/route-access';
+import { AccessRole, PublicReason } from '../../../packages/core-api/src/plugins/route-access';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
-import {
-  requireUserAccess,
-  UserAccess,
-} from '../../../packages/core-api/src/modules/users/user-access';
+import { accountInPath } from '../../../packages/core-api/src/modules/users/user-access';
 import { buildTestFastify } from '../../support/test-fastify';
 
 const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
@@ -18,61 +15,78 @@ function bearer(userId: string, isRootAdmin = false): Record<string, string> {
   return { authorization: `Bearer ${jwt.sign({ sub: userId, email: `${userId}@example.test`, isRootAdmin } satisfies jwt.JwtPayload, JWT_SECRET, { expiresIn: '15m' })}` };
 }
 
+/** The three ways an account route declares its roles (#2825, #3161), as the users module does. */
+const ROUTES = {
+  read: { method: 'GET', url: '/users/:userId/read', roles: [AccessRole.ACCOUNT_OWNER, AccessRole.ROOT_ADMIN] },
+  write: { method: 'PUT', url: '/users/:userId/write', roles: [AccessRole.ACCOUNT_OWNER, AccessRole.ROOT_ADMIN] },
+  own: { method: 'POST', url: '/users/:userId/own', roles: [AccessRole.ACCOUNT_OWNER] },
+} as const;
+type RouteName = keyof typeof ROUTES;
+const NAMES = Object.keys(ROUTES) as RouteName[];
+
 // #2825 — who may reach one user account (A6), declared on each `/users/:userId` route.
 async function buildApp(): Promise<FastifyInstance> {
   const app = buildTestFastify();
   await app.register(authGuard);
-  for (const access of Object.values(UserAccess)) {
-    app.get(`/users/:userId/${access}`, { preHandler: requireUserAccess(access) }, async () => ({ reached: true }));
+  for (const { method, url, roles } of Object.values(ROUTES)) {
+    app.route({ method, url, access: { roles, scope: accountInPath }, handler: async () => ({ reached: true }) });
   }
-  // A route the guard lets through with no session, so the gate's own 401 answers.
-  app.get('/open/:userId', { config: { access: RouteAccess.PUBLIC }, preHandler: requireUserAccess(UserAccess.READ) }, async () => ({ reached: true }));
-  // A wiring mistake: the gate on a route whose path names no account.
-  app.get('/misrouted', { preHandler: requireUserAccess(UserAccess.READ) }, async () => ({ reached: true }));
+  // A route the guard lets through with no session, which asks the scope itself, so its own 401 answers.
+  app.get('/open/:userId', { access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA } }, async (request, reply) => {
+    await accountInPath.authorize([AccessRole.ACCOUNT_OWNER], request, reply);
+    return reply.sent ? reply : { reached: true };
+  });
+  // A wiring mistake: the account scope on a route whose path names no account.
+  app.get('/misrouted', { access: { roles: [AccessRole.ACCOUNT_OWNER], scope: accountInPath } }, async () => ({ reached: true }));
   await app.ready();
   return app;
+}
+
+function inject(name: RouteName, userId: string, headers: Record<string, string>) {
+  const { method, url } = ROUTES[name];
+  return app.inject({ method, url: url.replace(':userId', userId), headers });
 }
 
 let app: FastifyInstance;
 beforeAll(async () => { app = await buildApp(); });
 afterAll(() => app.close());
 
-describe('requireUserAccess', () => {
-  it.each(Object.values(UserAccess))('lets a user reach their own account, by id or as me, for %s', async (access) => {
+describe('the account scope', () => {
+  it.each(NAMES)('lets a user reach their own account, by id or as me, on the %s route', async (name) => {
     for (const userId of [SELF_ID, 'me']) {
-      const response = await app.inject({ method: 'GET', url: `/users/${userId}/${access}`, headers: bearer(SELF_ID) });
+      const response = await inject(name, userId, bearer(SELF_ID));
       expect([response.statusCode, response.json()]).toEqual([200, { reached: true }]);
     }
   });
 
   it.each([
-    [UserAccess.READ, 'USER_READ_FORBIDDEN'],
-    [UserAccess.WRITE, 'USER_WRITE_FORBIDDEN'],
-    [UserAccess.OWN_ACCOUNT, 'USER_WRITE_FORBIDDEN'],
-  ] as const)('refuses another user %s access to an account with 403 %s, before the handler runs', async (access, code) => {
-    const response = await app.inject({ method: 'GET', url: `/users/${OTHER_ID}/${access}`, headers: bearer(SELF_ID) });
+    ['read', 'USER_READ_FORBIDDEN'],
+    ['write', 'USER_WRITE_FORBIDDEN'],
+    ['own', 'USER_WRITE_FORBIDDEN'],
+  ] as const)('refuses another user on the %s route with 403 %s, before the handler runs', async (name, code) => {
+    const response = await inject(name, OTHER_ID, bearer(SELF_ID));
 
     expect(response.statusCode).toBe(403);
     expect(response.json()).toMatchObject({ error: { code } });
   });
 
   it.each([
-    [UserAccess.READ, 200],
-    [UserAccess.WRITE, 200],
-    [UserAccess.OWN_ACCOUNT, 403],
-  ] as const)('answers a root admin asking for %s access to another account with %i: reads and writes yes, the account owner\'s own acts no', async (access, status) => {
-    const response = await app.inject({ method: 'GET', url: `/users/${OTHER_ID}/${access}`, headers: bearer(SELF_ID, true) });
+    ['read', 200],
+    ['write', 200],
+    ['own', 403],
+  ] as const)('answers a root admin on another account\'s %s route with %i: reads and writes yes, the account owner\'s own acts no', async (name, status) => {
+    const response = await inject(name, OTHER_ID, bearer(SELF_ID, true));
 
     expect(response.statusCode).toBe(status);
   });
 
-  it('fails a route that mounts the gate without a :userId with a 500, never reaching the handler', async () => {
+  it('fails a route that declares the account scope without a :userId with a 500, never reaching the handler', async () => {
     const response = await app.inject({ method: 'GET', url: '/misrouted', headers: bearer(SELF_ID) });
 
     expect(response.statusCode).toBe(500);
   });
 
-  it.each([`/users/${SELF_ID}/${UserAccess.READ}`, `/open/${SELF_ID}`])('refuses a caller with no session at %s with 401 AUTH_SESSION_REQUIRED, the gate too when the guard lets one through', async (url) => {
+  it.each([`/users/${SELF_ID}/read`, `/open/${SELF_ID}`])('refuses a caller with no session at %s with 401 AUTH_SESSION_REQUIRED, the scope too when the guard lets one through', async (url) => {
     const response = await app.inject({ method: 'GET', url });
 
     expect([response.statusCode, response.json()]).toMatchObject([401, { error: { code: 'AUTH_SESSION_REQUIRED' } }]);

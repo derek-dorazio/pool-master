@@ -13,7 +13,7 @@ import {
   readPublicReadCacheTtlMs,
 } from '../../../packages/core-api/src/core/public-cache';
 import { buildTestFastify } from '../../support/test-fastify';
-import { RouteAccess } from '../../../packages/core-api/src/plugins/route-access';
+import { AccessRole, PublicReason, type RouteAccess } from '../../../packages/core-api/src/plugins/route-access';
 
 const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
 process.env.JWT_SECRET = JWT_SECRET;
@@ -32,14 +32,14 @@ async function buildApp(): Promise<FastifyInstance> {
   await app.register(etagPlugin, { now: () => new Date() });
   await app.register(authGuard);
   // Each stand-in declares the access its real route does.
-  const publicRoute = { config: { access: RouteAccess.PUBLIC } };
-  const prefixRoot = (prefix: string, options: { config?: { access: RouteAccess } }) => (scope: FastifyInstance) => {
+  const publicRoute = { access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA } } as const;
+  const prefixRoot = (prefix: string, options: { access: RouteAccess }) => (scope: FastifyInstance) => {
     scope.get('/', options, async () => ({ read: prefix }));
   };
   for (const prefix of ['/api/v1/sport-leagues', '/api/v1/contest-config-templates', '/api/v1/plans']) {
     await app.register(prefixRoot(prefix, publicRoute), { prefix });
   }
-  await app.register(prefixRoot('/api/v1/leagues', {}), { prefix: '/api/v1/leagues' });
+  await app.register(prefixRoot('/api/v1/leagues', { access: { roles: [AccessRole.SIGNED_IN] } }), { prefix: '/api/v1/leagues' });
   await app.register((scope) => {
     scope.get('/', publicRoute, async () => ({ eventPages: [] }));
     scope.get('/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment', publicRoute, async () => ({ eventPage: {} }));

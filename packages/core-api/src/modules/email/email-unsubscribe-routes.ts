@@ -17,7 +17,7 @@ import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import '@poolmaster/shared/dto/email-preferences.dto';
 import { sendError } from '../../core/error-handler';
 import { EmailUnsubscribeLinkInvalidError, type EmailPreferencesService } from './email-preferences-service';
-import { RouteAccess } from '../../plugins/route-access';
+import { AccessRole, PublicReason } from '../../plugins/route-access';
 
 export interface EmailUnsubscribeModuleOptions {
   preferences: EmailPreferencesService;
@@ -33,7 +33,7 @@ export function emailUnsubscribeModule(fastify: FastifyInstance, opts: EmailUnsu
 
   fastify.post<{ Querystring: EmailUnsubscribeQuery }>('/unsubscribe', {
     // #844 — one-click unsubscribe: the link's token is its whole authority, for one category of one user.
-    config: { access: RouteAccess.PUBLIC },
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.CREDENTIAL_IN_REQUEST },
     schema: {
       tags: ['Email'],
       summary: 'Unsubscribe from one category of email by its link',

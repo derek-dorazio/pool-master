@@ -13,6 +13,7 @@ import { readPublicReadCacheTtlMs } from '../../core/public-cache';
 import { ReadCache } from '../../core/read-cache';
 import { PrismaSportRepository } from '../../adapters';
 import { mapSportToDto } from '../../mappers';
+import { AccessRole } from '../../plugins/route-access';
 
 export function sportsModule(fastify: FastifyInstance): void {
   void fastify.register(schemaComponentsPlugin);
@@ -21,6 +22,7 @@ export function sportsModule(fastify: FastifyInstance): void {
   const lists = new ReadCache<SportListResponse>(readPublicReadCacheTtlMs(process.env));
 
   fastify.get('/', {
+    access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: ['Sports'],
       summary: 'List sports',

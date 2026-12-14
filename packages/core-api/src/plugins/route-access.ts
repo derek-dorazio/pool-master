@@ -1,36 +1,177 @@
 /**
- * Who may call a route, declared on the route itself (#2825): `config: { access: RouteAccess.X }`.
+ * #3161 — every route declares which roles may call it, and one enforcer decides.
  *
- * The auth guard reads it, so a route is public because its own declaration says so, never because
- * its path matches a list kept somewhere else; and `scripts/check-route-authorization.mjs` reads it,
- * so a route with a path parameter that names a level here declares who may reach it.
+ * `access` is a required member of Fastify's own route options (merged into Fastify's types by
+ * `packages/core-api/types/route-access.d.ts`), so a `fastify.get(path, { ... })` without it does
+ * not compile:
  *
- * A route that declares no level needs a session, and decides who may act with a `preHandler` or
- * `onRequest` gate (`rules/service-rules.md` §3 *Route Authorization*).
+ * ```ts
+ * fastify.post('/:id/contests', { access: { roles: [AccessRole.COMMISSIONER], scope: leagueInPath }, ... })
+ * ```
+ *
+ * `roles` names who may call the route; `scope` names where a league, team or account role is
+ * checked (the league in the path, the contest's league, the team in the path, the account in the
+ * path). A role held in a league, a team or an account needs a scope of that kind, and a role held
+ * nowhere takes none: the type below refuses any other pairing. A root admin passes every league
+ * and team role (access rule A10); an account route names `ROOT_ADMIN` itself where a root admin
+ * may reach the account (A6).
+ *
+ * The auth guard is the one enforcer (`auth-guard.ts`): at boot it refuses a route that declares
+ * nothing (the handler-only `fastify.get(path, handler)` form, which the type cannot reach) and a
+ * `PUBLIC` route whose path parameter is not a public address or a token; per request it reads the
+ * session, checks the roles in the scope, and hands the handler what it resolved (the team actor,
+ * `requireSquadActor`). No route adds an access hook of its own.
  */
-export enum RouteAccess {
-  /**
-   * Anyone, signed in or not: what the request carries (an invite code, a signed token, a provider
-   * signature) is its whole authority, or the answer is reference data identical for every viewer.
-   */
+import type {
+  FastifyReply,
+  FastifyRequest,
+  RouteOptions,
+} from 'fastify';
+
+/** Who may call a route. */
+export enum AccessRole {
+  /** Anyone, no session needed, for the `PublicReason` the route names. */
   PUBLIC = 'PUBLIC',
-  /** Anyone, as PUBLIC; a valid session sent with the request is read, never required. */
-  PUBLIC_OPTIONAL_SESSION = 'PUBLIC_OPTIONAL_SESSION',
-  /**
-   * Any signed-in user: a global object owned by no league and identical for every viewer, such as
-   * a sport event or a sport league (access rule A11). The auth guard refuses a caller with no session.
-   */
-  ANY_SIGNED_IN_USER = 'ANY_SIGNED_IN_USER',
+  /** Anyone holding an invite code: the code in the request is the whole authority, and the service checks it. */
+  INVITE_HOLDER = 'INVITE_HOLDER',
+  /** A provider's signed delivery: the route refuses any delivery whose signature is not this environment's. */
+  WEBHOOK_SIGNED = 'WEBHOOK_SIGNED',
+  /** Any signed-in user: what they get is their own, or a global object owned by no league (A11). */
+  SIGNED_IN = 'SIGNED_IN',
+  /** An active member of the scope's league, any role (root admins too, A10). */
+  LEAGUE_MEMBER = 'LEAGUE_MEMBER',
+  /** An active commissioner of the scope's league (root admins too, A10). */
+  COMMISSIONER = 'COMMISSIONER',
+  /** Whoever acts for the scope's team: an active owner, or its league's commissioner (A7; root admins too, A10). */
+  SQUAD_ACTOR = 'SQUAD_ACTOR',
+  /** The user whose account the scope names (A6). */
+  ACCOUNT_OWNER = 'ACCOUNT_OWNER',
+  /** A root admin (A10). */
+  ROOT_ADMIN = 'ROOT_ADMIN',
 }
+
+/** Why a `PUBLIC` route needs no session. */
+export enum PublicReason {
+  /** Platform reference data or a public page, identical for every viewer and tied to no league or user. */
+  REFERENCE_DATA = 'REFERENCE_DATA',
+  /** What the request carries (a password, a refresh, reset or unsubscribe token) is its whole authority. */
+  CREDENTIAL_IN_REQUEST = 'CREDENTIAL_IN_REQUEST',
+  /** A session sent with the request is read when it is valid, never required (the browser's own logs). */
+  OPTIONAL_SESSION = 'OPTIONAL_SESSION',
+}
+
+/** Where a scoped role is held. */
+export enum ScopeKind {
+  LEAGUE = 'LEAGUE',
+  SQUAD = 'SQUAD',
+  ACCOUNT = 'ACCOUNT',
+}
+
+/**
+ * Where a route's league, team or account role is checked. `authorize` admits the request for
+ * `roles`, or sends the refusal (401, the scope's 404, 403) and returns; a refusal is never a
+ * throw. Made by the scope constructors (`leagues/permissions.ts`, `users/user-access.ts`).
+ */
+export interface AccessScope<Kind extends ScopeKind = ScopeKind> {
+  readonly kind: Kind;
+  authorize(roles: readonly AccessRole[], request: FastifyRequest, reply: FastifyReply): Promise<void>;
+}
+
+/** Who may call a route: the roles, and for a league, team or account role the scope it is checked in. */
+export type RouteAccess =
+  | { readonly roles: readonly [AccessRole.PUBLIC]; readonly reason: PublicReason }
+  | { readonly roles: readonly [AccessRole.INVITE_HOLDER] }
+  | { readonly roles: readonly [AccessRole.WEBHOOK_SIGNED] }
+  | { readonly roles: readonly [AccessRole.SIGNED_IN] }
+  | { readonly roles: readonly [AccessRole.ROOT_ADMIN] }
+  | { readonly roles: readonly [AccessRole.LEAGUE_MEMBER] | readonly [AccessRole.COMMISSIONER]; readonly scope: AccessScope<ScopeKind.LEAGUE> }
+  | { readonly roles: readonly [AccessRole.SQUAD_ACTOR]; readonly scope: AccessScope<ScopeKind.SQUAD> }
+  | {
+    readonly roles: readonly [AccessRole.ACCOUNT_OWNER] | readonly [AccessRole.ACCOUNT_OWNER, AccessRole.ROOT_ADMIN];
+    readonly scope: AccessScope<ScopeKind.ACCOUNT>;
+  };
 
 declare module 'fastify' {
   interface FastifyContextConfig {
-    /** Who may call the route; absent means a session plus the route's own gate. */
+    /** The route's `access`, copied at boot for the auth guard and the rate limit to read per request. */
     access?: RouteAccess;
   }
 }
 
-/** Whether a route's declared access lets a caller in without a session. */
-export function isPublicAccess(access: RouteAccess | undefined): boolean {
-  return access === RouteAccess.PUBLIC || access === RouteAccess.PUBLIC_OPTIONAL_SESSION;
+/** The roles that let a caller in without a session. */
+const SESSIONLESS_ROLES: ReadonlySet<AccessRole> = new Set([AccessRole.PUBLIC, AccessRole.INVITE_HOLDER, AccessRole.WEBHOOK_SIGNED]);
+
+/** The roles a root admin passes without the route naming `ROOT_ADMIN` (A10). */
+const ROOT_ADMIN_PASSES: ReadonlySet<AccessRole> = new Set([AccessRole.LEAGUE_MEMBER, AccessRole.COMMISSIONER, AccessRole.SQUAD_ACTOR]);
+
+/**
+ * The reasons a `PUBLIC` route whose path has a parameter may give: its parameter is a public
+ * page's address or a token its holder is admitted by, not the id of something someone owns.
+ */
+const PATH_PARAMETER_REASONS: ReadonlySet<PublicReason> = new Set([PublicReason.REFERENCE_DATA, PublicReason.CREDENTIAL_IN_REQUEST]);
+
+/** Whether `access` lets a caller in without a session. */
+export function admitsWithoutSession(access: RouteAccess): boolean {
+  return access.roles.every((role) => SESSIONLESS_ROLES.has(role));
+}
+
+/** Whether `access` reads a session when one is sent, without requiring it. */
+export function readsOptionalSession(access: RouteAccess): boolean {
+  return 'reason' in access && access.reason === PublicReason.OPTIONAL_SESSION;
+}
+
+/** Whether only a root admin may call the route. */
+export function isRootAdminOnly(access: RouteAccess | undefined): boolean {
+  return access !== undefined && access.roles.every((role) => role === AccessRole.ROOT_ADMIN);
+}
+
+/** Every role that may call the route: its own, and `ROOT_ADMIN` where a league or team role admits one (A10). */
+export function effectiveRoles(access: RouteAccess): readonly AccessRole[] {
+  const roles: readonly AccessRole[] = access.roles;
+  const rootAdminPasses = roles.some((role) => ROOT_ADMIN_PASSES.has(role)) && !roles.includes(AccessRole.ROOT_ADMIN);
+  return rootAdminPasses ? [...roles, AccessRole.ROOT_ADMIN] : roles;
+}
+
+function hasPathParameter(url: string): boolean {
+  return /(^|\/):[^/]+/.test(url);
+}
+
+/**
+ * The route's `access`, checked as it is added. Throws, so the app does not start, on a route that
+ * declares none or no roles, on a `PUBLIC` route with no reason, or with a reason its path
+ * parameter rules out.
+ */
+export function declaredAccess(routeOptions: RouteOptions): RouteAccess {
+  const label = `${String(routeOptions.method)} ${routeOptions.url}`;
+  // `access` is required by type (`types/route-access.d.ts`); the handler-only route form escapes
+  // the type, so check it.
+  const access = (routeOptions as { access?: RouteAccess }).access;
+  if (access === undefined) {
+    throw new Error(`${label} declares no access: say which roles may call it (#3161).`);
+  }
+  // The type allows no empty list and no PUBLIC without a reason; a cast or a plain JS caller can.
+  const roles: readonly AccessRole[] = access.roles;
+  if (roles.length === 0) {
+    throw new Error(`${label} declares no roles (#3161).`);
+  }
+  if (roles.includes(AccessRole.PUBLIC)) {
+    const reason = 'reason' in access ? (access.reason as PublicReason | undefined) : undefined;
+    if (reason === undefined) {
+      throw new Error(`${label} is PUBLIC without a reason (#3161).`);
+    }
+    if (hasPathParameter(routeOptions.url) && !PATH_PARAMETER_REASONS.has(reason)) {
+      throw new Error(`${label} has a path parameter, which addresses something someone owns: it needs a role, not PUBLIC for ${reason} (#3161).`);
+    }
+  }
+  return access;
+}
+
+/**
+ * Checks a request against the route's scoped roles once the guard has read its session. A route
+ * open to every signed-in user has nothing more to check; root-admin-only routes are decided
+ * earlier, before validation (`auth-guard.ts`).
+ */
+export async function enforceScopedAccess(access: RouteAccess, request: FastifyRequest, reply: FastifyReply): Promise<void> {
+  if (!('scope' in access)) return;
+  await access.scope.authorize(access.roles, request, reply);
 }

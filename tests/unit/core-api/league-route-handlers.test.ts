@@ -218,7 +218,7 @@ describe.each([
   it.each([
     ['no session with 401 AUTH_SESSION_REQUIRED', undefined, { league, membership }, 401, 'AUTH_SESSION_REQUIRED'],
     ['a missing league with 404 LEAGUE_NOT_FOUND', me, null, 404, 'LEAGUE_NOT_FOUND'],
-  // A non-member or former member never reaches the handler: `requireMemberOfLeague` refuses them
+  // A non-member or former member never reaches the handler: their `LEAGUE_MEMBER` access refuses them
   // on both routes (league-permissions.test.ts; for the code, #2825).
   ])('refuses %s', async (_label, user, found, status, code) => {
     const handlers = handlersOver(leagueService({ [method]: () => Promise.resolve(found) }));

@@ -25,7 +25,7 @@ import { createRegisterAndAcceptOwnerInvitationHandler, createSquadOwnerInvitati
 import { SquadOwnerInvitationService } from '../squads/owner-invitation-service';
 import { AuthService } from '../auth/auth-service';
 import type { SignInRateLimitModuleOptions } from '../auth/sign-in-rate-limit';
-import { RouteAccess } from '../../plugins/route-access';
+import { AccessRole } from '../../plugins/route-access';
 
 export function teamInvitationsModule(fastify: FastifyInstance, opts: MailModuleOptions & MemberJoinedModuleOptions & SignInRateLimitModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
@@ -59,7 +59,7 @@ export function teamInvitationsModule(fastify: FastifyInstance, opts: MailModule
 
   fastify.get('/:inviteCode', {
     // Holding the invite code is the permission: it previews the squad an owner invite joins (#217).
-    config: { access: RouteAccess.PUBLIC },
+    access: { roles: [AccessRole.INVITE_HOLDER] },
     schema: {
       tags: ['Squads'],
       summary: 'Preview a co-owner invitation by invite code',
@@ -76,6 +76,7 @@ export function teamInvitationsModule(fastify: FastifyInstance, opts: MailModule
   });
 
   fastify.post('/accept', {
+    access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: ['Squads'],
       summary: 'Accept a co-owner invitation using an invite code',
@@ -95,7 +96,7 @@ export function teamInvitationsModule(fastify: FastifyInstance, opts: MailModule
 
   fastify.post('/register', {
     // #217 — the caller has no account yet; it needs a PENDING invite code and uses the invited email.
-    config: { access: RouteAccess.PUBLIC },
+    access: { roles: [AccessRole.INVITE_HOLDER] },
     schema: {
       tags: ['Squads'],
       summary: 'Register a new account against a co-owner invitation and accept it',
