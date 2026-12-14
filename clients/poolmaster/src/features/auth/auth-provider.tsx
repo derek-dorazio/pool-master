@@ -5,7 +5,7 @@ import { useAppliedColorScheme } from '@/lib/color-scheme';
 import { getLogger } from '@/lib/logger';
 import { DisplayPreferencesContext, displayPreferencesOf } from '@/features/shared/ui';
 import { clearAuthSession, setAuthSessionUser } from './auth-session-cache';
-import { useAuthMeQuery, useAuthRefreshQuery } from './use-auth-session-queries';
+import { useAuthMeQuery, useAuthRefreshMutation } from './use-auth-session-queries';
 import { AuthContext, type AuthContextValue } from './auth-context';
 import { forgetSignedInUserId, rememberSignedInUserId } from './signed-in-user';
 
@@ -22,8 +22,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // and clear the local session each time refresh fails. See pool-master-dxd.12.
   const attemptedRefreshRef = useRef(false);
 
-  const meQuery = useAuthMeQuery(logger);
-  const refreshQuery = useAuthRefreshQuery(logger);
+  const meQuery = useAuthMeQuery();
+  const refreshMutation = useAuthRefreshMutation(logger);
 
   useEffect(() => {
     if (!meQuery.data) {
@@ -43,11 +43,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     );
   }, [meQuery.data, logger]);
 
-  // Keyed on the lookup's error and the two refetch functions, never the whole queries: those
-  // change on every query state change and would re-run the session refresh
+  // Keyed on the lookup's error, the user refetch and the refresh call, never the whole query
+  // or mutation: those change on every state change and would re-run the session refresh
   // (rules/react-ui-rules.md §5 Server Data Form-State Hazard).
   const { error: meError, refetch: refetchMe } = meQuery;
-  const { refetch: refetchRefresh } = refreshQuery;
+  const { mutateAsync: refreshSession } = refreshMutation;
   useEffect(() => {
     if (!meError) {
       return;
@@ -68,20 +68,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       'Current auth user lookup failed; attempting refresh',
     );
 
-    void refetchRefresh()
-      .then(async (result) => {
+    void refreshSession()
+      // A refresh that answers with no session throws (the client's empty-answer error), so it
+      // clears the session in the catch below like any failed refresh.
+      .then(async () => {
         if (cancelled) {
-          return;
-        }
-
-        if (!result.data) {
-          logger.warn(
-            {
-              action: 'auth.refresh.missingSession',
-            },
-            'Refresh did not return session data',
-          );
-          clearAuthSession(queryClient);
           return;
         }
 
@@ -130,10 +121,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-    // Keyed on meError, the two refetch functions and queryClient on purpose:
-    // depending on the whole queries would re-run the session refresh on every query
+    // Keyed on meError, the user refetch, the refresh call and queryClient on purpose:
+    // depending on the whole query or mutation would re-run the session refresh on every
     // state change (rules/react-ui-rules.md §5 Server Data Form-State Hazard).
-  }, [logger, meError, refetchMe, queryClient, refetchRefresh]);
+  }, [logger, meError, refetchMe, queryClient, refreshSession]);
 
   const user = meQuery.data ?? null;
   // Keyed on the three fields, so a refetch that changes nothing else re-renders no date.
@@ -145,7 +136,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [timezone, locale, timeFormat],
   );
 
-  const isLoading = meQuery.isLoading || refreshQuery.isFetching;
+  const isLoading = meQuery.isLoading || refreshMutation.isPending;
   useAppliedColorScheme(
     isLoading ? { kind: 'pending' } : user ? { kind: 'member', choice: user.colorScheme ?? null } : { kind: 'signedOut' },
   );
