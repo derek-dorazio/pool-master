@@ -680,7 +680,6 @@ describe('Contest management integration', () => {
       await expect(repo.create({
         leagueId,
         name: 'Half Written',
-        status: ContestStatus.DRAFT,
         contestType: ContestType.TIERED,
         sportLeagueSeasonId: draft.sportLeagueSeasonId,
         championshipYear: draft.championshipYear,

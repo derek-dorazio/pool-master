@@ -27,7 +27,10 @@ import type {
 import type { AutoReleaseCheck, BackgroundJobOutcome, BackgroundJobRequest, Contest, SportEvent, SportEventRoundMatch } from '@poolmaster/shared/domain';
 import {
   BackgroundJobType,
+  CONTEST_GOES_LIVE_FROM,
+  CONTEST_STATUS_MOVES,
   ContestStatus,
+  isDeclaredStatusMove,
   eventFeedRef,
   eventPlaysMatches,
   isRosterContestType,
@@ -49,7 +52,7 @@ import { settleGameContestJob, type SettleGameContestJobPayload, type SettleGame
 import type { JobsForWrite } from '../background-jobs';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 import { DomainEventType, type DomainEvents } from '../domain-events';
-import { activateEventContestsJob, CONTEST_STATUSES_AT_CUTOFF, CONTEST_STATUSES_STARTABLE, type EventContestsJobPayload } from './event-contests-job-requests';
+import { activateEventContestsJob, CONTEST_STATUSES_AT_CUTOFF, type EventContestsJobPayload } from './event-contests-job-requests';
 import { DISCARD_BACKGROUND_JOB, QueuesJobs, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 
 export interface FinishedSportEventSettlement {
@@ -135,8 +138,6 @@ export interface EventLifecycleContestDeps {
   goLiveJobs: JobRequests;
 }
 
-/** A contest starts from OPEN; any other status is left where it is. */
-const STARTABLE: readonly ContestStatus[] = CONTEST_STATUSES_STARTABLE;
 /** The contests read at a cutoff (`CONTEST_STATUSES_AT_CUTOFF`): the lifecycle sweep finds events by the same list. */
 const AT_CUTOFF: readonly ContestStatus[] = CONTEST_STATUSES_AT_CUTOFF;
 
@@ -446,7 +447,7 @@ export class EventLifecycleService {
   private async goLive(sportEvent: SportEvent, now: Date): Promise<{ activated: number; nextCutoff?: Date }> {
     let nextCutoff: number | undefined;
     const atCutoff = await this.contestDeps.contests.findBySportEvent(sportEvent.id, AT_CUTOFF);
-    const candidates = atCutoff.filter((contest) => STARTABLE.includes(contest.status));
+    const candidates = atCutoff.filter((contest) => isDeclaredStatusMove(CONTEST_STATUS_MOVES, contest.status, ContestStatus.ACTIVE));
     // The event's games, read once and only when a contest's cutoff is a game's start.
     let games: readonly SportEventRoundMatch[] | undefined;
     // A squares contest's cutoff is in its configuration: all of them read at once (#1183).
@@ -480,7 +481,7 @@ export class EventLifecycleService {
     for (const [startsAt, due] of dueByStart) {
       // One guarded write per cutoff moment (the event's start, a squares game's kickoff), not per contest.
       const activated = new Set(await this.contestLifecycle.transitionAll(due.map(({ contest }) => contest.id), {
-        from: STARTABLE,
+        from: CONTEST_GOES_LIVE_FROM,
         to: ContestStatus.ACTIVE,
         startsAt: new Date(startsAt),
         // Its handler tells the league E1, "Contest is live".
