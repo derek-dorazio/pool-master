@@ -7,7 +7,7 @@
  * deleted at most a week later, without an index on `revoked_at`, which every refresh writes.
  */
 
-import type { PrismaClient } from '@prisma/client';
+import type { RefreshTokenRepository } from '@poolmaster/shared/db';
 import { deleteInBatches, type NightlyCleanupStep } from '../../core/nightly-cleanup';
 
 /** How long an expired refresh token is kept, for tracing a session's history. */
@@ -17,21 +17,10 @@ const DAY_MS = 24 * 60 * 60_000;
 export class RefreshTokenRetention implements NightlyCleanupStep {
   readonly name = 'refreshTokens';
 
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly refreshTokens: Pick<RefreshTokenRepository, 'deleteBatchExpiredBefore'>) {}
 
   purge(now: Date): Promise<number> {
     const cutoff = new Date(now.getTime() - REFRESH_TOKENS_KEPT_DAYS * DAY_MS);
-    return deleteInBatches(async (limit) => {
-      const batch = await this.prisma.refreshToken.findMany({
-        where: { expiresAt: { lt: cutoff } },
-        select: { id: true },
-        take: limit,
-      });
-      if (batch.length === 0) return 0;
-      const { count } = await this.prisma.refreshToken.deleteMany({
-        where: { id: { in: batch.map((row) => row.id) } },
-      });
-      return count;
-    });
+    return deleteInBatches((limit) => this.refreshTokens.deleteBatchExpiredBefore(cutoff, limit));
   }
 }

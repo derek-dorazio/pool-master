@@ -21,7 +21,7 @@ interface UnitOfWorkScope {
   readonly tx: Prisma.TransactionClient;
   readonly afterCommit: Array<() => void>;
   readonly afterEnd: Array<() => void>;
-  readonly afterRollback: Array<() => Promise<unknown>>;
+  readonly kept: Array<() => Promise<unknown>>;
   /** Savepoints open on the transaction now: more than enclose the running code means two run at once. */
   savepointsOpen: number;
 }
@@ -40,7 +40,7 @@ let failureLog: UnitOfWorkFailureLog = {
   },
 };
 
-/** Names the logger that hears of after-commit hooks and rollback records that failed. The app calls it once at startup. */
+/** Names the logger that hears of after-commit hooks and kept writes that failed. The app calls it once at startup. */
 export function logUnitOfWorkFailuresTo(log: UnitOfWorkFailureLog): void {
   failureLog = log;
 }
@@ -111,13 +111,19 @@ export function afterCommit(hook: () => void): void {
 }
 
 /**
- * Writes `record` once the open unit of work rolls back, in a unit of work of its own, and never
- * if it commits; writes it now when none is open. For the one write a failure keeps: a failed
- * try's count, which the throw that follows would otherwise roll back with the rest.
+ * Writes `record` whatever becomes of the open unit of work: once it ends, committed or rolled
+ * back, in a unit of work of its own; now when none is open. For the one write a refusal or a
+ * failure must not take with it (a failed try's count, ending a session whose token was replayed):
+ * the throw that follows would roll it back with the rest, and it still has to land if a caller
+ * catches that throw and the unit commits.
+ *
+ * `record` runs after the open unit's rows are settled, so it must not depend on a row that unit
+ * wrote: after a rollback the row is gone. A record that fails is logged and changes nothing about
+ * the outcome: the work's answer or error is still the one that goes out.
  */
-export async function afterRollback(record: () => Promise<unknown>): Promise<void> {
+export async function keepWhateverTheOutcome(record: () => Promise<unknown>): Promise<void> {
   const open = scope.getStore();
-  if (open) open.afterRollback.push(record);
+  if (open) open.kept.push(record);
   else await record();
 }
 
@@ -203,28 +209,32 @@ export async function unitOfWork<T>(client: PrismaClient, work: () => Promise<T>
   const base = baseOf(client);
   const hooks: Array<() => void> = [];
   const ended: Array<() => void> = [];
-  const failureRecords: Array<() => Promise<unknown>> = [];
+  const kept: Array<() => Promise<unknown>> = [];
+  const writeKept = async (): Promise<void> => {
+    for (const record of kept) {
+      // A record that fails is reported; the work's answer or error is still the one that goes out.
+      try {
+        await unitOfWork(client, record, limits);
+      } catch (recordError) {
+        failureLog.error({ action: 'unitOfWork.keptWrite.failed', err: recordError }, 'A write kept whatever the outcome failed');
+      }
+    }
+  };
   let result: T;
   try {
     result = await base.$transaction(
-      async (tx) => scope.run({ tx, afterCommit: hooks, afterEnd: ended, afterRollback: failureRecords, savepointsOpen: 0 }, work),
+      async (tx) => scope.run({ tx, afterCommit: hooks, afterEnd: ended, kept, savepointsOpen: 0 }, work),
       { timeout: limits.timeoutMs, maxWait: limits.maxWaitMs },
     );
   } catch (error) {
     for (const hook of ended) runReporting(hook, 'unitOfWork.afterEnd.failed');
-    for (const record of failureRecords) {
-      // A record that fails is reported; the error the work threw is still the one thrown.
-      try {
-        await unitOfWork(client, record, limits);
-      } catch (recordError) {
-        failureLog.error({ action: 'unitOfWork.afterRollback.failed', err: recordError }, 'A record kept after a rollback failed');
-      }
-    }
+    await writeKept();
     throw error;
   }
   for (const hook of ended) runReporting(hook, 'unitOfWork.afterEnd.failed');
   // The writes have committed: a hook that fails is reported and the rest still run.
   for (const hook of hooks) runReporting(hook, 'unitOfWork.afterCommit.failed');
+  await writeKept();
   return result;
 }
 
@@ -239,6 +249,17 @@ function runReporting(hook: () => void, action: string): void {
 function baseOf(client: PrismaClient): PrismaClient {
   const base: unknown = Reflect.get(client, BASE);
   return base === undefined ? client : base as PrismaClient;
+}
+
+/**
+ * A raw-statement method of the open transaction, bound to it. The caller invokes it on the app's
+ * client (`prisma.$queryRaw\`…\``), and Prisma runs a raw statement on the client it is called on:
+ * unbound, it would run on the plain client, outside the transaction, and a row lock taken that
+ * way would be released at once.
+ */
+function rawOn(tx: Prisma.TransactionClient, method: string): unknown {
+  const raw = Reflect.get(tx, method) as (...args: unknown[]) => unknown;
+  return raw.bind(tx);
 }
 
 /** Whether a client property is a model delegate (`prisma.league`), not a `$` method. */
@@ -291,12 +312,12 @@ export function unitOfWorkClient(base: PrismaClient, writes: 'refuse' | 'allow')
         };
       }
       if (typeof property === 'string' && RAW_WRITES.has(property)) {
-        if (open) return Reflect.get(open.tx, property) as unknown;
+        if (open) return rawOn(open.tx, property);
         if (writes === 'refuse' && oneByOne.getStore() === undefined) return () => { throw new WriteOutsideUnitOfWorkError(`prisma.${property}`); };
         return Reflect.get(target, property, receiver) as unknown;
       }
       if (open && (property === '$queryRaw' || property === '$queryRawUnsafe')) {
-        return Reflect.get(open.tx, property) as unknown;
+        return rawOn(open.tx, property);
       }
       const value = Reflect.get(target, property, receiver) as unknown;
       if (!isModel(property, value)) return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;

@@ -178,8 +178,8 @@ export interface SlotMatchHolder {
 }
 
 /**
- * Places each game whose feed names no place for it by the bracket (#2182): a game between two
- * teams is the match's whose two sides they are, and takes the place of that match's slot. The
+ * Places each game whose feed names no place for it, or only the postseason with no round (#3214),
+ * by the bracket (#2182): a game between two teams is the match's whose two sides they are, and takes the place of that match's slot. The
  * feed's series playoffs name no round, so their games are placed here, never by counting rounds.
  * The games placed in one slot become its one play, from the first game's start to the last's.
  * A game no match holds yet (a later round's before its winners are advanced), or that two slots'
@@ -199,7 +199,7 @@ export function placePlaysByBracket(
   const bySlot = new Map<string, { place: ProviderPlace; games: ProviderSlotPlay[] }>();
   for (const play of plays) {
     const teams = play.teams;
-    const slotIds = play.place !== null || teams === undefined
+    const slotIds = (play.place !== null && !isRoundlessPostseason(play.place)) || teams === undefined
       ? new Set<string>()
       : new Set(holders.flatMap((holder) => (holds(holder, teams) && placeOf.has(holder.seasonSlotId) ? [holder.seasonSlotId] : [])));
     const [slotId] = slotIds;
@@ -246,6 +246,8 @@ export function placePlaysByBracket(
  * A regular-season game (#2142) goes to the CALENDAR_WEEK slot whose week holds its start, after
  * every placement above: a game with no place that no window holds, or one the feed marks as the
  * regular season without a week of its own (`seasonPlace(REGULAR_SEASON)`) that no mapping names.
+ * A game the feed marks as the postseason (#3214) is never dated into a week, even before its
+ * bracket is seated: one no match holds yet is unplaced, and is placed on a later sync.
  * DATE_WINDOW slots always win, and no game whose start any date window holds is dated into a week,
  * whatever its conference or seat, so a tournament game is never in a week even when a late opener
  * pushes the last week into a tournament's days. Such a game is reported, unplaced or unmatched.
@@ -276,8 +278,9 @@ export function matchProviderSlots<Slot extends SyncSeasonSlot>(
   for (const play of plays) {
     const slot = play.place === null ? undefined : slotAt(play.place);
     // A feed week no mapping names, from a feed that names no season type (#2165), is placed below as
-    // a game with no place is: its week 15 may be a title game, its week 17 a playoff round.
-    if (play.place !== null && !(slot === undefined && isWholeSeasonWeek(play.place))) {
+    // a game with no place is: its week 15 may be a title game, its week 17 a playoff round. So is a
+    // postseason game with no round no mapping names (#3214), but never into a week.
+    if (play.place !== null && !(slot === undefined && (isWholeSeasonWeek(play.place) || isRoundlessPostseason(play.place)))) {
       const week = slot === undefined && isWeeklessRegularSeason(play.place) ? inWeek(play) : undefined;
       if (week !== undefined) placeIn({ slot: week, window: null }, play);
       else if (slot === undefined) matches.unmatched.push({ ...play, place: play.place });
@@ -306,7 +309,7 @@ export function matchProviderSlots<Slot extends SyncSeasonSlot>(
     // A game of conferences no competition here plays (another conference's tournament in the same
     // days): not this league's to place, so it is left out rather than reported unplaced (#2155).
     if (dated === undefined && ofNoConferenceHere(play, byDate)) continue;
-    const week = dated === undefined ? inWeek(play) : undefined;
+    const week = dated === undefined && !isRoundlessPostseason(play.place) ? inWeek(play) : undefined;
     if (week !== undefined) {
       placeIn({ slot: week, window: null }, play);
       continue;
@@ -330,6 +333,16 @@ export function matchProviderSlots<Slot extends SyncSeasonSlot>(
  */
 export function isWholeSeasonWeek(place: ProviderPlace): boolean {
   return place.matchType === SlotProviderMatchType.SEASON_PLACE && place.seasonType === ProviderSeasonType.WHOLE_SEASON;
+}
+
+/**
+ * Whether a place is the feed's postseason with no round of its own (#3214): a series league's game,
+ * which its bracket places by the match its two teams hold. When no mapping names it, it is placed as
+ * a game with no place is, except that it is never dated into a week: the postseason may start in the
+ * last regular-season week (the NHL and WNBA 2025 playoffs did), and the feed's mark says which it is.
+ */
+export function isRoundlessPostseason(place: ProviderPlace | null): boolean {
+  return place !== null && place.matchType === SlotProviderMatchType.SEASON_PLACE && place.seasonType === ProviderSeasonType.POSTSEASON && place.place === null;
 }
 
 /** Whether a place is the feed's regular season with no week or round of its own: a daily-schedule league's game. */
