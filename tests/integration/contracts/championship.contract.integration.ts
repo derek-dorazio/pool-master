@@ -254,6 +254,20 @@ describeRepositoryContract<ChampionshipWorld>(
       });
     });
 
+    describe('ChampionshipRepository.findFinalContestsSince', () => {
+      it('answers the league\'s contests of every year that went final at or after the moment, each with its own year, not a live one or another league\'s', async () => {
+        const w = world();
+        const lastYear = await w.contest({ championshipYear: 2025, endsAt: at('2026-07-01') });
+        const thisYear = await w.contest({ championshipYear: 2026, endsAt: null, settledAt: at('2026-07-02') });
+        await w.contest({ championshipYear: 2026, endsAt: at('2026-05-01') });
+        await w.contest({ championshipYear: 2026, status: ContestStatus.ACTIVE, endsAt: null });
+        await w.contest({ championshipYear: 2026, endsAt: at('2026-07-01'), inOtherLeague: true });
+        const found = await w.championship.findFinalContestsSince(w.leagueId, at('2026-06-01'));
+        expect(found.map((contest) => [contest.id, contest.championshipYear]).sort(([left], [right]) => String(left).localeCompare(String(right))))
+          .toEqual([[lastYear, 2025], [thisYear, 2026]].sort(([left], [right]) => String(left).localeCompare(String(right))));
+      });
+    });
+
     describe('ChampionshipRepository.countContestEntries', () => {
       it('counts each named contest\'s entries, leaving out a contest with none and one not named', async () => {
         const w = world();

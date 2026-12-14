@@ -3,18 +3,13 @@
  */
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
-import { EmailInputSchema, NewPasswordInputSchema, SignupLocaleInputSchema, SignupTimeZoneInputSchema } from './common.dto';
+import { AccountIdentifierInputSchema, EmailInputSchema, NewPasswordInputSchema, SignupLocaleInputSchema, SignupTimeZoneInputSchema, UsernameInputSchema } from './common.dto';
 import { UserDtoSchema } from './users.dto';
 
 // --- Requests ---
 
 export const RegisterRequestSchema = z.object({
-  username: z
-    .string()
-    .trim()
-    .min(3)
-    .max(100)
-    .regex(/^\S+$/, 'Username cannot contain spaces')
+  username: UsernameInputSchema
     .describe('Unique login identifier for the account. This may be email-shaped, but it remains distinct from the contact email field.'),
   email: EmailInputSchema.describe('Primary contact email address for the user account.'),
   password: NewPasswordInputSchema.describe('Plaintext password chosen during registration.'),
@@ -34,12 +29,8 @@ export const RegisterRequestSchema = z.object({
 export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
 
 export const LoginRequestSchema = z.object({
-  identifier: z
-    .string()
-    .trim()
-    .min(1)
-    .max(100)
-    .describe('Username or email used to sign in to an existing account.'),
+  identifier: AccountIdentifierInputSchema
+    .describe('Username or email used to sign in to an existing account: as long as the longest email or username an account can have.'),
   password: z.string().describe('Existing password for the account.'),
 }).describe('Login payload for an existing username-or-email/password account.');
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
@@ -73,13 +64,9 @@ export const PASSWORD_RESET_LINK_MINUTES = 10;
 export const EMAIL_CHANGE_UNDO_LINK_DAYS = 7;
 
 export const PasswordResetRequestSchema = z.object({
-  identifier: z
-    .string()
-    .trim()
+  identifier: AccountIdentifierInputSchema
     .toLowerCase()
-    .min(1)
-    .max(255)
-    .describe('Email or username of the account to reset, matched the same way as sign in.'),
+    .describe('Email or username of the account to reset, matched the same way as sign in, with the same length limit.'),
 }).describe('Asks for a password reset link. The answer is the same whether or not an account matches.');
 export type PasswordResetRequest = z.infer<typeof PasswordResetRequestSchema>;
 

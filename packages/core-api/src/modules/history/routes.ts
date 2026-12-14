@@ -142,7 +142,7 @@ export function historyModule(fastify: FastifyInstance, opts: HistoryModuleOptio
     schema: {
       tags: ['History'],
       summary: 'List a year\'s final contests',
-      description: `Every completed contest of the league in the championship year (its Season's year, however late it went final), newest first, with its winners and whether it counted. With squadId, only the counted contests that squad placed in; with squadId and place, only those it finished in that place, so each list matches the finish matrix. With finishOf, each contest carries that squad's finish (its place, from its best entry) without the list narrowing: Contests > Past shows the viewer's team's place this way (#1570). With finishedSince, only the contests that went final at or after it: League Home's last few days of finals (#1782). No paging: a league finishes a few hundred contests a year at most. ${MEMBERS_ONLY}`,
+      description: `Every completed contest of the league in the championship year (its Season's year, however late it went final), newest first, with its winners and whether it counted. With squadId, only the counted contests that squad placed in; with squadId and place, only those it finished in that place, so each list matches the finish matrix. With finishOf, each contest carries that squad's finish (its place, from its best entry) without the list narrowing: Contests > Past shows the viewer's team's place this way (#1570). League Home's last few days of finals are \`listRecentlyFinalContests\`. No paging: a league finishes a few hundred contests a year at most. ${MEMBERS_ONLY}`,
       operationId: 'listContestResults',
       querystring: schemaRef('ListContestResultsQuery'),
       response: {
@@ -155,5 +155,40 @@ export function historyModule(fastify: FastifyInstance, opts: HistoryModuleOptio
     },
     access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
     handler: handlers.listContestResults,
+  });
+
+  fastify.get('/squads/:squadId/latest-contests', {
+    schema: {
+      tags: ['History'],
+      summary: 'Get a squad\'s latest past contests',
+      description: `A team's newest three past contests, the ones it entered, newest first, each with its finish, and whether All would show more (#1763, #3135): My team's Past contests before All. Early in a year they run back into the year before. All lists a year at a time with \`listContestResults\` (finishOf and enteredOnly). A squad of another league is 404 SQUAD_NOT_FOUND. ${MEMBERS_ONLY}`,
+      operationId: 'getSquadLatestContests',
+      response: {
+        200: schemaRef('SquadLatestContestsResponse'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
+      },
+    },
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
+    handler: handlers.getSquadLatestContests,
+  });
+
+  fastify.get('/recently-final', {
+    schema: {
+      tags: ['History'],
+      summary: 'List the recently final contests',
+      description: `The league's contests that went final in the last three days, whatever championship year each counts in, newest first (#1763, #3135): League Home's More contests. Each is listed as \`listContestResults\` lists it; with finishOf, each carries that squad's finish. The window is the API's, so a page neither keeps it nor re-filters or re-sorts the answer. ${MEMBERS_ONLY}`,
+      operationId: 'listRecentlyFinalContests',
+      querystring: schemaRef('ListRecentlyFinalContestsQuery'),
+      response: {
+        200: schemaRef('ContestResultListResponse'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
+      },
+    },
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
+    handler: handlers.listRecentlyFinalContests,
   });
 }

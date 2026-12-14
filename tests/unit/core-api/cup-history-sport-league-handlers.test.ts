@@ -122,6 +122,8 @@ describe('history handlers', () => {
     getSquadRecurringContests: jest.fn((..._args: unknown[]) => Promise.resolve([recurringSportLeague])),
     getSummary: jest.fn((..._args: unknown[]) => Promise.resolve({ tiles: [], years: [] })),
     listYearContests: jest.fn((..._args: unknown[]) => Promise.resolve([])),
+    listSquadLatestContests: jest.fn((..._args: unknown[]) => Promise.resolve({ contests: [], hasMore: true })),
+    listRecentlyFinal: jest.fn((..._args: unknown[]) => Promise.resolve([])),
   } satisfies Partial<HistoryService>;
   const plan = (features: PlanFeature[]) => ({ forLeague: () => Promise.resolve(entitlementsWith(features)) });
   const handlers = createHistoryHandlers(stubInstance(HistoryService, service), plan([]));
@@ -172,6 +174,8 @@ describe('history handlers', () => {
     ['getSquadRecurringContests', 'getSquadRecurringContests'],
     ['getSquadYear', 'getSquadYear'],
     ['listContestResults', 'listYearContests'],
+    ['getSquadLatestContests', 'listSquadLatestContests'],
+    ['listRecentlyFinalContests', 'listRecentlyFinal'],
   ] as const)('%s answers a squad that is not in the league with 404 SQUAD_NOT_FOUND and passes anything else on', async (handler, method) => {
     const notFound = createHistoryHandlers(stubInstance(HistoryService, { [method]: () => Promise.reject(new HistorySquadNotFoundError('No squad')) }), plan([]));
     const broken = createHistoryHandlers(stubInstance(HistoryService, { [method]: () => Promise.reject(boom) }), plan([]));
@@ -188,20 +192,24 @@ describe('history handlers', () => {
     const refused = await callHandler(failing.listContestResults, stubRequest({ params: { id: 'league-1' }, query: { year: 2026, place: 1 } }));
 
     expect(ok.body).toEqual({ contests: [] });
-    expect(service.listYearContests).toHaveBeenCalledWith('league-1', 2026, { squadId: 's1', place: 1, finishOf: undefined, finishedSince: undefined });
+    expect(service.listYearContests).toHaveBeenCalledWith('league-1', 2026, { squadId: 's1', place: 1, finishOf: undefined, enteredOnly: undefined });
     expect(refused).toMatchObject({ statusCode: 400, body: { error: { code: 'SQUAD_ID_REQUIRED' } } });
   });
 
-  it('passes the squad whose finish every listed contest carries, and the moment finals are listed since as a date, on to the service', async () => {
-    await callHandler(handlers.listContestResults, stubRequest({ params: { id: 'league-1' }, query: { year: 2026, finishOf: 's1' } }));
+  it('passes the squad whose finish every listed contest carries, and whether to list only its entered contests, on to the service', async () => {
+    await callHandler(handlers.listContestResults, stubRequest({ params: { id: 'league-1' }, query: { year: 2026, finishOf: 's1', enteredOnly: true } }));
 
-    expect(service.listYearContests).toHaveBeenLastCalledWith('league-1', 2026, { squadId: undefined, place: undefined, finishOf: 's1', finishedSince: undefined });
+    expect(service.listYearContests).toHaveBeenLastCalledWith('league-1', 2026, { squadId: undefined, place: undefined, finishOf: 's1', enteredOnly: true });
+  });
 
-    await callHandler(handlers.listContestResults, stubRequest({ params: { id: 'league-1' }, query: { year: 2026, finishOf: 's1', finishedSince: '2026-11-14T12:00:00.000Z' } }));
+  it('answers a team\'s latest past contests and whether All shows more, and the recently final contests with finishOf\'s finish', async () => {
+    const latest = await callHandler(handlers.getSquadLatestContests, stubRequest({ params: { id: 'league-1', squadId: 's1' } }));
+    const recent = await callHandler(handlers.listRecentlyFinalContests, stubRequest({ params: { id: 'league-1' }, query: { finishOf: 's1' } }));
 
-    expect(service.listYearContests).toHaveBeenLastCalledWith('league-1', 2026, {
-      squadId: undefined, place: undefined, finishOf: 's1', finishedSince: new Date('2026-11-14T12:00:00.000Z'),
-    });
+    expect(service.listSquadLatestContests).toHaveBeenCalledWith('league-1', 's1');
+    expect(latest.body).toEqual({ contests: [], hasMore: true });
+    expect(service.listRecentlyFinal).toHaveBeenCalledWith('league-1', 's1');
+    expect(recent.body).toEqual({ contests: [] });
   });
 });
 

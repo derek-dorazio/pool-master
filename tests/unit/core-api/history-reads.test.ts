@@ -21,6 +21,9 @@ import { InMemoryCups, seasonCupDefinition } from '../../support/in-memory-cups'
 import { fakeLeagueRepo, fakeSportLeagueRepo, fakeSquadRepo } from '../../support/repo-fakes';
 import { buildSportLeague } from '../../factories';
 
+/** The history service's clock: only where League Home's recently final window opens. */
+const HISTORY_NOW = new Date('2026-04-10T12:00:00.000Z');
+
 const LEAGUE = 'league-1';
 const NOW = new Date('2026-08-01T12:00:00.000Z');
 const SPORT_LEAGUES = new Map([['pga', 'PGA Tour'], ['nfl', 'NFL'], ['nba', 'NBA']]);
@@ -95,6 +98,8 @@ async function leagueWithSeasons(seasonCount: number) {
     championship,
     cups: cupService,
     closedYears: counted(finishes, reads),
+    now: () => HISTORY_NOW,
+    contests: { findFinishedYearsByLeague: () => Promise.resolve([]) },
   });
 
   for (let index = 0; index < seasonCount; index += 1) {

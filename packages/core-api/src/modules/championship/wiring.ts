@@ -8,6 +8,7 @@ import {
   PrismaChampionshipProfileRepository,
   PrismaChampionshipYearRepository,
   PrismaChampionshipRepository,
+  PrismaCupRepository,
   PrismaLeagueChampionshipYearRepository,
   PrismaLeagueRepository,
   PrismaPointsProfileRepository,
@@ -15,6 +16,7 @@ import {
 } from '../../adapters';
 import { ChampionshipCalendarService } from './calendar-service';
 import { ChampionshipService } from './service';
+import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 
 export function createChampionshipService(prisma: PrismaClient, logger?: FastifyBaseLogger): ChampionshipService {
   return new ChampionshipService({
@@ -28,6 +30,17 @@ export function createChampionshipService(prisma: PrismaClient, logger?: Fastify
   });
 }
 
-export function createChampionshipCalendarService(prisma: PrismaClient, logger?: FastifyBaseLogger): ChampionshipCalendarService {
-  return new ChampionshipCalendarService({ now: systemClock, years: new PrismaLeagueChampionshipYearRepository(prisma), settleSeasons: new PrismaChampionshipYearRepository(prisma), logger });
+export function createChampionshipCalendarService(
+  prisma: PrismaClient,
+  planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>,
+  logger?: FastifyBaseLogger,
+): ChampionshipCalendarService {
+  return new ChampionshipCalendarService({
+    now: systemClock,
+    years: new PrismaLeagueChampionshipYearRepository(prisma),
+    settleSeasons: new PrismaChampionshipYearRepository(prisma),
+    cups: new PrismaCupRepository(prisma),
+    planEntitlements,
+    logger,
+  });
 }

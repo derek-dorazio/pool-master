@@ -34,7 +34,7 @@ export function championshipModule(fastify: FastifyInstance, opts: YearGatedModu
 
   const prisma = getAppPrisma(fastify);
   const membersLeague = leagueScope(new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache), leagueFromPath);
-  const handlers = createChampionshipHandlers(createChampionshipService(prisma, fastify.log), createChampionshipCalendarService(prisma, fastify.log));
+  const handlers = createChampionshipHandlers(createChampionshipService(prisma, fastify.log), createChampionshipCalendarService(prisma, opts.planEntitlements, fastify.log));
 
   fastify.get('/', {
     schema: {
@@ -57,7 +57,7 @@ export function championshipModule(fastify: FastifyInstance, opts: YearGatedModu
     schema: {
       tags: ['Championship'],
       summary: 'Get the championship calendar',
-      description: `The league's championship years, open and closed, the year it is in now and what still holds each open year open: each sport league's last Season slot of the year still to finish ("closes after the Super Bowl") and its contests not yet final. Every screen that names a championship year reads it from here, never from the calendar (#2021). Names only years, slots and contest names, so it is not gated by plan. ${MEMBERS_ONLY}`,
+      description: `The league's championship years, open and closed, the year it is in now and what still holds each open year open: each sport league's last Season slot of the year still to finish ("closes after the Super Bowl") and its contests not yet final. Every screen that names a championship year reads it from here, never from the calendar (#2021). Also \`offeredYears\`, the years the year pickers offer, which follow the league's plan (PAST_YEARS, CUP_STANDINGS) so no page merges or filters year lists (#3135). Names only years, slots and contest names, so it is not gated by plan. ${MEMBERS_ONLY}`,
       operationId: 'getChampionshipCalendar',
       params: {
         type: 'object',

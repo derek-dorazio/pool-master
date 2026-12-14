@@ -12,7 +12,7 @@ import { historyYearTitle } from './championship-view';
 import { SquadPerpetualPlates } from './perpetual-trophies';
 import { RecurringContestHistory } from './recurring-contest-history';
 import { SquadRecords } from './record-book';
-import { championshipYearsOffered, isChampionshipYearClosed, openChampionshipYears, parseChampionshipYearParam } from './championship-year';
+import { isChampionshipYearClosed, openChampionshipYears, parseChampionshipYearParam } from './championship-year';
 import { SquadYearSection } from './squad-year-section';
 import { describeSquadTrophy, describeSquadYearLine, isChampionshipTrophy, squadYearsPlaced } from './squad-year-view';
 import { platesWonBy } from './perpetual-trophy-view';
@@ -49,11 +49,8 @@ export function SquadHistorySection({
   const historyQuery = useSquadHistoryQuery(hasShelf ? leagueId : '', squad.id);
   // The year's own read (the section below shares it) says whether it is over; until it answers, the year alone.
   const squadYear = useSquadYearQuery(leagueId, squad.id, year).data;
-  const years = year === null ? [] : championshipYearsOffered(
-    [year, ...(hasPastYears ? historyQuery.data?.years ?? [] : []).map((row) => row.year)],
-    [],
-    hasPastYears ? (calendar?.years ?? []).map((row) => row.championshipYear) : openChampionshipYears(calendar),
-  );
+  // The years to offer, for the league's plan, are the calendar's answer (#3135).
+  const years = calendar?.offeredYears ?? [];
   const chooseYear = (next: number) => {
     setSearchParams(next === currentYear ? {} : { year: String(next) }, { replace: true });
   };

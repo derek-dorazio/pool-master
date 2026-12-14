@@ -20,7 +20,6 @@
   "own:clients/poolmaster/src/features/leagues/league-cache.ts": 1,
   "own:clients/poolmaster/src/features/leagues/league-home.ts": 1,
   "own:clients/poolmaster/src/features/leagues/league-routing.ts": 3,
-  "own:clients/poolmaster/src/features/leagues/recently-final.ts": 1,
   "own:clients/poolmaster/src/features/root-admin/customer-user-actions.tsx": 1,
   "own:clients/poolmaster/src/features/root-admin/customer-user-edit.ts": 1,
   "own:clients/poolmaster/src/features/root-admin/email-send-result.ts": 1,

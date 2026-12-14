@@ -57,7 +57,7 @@ export function LeagueHomePage() {
   // manages the league, never reads it.
   const setupGuideShown = useLeagueSetupGuideQuery(leagueId, { enabled: viewer.seesSetupGuide }).data?.isShown === true;
   const myEntries = useMyContestEntries(leagueId, viewer.mySquadId !== null);
-  const finals = useRecentlyFinalContests(leagueId, viewer.mySquadId, now);
+  const finals = useRecentlyFinalContests(leagueId, viewer.mySquadId);
   // The cups card reads the league's current championship year (#2021), never the clock's.
   const currentYear = useChampionshipCalendarQuery(leagueId).data?.currentYear ?? null;
 

@@ -14,6 +14,7 @@ import {
   ChampionshipYearListResponseSchema,
   ContestListResponseSchema,
   ContestResultListResponseSchema,
+  SquadLatestContestsResponseSchema,
   CupListResponseSchema,
   CupSeasonListResponseSchema,
   CupSquadPointsResponseSchema,
@@ -29,7 +30,7 @@ import {
   SquadYearResponseSchema,
   SportLeagueSeasonListResponseSchema,
 } from '@poolmaster/shared/dto';
-import { expectConstantQueries } from '../query-scaling';
+import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
 import { competitionFor, seasonCompetitionFor } from '../../support/competitions';
 import { get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
@@ -371,6 +372,37 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
         commissioner,
       ),
       rowsShown: (response) => okBody(response, ContestResultListResponseSchema).contests.filter((contest) => contest.squadFinish !== null).length,
+    });
+  });
+
+  it('GET the recently final contests with one team\'s finish on each: the same statements for 2 contests as for 20 (#3135)', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/history/recently-final',
+      seed: async (contests) => {
+        const room = await seedTrophyRoom({ years: 1, contestsPerYear: contests });
+        // Each went final yesterday, inside League Home's window.
+        const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+        await getPrisma().contest.updateMany({ where: { leagueId: room.league.id }, data: { endsAt: yesterday, settledAt: yesterday } });
+        return room;
+      },
+      call: ({ league, commissioner, squads }) => get(
+        `/api/v1/leagues/${league.id}/history/recently-final?finishOf=${expectDefined(squads[0]).id}`,
+        commissioner,
+      ),
+      rowsShown: (response) => okBody(response, ContestResultListResponseSchema).contests.filter((contest) => contest.squadFinish !== null).length,
+    });
+  });
+
+  it('GET a team\'s latest past contests, across two years: a fixed few, read with a pinned count of statements (#3135)', async () => {
+    // Two contests a year, two years: the newest year holds too few, so the read runs back into the
+    // year before, its costliest path.
+    const { league, commissioner, squads } = await seedTrophyRoom({ years: 2, contestsPerYear: 2 });
+    await expectFixedQueries({
+      route: 'GET /api/v1/leagues/{id}/history/squads/{squadId}/latest-contests',
+      fixedBy: 'the three latest past contests a team page shows',
+      call: () => get(`/api/v1/leagues/${league.id}/history/squads/${expectDefined(squads[0]).id}/latest-contests`, commissioner),
+      rowsShown: (response) => okBody(response, SquadLatestContestsResponseSchema).contests.length,
+      statements: 45,
     });
   });
 
