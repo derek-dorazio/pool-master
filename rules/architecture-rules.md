@@ -885,10 +885,12 @@ those differences were decisions — they are what happens when "who is asking" 
 - **`lib/api.ts` is the only place that configures the generated client** — base URL, cookie
   credentials, the CSRF header on state-changing methods, the client trace id, and the
   401-triggered refresh-and-retry. Everything else imports operations *through* it.
-- **`lib/query-keys.ts` is a single factory.** Every key is built there, so invalidation
-  after a mutation names the same key the read used. The failure it prevents is a page that
+- **A read's query options and key are generated from the API contract**, one per operation,
+  so invalidation after a mutation names the same key the read used
+  (`react-ui-rules.md` §4 *Generated Query Options*). The failure it prevents is a page that
   mutates successfully and then shows stale data because two call sites spelled a key
-  differently.
+  differently. `lib/query-keys.ts`, the hand-written factory, holds the keys of the feature
+  folders not yet moved and is deleted when the last one has.
 - **TanStack Query is the state store, deliberately, and there is no second copy of server
   state.** The server response *is* the state; a mirror of it is a shadow. See
   `react-ui-rules.md` §4 *TanStack Query Rules* and §5 *State, Effect, Form*.
