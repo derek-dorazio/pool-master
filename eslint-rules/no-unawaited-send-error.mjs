@@ -5,8 +5,8 @@
  * `sendError` returns `reply.send(...)`, and a Fastify reply finishes later than that call
  * returns (the etag `onSend` hook runs first). An async `preHandler` that sends without awaiting
  * resolves while `reply.sent` is still false, so Fastify runs the handler as well: the caller
- * gets the 403 and the write lands anyway. That is how `requireCommissionerForContest` behaved
- * until #193. `service-rules.md` §3 *Route Authorization* makes every gate await its rejection;
+ * gets the 403 and the write lands anyway. That is how the contest commissioner gate behaved
+ * until #193. `service-rules.md` §3 *Route Authorization* makes every access check await its rejection;
  * this rule makes that permanent (#458).
  *
  * `@typescript-eslint/no-floating-promises` does not cover it: `void` is how that rule is told a

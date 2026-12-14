@@ -803,7 +803,7 @@ describe('Contract verification (root admin)', () => {
 
     const inactivateRes = await getApp().inject({
       method: 'POST',
-      // The league routes always served root admins — `requireCommissioner` grants them — so
+      // The league routes always served root admins — `COMMISSIONER` access admits them — so
       // the `/admin/leagues/*` duplicates are gone and these are the same operations.
       url: `/api/v1/leagues/${league.id}/inactivate`,
       headers: withoutJsonBodyHeaders(rootAdmin.headers),

@@ -1,4 +1,5 @@
 import { readFileSync } from 'fs';
+import { AccessRole } from '../../packages/core-api/src/plugins/route-access';
 import { join } from 'path';
 import { z } from 'zod';
 
@@ -63,6 +64,8 @@ const OperationSchema = z.object({
   requestBody: z.object({ content: ContentSchema.optional() }).optional(),
   responses: z.record(z.string(), z.object({ content: ContentSchema.optional() })).optional(),
   security: z.array(z.record(z.string(), z.array(z.string()))).optional(),
+  // #3161 — every role that may call the operation, as the auth guard documents it.
+  'x-roles': z.array(z.enum(AccessRole)),
 });
 export type OpenApiOperation = z.infer<typeof OperationSchema>;
 

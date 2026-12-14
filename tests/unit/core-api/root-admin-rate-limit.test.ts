@@ -1,8 +1,8 @@
 import { type FastifyInstance, type RouteOptions } from 'fastify';
 import jwt from 'jsonwebtoken';
-import { requireRootAdmin, restrictToRootAdmin } from '../../../packages/core-api/src/core/root-admin-guard';
 import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
+import { AccessRole, PublicReason } from '../../../packages/core-api/src/plugins/route-access';
 import { rootAdminRateLimitPlugin } from '../../../packages/core-api/src/plugins/root-admin-rate-limit';
 import '@poolmaster/shared/dto/errors.dto';
 import { schemaComponentsPlugin } from '../../../packages/core-api/src/plugins/schema-components';
@@ -11,9 +11,9 @@ import { buildTestFastify } from '../../support/test-fastify';
 const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
 process.env.JWT_SECRET = JWT_SECRET;
 
-// The one root admin rate limit (#1834, #1858) marks a route as it is declared: one guarded by
-// requireRootAdmin, on the route or through its module, gets the limit and a documented 429; any
-// other route is left alone, and a route's own tighter limit stands.
+// The one root admin rate limit (#1834, #1858) marks a route as it is declared: one whose access
+// is ROOT_ADMIN alone (#3161) gets the limit and a documented 429; any other route, a root admin
+// passing a league role included, is left alone, and a route's own tighter limit stands.
 
 function bearer(): Record<string, string> {
   const token = jwt.sign({ sub: 'user-1', email: 'user-1@example.test', isRootAdmin: true } satisfies jwt.JwtPayload, JWT_SECRET, { expiresIn: '15m' });
@@ -34,39 +34,34 @@ async function buildApp(): Promise<{ app: FastifyInstance; routes: Map<string, R
   await app.register(authGuard);
   await app.register(rootAdminRateLimitPlugin);
   const shared = { 200: { type: 'object' }, 401: errorEnvelope };
-  app.get('/guarded', { onRequest: requireRootAdmin, schema: { description: 'A read.', response: shared } }, async () => ({}));
-  app.get('/guarded-in-list', { onRequest: [requireRootAdmin], schema: { response: shared } }, async () => ({}));
-  app.get('/tighter', { onRequest: requireRootAdmin, config: { rateLimit: { max: 2, timeWindow: 60_000 } }, schema: { description: 'A retry.' } }, async () => ({}));
-  app.get('/no-schema', { onRequest: requireRootAdmin }, async () => ({}));
-  app.get('/public', { schema: { description: 'Anyone.', response: shared } }, async () => ({}));
-  await app.register(async (module) => {
-    restrictToRootAdmin(module);
-    module.get('/whole-module', async () => ({}));
-  });
+  const rootAdmin = { access: { roles: [AccessRole.ROOT_ADMIN] } } as const;
+  app.get('/guarded', { ...rootAdmin, schema: { description: 'A read.', response: shared } }, async () => ({}));
+  app.get('/tighter', { ...rootAdmin, config: { rateLimit: { max: 2, timeWindow: 60_000 } }, schema: { description: 'A retry.' } }, async () => ({}));
+  app.get('/no-schema', rootAdmin, async () => ({}));
+  app.get('/public', { access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA }, schema: { description: 'Anyone.', response: shared } }, async () => ({}));
+  app.get('/signed-in', { access: { roles: [AccessRole.SIGNED_IN] } }, async () => ({}));
   await app.ready();
   return { app, routes };
 }
 
 describe('rootAdminRateLimitPlugin', () => {
-  it('limits a route its own requireRootAdmin guards, as a hook or in a list, and documents the 429 without touching a shared response map', async () => {
+  it('limits a root-admin-only route and documents the 429 without touching a shared response map', async () => {
     const { app, routes } = await buildApp();
     const guarded = await app.inject({ method: 'GET', url: '/guarded', headers: bearer() });
     expect(guarded.headers['x-ratelimit-limit']).toBe(LIMIT);
-    const inList = await app.inject({ method: 'GET', url: '/guarded-in-list', headers: bearer() });
-    expect(inList.headers['x-ratelimit-limit']).toBe(LIMIT);
 
     const schema = routes.get('/guarded')?.schema as { description: string; response: Record<string, unknown> };
-    expect(schema.description).toBe(`A read. More than ${LIMIT} requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.`);
+    expect(schema.description).toBe(`A read. Who may call: ROOT_ADMIN. More than ${LIMIT} requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.`);
     expect(schema.response[429]).toBeDefined();
     expect((routes.get('/public')?.schema as { response: Record<string, unknown> }).response[429]).toBeUndefined();
     await app.close();
   });
 
-  it('limits every route of a module restricted to root admins', async () => {
+  it('leaves a route any signed-in user may call unlimited, even for a root admin', async () => {
     const { app } = await buildApp();
-    const res = await app.inject({ method: 'GET', url: '/whole-module', headers: bearer() });
+    const res = await app.inject({ method: 'GET', url: '/signed-in', headers: bearer() });
     expect(res.statusCode).toBe(200);
-    expect(res.headers['x-ratelimit-limit']).toBe(LIMIT);
+    expect(res.headers['x-ratelimit-limit']).toBeUndefined();
     await app.close();
   });
 

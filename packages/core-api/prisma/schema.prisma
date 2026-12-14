@@ -4176,8 +4176,11 @@ model ContestEntry {
   squadId                    String   @map("squad_id") @db.Uuid
   /// Source: SYSTEM (the squad's next number in the contest). Write: ONCE.
   entryNumber                Int      @default(1) @map("entry_number")
+  /// Case-insensitive text (citext), stored trimmed: unique among the team's entries in the
+  /// contest whatever its case, which the database's unique key holds (#3151), so two renames at
+  /// once cannot both take one name.
   /// Source: MEMBER (at entry and rename). Write: UPDATED.
-  name                       String
+  name                       String   @db.Citext
   createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                  DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -4198,6 +4201,8 @@ model ContestEntry {
   standingsEmailPosition  ContestEntryStandingsEmailPosition?
 
   @@unique([contestId, squadId, entryNumber])
+  // One name per team's entries in a contest, case ignored (the column is citext) (#3151).
+  @@unique([contestId, squadId, name])
   // The key a claimed box's (contest, entry) foreign key names, so a box's entry is its contest's.
   @@unique([id, contestId])
   @@index([squadId])
