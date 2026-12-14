@@ -246,6 +246,26 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     expect([await seasonSlotStatus(mine.seasonSlotId), await seasonSlotStatus(other.seasonSlotId)]).toEqual([SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.SCHEDULED]);
   });
 
+  it('PrismaSlotStatusRepository.moveStatus with startsNow moves a slot no event plays and writes no start', async () => {
+    const { seasonSlotId: played } = await week(1);
+    const prisma = getPrisma();
+    const row = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({
+      where: { id: played },
+      select: { sportLeagueId: true, sportLeagueSeasonId: true, sportLeagueSeasonCompetitionId: true, sportLeagueCompetitionSlotId: true, seriesFormat: true, seriesGames: true, pairing: true, startsAt: true },
+    });
+    const definition = await prisma.sportLeagueCompetitionSlot.findUniqueOrThrow({
+      where: { id: row.sportLeagueCompetitionSlotId },
+      select: { sportLeagueId: true, sportLeagueCompetitionId: true, slotKind: true, awardsTrophy: true, squaresEligible: true, isNeutralSite: true, seriesFormat: true, seriesGames: true, pairing: true, matchFormat: true, canEndTied: true },
+    });
+    const { id: nextWeek } = await prisma.sportLeagueCompetitionSlot.create({ data: { ...definition, key: `UNPLAYED_${randomUUID().replaceAll('-', '_').toUpperCase()}` }, select: { id: true } });
+    const { id: unplayed, startsAt } = await prisma.sportLeagueSeasonCompetitionSlot.create({ data: { ...row, sportLeagueCompetitionSlotId: nextWeek, isTestData: true, label: uniqueTestSlotLabel() }, select: { id: true, startsAt: true } });
+
+    const moved = await new PrismaSlotStatusRepository(getAppPrisma()).moveStatus(unplayed, { from: [SeasonSlotStatus.SCHEDULED], to: SeasonSlotStatus.IN_PROGRESS, startsNow: new Date('2027-01-01T00:00:00.000Z') }, []);
+
+    expect(moved).toBe(true);
+    expect(await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: unplayed }, select: { status: true, startsAt: true } })).toEqual({ status: SeasonSlotStatus.IN_PROGRESS, startsAt });
+  });
+
   it('[leaves-others] PrismaSlotStatusRepository.cancelUnplayed cancels a real scheduled slot no event plays once, leaving the competition\'s played slot, and refuses a slot an event plays or one already cancelled', async () => {
     const { seasonSlotId: played } = await week(1);
     const prisma = getPrisma();
@@ -314,6 +334,15 @@ describe('the one writer of each slot, Match and Game status (#3160)', () => {
 
     expect([moved, rewritten]).toEqual([[mine], [mine]]);
     expect(await matchStatuses([mine, neighbour, decided])).toEqual(new Map([[mine, MatchStatus.IN_PROGRESS], [neighbour, MatchStatus.SCHEDULED], [decided, MatchStatus.COMPLETED]]));
+  });
+
+  it('moveMatchStatus and moveGameStatus asked for no rows answer none and send no statement', async () => {
+    const live = { from: [MatchStatus.SCHEDULED], to: MatchStatus.IN_PROGRESS } as const;
+
+    const { result, statements } = await recordStatements(async () => [await moveMatchStatus(getAppPrisma(), [], live), await moveGameStatus(getAppPrisma(), [], live)]);
+
+    expect(result).toEqual([[], []]);
+    expect(statements).toEqual([]);
   });
 
   it('[leaves-others] moveMatchesWhere moves every Match its filter matches and nothing else, leaving another event\'s Matches', async () => {
