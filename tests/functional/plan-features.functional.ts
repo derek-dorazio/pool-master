@@ -40,7 +40,7 @@ const YEAR = 2026;
 const UNKNOWN_CUP = '00000000-0000-4000-8000-000000000948';
 
 /** The status of a response, and the feature a 403 names. */
-function outcome(result: { response?: Response; error?: unknown }) {
+function outcome(result: { response?: Response; error: unknown }) {
   if (result.response?.status !== 403) {
     return { status: result.response?.status };
   }
@@ -61,30 +61,31 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
     // Last year is closed, as the year close job leaves it (#2021): reading it needs PAST_YEARS.
     await getFunctionalPrisma().leagueChampionshipYear.create({ data: { leagueId: league.id, championshipYear: YEAR - 1, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
     const moveTo = async (plan: LeaguePlan) => {
-      expect((await updateLeaguePlan({ client, path, body: { plan } })).response?.status).toBe(200);
+      expect((await updateLeaguePlan({ throwOnError: false, client, path, body: { plan } })).response?.status).toBe(200);
     };
     const cupSettings = (hallOfLameVisible: boolean) => updateLeagueCupSettings({
+      throwOnError: false,
       client,
       path,
       body: { cupName: 'Gate Cup', platformPointsProfileId: STANDARD_PROFILE.id, customPoints: null, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, hallOfLameVisible },
     });
     const views = async (as = client) => ({
-      championshipYears: outcome(await listChampionshipYears({ client: as, path })),
-      championship: outcome(await getChampionship({ client: as, path: { id: league.id, year: YEAR } })),
-      lastYearsChampionship: outcome(await getChampionship({ client: as, path: { id: league.id, year: YEAR - 1 } })),
-      cupSeasons: outcome(await listCupSeasons({ client: as, path })),
-      cups: outcome(await listCups({ client: as, path, query: { championshipYear: YEAR } })),
-      lastYearsCups: outcome(await listCups({ client: as, path, query: { championshipYear: YEAR - 1 } })),
+      championshipYears: outcome(await listChampionshipYears({ throwOnError: false, client: as, path })),
+      championship: outcome(await getChampionship({ throwOnError: false, client: as, path: { id: league.id, year: YEAR } })),
+      lastYearsChampionship: outcome(await getChampionship({ throwOnError: false, client: as, path: { id: league.id, year: YEAR - 1 } })),
+      cupSeasons: outcome(await listCupSeasons({ throwOnError: false, client: as, path })),
+      cups: outcome(await listCups({ throwOnError: false, client: as, path, query: { championshipYear: YEAR } })),
+      lastYearsCups: outcome(await listCups({ throwOnError: false, client: as, path, query: { championshipYear: YEAR - 1 } })),
       // A squad's points in a cup take the cup's gates: CUP_STANDINGS, then PAST_YEARS for a cup of
       // a closed year (#961, read from the cup's own Season). Past the gates, a cup the league does
       // not have answers 404.
-      squadPoints: outcome(await getCupSquadPoints({ client: as, path: { id: league.id, cupId: UNKNOWN_CUP, squadId } })),
-      trophies: outcome(await listPerpetualTrophies({ client: as, path })),
-      squadHistory: outcome(await getSquadHistory({ client: as, path: { id: league.id, squadId } })),
-      squadRecurringContests: outcome(await getSquadRecurringContests({ client: as, path: { id: league.id, squadId } })),
-      summary: outcome(await getHistorySummary({ client: as, path })),
-      records: outcome(await listRecords({ client: as, path })),
-      contestResults: outcome(await listContestResults({ client: as, path, query: { year: YEAR } })),
+      squadPoints: outcome(await getCupSquadPoints({ throwOnError: false, client: as, path: { id: league.id, cupId: UNKNOWN_CUP, squadId } })),
+      trophies: outcome(await listPerpetualTrophies({ throwOnError: false, client: as, path })),
+      squadHistory: outcome(await getSquadHistory({ throwOnError: false, client: as, path: { id: league.id, squadId } })),
+      squadRecurringContests: outcome(await getSquadRecurringContests({ throwOnError: false, client: as, path: { id: league.id, squadId } })),
+      summary: outcome(await getHistorySummary({ throwOnError: false, client: as, path })),
+      records: outcome(await listRecords({ throwOnError: false, client: as, path })),
+      contestResults: outcome(await listContestResults({ throwOnError: false, client: as, path, query: { year: YEAR } })),
     });
 
     // --- Free: only contest results ----------------------------------------------------------
@@ -108,7 +109,7 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
     // The squad page keeps its contests; its championship and cup rows are hidden, not refused.
     const freeSquadYear = await getSquadYear({ client, path: { id: league.id, squadId }, query: { year: YEAR } });
     expect(SquadYearResponseSchema.parse(expectDefined(freeSquadYear.data)).squadYear).toMatchObject({ championship: null, cups: [] });
-    expect(outcome(await getSquadYear({ client, path: { id: league.id, squadId }, query: { year: YEAR - 1 } })))
+    expect(outcome(await getSquadYear({ throwOnError: false, client, path: { id: league.id, squadId }, query: { year: YEAR - 1 } })))
       .toEqual(locked(PlanFeature.PAST_YEARS));
 
     // A root admin outside the league sees what its members see.

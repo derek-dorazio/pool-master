@@ -2,133 +2,75 @@
  * Leagues module — registers all league, invitation, and member management routes.
  */
 
-import { leagueMembershipCache } from '../../core/wiring';
 import { systemClock } from '../../core/clock';
 import type { FastifyInstance } from 'fastify';
 import { PlanFeature } from '@poolmaster/shared/domain';
+import type { LeagueRepository, SquadMembershipRepository, SquadRepository, UserRepository } from '@poolmaster/shared/db';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 // Registers the named components this module's routes $ref (#192).
 import '@poolmaster/shared/dto/leagues.dto';
 // Registers ErrorEnvelope and SuccessResponse, which this module's routes $ref (#192).
 import '@poolmaster/shared/dto';
-import {
-  PrismaContestRepository,
-  PrismaChampionshipProfileRepository,
-  PrismaLeagueRepository,
-  PrismaPointsProfileRepository,
-  PrismaLeagueMembershipRepository,
-  PrismaLeagueInvitationRepository,
-  PrismaSquadMembershipRepository,
-  PrismaInvitationEmailTransaction,
-  PrismaMembershipTransaction,
-  PrismaSportLeagueRepository,
-  PrismaSquadRepository,
-  PrismaUserRepository,
-  PrismaLeagueCupSettingsTransaction,
-  PrismaLeagueJoinTransaction,
-  PrismaLeagueFeatureSwitchRepository,
-  PrismaLeagueSetupGuideRepository,
-  PrismaLeagueFavoriteSportLeagueRepository,
-} from '../../adapters';
-import { LeagueService } from './service';
-import { InvitationService } from './invitation-service';
-import { MemberService } from './member-service';
-import { MemberDirectoryService } from './member-directory-service';
+import type { LeagueService } from './service';
+import type { InvitationService } from './invitation-service';
+import type { MemberService } from './member-service';
+import type { MemberDirectoryService } from './member-directory-service';
 import {
   leagueFromCodeInPath,
   leagueFromPath,
   leagueScope,
   requireWritableLeague,
   existingLeagueFromPath,
+  type LeagueScopedModuleOptions,
 } from './permissions';
 import { createLeagueHandlers } from './handler';
 import { createLeagueEventEmailSettingsHandlers } from './event-email-settings-handler';
-import { LeagueEventEmailSettingsService } from './event-email-settings-service';
+import type { LeagueEventEmailSettingsService } from './event-email-settings-service';
 import { createInvitationHandlers } from './invitation-handler';
 import { createMemberHandlers } from './member-handler';
 import { createLeagueFeatureSwitchHandler } from './feature-switch-handler';
-import { LeagueFeatureSwitchService } from './feature-switch-service';
+import type { LeagueFeatureSwitchService } from './feature-switch-service';
 import { createLeagueSetupGuideHandlers } from './setup-guide-handler';
-import { LeagueSetupGuideService } from './setup-guide-service';
-import { getAppPrisma } from '../../core/prisma-context';
-import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
-import { LeaguePlanService } from '../plans/league-plan-service';
+import type { LeagueSetupGuideService } from './setup-guide-service';
+import type { LeaguePlanService } from '../plans/league-plan-service';
 import type { PlanModuleOptions } from '../plans/routes';
 import { describePlanFeatureGate, requirePlanFeatures } from '../plans/plan-feature-gate';
-import type { MemberJoinedModuleOptions } from '../notifications/member-joined-notices';
 import { AccessRole } from '../../plugins/route-access';
 
-export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions & PlanModuleOptions & MemberJoinedModuleOptions): void {
+export interface LeaguesModuleOptions extends PlanModuleOptions, LeagueScopedModuleOptions {
+  leagueService: LeagueService;
+  invitationService: InvitationService;
+  memberService: MemberService;
+  memberDirectoryService: MemberDirectoryService;
+  leaguePlanService: LeaguePlanService;
+  leagueEventEmailSettingsService: LeagueEventEmailSettingsService;
+  leagueFeatureSwitchService: LeagueFeatureSwitchService;
+  leagueSetupGuideService: LeagueSetupGuideService;
+  /** The league a route's path names: its access scope and the inactive-league refusal read it. */
+  leagues: LeagueRepository;
+  /** The squad reads the league handlers answer with. */
+  squads: SquadRepository;
+  squadMemberships: SquadMembershipRepository;
+  users: UserRepository;
+}
+
+export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptions): void {
   // Routes below $ref named components, so they must be registered on this instance.
   void fastify.register(schemaComponentsPlugin);
 
-  const prisma = getAppPrisma(fastify);
-  const leagueRepo = new PrismaLeagueRepository(prisma);
+  const { leagueService, leagueMemberships: membershipRepo, leagues: leagueRepo, users: userRepo } = opts;
   // A write in an inactive league is refused (#2692), after the route's access gate.
   const writableLeague = requireWritableLeague(leagueRepo, leagueFromPath);
-  const membershipRepo = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
-  const invitationRepo = new PrismaLeagueInvitationRepository(prisma);
-  const squadRepo = new PrismaSquadRepository(prisma);
-  const squadMembershipRepo = new PrismaSquadMembershipRepository(prisma);
-  const userRepo = new PrismaUserRepository(prisma);
-  const joins = new PrismaLeagueJoinTransaction(prisma, leagueMembershipCache);
-  const email = opts.email;
-  const appBaseUrl = readApplicationBaseUrl(process.env);
 
-  const leagueService = new LeagueService({ now: systemClock, membershipCache: leagueMembershipCache,
-    leagues: leagueRepo,
-    memberships: membershipRepo,
-    joins,
-    users: userRepo,
-    pointsProfiles: new PrismaPointsProfileRepository(prisma),
-    championshipProfiles: new PrismaChampionshipProfileRepository(prisma),
-    cupSettings: new PrismaLeagueCupSettingsTransaction(prisma),
-    prisma,
-    logger: fastify.log,
-  });
-  const invitationService = new InvitationService({ now: systemClock,
-    invitations: invitationRepo,
-    memberships: membershipRepo,
-    leagues: leagueRepo,
-    joins,
-    users: userRepo,
-    contests: new PrismaContestRepository(prisma),
-    memberJoined: opts.memberJoined,
-    squadMemberships: squadMembershipRepo,
-    logger: fastify.log,
-    email,
-    invitationEmails: new PrismaInvitationEmailTransaction(prisma),
-    appBaseUrl,
-  });
-  const memberService = new MemberService({
-    leagueMemberships: membershipRepo,
-    membershipTransaction: new PrismaMembershipTransaction(prisma, leagueMembershipCache),
-    logger: fastify.log,
-  });
-  const memberDirectoryService = new MemberDirectoryService(membershipRepo, userRepo);
-
-  const leaguePlanService = new LeaguePlanService({ now: systemClock, leagues: leagueRepo, planEntitlements: opts.planEntitlements, logger: fastify.log });
   const league = createLeagueHandlers(
-    leagueService, squadRepo, squadMembershipRepo, userRepo, opts.planEntitlements, leaguePlanService, systemClock,
+    leagueService, opts.squads, opts.squadMemberships, userRepo, opts.planEntitlements, opts.leaguePlanService, systemClock,
   );
-  const eventEmailSettings = createLeagueEventEmailSettingsHandlers(new LeagueEventEmailSettingsService({
-    leagues: leagueRepo,
-    favorites: new PrismaLeagueFavoriteSportLeagueRepository(prisma),
-    sportLeagues: new PrismaSportLeagueRepository(prisma),
-    logger: fastify.log,
-  }), opts.planEntitlements, leagueService, systemClock);
-  const updateLeagueFeatureSwitches = createLeagueFeatureSwitchHandler(new LeagueFeatureSwitchService({ now: systemClock,
-    leagues: leagueRepo,
-    switches: new PrismaLeagueFeatureSwitchRepository(prisma),
-    logger: fastify.log,
-  }), opts.planEntitlements, leagueService, systemClock);
-  const invitation = createInvitationHandlers(invitationService, userRepo, systemClock);
-  const setupGuide = createLeagueSetupGuideHandlers(new LeagueSetupGuideService({ now: systemClock,
-    guides: new PrismaLeagueSetupGuideRepository(prisma),
-    logger: fastify.log,
-  }));
-  const member = createMemberHandlers(memberService, memberDirectoryService, userRepo);
+  const eventEmailSettings = createLeagueEventEmailSettingsHandlers(opts.leagueEventEmailSettingsService, opts.planEntitlements, leagueService, systemClock);
+  const updateLeagueFeatureSwitches = createLeagueFeatureSwitchHandler(opts.leagueFeatureSwitchService, opts.planEntitlements, leagueService, systemClock);
+  const invitation = createInvitationHandlers(opts.invitationService, userRepo, systemClock);
+  const setupGuide = createLeagueSetupGuideHandlers(opts.leagueSetupGuideService);
+  const member = createMemberHandlers(opts.memberService, opts.memberDirectoryService, userRepo);
 
   // --- League CRUD ---
 

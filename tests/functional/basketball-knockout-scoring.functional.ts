@@ -138,14 +138,15 @@ describe('SDK Functional: Basketball knockout scoring', () => {
       path: { eventId },
       body: { rows: FIELD.map((team) => ({ playerName: `${team.name} ${RUN}`, seedNumber: team.seed })) },
     });
-    expect((await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
-    expect((await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
 
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
     const rowOf = (name: string) => expectDefined(field.find((row) => row.participant.name === `${name} ${RUN}`)).id;
     const nameOf = (rowId: string) => expectDefined(field.find((row) => row.id === rowId)).participant.name.replace(` ${RUN}`, '');
 
     const loaded = await loadEventBracket({
+      throwOnError: false,
       client: a,
       path: { eventId },
       body: {
@@ -160,10 +161,10 @@ describe('SDK Functional: Basketball knockout scoring', () => {
     expect(expectMatchesSchema(SportEventBracketResponseSchema, loaded.data).matches).toHaveLength(3);
     // A draft takes no results: its pairings can still change.
     expectFunctionalError(
-      await recordEventMatchResult({ client: a, path: { eventId, roundNumber: 1, matchNumber: 1 }, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: null, awayScore: null }) }),
+      await recordEventMatchResult({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber: 1 }, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: null, awayScore: null }) }),
       { status: 409, code: 'SPORT_EVENT_NOT_RELEASED' },
     );
-    const released = await releaseEvent({ client: a, path: { eventId } });
+    const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
     expect([released.data?.event.status, released.error]).toEqual(['SCHEDULED', undefined]);
 
     // --- A contest scored by knockout round points with the upset bonus ------------------------
@@ -187,10 +188,10 @@ describe('SDK Functional: Basketball knockout scoring', () => {
       },
     });
     expectFunctionalError(
-      await createContest({ client: commissioner.client, path: { id: league.id }, body: contestBody({ scoringDefinition: 'FINISH_POSITION_POINTS', settings: { places: [{ place: 1, points: 5 }], didNotFinishPoints: 0 } }) }),
+      await createContest({ throwOnError: false, client: commissioner.client, path: { id: league.id }, body: contestBody({ scoringDefinition: 'FINISH_POSITION_POINTS', settings: { places: [{ place: 1, points: 5 }], didNotFinishPoints: 0 } }) }),
       { status: 422, code: 'CONTEST_SCORING_DEFINITION_NOT_ALLOWED' },
     );
-    const contest = await createContest({ client: commissioner.client, path: { id: league.id }, body: contestBody(SCORING) });
+    const contest = await createContest({ throwOnError: false, client: commissioner.client, path: { id: league.id }, body: contestBody(SCORING) });
     expect(contest.response?.status).toBe(201);
     const contestId = expectDefined(contest.data).contest.id;
     expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
@@ -198,11 +199,11 @@ describe('SDK Functional: Basketball knockout scoring', () => {
     const enterWith = async (client: typeof a, lineup: string[]) => {
       const entryId = expectMatchesSchema(ContestEntryResponseSchema, (await enterContest({ client, path: { contestId } })).data).entry.id;
       for (const team of lineup) {
-        const pick = await selectContestPick({ client, path: { contestId, entryId, sportEventParticipantId: rowOf(team) } });
+        const pick = await selectContestPick({ throwOnError: false, client, path: { contestId, entryId, sportEventParticipantId: rowOf(team) } });
         expect(pick.response?.status).toBe(200);
         expectMatchesSchema(SelectionPickResponseSchema, pick.data);
       }
-      const submitted = await submitContestEntry({ client, path: await entrySlotPath(client, contestId, entryId, eventId) });
+      const submitted = await submitContestEntry({ throwOnError: false, client, path: await entrySlotPath(client, contestId, entryId, eventId) });
       expect(submitted.response?.status).toBe(200);
       expectMatchesSchema(SelectionStateResponseSchema, submitted.data);
       return entryId;
@@ -223,11 +224,11 @@ describe('SDK Functional: Basketball knockout scoring', () => {
     // --- The tournament tips off and the results go in ------------------------------------------
     expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
     expectFunctionalError(
-      await recordEventMatchResult({ client: a, path: { eventId, roundNumber: 2, matchNumber: 1 }, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: null, awayScore: null }) }),
+      await recordEventMatchResult({ throwOnError: false, client: a, path: { eventId, roundNumber: 2, matchNumber: 1 }, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: null, awayScore: null }) }),
       { status: 422, code: 'MATCH_SIDES_NOT_SET' },
     );
     expectFunctionalError(
-      await recordEventMatchResult({ client: a, path: { eventId, roundNumber: 1, matchNumber: 1 }, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 60, awayScore: 70 }) }),
+      await recordEventMatchResult({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber: 1 }, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 60, awayScore: 70 }) }),
       { status: 422, code: 'MATCH_RESULT_INVALID' },
     );
     // Duke beats Texas; Vermont, a 15 seed, beats Houston, a 2.
@@ -290,7 +291,7 @@ describe('SDK Functional: Basketball knockout scoring', () => {
 
     // The final is decided, so a first-round winner can no longer change; its score still can.
     expectFunctionalError(
-      await recordEventMatchResult({ client: a, path: { eventId, roundNumber: 1, matchNumber: 2 }, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 71, awayScore: 66 }) }),
+      await recordEventMatchResult({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber: 2 }, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 71, awayScore: 66 }) }),
       { status: 409, code: 'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED' },
     );
     const corrected = await recordEventMatchResult({ client: a, path: { eventId, roundNumber: 1, matchNumber: 2 }, body: resultBody({ winnerSide: MatchSide.AWAY, homeScore: 66, awayScore: 73 }) });

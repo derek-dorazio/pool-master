@@ -231,6 +231,7 @@ describe('SDK Functional: Contests and Entries', () => {
     expect(defaultTemplate).toBeDefined();
 
     const createResponse = await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: {
         id: league.id,
@@ -292,6 +293,7 @@ describe('SDK Functional: Contests and Entries', () => {
 
     // #117 — a draft takes no entries until the commissioner opens it to the league.
     const draftEntryResponse = await enterContest({
+      throwOnError: false,
       client: commissioner.client,
       path: {
         contestId,
@@ -415,6 +417,7 @@ describe('SDK Functional: Contests and Entries', () => {
     ]);
 
     const outsiderSelectionResponse = await selectContestPick({
+      throwOnError: false,
       client: commissioner.client,
       path: {
         contestId,
@@ -430,7 +433,7 @@ describe('SDK Functional: Contests and Entries', () => {
   });
 
   it('lets a signed-out visitor read the active contest templates, each with its name and description, for the How to Play page', async () => {
-    const response = await listContestConfigTemplates({ client: getSdkClient(), query: { active: true } });
+    const response = await listContestConfigTemplates({ throwOnError: false, client: getSdkClient(), query: { active: true } });
 
     expect(response.response?.status).toBe(200);
     const templates = expectDefined(response.data).templates;
@@ -441,7 +444,7 @@ describe('SDK Functional: Contests and Entries', () => {
   });
 
   it('lets a signed-out visitor list the sport leagues, each named with its sport and carrying no second display name', async () => {
-    const response = await listSportLeagues({ client: getSdkClient() });
+    const response = await listSportLeagues({ throwOnError: false, client: getSdkClient() });
 
     expect(response.response?.status).toBe(200);
     const sportLeagues = expectDefined(response.data).sportLeagues;
@@ -454,7 +457,7 @@ describe('SDK Functional: Contests and Entries', () => {
 
   it('still refuses a signed-out visitor one sport league\'s own read with 401', async () => {
     const list = expectDefined((await listSportLeagues({ client: getSdkClient() })).data).sportLeagues;
-    const response = await getSportLeague({ client: getSdkClient(), path: { sportLeagueId: expectDefined(list[0]).id } });
+    const response = await getSportLeague({ throwOnError: false, client: getSdkClient(), path: { sportLeagueId: expectDefined(list[0]).id } });
 
     expect(response.response?.status).toBe(401);
   });
@@ -480,6 +483,7 @@ describe('SDK Functional: Contests and Entries', () => {
     expect(defaultTemplate).toBeDefined();
 
     const missingTemplateResponse = await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: {
         id: league.id,
@@ -499,6 +503,7 @@ describe('SDK Functional: Contests and Entries', () => {
 
     // #245 — neither a template nor a configuration: the documented 400, not a generic one.
     const emptyCreateResponse = await createContest({
+      throwOnError: false,
       client: commissioner.client,
       path: {
         id: league.id,
@@ -557,6 +562,7 @@ describe('SDK Functional: Contests and Entries', () => {
     expect(detailResponse.data?.contest.contestType).toBe('BUDGET_PICK');
 
     const deleteResponse = await deleteContest({
+      throwOnError: false,
       client: commissioner.client,
       path: {
         contestId,
@@ -566,6 +572,7 @@ describe('SDK Functional: Contests and Entries', () => {
     expect(deleteResponse.response?.status).toBe(204);
 
     const deletedContest = await getContest({
+      throwOnError: false,
       client: commissioner.client,
       path: {
         contestId,
@@ -610,6 +617,7 @@ describe('SDK Functional: Contests and Entries', () => {
     expect(enterResponse.data?.entry.entryNumber).toBe(1);
 
     const secondEnterResponse = await enterContest({
+      throwOnError: false,
       client: commissioner.client,
       path: {
         contestId,
@@ -718,7 +726,7 @@ describe('SDK Functional: Contests and Entries', () => {
     await withdrawContestEntry({ client: commissioner.client, path: { contestId, entryId: first.id } });
     expect((await listContestEntries({ client: commissioner.client, path: { contestId } })).data?.entries.map((entry) => entry.id)).toEqual([second.id]);
 
-    const reenterResponse = await enterContest({ client: commissioner.client, path: { contestId } });
+    const reenterResponse = await enterContest({ throwOnError: false, client: commissioner.client, path: { contestId } });
 
     expect(reenterResponse.response?.status).toBe(201);
     expect(reenterResponse.data?.entry.entryNumber).toBe(3);
@@ -793,6 +801,7 @@ describe('SDK Functional: Contests and Entries', () => {
       .toBe('Sunday Charge');
 
     const duplicateRenameResponse = await updateContestEntry({
+      throwOnError: false,
       client: commissioner.client,
       path: {
         contestId,
@@ -985,6 +994,7 @@ describe('SDK Functional: Contests and Entries', () => {
     expect(contestId).toBeTruthy();
 
     const enterResponse = await enterContest({
+      throwOnError: false,
       client: outsider.client,
       path: {
         contestId,
@@ -1089,6 +1099,7 @@ describe('SDK Functional: Contests and Entries', () => {
 
 
     const lockedEntryResponse = await enterContest({
+      throwOnError: false,
       client: member.client,
       path: {
         contestId: lockedContestId,
@@ -1124,6 +1135,7 @@ describe('SDK Functional: Contests and Entries', () => {
     expect(contestWithEntry.data?.contest).toMatchObject({ canEditPicks: true, canManage: true });
 
     const leaveAfterSelectionResponse = await withdrawContestEntry({
+      throwOnError: false,
       client: commissioner.client,
       path: {
         contestId: selectableContestId,

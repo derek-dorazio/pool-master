@@ -45,12 +45,13 @@ function golfCopies(templateKey: string, overrides: Partial<ContestConfigTemplat
   return [PGA, LPGA].map((sportLeagueId) => template(templateKey, { id: `id-${templateKey}-${sportLeagueId}`, sportLeagueId, ...overrides }));
 }
 
+/** As the API lists them (#3140): by sport league in the platform's order, each league's defaults first, then by sort order. */
 const TEMPLATES = [
-  template('nfl-tiered-doubling-upset-bonus', { sortOrder: 2 }),
   template('nfl-tiered-doubling', { isDefault: true }),
   template('nfl-survivor', { contestType: 'SURVIVOR', isDefault: true, sortOrder: 4 }),
-  template('nfl-playoff-survivor', { contestType: 'SURVIVOR', isDefault: true, sortOrder: 11 }),
   template('nfl-squares', { contestType: 'SQUARES', contestFormat: 'SQUARES', isDefault: true, sortOrder: 10 }),
+  template('nfl-tiered-doubling-upset-bonus', { sortOrder: 2 }),
+  template('nfl-playoff-survivor', { contestType: 'SURVIVOR', sortOrder: 11 }),
   template('cfp-tiered-doubling', { sportLeagueId: CFP, isDefault: true }),
   ...golfCopies('golf-tiered-pick-6', { isDefault: true }),
   ...golfCopies('golf-budget-pick-6-best-4', { contestType: 'BUDGET_PICK', isDefault: true, sortOrder: 3 }),
@@ -58,14 +59,15 @@ const TEMPLATES = [
 ];
 
 describe('the contest types catalog', () => {
+  /** As the API lists them (#3140): by sport, then each league's place among its sport's. */
   const LEAGUES = [
-    sportLeagueFixture({ id: PGA, sport: 'GOLF', name: 'PGA TOUR', displayOrder: 10 }),
-    sportLeagueFixture({ id: LPGA, sport: 'GOLF', name: 'LPGA Tour', displayOrder: 20 }),
     sportLeagueFixture({ id: NFL, sport: 'FOOTBALL', name: 'NFL', displayOrder: 10 }),
     sportLeagueFixture({ id: CFP, sport: 'FOOTBALL', name: 'NCAA Men\'s Football', displayOrder: 20 }),
+    sportLeagueFixture({ id: PGA, sport: 'GOLF', name: 'PGA TOUR', displayOrder: 10 }),
+    sportLeagueFixture({ id: LPGA, sport: 'GOLF', name: 'LPGA Tour', displayOrder: 20 }),
   ];
 
-  it('gives each sport, in the sports\' display order, one section per active sport league in display order, and no section for every event', () => {
+  it('gives each sport one section per active sport league, in the order the API lists them, and no section for every event', () => {
     const catalog = buildLeagueContestCatalog(TEMPLATES, [
       ...LEAGUES,
       sportLeagueFixture({ id: XFL, sport: 'FOOTBALL', name: 'XFL', isActive: false, displayOrder: 30 }),
@@ -131,17 +133,17 @@ describe('the contest types catalog', () => {
     expect(catalog.map(({ sport, groups }) => [sport, contestTypeCount(groups)])).toEqual([['FOOTBALL', 4], ['GOLF', 4]]);
   });
 
-  it('gives the public page one tile per format for each sport, in the sports\' display order, in the sport\'s format order, led by a default, with no variations', () => {
+  it('gives the public page one tile per format for each sport, in the API\'s order of sports and of the sport\'s formats, led by the first league\'s default, with no variations', () => {
     const catalog = publicCatalog(TEMPLATES, LEAGUES);
 
     expect(catalog.map(({ sport, groups }) => [sport, groups.map(({ featured, variations }) => [featured.templateKey, variations.length])])).toEqual([
-      ['FOOTBALL', [['cfp-tiered-doubling', 0], ['nfl-survivor', 0], ['nfl-squares', 0]]],
+      ['FOOTBALL', [['nfl-tiered-doubling', 0], ['nfl-survivor', 0], ['nfl-squares', 0]]],
       ['GOLF', [['golf-tiered-pick-6', 0], ['golf-budget-pick-6-best-4', 0]]],
     ]);
   });
 
-  it('lists the public page\'s sports in the display order the API gives them: the major team sports first and cycling and running last', () => {
-    const sports = ['RUNNING', 'CYCLING', 'GOLF', 'BASEBALL', 'BASKETBALL', 'FOOTBALL'] as const;
+  it('keeps the order the API lists the public page\'s sports in, the major team sports first and cycling and running last, never re-sorting them', () => {
+    const sports = ['FOOTBALL', 'BASKETBALL', 'BASEBALL', 'GOLF', 'CYCLING', 'RUNNING'] as const;
     const catalog = publicCatalog(
       sports.map((sport) => template(`${sport}-tiered`, { sportLeagueId: `${sport}-league` })),
       sports.map((sport) => sportLeagueFixture({ id: `${sport}-league`, sport, name: `${sport} league` })),
@@ -150,13 +152,13 @@ describe('the contest types catalog', () => {
     expect(catalog.map(({ sport }) => sport)).toEqual(['FOOTBALL', 'BASKETBALL', 'BASEBALL', 'GOLF', 'CYCLING', 'RUNNING']);
   });
 
-  it('lists a sport\'s leagues on the public page in their display order, the NFL before the College Football Playoff, with unordered leagues after them by name', () => {
+  it('keeps the order the API lists a sport\'s leagues in on the public page, the NFL before the College Football Playoff, never re-sorting them by name', () => {
     const everyFootballLeague = [XFL, 'arena'].map((sportLeagueId) => template('football-pickem', { id: `pickem-${sportLeagueId}`, sportLeagueId, contestType: 'PICK_EM' }));
     const catalog = publicCatalog([...TEMPLATES, ...everyFootballLeague], [
-      sportLeagueFixture({ id: CFP, sport: 'FOOTBALL', name: 'NCAA Men\'s Football', displayOrder: 20 }),
-      sportLeagueFixture({ id: XFL, sport: 'FOOTBALL', name: 'XFL', displayOrder: null }),
-      sportLeagueFixture({ id: 'arena', sport: 'FOOTBALL', name: 'Arena League', displayOrder: null }),
       sportLeagueFixture({ id: NFL, sport: 'FOOTBALL', name: 'NFL', displayOrder: 10 }),
+      sportLeagueFixture({ id: CFP, sport: 'FOOTBALL', name: 'NCAA Men\'s Football', displayOrder: 20 }),
+      sportLeagueFixture({ id: 'arena', sport: 'FOOTBALL', name: 'Arena League', displayOrder: null }),
+      sportLeagueFixture({ id: XFL, sport: 'FOOTBALL', name: 'XFL', displayOrder: null }),
     ]);
 
     expect(catalog.find(({ sport }) => sport === 'FOOTBALL')?.leagues.map(({ name }) => name))
@@ -165,21 +167,21 @@ describe('the contest types catalog', () => {
 
   it('gives the public page each sport\'s active leagues, each under its own name, with the formats its own templates offer, led by its defaults', () => {
     const catalog = publicCatalog(TEMPLATES, [
-      sportLeagueFixture({ id: PGA, sport: 'GOLF', name: 'PGA TOUR' }),
-      sportLeagueFixture({ id: LPGA, sport: 'GOLF', name: 'LPGA Tour' }),
       sportLeagueFixture({ id: NFL, sport: 'FOOTBALL', name: 'NFL' }),
       sportLeagueFixture({ id: CFP, sport: 'FOOTBALL', name: 'NCAA Men\'s Football', urlSegment: 'ncaamf' }),
       sportLeagueFixture({ id: XFL, sport: 'FOOTBALL', name: 'XFL', isActive: false }),
+      sportLeagueFixture({ id: PGA, sport: 'GOLF', name: 'PGA TOUR' }),
+      sportLeagueFixture({ id: LPGA, sport: 'GOLF', name: 'LPGA Tour' }),
     ]);
 
     expect(catalog.map(({ sport, leagues }) => [sport, leagues.map(({ name, urlSegment, groups }) => [name, urlSegment, groups.map(({ featured }) => featured.templateKey)])])).toEqual([
       ['FOOTBALL', [
-        ['NCAA Men\'s Football', 'ncaamf', ['cfp-tiered-doubling']],
         ['NFL', 'nfl', ['nfl-tiered-doubling', 'nfl-survivor', 'nfl-squares']],
+        ['NCAA Men\'s Football', 'ncaamf', ['cfp-tiered-doubling']],
       ]],
       ['GOLF', [
-        ['LPGA Tour', 'lpga-tour', ['golf-tiered-pick-6', 'golf-budget-pick-6-best-4']],
         ['PGA TOUR', 'pga-tour', ['golf-tiered-pick-6', 'golf-budget-pick-6-best-4']],
+        ['LPGA Tour', 'lpga-tour', ['golf-tiered-pick-6', 'golf-budget-pick-6-best-4']],
       ]],
     ]);
   });
@@ -226,10 +228,11 @@ describe('the contest types catalog', () => {
     expect(catalog.find(({ sport }) => sport === 'FOOTBALL')?.leagues.map(({ name }) => name)).toEqual(['NFL', 'NCAA Men\'s Football']);
   });
 
-  it('lists sports in the display order their leagues carry from the API and links each league by its stored URL segment', () => {
+  it('keeps the order the API lists sports in and links each league by its stored URL segment', () => {
+    // Golf first, as a platform that places golf first would list it.
     const leagues = [
-      sportLeagueFixture({ id: NFL, sport: 'FOOTBALL', name: 'NFL', sportDisplayOrder: 7 }),
       sportLeagueFixture({ id: PGA, sport: 'GOLF', name: 'PGA TOUR', sportDisplayOrder: 1, urlSegment: 'pga' }),
+      sportLeagueFixture({ id: NFL, sport: 'FOOTBALL', name: 'NFL', sportDisplayOrder: 7 }),
     ];
 
     expect(buildLeagueContestCatalog(TEMPLATES, leagues).map(({ sport, urlSegment }) => [sport, urlSegment]))

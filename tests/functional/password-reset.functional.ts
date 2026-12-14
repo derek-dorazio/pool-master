@@ -48,6 +48,7 @@ describe('SDK Functional: password recovery (#847)', () => {
     const user = await buildRegisteredUser({ password: 'Original-Pass1' });
 
     const requested = await requestPasswordReset({
+      throwOnError: false,
       client: getSdkClient(),
       body: { identifier: ` ${user.email.toUpperCase()} ` },
     });
@@ -57,6 +58,7 @@ describe('SDK Functional: password recovery (#847)', () => {
 
     const mail = expectDefined((await awaitSentMailTo(user.email, 1, RESET_SUBJECT))[0]);
     const confirmed = await confirmPasswordReset({
+      throwOnError: false,
       client: getSdkClient(),
       body: { token: resetTokenIn(mail), newPassword: 'Recovered-Pass2', confirmNewPassword: 'Recovered-Pass2' },
     });
@@ -64,11 +66,11 @@ describe('SDK Functional: password recovery (#847)', () => {
     expect(SuccessResponseSchema.safeParse(confirmed.data).success).toBe(true);
 
     expectFunctionalError(
-      await refreshToken({ client: createCookieSessionClient(user.login.tokens) }),
+      await refreshToken({ throwOnError: false, client: createCookieSessionClient(user.login.tokens) }),
       { status: 401, code: 'INVALID_REFRESH_TOKEN' },
     );
     expectFunctionalError(
-      await loginUser({ client: getSdkClient(), body: { identifier: user.username, password: 'Original-Pass1' } }),
+      await loginUser({ throwOnError: false, client: getSdkClient(), body: { identifier: user.username, password: 'Original-Pass1' } }),
       { status: 401, code: 'INVALID_CREDENTIALS' },
     );
     const signedIn = await loginUser({
@@ -98,6 +100,7 @@ describe('SDK Functional: password recovery (#847)', () => {
     const known = await buildRegisteredUser();
 
     const unknownAnswer = await requestPasswordReset({
+      throwOnError: false,
       client: getSdkClient(),
       body: { identifier: unknownEmail },
     });
@@ -124,6 +127,7 @@ describe('SDK Functional: password recovery (#847)', () => {
     });
 
     const reused = await confirmPasswordReset({
+      throwOnError: false,
       client: getSdkClient(),
       body: { token, newPassword: 'Another-Pass3', confirmNewPassword: 'Another-Pass3' },
     });
@@ -134,6 +138,7 @@ describe('SDK Functional: password recovery (#847)', () => {
 
   it('refuses a too-short new password before it looks at the link', async () => {
     const result = await confirmPasswordReset({
+      throwOnError: false,
       client: getSdkClient(),
       body: { token: 'any-token', newPassword: 'short', confirmNewPassword: 'short' },
     });

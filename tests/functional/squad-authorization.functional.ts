@@ -86,6 +86,7 @@ describe('SDK Functional: squad route authorization (#292)', () => {
   it('lets the squad\'s owner rename it', async () => {
     const { league, owner, ownerSquad } = await buildLeagueWithTwoOwners();
     const response = await updateLeagueSquad({
+      throwOnError: false,
       client: owner.client,
       path: { id: league.id, squadId: ownerSquad.id },
       body: { name: 'Renamed By Owner' },
@@ -97,6 +98,7 @@ describe('SDK Functional: squad route authorization (#292)', () => {
   it('lets the league commissioner rename a member\'s squad (access rule A7)', async () => {
     const { league, commissioner, ownerSquad } = await buildLeagueWithTwoOwners();
     const response = await updateLeagueSquad({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id, squadId: ownerSquad.id },
       body: { name: 'Renamed By Commissioner' },
@@ -108,6 +110,7 @@ describe('SDK Functional: squad route authorization (#292)', () => {
   it('refuses a league member renaming another member\'s squad with 403, and the name does not change', async () => {
     const { league, otherOwner, ownerSquad } = await buildLeagueWithTwoOwners();
     const response = await updateLeagueSquad({
+      throwOnError: false,
       client: otherOwner.client,
       path: { id: league.id, squadId: ownerSquad.id },
       body: { name: 'Hijacked' },
@@ -119,6 +122,7 @@ describe('SDK Functional: squad route authorization (#292)', () => {
   it('refuses an outsider renaming a squad with 403, and the name does not change', async () => {
     const { league, outsider, ownerSquad } = await buildLeagueWithTwoOwners();
     const response = await updateLeagueSquad({
+      throwOnError: false,
       client: outsider.client,
       path: { id: league.id, squadId: ownerSquad.id },
       body: { name: 'Hijacked' },
@@ -135,6 +139,7 @@ describe('SDK Functional: squad route authorization (#292)', () => {
     });
     await joinLeague(otherCommissioner, otherLeague.id, owner);
     const response = await updateLeagueSquad({
+      throwOnError: false,
       client: owner.client,
       path: { id: otherLeague.id, squadId: ownerSquad.id },
       body: { name: 'Cross League' },
@@ -145,15 +150,15 @@ describe('SDK Functional: squad route authorization (#292)', () => {
 
   it('refuses an outsider reading the league\'s squads, one or all, with 403', async () => {
     const { league, outsider, ownerSquad } = await buildLeagueWithTwoOwners();
-    const list = await listLeagueSquads({ client: outsider.client, path: { id: league.id } });
+    const list = await listLeagueSquads({ throwOnError: false, client: outsider.client, path: { id: league.id } });
     expectFunctionalError(list, { status: 403, code: 'LEAGUE_MEMBERSHIP_REQUIRED' });
-    const one = await getLeagueSquad({ client: outsider.client, path: { id: league.id, squadId: ownerSquad.id } });
+    const one = await getLeagueSquad({ throwOnError: false, client: outsider.client, path: { id: league.id, squadId: ownerSquad.id } });
     expectFunctionalError(one, { status: 403, code: 'LEAGUE_MEMBERSHIP_REQUIRED' });
   });
 
   it('lets a member read another member\'s squad', async () => {
     const { league, otherOwner, ownerSquad } = await buildLeagueWithTwoOwners();
-    const response = await getLeagueSquad({ client: otherOwner.client, path: { id: league.id, squadId: ownerSquad.id } });
+    const response = await getLeagueSquad({ throwOnError: false, client: otherOwner.client, path: { id: league.id, squadId: ownerSquad.id } });
     expect(response.response?.status).toBe(200);
     expect(response.data?.squad.id).toBe(ownerSquad.id);
   });
@@ -161,6 +166,7 @@ describe('SDK Functional: squad route authorization (#292)', () => {
   it('refuses an outsider creating a squad with 403 from the league gate', async () => {
     const { league, outsider } = await buildLeagueWithTwoOwners();
     const response = await createLeagueSquad({
+      throwOnError: false,
       client: outsider.client,
       path: { id: league.id },
       body: { name: 'Outsider Squad' },
@@ -171,6 +177,7 @@ describe('SDK Functional: squad route authorization (#292)', () => {
   it('refuses a squad\'s own owner inactivating it with 403, and it stays active (commissioner only)', async () => {
     const { league, owner, ownerSquad } = await buildLeagueWithTwoOwners();
     const response = await inactivateLeagueSquad({
+      throwOnError: false,
       client: owner.client,
       path: { id: league.id, squadId: ownerSquad.id },
     });
@@ -181,6 +188,7 @@ describe('SDK Functional: squad route authorization (#292)', () => {
   it('refuses the commissioner deleting a squad with 403, and the squad survives (root admin only)', async () => {
     const { league, commissioner, ownerSquad } = await buildLeagueWithTwoOwners();
     const response = await deleteLeagueSquad({
+      throwOnError: false,
       client: commissioner.client,
       path: { id: league.id, squadId: ownerSquad.id },
     });
@@ -199,6 +207,7 @@ describe('SDK Functional: co-owner invitation route authorization (#2410)', () =
     const otherSquad = await squadOf(setup.league.id, setup.otherOwner.userId);
     const invite = async (squadId: string, email: string) => {
       const created = await createSquadOwnerInvitation({
+        throwOnError: false,
         client: setup.commissioner.client,
         path: { id: setup.league.id, squadId },
         body: { email },
@@ -229,13 +238,13 @@ describe('SDK Functional: co-owner invitation route authorization (#2410)', () =
 
   it('refuses an outsider listing the league\'s invitations with 403', async () => {
     const { league, outsider } = await leagueWithInvitations();
-    const response = await listSquadOwnerInvitations({ client: outsider.client, path: { id: league.id } });
+    const response = await listSquadOwnerInvitations({ throwOnError: false, client: outsider.client, path: { id: league.id } });
     expectFunctionalError(response, { status: 403, code: 'LEAGUE_MEMBERSHIP_REQUIRED' });
   });
 
   it('refuses an owner revoking another team\'s invitation with 403, and it stays pending', async () => {
     const { league, owner, otherInvite } = await leagueWithInvitations();
-    const response = await revokeSquadOwnerInvitation({ client: owner.client, path: { id: league.id, invitationId: otherInvite } });
+    const response = await revokeSquadOwnerInvitation({ throwOnError: false, client: owner.client, path: { id: league.id, invitationId: otherInvite } });
     expectFunctionalError(response, { status: 403, code: 'SQUAD_OWNER_SCOPE_FORBIDDEN' });
     const reread = await getFunctionalPrisma().squadOwnerInvitation.findUnique({ where: { id: otherInvite } });
     expect(reread?.status).toBe('PENDING');
@@ -264,7 +273,7 @@ describe('SDK Functional: co-owner invitation route authorization (#2410)', () =
       leagueName: 'Other Invitation League',
     });
     expect(commissioner.userId).not.toBe(otherCommissioner.userId);
-    const response = await revokeSquadOwnerInvitation({ client: otherCommissioner.client, path: { id: otherLeague.id, invitationId: otherInvite } });
+    const response = await revokeSquadOwnerInvitation({ throwOnError: false, client: otherCommissioner.client, path: { id: otherLeague.id, invitationId: otherInvite } });
     expectFunctionalError(response, { status: 404, code: 'SQUAD_OWNER_INVITATION_NOT_FOUND' });
   });
 });

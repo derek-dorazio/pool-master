@@ -11,7 +11,9 @@ import {
   servedTemplates,
   signedCalls,
   templateFor,
-  widestSportLeague,
+  NotOneGameError,
+  widestSportLeagues,
+  type Call,
   type WorldEvent,
 } from './helpers/contest-type-world';
 import { removeLeague, removeTestSlot, removeUser } from './helpers/journey-teardown';
@@ -73,7 +75,7 @@ test.use({ actionTimeout: 20_000 });
 
 let admin: AdminCredentials | undefined;
 let world: SetupWorld | undefined;
-const created: { runId?: string; sportLeagueId?: string; slots: Array<{ id: string; label: string }>; users: Array<{ username: string; email: string }> } = {
+const created: { runId?: string; sportLeagueId?: string; slots: Array<{ id: string; label: string; sportLeagueId: string }>; users: Array<{ username: string; email: string }> } = {
   slots: [],
   users: [],
 };
@@ -92,7 +94,7 @@ test.afterAll(async ({ playwright }, testInfo) => {
     // The league goes first: its contests hold the events, and its squads hold the users.
     if (world) await attempt(log, `league ${world.leagueCode}`, () => removeLeague(api, headers, world?.leagueCode ?? '', log));
     for (const slot of created.slots) {
-      await attempt(log, `test slot "${slot.label}"`, () => removeTestSlot(api, headers, created.sportLeagueId ?? '', slot.id, slot.label, log));
+      await attempt(log, `test slot "${slot.label}"`, () => removeTestSlot(api, headers, slot.sportLeagueId, slot.id, slot.label, log));
     }
     // Each test slot's removal takes its test teams with it.
     for (const user of created.users) await attempt(log, `user ${user.username}`, () => removeUser(api, headers, user, log));
@@ -120,6 +122,54 @@ async function sportOf(api: APIRequestContext, headers: AuthHeaders, sportLeague
   return found.sport;
 }
 
+/**
+ * The rows on one sport league: each served type's template there, each on a released game of its
+ * template's slot (one event per slot definition). A type served only elsewhere fails the run; a
+ * type served nowhere is annotated. Throws `NotOneGameError` when a slot releases other than one game.
+ */
+async function buildRows(
+  call: Call,
+  api: APIRequestContext,
+  headers: AuthHeaders,
+  templates: readonly ContestConfigTemplateDto[],
+  sportLeagueId: string,
+  runId: string,
+): Promise<Row[]> {
+  const chosen: Array<[string, ContestConfigTemplateDto]> = [];
+  for (const contestType of CONTEST_TYPES) {
+    const template = templateFor(templates, sportLeagueId, contestType);
+    if (template) {
+      chosen.push([contestType, template]);
+    } else if (templates.some((candidate) => candidate.contestType === contestType)) {
+      throw new Error(`${contestType} is served, but not by the sport league offering the most types: give the spec a second league`);
+    } else {
+      test.info().annotations.push({ type: 'not served', description: `${contestType}: the API serves no ${contestType} template on this stack` });
+    }
+  }
+
+  const eventByDefinition = new Map<string, WorldEvent>();
+  const rows: Row[] = [];
+  for (const [contestType, template] of chosen) {
+    const definitionId = eventDefinitionOf(template);
+    let event = eventByDefinition.get(definitionId);
+    if (!event) {
+      const label = e2eName(`Setup Game ${eventByDefinition.size + 1}`, runId);
+      event = await buildGameEvent(call, api, headers, {
+        sportLeagueId,
+        slotDefinitionId: definitionId,
+        label,
+        teamNamePrefix: e2eName(`Setup ${eventByDefinition.size + 1}`, runId),
+        startsAt: KICKOFF,
+      });
+      created.slots.push({ id: event.seasonSlotId, label, sportLeagueId });
+      eventByDefinition.set(definitionId, event);
+    }
+    // Named in words: the contest's own screens are checked for enum codes shown as text.
+    rows.push({ contestType, template, event, contestName: e2eName(`Setup ${contestType.toLowerCase().replaceAll('_', ' ')}`, runId) });
+  }
+  return rows;
+}
+
 test('act 1: the root admin releases one game between two test teams for each slot the served contest types play', async ({ playwright }, testInfo) => {
   test.setTimeout(180_000);
   admin = readAdminCredentials();
@@ -132,40 +182,22 @@ test('act 1: the root admin releases one game between two test teams for each sl
     const call = signedCalls(api, headers);
 
     const templates = await servedTemplates(call);
-    const sportLeagueId = widestSportLeague(templates);
+    // The first of the widest leagues whose rows' slots each release one game, in the API's
+    // league order (#3140), as the screens spec chooses; never a name.
+    let built: { sportLeagueId: string; rows: Row[] } | undefined;
+    for (const candidate of widestSportLeagues(templates)) {
+      try {
+        built = { sportLeagueId: candidate, rows: await buildRows(call, api, headers, templates, candidate, runId) };
+        break;
+      } catch (error) {
+        if (!(error instanceof NotOneGameError)) throw error;
+        created.slots.push({ id: error.seasonSlotId, label: `not one game (${candidate})`, sportLeagueId: candidate });
+        console.log(`[contest setup ${runId}] sport league ${candidate} skipped: ${error.message}`);
+      }
+    }
+    if (!built) throw new Error('no sport league offering the most contest types releases one game on each row\'s slot');
+    const { sportLeagueId, rows } = built;
     created.sportLeagueId = sportLeagueId;
-    const chosen: Array<[string, ContestConfigTemplateDto]> = [];
-    for (const contestType of CONTEST_TYPES) {
-      const template = templateFor(templates, sportLeagueId, contestType);
-      if (template) {
-        chosen.push([contestType, template]);
-      } else if (templates.some((candidate) => candidate.contestType === contestType)) {
-        throw new Error(`${contestType} is served, but not by the sport league offering the most types: give the spec a second league`);
-      } else {
-        test.info().annotations.push({ type: 'not served', description: `${contestType}: the API serves no ${contestType} template on this stack` });
-      }
-    }
-
-    const eventByDefinition = new Map<string, WorldEvent>();
-    const rows: Row[] = [];
-    for (const [contestType, template] of chosen) {
-      const definitionId = eventDefinitionOf(template);
-      let event = eventByDefinition.get(definitionId);
-      if (!event) {
-        const label = e2eName(`Setup Game ${eventByDefinition.size + 1}`, runId);
-        event = await buildGameEvent(call, api, headers, {
-          sportLeagueId,
-          slotDefinitionId: definitionId,
-          label,
-          teamNamePrefix: e2eName(`Setup ${eventByDefinition.size + 1}`, runId),
-          startsAt: KICKOFF,
-        });
-        created.slots.push({ id: event.seasonSlotId, label });
-        eventByDefinition.set(definitionId, event);
-      }
-      // Named in words: the contest's own screens are checked for enum codes shown as text.
-      rows.push({ contestType, template, event, contestName: e2eName(`Setup ${contestType.toLowerCase().replaceAll('_', ' ')}`, runId) });
-    }
     expect(rows.length, 'the API serves at least one contest type').toBeGreaterThan(0);
 
     world = {

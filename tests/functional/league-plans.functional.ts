@@ -35,7 +35,7 @@ describe('SDK Functional: choosing a league plan (#945)', () => {
     // --- A root admin extends the gifted plan, and the answer carries the real counts ----------
     const admin = await buildRegisteredUser({ displayName: 'Plan Director' });
     await promoteToRootAdmin(admin);
-    const extended = await extendLeaguePlanRenewal({ client: admin.client, path: { id: league.id }, body: { months: 9 } });
+    const extended = await extendLeaguePlanRenewal({ throwOnError: false, client: admin.client, path: { id: league.id }, body: { months: 9 } });
     expect(extended.response?.status).toBe(200);
     expect(LeagueResponseSchema.parse(expectDefined(extended.data)).league.memberCount).toBe(2);
 
@@ -52,11 +52,11 @@ describe('SDK Functional: choosing a league plan (#945)', () => {
     expect(memberView.league.memberCount).toBe(2);
 
     // --- A member may not change it -----------------------------------------------------------
-    const refused = await updateLeaguePlan({ client: member.client, path: { id: league.id }, body: { plan: LeaguePlan.PLATINUM } });
+    const refused = await updateLeaguePlan({ throwOnError: false, client: member.client, path: { id: league.id }, body: { plan: LeaguePlan.PLATINUM } });
     expect(refused.response?.status).toBe(403);
 
     // --- Platinum is not offered to commissioners yet ------------------------------------------
-    const notYet = await updateLeaguePlan({ client: commissioner.client, path: { id: league.id }, body: { plan: LeaguePlan.PLATINUM } });
+    const notYet = await updateLeaguePlan({ throwOnError: false, client: commissioner.client, path: { id: league.id }, body: { plan: LeaguePlan.PLATINUM } });
     expect(notYet.response?.status).toBe(400);
     expect(notYet.error?.error.code).toBe('LEAGUE_PLAN_NOT_AVAILABLE');
 
@@ -67,7 +67,7 @@ describe('SDK Functional: choosing a league plan (#945)', () => {
   });
 
   it('lets a visitor who is not signed in read every plan, lowest first, with its caps and features from the plan settings', async () => {
-    const response = await listLeaguePlans({ client: getSdkClient() });
+    const response = await listLeaguePlans({ throwOnError: false, client: getSdkClient() });
 
     expect(response.response?.status).toBe(200);
     const plans = LeaguePlanListResponseSchema.parse(expectDefined(response.data)).plans;

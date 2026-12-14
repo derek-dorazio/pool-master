@@ -1,5 +1,3 @@
-import { leagueMembershipCache } from '../../core/wiring';
-import { systemClock } from '../../core/clock';
 import type { FastifyInstance } from 'fastify';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
@@ -8,22 +6,11 @@ import '@poolmaster/shared/dto/squads.dto';
 import '@poolmaster/shared/dto/team-owner-invitations.dto';
 // Registers ErrorEnvelope and SuccessResponse, which this module's routes $ref (#192).
 import '@poolmaster/shared/dto';
-import {
-  PrismaLeagueMembershipRepository,
-  PrismaLeagueRepository,
-  PrismaSquadMembershipRepository,
-  PrismaMembershipTransaction,
-  PrismaSquadOwnerInvitationRepository,
-  PrismaSquadRepository,
-  PrismaUserRepository,
-} from '../../adapters';
+import type { LeagueRepository, SquadMembershipRepository, SquadOwnerInvitationRepository, SquadRepository } from '@poolmaster/shared/db';
 import { createSquadHandlers } from './handler';
 import { createSquadOwnerInvitationHandlers } from './owner-invitation-handler';
-import { SquadOwnerInvitationService } from './owner-invitation-service';
-import { SquadService } from './service';
-import { getAppPrisma } from '../../core/prisma-context';
-import type { MemberJoinedModuleOptions } from '../notifications/member-joined-notices';
-import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
+import type { SquadOwnerInvitationService } from './owner-invitation-service';
+import type { SquadService } from './service';
 import {
   callersSquadInLeague,
   invitationSquadInPath,
@@ -31,45 +18,32 @@ import {
   leagueScope,
   requireWritableLeague,
   squadInPath,
+  type LeagueScopedModuleOptions,
 } from '../leagues/permissions';
 import { AccessRole, type RouteAccess } from '../../plugins/route-access';
 
-export function squadsModule(fastify: FastifyInstance, opts: MailModuleOptions & MemberJoinedModuleOptions): void {
-  // Routes below $ref named components, so they must be registered on this instance.
+export interface SquadsModuleOptions extends LeagueScopedModuleOptions {
+  squadService: SquadService;
+  squadOwnerInvitationService: SquadOwnerInvitationService;
+  /** The league, squad and invitation a route's path names, for its access scope and the inactive-league refusal. */
+  leagues: LeagueRepository;
+  squads: SquadRepository;
+  squadMemberships: SquadMembershipRepository;
+  squadOwnerInvitations: SquadOwnerInvitationRepository;
+}
+
+export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const prisma = getAppPrisma(fastify);
-  const squadRepo = new PrismaSquadRepository(prisma);
-  const squadMembershipRepo = new PrismaSquadMembershipRepository(prisma);
-  const squadOwnerInvitationRepo = new PrismaSquadOwnerInvitationRepository(prisma);
-  const leagueMembershipRepo = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
-  const userRepo = new PrismaUserRepository(prisma);
-  const leagueRepo = new PrismaLeagueRepository(prisma);
-  const membershipTransaction = new PrismaMembershipTransaction(prisma, leagueMembershipCache);
-  const service = new SquadService({ now: systemClock,
+  const {
     squads: squadRepo,
     squadMemberships: squadMembershipRepo,
-    leagueMemberships: leagueMembershipRepo,
-    users: userRepo,
-    prisma,
-    membershipTransaction,
-    logger: fastify.log,
-  });
-  const handler = createSquadHandlers(service);
-  const ownerInvitationService = new SquadOwnerInvitationService({ now: systemClock,
     squadOwnerInvitations: squadOwnerInvitationRepo,
     leagueMemberships: leagueMembershipRepo,
-    squads: squadRepo,
-    squadMemberships: squadMembershipRepo,
-    users: userRepo,
     leagues: leagueRepo,
-    membershipTransaction,
-    email: opts.email,
-    memberJoined: opts.memberJoined,
-    appBaseUrl: readApplicationBaseUrl(process.env),
-    logger: fastify.log,
-  });
-  const ownerInvitationHandler = createSquadOwnerInvitationHandlers(ownerInvitationService);
+  } = opts;
+  const handler = createSquadHandlers(opts.squadService);
+  const ownerInvitationHandler = createSquadOwnerInvitationHandlers(opts.squadOwnerInvitationService);
 
   // #292 — every route here declares its access (rules/service-rules.md §3 *Route Authorization*).
   // Reading the league's squads needs league membership; acting for a squad needs to own it, or

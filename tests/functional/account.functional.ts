@@ -81,6 +81,7 @@ describe('SDK Functional: Account Lifecycle', () => {
     expect(passwordResponse.data?.success).toBe(true);
 
     const loginWithOldPassword = await loginUser({
+      throwOnError: false,
       client: getSdkClient(),
       body: {
         identifier: updatedUsername,
@@ -181,6 +182,7 @@ describe('SDK Functional: Account Lifecycle', () => {
     expect(refreshResponse.data?.accessToken).toBeTruthy();
 
     const wrongDeleteResponse = await deleteUser({
+      throwOnError: false,
       client: user.client,
       path: { userId: 'me' },
       body: {
@@ -204,6 +206,7 @@ describe('SDK Functional: Account Lifecycle', () => {
     expect(deleteResponse.data?.success).toBe(true);
 
     const meAfterDelete = await getUser({
+      throwOnError: false,
       client: user.client,
       path: { userId: 'me' },
     });
@@ -214,6 +217,7 @@ describe('SDK Functional: Account Lifecycle', () => {
     });
 
     const loginAfterDelete = await loginUser({
+      throwOnError: false,
       client: getSdkClient(),
       body: {
         identifier: user.email,
@@ -251,6 +255,7 @@ describe('SDK Functional: Account Lifecycle', () => {
     expect(inactivateResponse.data?.user.status).toBe('INACTIVE');
 
     const blockedDeleteResponse = await deleteUser({
+      throwOnError: false,
       client: user.client,
       path: { userId: 'me' },
       body: {

@@ -142,7 +142,7 @@ export async function enterSeedRound(client: Client, eventId: string, played: Sp
       const shift = Date.parse(storedAt) - Date.parse(expectDefined(match.scheduledAt, `${describeMatchPlace(match)}'s file time`));
       for (const { gameNumber, scheduledAt, sides } of games) {
         const body = { scheduledAt: new Date(Date.parse(scheduledAt) + shift).toISOString(), status: MatchStatus.COMPLETED, completedAt: new Date().toISOString(), sides };
-        const written = await writeTestSeriesGame({ client, path: { eventId, ...matchPlaceOf(match), gameNumber }, body });
+        const written = await writeTestSeriesGame({ throwOnError: false, client, path: { eventId, ...matchPlaceOf(match), gameNumber }, body });
         if (written.error !== undefined) throw new Error(`Game ${String(gameNumber)} of ${describeMatchPlace(match)}: ${JSON.stringify(written.error)}`);
       }
     }

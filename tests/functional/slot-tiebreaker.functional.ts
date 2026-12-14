@@ -74,6 +74,7 @@ describe('SDK Functional: a slot\'s tiebreaker game', () => {
     // Two games far ahead, so the slot has not locked.
     const kickoffs = ['2099-09-13T17:00:00.000Z', '2099-09-14T00:20:00.000Z'];
     const loaded = await loadEventBracket({
+      throwOnError: false,
       client: a,
       path: { eventId },
       body: {
@@ -107,8 +108,8 @@ describe('SDK Functional: a slot\'s tiebreaker game', () => {
     expect(stored.tiebreakerGameChosenByUserId).toBe(admin.userId);
     expect(stored.tiebreakerGameChosenAt).toBeInstanceOf(Date);
 
-    expectFunctionalError(await chooseEventSlotTiebreakerGame({ client: a, path: { eventId, seasonSlotId }, body: { gameId: randomUUID() } }), { status: 422, code: 'TIEBREAKER_GAME_NOT_IN_SLOT' });
-    expectFunctionalError(await chooseEventSlotTiebreakerGame({ client: a, path: { eventId, seasonSlotId: randomUUID() }, body: { gameId: futureGame.id } }), { status: 404, code: 'SEASON_SLOT_NOT_FOUND' });
+    expectFunctionalError(await chooseEventSlotTiebreakerGame({ throwOnError: false, client: a, path: { eventId, seasonSlotId }, body: { gameId: randomUUID() } }), { status: 422, code: 'TIEBREAKER_GAME_NOT_IN_SLOT' });
+    expectFunctionalError(await chooseEventSlotTiebreakerGame({ throwOnError: false, client: a, path: { eventId, seasonSlotId: randomUUID() }, body: { gameId: futureGame.id } }), { status: 404, code: 'SEASON_SLOT_NOT_FOUND' });
   });
 
   it('refuses any change with 409 SEASON_SLOT_LOCK_PASSED once the clock passes the slot\'s first kickoff, and the Slots tab offers no game (#3078)', async () => {
@@ -124,6 +125,7 @@ describe('SDK Functional: a slot\'s tiebreaker game', () => {
     await passMatchKickoff(db, eventId, firstGame.sportEventRoundMatchId);
 
     const refused = await chooseEventSlotTiebreakerGame({
+      throwOnError: false,
       client: admin.client,
       path: { eventId, seasonSlotId: slotRow.sportLeagueSeasonCompetitionSlotId },
       body: { gameId: laterGame.id },
@@ -140,6 +142,6 @@ describe('SDK Functional: a slot\'s tiebreaker game', () => {
     const member = await buildRegisteredUser({ displayName: 'Tiebreaker Member' });
     const eventId = expectDefined([...created.sportEventIds][0], 'the first test\'s event');
 
-    expectFunctionalError(await listEventSlotTiebreakers({ client: member.client, path: { eventId } }), { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
+    expectFunctionalError(await listEventSlotTiebreakers({ throwOnError: false, client: member.client, path: { eventId } }), { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
   });
 });

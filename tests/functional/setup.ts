@@ -609,7 +609,7 @@ export async function cleanupFunctionalData(): Promise<void> {
 }
 
 export function expectFunctionalError(
-  result: { error?: unknown; response?: Response | undefined; data?: unknown },
+  result: { error: unknown; response?: Response | undefined; data?: unknown },
   expected: FunctionalErrorExpectation,
 ): void {
   expect(result.data).toBeUndefined();

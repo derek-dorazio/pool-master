@@ -65,18 +65,18 @@ describe('SDK Functional: a Season slot\'s date window', () => {
     const row = await getFunctionalPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: windowed }, select: { windowStartsAt: true, windowEndsAt: true, windowStatus: true } });
     expect(row).toEqual({ windowStartsAt: new Date(body.startsAt), windowEndsAt: new Date(body.endsAt), windowStatus: 'CONFIRMED' });
 
-    expectFunctionalError(await setSeasonSlotWindow({ client: admin.client, path: { seasonSlotId: bowls }, body }), { status: 409, code: 'SEASON_SLOT_TAKES_NO_WINDOW' });
-    expectFunctionalError(await setSeasonSlotWindow({ client: admin.client, path: { seasonSlotId: windowed }, body: { ...body, endsAt: body.startsAt } }), { status: 422, code: 'SEASON_SLOT_WINDOW_INVALID' });
-    expectFunctionalError(await setSeasonSlotWindow({ client: admin.client, path: { seasonSlotId: randomUUID() }, body }), { status: 404, code: 'SEASON_SLOT_NOT_FOUND' });
-    expectFunctionalError(await setSeasonSlotWindow({ client: member.client, path: { seasonSlotId: windowed }, body }), { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
+    expectFunctionalError(await setSeasonSlotWindow({ throwOnError: false, client: admin.client, path: { seasonSlotId: bowls }, body }), { status: 409, code: 'SEASON_SLOT_TAKES_NO_WINDOW' });
+    expectFunctionalError(await setSeasonSlotWindow({ throwOnError: false, client: admin.client, path: { seasonSlotId: windowed }, body: { ...body, endsAt: body.startsAt } }), { status: 422, code: 'SEASON_SLOT_WINDOW_INVALID' });
+    expectFunctionalError(await setSeasonSlotWindow({ throwOnError: false, client: admin.client, path: { seasonSlotId: randomUUID() }, body }), { status: 404, code: 'SEASON_SLOT_NOT_FOUND' });
+    expectFunctionalError(await setSeasonSlotWindow({ throwOnError: false, client: member.client, path: { seasonSlotId: windowed }, body }), { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
 
     // The sync places a game in the first window holding it, so the competition's windows never overlap.
-    expectFunctionalError(await setSeasonSlotWindow({ client: admin.client, path: { seasonSlotId: windowed }, body: { ...body, endsAt: '2028-01-02T00:00:00.000Z' } }), { status: 422, code: 'SEASON_SLOT_WINDOW_OVERLAPS' });
+    expectFunctionalError(await setSeasonSlotWindow({ throwOnError: false, client: admin.client, path: { seasonSlotId: windowed }, body: { ...body, endsAt: '2028-01-02T00:00:00.000Z' } }), { status: 422, code: 'SEASON_SLOT_WINDOW_OVERLAPS' });
     const kept = await getFunctionalPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: windowed }, select: { windowEndsAt: true } });
     expect(kept.windowEndsAt).toEqual(new Date(body.endsAt));
 
     // Once the slot has completed its window is locked, since the sync would re-place its played games.
     await setSlotStatusByHand(getFunctionalPrisma(), [windowed], 'COMPLETED', admin.userId);
-    expectFunctionalError(await setSeasonSlotWindow({ client: admin.client, path: { seasonSlotId: windowed }, body }), { status: 409, code: 'SEASON_SLOT_WINDOW_LOCKED' });
+    expectFunctionalError(await setSeasonSlotWindow({ throwOnError: false, client: admin.client, path: { seasonSlotId: windowed }, body }), { status: 409, code: 'SEASON_SLOT_WINDOW_LOCKED' });
   });
 });

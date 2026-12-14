@@ -92,14 +92,14 @@ describe('SDK Functional: Provider switch', () => {
     const kicker = await database.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code: 'K', displayOrder: 1, isFieldEligible: true }, select: { id: true } });
     await database.sportLeaguePositionProviderMapping.create({ data: { sportLeagueId: league.id, sportLeaguePositionId: kicker.id, sportLeagueProviderMappingId: league.currentMappingId, providerCode: 'K' } });
 
-    const queued = await queueProviderRemap({ client: admin.client, path: { sportLeagueId: league.id }, body: { syncProviderLeagueId: league.nextProviderLeagueId } });
+    const queued = await queueProviderRemap({ throwOnError: false, client: admin.client, path: { sportLeagueId: league.id }, body: { syncProviderLeagueId: league.nextProviderLeagueId } });
     expect(queued.response?.status).toBe(202);
     await awaitRemap(league.id);
     const [error] = await database.providerSyncFinding.findMany({ where: { sportLeagueId: league.id, status: ProviderSyncFindingStatus.OPEN }, select: { id: true, kind: true, severity: true } });
 
-    const refused = await updateSportLeague({ client: admin.client, path: { sportLeagueId: league.id }, body: { syncProviderLeagueId: league.nextProviderLeagueId } });
-    const resolved = await changeProviderSyncFindingStatus({ client: admin.client, path: { findingId: error.id }, body: { action: 'RESOLVE' } });
-    const switched = await updateSportLeague({ client: admin.client, path: { sportLeagueId: league.id }, body: { syncProviderLeagueId: league.nextProviderLeagueId } });
+    const refused = await updateSportLeague({ throwOnError: false, client: admin.client, path: { sportLeagueId: league.id }, body: { syncProviderLeagueId: league.nextProviderLeagueId } });
+    const resolved = await changeProviderSyncFindingStatus({ throwOnError: false, client: admin.client, path: { findingId: error.id }, body: { action: 'RESOLVE' } });
+    const switched = await updateSportLeague({ throwOnError: false, client: admin.client, path: { sportLeagueId: league.id }, body: { syncProviderLeagueId: league.nextProviderLeagueId } });
 
     expect(error).toEqual(expect.objectContaining({ kind: ProviderSyncFindingKind.REMAP_MAPPING_MISSING, severity: ProviderSyncFindingSeverity.ERROR }));
     expectFunctionalError(refused, { status: 409, code: 'PROVIDER_SWITCH_NOT_READY' });
@@ -114,7 +114,7 @@ describe('SDK Functional: Provider switch', () => {
     const league = await footballLeagueMappedTwice();
     const current = await getFunctionalPrisma().providerLeague.findFirstOrThrow({ where: { code: 'nfl', provider: { code: ProviderCode.BALLDONTLIE } }, select: { id: true } });
 
-    const refused = await queueProviderRemap({ client: admin.client, path: { sportLeagueId: league.id }, body: { syncProviderLeagueId: current.id } });
+    const refused = await queueProviderRemap({ throwOnError: false, client: admin.client, path: { sportLeagueId: league.id }, body: { syncProviderLeagueId: current.id } });
 
     expectFunctionalError(refused, { status: 422, code: 'PROVIDER_REMAP_NOT_A_SWITCH' });
   });
@@ -141,7 +141,7 @@ describe('SDK Functional: Provider switch', () => {
       select: { id: true },
     });
 
-    const mapped = await mapProviderSyncFindingParticipant({ client: admin.client, path: { findingId: unmatched.id }, body: { participantId: player.id } });
+    const mapped = await mapProviderSyncFindingParticipant({ throwOnError: false, client: admin.client, path: { findingId: unmatched.id }, body: { participantId: player.id } });
 
     expect(mapped.response?.status).toBe(200);
     expect(await database.participantProviderMapping.findMany({ where: { participantId: player.id }, select: { providerId: true, externalId: true } }))

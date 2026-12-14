@@ -144,7 +144,7 @@ describe('A root admin\'s event and schedule tools (#2687)', () => {
     const eventId = expectDefined(made.data).event.id;
     created.sportEventIds.add(eventId);
 
-    const refreshed = await refreshEventParticipants({ client: admin.client, path: { eventId } });
+    const refreshed = await refreshEventParticipants({ throwOnError: false, client: admin.client, path: { eventId } });
 
     expectFunctionalError(refreshed, { status: 409, code: 'EVENT_NOT_LINKED' });
   });

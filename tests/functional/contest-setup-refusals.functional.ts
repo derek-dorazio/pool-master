@@ -194,7 +194,7 @@ describe('SDK Functional: Create contest refuses a contest its events or rules c
 
   it.each(rows)('refuses %s, and writes no contest', async (_rule, body, refusal) => {
     const before = await getFunctionalPrisma().contest.count({ where: { leagueId } });
-    expectFunctionalError(await createContest({ client: commissioner, path: { id: leagueId }, body: body() }), refusal);
+    expectFunctionalError(await createContest({ throwOnError: false, client: commissioner, path: { id: leagueId }, body: body() }), refusal);
     expect(await getFunctionalPrisma().contest.count({ where: { leagueId } })).toBe(before);
   });
 
@@ -203,7 +203,7 @@ describe('SDK Functional: Create contest refuses a contest its events or rules c
     const contestId = expectDefined(made.data, 'the tiered contest').contest.id;
     expect((await openContest({ client: commissioner, path: { id: leagueId, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
 
-    expectFunctionalError(await deleteContest({ client: commissioner, path: { contestId } }), { status: 400, code: 'CONTEST_DELETE_STATUS_INVALID' });
+    expectFunctionalError(await deleteContest({ throwOnError: false, client: commissioner, path: { contestId } }), { status: 400, code: 'CONTEST_DELETE_STATUS_INVALID' });
     expect(expectDefined((await getContest({ client: commissioner, path: { contestId } })).data).contest.status).toBe(ContestStatus.OPEN);
   });
 });
@@ -289,7 +289,7 @@ describe('SDK Functional: Create contest refuses a game contest its event or gam
   ];
 
   it.each(rows)('refuses %s, and writes no contest', async (_rule, body, refusal) => {
-    expectFunctionalError(await createContest({ client: commissioner, path: { id: leagueId }, body: body() }), refusal);
+    expectFunctionalError(await createContest({ throwOnError: false, client: commissioner, path: { id: leagueId }, body: body() }), refusal);
     expect(await getFunctionalPrisma().contest.count({ where: { leagueId } })).toBe(0);
   });
 });
@@ -314,15 +314,15 @@ describe('SDK Functional: a root admin\'s change to a contest type is refused wh
     const unchanged = { nascar: await db.contestConfigTemplate.findUniqueOrThrow({ where: { id: nascarTiered.id }, include: { slots: true } }), pga: await db.contestConfigTemplate.findUniqueOrThrow({ where: { id: pgaTiered.id }, include: { slots: true } }) };
 
     expectFunctionalError(
-      await updateContestConfigTemplate({ client: a, path: { templateId: nascarTiered.id }, body: { slotDefinitionIds: [expectDefined(firstTournament).id] } }),
+      await updateContestConfigTemplate({ throwOnError: false, client: a, path: { templateId: nascarTiered.id }, body: { slotDefinitionIds: [expectDefined(firstTournament).id] } }),
       { status: 422, code: 'CONTEST_CONFIG_TEMPLATE_UNKNOWN_SLOT' },
     );
     expectFunctionalError(
-      await updateContestConfigTemplate({ client: a, path: { templateId: pgaTiered.id }, body: { coverageMode: TemplateCoverageMode.ALL_LISTED, slotDefinitionIds: [expectDefined(firstTournament).id, expectDefined(secondTournament).id] } }),
+      await updateContestConfigTemplate({ throwOnError: false, client: a, path: { templateId: pgaTiered.id }, body: { coverageMode: TemplateCoverageMode.ALL_LISTED, slotDefinitionIds: [expectDefined(firstTournament).id, expectDefined(secondTournament).id] } }),
       { status: 422, code: 'CONTEST_CONFIG_TEMPLATE_ALL_LISTED_SPANS_EVENTS' },
     );
     expectFunctionalError(
-      await updateContestConfigTemplate({ client: a, path: { templateId: nascarTiered.id }, body: { configuration: { contestType: ContestType.BUDGET_PICK, rosterSize: 3, countedScores: 2, maxEntriesPerSquad: 1 } } }),
+      await updateContestConfigTemplate({ throwOnError: false, client: a, path: { templateId: nascarTiered.id }, body: { configuration: { contestType: ContestType.BUDGET_PICK, rosterSize: 3, countedScores: 2, maxEntriesPerSquad: 1 } } }),
       { status: 422, code: 'CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH' },
     );
     expectFunctionalError(
@@ -337,7 +337,7 @@ describe('SDK Functional: a root admin\'s change to a contest type is refused wh
       { status: 422, code: 'CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH' },
     );
     expectFunctionalError(
-      await updateContestConfigTemplate({ client: a, path: { templateId: randomUUID() }, body: { name: 'No such contest type' } }),
+      await updateContestConfigTemplate({ throwOnError: false, client: a, path: { templateId: randomUUID() }, body: { name: 'No such contest type' } }),
       { status: 404, code: 'CONTEST_CONFIG_TEMPLATE_NOT_FOUND' },
     );
 

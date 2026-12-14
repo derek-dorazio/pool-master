@@ -270,6 +270,7 @@ describe('SDK Functional: one journey per sport and contest type', () => {
       await placeEventsForTemplate([event.id], preset.id);
 
       const contest = await createContest({
+        throwOnError: false,
         client: commissioner.client,
         path: { id: league.id },
         body: { name: `Scenario Pool ${tag}`, sportEventIds: [event.id], contestType, templateId: preset.id },
@@ -297,10 +298,10 @@ describe('SDK Functional: one journey per sport and contest type', () => {
           const lineup = lineupFor(room, index === 0 ? 'FIRST' : 'SECOND');
           lineups.set(entryId, lineup);
           for (const participantId of lineup) {
-            const pick = await selectContestPick({ client: entrant.client, path: { contestId, entryId, sportEventParticipantId: participantId } });
+            const pick = await selectContestPick({ throwOnError: false, client: entrant.client, path: { contestId, entryId, sportEventParticipantId: participantId } });
             expect([pick.response?.status, pick.error]).toEqual([200, undefined]);
           }
-          const submitted = await submitContestEntry({ client: entrant.client, path: await entrySlotPath(entrant.client, contestId, entryId, event.id) });
+          const submitted = await submitContestEntry({ throwOnError: false, client: entrant.client, path: await entrySlotPath(entrant.client, contestId, entryId, event.id) });
           expect([submitted.response?.status, submitted.error]).toEqual([200, undefined]);
         }
       }
