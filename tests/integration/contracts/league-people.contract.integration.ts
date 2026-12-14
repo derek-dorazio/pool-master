@@ -555,6 +555,21 @@ describeRepositoryContract<LeaguePeople>(
       });
     });
 
+    describe('SquadRepository.create', () => {
+      it('refuses a name another squad of the same league holds, an inactive one too, as a taken SQUAD_NAME key; another league may use it', async () => {
+        const w = world();
+        const home = await league(w);
+        const away = await league(w);
+        const owner = await user(w);
+        const retired = await squad(w, home, owner, { isActive: false });
+
+        const refused: unknown = await squad(w, home, owner, { name: retired.name }).catch((error: unknown) => error);
+
+        expect(takenKeyOf(refused)).toBe(UniqueKey.SQUAD_NAME);
+        await expect(squad(w, away, owner, { name: retired.name })).resolves.toMatchObject({ name: retired.name, leagueId: away.id });
+      });
+    });
+
     describe('SquadRepository.editDetails', () => {
       it('changes the name given on that squad only, keeping the icon left out', async () => {
         const w = world();
