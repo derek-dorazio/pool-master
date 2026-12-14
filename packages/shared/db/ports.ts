@@ -28,7 +28,7 @@ import type {
   Squad,
   SquadMembership,
   SquadOwnerInvitation,
-  User, EventEmailDelivery, LeagueFeatureSwitch, TimeFormat, ColorScheme, UserStatus, PredictionVoidReason, ContestType
+  User, EventEmailDelivery, LeagueFeatureSwitch, TimeFormat, ColorScheme, UserStatusMove, PredictionVoidReason, ContestType
 } from '../domain';
 
 import type { ParticipantRanking } from './sport-catalog-ports';
@@ -114,10 +114,11 @@ export interface UserRepository {
    * `credentials` is a second parameter rather than a field on `User` because the domain
    * `User` deliberately carries no `passwordHash` — it is a secret, and nothing that reads
    * a user should be handed one. Registration still has to set it, so the create operation
-   * takes it separately. Omit it for a provider-authenticated account.
+   * takes it separately. Omit it for a provider-authenticated account. An account is created
+   * in `USER_INITIAL_STATUS`; its status moves only through `moveStatus`.
    */
   create(
-    user: Omit<User, 'id' | 'createdAt' | 'updatedAt'>,
+    user: Omit<User, 'id' | 'createdAt' | 'updatedAt' | 'status'>,
     credentials?: { passwordHash?: string },
   ): Promise<User>;
 
@@ -136,7 +137,7 @@ export interface UserRepository {
    * Moves the account from `from` to `to` in one write that matches only while it still has
    * status `from` (#3020): the user as moved, or null when another request moved it first.
    */
-  moveStatus(id: string, from: UserStatus, to: UserStatus): Promise<User | null>;
+  moveStatus(id: string, move: UserStatusMove): Promise<User | null>;
 
   /**
    * Stamps when the user last started a session (#1882): signing in, signing up, or a session
@@ -344,7 +345,8 @@ export interface LeagueMembershipRepository {
    * Due: a since-window: the members who joined since the digest's last run.
    */
   findActiveJoinedSince(since: Date): Promise<LeagueMembership[]>;
-  create(membership: Omit<LeagueMembership, 'id' | 'createdAt' | 'updatedAt'>): Promise<LeagueMembership>;
+  /** Creates the membership in `LEAGUE_MEMBERSHIP_INITIAL_STATUS` (ACTIVE). */
+  create(membership: Omit<LeagueMembership, 'id' | 'createdAt' | 'updatedAt' | 'status'>): Promise<LeagueMembership>;
   /** Gives the member a new role in the league. */
   changeRole(id: string, role: LeagueRole): Promise<LeagueMembership>;
   /**
@@ -431,8 +433,9 @@ export interface SquadMembershipRepository {
    * (#1336): one row for each pair that has a squad, in no order.
    */
   findByLeagueUsersWithSquadName(people: readonly LeagueUser[]): Promise<SquadMembershipWithSquadName[]>;
+  /** Creates the membership in `SQUAD_MEMBERSHIP_INITIAL_STATUS` (ACTIVE). */
   create(
-    membership: Omit<SquadMembership, 'id' | 'createdAt' | 'updatedAt'>,
+    membership: Omit<SquadMembership, 'id' | 'createdAt' | 'updatedAt' | 'status'>,
   ): Promise<SquadMembership>;
   /**
    * Seats an INACTIVE owner on their squad again, joined at `joinedAt`, in one write that applies
@@ -497,12 +500,13 @@ export interface LeagueInvitationRepository {
   findByCode(inviteCode: string): Promise<LeagueInvitation | null>;
   /** The league's PENDING invitations to any of the addresses, in one read (#1173). */
   findPendingByEmails(leagueId: string, emails: readonly string[]): Promise<LeagueInvitation[]>;
-  create(invitation: Omit<LeagueInvitation, 'id' | 'createdAt' | 'updatedAt'>): Promise<LeagueInvitation>;
+  /** Creates the invitation in `LEAGUE_INVITATION_INITIAL_STATUS` (PENDING). */
+  create(invitation: Omit<LeagueInvitation, 'id' | 'createdAt' | 'updatedAt' | 'status'>): Promise<LeagueInvitation>;
   /**
    * `create` for several invitations in one write (#1173), answered in the order given. Each
    * comes with its id, so its invite email can be worked out before either is written (#1357).
    */
-  createMany(invitations: readonly Omit<LeagueInvitation, 'createdAt' | 'updatedAt'>[]): Promise<LeagueInvitation[]>;
+  createMany(invitations: readonly Omit<LeagueInvitation, 'createdAt' | 'updatedAt' | 'status'>[]): Promise<LeagueInvitation[]>;
   /**
    * Moves a PENDING invitation to REVOKED in one guarded write (#2981). Null when it is no longer
    * PENDING: an acceptance or revoke that committed after the caller's read won.

@@ -151,7 +151,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
     const after = await runWithReadMemo(async () => {
       const before = await squadMemberships.findByLeagueAndUser(league.id, user.id);
       await squadMemberships.create({
-        squadId: squad.id, leagueId: league.id, userId: user.id, status: SquadMembershipStatus.ACTIVE, joinedAt: new Date(),
+        squadId: squad.id, leagueId: league.id, userId: user.id, joinedAt: new Date(),
       });
       return { before, team: await squadMemberships.findByLeagueAndUser(league.id, user.id) };
     });
@@ -179,7 +179,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
     const { user, league, squad } = await seed();
     const { squadMemberships } = repos();
     const membership = await squadMemberships.create({
-      squadId: squad.id, leagueId: league.id, userId: user.id, status: SquadMembershipStatus.ACTIVE, joinedAt: new Date(),
+      squadId: squad.id, leagueId: league.id, userId: user.id, joinedAt: new Date(),
     });
 
     const after = await runWithReadMemo(async () => {

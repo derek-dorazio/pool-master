@@ -7,7 +7,7 @@ import type {
   SquadMembershipRepository,
   SquadRepository,
 } from '@poolmaster/shared/db';
-import { EventEmailDelivery, LeagueFeatureSwitch, LeagueIconKey, LeaguePlan, LeagueRole } from '@poolmaster/shared/domain';
+import { EventEmailDelivery, LeagueFeatureSwitch, LeagueIconKey, LeagueMembershipStatus, LeaguePlan, LeagueRole, SquadMembershipStatus } from '@poolmaster/shared/domain';
 import { buildLeague, buildMembership, buildUser } from '../../factories';
 import {
   fakeLeagueMembershipRepo,
@@ -56,6 +56,7 @@ function createMockMembershipRepo(
   return fakeLeagueMembershipRepo({
     create: mockFn<LeagueMembershipRepository['create']>(async (input) => ({
       ...input,
+      status: LeagueMembershipStatus.ACTIVE,
       id: 'new-membership-id',
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -82,6 +83,7 @@ function createMockSquadMembershipRepo(
   return fakeSquadMembershipRepo({
     create: mockFn<SquadMembershipRepository['create']>(async (input) => ({
       ...input,
+      status: SquadMembershipStatus.ACTIVE,
       id: 'new-squad-membership-id',
       createdAt: new Date(),
       updatedAt: new Date(),

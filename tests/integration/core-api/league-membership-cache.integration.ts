@@ -85,7 +85,7 @@ describe('league membership cache: "not a member" is never kept', () => {
 
     const refused = await request(() => a.memberships.findByLeagueAndUser(league.id, joiner.id));
     await request(() => a.memberships.create({
-      leagueId: league.id, userId: joiner.id, role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE, joinedAt: new Date(),
+      leagueId: league.id, userId: joiner.id, role: LeagueRole.MEMBER, joinedAt: new Date(),
     }));
     const next = await request(() => a.memberships.findByLeagueAndUser(league.id, joiner.id));
 
@@ -100,7 +100,7 @@ describe('league membership cache: "not a member" is never kept', () => {
 
     const refused = await request(() => a.memberships.findByLeagueAndUser(league.id, joiner.id));
     await request(() => b.transaction.run((repos) => repos.leagueMemberships.create({
-      leagueId: league.id, userId: joiner.id, role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE, joinedAt: new Date(),
+      leagueId: league.id, userId: joiner.id, role: LeagueRole.MEMBER, joinedAt: new Date(),
     })));
     const next = await request(() => a.memberships.findByLeagueAndUser(league.id, joiner.id));
 

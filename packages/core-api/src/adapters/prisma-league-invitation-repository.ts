@@ -5,7 +5,7 @@
 import { Prisma, type LeagueInvitation as PrismaLeagueInvitation, type PrismaClient } from '@prisma/client';
 import type { LeagueInvitationRepository } from '@poolmaster/shared/db';
 import type { LeagueInvitation } from '@poolmaster/shared/domain';
-import { InvitationStatus as SharedInvitationStatus } from '@poolmaster/shared/domain';
+import { InvitationStatus as SharedInvitationStatus, LEAGUE_INVITATION_INITIAL_STATUS } from '@poolmaster/shared/domain';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
 
 /** One PENDING invitation per address in a league: the migration's partial unique index (#2870). */
@@ -46,14 +46,14 @@ export class PrismaLeagueInvitationRepository implements LeagueInvitationReposit
   }
 
   async create(
-    invitation: Omit<LeagueInvitation, 'id' | 'createdAt' | 'updatedAt'>,
+    invitation: Omit<LeagueInvitation, 'id' | 'createdAt' | 'updatedAt' | 'status'>,
   ): Promise<LeagueInvitation> {
     const row = await refusingTakenKeys(PENDING_INVITATION_KEYS, () => this.prisma.leagueInvitation.create({ data: toCreateData(invitation) }));
     return mapToInvitation(row);
   }
 
   async createMany(
-    invitations: readonly Omit<LeagueInvitation, 'createdAt' | 'updatedAt'>[],
+    invitations: readonly Omit<LeagueInvitation, 'createdAt' | 'updatedAt' | 'status'>[],
   ): Promise<LeagueInvitation[]> {
     if (invitations.length === 0) return [];
     const rows = await refusingTakenKeys(PENDING_INVITATION_KEYS, () => this.prisma.leagueInvitation.createManyAndReturn({
@@ -144,13 +144,13 @@ function mapToInvitation(row: PrismaLeagueInvitation): LeagueInvitation {
   };
 }
 
-function toCreateData(invitation: Omit<LeagueInvitation, 'id' | 'createdAt' | 'updatedAt'>) {
+function toCreateData(invitation: Omit<LeagueInvitation, 'id' | 'createdAt' | 'updatedAt' | 'status'>) {
   return {
     leagueId: invitation.leagueId,
     email: invitation.email ?? null,
     inviteCode: invitation.inviteCode,
     inviteType: invitation.inviteType,
-    status: invitation.status,
+    status: LEAGUE_INVITATION_INITIAL_STATUS,
     maxUses: invitation.maxUses,
     currentUses: invitation.currentUses,
     invitedBy: invitation.invitedBy,
