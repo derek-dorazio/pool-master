@@ -22,6 +22,7 @@ import noDuplicateExtractErrorMessage from '../no-duplicate-extract-error-messag
 import noEnvFallbacks from '../no-env-fallbacks.mjs';
 import noHandWrittenQueryStates from '../no-hand-written-query-states.mjs';
 import noInlineDisplayFormat from '../no-inline-display-format.mjs';
+import noLiteralFormBounds from '../no-literal-form-bounds.mjs';
 import noInlineQueryKeys from '../no-inline-query-keys.mjs';
 import noParallelApiTypes from '../no-parallel-api-types.mjs';
 import noWidenedEnumFields from '../no-widened-enum-fields.mjs';
@@ -1408,6 +1409,62 @@ ruleTester.run('no-hand-written-query-states', noHandWrittenQueryStates, {
     {
       code: 'const a = <AsyncPage state={state}>{children}</AsyncPage>;',
       errors: [{ messageId: 'errorWithoutRetry', data: { component: 'AsyncPage' } }],
+    },
+  ],
+});
+
+ruleTester.run('no-literal-form-bounds', noLiteralFormBounds, {
+  valid: [
+    // A bound read from the request schema is the intended route.
+    "z.string().max(requestMaxLength(RegisterRequestSchema.shape.firstName));",
+    "const MAX = requestMaxLength(Schema.shape.name); z.string().max(MAX);",
+    // .min(1) on text or a list says it must be filled in.
+    "z.string().trim().min(1, 'Name is required');",
+    "z.array(tier).min(1, 'Keep at least one tier');",
+    // A chain that does not start at zod is somebody else's min/max.
+    "Math.max(10, value);",
+    "range.min(3);",
+    // A bound the schema field already carries is reused whole.
+    "z.object({ password: RegisterRequestSchema.shape.password });",
+  ],
+  invalid: [
+    {
+      code: "z.string().trim().min(1).max(50, 'Too long');",
+      errors: [{ messageId: 'literalBound', data: { method: 'max', value: '50' } }],
+    },
+    {
+      code: "z.string().min(8);",
+      errors: [{ messageId: 'literalBound', data: { method: 'min', value: '8' } }],
+    },
+    {
+      // A same-file const holding a number is still a typed bound.
+      code: "const MAX_BANDS = 10; z.array(band).max(MAX_BANDS);",
+      errors: [{ messageId: 'literalBound', data: { method: 'max', value: '10' } }],
+    },
+    {
+      code: "z.number().int().min(0).max(10_000);",
+      errors: [
+        { messageId: 'literalBound', data: { method: 'min', value: '0' } },
+        { messageId: 'literalBound', data: { method: 'max', value: '10000' } },
+      ],
+    },
+    {
+      // On a number, .min(1) is a floor the API owns.
+      code: "z.number().int().min(1).nullable();",
+      errors: [{ messageId: 'literalBound', data: { method: 'min', value: '1' } }],
+    },
+    {
+      // Arithmetic on literals is still a typed bound.
+      code: "z.number().max(10 * 1000);",
+      errors: [{ messageId: 'literalBound', data: { method: 'max', value: '10000' } }],
+    },
+    {
+      code: "z.string().length(2);",
+      errors: [{ messageId: 'literalBound', data: { method: 'length', value: '2' } }],
+    },
+    {
+      code: "z.number().gte(-5);",
+      errors: [{ messageId: 'literalBound', data: { method: 'gte', value: '-5' } }],
     },
   ],
 });
