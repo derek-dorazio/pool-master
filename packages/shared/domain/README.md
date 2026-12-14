@@ -42,7 +42,7 @@ are covered by the `sports/` row, not one row each.
 | Event lifecycle transitions | `sport-event-lifecycle.ts` | `isDeclaredSportEventTransition` |
 | A status's declared moves as a type: the statuses a move may start from, and the one argument a repository's `moveStatus` takes | `status-moves.ts` | `StatusMoves`, `FromsInto`, `StatusMove`, `fromsInto`, `statusMoveTo`; one table per status, never a second list of statuses |
 | A contest's status moves, the status it is created in, and the statuses it goes live or settles from | `contest-status.ts` | `CONTEST_STATUS_MOVES`, `CONTEST_INITIAL_STATUS`, `ContestStatusMove`, `CONTEST_GOES_LIVE_FROM`, `CONTEST_SETTLES_FROM`; moved only by `ContestLifecycle` through `ContestRepository.moveStatus` |
-| An entry's status moves for a slot | `contest-entry-status.ts` | `CONTEST_ENTRY_STATUS_MOVES`, `CONTEST_ENTRY_INITIAL_STATUS`, `ContestEntryStatusMove`, `contestEntryStatusMoveTo`; written only by `moveEntrySlotStatus` (`adapters/contest-entry-slot-status.ts`) |
+| An entry's status moves for a slot | `contest-entry-status.ts` | `CONTEST_ENTRY_STATUS_MOVES`, `CONTEST_ENTRY_INITIAL_STATUS`, `ContestEntryStatusMove`, `contestEntryStatusMoveTo`; written only by `moveEntrySlotStatus`, the one writer in the core-api adapters |
 | Release ready checks and the auto-release window | `release-checks.ts` | `releaseCheckHoldOf`, `isWithinAutoReleaseWindow` |
 | Whether an event plays matches or a field | `event-match-format.ts` | `eventPlaysMatches`, `eventPlaysField` |
 | A bracket from its seats | `bracket-seats.ts` | `bracketFromSeats`; seeds come only from seats, never derived |
