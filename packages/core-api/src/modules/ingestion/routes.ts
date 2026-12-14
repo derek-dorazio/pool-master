@@ -17,7 +17,6 @@ import '@poolmaster/shared/dto/ingestion.dto';
 import '@poolmaster/shared/dto/activity.dto';
 import type { LeagueEventsSyncRequest, ProviderRemapRequest } from '@poolmaster/shared/dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { restrictToRootAdmin } from '../../core/root-admin-guard';
 import type { ProviderRegistry } from './core/provider-registry';
 import type { IngestionService } from './ingestion-service';
 import type { ProviderSettingsService } from './provider-settings-service';
@@ -27,6 +26,7 @@ import { toActivityJobDto } from '../../mappers';
 import type { LeagueEventsSync } from '../events/league-events-sync';
 import type { ActivityService } from '../activity/activity-service';
 import type { ProviderRemapService } from './remap/provider-remap-service';
+import { AccessRole } from '../../plugins/route-access';
 
 export interface IngestionModuleOptions {
   ingestionService: IngestionService;
@@ -44,7 +44,6 @@ export interface IngestionModuleOptions {
 
 export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
-  restrictToRootAdmin(fastify);
 
   const envelope = schemaRef('ErrorEnvelope');
   const errors = (...statuses: number[]) =>
@@ -56,6 +55,7 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
   );
 
   fastify.get('/providers', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Ingestion'],
       summary: 'List sports-data providers with their live health and settings',
@@ -67,6 +67,7 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
   });
 
   fastify.patch('/provider-settings/:providerId', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Ingestion'],
       summary: 'Change a provider\'s settings',
@@ -82,6 +83,7 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
   });
 
   fastify.patch('/provider-settings/:providerId/leagues/:providerLeagueId', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Ingestion'],
       summary: 'Change one of a provider\'s leagues',
@@ -103,6 +105,7 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
   });
 
   fastify.get('/sync-runs/:syncRunId', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Ingestion'],
       summary: 'Read one provider sync run with its detailed diagnostics',
@@ -119,6 +122,7 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
   });
 
   fastify.post('/events/:eventId/sync', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Ingestion'],
       summary: 'Sync an event now',
@@ -137,6 +141,7 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
   });
 
   fastify.post('/sport-leagues/:sportLeagueId/events-sync', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Ingestion'],
       summary: 'Sync a sport league\'s events now',
@@ -164,6 +169,7 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
   });
 
   fastify.post('/sport-leagues/:sportLeagueId/provider-remap', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Ingestion'],
       summary: 'Re-map a sport league onto another provider league',
