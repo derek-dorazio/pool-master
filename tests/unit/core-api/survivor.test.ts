@@ -806,6 +806,12 @@ describe('ContestService.getSurvivorLeaderboard', () => {
     context.world.contests.set(context.contest.id, { ...context.contest, contestType: ContestType.PICK_EM });
     await expect(context.leaderboard()).rejects.toBeInstanceOf(ContestOperationError);
   });
+
+  it('refuses the board of a survivor contest with no stored rules, rather than assume one life for it', async () => {
+    const context = setup();
+    const service = new ContestService({ ...context.deps, configurations: { ...context.deps.configurations, findByContest: async () => null } });
+    await expect(service.getSurvivorLeaderboard(context.contest.id, context.userOf('Alice'))).rejects.toThrow('has no survivor rules');
+  });
 });
 
 describe('ContestSettlementService — a survivor contest', () => {
