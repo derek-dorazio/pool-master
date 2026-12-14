@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { getSelectionState, type SelectionStateResponse } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 
 /**
@@ -16,9 +15,6 @@ export function useSelectionStateQuery(contestId: string, entryId: string | null
         path: { contestId },
         ...(entryId === null ? {} : { query: sportEventId === undefined ? { entryId } : { entryId, sportEventId } }),
       });
-      if (!response.data) {
-        throwApiError(response.error, 'Selection state response is missing data.');
-      }
       return response.data;
     },
     enabled: Boolean(contestId) && entryId !== '',

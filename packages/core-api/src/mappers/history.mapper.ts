@@ -109,14 +109,12 @@ export function toPerpetualTrophyDto(view: PerpetualTrophyView): PerpetualTrophy
     templateId: view.templateId,
     slotDefinitionIds: [...view.slotDefinitionIds],
     name: view.name,
-    templateName: view.templateName,
     sportLeagueName: view.sportLeagueName,
     contestType: view.contestType,
     plates: view.plates.map((plate) => ({
       seasonId: plate.seasonId,
       seasonName: plate.seasonName,
       year: plate.year,
-      contestIds: [...plate.contestIds],
       winners: plate.winners.map(toChampionshipSquadDto),
     })),
   };

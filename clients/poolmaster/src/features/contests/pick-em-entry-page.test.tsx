@@ -246,7 +246,7 @@ describe('Pick\'em contest entry page', () => {
     });
     primeMocks({ week: pickEmWeekFixture({ games: picked, tiebreakerValue: 44, canSubmit: true }) });
     submitGamePicksMock.mockResolvedValue({
-      data: pickEmWeekFixture({ games: picked, tiebreakerValue: 44, status: 'SUBMITTED', submittedAt: '2099-09-02T12:00:00.000Z' }),
+      data: pickEmWeekFixture({ games: picked, tiebreakerValue: 44, status: 'SUBMITTED' }),
     });
     renderPickEmEntry();
 

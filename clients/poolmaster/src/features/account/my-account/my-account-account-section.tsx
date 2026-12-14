@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { UserStatus } from '@poolmaster/shared/domain';
 import { deleteUser, disableUser, enableUser, type UserDto } from '@/lib/api';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { useAuth } from '@/features/auth/auth-context';
 import { AUTH_ME_QUERY_KEY, setAuthSessionUser } from '@/features/auth/auth-session-cache';
 import { Button, ConfirmDialog, HelpTip, SectionCard, SectionRow, SectionRows, useMutationActionWorkflow } from '@/features/shared/ui';
@@ -14,12 +14,11 @@ import { accountActionError } from './my-account-helpers';
 type AccountDialog = 'lifecycle' | 'delete' | null;
 
 /** The SDK's own answer to inactivate or reactivate: no shape of our own to drift from it. */
-type AccountStatusCall = () => ReturnType<typeof disableUser<false>> | ReturnType<typeof enableUser<false>>;
+type AccountStatusCall = () => ReturnType<typeof disableUser<true>> | ReturnType<typeof enableUser<true>>;
 
 /** Inactivating or reactivating the account: the same call shape, session update and toast. */
 function useAccountStatusAction(
   call: AccountStatusCall,
-  missingDataMessage: string,
   successTitle: string,
   onClose: () => void,
 ) {
@@ -27,9 +26,6 @@ function useAccountStatusAction(
   return useMutationActionWorkflow({
     action: async () => {
       const response = await call();
-      if (!response.data?.user) {
-        throwApiError(response.error, missingDataMessage);
-      }
       return response.data.user;
     },
     onSuccess: (updatedUser) => {
@@ -56,13 +52,11 @@ export function MyAccountAccountSection({ user }: { user: UserDto }) {
 
   const inactivateAction = useAccountStatusAction(
     () => disableUser({ path: { userId: SELF_USER_ID } }),
-    'Inactivate-account response is missing data.',
     displayString('page.account.accountAccountInactivated'),
     () => setDialog(null),
   );
   const reactivateAction = useAccountStatusAction(
     () => enableUser({ path: { userId: SELF_USER_ID } }),
-    'Reactivate-account response is missing data.',
     displayString('page.account.accountAccountReactivated'),
     () => setDialog(null),
   );
@@ -70,9 +64,6 @@ export function MyAccountAccountSection({ user }: { user: UserDto }) {
   const deleteAction = useMutationActionWorkflow({
     action: async (confirmationEmail: string) => {
       const response = await deleteUser({ path: { userId: SELF_USER_ID }, body: { email: confirmationEmail } });
-      if (!response.data?.success) {
-        throwApiError(response.error, 'Delete-account response is missing data.');
-      }
       return response.data;
     },
     onSuccess: () => setEmailConfirmation(''),

@@ -3,7 +3,6 @@
  * transaction against real Postgres: when the outbox write fails, neither is kept, so the same
  * paste again invites and emails everyone instead of skipping them as pending.
  */
-import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import type { InvitationEmailTransaction } from '@poolmaster/shared/db';
 import { LeagueIconKey, LeaguePlan } from '@poolmaster/shared/domain';
 import {
@@ -22,8 +21,7 @@ import {
   getAppPrisma,
   getPrisma,
   setupIntegrationTests,
-  teardownIntegrationTests,
-} from '../helpers';
+  teardownIntegrationTests, leagueMembershipCache } from '../helpers';
 
 const LEAGUE_CODE = `INVMAIL${Date.now().toString(36).toUpperCase()}`;
 

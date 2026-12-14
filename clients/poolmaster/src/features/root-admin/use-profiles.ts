@@ -13,7 +13,6 @@ import {
   type PlatformScoringProfileDto,
   type PlatformTierProfileDto,
 } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 
 /** The platform's tier profiles (#1844), by name: what a sport league can name. */
@@ -22,9 +21,6 @@ export function usePlatformTierProfilesQuery() {
     queryKey: QueryKeys.rootAdmin.platformTierProfiles,
     queryFn: async (): Promise<PlatformTierProfileDto[]> => {
       const response = await listPlatformTierProfiles();
-      if (!response.data) {
-        throwApiError(response.error, 'Tier profiles response is missing data.');
-      }
       return response.data.platformTierProfiles;
     },
     retry: false,
@@ -37,9 +33,6 @@ export function usePlatformPricingProfilesQuery() {
     queryKey: QueryKeys.rootAdmin.platformPricingProfiles,
     queryFn: async (): Promise<PlatformPricingProfileDto[]> => {
       const response = await listPlatformPricingProfiles();
-      if (!response.data) {
-        throwApiError(response.error, 'Pricing profiles response is missing data.');
-      }
       return response.data.platformPricingProfiles;
     },
     retry: false,
@@ -52,9 +45,6 @@ export function usePlatformScoringProfilesQuery() {
     queryKey: QueryKeys.rootAdmin.platformScoringProfiles,
     queryFn: async (): Promise<PlatformScoringProfileDto[]> => {
       const response = await listPlatformScoringProfiles();
-      if (!response.data) {
-        throwApiError(response.error, 'Scoring profiles response is missing data.');
-      }
       return response.data.platformScoringProfiles;
     },
     retry: false,
@@ -67,9 +57,6 @@ export function usePlatformRatingProfilesQuery() {
     queryKey: QueryKeys.rootAdmin.platformRatingProfiles,
     queryFn: async (): Promise<PlatformRatingProfileListResponse> => {
       const response = await listPlatformRatingProfiles();
-      if (!response.data) {
-        throwApiError(response.error, 'Rating profiles response is missing data.');
-      }
       return response.data;
     },
     retry: false,
@@ -82,9 +69,6 @@ export function usePlatformPointsProfilesQuery() {
     queryKey: QueryKeys.rootAdmin.platformPointsProfiles,
     queryFn: async (): Promise<PlatformPointsProfileDto[]> => {
       const response = await listPlatformPointsProfiles();
-      if (!response.data) {
-        throwApiError(response.error, 'Points profiles response is missing data.');
-      }
       return response.data.platformPointsProfiles;
     },
     retry: false,
@@ -97,9 +81,6 @@ export function usePlatformChampionshipProfilesQuery() {
     queryKey: QueryKeys.rootAdmin.platformChampionshipProfiles,
     queryFn: async (): Promise<PlatformChampionshipProfileDto[]> => {
       const response = await listPlatformChampionshipProfiles();
-      if (!response.data) {
-        throwApiError(response.error, 'Championship profiles response is missing data.');
-      }
       return response.data.platformChampionshipProfiles;
     },
     retry: false,

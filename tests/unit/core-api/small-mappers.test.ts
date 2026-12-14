@@ -319,19 +319,19 @@ describe('toEmailTestResponseDto', () => {
 });
 
 describe('auth mappers', () => {
-  const tokens = { accessToken: 'a', refreshToken: 'r', csrfToken: 'c', expiresIn: 900, sessionId: 's' };
+  const tokens = { accessToken: 'a', refreshToken: 'r', csrfToken: 'c', sessionId: 's' };
 
   it('answers a sign-in with the user and the tokens, never the session id', () => {
     const user = buildUser({ id: 'u1' });
 
     const dto = toAuthResponse(user, tokens);
 
-    expect(dto.tokens).toEqual({ accessToken: 'a', refreshToken: 'r', csrfToken: 'c', expiresIn: 900 });
+    expect(dto.tokens).toEqual({ accessToken: 'a', refreshToken: 'r', csrfToken: 'c' });
     expect(dto.user.id).toBe('u1');
   });
 
   it('answers a refresh with the new tokens, never the session id', () => {
-    expect(toTokenRefreshResponse(tokens)).toEqual({ accessToken: 'a', refreshToken: 'r', csrfToken: 'c', expiresIn: 900 });
+    expect(toTokenRefreshResponse(tokens)).toEqual({ accessToken: 'a', refreshToken: 'r', csrfToken: 'c' });
   });
 });
 
@@ -554,10 +554,9 @@ describe('toGamePicksResponse', () => {
     expect(toGamePicksResponse(view([], null)).slate).toBeNull();
   });
 
-  it('sends a game with no pick as a null pick, an unsubmitted entry\'s submission time as null, and the contest\'s tiebreaker with its range', () => {
+  it('sends a game with no pick as a null pick, and the contest\'s tiebreaker with its range', () => {
     const dto = toGamePicksResponse(view([game({})], null));
 
-    expect(dto.submittedAt).toBeNull();
     expect(dto.tiebreaker).toEqual({ kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 });
     expect(dto.games[0]).toEqual(expect.objectContaining({ sportEventRoundMatchId: 'm1', matchNumber: 3, kickoff: ISO, pick: null }));
   });
@@ -565,7 +564,6 @@ describe('toGamePicksResponse', () => {
   it('sends an unscored pick\'s outcome and points as null', () => {
     const dto = toGamePicksResponse(view([game({ pick })], AT));
 
-    expect(dto.submittedAt).toBe(ISO);
     expect(dto.games[0].pick).toEqual({
       sportEventParticipantId: 'h', fedSeasonSeatId: null, sideNumber: HOME_SIDE, confidence: 2, pickedAt: ISO, outcome: null, points: null, survivorOutcome: null,
     });

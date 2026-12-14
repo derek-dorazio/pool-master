@@ -88,7 +88,7 @@ describe('toContestListResponse', () => {
     expect(response.contests[0]?.sportEvents.map((event) => event.endDate)).toEqual(['2026-04-12T23:00:00.000Z', null]);
   });
 
-  it('lists a contest\'s covered slots in play order, each with its event, kind, status, competition and entry slot (the contest\'s one, for a contest picked once), and dates as ISO strings (#2014, 18.A0)', () => {
+  it('lists a contest\'s covered slots in play order, each with its event, kind, status, competition code and entry slot (the contest\'s one, for a contest picked once), and dates as ISO strings (#2014, 18.A0)', () => {
     const week14 = buildCoveredSlot({ seasonSlotId: 'slot-14', contestSeasonSlotId: 'contest-slot-slot-14', slotDefinitionId: 'def-14', key: 'WEEK_14', slotKind: SlotKind.WEEK, weekNumber: 14, sportEventId: 'event-1', startsAt: new Date('2026-12-06T18:00:00.000Z') });
     const week15 = buildCoveredSlot({ seasonSlotId: 'slot-15', contestSeasonSlotId: 'contest-slot-slot-15', slotDefinitionId: 'def-15', key: 'WEEK_15', slotKind: SlotKind.WEEK, weekNumber: 15, status: SeasonSlotStatus.IN_PROGRESS, competitionName: 'Regular season' });
     const response = toContestListResponse(
@@ -98,8 +98,8 @@ describe('toContestListResponse', () => {
     );
 
     expect(response.contests[0]?.coveredSlots).toEqual([
-      { seasonSlotId: 'slot-14', contestSeasonSlotId: 'contest-slot-slot-14', slotDefinitionId: 'def-14', key: 'WEEK_14', name: null, slotKind: SlotKind.WEEK, weekNumber: 14, status: SeasonSlotStatus.SCHEDULED, startsAt: '2026-12-06T18:00:00.000Z', endsAt: null, sportEventId: 'event-1', entrySlotId: 'contest-slot-slot-14', competitionCode: 'REGULAR', competitionName: null },
-      { seasonSlotId: 'slot-15', contestSeasonSlotId: 'contest-slot-slot-15', slotDefinitionId: 'def-15', key: 'WEEK_15', name: null, slotKind: SlotKind.WEEK, weekNumber: 15, status: SeasonSlotStatus.IN_PROGRESS, startsAt: null, endsAt: null, sportEventId: null, entrySlotId: 'contest-slot-slot-14', competitionCode: 'REGULAR', competitionName: 'Regular season' },
+      { seasonSlotId: 'slot-14', contestSeasonSlotId: 'contest-slot-slot-14', slotDefinitionId: 'def-14', key: 'WEEK_14', name: null, slotKind: SlotKind.WEEK, weekNumber: 14, status: SeasonSlotStatus.SCHEDULED, startsAt: '2026-12-06T18:00:00.000Z', endsAt: null, sportEventId: 'event-1', entrySlotId: 'contest-slot-slot-14', competitionCode: 'REGULAR' },
+      { seasonSlotId: 'slot-15', contestSeasonSlotId: 'contest-slot-slot-15', slotDefinitionId: 'def-15', key: 'WEEK_15', name: null, slotKind: SlotKind.WEEK, weekNumber: 15, status: SeasonSlotStatus.IN_PROGRESS, startsAt: null, endsAt: null, sportEventId: null, entrySlotId: 'contest-slot-slot-14', competitionCode: 'REGULAR' },
     ]);
   });
 
@@ -442,16 +442,16 @@ describe('contest entry mappers', () => {
     updatedAt: CREATED,
   };
 
-  it('hides an entry\'s picks when none are given, sending no tiebreaker and an unsubmitted slot\'s time as null', () => {
+  it('hides an entry\'s picks when none are given, sending no tiebreaker and each slot\'s status alone', () => {
     const dto = toContestEntryDto(row, { name: 'Squad' });
 
     expect(dto).not.toHaveProperty('participants');
     expect(dto.tiebreakerValue).toBeNull();
     expect(dto.squadName).toBe('Squad');
-    expect(dto.slots.map((slot) => slot.submittedAt)).toEqual([CREATED.toISOString(), null]);
+    expect(dto.slots.map((slot) => Object.keys(slot).sort())).toEqual([['contestSeasonSlotId', 'status'], ['contestSeasonSlotId', 'status']]);
   });
 
-  it('shows an entry\'s picks when given, an omitted status as null', () => {
+  it('shows an entry\'s picks when given, each with its field row and when it was picked', () => {
     const dto = toContestEntryDto({ ...row, tiebreakerValue: 140 }, { name: 'Squad' }, [
       { pickId: 'p1', sportEventParticipantId: 'sep-1', sportEventId: 'event-1', participantId: 'x1', participantName: 'One', pickedAt: CREATED },
       {
@@ -460,22 +460,21 @@ describe('contest entry mappers', () => {
         sportEventId: 'event-1',
         participantId: 'x2',
         participantName: 'Two',
-        participantStatus: 'ACTIVE',
         pickedAt: CREATED,
       },
     ]);
 
     expect(dto.tiebreakerValue).toBe(140);
-    expect(dto.participants?.map((pick) => pick.participantStatus)).toEqual([null, 'ACTIVE']);
+    expect(dto.participants?.map((pick) => [pick.sportEventParticipantId, pick.pickedAt])).toEqual([['sep-1', CREATED.toISOString()], ['sep-2', CREATED.toISOString()]]);
   });
 
   it('wraps an entry for its single, detail, list and own-entries responses, the list counting its entries', () => {
     const entry = toContestEntryDto(row, { name: 'Squad' });
 
     expect(toContestEntryResponse('contest-1', entry)).toEqual({ contestId: 'contest-1', entry });
-    expect(toContestEntryDetailResponse('contest-1', entry, true)).toEqual({ contestId: 'contest-1', picksRevealed: true, entry });
-    expect(toContestEntryListResponse({ contestId: 'contest-1', entries: [entry, entry], picksRevealed: false }))
-      .toEqual({ contestId: 'contest-1', total: 2, picksRevealed: false, entries: [entry, entry] });
+    expect(toContestEntryDetailResponse('contest-1', entry)).toEqual({ contestId: 'contest-1', entry });
+    expect(toContestEntryListResponse({ contestId: 'contest-1', entries: [entry, entry] }))
+      .toEqual({ contestId: 'contest-1', total: 2, entries: [entry, entry] });
     const place = { entryId: entry.id, position: 2, tied: false, displayPosition: '2', isOut: false };
     expect(toMyContestEntriesResponse({ entries: [entry], places: [place] })).toEqual({ entries: [entry], places: [place] });
   });

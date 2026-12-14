@@ -1,0 +1,26 @@
+# What the CodeQL workflow (.github/workflows/codeql.yml) scans, and with which queries.
+# The default query suite runs, less the one query excluded below. See
+# docs/CI-AND-QUALITY-GATES.md "CodeQL code scanning".
+name: PoolMaster CodeQL
+
+# Test code is never deployed, so no outside caller reaches it. Everything else stays in scope:
+# application source, scripts, the generated SDK and the workflows.
+paths-ignore:
+  - tests
+  - '**/*.test.ts'
+  - '**/*.test.tsx'
+  - clients/poolmaster/e2e
+
+query-filters:
+  # "Missing rate limiting" does not check that a route is limited. It looks for a rate-limit
+  # plugin registered on the same app variable, or a literal `config.rateLimit` in one call form.
+  # Here it flags routes that are limited (root-admin-only routes, through rootAdminRateLimitPlugin)
+  # and would pass a limiter that limits nothing.
+  #
+  # What holds its job instead, and what does not yet: root-admin-only routes are limited by
+  # rootAdminRateLimitPlugin and proven by tests/integration/core-api/root-admin-rate-limit.integration.ts;
+  # sign-in, sign-up, password reset and client logs have their own limits. Other member routes
+  # and public reads have NO request limit yet. #3227 closes that for every route, and until it
+  # lands nothing checks it.
+  - exclude:
+      id: js/missing-rate-limiting

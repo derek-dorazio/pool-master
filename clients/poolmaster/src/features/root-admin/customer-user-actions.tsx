@@ -4,7 +4,7 @@ import { PasswordResetLinkOutcome, UserStatus } from '@poolmaster/shared/domain'
 import { deleteUser, resetUserPassword, setUserStatus, type CustomerUserDto } from '@/lib/api';
 import { MY_ACCOUNT_PATH } from '@/features/account/user-routing';
 import { Button, ConfirmDialog, HelpTip, Input, LinkButton, Select, showToast, Text, type DetailAction } from '@/features/shared/ui';
-import { ApiError, extractErrorMessage, throwApiError } from '@/lib/errors';
+import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { customerUserName } from './customer-user-facts';
@@ -63,9 +63,6 @@ export function useCustomerUserActions({
   const resetPasswordMutation = useInvalidatingMutation({
     mutationFn: async () => {
       const response = await resetUserPassword({ path: { userId: user.id } });
-      if (!response.data?.outcome) {
-        throwApiError(response.error, 'Reset-password response is missing its outcome.');
-      }
       return response.data.outcome;
     },
     onSuccess: (outcome) => {
@@ -84,9 +81,6 @@ export function useCustomerUserActions({
       // The SDK resolves a refusal rather than throwing, so the response is checked: a refused
       // change (the last root admin) must keep the dialog open with its reason.
       const response = await setUserStatus({ path: { userId: user.id }, body: { status } });
-      if (!response.data?.user) {
-        throwApiError(response.error, 'Status response is missing the updated user.');
-      }
       return response.data.user.status;
     },
     onSuccess: (status) => {
@@ -99,10 +93,7 @@ export function useCustomerUserActions({
   const deleteMutation = useInvalidatingMutation({
     mutationFn: async () => {
       // The typed email only gates the button; the server compares exactly, so send the account's own.
-      const response = await deleteUser({ path: { userId: user.id }, body: { email: user.email } });
-      if (!response.data?.success) {
-        throwApiError(response.error, 'Delete-user response is missing success confirmation.');
-      }
+      await deleteUser({ path: { userId: user.id }, body: { email: user.email } });
     },
     onSuccess: () => {
       showToast({ title: `Deleted ${name}`, tone: 'success' });

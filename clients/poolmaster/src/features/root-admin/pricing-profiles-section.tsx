@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { formatDollars } from '@poolmaster/shared/domain';
 import { deletePlatformPricingProfile, type PlatformPricingProfileDto } from '@/lib/api';
 import { Button, DataGrid, QueryState, RowActionsMenu, SectionCard } from '@/features/shared/ui';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { PlatformPricingProfileEditor } from './pricing-profile-editor';
 import { ProfileDeleteDialog } from './profile-delete-dialog';
@@ -136,8 +136,7 @@ export function PlatformPricingProfilesSection() {
           name={deleting.name}
           onClose={() => setDeleting(null)}
           remove={async () => {
-            const response = await deletePlatformPricingProfile({ path: { profileId: deleting.id } });
-            if (response.error) throwApiError(response.error, 'Pricing profile delete failed.');
+            await deletePlatformPricingProfile({ path: { profileId: deleting.id } });
           }}
           testId="root-admin-pricing-profile-delete"
         />

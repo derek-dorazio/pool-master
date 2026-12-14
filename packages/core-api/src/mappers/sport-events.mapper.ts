@@ -68,7 +68,6 @@ export function mapSportEventToDto({
     pricing: tierSetSlot?.pricing ?? null,
     tierLayout: tierSetSlot?.tierLayout ?? null,
     readinessStatus: operationalState.readinessStatus,
-    readinessReasons: operationalState.readinessReasons,
     contestEligible: operationalState.contestEligible,
     contestOpenings: eventContestOpenings({ ...event, participantCount, slots }, offeredContestTypes, now),
     // An event covering no slot has no set to edit.

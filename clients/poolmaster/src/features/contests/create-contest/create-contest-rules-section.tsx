@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { type Sport, sportVocabulary } from '@poolmaster/shared/domain';
 import type { ReactElement } from 'react';
-import { FormSection, InlineError } from '@/features/shared/ui';
+import { FormSection, InlineError, LoadingState } from '@/features/shared/ui';
 import { ContestRulesFields } from '../contest-rules-fields';
 import type { ContestRulesBounds } from '../contest-rules-form';
 import type { ContestScoringBoundsDto } from '@poolmaster/shared/dto';
@@ -11,9 +11,12 @@ import type { CreateContestFormValues } from './create-contest-helpers';
 /**
  * Create contest, step 3: the chosen format's rules, then its scoring settings when the scoring
  * takes any, each with the first thing wrong under it. Any change leaves the preset for Custom.
+ * While the event's presets are loading the rules wait for them, so the default preset that lands
+ * never replaces what the commissioner typed (#3228).
  */
 export function CreateContestRulesSection({
   bounds,
+  isLoadingPresets,
   onChange,
   rulesError,
   salaryCap,
@@ -26,6 +29,8 @@ export function CreateContestRulesSection({
   values,
 }: {
   bounds: ContestRulesBounds;
+  /** The chosen event's presets are still loading. */
+  isLoadingPresets: boolean;
   onChange: (next: Partial<CreateContestFormValues>) => void;
   rulesError: string | null;
   /** The event's salary cap, or null while its field is unpriced. */
@@ -49,26 +54,32 @@ export function CreateContestRulesSection({
       testId="create-contest-rules"
       title={displayString('page.contests.createRulesTitle')}
     >
-      <ContestRulesFields
-        bounds={bounds}
-        onChange={onChange}
-        participant={sportVocabulary(sport).participant}
-        salaryCap={salaryCap}
-        contestType={values.contestType}
-        tierCount={tierCount}
-        values={values}
-      />
-      {rulesError !== null ? <InlineError testId="contest-rules-error">{rulesError}</InlineError> : null}
-      {ScoringFields ? (
-        <ScoringFields
-          bounds={scoringBounds}
-          onChange={onChange}
-          scoresPicks={scoresPicks}
-          values={values}
-          vocabulary={sportVocabulary(sport)}
-        />
-      ) : null}
-      {scoringError !== null ? <InlineError testId="contest-scoring-error">{scoringError}</InlineError> : null}
+      {isLoadingPresets ? (
+        <LoadingState body={displayString('page.contests.createLoadingRules')} rows={2} testId="create-contest-rules-loading" />
+      ) : (
+        <>
+          <ContestRulesFields
+            bounds={bounds}
+            onChange={onChange}
+            participant={sportVocabulary(sport).participant}
+            salaryCap={salaryCap}
+            contestType={values.contestType}
+            tierCount={tierCount}
+            values={values}
+          />
+          {rulesError !== null ? <InlineError testId="contest-rules-error">{rulesError}</InlineError> : null}
+          {ScoringFields ? (
+            <ScoringFields
+              bounds={scoringBounds}
+              onChange={onChange}
+              scoresPicks={scoresPicks}
+              values={values}
+              vocabulary={sportVocabulary(sport)}
+            />
+          ) : null}
+          {scoringError !== null ? <InlineError testId="contest-scoring-error">{scoringError}</InlineError> : null}
+        </>
+      )}
     </FormSection>
   );
 }

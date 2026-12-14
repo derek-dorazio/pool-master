@@ -453,10 +453,10 @@ describe('CupService (#841)', () => {
       const projection = await service.getProjection(LEAGUE, cups.cups[0]?.id ?? '');
 
       expect(projection.contests.map((row) => row.id)).toEqual(['open']);
-      expect(projection.standings.map((row) => [row.squad.name, row.displayPosition, row.points, row.gained, row.movement])).toEqual([
-        ['Eagles', '1', 1800, 800, 0],
-        ['Bogeys', '2', 1650, 1000, 1],
-        ['Birdies', '3', 1450, 650, -1],
+      expect(projection.standings.map((row) => [row.squad.name, row.displayPosition, row.points, row.movement])).toEqual([
+        ['Eagles', '1', 1800, 0],
+        ['Bogeys', '2', 1650, 1],
+        ['Birdies', '3', 1450, -1],
       ]);
     });
 
@@ -469,10 +469,10 @@ describe('CupService (#841)', () => {
       const projection = await service.getProjection(LEAGUE, cups.cups[0]?.id ?? '');
 
       expect(projection.contests).toEqual([]);
-      expect(projection.standings.map((row) => [row.squad.name, row.displayPosition, row.points, row.gained, row.movement])).toEqual([
-        ['Eagles', '1', 1000, 0, 0],
-        ['Birdies', '2', 800, 0, 0],
-        ['Bogeys', '3', 0, 0, 0],
+      expect(projection.standings.map((row) => [row.squad.name, row.displayPosition, row.points, row.movement])).toEqual([
+        ['Eagles', '1', 1000, 0],
+        ['Birdies', '2', 800, 0],
+        ['Bogeys', '3', 0, 0],
       ]);
     });
 

@@ -287,18 +287,6 @@ describe('RootAdminCustomerUsersPage', () => {
     expect(mocks.setUserStatus).not.toHaveBeenCalled();
   });
 
-  it('keeps the status confirm open with a plain reason, no code, when the response carries neither the user nor an API error', async () => {
-    seed();
-    mocks.setUserStatus.mockResolvedValue({ data: {} });
-    renderPage();
-
-    await openUser();
-    fireEvent.change(screen.getByTestId(`${DIALOG}-status-select`), { target: { value: 'SUSPENDED' } });
-    fireEvent.click(await screen.findByTestId(`${DIALOG}-submit-status`));
-
-    expect(await within(screen.getByTestId(`${DIALOG}-status-confirm`)).findByText('Status response is missing the updated user.')).toBeInTheDocument();
-  });
-
   it('closes the reset-password and delete confirms on Escape without calling the server', async () => {
     seed([customer({ status: 'INACTIVE' })]);
     renderPage();

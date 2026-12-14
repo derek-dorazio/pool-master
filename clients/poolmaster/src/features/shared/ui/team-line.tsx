@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { Check, X } from "lucide-react";
-import { Button } from "./button";
+import { buttonVariants } from "./button-variants";
 import { cn } from "./class-names";
 import { SeedChip } from "./seed-chip";
 
@@ -70,21 +70,19 @@ export function TeamLine({
   );
   if (onPick && !isOpen) {
     return (
-      <Button
+      <button
         aria-pressed={isPicked}
-        className={cn(lineClassName, "justify-start font-normal normal-case tracking-normal hover:bg-muted/40", isMirrored && "justify-start")}
+        className={cn(buttonVariants({ size: "xs", variant: "secondary" }), lineClassName, "justify-start font-normal normal-case tracking-normal hover:bg-muted/40", isMirrored && "justify-start")}
         data-mark={mark}
         data-testid={testId}
         disabled={disabled}
         onClick={() => {
           if (!isPicked) onPick();
         }}
-        size="xs"
         type="button"
-        variant="secondary"
       >
         {content}
-      </Button>
+      </button>
     );
   }
   return (

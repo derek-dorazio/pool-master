@@ -42,7 +42,6 @@ export interface TokenPair {
   accessToken: string;
   refreshToken: string;
   csrfToken: string;
-  expiresIn: number;
   sessionId: string;
 }
 
@@ -416,7 +415,6 @@ export class AuthService {
       accessToken,
       refreshToken: refreshTokenValue,
       csrfToken: randomUUID(),
-      expiresIn: ACCESS_TOKEN_EXPIRY,
       sessionId,
     };
   }

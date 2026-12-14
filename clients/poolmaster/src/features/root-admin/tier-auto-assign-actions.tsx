@@ -5,7 +5,7 @@ import {
   Button,
   ConfirmDialog,
 } from '@/features/shared/ui';
-import { extractErrorMessage, throwApiError } from '@/lib/errors';
+import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { valuationWriteKeys } from './use-sport-event';
@@ -43,9 +43,6 @@ export function TierAutoAssignActions({
         path: { eventId, seasonSlotId },
         body: {},
       });
-      if (response.error) {
-        throwApiError(response.error);
-      }
       return response.data;
     },
     // The assignments land on the field's valuations (#236).

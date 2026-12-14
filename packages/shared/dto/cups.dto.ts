@@ -75,7 +75,6 @@ export const CupDtoSchema = z.object({
   championshipYear: z.number().int(),
   sportLeagueId: z.uuid(),
   sportLeagueName: z.string().describe('The sports league, such as "PGA TOUR".'),
-  cupDefinitionId: z.uuid().describe('Which of the sports league\'s cups it is.'),
   nameKind: z.enum(CupName).describe('What the cup is called: its display strings (`cupName.<KIND>`) are its name, its one line and its (?) text. NAMED fills `{{name}}` from `properName`.'),
   properName: z.string().nullable().describe('The proper part of a NAMED cup\'s name ("US Open"), never translated; null for every other kind.'),
   name: z.string().describe('The cup\'s full name in the source language: "2026 PGA TOUR Season Cup".'),
@@ -129,7 +128,6 @@ export const CupProjectedStandingDtoSchema = z.object({
   tied: z.boolean().describe('Whether another squad shares this place.'),
   displayPosition: z.string().describe('The place as shown: "T2" for a shared 2nd.'),
   points: PointsSchema.describe('Points if the live contests ended now (tenths), the counted contests\' included.'),
-  gained: PointsSchema.describe('Points the live contests would add (tenths).'),
   movement: z.number().int().describe('Places gained (positive) or lost (negative) against the standings as they are.'),
 }).describe('One squad\'s place in a cup if its live contests ended now.');
 export type CupProjectedStandingDto = z.infer<typeof CupProjectedStandingDtoSchema>;

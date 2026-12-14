@@ -31,7 +31,7 @@ function buildTeam(overrides: Partial<SquadDto> = {}): SquadDto {
     createdAt: '2026-04-16T00:00:00.000Z',
     updatedAt: '2026-04-16T00:00:00.000Z',
     ...overrides,
-  } as SquadDto;
+  };
 }
 
 interface HarnessProps {

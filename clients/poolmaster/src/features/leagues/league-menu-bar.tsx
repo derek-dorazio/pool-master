@@ -23,9 +23,8 @@ export function LeagueMenuBar({ leagueCode }: { leagueCode: string }) {
       action={canOpenCommissionerTools ? (
         <LinkButton
           aria-label={displayString('page.leagues.commissionerToolsCommissionerTools')}
-          className="max-sm:h-10 max-sm:w-10 max-sm:px-0"
           data-testid="league-menu-commissioner-tools"
-          size="sm"
+          size="smIconOnPhone"
           to={buildLeagueAdminPath(leagueCode)}
           variant="subtle"
         >

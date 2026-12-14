@@ -77,7 +77,7 @@ describe('SDK Functional: password recovery (#847)', () => {
       client: getSdkClient(),
       body: { identifier: user.username, password: 'Recovered-Pass2' },
     });
-    expect(signedIn.data?.user.id).toBe(user.userId);
+    expect(signedIn.data.user.id).toBe(user.userId);
     expect(await awaitSentMailTo(user.email, 1, CHANGED_SUBJECT)).toHaveLength(1);
   });
 

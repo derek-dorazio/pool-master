@@ -262,7 +262,6 @@ export class SelectionService {
       contestType: rules.contestType,
       rosterSize,
       selectionGroups: buildSelectionGroups({ tiers, selectionParticipants }, engine, rosterSize, pickedIds),
-      availableSportEventParticipantIds: [...available],
       pickCount: picked.length,
       isComplete: rosterSize > 0 && engine.findLineupIssues(lineup).length === 0,
       lineupSummary: engine.summarizeLineup({
@@ -1015,7 +1014,6 @@ export class SelectionService {
         engine,
       }),
       selectionGroups: buildSelectionGroups(context, engine, rosterSize, selectedSportEventParticipantIds),
-      availableSportEventParticipantIds: [...availableSportEventParticipantIds],
       myEntryId,
       selectedEntryId: resolvedSelectedEntryId,
       askedEntryHidden: input.selectedEntryId ? !canViewSelectedEntry(input.selectedEntryId) : false,

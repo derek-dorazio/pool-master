@@ -114,7 +114,6 @@ describe('SquadOwnerInvitationService — inviting a co-owner', () => {
       email: 'pat@example.com',
       status: SquadOwnerInvitationStatus.PENDING,
       invitedBy: setup.owner.id,
-      acceptedBy: null,
       replacementForUserId: null,
       team: { id: setup.ownerSquad.id, name: setup.ownerSquad.name },
     });
@@ -135,7 +134,8 @@ describe('SquadOwnerInvitationService — inviting a co-owner', () => {
       email: 'pat@example.com',
     });
 
-    expect(invitation).toMatchObject({ status: SquadOwnerInvitationStatus.ACCEPTED, acceptedBy: pat.id });
+    expect(invitation).toMatchObject({ status: SquadOwnerInvitationStatus.ACCEPTED });
+    expect(setup.world.tables.ownerInvitations.get(invitation.id)?.acceptedBy).toBe(pat.id);
     expect(setup.world.membershipOf(setup.league.id, pat.id)).toMatchObject({
       role: LeagueRole.MEMBER,
       status: LeagueMembershipStatus.ACTIVE,
@@ -511,7 +511,8 @@ describe('SquadOwnerInvitationService — replacing an owner', () => {
       email: 'pat@example.com',
     });
 
-    expect(invitation).toMatchObject({ status: SquadOwnerInvitationStatus.ACCEPTED, acceptedBy: pat.id });
+    expect(invitation).toMatchObject({ status: SquadOwnerInvitationStatus.ACCEPTED });
+    expect(setup.world.tables.ownerInvitations.get(invitation.id)?.acceptedBy).toBe(pat.id);
     expect(ownersOf(setup.world, setup.ownerSquad.id)).toEqual([setup.owner.id, pat.id].sort());
     expect(setup.toldJoined).toEqual([setup.world.membershipOf(setup.league.id, pat.id)]);
   });
@@ -755,7 +756,8 @@ describe('SquadOwnerInvitationService — preview, registration and acceptance',
     const newcomer = setup.world.addUser({ email: 'newcomer@example.com' });
 
     await expect(setup.service.acceptInvitation(invitation.inviteCode, newcomer.id))
-      .resolves.toMatchObject({ status: SquadOwnerInvitationStatus.ACCEPTED, acceptedBy: newcomer.id });
+      .resolves.toMatchObject({ status: SquadOwnerInvitationStatus.ACCEPTED });
+    expect(setup.world.tables.ownerInvitations.get(invitation.id)?.acceptedBy).toBe(newcomer.id);
     expect(setup.world.membershipOf(setup.league.id, newcomer.id)).toMatchObject({
       role: LeagueRole.MEMBER,
       status: LeagueMembershipStatus.ACTIVE,
@@ -786,7 +788,8 @@ describe('SquadOwnerInvitationService — preview, registration and acceptance',
     const lookups = jest.spyOn(setup.world.ownerInvitations, 'findByCode');
 
     await expect(setup.service.acceptForRegisteredInvitee(pending, registered.id))
-      .resolves.toMatchObject({ status: SquadOwnerInvitationStatus.ACCEPTED, acceptedBy: registered.id });
+      .resolves.toMatchObject({ status: SquadOwnerInvitationStatus.ACCEPTED });
+    expect(setup.world.tables.ownerInvitations.get(invitation.id)?.acceptedBy).toBe(registered.id);
     expect(lookups).not.toHaveBeenCalled();
     expect(ownersOf(setup.world, setup.ownerSquad.id)).toEqual([setup.owner.id, registered.id].sort());
   });

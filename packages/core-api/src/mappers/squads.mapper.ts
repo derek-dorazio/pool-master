@@ -36,7 +36,6 @@ export function toSquadDetailsDto(squad: SquadDetails): SquadDto {
   return {
     id: squad.id,
     leagueId: squad.leagueId,
-    createdBy: squad.createdBy,
     name: squad.name,
     iconKey: squad.iconKey,
     isActive: squad.isActive,

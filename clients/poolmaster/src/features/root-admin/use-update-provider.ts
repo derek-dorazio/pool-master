@@ -4,7 +4,6 @@ import {
   type UpdateProviderLeagueData,
   type UpdateProviderSettingsData,
 } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -19,9 +18,6 @@ export function useUpdateProviderSettings({ providerId, onSuccess }: { providerI
   return useInvalidatingMutation({
     mutationFn: async (body: UpdateProviderSettingsData['body']) => {
       const response = await updateProviderSettings({ path: { providerId }, body });
-      if (!response.data?.provider) {
-        throwApiError(response.error, 'Provider settings response is missing data.');
-      }
       return response.data.provider;
     },
     invalidates: PROVIDER_WRITE_INVALIDATES,
@@ -37,9 +33,6 @@ export function useUpdateProviderLeague({ providerId, providerLeagueId, onSucces
   return useInvalidatingMutation({
     mutationFn: async (body: UpdateProviderLeagueData['body']) => {
       const response = await updateProviderLeague({ path: { providerId, providerLeagueId }, body });
-      if (!response.data?.league) {
-        throwApiError(response.error, 'Provider league response is missing data.');
-      }
       return response.data.league;
     },
     invalidates: PROVIDER_WRITE_INVALIDATES,

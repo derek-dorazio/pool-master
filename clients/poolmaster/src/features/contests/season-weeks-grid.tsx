@@ -39,7 +39,7 @@ function OpenToggle({ entryName, isOpen, onToggle, testId }: { entryName: string
     <Button
       aria-expanded={isOpen}
       aria-label={displayString('page.contests.weeksDetailsFor', { entry: entryName })}
-      className="-my-1 flex-none"
+      placement={{ inLine: "sm", noShrink: true }}
       data-testid={testId}
       onClick={onToggle}
       size="xs"

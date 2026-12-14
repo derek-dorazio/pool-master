@@ -67,8 +67,8 @@ function contestService(overrides: Partial<ContestService> = {}) {
     getContest: jest.fn((..._args: unknown[]) => Promise.resolve(contest)),
     getContestEntrySummary: jest.fn((..._args: unknown[]) => Promise.resolve({ totals, myEntryIds: ['entry-1'] })),
     findTierSetSeasonSlots: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['event-1', 'season-slot-1']]))),
-    listEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ entries: [entry], picksRevealed: false })),
-    getEntryDetail: jest.fn((..._args: unknown[]) => Promise.resolve({ entry, picksRevealed: true })),
+    listEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ entries: [entry] })),
+    getEntryDetail: jest.fn((..._args: unknown[]) => Promise.resolve({ entry })),
     getLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve(read(buildContestLeaderboard()))),
     getBracketLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve(read(buildBracketLeaderboard()))),
     getPickEmLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve(read(buildPickEmLeaderboard()))),
@@ -179,14 +179,14 @@ describe('contest read handlers', () => {
     expect(reply).toMatchObject({ statusCode: 404, body: { error: { code: 'CONTEST_NOT_FOUND' } } });
   });
 
-  it('lists a contest\'s entries, counting them, and answers one entry with whether its picks show', async () => {
+  it('lists a contest\'s entries, counting them, and answers one entry', async () => {
     const handlers = handlersOver();
 
     const list = await callHandler(handlers.listEntries, stubRequest({ params: contestParams, authUser: me }));
     const one = await callHandler(handlers.getEntry, stubRequest({ params: entryParams, authUser: me }));
 
-    expect(list.body).toEqual({ contestId: 'contest-1', total: 1, picksRevealed: false, entries: [entry] });
-    expect(one.body).toEqual({ contestId: 'contest-1', picksRevealed: true, entry });
+    expect(list.body).toEqual({ contestId: 'contest-1', total: 1, entries: [entry] });
+    expect(one.body).toEqual({ contestId: 'contest-1', entry });
   });
 });
 

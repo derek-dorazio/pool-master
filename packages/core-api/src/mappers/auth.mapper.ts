@@ -13,7 +13,6 @@ interface TokenPair {
   accessToken: string;
   refreshToken: string;
   csrfToken: string;
-  expiresIn: number;
   sessionId: string;
 }
 
@@ -24,7 +23,6 @@ export function toAuthResponse(user: User, tokens: TokenPair): AuthResponse {
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
       csrfToken: tokens.csrfToken,
-      expiresIn: tokens.expiresIn,
     },
   };
 }
@@ -37,7 +35,6 @@ export function toTokenRefreshResponse(tokens: TokenPair): TokenRefreshResponse 
     accessToken: tokens.accessToken,
     refreshToken: tokens.refreshToken,
     csrfToken: tokens.csrfToken,
-    expiresIn: tokens.expiresIn,
   };
 }
 

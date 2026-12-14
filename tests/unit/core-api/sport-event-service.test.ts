@@ -23,6 +23,7 @@ import { SportEventRoundService } from '../../../packages/core-api/src/modules/e
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { SportEventParticipantService } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
+import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
 import { StrokePlayResultService } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
 import { IngestionService } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { RaceResultService } from '../../../packages/core-api/src/modules/scoring-families/finish-position/race-result-service';
@@ -1773,6 +1774,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
     const listBracket = mockFn<SportEventBracketService['listBracket']>(async () => []);
     const handlers = createEventHandlers({
       now: () => new Date(),
+      fieldCache: createEventFieldCache({}),
       services: {
         sportEvents: context.service,
         rounds: stubInstance(SportEventRoundService, {}),

@@ -214,7 +214,6 @@ test('a synced fixed playoff with first-round byes, placed by date windows, is s
       const holder = board.boxes.find((box) => box.rowIndex === row && box.columnIndex === column);
       expect(moment.contestEntryId).toBe(holder?.contestEntryId ?? null);
     }
-    expect(board.entries.reduce((sum, entry) => sum + entry.periodsWon, 0)).toBe(board.winners.filter((moment) => moment.contestEntryId !== null).length);
   }
 });
 

@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import type { ContestStatus } from '@poolmaster/shared/domain';
 import { useId, type ReactNode } from 'react';
-import { Heading, HelpTip, StageTrack, Text, Tile } from '@/features/shared/ui';
+import { Heading, HelpTip, PanelCard, StageTrack, Text } from '@/features/shared/ui';
 import { CONTEST_LIFECYCLE_STAGES, contestLifecycleStage } from './contest-lifecycle';
 
 /** One of the panel's numbers: the figure over its small-caps label. */
@@ -32,13 +32,12 @@ export function LifecyclePanel({
 }) {
   const titleId = useId();
   return (
-    <Tile
+    <PanelCard
       as="section"
       aria-labelledby={titleId}
       className="grid gap-4 px-5 py-5"
       data-testid="contest-status-card"
       padding="none"
-      radius="panel"
       variant="inverse"
     >
       <StageTrack
@@ -69,6 +68,6 @@ export function LifecyclePanel({
       ) : null}
       {children}
       {actions ? <div className="flex flex-wrap gap-3">{actions}</div> : null}
-    </Tile>
+    </PanelCard>
   );
 }

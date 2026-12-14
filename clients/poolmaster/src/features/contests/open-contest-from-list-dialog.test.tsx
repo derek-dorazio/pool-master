@@ -72,7 +72,7 @@ describe('OpenContestFromListDialog', () => {
   });
 
   it('lets Open be tried when the event read says it waits but the API says the contest can open: the API\'s rule is the one shown', async () => {
-    primeEvent({ readinessStatus: 'NOT_RELEASED', readinessReasons: ['EVENT_NOT_RELEASED'], contestEligible: false });
+    primeEvent({ readinessStatus: 'NOT_RELEASED', contestEligible: false });
     renderDialog();
 
     expect(await screen.findByTestId('contest-open-readiness-can-open')).toHaveAttribute('data-met', 'true');

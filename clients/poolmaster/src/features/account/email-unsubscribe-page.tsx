@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLocation } from 'react-router';
 import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import { unsubscribeFromEmail } from '@/lib/api';
-import { extractErrorMessage, hasErrorCode, throwApiError } from '@/lib/errors';
+import { extractErrorMessage, hasErrorCode } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -26,9 +26,6 @@ export function EmailUnsubscribePage() {
   const unsubscribeMutation = useInvalidatingMutation({
     mutationFn: async (unsubscribeToken: string) => {
       const response = await unsubscribeFromEmail({ query: { token: unsubscribeToken } });
-      if (!response.data) {
-        throwApiError(response.error, 'Unsubscribe response is missing data.');
-      }
       return response.data;
     },
     onError: (error) => {

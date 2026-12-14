@@ -137,12 +137,12 @@ describe('SDK Functional: Participants', () => {
       client: admin.client,
       body: { sportLeagueId, name: `FAPI Injury ${randomUUID()}`, participantType: 'INDIVIDUAL' },
     });
-    const participantId = created.data?.participant.id as string;
+    const participantId = created.data.participant.id;
     createdParticipantIds.push(participantId);
 
     // A client built before #2121 still sends the retired field, which the SDK's types no longer have,
     // so the request goes through the client the SDK wraps.
-    const updated = await admin.client.patch<UpdateParticipantResponses>({
+    const updated = await admin.client.patch<UpdateParticipantResponses>({ throwOnError: false,
       security: [{ scheme: 'bearer', type: 'http' }],
       url: '/api/v1/participants/{id}',
       path: { id: participantId },

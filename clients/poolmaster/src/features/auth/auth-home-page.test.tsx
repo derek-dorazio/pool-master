@@ -547,32 +547,6 @@ describe('AuthHomePage', () => {
     );
   });
 
-  it('treats a malformed login response as an unexpected error path', async () => {
-    loginUserMock.mockResolvedValue({
-      data: null,
-    });
-
-    renderAuthHomePage();
-
-    fireEvent.change(screen.getByTestId('auth-login-identifier'), {
-      target: { value: 'derek@example.com' },
-    });
-    fireEvent.change(screen.getByTestId('auth-login-password'), {
-      target: { value: 'password123' },
-    });
-    fireEvent.click(screen.getByTestId('auth-login-submit'));
-
-    await screen.findByRole('alert');
-
-    expect(screen.getByText('Login response is missing data.')).toBeVisible();
-    expect(mockLogger.error).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: 'auth.login.failed',
-      }),
-      expect.any(String),
-    );
-  });
-
   it('warns and keeps the invitation warning visible when invite preview lookup fails', async () => {
     fetchInvitationPreviewMock.mockRejectedValue(new Error('Preview unavailable'));
 

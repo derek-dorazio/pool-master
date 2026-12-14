@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { listSportLeagueSeasons, type SportLeagueSeasonDto } from '@/lib/api';
-import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 
 /**
@@ -13,9 +12,6 @@ export function sportLeagueSeasonsQueryOptions(sportLeagueId: string) {
     queryKey: QueryKeys.sportLeagues.seasons(sportLeagueId),
     queryFn: async (): Promise<SportLeagueSeasonDto[]> => {
       const response = await listSportLeagueSeasons({ path: { sportLeagueId } });
-      if (!response.data?.seasons) {
-        throwApiError(response.error, 'Sport league Seasons response is missing data.');
-      }
       return response.data.seasons;
     },
     enabled: sportLeagueId !== '',

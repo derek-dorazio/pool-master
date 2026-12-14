@@ -1,4 +1,4 @@
-import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
+import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
 import type { PrismaClient } from '@prisma/client';
 import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
 import type {
@@ -23,6 +23,9 @@ import { asPrismaClient } from '../../support/prisma-double';
 import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { takenKeyError } from '../../support/unique-key-taken';
 import { mockFn } from '../../support/mock-fn';
+
+/** A membership cache of the test's own, as the app's composition root builds one (#3004). */
+const leagueMembershipCache = new LeagueMembershipCache(30_000, () => new Date());
 
 /** The league service's deps with pass-through joins and the platform profiles. */
 function withPassThroughJoins<D extends Parameters<typeof passThroughJoins>[0]>(deps: D) {

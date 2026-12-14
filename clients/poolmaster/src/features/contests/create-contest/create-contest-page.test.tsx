@@ -240,7 +240,6 @@ function primeCommonMocks({ sportLeaguesPerYear = null }: { sportLeaguesPerYear?
           startDate: '2099-04-16T12:00:00.000Z',
           participantCount: 132,
           readinessStatus: 'CONTEST_ELIGIBLE',
-          readinessReasons: [],
           contestEligible: true,
           tierCount: 5,
           tieredRosterChoices: tiersOfEight(5),
@@ -254,7 +253,6 @@ function primeCommonMocks({ sportLeaguesPerYear = null }: { sportLeaguesPerYear?
           startDate: '2099-04-09T12:00:00.000Z',
           participantCount: 144,
           readinessStatus: 'CONTEST_ELIGIBLE',
-          readinessReasons: [],
           contestEligible: true,
           tierCount: 6,
           tieredRosterChoices: tiersOfEight(6),
@@ -267,7 +265,6 @@ function primeCommonMocks({ sportLeaguesPerYear = null }: { sportLeaguesPerYear?
           startDate: '2099-04-23T12:00:00.000Z',
           participantCount: 0,
           readinessStatus: 'PENDING_FIELD',
-          readinessReasons: ['FIELD_NOT_LOADED'],
           contestEligible: false,
           tierCount: 0,
           tieredRosterChoices: tiersOfEight(0),
@@ -344,7 +341,6 @@ function singleEvent(overrides: Record<string, unknown> = {}) {
           startDate: '2099-04-09T12:00:00.000Z',
           participantCount: 144,
           readinessStatus: 'CONTEST_ELIGIBLE',
-          readinessReasons: [],
           contestEligible: true,
           tierCount: 6,
           tieredRosterChoices: tiersOfEight(typeof overrides['tierCount'] === 'number' ? overrides['tierCount'] : 6),
@@ -371,7 +367,6 @@ function basketballEvent(overrides: Record<string, unknown> = {}) {
     startDate: '2099-03-19T16:00:00.000Z',
     participantCount: 8,
     readinessStatus: 'CONTEST_ELIGIBLE',
-    readinessReasons: [],
     contestEligible: true,
     tierCount: 4,
     tieredRosterChoices: tiersOfEight(4),
@@ -388,7 +383,6 @@ const MARCH_MADNESS_UNDER_WAY = {
   status: 'IN_PROGRESS',
   startDate: '2026-03-19T16:00:00.000Z',
   readinessStatus: 'EVENT_STARTED',
-  readinessReasons: ['EVENT_STARTED'],
   contestEligible: false,
   contestOpenings: openingsUnderWay({ sport: 'BASKETBALL', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' }),
   rounds: 6,
@@ -1109,7 +1103,6 @@ describe('Commissioner tools › Contests › Create contest', () => {
     listEventsMock.mockResolvedValue(singleEvent({
       participantCount: 0,
       readinessStatus: 'PENDING_FIELD',
-      readinessReasons: ['FIELD_NOT_LOADED'],
       contestEligible: false,
     }));
 
@@ -1360,6 +1353,41 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
     getLeagueByCodeMock.mockReset();
     listContestConfigTemplatesMock.mockReset();
     listEventsMock.mockReset();
+  });
+
+  it('keeps the format the commissioner chose when the event\'s presets arrive after the choice, holding the rules until they land and starting on that format\'s own preset', async () => {
+    await primeDrawMocks();
+    // The chosen event's presets are held back until after the commissioner has chosen a format.
+    const templates: unknown = await listContestConfigTemplatesMock();
+    // The offerings are worked out from the templates up front, as the API answers them at once.
+    listContestOfferingsMock.mockResolvedValue(await offeringsServedFrom({
+      listEvents: listEventsMock.getMockImplementation(),
+      listTemplates: listContestConfigTemplatesMock.getMockImplementation(),
+      sports: SUPPORTED_SPORTS,
+    }));
+    const held: { release?: () => void } = {};
+    listContestConfigTemplatesMock.mockImplementation((options?: { query?: { slotDefinitionIds?: string[] } }) => (
+      (options?.query?.slotDefinitionIds ?? []).length === 0
+        ? Promise.resolve(templates)
+        : new Promise((resolve) => { held.release = () => resolve(templates); })
+    ));
+
+    renderCreateContestPage();
+
+    await waitFor(() => expect(screen.getByTestId('contest-event-event-1')).toBeChecked());
+    fireEvent.click(screen.getByTestId('contest-format-RANDOM_DRAW'));
+    expect(screen.getByTestId('contest-format-RANDOM_DRAW')).toBeChecked();
+
+    // The page asks for the event's presets once the event is chosen; the rules wait for them.
+    await waitFor(() => expect(held.release).toBeDefined());
+    expect(screen.getByTestId('create-contest-rules-loading')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Golfers per entry')).not.toBeInTheDocument();
+    await act(async () => { held.release?.(); await Promise.resolve(); });
+
+    await waitFor(() => expect(screen.getByTestId('contest-template-golf-random-draw-1')).toBeChecked());
+    expect(screen.getByTestId('contest-format-RANDOM_DRAW')).toBeChecked();
+    expect(screen.getByTestId('contest-format-TIERED')).not.toBeChecked();
+    expect(screen.getByLabelText('Golfers per entry')).toHaveValue(1);
   });
 
   it('switches to Sweepstakes with its presets, and creates sweepstakes rules with golfers dealt per entry', async () => {
@@ -1726,7 +1754,6 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     startDate: '2099-01-10T18:00:00.000Z',
     participantCount: 14,
     readinessStatus: 'EVENT_STARTED',
-    readinessReasons: ['EVENT_STARTED'],
     contestEligible: false,
     contestOpenings: openingsUnderWay({ sport: 'FOOTBALL', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' }),
     tierCount: 0,
@@ -1982,7 +2009,6 @@ describe('Commissioner tools › Contests › Create contest › templates by na
     startDate: '2099-09-10T17:00:00.000Z',
     participantCount: 32,
     readinessStatus: 'CONTEST_ELIGIBLE',
-    readinessReasons: [],
     contestEligible: true,
     tierCount: 0,
     tieredRosterChoices: tiersOfEight(0),

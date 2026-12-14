@@ -4,7 +4,6 @@
  * memberships and teams. Every one of those writes picks its rows by the league, so another
  * league's rows must come through untouched. No mocks.
  */
-import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import { randomUUID } from 'node:crypto';
 import {
   PrismaChampionshipProfileRepository,
@@ -17,7 +16,7 @@ import {
 } from '../../../packages/core-api/src/adapters';
 import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
 import { runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache } from '../helpers';
 import { seedContest, seedEvent, seedLeague } from '../contracts/postgres-rows';
 
 beforeAll(() => setupIntegrationTests());
