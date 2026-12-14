@@ -24,9 +24,9 @@
  * and so is a marker that no longer covers a call.
  *
  * Rule: rules/architecture-rules.md §4 *Follow-up work is a domain event handler*
- * Why lint until #3152: a typed BACKGROUND_JOB_STARTS map and one queue per start way will make
- * an inline follow-up impossible to write; until then a writer is handed the queue, so only lint
- * sees the call.
+ * Why lint until #3152: once a service is never handed the queue (a job's fan-out and its next
+ * run are returned to the runner), a writer has nothing to queue a follow-up with; until then a
+ * writer holds the queue and only lint sees the call.
  */
 import { allowMarkers } from './allow-markers.mjs';
 

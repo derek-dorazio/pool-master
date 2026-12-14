@@ -16,8 +16,8 @@
  * `// poolmaster-allow-enum-literal: <reason>` on the line before.
  *
  * Rule: rules/domain-model-conventions-rules.md §17 *The web app holds no domain values*
- * Why lint until #3164: branded enum values would refuse a bare string where an enum is due; the
- * spike measures whether that holds across the SDK and zod.
+ * Why lint: a string-literal union accepts a bare literal wherever the enum is due, so the
+ * compiler cannot see that the enum's member was not used.
  */
 import { sharedEnumValuesOnDisk } from '../scripts/check-web-shared-imports.mjs';
 import { allowMarkers } from './allow-markers.mjs';

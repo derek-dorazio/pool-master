@@ -14,8 +14,9 @@
  * `SimpleTable` (or `DataGrid` when it needs search and sorting).
  *
  * Rule: rules/react-ui-rules.md §5 *Shared-Component and Helper Adoption Gate*
- * Why lint: a raw `<button>` or `<input>` is an intrinsic element TypeScript always allows in
- * JSX.
+ * Why lint until #3163: component APIs (step 3) and the standard `no-restricted-syntax` on JSX
+ * element names hold this; until then a raw `<button>` or `<input>` is an intrinsic element JSX
+ * always allows.
  */
 const BARE_CONTROLS = new Set(['button', 'input', 'textarea']);
 

@@ -14,8 +14,9 @@
  * this rule exists to push people toward.
  *
  * Rule: rules/react-ui-rules.md §5 *Theme And Styling Discipline*
- * Why lint: a `style` prop and a class string are legal on every element; the compiler cannot
- * tell a theme value from layout.
+ * Why lint until #3163: component APIs that take no `style` or free class string (step 3), with
+ * the standard `no-restricted-syntax`, hold this; until then the compiler cannot tell a theme
+ * value from layout in a `style` prop or class string.
  */
 const THEME_PROPS = new Set([
   'background',

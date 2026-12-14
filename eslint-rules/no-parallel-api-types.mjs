@@ -18,8 +18,8 @@
  * `api:check` is the gate that owns generated-file freshness, and it is blocking.
  *
  * Rule: rules/react-ui-rules.md §4 *Query-Key Factory Discipline*
- * Why lint: structural typing accepts a hand-written copy of an API type wherever the generated
- * one is used.
+ * Why lint until #3162: once the web depends on the contract package alone (move D), the generated
+ * types are the ones it has; until then structural typing accepts a hand-written copy.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

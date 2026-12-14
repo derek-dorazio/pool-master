@@ -724,8 +724,6 @@ how auth, transactions, jobs, events, caching, the clock, errors or logging work
   the rule it enforces, `Rule: rules/<file>.md §<n> *<heading>*`, and why no earlier step of
   `architecture-principles.md` §3 can hold it, `Why lint: <what the compiler cannot see>`; a rule
   a planned change will replace says `Why lint until #<ticket>:` instead.
-  `rules:check:lint-rule-reasons` fails a rule without both lines, or whose `Rule:` names a
-  section that does not exist.
 
 ### Know The CI Baseline Before You Start
 

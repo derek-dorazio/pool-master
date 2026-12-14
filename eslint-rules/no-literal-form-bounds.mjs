@@ -21,8 +21,9 @@
  * Rule text: rules/react-ui-rules.md §5 *Form State Discipline*.
  *
  * Rule: rules/react-ui-rules.md §5 *Form State Discipline*
- * Why lint: a bound read from the request schema and a number typed in the form are both
- * `number`, so the compiler cannot tell where a bound came from.
+ * Why lint until #3017: once every bound a form checks comes from the request schema or an API
+ * field (step 2), the form has the bound to read. What stays lint after that: a bound read and a
+ * number typed in place are both `number`, so the compiler cannot tell where one came from.
  */
 const BOUND_METHODS = new Set(['min', 'max', 'length', 'gt', 'gte', 'lt', 'lte', 'minLength', 'maxLength']);
 

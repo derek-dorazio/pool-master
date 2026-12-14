@@ -17,8 +17,9 @@
  * and there is no case in which discarding it is the intent.
  *
  * Rule: rules/service-rules.md §3 *Route Authorization*
- * Why lint until #3163: the standard type-aware `@typescript-eslint/no-floating-promises`
- * replaces this rule; it is still lint, but off the shelf.
+ * Why lint: the standard `@typescript-eslint/no-floating-promises` (on, through
+ * `strictTypeChecked`) treats `void sendError(...)` as a deliberately ignored promise, and that
+ * `void` is exactly the bug; the compiler sees a legal `void` expression.
  */
 const NAME = 'sendError';
 

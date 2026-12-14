@@ -20,8 +20,7 @@
  * `// poolmaster-allow-name-match: <reason>` on the line before.
  *
  * Rule: rules/domain-model-conventions-rules.md §17 *Never match on a name*
- * Why lint: comparing two strings type-checks; only the rule knows which strings are names (a
- * branded display-name type is weighed in the #3164 spike).
+ * Why lint: comparing two strings type-checks; only the rule knows which strings are names.
  */
 import { allowMarkers } from './allow-markers.mjs';
 

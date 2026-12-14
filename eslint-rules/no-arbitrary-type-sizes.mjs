@@ -10,8 +10,9 @@
  * `text-[2vw]` are caught too.
  *
  * Rule: rules/react-ui-rules.md §5 *Theme And Styling Discipline*
- * Why lint: Tailwind arbitrary values live inside class strings, which the compiler does not
- * parse.
+ * Why lint until #3163: text components that take a type-scale token, not a class string
+ * (step 3), hold this; until then Tailwind arbitrary values live inside class strings the
+ * compiler does not parse.
  */
 const ARBITRARY_TYPE_SIZE = /(?<![\w-])(?:[\w-]+:)*(?:tracking-\[[^\]\s]+\]|text-\[(?!color:|var\()[^\]\s]+\])/g;
 
