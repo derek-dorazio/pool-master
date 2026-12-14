@@ -76,8 +76,8 @@ export function toContestRules(row: RulesConfigurationRow): ContestRules {
 
 /**
  * The settings row these rules write, as a nested create under their configuration. A survivor's
- * `lives` and reuse are stored as given: `ContestRules` always carries both (`storedContestRules`
- * writes them in from a request), so this adapter invents neither.
+ * `lives` and reuse, and a pick'em's `rankedTopN`, are stored as given: `ContestRules` always
+ * carries them (`storedContestRules` writes them in from a request), so this adapter invents none.
  */
 function settingsCreate(rules: ContestRules): Omit<Prisma.ContestRulesConfigurationCreateInput, 'contestType'> {
   switch (rules.contestType) {
@@ -89,7 +89,7 @@ function settingsCreate(rules: ContestRules): Omit<Prisma.ContestRulesConfigurat
     case ContestType.RANDOM_DRAW:
       return { randomDraw: { create: { picksPerEntry: rules.picksPerEntry, countedScores: rules.countedScores } } };
     case ContestType.PICK_EM:
-      return { pickEm: { create: { mode: rules.mode, rankedTopN: rules.rankedTopN ?? null } } };
+      return { pickEm: { create: { mode: rules.mode, rankedTopN: rules.rankedTopN } } };
     case ContestType.SURVIVOR:
       return {
         survivor: {

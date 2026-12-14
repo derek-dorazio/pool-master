@@ -80,7 +80,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
     sportEventIds: [sportEvent.id],
   });
   world.addConfiguration(contest.id, contestType === ContestType.PICK_EM
-    ? { rules: { contestType: ContestType.PICK_EM, mode, ...(options.rankedTopN !== undefined && { rankedTopN: options.rankedTopN }) }, tiebreaker: options.tiebreaker === undefined ? GAME_TOTAL_TIEBREAKER : options.tiebreaker }
+    ? { rules: { contestType: ContestType.PICK_EM, mode, rankedTopN: options.rankedTopN ?? null }, tiebreaker: options.tiebreaker === undefined ? GAME_TOTAL_TIEBREAKER : options.tiebreaker }
     : {});
   // The week's entry slot (#2016): the covered slot its status and tiebreaker are kept on.
   const entrySlotId = expectDefined(entrySlotOfEventInFixture(contest, sportEvent.id) ?? undefined);
@@ -993,7 +993,7 @@ describe('PredictionService.getGamePicks — what each viewer sees', () => {
 });
 
 describe('PredictionService.previewGames on a pick\'em setup, before it is saved', () => {
-  const CONFIDENCE = { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE } as const;
+  const CONFIDENCE = { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, rankedTopN: null } as const;
 
   it('lists the week\'s games without the cancelled one, with the trial picks and the setup\'s mode', async () => {
     const context = setup();
@@ -1018,7 +1018,7 @@ describe('PredictionService.previewGames on a pick\'em setup, before it is saved
 
     const preview = await context.service.previewGames({
       sportEventId: context.sportEvent.id,
-      rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP },
+      rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null },
       picks: [context.pick(context.games.thursday, 3)],
     });
 

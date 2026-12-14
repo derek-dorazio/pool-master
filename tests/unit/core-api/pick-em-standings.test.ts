@@ -68,7 +68,7 @@ function setup() {
     sportEventIds: [week1.id, week2.id],
   });
   world.addConfiguration(contest.id, {
-    rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP },
+    rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null },
     tiebreaker: GAME_TOTAL_TIEBREAKER,
   });
   const viewer = world.addUser({ email: 'viewer@example.com' });

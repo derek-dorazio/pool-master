@@ -39,7 +39,7 @@ const RULE_RANGES = {
   budgetCountedScores: requestNumberRange(BudgetContestRulesSchema.shape.countedScores),
   picksPerEntry: requestNumberRange(RandomDrawContestRulesSchema.shape.picksPerEntry),
   drawCountedScores: requestNumberRange(RandomDrawContestRulesSchema.shape.countedScores),
-  rankedTopN: requestNumberRange(PickEmContestRulesSchema.shape.rankedTopN.unwrap().unwrap()),
+  rankedTopN: requestNumberRange(PickEmContestRulesSchema.shape.rankedTopN.unwrap()),
   maxSquaresPerEntry: requestNumberRange(SquaresContestRulesSchema.shape.maxSquaresPerEntry),
 } as const;
 
@@ -345,8 +345,8 @@ export function toContestRulesValues(
         ...rules,
         ...entryLimit,
         pickEmMode: configuration.mode,
-        pickEmRanked: configuration.rankedTopN != null,
-        pickEmRankedTopN: configuration.rankedTopN == null ? rules.pickEmRankedTopN : String(configuration.rankedTopN),
+        pickEmRanked: configuration.rankedTopN !== null,
+        pickEmRankedTopN: configuration.rankedTopN === null ? rules.pickEmRankedTopN : String(configuration.rankedTopN),
       };
     case ContestType.BRACKET:
       return { ...rules, ...entryLimit };

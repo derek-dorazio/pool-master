@@ -8,6 +8,7 @@ import {
   createParticipant,
   enterContest,
   generateInviteLink,
+  getContestConfiguration,
   getGamePicks,
   listEventParticipants,
   loadEventBracket,
@@ -185,6 +186,10 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
     expect(contest.response?.status).toBe(201);
     const contestId = expectDefined(contest.data).contest.id;
     expect(expectDefined(contest.data).contest.contestFormat).toBe(ContestFormat.PREDICTION);
+    // The rules come back with the top N the request left out written in as null (every game): a
+    // client words them from what the API answers and assumes nothing.
+    expect(expectDefined((await getContestConfiguration({ client: commissioner.client, path: { id: league.id, contestId } })).data).contest.configuration)
+      .toMatchObject({ contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, rankedTopN: null });
     expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
 
     const entryId = expectDefined((await enterContest({ client: commissioner.client, path: { contestId } })).data).entry.id;

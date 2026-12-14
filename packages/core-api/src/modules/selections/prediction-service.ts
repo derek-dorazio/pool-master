@@ -562,7 +562,7 @@ function gameRow(
 
 /** A ranked pick'em's top N (#2165); null for an unranked pick'em and every other contest type. */
 function rankedTopNOf(rules: GameRules): number | null {
-  return rules.contestType === ContestType.PICK_EM ? rules.rankedTopN ?? null : null;
+  return rules.contestType === ContestType.PICK_EM ? rules.rankedTopN : null;
 }
 
 /** A week's slate as the pick screen reads it (#2165): its top N, and when its poll set it. */
