@@ -296,6 +296,12 @@ without reading backend service code.
 That means:
 
 - add meaningful route summaries, descriptions, and tags
+- a route kept on purpose although no screen calls it declares `noScreen` beside its `access`
+  (`plugins/route-access.ts`): the ticket where the owner decided it, why in one sentence, and,
+  for a keep that holds only for now, the ticket that ends it. The auth guard renders it into
+  the operation as `x-no-screen` and as a generated sentence of the description, so the
+  sentence is never written by hand and a reader of the OpenAPI document can tell a deliberate
+  keep from a dead route. A route a screen calls declares nothing
 - document DTO/object purpose when the type name alone is insufficient
 - document field meaning when a consumer could plausibly misread semantics
 - document enums/status values when names alone do not explain lifecycle or

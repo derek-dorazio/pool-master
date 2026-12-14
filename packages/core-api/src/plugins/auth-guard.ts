@@ -30,6 +30,7 @@ import {
   AccessRole,
   admitsWithoutSession,
   declaredAccess,
+  noScreenSentence,
   effectiveRoles,
   enforceScopedAccess,
   verifyDelivery,
@@ -127,7 +128,8 @@ function verifyAccessToken(accessToken: string, jwtSecret: string): AuthUser {
 /**
  * The API documents each route's access from its declaration (#2818, #3161), so the spec says it
  * rather than every route's schema: `x-roles` lists every role that may call the operation (root
- * admin included where a league or team role admits one) and the description says it in words. A
+ * admin included where a league or team role admits one) and the description says it in words; a route kept
+ * with no screen carries `x-no-screen` and its sentence the same way (#3261). A
  * route open without a session needs no security (`[]`), or takes a session optionally
  * (`[{}, BearerAuth]`); every other route keeps the spec's global BearerAuth and documents the 401
  * it answers without one, unless it has no response map to document it in.
@@ -136,10 +138,14 @@ function documentAccess(routeOptions: RouteOptions, access: RouteAccess): void {
   const roles = effectiveRoles(access);
   // A new schema object, never a write into one: modules share response maps between routes.
   const description = routeOptions.schema?.description;
+  // A route kept with no screen says so in the document, from its declaration (#3261).
+  const { noScreen } = routeOptions;
+  const kept = noScreen === undefined ? '' : ` ${noScreenSentence(noScreen)}`;
   const schema = {
     ...routeOptions.schema,
     'x-roles': roles,
-    ...(typeof description === 'string' ? { description: `${description} Who may call: ${roles.join(', ')}.` } : {}),
+    ...(noScreen === undefined ? {} : { 'x-no-screen': noScreen }),
+    ...(typeof description === 'string' ? { description: `${description}${kept} Who may call: ${roles.join(', ')}.` } : {}),
   };
   if (admitsWithoutSession(access)) {
     routeOptions.schema = { ...schema, security: readsOptionalSession(access) ? [{}, { BearerAuth: [] }] : [] };

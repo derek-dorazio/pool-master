@@ -118,6 +118,26 @@ export const REQUEST_LIMITS: { readonly [Role in AccessRole]: RequestLimit } = {
  */
 export type RouteAccess = RouteRoles & { readonly limit?: RequestLimit };
 
+/**
+ * A route kept on purpose although no screen calls it (#3261). The decision lives on the route as
+ * data, and the auth guard writes it into the API document (`x-no-screen` and a sentence of the
+ * description), so a reader of the document alone can tell a deliberate keep from a dead route.
+ * Only the exception is declared: a route a screen calls says nothing.
+ */
+export interface NoScreen {
+  /** The ticket where the owner decided the keep. */
+  readonly decision: `#${number}`;
+  /** Why it is kept, as one sentence that reads on its own in the API document. */
+  readonly why: string;
+  /** For a keep that holds only for now: the ticket that ends it. Absent for a permanent keep. */
+  readonly until?: `#${number}`;
+}
+
+/** The sentence a kept route's description ends with, generated so it cannot disagree with the annotation. */
+export function noScreenSentence({ decision, why, until }: NoScreen): string {
+  return `No screen calls this route. Kept on purpose (${decision}): ${why}${until === undefined ? '' : ` Until ${until} decides.`}`;
+}
+
 /** The roles a route admits, with what each needs. */
 type RouteRoles =
   | { readonly roles: readonly [AccessRole.PUBLIC]; readonly reason: PublicReason }

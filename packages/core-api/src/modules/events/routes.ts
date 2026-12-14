@@ -443,10 +443,11 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   fastify.put('/:eventId/slots/:seasonSlotId/tiers/assignments', {
     ...write,
+    noScreen: { decision: '#3081', why: 'It is the only writer of a hand-placed tier.', until: '#3109' },
     schema: {
       tags: TAGS,
       summary: 'Replace a sport event slot\'s tier assignments',
-      description: `Saves the slot's whole set of tier assignments, all or none. Returns the field with the slot's valuations. ${SLOT_LOCK} Root admin only. No screen calls it yet. It is kept because it is the only writer of a hand-placed tier, until the Field tab gets its correction or hand-placed tiers are retired.`,
+      description: `Saves the slot's whole set of tier assignments, all or none. Returns the field with the slot's valuations. ${SLOT_LOCK} Root admin only.`,
       operationId: 'replaceEventSlotTierAssignments',
       params: SLOT_PARAMS,
       body: schemaRef('ReplaceSportEventTierAssignmentsRequest'),
