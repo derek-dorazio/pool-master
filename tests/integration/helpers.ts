@@ -185,6 +185,8 @@ import { CustomerService } from '../../packages/core-api/src/modules/customers/c
 import { PrismaCustomerReader } from '../../packages/core-api/src/adapters/prisma-customer-reader';
 import { NO_SETTLE_JOBS } from '../support/event-settlement';
 import { buildTestFastify } from '../support/test-fastify';
+import { endOfAnswer } from '../support/job-answers';
+import type { BackgroundJobAnswer, BackgroundJobEnd } from '../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 
 const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
 const INTEGRATION_TEST_EMAIL_DOMAIN = '@integration.test';
@@ -279,7 +281,21 @@ export function integrationBackgroundJobs(prisma: PrismaClient = getAppPrisma())
  */
 export function integrationEventLifecycle(prisma: PrismaClient = getAppPrisma(), now?: () => Date): EventLifecycleService {
   const { queue } = integrationBackgroundJobs(prisma);
-  return createEventLifecycleService(prisma, { domainEvents: testDomainEvents({ queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: queue, now: now ?? (() => new Date()) });
+  const lifecycle = createEventLifecycleService(prisma, { domainEvents: testDomainEvents({ queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: queue, now: now ?? (() => new Date()) });
+  // The go-live job, called directly, ends as the runner ends it: its next run is written to the job table.
+  const answerGoLive = lifecycle.activateEventContests.bind(lifecycle);
+  lifecycle.activateEventContests = (payload) => endJobAnswer(answerGoLive(payload));
+  return lifecycle;
+}
+
+/**
+ * A job handler's answer, ended as the app's runner ends it (#3152): the jobs it queues are
+ * written to the job table, and its end is told how many were. For a test that calls a handler
+ * directly rather than through the runner.
+ */
+export async function endJobAnswer(answer: Promise<BackgroundJobAnswer>): Promise<BackgroundJobEnd> {
+  const jobs = new PrismaBackgroundJobRepository(getAppPrisma());
+  return endOfAnswer(await answer, (requests) => jobs.enqueueAll(requests));
 }
 
 /**

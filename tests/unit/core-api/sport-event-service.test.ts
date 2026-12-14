@@ -1,4 +1,5 @@
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
+import { endOfAnswer, jobsOfAnswer } from '../../support/job-answers';
 import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
 import { SlotResettleService } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
 import { expect, jest } from '@jest/globals';
@@ -456,6 +457,30 @@ describe('SportEventService.importProviderSeason', () => {
     expect(slots.map((slot) => ({ id: slot.id, startsAt: slot.startsAt, endsAt: slot.endsAt })))
       .toEqual([{ id: slotId, startsAt: slate[0].startDate, endsAt: slate[0].endDate }]);
     expect(created[0].event).toEqual(expect.objectContaining({ startDate: slate[0].startDate, endDate: slate[0].endDate }));
+  });
+
+  it('writes a new event\'s lock-time job with its slot\'s first dates, so a lock job that ran before the dates were written works the lock out again and entries open', async () => {
+    // The created event's own lock job is written with the event, before its slot's dates: a worker
+    // may run it in between, find no start, and write no lock. The dates' write must queue it again.
+    const datedWrites: Array<{ slotIds: string[]; lockJobs: unknown[] }> = [];
+    const { store, service, sportLeague } = setup(Sport.GOLF, undefined, undefined, undefined, (inMemory) => {
+      const seasons = inMemory.seasonRepo();
+      return {
+        ...seasons,
+        recordSyncedSlots: async (record) => {
+          datedWrites.push({
+            slotIds: record.slotDates.map((dated) => dated.seasonSlotId),
+            lockJobs: (record.jobs ?? []).filter((job) => job.type === BackgroundJobType.REFRESH_EVENT_LOCKS).map((job) => job.payload),
+          });
+          return seasons.recordSyncedSlots(record);
+        },
+      };
+    });
+    const [slotId] = slotsFor(store, sportLeague, [slate[0]]);
+
+    const { created } = await service.importProviderSeason(importOf(sportLeague, [slate[0]]));
+
+    expect(datedWrites).toEqual([{ slotIds: [slotId], lockJobs: [{ sportEventId: created[0].event.id }] }]);
   });
 
   it('takes an event\'s dates from the slots its games matched, leaving out games whose code no mapping includes', async () => {
@@ -1093,10 +1118,13 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     expect(kept).toEqual({ changes: [], settledStartEventIds: [eventId] });
     expect(lastToldStarts).toHaveBeenCalledWith([eventId]);
     expect(notice.sportEventChangedJobs).not.toHaveBeenCalled();
-    await expect(service.tellSettledStart(eventId)).resolves.toEqual({ changedCount: 1 });
+    // The job answers the change email's job (#3152); the runner writes it with the outcome.
+    const answer = await service.tellSettledStart(eventId);
+    await expect(endOfAnswer(answer)).resolves.toEqual({ changedCount: 1 });
     expect(notice.sportEventChangedJobs).toHaveBeenCalledTimes(1);
     expect(notice.sportEventChangedJobs).toHaveBeenCalledWith({ id: eventId, startDate: listed.startDate }, { kind: 'RESCHEDULED', previousStart: told });
-    expect(noticeJobs(store)).toHaveLength(1);
+    expect(jobsOfAnswer(answer).filter((job) => job.type === BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS)).toHaveLength(1);
+    expect(noticeJobs(store)).toEqual([]);
   });
 
   it('reads the told starts of every listed event in one read and tells none of them in the sync, however many held-back starts settled, naming each for its own job (#3150)', async () => {

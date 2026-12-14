@@ -7,7 +7,7 @@
 
 import { z } from 'zod';
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 
 export const CommissionerNoticesJobPayloadSchema = z.object({
   leagueId: z.string().min(1),
@@ -18,7 +18,7 @@ export type CommissionerNoticesJobPayload = z.infer<typeof CommissionerNoticesJo
  * The job for one league due a notice. Its dedupe key holds one such job per league still waiting
  * for its first try, so a sweep that finds the league again before it runs queues nothing more.
  */
-export function commissionerNoticesJob(jobs: Pick<BackgroundJobQueue, 'request'>, leagueId: string): BackgroundJobRequest {
+export function commissionerNoticesJob(jobs: JobRequests, leagueId: string): BackgroundJobRequest {
   return jobs.request(BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES, { leagueId }, {
     dedupeKey: `${BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES}:${leagueId}`,
   });

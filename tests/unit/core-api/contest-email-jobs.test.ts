@@ -268,7 +268,7 @@ describe('contest email job requests', () => {
         contestId: 'contest-1', sportEventId: 'sport-event-1', change: { kind: 'CANCELLED', startsAt: '2026-04-16T11:40:00.000Z' },
       };
       Reflect.deleteProperty(noStart.change, 'startsAt');
-      expect(() => queue.request(BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, noStart))
+      expect(() => queue.request(BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, noStart, { dedupeKey: null }))
         .toThrow(InvalidBackgroundJobPayloadError);
     });
   });

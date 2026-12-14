@@ -6,7 +6,7 @@
 
 import { z } from 'zod';
 import { BackgroundJobType, ProviderCode, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import type { BackgroundJobOptions, BackgroundJobQueue } from '../../background-jobs/background-job-queue';
+import type { BackgroundJobOptions, JobRequests } from '../../background-jobs/background-job-queue';
 
 export const CheckProviderFindingsJobPayloadSchema = z.object({
   /** The provider, by its code: a job holds only our own ids, never a feed's. */
@@ -19,7 +19,7 @@ export type CheckProviderFindingsJobPayload = z.infer<typeof CheckProviderFindin
  * provider, so a tick that comes round before the job has run queues nothing more.
  */
 export function checkProviderFindingsJob(
-  jobs: Pick<BackgroundJobQueue, 'request'>,
+  jobs: JobRequests,
   payload: CheckProviderFindingsJobPayload,
   options: Omit<BackgroundJobOptions, 'dedupeKey'>,
 ): BackgroundJobRequest {

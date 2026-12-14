@@ -56,8 +56,8 @@ class EmailChangeUndoError extends Error {
 export interface EmailChange {
   /** The account before the change. */
   user: User;
-  /** What the account's profile becomes, its new address included, already normalised. */
-  updates: { email: string; firstName: string; lastName: string };
+  /** What the account's profile becomes, its new address included (and its username, when the save changes it), already normalised. */
+  updates: { email: string; firstName: string; lastName: string; username?: string };
   changedBy: EmailChangedBy;
   changedAt: Date;
 }

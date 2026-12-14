@@ -7,7 +7,7 @@
 
 import { z } from 'zod';
 import { BackgroundJobType, ContestEventChangeKind, ContestStatus, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { ContestStatusChanged, DomainEventType, SlotTiebreakerGameChange } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 import type { SportEventChange } from './contest-notices';
@@ -70,7 +70,7 @@ export const ContestResultsCorrectedEmailsJobPayloadSchema = z.object({
 export type ContestResultsCorrectedEmailsJobPayload = z.infer<typeof ContestResultsCorrectedEmailsJobPayloadSchema>;
 
 /** Builds the jobs a contest's move writes in its transaction. */
-export type ContestEmailJobRequests = Pick<BackgroundJobQueue, 'request'>;
+export type ContestEmailJobRequests = JobRequests;
 
 /**
  * E1's job for one contest that went live for one event. Its dedupe key holds one such job per

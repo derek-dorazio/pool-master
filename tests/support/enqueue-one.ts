@@ -6,14 +6,15 @@ type OneJobQueue = Pick<BackgroundJobQueue, 'request' | 'enqueueAll' | 'enqueueR
 
 /**
  * Queues one job the way production queues jobs: the queue builds the checked request and
- * `enqueueAll` writes it and wakes the runner. Answers whether it was written (false when a job
- * waiting for its first try holds its dedupe key).
+ * `enqueueAll` writes it and wakes the runner. A test that names no dedupe key queues a job of
+ * its own each time. Answers whether it was written (false when a job waiting for its first try
+ * holds its dedupe key).
  */
-export async function enqueueOne<T extends BackgroundJobType>(queue: OneJobQueue, type: T, payload: BackgroundJobPayload<T>, options?: BackgroundJobOptions): Promise<boolean> {
-  return (await queue.enqueueAll([queue.request(type, payload, options)])) === 1;
+export async function enqueueOne<T extends BackgroundJobType>(queue: OneJobQueue, type: T, payload: BackgroundJobPayload<T>, options: Partial<BackgroundJobOptions> = {}): Promise<boolean> {
+  return (await queue.enqueueAll([queue.request(type, payload, { dedupeKey: null, ...options })])) === 1;
 }
 
 /** {@link enqueueOne}, answering the job written or the waiting job holding its dedupe key. */
-export async function enqueueOneReturning<T extends BackgroundJobType>(queue: OneJobQueue, type: T, payload: BackgroundJobPayload<T>, options?: BackgroundJobOptions): Promise<BackgroundJob> {
-  return queue.enqueueRequestReturning(queue.request(type, payload, options));
+export async function enqueueOneReturning<T extends BackgroundJobType>(queue: OneJobQueue, type: T, payload: BackgroundJobPayload<T>, options: Partial<BackgroundJobOptions> = {}): Promise<BackgroundJob> {
+  return queue.enqueueRequestReturning(queue.request(type, payload, { dedupeKey: null, ...options }));
 }

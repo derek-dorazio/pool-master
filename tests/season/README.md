@@ -44,6 +44,18 @@ It is not a pull request gate.
 - **A correction's Re-settle** is the second (`automaticResettleDueNow`): a correction re-settles
   its slot by itself half an hour later (#3060), which a run on real time cannot wait, so the
   harness makes that waiting job due now; the Re-settle itself is the app's.
+- **Kickoffs are brought forward, not waited for**: entries and picks close at a game's lock, a few
+  minutes before its start (the league's lock profile, #3074), so a row schedules the games it sets
+  contests up on well ahead (`SCHEDULE_AHEAD_MS` in `journey.ts`), sets up and picks, and then the
+  vendor brings them forward to start now (`kickOffNow`, each world's `bringForward`), as a real
+  game moved earlier would be. The events sync and each event's field sync read the new starts,
+  the locks follow them back past now, and the contests go live through the app's own lock and
+  go-live jobs. A slot dated only by its date window locks at noon on the window's day, so a row
+  that sets windows (the CFP, a round a play-in feeds) sets them late tomorrow UTC
+  (`lateTomorrowUtc`), and the CFP's root admin moves each round's window to now just before its
+  games are brought forward into it. Where a play-in decides some of the next round's teams, the
+  vendor lists the first game of each series already seated with the play-in, as a league publishes
+  it, so that round has a lock and a bracket filled during the play-in takes entries.
 - **The hourly sweeps** (automatic release, the championship year check) run in the test process
   while the server is stopped (`SeasonRun.whileStopped`), through the same classes and job locks the
   app uses: the app keeps those locks for as long as it runs. The year check is given a later
@@ -83,11 +95,12 @@ forward would be: the move reaches the app through the sync, like every other re
 ## Time budget
 
 `.github/workflows/season.yml` runs each row file as its own job, in parallel, with 45 minutes
-each, so the run takes about as long as its longest row. That is `playoffs.season.ts`, about 21
-(its rounds wait on real kickoffs and box score reads), with `nba-playoffs.season.ts` close behind; each series league's file takes about 13 to 20
-(four or five rounds of real tip-offs, and its Clutch Cards wait on rating, tier set and final box
-score reads; the NBA's, with its play-in, is the longest), each NCAA basketball tournament's file about 16 (seven rounds of real tip-offs, four of them setting contests up), `cfp-playoff.season.ts` about 22 (four rounds, each in a date window of its own set five minutes apart, since a round's games are placed only by the window that holds them), `season.season.ts` and `cross-sport.season.ts` about 5 each, and each
-of the others about 3 to 5. A new league or row
+each, so the run takes about as long as its longest row. Kickoffs are brought forward rather than
+waited for, so a row now takes about as long as its syncs, picks and settlement reads: the series
+leagues' files about 4 to 5.5 minutes each (their Clutch Cards wait on rating, tier set and final box
+score reads), `playoffs.season.ts` about 5, each NCAA basketball tournament's file about 3, and
+`season.season.ts`, `soccer.season.ts`, `cross-sport.season.ts`, `race.season.ts` and the
+college football and golf files 1 to 2 each. A new league or row
 aims for 5 to 10 minutes. A row file that nears 45 minutes splits into two files, or raises the
 job's timeout in the same PR.
 

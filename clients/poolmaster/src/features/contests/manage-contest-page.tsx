@@ -71,7 +71,6 @@ function ContestTiersSection({
   tiers: EffectiveTierDto[];
   title: string;
 }) {
-  const sortedTiers = [...tiers].sort((left, right) => left.tierNumber - right.tierNumber);
 
   return (
     <SectionCard
@@ -79,9 +78,9 @@ function ContestTiersSection({
       testId="contest-tiers"
       title={title}
     >
-      {sortedTiers.length ? (
+      {tiers.length ? (
         <SectionRows>
-          {sortedTiers.map((tier) => (
+          {tiers.map((tier) => (
             <SectionRow
               layout="setting"
               key={tier.tierKey}

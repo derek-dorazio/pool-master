@@ -573,14 +573,6 @@ export default tseslint.config(
     rules: { 'poolmaster/follow-ups-via-domain-events': 'error' },
   },
   {
-    // Backend source: every background job request names a dedupe key, or says on the line
-    // before why a duplicate is harmless (#3015).
-    files: ['packages/core-api/src/**/*.ts'],
-    ignores: ['**/*.test.ts', '**/__tests__/**'],
-    plugins: { poolmaster },
-    rules: { 'poolmaster/job-request-dedupe-key': 'error' },
-  },
-  {
     // Backend source: a job payload holds ids, the moment of the change and who asked, with a
     // typed `of` for its cases: no optional field, flag or list of anything but ids (#3014).
     files: ['packages/core-api/src/**/*.ts'],
