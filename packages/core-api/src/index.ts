@@ -47,6 +47,23 @@ import { championshipModule } from './modules/championship/routes';
 import { championshipYearsAdminModule } from './modules/championship/year-admin-routes';
 import { ChampionshipYearAdminService } from './modules/championship/year-admin-service';
 import { historyModule } from './modules/history/routes';
+import { AuthService } from './modules/auth/auth-service';
+import { PasswordResetService } from './modules/auth/password-reset-service';
+import { EmailChangeUndoService } from './modules/auth/email-change-undo-service';
+import { PasswordChangedNotifier } from './modules/auth/password-changed-notifier';
+import { UserService } from './modules/users/user-service';
+import { PaymentHistoryService } from './modules/billing/payment-history-service';
+import { ContestExpansionService } from './modules/billing/contest-expansion-service';
+import { LeagueService } from './modules/leagues/service';
+import { InvitationService } from './modules/leagues/invitation-service';
+import { MemberService } from './modules/leagues/member-service';
+import { MemberDirectoryService } from './modules/leagues/member-directory-service';
+import { LeagueEventEmailSettingsService } from './modules/leagues/event-email-settings-service';
+import { LeagueFeatureSwitchService } from './modules/leagues/feature-switch-service';
+import { LeagueSetupGuideService } from './modules/leagues/setup-guide-service';
+import { LeaguePlanService } from './modules/plans/league-plan-service';
+import { SquadService } from './modules/squads/service';
+import { SquadOwnerInvitationService } from './modules/squads/owner-invitation-service';
 import { HistoryService } from './modules/history/service';
 import { YearReviewService } from './modules/history/year-review-service';
 import { contestManagementModule } from './modules/contest-management/routes';
@@ -496,6 +513,101 @@ export function buildApp(options: BuildAppOptions = {}) {
     logger: app.log,
   });
 
+  // The account, league, team and invitation services their routes receive (#3004), each built once.
+  // The auth, user, league and team services still take the client for their own Prisma calls,
+  // which #3004's B4 moves behind ports.
+  const authService = new AuthService(adapters.users, prisma, systemClock, app.log);
+  const passwordResetService = new PasswordResetService({ now: systemClock, users: adapters.users, prisma, email, appBaseUrl, logger: app.log });
+  const emailChangeUndoService = new EmailChangeUndoService({ now: systemClock, users: adapters.users, prisma, emailChanges: adapters.emailChangeTransaction, email, appBaseUrl, logger: app.log });
+  const userService = new UserService(
+    adapters.users,
+    prisma,
+    new PasswordChangedNotifier(adapters.users, email, appBaseUrl, app.log),
+    emailChangeUndoService,
+    passwordResetService,
+    systemClock, app.log,
+  );
+  const paymentHistoryService = new PaymentHistoryService({ payments: adapters.leaguePayments, logger: app.log });
+  const leagueService = new LeagueService({ now: systemClock, membershipCache: leagueMembershipCache,
+    leagues: adapters.leagues,
+    memberships: adapters.leagueMemberships,
+    joins: adapters.leagueJoinTransaction,
+    users: adapters.users,
+    pointsProfiles: adapters.pointsProfiles,
+    championshipProfiles: adapters.championshipProfiles,
+    cupSettings: adapters.leagueCupSettingsTransaction,
+    prisma,
+    logger: app.log,
+  });
+  const invitationService = new InvitationService({ now: systemClock,
+    invitations: adapters.leagueInvitations,
+    memberships: adapters.leagueMemberships,
+    leagues: adapters.leagues,
+    joins: adapters.leagueJoinTransaction,
+    users: adapters.users,
+    contests: adapters.contests,
+    memberJoined,
+    squadMemberships: adapters.squadMemberships,
+    logger: app.log,
+    email,
+    invitationEmails: adapters.invitationEmailTransaction,
+    appBaseUrl,
+  });
+  const memberService = new MemberService({
+    leagueMemberships: adapters.leagueMemberships,
+    membershipTransaction: adapters.membershipTransaction,
+    logger: app.log,
+  });
+  const memberDirectoryService = new MemberDirectoryService(adapters.leagueMemberships, adapters.users);
+  const leaguePlanService = new LeaguePlanService({ now: systemClock, leagues: adapters.leagues, planEntitlements, logger: app.log });
+  const leagueEventEmailSettingsService = new LeagueEventEmailSettingsService({
+    leagues: adapters.leagues,
+    favorites: adapters.leagueFavoriteSportLeagues,
+    sportLeagues: adapters.sportLeagues,
+    logger: app.log,
+  });
+  const leagueFeatureSwitchService = new LeagueFeatureSwitchService({ now: systemClock,
+    leagues: adapters.leagues,
+    switches: adapters.leagueFeatureSwitches,
+    logger: app.log,
+  });
+  const leagueSetupGuideService = new LeagueSetupGuideService({ now: systemClock,
+    guides: adapters.leagueSetupGuides,
+    logger: app.log,
+  });
+  const squadService = new SquadService({ now: systemClock,
+    squads: adapters.squads,
+    squadMemberships: adapters.squadMemberships,
+    leagueMemberships: adapters.leagueMemberships,
+    users: adapters.users,
+    prisma,
+    membershipTransaction: adapters.membershipTransaction,
+    logger: app.log,
+  });
+  const squadOwnerInvitationService = new SquadOwnerInvitationService({ now: systemClock,
+    squadOwnerInvitations: adapters.squadOwnerInvitations,
+    leagueMemberships: adapters.leagueMemberships,
+    squads: adapters.squads,
+    squadMemberships: adapters.squadMemberships,
+    users: adapters.users,
+    leagues: adapters.leagues,
+    membershipTransaction: adapters.membershipTransaction,
+    email,
+    memberJoined,
+    appBaseUrl,
+    logger: app.log,
+  });
+  const contestExpansionService = new ContestExpansionService({
+    contests: adapters.contests,
+    leagues: adapters.leagues,
+    expansions: adapters.contestExpansions,
+    planEntitlements,
+    entryWindow: leaderboardRebuilder,
+    readConfig: () => appSettings.get(BILLING_SETTINGS),
+    expanded: createContestExpandedNotices(prisma, { email, appBaseUrl, logger: app.log }),
+    logger: app.log,
+  });
+
   // =========================================================================
   // Core plugins
   // =========================================================================
@@ -526,8 +638,8 @@ export function buildApp(options: BuildAppOptions = {}) {
   // =========================================================================
   // One sign-in and sign-up limit for every route that signs in or creates an account (#2404).
   const signInRateLimit = new SignInRateLimit({ now: systemClock, logger: app.log });
-  app.register(authModule, { prefix: '/api/v1/auth', email, signInRateLimit });
-  app.register(usersModule, { prefix: '/api/v1/users', email, emailPreferences });
+  app.register(authModule, { prefix: '/api/v1/auth', authService, passwordResetService, emailChangeUndoService, signInRateLimit });
+  app.register(usersModule, { prefix: '/api/v1/users', userService, authService, paymentHistoryService, emailPreferences });
   app.register(versionModule, { prefix: '/api/v1/version', operationId: 'getVersion' });
 
   const ingestionCallbacks: IngestionCallbacks = {
@@ -823,7 +935,23 @@ export function buildApp(options: BuildAppOptions = {}) {
   // =========================================================================
   // Domain modules (protected by auth-guard)
   // =========================================================================
-  app.register(leaguesModule, { prefix: '/api/v1/leagues', email, planEntitlements, memberJoined });
+  app.register(leaguesModule, {
+    prefix: '/api/v1/leagues',
+    planEntitlements,
+    leagueService,
+    invitationService,
+    memberService,
+    memberDirectoryService,
+    leaguePlanService,
+    leagueEventEmailSettingsService,
+    leagueFeatureSwitchService,
+    leagueSetupGuideService,
+    leagues: adapters.leagues,
+    leagueMemberships: adapters.leagueMemberships,
+    squads: adapters.squads,
+    squadMemberships: adapters.squadMemberships,
+    users: adapters.users,
+  });
   app.register(plansModule, {
     prefix: '/api/v1/plans',
     planEntitlements,
@@ -831,13 +959,22 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   app.register(billingModule, {
     prefix: '/api/v1/leagues/:id/billing',
-    planEntitlements,
-    readBillingConfig: () => appSettings.get(BILLING_SETTINGS),
-    contestExpanded: createContestExpandedNotices(prisma, { email, appBaseUrl, logger: app.log }),
+    contestExpansionService,
+    paymentHistoryService,
+    leagueMemberships: adapters.leagueMemberships,
   });
-  app.register(squadsModule, { prefix: '/api/v1/leagues/:id/squads', email, memberJoined });
-  app.register(invitationsModule, { prefix: '/api/v1/invitations', email, memberJoined });
-  app.register(teamInvitationsModule, { prefix: '/api/v1/team-invitations', email, memberJoined, signInRateLimit });
+  app.register(squadsModule, {
+    prefix: '/api/v1/leagues/:id/squads',
+    squadService,
+    squadOwnerInvitationService,
+    leagues: adapters.leagues,
+    leagueMemberships: adapters.leagueMemberships,
+    squads: adapters.squads,
+    squadMemberships: adapters.squadMemberships,
+    squadOwnerInvitations: adapters.squadOwnerInvitations,
+  });
+  app.register(invitationsModule, { prefix: '/api/v1/invitations', invitationService, users: adapters.users });
+  app.register(teamInvitationsModule, { prefix: '/api/v1/team-invitations', squadOwnerInvitationService, authService, signInRateLimit });
   app.register(contestsModule, { prefix: '/api/v1/leagues/:id/contests', email, planEntitlements, domainEvents, cupService });
   app.register(contestManagementModule, {
     prefix: '/api/v1/leagues/:id/contest-management',

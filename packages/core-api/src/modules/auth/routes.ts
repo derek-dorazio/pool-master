@@ -11,16 +11,12 @@
  *   POST /email-change/undo      — Put back an account's old email address (#903 A5)
  */
 
-import { systemClock } from '../../core/clock';
 import type { FastifyInstance } from 'fastify';
-import { AuthService } from './auth-service';
-import { PasswordResetService } from './password-reset-service';
-import { EmailChangeUndoService } from './email-change-undo-service';
+import type { AuthService } from './auth-service';
+import type { PasswordResetService } from './password-reset-service';
+import type { EmailChangeUndoService } from './email-change-undo-service';
 import { createAuthHandlers } from './handler';
 import type { SignInRateLimitModuleOptions } from './sign-in-rate-limit';
-import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
-import { getAppPrisma } from '../../core/prisma-context';
-import { PrismaEmailChangeTransaction, PrismaUserRepository } from '../../adapters';
 // Registers ErrorEnvelope and SuccessResponse, which this module's routes $ref (#192).
 import '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
@@ -29,22 +25,16 @@ import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import '@poolmaster/shared/dto/auth.dto';
 import { AccessRole, PublicReason } from '../../plugins/route-access';
 
-export function authModule(fastify: FastifyInstance, opts: MailModuleOptions & SignInRateLimitModuleOptions): void {
+export interface AuthModuleOptions extends SignInRateLimitModuleOptions {
+  authService: AuthService;
+  passwordResetService: PasswordResetService;
+  emailChangeUndoService: EmailChangeUndoService;
+}
+
+export function authModule(fastify: FastifyInstance, opts: AuthModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const prisma = getAppPrisma(fastify);
-  const users = new PrismaUserRepository(prisma);
-  const authService = new AuthService(users, prisma, systemClock, fastify.log);
-  const appBaseUrl = readApplicationBaseUrl(process.env);
-  const passwordResetService = new PasswordResetService({ now: systemClock,
-    users,
-    prisma,
-    email: opts.email,
-    appBaseUrl,
-    logger: fastify.log,
-  });
-  const emailChangeUndoService = new EmailChangeUndoService({ now: systemClock, users, prisma, emailChanges: new PrismaEmailChangeTransaction(prisma), email: opts.email, appBaseUrl, logger: fastify.log });
-  const handlers = createAuthHandlers(authService, passwordResetService, emailChangeUndoService, opts.signInRateLimit);
+  const handlers = createAuthHandlers(opts.authService, opts.passwordResetService, opts.emailChangeUndoService, opts.signInRateLimit);
 
   // --- Registration ---
   fastify.post('/register', {
