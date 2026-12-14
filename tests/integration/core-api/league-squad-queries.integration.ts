@@ -31,7 +31,9 @@ import {
   getAppPrisma,
   getPrisma,
   setupIntegrationTests,
-  teardownIntegrationTests, leagueMembershipCache } from '../helpers';
+  teardownIntegrationTests, leagueMembershipCache,
+  integrationAdapters,
+} from '../helpers';
 import { emailServiceInto } from '../../support/email-service';
 import { anySeasonId } from '../../support/contest-rows';
 import { expectDefined } from '../../support/expect-defined';
@@ -69,7 +71,7 @@ function leagueService() {
     pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()),
     championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()),
       cupSettings: new PrismaLeagueCupSettingsTransaction(getAppPrisma()),
-    prisma: getAppPrisma(),
+    contests: integrationAdapters().contests,
   });
 }
 

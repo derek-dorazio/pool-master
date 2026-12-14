@@ -555,7 +555,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     participants: adapters.participants,
     picks: adapters.contestEntryPicks,
     // The one pick-write path (plans/117 §7.1); B4b moves its Prisma reads behind a port.
-    pickWrites: new ContestEntryPickService(prisma, app.log),
+    pickWrites: new ContestEntryPickService(adapters.contestEntryPickWriter, app.log),
     tiers,
     sportEvents: adapters.sportEvents,
     matches: adapters.sportEventRoundMatches,
@@ -668,7 +668,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     pointsProfiles: adapters.pointsProfiles,
     championshipProfiles: adapters.championshipProfiles,
     cupSettings: adapters.leagueCupSettingsTransaction,
-    prisma,
+    contests: adapters.contests,
     logger: app.log,
   });
   const invitationService = new InvitationService({ now: systemClock,
@@ -712,7 +712,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     squadMemberships: adapters.squadMemberships,
     leagueMemberships: adapters.leagueMemberships,
     users: adapters.users,
-    prisma,
+    standings: adapters.contestEntryStandings,
     membershipTransaction: adapters.membershipTransaction,
     logger: app.log,
   });

@@ -11,10 +11,12 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
   withBackgroundJobsFailing,
+  integrationPickWrites,
+  asWriteRoute,
+  integrationAdapters,
 } from '../helpers';
-import { ContestEntryStatus, ParticipantType } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ParticipantType, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
 import {
-  ContestEntryPickService,
 } from '../../../packages/core-api/src/modules/contest-entry-picks';
 import { expectDefined } from '../../support/expect-defined';
 import { PrismaContestEntryPickRepository } from '../../../packages/core-api/src/adapters/prisma-contest-entry-pick-repository';
@@ -143,7 +145,7 @@ const add = (sportEventParticipantId: string, lineupSlot = 1) => ({
 describe('ContestEntryPick rows a pick change adds', () => {
   it('stores the added pick on its participant in the first lineup slot, not auto-picked', async () => {
     const prisma = getPrisma();
-    const service = new ContestEntryPickService(getAppPrisma());
+    const service = integrationPickWrites();
     const fixture = await seedFixture();
 
     const result = await service.changeEntryPick({
@@ -166,7 +168,7 @@ describe('ContestEntryPick rows a pick change adds', () => {
 describe('ContestEntryPickService.changeEntryPick', () => {
   it('leaves a member\'s added picks unnumbered, since only a draw\'s deal has an order to keep, whichever entries pick at once (#2630)', async () => {
     const prisma = getPrisma();
-    const service = new ContestEntryPickService(getAppPrisma());
+    const service = integrationPickWrites();
     const fixture = await seedFixture();
     const squad = await prisma.contestEntry.findUniqueOrThrow({ where: { id: fixture.entryId }, select: { squadId: true } });
     const rival = await prisma.contestEntry.create({
@@ -185,7 +187,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
 
   it('hands decide the entry\'s picks in the event, and swaps one out for another in one change', async () => {
     const prisma = getPrisma();
-    const service = new ContestEntryPickService(getAppPrisma());
+    const service = integrationPickWrites();
     const fixture = await seedFixture();
     await service.changeEntryPick({ entryId: fixture.entryId, sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, ...unsettled, decide: () => add(fixture.fieldIds[0]) });
     const first = await prisma.contestEntryPick.findFirstOrThrow({ where: { entryId: fixture.entryId } });
@@ -210,7 +212,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
 
   it('removes only the pick named, leaving the entry and its other picks in place', async () => {
     const prisma = getPrisma();
-    const service = new ContestEntryPickService(getAppPrisma());
+    const service = integrationPickWrites();
     const fixture = await seedFixture();
     await service.changeEntryPick({ entryId: fixture.entryId, sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, ...unsettled, decide: () => add(fixture.fieldIds[0], 1) });
     await service.changeEntryPick({ entryId: fixture.entryId, sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, ...unsettled, decide: () => add(fixture.fieldIds[1], 2) });
@@ -230,7 +232,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
 
   it('writes nothing and answers unchanged when decide declines the change', async () => {
     const prisma = getPrisma();
-    const service = new ContestEntryPickService(getAppPrisma());
+    const service = integrationPickWrites();
     const fixture = await seedFixture();
 
     const result = await service.changeEntryPick({ entryId: fixture.entryId, sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, ...unsettled, decide: () => null });
@@ -241,7 +243,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
 
   it('waits on the entry\'s row lock and decides on the pick the holder committed, so two changes never decide on the same picks', async () => {
     const prisma = getPrisma();
-    const service = new ContestEntryPickService(getAppPrisma());
+    const service = integrationPickWrites();
     const fixture = await seedFixture();
     // The holder adds the first golfer under the entry's lock, as a concurrent pick change would.
     const holder = holdEntryLock(prisma, fixture.entryId, async (tx) => {
@@ -279,8 +281,7 @@ describe('ContestEntryPickService settling an entry\'s status under its lock (#1
   });
 
   it('hands settle the lineup a change left and the status read under the lock, and returns the entry to DRAFT with its submit time cleared', async () => {
-    const prisma = getPrisma();
-    const service = new ContestEntryPickService(prisma);
+    const service = integrationPickWrites();
     const fixture = await seedFixture();
     const seen: unknown[] = [];
 
@@ -302,7 +303,7 @@ describe('ContestEntryPickService settling an entry\'s status under its lock (#1
 
   it('hands settle a swap\'s lineup with the removed pick gone and the added pick as it was stored, without reading the picks again', async () => {
     const prisma = getPrisma();
-    const service = new ContestEntryPickService(prisma);
+    const service = integrationPickWrites();
     const fixture = await seedFixture();
     await service.changeEntryPick({ entryId: fixture.entryId, sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, ...unsettled, decide: () => add(fixture.fieldIds[0]) });
     const first = await prisma.contestEntryPick.findFirstOrThrow({ where: { entryId: fixture.entryId } });
@@ -330,7 +331,7 @@ describe('ContestEntryPickService settling an entry\'s status under its lock (#1
 
   it('writes neither the pick nor the status when settle refuses the change', async () => {
     const prisma = getPrisma();
-    const service = new ContestEntryPickService(prisma);
+    const service = integrationPickWrites();
     const fixture = await seedFixture();
 
     await expect(service.changeEntryPick({
@@ -347,7 +348,7 @@ describe('ContestEntryPickService settling an entry\'s status under its lock (#1
 
   it('submits an event with no pick write, stamping its submit time, and answers unchanged for one already submitted', async () => {
     const prisma = getPrisma();
-    const service = new ContestEntryPickService(prisma);
+    const service = integrationPickWrites();
     const fixture = await seedFixture();
     await prisma.contestEntrySlot.update({
       where: { contestEntryId_contestSeasonSlotId: { contestEntryId: fixture.entryId, contestSeasonSlotId: fixture.contestSeasonSlotId } },
@@ -379,7 +380,7 @@ describe('ContestEntryPickService writing a status move\'s follow-ups with it (#
     where: { contestEntryId_contestSeasonSlotId: { contestEntryId: fixture.entryId, contestSeasonSlotId: fixture.contestSeasonSlotId } },
     data: { status: ContestEntryStatus.DRAFT, submittedAt: null },
   });
-  const submitWith = (service: ContestEntryPickService, fixture: FormatFixture) => service.settleEntryEvent({
+  const submitWith = (service: ReturnType<typeof integrationPickWrites>, fixture: FormatFixture) => service.settleEntryEvent({
     entryId: fixture.entryId,
     sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId,
     at: new Date('2026-06-02T08:00:00.000Z'),
@@ -388,7 +389,7 @@ describe('ContestEntryPickService writing a status move\'s follow-ups with it (#
   });
 
   it('writes the contest\'s leaderboard rebuild with a submit, and none for a submit that changes nothing', async () => {
-    const service = new ContestEntryPickService(getAppPrisma());
+    const service = integrationPickWrites();
     const fixture = await seedFixture();
     await asDraft(fixture);
 
@@ -401,7 +402,7 @@ describe('ContestEntryPickService writing a status move\'s follow-ups with it (#
   });
 
   it('leaves the entry a draft when the submit\'s rebuild job cannot be written, so a submit never lands without its rebuild', async () => {
-    const service = new ContestEntryPickService(getAppPrisma());
+    const service = integrationPickWrites();
     const fixture = await seedFixture();
     await asDraft(fixture);
 
@@ -411,7 +412,7 @@ describe('ContestEntryPickService writing a status move\'s follow-ups with it (#
   });
 
   it('writes the contest\'s leaderboard rebuild with a pick change that sends a submitted entry back to draft, and none with a change that keeps its status', async () => {
-    const service = new ContestEntryPickService(getAppPrisma());
+    const service = integrationPickWrites();
     const fixture = await seedFixture();
     const change = (fieldId: string, settle: () => ContestEntryStatus | null) => service.changeEntryPick({
       entryId: fixture.entryId,
@@ -428,5 +429,100 @@ describe('ContestEntryPickService writing a status move\'s follow-ups with it (#
     await change(fixture.fieldIds[1], () => ContestEntryStatus.DRAFT);
     await expect(rebuildJobs(fixture.contestId)).resolves.toEqual([{ type: 'REBUILD_LEADERBOARDS', status: 'QUEUED' }]);
     expect(await eventRow(fixture)).toMatchObject({ status: ContestEntryStatus.DRAFT });
+  });
+});
+
+describe('ContestEntryPickWriter', () => {
+  const writer = () => integrationAdapters().contestEntryPickWriter;
+  const slotRow = (fixture: FormatFixture) => getPrisma().contestEntrySlot.findUnique({
+    where: { contestEntryId_contestSeasonSlotId: { contestEntryId: fixture.entryId, contestSeasonSlotId: fixture.contestSeasonSlotId } },
+    select: { status: true, submittedAt: true },
+  });
+  const rebuildJobsOf = (contestId: string) => getPrisma().backgroundJob.count({ where: { dedupeKey: contestRebuildJob(contestId).dedupeKey } });
+
+  describe('lockEntry', () => {
+    it('waits while another transaction holds the entry\'s row lock, and goes on once it commits', async () => {
+      const fixture = await seedFixture();
+      const holder = holdEntryLock(getPrisma(), fixture.entryId);
+      const holderPid = await holder.ready;
+
+      const locking = asWriteRoute(() => writer().lockEntry(fixture.entryId));
+      await waitUntilBlockedBy(getPrisma(), holderPid);
+      await holder.release();
+
+      await expect(locking).resolves.toBeUndefined();
+    });
+  });
+
+  describe('findEntryEvent', () => {
+    it('reads the entry\'s contest, its row for the slot and its own picks in the event, oldest first, leaving out another entry\'s pick, and null for an unknown entry', async () => {
+      const prisma = getPrisma();
+      const fixture = await seedFixture();
+      const firstId = await asWriteRoute(() => writer().addMemberPick({ entryId: fixture.entryId, sportEventParticipantId: fixture.fieldIds[1], lineupSlot: 2 }));
+      const secondId = await asWriteRoute(() => writer().addMemberPick({ entryId: fixture.entryId, sportEventParticipantId: fixture.fieldIds[0], lineupSlot: 1 }));
+      await prisma.contestEntryPick.update({ where: { id: firstId }, data: { pickedAt: new Date('2026-06-01T10:00:00.000Z') } });
+      await prisma.contestEntryPick.update({ where: { id: secondId }, data: { pickedAt: new Date('2026-06-01T11:00:00.000Z') } });
+      const other = await seedFixture();
+      await asWriteRoute(() => writer().addMemberPick({ entryId: other.entryId, sportEventParticipantId: other.fieldIds[0], lineupSlot: 1 }));
+
+      const read = await writer().findEntryEvent(fixture.entryId, { sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId });
+
+      expect(read).toEqual({
+        contestId: fixture.contestId,
+        slot: { status: ContestEntryStatus.SUBMITTED, submittedAt: expect.any(Date) as unknown },
+        picks: [
+          { id: firstId, sportEventParticipantId: fixture.fieldIds[1], participantId: participantBySportEventParticipant.get(fixture.fieldIds[1]), lineupSlot: 2 },
+          { id: secondId, sportEventParticipantId: fixture.fieldIds[0], participantId: participantBySportEventParticipant.get(fixture.fieldIds[0]), lineupSlot: 1 },
+        ],
+      });
+      await expect(writer().findEntryEvent(randomUUID(), { sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId })).resolves.toBeNull();
+    });
+  });
+
+  describe('removePick and addMemberPick', () => {
+    it('removes the one pick named, leaving the entry\'s other pick, and adds a member\'s pick with no sequence, not auto-picked', async () => {
+      const prisma = getPrisma();
+      const fixture = await seedFixture();
+      const keptId = await asWriteRoute(() => writer().addMemberPick({ entryId: fixture.entryId, sportEventParticipantId: fixture.fieldIds[0], lineupSlot: 1 }));
+      const removedId = await asWriteRoute(() => writer().addMemberPick({ entryId: fixture.entryId, sportEventParticipantId: fixture.fieldIds[1], lineupSlot: 2 }));
+
+      await asWriteRoute(() => writer().removePick(removedId));
+      const addedId = await asWriteRoute(() => writer().addMemberPick({ entryId: fixture.entryId, sportEventParticipantId: fixture.fieldIds[1], lineupSlot: 3 }));
+
+      const rows = await prisma.contestEntryPick.findMany({ where: { entryId: fixture.entryId }, orderBy: { lineupSlot: 'asc' } });
+      expect(rows.map((row) => ({ id: row.id, lineupSlot: row.lineupSlot, pickSequence: row.pickSequence, isAutoPicked: row.isAutoPicked }))).toEqual([
+        { id: keptId, lineupSlot: 1, pickSequence: null, isAutoPicked: false },
+        { id: addedId, lineupSlot: 3, pickSequence: null, isAutoPicked: false },
+      ]);
+    });
+  });
+
+  describe('moveEntryStatus', () => {
+    it('moves the entry\'s row for the slot with its jobs, and answers null writing no job when the row is not in a status the move starts from', async () => {
+      const fixture = await seedFixture();
+      const slot = { contestEntryId: fixture.entryId, contestId: fixture.contestId, contestSeasonSlotId: fixture.contestSeasonSlotId };
+      const jobs = [contestRebuildJob(fixture.contestId)];
+
+      await expect(asWriteRoute(() => writer().moveEntryStatus(slot, contestEntryStatusMoveTo(ContestEntryStatus.DRAFT), new Date(), jobs)))
+        .resolves.toEqual({ status: ContestEntryStatus.DRAFT, submittedAt: null });
+      expect(await slotRow(fixture)).toEqual({ status: ContestEntryStatus.DRAFT, submittedAt: null });
+      await expect(rebuildJobsOf(fixture.contestId)).resolves.toBe(1);
+      await getPrisma().backgroundJob.deleteMany({ where: { dedupeKey: contestRebuildJob(fixture.contestId).dedupeKey } });
+
+      await expect(asWriteRoute(() => writer().moveEntryStatus(slot, contestEntryStatusMoveTo(ContestEntryStatus.DRAFT), new Date(), jobs))).resolves.toBeNull();
+      await expect(rebuildJobsOf(fixture.contestId)).resolves.toBe(0);
+    });
+
+    it('writes the entry\'s row for the slot when it has none, then submits it at the time given', async () => {
+      const fixture = await seedFixture();
+      await getPrisma().contestEntrySlot.deleteMany({ where: { contestEntryId: fixture.entryId } });
+      const at = new Date('2026-06-03T09:00:00.000Z');
+
+      await expect(asWriteRoute(() => writer().moveEntryStatus(
+        { contestEntryId: fixture.entryId, contestId: fixture.contestId, contestSeasonSlotId: fixture.contestSeasonSlotId },
+        contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED), at, [],
+      ))).resolves.toEqual({ status: ContestEntryStatus.SUBMITTED, submittedAt: at });
+      expect(await slotRow(fixture)).toEqual({ status: ContestEntryStatus.SUBMITTED, submittedAt: at });
+    });
   });
 });

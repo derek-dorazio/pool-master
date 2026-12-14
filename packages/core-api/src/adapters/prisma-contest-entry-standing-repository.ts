@@ -4,7 +4,7 @@
  */
 
 import type { PrismaClient } from '@prisma/client';
-import type { BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { ContestStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type {
   ContestEntrySlotStandingRepository,
   ContestEntrySlotStandingResult,
@@ -35,6 +35,12 @@ export class PrismaContestEntryStandingRepository implements ContestEntryStandin
       settledAt: row.settledAt,
       totalScore: row.totalScore,
     }));
+  }
+
+  countFinishedPlacesOfSquad(squadId: string): Promise<number> {
+    return this.prisma.contestEntryStanding.count({
+      where: { contestEntry: { squadId }, contest: { status: ContestStatus.COMPLETED }, position: { not: null } },
+    });
   }
 
   async findWinnersByContests(contestIds: readonly string[]): Promise<ContestWinner[]> {

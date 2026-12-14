@@ -25,7 +25,9 @@ import {
   getAppPrisma,
   getPrisma,
   setupIntegrationTests,
-  teardownIntegrationTests, leagueMembershipCache } from '../helpers';
+  teardownIntegrationTests, leagueMembershipCache,
+  integrationAdapters,
+} from '../helpers';
 import { recordStatements } from '../statement-log';
 import { emailServiceInto } from '../../support/email-service';
 
@@ -275,7 +277,7 @@ describe('league membership cache: deleting a league', () => {
       pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()),
       championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()),
       cupSettings: new PrismaLeagueCupSettingsTransaction(getAppPrisma()),
-      prisma: getAppPrisma(),
+      contests: integrationAdapters().contests,
     });
 
     await request(() => service.deleteInactiveLeague(league.id, league.leagueCode));

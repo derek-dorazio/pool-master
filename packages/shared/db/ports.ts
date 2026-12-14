@@ -287,6 +287,13 @@ export interface LeagueRepository {
   replaceDetails(id: string, details: LeagueDetails): Promise<League>;
   /** Makes the league read-only (inactive). */
   inactivate(id: string): Promise<League>;
+  /**
+   * Deletes the league and everything it holds (#3004): its contests with their entries, picks and
+   * configurations, its invitations, team and league memberships, and its teams. One change of one
+   * aggregate. The league's contests' row locks come first, in id order, the order a random draw
+   * takes them in (#646). The caller checks the league may be deleted first.
+   */
+  deleteLeagueCascade(id: string): Promise<void>;
   /** Makes an inactive league active again. */
   activate(id: string): Promise<League>;
 
@@ -453,6 +460,18 @@ export interface SquadRepository {
   inactivate(id: string): Promise<Squad>;
   /** Makes an inactive squad active again (an owner returns, or it is handed on). */
   activate(id: string): Promise<Squad>;
+  /**
+   * Takes the row locks of the contests the squad's entries are in, in id order (#646): the order
+   * a random draw takes them in, so a squad delete racing a draw waits for it instead of
+   * deadlocking. Holds only inside a unit of work.
+   */
+  lockEnteredContests(squadId: string): Promise<void>;
+  /**
+   * Deletes the squad with its entries and their picks, its owner invitations and its memberships
+   * (#3004): one change of one aggregate. The caller takes `lockEnteredContests` first and checks
+   * the squad may be deleted.
+   */
+  deleteSquadCascade(squadId: string): Promise<void>;
 }
 
 /** What a squad's details edit may change. */
@@ -763,6 +782,11 @@ export interface ContestRepository {
   findByIds(ids: readonly string[]): Promise<Contest[]>;
   /** The league's contests in one of `statuses`, newest first. */
   findByLeague(leagueId: string, statuses: readonly Contest['status'][]): Promise<Contest[]>;
+  /**
+   * How many of each league's contests are in a status a league counts as active
+   * (`ACTIVE_LEAGUE_CONTEST_STATUSES`), in one read; a league with none is absent from the map.
+   */
+  countActiveByLeagues(leagueIds: readonly string[]): Promise<Map<string, number>>;
   /**
    * The league's current contests (#1161), newest first: DRAFT, OPEN and ACTIVE, less any DRAFT
    * that can never open (#1217): one with an event COMPLETED or CANCELLED, and one with a covered
