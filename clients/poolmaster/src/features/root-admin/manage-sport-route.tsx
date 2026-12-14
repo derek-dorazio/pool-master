@@ -19,6 +19,7 @@ export function ManageSportRoute() {
     return (
       <ErrorState
         body="Choose a sport from the menu."
+        onRetry={null}
         testId="root-admin-sport-not-found"
         title="We don't manage that sport."
       />

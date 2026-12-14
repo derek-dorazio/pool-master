@@ -3236,6 +3236,8 @@ export const BackgroundJobType = {
   CHECK_PROVIDER_FINDINGS: 'CHECK_PROVIDER_FINDINGS',
   /** Sends back to draft one contest's weeks a void of its picks on an event's games left short (#2916): queued by the void, one job per contest it voided in. */
   REOPEN_VOIDED_ENTRY_WEEKS: 'REOPEN_VOIDED_ENTRY_WEEKS',
+  /** Tells members the start one synced event settled on after a move they were not told of (#1735, #3150): queued by the league events sync, one job per such event. */
+  TELL_SETTLED_EVENT_START: 'TELL_SETTLED_EVENT_START',
 } as const;
 export type BackgroundJobType = (typeof BackgroundJobType)[keyof typeof BackgroundJobType];
 /** No natural order: A to Z by its display strings. */

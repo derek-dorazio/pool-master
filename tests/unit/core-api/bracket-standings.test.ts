@@ -519,6 +519,20 @@ describe('Stored bracket leaderboards (#1435)', () => {
     expect(context.world.leaderboardSnapshots.rows.size).toBe(0);
   });
 
+  it('drops every stored board that can no longer be shown in one delete, however many there are, and counts each', async () => {
+    const context = setup();
+    context.play(ROUND_ONE_CHALK);
+    await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id);
+    const slotKey = { contestId: context.contest.id, contestSeasonSlotId: 'a covered slot' };
+    const defaultKey = { contestId: context.contest.id, contestSeasonSlotId: null };
+    jest.spyOn(context.deps.leaderboardSnapshots, 'findKeysByContestsOrEvents').mockResolvedValue([defaultKey, slotKey]);
+    const deleteAll = jest.spyOn(context.deps.leaderboardSnapshots, 'deleteAll');
+    context.setNow(BEFORE_START);
+
+    await expect(context.contestService.rebuildLeaderboardSnapshots({ sportEventIds: [context.sportEvent.id], contestIds: [] })).resolves.toBe(2);
+    expect(deleteAll.mock.calls).toEqual([[[defaultKey, slotKey]]]);
+  });
+
   it('logs a rebuild that fails for another reason, keeps the stored board and counts it as unchanged', async () => {
     const context = setup();
     context.play(ROUND_ONE_CHALK);

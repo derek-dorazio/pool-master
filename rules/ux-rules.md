@@ -209,9 +209,8 @@ Use those conventions as the starting point, but bias toward a consumer app:
   a failure reading again cannot fix (not found, no access), which passes `onRetry={null}`. A
   button's pending label ("Saving...") is not a page state. The shared parts are named in
   `clients/poolmaster/src/features/shared/ui/README.md`, and
-  `poolmaster/no-hand-written-query-states` fails a hand-drawn state in feature code (root
-  admin files still on the old look sit on a shrink-only list in
-  `eslint-rules/query-states-baseline.mjs`).
+  `poolmaster/no-hand-written-query-states` fails a hand-drawn state in feature code, root
+  admin included.
 
 ## 7. Forms And Validation
 
@@ -625,10 +624,8 @@ administration area (root admin included), reusing the same shared components.
     they must know is a `Notice`, and a clickable box is a `Button` or a link
     row; a choice in a dialog is a `ConfirmDialog` with Cancel and its one
     action. `npm run rules:check:card-corners` counts `rounded-2xl`,
-    `rounded-3xl` and `rounded-4xl` outside `features/shared/ui`; its
-    baseline, `scripts/card-corner-baseline.json`, lists the pages still
-    waiting for their cleanup (the picks pages #1579 rebuilds among them) and
-    only ever shrinks.
+    `rounded-3xl` and `rounded-4xl` outside `features/shared/ui` and fails on
+    any; no list lets a page keep one.
 
 14. **Root admin speaks the domain model.** Manage names things by the model's
     words (Sport league, Event, Field, Participant, Round, Match, Contest
@@ -873,9 +870,10 @@ sends codes and numbers, never these words.
 7. **No word maps anywhere else.** No `Record<SharedEnum | ApiErrorCode, string>` is declared
    outside `display-strings/`. `rules:check:display-strings` enforces it, together with an
    entry for every enum value and error code, no unused `word.` or `sport.` key or error context, and every
-   other language having exactly the `en-US` keys. Today's maps are on
-   `scripts/display-strings-allowlist.json`; the ticket that moves a map deletes its entry,
-   and the check fails an entry whose map is gone, so the list only shrinks.
+   other language having exactly the `en-US` keys. There is no allowlist: every map fails.
+   A sentence about each value of an enum, apart from its name (who a plan is for, what a
+   sign-in method reads as), goes in the module's `enumLine` section, one sentence for every
+   value, and is read with `enumLine('<Enum>', code)`.
 8. **Sport words are read by role.** The roles are one typed list, `SportWordRole`
    (`sport-word-roles.ts`). A sport has an entry for every role it uses; a role it leaves out
    reads the generic `word.<role>` (a sport that plays no bracket says "match"), and an

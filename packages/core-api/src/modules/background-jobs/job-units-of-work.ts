@@ -55,6 +55,7 @@ export const JOB_COMMITS_EACH_WRITE = {
   [BackgroundJobType.CHECK_PROVIDER_FINDINGS]: true,
   [BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS]: false,
   [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: false,
+  [BackgroundJobType.TELL_SETTLED_EVENT_START]: false,
   [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: false,
   [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: false,
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: false,
