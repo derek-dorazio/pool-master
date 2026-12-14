@@ -242,6 +242,9 @@ export const QueryKeys = {
       // The Slots tab's tiebreaker games (#2048), under the event so any event write refreshes them.
       slotTiebreakers: (eventId: QueryKeyId) =>
         ['poolmaster', 'root-admin', 'manage-sport', 'event', eventId, 'slot-tiebreakers'] as const,
+      // What each status move of one slot will do (#3300), under the event so any event write refreshes it.
+      slotStatusMoves: (eventId: QueryKeyId, seasonSlotId: QueryKeyId) =>
+        ['poolmaster', 'root-admin', 'manage-sport', 'event', eventId, 'slot-status-moves', seasonSlotId] as const,
       // A Season slot's bracket seats (#2053), set before or after its event exists.
       seasonSlotBracketSeats: (seasonSlotId: QueryKeyId) =>
         ['poolmaster', 'root-admin', 'manage-sport', 'season-slot', seasonSlotId, 'bracket-seats'] as const,

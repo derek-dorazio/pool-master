@@ -29,7 +29,9 @@ import type {
   SquadMembership,
   SquadOwnerInvitation,
   SquadOwnerInvitationCreatedIn,
-  User, EventEmailDelivery, LeagueFeatureSwitch, TimeFormat, ColorScheme, UserStatusMove, PredictionVoidReason, ContestType
+  User, EventEmailDelivery, LeagueFeatureSwitch, TimeFormat, ColorScheme, UserStatusMove, PredictionVoidReason, ContestType,
+  ContestReach,
+  SlotFinishReach,
 } from '../domain';
 
 import type { ParticipantRanking } from './sport-catalog-ports';
@@ -795,11 +797,25 @@ export interface ContestRepository {
    */
   findSquaresOnGames(gameIds: readonly string[], statuses: readonly Contest['status'][]): Promise<Contest[]>;
   /**
-   * The ids of the contests in any of these statuses covering one Season slot (18.A), oldest
-   * first: a finished slot's settle job fans out over them, in two reads (the slot's Season, then
-   * its contests) however many cover it. None for a slot that does not exist.
+   * The ids of the contests in any of these statuses that one Season slot runs (18.A), oldest
+   * first: those covering it, but a contest played on one Game (squares), which goes live and
+   * settles with that Game. A finished slot's settle job fans out over them, in two reads (the
+   * slot's Season, then its contests) however many cover it. None for a slot that does not exist.
    */
   findIdsCoveringSeasonSlot(seasonSlotId: string, statuses: readonly Contest['status'][]): Promise<string[]>;
+  /**
+   * How many contests `findIdsCoveringSeasonSlot` lists for the slot and statuses, and how many
+   * leagues they are in: what a root admin is told a slot's start takes live (#3300). Counts
+   * only, three reads however many cover it. Nothing for a slot that does not exist.
+   */
+  countCoveringSeasonSlot(seasonSlotId: string, statuses: readonly Contest['status'][]): Promise<ContestReach>;
+  /**
+   * What finishing the slot reaches (#3300): `settles`, the contests `findIdsCoveringSeasonSlot`
+   * lists for it and the leagues they are in, and `finishes`, those of them whose every other
+   * covered slot is already over, so they go final with it. Counts only, five reads however many
+   * cover it. Nothing for a slot that does not exist.
+   */
+  countFinishingWithSeasonSlot(seasonSlotId: string, statuses: readonly Contest['status'][]): Promise<SlotFinishReach>;
   /** The contests on any of the events, each once, oldest first (#1255). */
   findBySportEvents(sportEventIds: readonly string[]): Promise<Contest[]>;
   /**

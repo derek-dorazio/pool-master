@@ -415,6 +415,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const slotStatuses = new SlotStatusService({
     now: systemClock,
     slots: adapters.slotStatuses,
+    contests: adapters.contests,
     sportEvents: adapters.sportEvents,
     eventLifecycle: eventLifecycleService,
     domainEvents,

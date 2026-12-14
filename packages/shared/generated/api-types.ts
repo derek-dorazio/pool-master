@@ -2829,6 +2829,26 @@ export interface paths {
         patch: operations["setSeasonSlotWindow"];
         trace?: never;
     };
+    "/api/v1/events/{eventId}/slots/{seasonSlotId}/status-moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a slot's status moves, each with what it will do
+         * @description The statuses a root admin may set one of the event's slots to now (setEventSlotStatus), each with its consequence, for the confirm (#3300): the contests it takes live or settles and the leagues they are in, those that go Final and whose leagues are emailed, the status the event takes, and whether it can be undone. The same statuses as the slot's allowedStatusMoves, in the same order; none once the slot is COMPLETED or CANCELLED. setEventSlotStatus answers the same consequence for the move it made, worked out by the same function. Counts only, a fixed number of reads however many contests cover the slot. Changes nothing, and grants nothing: the move checks again when it writes. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         */
+        get: operations["listEventSlotStatusMoves"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events/{eventId}/slots/{seasonSlotId}/status": {
         parameters: {
             query?: never;
@@ -2840,7 +2860,7 @@ export interface paths {
         put?: never;
         /**
          * Set a slot's status
-         * @description A root admin starts, completes or cancels one of the event's slots by hand (#2013), on a synced or a test event alike: to one of the slot's allowedStatusMoves. The slot keeps who set it and when. Its follow-ups are written with it, as when its Matches move it: the event's status refresh and its contests going live. The event then takes the status its slots give it in this request, its automatic lifecycle on or off (a draft stays a draft), and the answer is the event. A slot set IN_PROGRESS goes back to SCHEDULED on the next refresh of its Matches if none has started, but the event and the contests it took live stay live; COMPLETED and CANCELLED are final. Setting the status it already has changes nothing. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. 409 SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED for a status not in its allowedStatusMoves, or when the slot moved elsewhere while this ran. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description A root admin starts, completes or cancels one of the event's slots by hand (#2013), on a synced or a test event alike: to one of the slot's allowedStatusMoves. The slot keeps who set it and when. Its follow-ups are written with it, as when its Matches move it: the event's status refresh and its contests going live. The event then takes the status its slots give it in this request, its automatic lifecycle on or off (a draft stays a draft). The answer is what the move did, the consequence listEventSlotStatusMoves offered for it (#3300); the event as it stands after is read through getEvent. A slot set IN_PROGRESS goes back to SCHEDULED on the next refresh of its Matches if none has started, but the event and the contests it took live stay live; COMPLETED and CANCELLED are final. Setting the status it already has changes nothing. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. 409 SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED for a status not in its allowedStatusMoves, or when the slot moved elsewhere while this ran. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         post: operations["setEventSlotStatus"];
         delete?: never;
@@ -12470,7 +12490,7 @@ export interface components {
              */
             statusSetAt: string | null;
             /** @description The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only. */
-            allowedStatusMoves: ("SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
+            allowedStatusMoves: ("IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
             /**
              * @description Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
              * @enum {string}
@@ -12536,7 +12556,7 @@ export interface components {
              */
             statusSetAt: string | null;
             /** @description The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only. */
-            allowedStatusMoves: ("SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
+            allowedStatusMoves: ("IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
             /**
              * @description Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
              * @enum {string}
@@ -12703,7 +12723,7 @@ export interface components {
                  */
                 statusSetAt: string | null;
                 /** @description The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only. */
-                allowedStatusMoves: ("SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
+                allowedStatusMoves: ("IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
                 /**
                  * @description Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
                  * @enum {string}
@@ -12803,7 +12823,7 @@ export interface components {
                  */
                 statusSetAt: string | null;
                 /** @description The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only. */
-                allowedStatusMoves: ("SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
+                allowedStatusMoves: ("IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
                 /**
                  * @description Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
                  * @enum {string}
@@ -12925,7 +12945,7 @@ export interface components {
                      */
                     statusSetAt: string | null;
                     /** @description The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only. */
-                    allowedStatusMoves: ("SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
+                    allowedStatusMoves: ("IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
                     /**
                      * @description Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
                      * @enum {string}
@@ -13085,7 +13105,7 @@ export interface components {
                          */
                         statusSetAt: string | null;
                         /** @description The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only. */
-                        allowedStatusMoves: ("SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
+                        allowedStatusMoves: ("IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
                         /**
                          * @description Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
                          * @enum {string}
@@ -13250,7 +13270,7 @@ export interface components {
                              */
                             statusSetAt: string | null;
                             /** @description The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only. */
-                            allowedStatusMoves: ("SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
+                            allowedStatusMoves: ("IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
                             /**
                              * @description Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
                              * @enum {string}
@@ -13919,7 +13939,7 @@ export interface components {
                  */
                 statusSetAt: string | null;
                 /** @description The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only. */
-                allowedStatusMoves: ("SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
+                allowedStatusMoves: ("IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
                 /**
                  * @description Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
                  * @enum {string}
@@ -14470,7 +14490,7 @@ export interface components {
                      */
                     statusSetAt: string | null;
                     /** @description The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only. */
-                    allowedStatusMoves: ("SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
+                    allowedStatusMoves: ("IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
                     /**
                      * @description Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
                      * @enum {string}
@@ -14991,7 +15011,7 @@ export interface components {
                      */
                     statusSetAt: string | null;
                     /** @description The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only. */
-                    allowedStatusMoves: ("SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
+                    allowedStatusMoves: ("IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
                     /**
                      * @description Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
                      * @enum {string}
@@ -27325,6 +27345,254 @@ export interface components {
                     choosable: boolean;
                 }[];
             };
+        };
+        /** @description The contests a root admin action reaches and the leagues they are in: counts only. */
+        ConsequenceContestReachDto: {
+            /** @description How many contests. */
+            contests: number;
+            /** @description How many leagues those contests are in. */
+            leagues: number;
+        };
+        /** @description What setting a slot to `toStatus` by hand does (setEventSlotStatus), one shape per status a root admin may set. */
+        SlotStatusMoveConsequenceDto: {
+            /** @enum {string} */
+            toStatus: "IN_PROGRESS";
+            /** @description Whether the slot's posted start and its locks move to now: true only for a test slot still to start, which has no feed. False for a real slot, whose contests lock and go live at the feed's starts whatever its status, and which goes back to SCHEDULED at its Matches' next refresh if none has started. */
+            startsNow: boolean;
+            /** @description The open contests the start locks and takes live, whose leagues are emailed that the contest is live; zero unless `startsNow`. */
+            goesLive: {
+                /** @description How many contests. */
+                contests: number;
+                /** @description How many leagues those contests are in. */
+                leagues: number;
+            };
+            /**
+             * @description The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
+             * @enum {string|null}
+             */
+            eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
+            /** @description Whether a root admin can take the action back afterwards. */
+            undoable: boolean;
+        } | {
+            /** @enum {string} */
+            toStatus: "COMPLETED";
+            /** @description Whether the slot's play is complete by its scoring family's own rule (every Match decided, or the feed calling a stroke-play event final). False means its contests settle on the results as they stand. */
+            resultsFinal: boolean;
+            /** @description The Matches played in the slot. */
+            matches: number;
+            /** @description Those of `matches` not decided yet. */
+            matchesNotDecided: number;
+            /** @description The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game. */
+            settles: {
+                /** @description How many contests. */
+                contests: number;
+                /** @description How many leagues those contests are in. */
+                leagues: number;
+            };
+            /** @description Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed. */
+            finishes: {
+                /** @description How many contests. */
+                contests: number;
+                /** @description How many leagues those contests are in. */
+                leagues: number;
+            };
+            /**
+             * @description The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
+             * @enum {string|null}
+             */
+            eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
+            /** @description Whether a root admin can take the action back afterwards. */
+            undoable: boolean;
+        } | {
+            /** @enum {string} */
+            toStatus: "CANCELLED";
+            /** @description The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game. */
+            settles: {
+                /** @description How many contests. */
+                contests: number;
+                /** @description How many leagues those contests are in. */
+                leagues: number;
+            };
+            /** @description Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed. */
+            finishes: {
+                /** @description How many contests. */
+                contests: number;
+                /** @description How many leagues those contests are in. */
+                leagues: number;
+            };
+            /**
+             * @description The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
+             * @enum {string|null}
+             */
+            eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
+            /** @description Whether a root admin can take the action back afterwards. */
+            undoable: boolean;
+        };
+        /** @description The moves a root admin may make of one of an event's slots, each with what it will do. */
+        SlotStatusMovesResponse: {
+            /**
+             * Format: uuid
+             * @description The Season slot (SportLeagueSeasonSlotDto.id).
+             */
+            seasonSlotId: string;
+            /** @description One per status a root admin may set the slot to now, in the order of the slot's allowedStatusMoves and naming the same statuses; empty once the slot is COMPLETED or CANCELLED. */
+            moves: ({
+                /** @enum {string} */
+                toStatus: "IN_PROGRESS";
+                /** @description Whether the slot's posted start and its locks move to now: true only for a test slot still to start, which has no feed. False for a real slot, whose contests lock and go live at the feed's starts whatever its status, and which goes back to SCHEDULED at its Matches' next refresh if none has started. */
+                startsNow: boolean;
+                /** @description The open contests the start locks and takes live, whose leagues are emailed that the contest is live; zero unless `startsNow`. */
+                goesLive: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /**
+                 * @description The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
+                 * @enum {string|null}
+                 */
+                eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
+                /** @description Whether a root admin can take the action back afterwards. */
+                undoable: boolean;
+            } | {
+                /** @enum {string} */
+                toStatus: "COMPLETED";
+                /** @description Whether the slot's play is complete by its scoring family's own rule (every Match decided, or the feed calling a stroke-play event final). False means its contests settle on the results as they stand. */
+                resultsFinal: boolean;
+                /** @description The Matches played in the slot. */
+                matches: number;
+                /** @description Those of `matches` not decided yet. */
+                matchesNotDecided: number;
+                /** @description The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game. */
+                settles: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed. */
+                finishes: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /**
+                 * @description The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
+                 * @enum {string|null}
+                 */
+                eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
+                /** @description Whether a root admin can take the action back afterwards. */
+                undoable: boolean;
+            } | {
+                /** @enum {string} */
+                toStatus: "CANCELLED";
+                /** @description The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game. */
+                settles: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed. */
+                finishes: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /**
+                 * @description The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
+                 * @enum {string|null}
+                 */
+                eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
+                /** @description Whether a root admin can take the action back afterwards. */
+                undoable: boolean;
+            })[];
+        };
+        /** @description What a root admin's set of a slot's status did. The event and its slots as they stand after are read through getEvent. */
+        SetSlotStatusResponse: {
+            /**
+             * Format: uuid
+             * @description The Season slot the move was made on (SportLeagueSeasonSlotDto.id).
+             */
+            seasonSlotId: string;
+            /** @description What the move did, worked out as listEventSlotStatusMoves offered it; null when the slot already had the status, so nothing changed. */
+            consequence: ({
+                /** @enum {string} */
+                toStatus: "IN_PROGRESS";
+                /** @description Whether the slot's posted start and its locks move to now: true only for a test slot still to start, which has no feed. False for a real slot, whose contests lock and go live at the feed's starts whatever its status, and which goes back to SCHEDULED at its Matches' next refresh if none has started. */
+                startsNow: boolean;
+                /** @description The open contests the start locks and takes live, whose leagues are emailed that the contest is live; zero unless `startsNow`. */
+                goesLive: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /**
+                 * @description The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
+                 * @enum {string|null}
+                 */
+                eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
+                /** @description Whether a root admin can take the action back afterwards. */
+                undoable: boolean;
+            } | null) | ({
+                /** @enum {string} */
+                toStatus: "COMPLETED";
+                /** @description Whether the slot's play is complete by its scoring family's own rule (every Match decided, or the feed calling a stroke-play event final). False means its contests settle on the results as they stand. */
+                resultsFinal: boolean;
+                /** @description The Matches played in the slot. */
+                matches: number;
+                /** @description Those of `matches` not decided yet. */
+                matchesNotDecided: number;
+                /** @description The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game. */
+                settles: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed. */
+                finishes: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /**
+                 * @description The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
+                 * @enum {string|null}
+                 */
+                eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
+                /** @description Whether a root admin can take the action back afterwards. */
+                undoable: boolean;
+            } | null) | ({
+                /** @enum {string} */
+                toStatus: "CANCELLED";
+                /** @description The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game. */
+                settles: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed. */
+                finishes: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /**
+                 * @description The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
+                 * @enum {string|null}
+                 */
+                eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
+                /** @description Whether a root admin can take the action back afterwards. */
+                undoable: boolean;
+            } | null);
         };
         /** @description What a Re-settle of a Season slot reaches. */
         SlotResettleResponse: {
@@ -45643,6 +45911,74 @@ export interface operations {
             };
         };
     };
+    listEventSlotStatusMoves: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                seasonSlotId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The moves a root admin may make of one of an event's slots, each with what it will do. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotStatusMovesResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     setEventSlotStatus: {
         parameters: {
             query?: never;
@@ -45659,13 +45995,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description One sport event. */
+            /** @description What a root admin's set of a slot's status did. The event and its slots as they stand after are read through getEvent. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SportEventResponse"];
+                    "application/json": components["schemas"]["SetSlotStatusResponse"];
                 };
             };
             /** @description Standard API error envelope. */

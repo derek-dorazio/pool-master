@@ -116,38 +116,34 @@ const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
 
 /**
  * What a root admin's completing an event's one slot sends (#1448, #2013): the slot and its
- * follow-ups, then the event following it, its answer, the job that settles its contests, and the
- * job that rebuilds its leaderboards (#1463), both in the one insert written with the status (#1466). No contest or board is read or written, so the count is the same
+ * follow-ups, then the event following it, the job that settles its contests, and the job that
+ * rebuilds its leaderboards (#1463), both in the one insert written with the status (#1466), and
+ * the counts its answer says the move reached (#3300). The answer is what the move did, so the
+ * event is not read again for it. No contest or board is read or written, so the count is the same
  * however many contests the event holds.
  */
 const PINNED_TRANSITION_COUNTS: Array<[string, number]> = [
   // The slot's follow-ups, written with it, then the event's, written with its status.
   ['INSERT background_jobs', 2],
-  // Whether a tiered or budget template lists each tier slot, which picks the tier-set slot (#2044).
-  ['SELECT contest_config_template_slots', 1],
-  // The contest types its league's active templates offer, which its contest openings answer for (#2020).
-  ['SELECT contest_config_templates', 1],
-  // Its contests, through the Season slots they cover (#2014): the event's slots, then theirs.
-  ['SELECT contest_season_slots', 1],
-  ['SELECT sport_event_participants', 3],
+  // The answer's consequence (#3300): the contests the slot settles and those that finish with it,
+  // and the leagues of each, four bounded counts whatever the slot covers.
+  ['SELECT contests', 2],
+  ['SELECT leagues', 2],
   ['SELECT sport_event_provider_mappings', 2],
   // The event's slots read once with their Matches' statuses, which the slot route checks the slot against (#2013).
   ['SELECT sport_event_round_matches', 1],
   ['SELECT sport_event_rounds', 3], // each read of the event counts its Round rows (#2008)
-  ['SELECT sport_event_slot_participant_valuations', 1], // the event reply's tier sizes, one grouped count (#2107)
-  ['SELECT sport_event_slot_tiers', 2],
-  // The slot definitions the event plays, read with it (#2010), its tier slots (#2044), and the
-  // slots its contests are found through (#2014).
-  ['SELECT sport_event_slots', 5],
-  ['SELECT sport_events', 3], // one more: the tier slots' read takes their event's status, which keeps a released event's built set (#2248)
+  // The slot definitions the event plays, read with it (#2010).
+  ['SELECT sport_event_slots', 3],
+  ['SELECT sport_events', 2],
   // The event's round is played in its slot (#2006), so its event reads take the slot's definition
-  // and its place in play; so does its tier slots' read, for their play order (#2044).
-  ['SELECT sport_league_competition_slots', 4],
+  // and its place in play.
+  ['SELECT sport_league_competition_slots', 2],
   ['SELECT sport_league_competitions', 2],
   ['SELECT sport_league_phases', 2],
-  ['SELECT sport_league_season_competition_slots', 6], // the answer's event slots (#2004), the event reads' (#2006), and its contests' (#2014)
+  ['SELECT sport_league_season_competition_slots', 4], // the event reads' (#2006), and the slot's Season for the consequence's counts (#3300)
   // The event's sport through its Season and league, once for the slot's event and once for the
-  // event answered (#2042): one statement per level, constant, and kept for the reason the game
+  // event following it (#2042): one statement per level, constant, and kept for the reason the game
   // result's pin gives (#2089).
   ['SELECT sport_league_seasons', 2],
   ['SELECT sport_leagues', 2],
@@ -807,45 +803,39 @@ const cancel: EventChangeRequest = ({ admin, eventId }) => slotStatusRequest(adm
 const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
   // The slot's follow-ups, written with it, then the event's, written with its status.
   ['INSERT background_jobs', 2],
-  // Whether a tiered or budget template lists the event's slot, which picks its tier-set slot (#2044).
-  ['SELECT contest_config_template_slots', 1],
-  // The contest types its league's active templates offer, which its contest openings answer for (#2020).
-  ['SELECT contest_config_templates', 1],
   ['SELECT contest_draws', 1],
-  // Its contests, through the Season slots they cover (#2014), and the contests' own read of theirs.
-  ['SELECT contest_season_slots', 2],
+  // The contests' own read of the Season slots they cover (#2014).
+  ['SELECT contest_season_slots', 1],
   ['SELECT contest_squares_draws', 1],
   ['SELECT contest_squares_games', 1],
-  ['SELECT contests', 1],
-  // The contests' league, read with them: an inactive league's contests take no changes (#2692).
-  ['SELECT leagues', 1],
-  // The answer's field count, and its tier set's (#2044): the event plays the slot its contests cover.
-  ['SELECT sport_event_participants', 3],
-  // Each read of an event takes its provider ids, Round rows, slots and Season: the event twice, and
-  // the contests' other events once, to tell which contests the cancellation leaves a week to play.
+  // The contests told, and the answer's consequence (#3300): the contests the slot settles and
+  // those that finish with it, two bounded counts.
+  ['SELECT contests', 3],
+  // The contests' league, read with them: an inactive league's contests take no changes (#2692);
+  // and the consequence's leagues, two bounded counts (#3300).
+  ['SELECT leagues', 3],
+  // Each read of an event takes its provider ids, Round rows, slots and Season: the event, and
+  // the contests' other events, to tell which contests the cancellation leaves a week to play.
   ['SELECT sport_event_provider_mappings', 3],
   // Those event reads' Round rows, and the event's slots read once with their rounds' Matches'
   // statuses in one read (#2013, #2371), which the slot route checks the slot against. The
   // contests' covered slots are put in play order by their definitions' places, read with the
   // phases below, not by their rounds (#2287).
   ['SELECT sport_event_rounds', 4],
-  ['SELECT sport_event_slot_participant_valuations', 1], // the event reply's tier sizes, one grouped count (#2107)
-  ['SELECT sport_event_slot_tiers', 2],
-  // The slot definitions the events play, read with them (#2010), the event's tier slots (#2044), and
-  // the slots its contests are found through and cover (#2014).
-  ['SELECT sport_event_slots', 7],
-  ['SELECT sport_events', 4], // one more: the tier slots' read takes their event's status, which keeps a released event's built set (#2248)
-  // Each event's slot takes its definition and its place in play, as its tier slots do (#2006, #2044),
-  // and the contests' covered slots take theirs, read together for every contest (#2014 part B).
-  ['SELECT sport_league_competition_slots', 6],
+  // The slot definitions the events play, read with them (#2010), and the slots its contests cover (#2014).
+  ['SELECT sport_event_slots', 5],
+  ['SELECT sport_events', 3],
+  // Each event's slot takes its definition and its place in play (#2006), and the contests' covered
+  // slots take theirs, read together for every contest (#2014 part B).
+  ['SELECT sport_league_competition_slots', 4],
   ['SELECT sport_league_competitions', 4],
   ['SELECT sport_league_phases', 4], // one more: the contests' covered slots' phases, their place in play (#2287)
-  ['SELECT sport_league_season_competition_slots', 8], // the answer's, the event reads' and the contests' Season slots
+  ['SELECT sport_league_season_competition_slots', 6], // the event reads' and the contests' Season slots, and the slot's Season for the consequence's counts (#3300)
   ['SELECT sport_league_seasons', 4], // a sport is read through its event's Season and league (#2042, #2004), kept as the game result's pin says (#2089)
   ['SELECT sport_leagues', 4],
   ['SELECT sports', 4],
   ['UPDATE sport_events', 1],
-  ['UPDATE sport_league_season_competition_slots', 1], // the slot a root admin set, guarded by the status it was read in
+  ['UPDATE sport_league_season_competition_slots', 1],
 ];
 
 describe('Cancelling an event whose email jobs cannot be written (#1464)', () => {

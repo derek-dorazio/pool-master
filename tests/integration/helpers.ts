@@ -165,6 +165,7 @@ import {
   PrismaPlatformRuntimeConfigRepository,
   PrismaProviderSyncRunRepository,
   PrismaSportEventRepository,
+  PrismaContestRepository,
   PrismaSportEventRoundMatchGameRepository,
   PrismaSportLeagueRepository,
   PrismaUserRepository,
@@ -649,6 +650,7 @@ export function integrationSlotStatuses(
   return new SlotStatusService({
     now: () => new Date(),
     slots: new PrismaSlotStatusRepository(prisma),
+    contests: new PrismaContestRepository(prisma),
     sportEvents: new PrismaSportEventRepository(prisma),
     eventLifecycle: wiring.eventLifecycle ?? integrationEventLifecycle(prisma),
     domainEvents: wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }),

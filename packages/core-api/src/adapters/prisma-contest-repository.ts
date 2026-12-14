@@ -16,7 +16,7 @@ import type {
   DrawOwingReceipts,
   ReminderCheck,
 } from '@poolmaster/shared/db';
-import { compareCoveredSlots, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SeasonSlotStatus, type SlotKind, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES } from '@poolmaster/shared/domain';
+import { compareCoveredSlots, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SeasonSlotStatus, type SlotKind, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES, NO_CONTEST_REACH, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 import { neverOpeningDraft } from './never-opening-draft';
 import { slotLockingWithinWhere } from './prisma-lock';
@@ -119,6 +119,20 @@ const CONTEST_INCLUDE = {
   squaresGame: { select: { sportEventRoundMatchGameId: true } },
   squaresDraw: { select: { drawnAt: true } },
 } as const;
+
+/**
+ * The contests in any of these statuses that a Season slot runs (18.A): those covering it, but a
+ * contest played on one Game (squares), which goes live and settles with that Game. The one
+ * filter the slot's settle job lists them by and a root admin's consequence counts them by
+ * (#3300), so what the admin is told is what the job then reaches.
+ */
+function contestsRunBySeasonSlotWhere(slot: { id: string; sportLeagueSeasonId: string }, statuses: readonly ContestStatus[]): Prisma.ContestWhereInput {
+  return {
+    status: { in: [...statuses] },
+    squaresGame: { is: null },
+    seasonSlots: { some: { sportLeagueSeasonId: slot.sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: slot.id } },
+  };
+}
 
 /** A status filter as a where on a contest's status: empty when it names no status. */
 export class PrismaContestRepository implements ContestRepository {
@@ -281,19 +295,48 @@ export class PrismaContestRepository implements ContestRepository {
   }
 
   async findIdsCoveringSeasonSlot(seasonSlotId: string, statuses: readonly ContestStatus[]): Promise<string[]> {
-    // The slot's Season first, so the contests' slot rows are found by their (Season, slot) index.
-    const slot = await this.prisma.sportLeagueSeasonCompetitionSlot.findUnique({ where: { id: seasonSlotId }, select: { sportLeagueSeasonId: true } });
+    const slot = await this.seasonOfSlot(seasonSlotId);
     if (slot === null) return [];
-    const rows = await this.prisma.contestSeasonSlot.findMany({
-      where: {
-        sportLeagueSeasonId: slot.sportLeagueSeasonId,
-        sportLeagueSeasonCompetitionSlotId: seasonSlotId,
-        contest: { status: { in: [...statuses] } },
-      },
-      orderBy: [{ contest: { createdAt: 'asc' } }, { contestId: 'asc' }],
-      select: { contestId: true },
+    const rows = await this.prisma.contest.findMany({
+      where: contestsRunBySeasonSlotWhere(slot, statuses),
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true },
     });
-    return rows.map((row) => row.contestId);
+    return rows.map((row) => row.id);
+  }
+
+  async countCoveringSeasonSlot(seasonSlotId: string, statuses: readonly ContestStatus[]): Promise<ContestReach> {
+    const slot = await this.seasonOfSlot(seasonSlotId);
+    if (slot === null) return NO_CONTEST_REACH;
+    return this.reachOf(contestsRunBySeasonSlotWhere(slot, statuses));
+  }
+
+  async countFinishingWithSeasonSlot(seasonSlotId: string, statuses: readonly ContestStatus[]): Promise<SlotFinishReach> {
+    const slot = await this.seasonOfSlot(seasonSlotId);
+    if (slot === null) return { settles: NO_CONTEST_REACH, finishes: NO_CONTEST_REACH };
+    const settled = contestsRunBySeasonSlotWhere(slot, statuses);
+    // Of them, those with no other covered slot still to finish.
+    const finished: Prisma.ContestWhereInput = {
+      AND: [settled, {
+        seasonSlots: { none: { sportLeagueSeasonCompetitionSlotId: { not: slot.id }, seasonSlot: { status: { in: [...NOT_OVER_SEASON_SLOT_STATUSES] } } } },
+      }],
+    };
+    const [settles, finishes] = await Promise.all([this.reachOf(settled), this.reachOf(finished)]);
+    return { settles, finishes };
+  }
+
+  /** The slot with its Season, so its contests' slot rows are found by their (Season, slot) index; null for no such slot. */
+  private async seasonOfSlot(seasonSlotId: string): Promise<{ id: string; sportLeagueSeasonId: string } | null> {
+    return this.prisma.sportLeagueSeasonCompetitionSlot.findUnique({ where: { id: seasonSlotId }, select: { id: true, sportLeagueSeasonId: true } });
+  }
+
+  /** How many contests match, and how many leagues hold one of them: two counts. */
+  private async reachOf(where: Prisma.ContestWhereInput): Promise<ContestReach> {
+    const [contests, leagues] = await Promise.all([
+      this.prisma.contest.count({ where }),
+      this.prisma.league.count({ where: { contests: { some: where } } }),
+    ]);
+    return { contests, leagues };
   }
 
   async findBySportEvents(sportEventIds: readonly string[]): Promise<Contest[]> {

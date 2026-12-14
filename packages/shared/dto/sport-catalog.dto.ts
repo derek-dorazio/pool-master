@@ -45,6 +45,7 @@ import {
   ReleaseCheckKey,
 } from '../domain/enums';
 import { ScoringFamily } from '../domain/sports/scoring-family';
+import { ADMIN_SLOT_STATUS_TARGETS } from '../domain/slot-status';
 import { AUTO_RELEASE_DAYS_RANGE } from '../domain/release-checks';
 import { DateTimeSchema, EVENT_NAME_FIELDS } from './common.dto';
 import { URL_SEGMENT_PATTERN } from '../domain/url-segment';
@@ -490,7 +491,7 @@ export const SportLeagueSeasonSlotDtoSchema = z.object({
   endsAt: DateTimeSchema.nullable().describe('The latest end of its Games; null until the sync has matched one.'),
   status: z.enum(SeasonSlotStatus),
   statusSetAt: DateTimeSchema.nullable().describe('When a root admin last set the status by hand (#2013); null while its Matches set it.'),
-  allowedStatusMoves: z.array(z.enum(SeasonSlotStatus)).describe('The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only.'),
+  allowedStatusMoves: z.array(z.enum(ADMIN_SLOT_STATUS_TARGETS)).describe('The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only.'),
   seriesFormat: z.enum(SeriesFormat).describe('Copied from the definition when the Season was added, so a later format change never rewrites a past Season.'),
   seriesGames: z.number().int().min(1),
   pairing: z.enum(SlotPairing),
