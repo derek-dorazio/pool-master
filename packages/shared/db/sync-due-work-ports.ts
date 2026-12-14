@@ -4,7 +4,7 @@
  * Games there are.
  */
 
-import type { FieldWindowSlot, GameNotStartedFacts, MatchStatus, OverdueGameFacts, ProviderCode, SlotWithoutStartFacts } from '../domain';
+import type { FieldWindowSlot, GameNotStartedFacts, MatchStatus, OverdueGameFacts, ProviderCode, ScoringFamily, SeasonSlotStatus, SlotPlayEndFacts, SlotWithoutStartFacts } from '../domain';
 
 /** A synced league as the tick reads it: its id and the provider mapping its events are linked under. */
 export interface SyncedLeagueRef {
@@ -48,6 +48,23 @@ export interface OverdueGameView extends OverdueGameFacts {
   sportLeagueId: string;
   /** The Game's ids, one per provider that maps it. */
   providerGameIds: ReadonlyArray<{ providerCode: ProviderCode; externalId: string }>;
+}
+
+/**
+ * A Season slot a contest open or live covers, not COMPLETED or CANCELLED, played by an event whose
+ * Matches are all decided or which the feed called final (#3301): what `isSlotPlayedNotSettled` and
+ * `slotSettleDueSince` read.
+ */
+export interface CoveredSlotAwaitingSettleView extends SlotPlayEndFacts {
+  sportLeagueId: string;
+  /** The event playing the slot: the SLOT_NOT_SETTLED finding names it, as its Complete move does. */
+  sportEventId: string;
+  seasonSlotId: string;
+  /** Its league's scoring family, whose completion rule the slot's Matches are read by. */
+  scoringFamily: ScoringFamily;
+  status: SeasonSlotStatus;
+  /** The status of each of its Matches. */
+  matchStatuses: MatchStatus[];
 }
 
 /** A Season slot a contest open or live covers, past its posted start with no Game in it (#2383, #3064). */
@@ -131,6 +148,15 @@ export interface SyncDueWorkReader {
    * SLOT_HAS_NO_GAMES once it ended.
    */
   findCoveredSlotsWithoutGames(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<CoveredSlotWithoutGamesView[]>;
+  /**
+   * The leagues' Season slots that a contest open or live covers, still scheduled or in progress,
+   * played by an event whose every Match is decided (COMPLETED or CANCELLED) or which the feed
+   * called final (#3301), each with its Matches' statuses and kickoffs. A test slot never is. In one
+   * read.
+   * Due: a covered slot whose play is over and which has not settled: the check raises
+   * SLOT_NOT_SETTLED once a typical game length has passed.
+   */
+  findCoveredSlotsAwaitingSettle(input: { leagues: readonly SyncedLeagueRef[] }): Promise<CoveredSlotAwaitingSettleView[]>;
   /**
    * The leagues' Season slots that a contest open or live covers, not over, with no posted start
    * (#3064), each with its window start and, for each covering contest, the slots it plays before
