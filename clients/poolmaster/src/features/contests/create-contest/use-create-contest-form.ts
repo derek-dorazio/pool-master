@@ -261,9 +261,13 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   const rulesError = parsedRules.error;
   // The chosen setup's scoring settings (#2018): its definition is the contest's, and a pick'em's
   // pick basis is its template's (#2378).
-  const scoringSettingsUi = scoringSettingsUiFor(selectedTemplate?.scoring ?? null);
+  // A setup is the contest's only while it is of the contest type the form holds: changing the
+  // type (a requested template starting the page) keeps the old setup's id for a render, and its
+  // scoring is another type's.
+  const setup = selectedTemplate?.contestType === contestType ? selectedTemplate : null;
+  const scoringSettingsUi = scoringSettingsUiFor(setup?.scoring ?? null);
   // Before a setup is chosen there is no scoring to parse: the form shows no settings and no preview.
-  const parsedScoring = selectedTemplate === null ? null : scoringSettingsUi.parse(values, selectedTemplate.scoring);
+  const parsedScoring = setup === null ? null : scoringSettingsUi.parse(values, setup.scoring);
   const scoringError = parsedScoring?.error ?? null;
 
   // The range of each scoring setting, as the API checks it (#2018).
