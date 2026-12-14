@@ -246,6 +246,8 @@ test('act 2: a new commissioner creates a contest of every served type through C
       await expect(event).toBeChecked();
       await page.getByTestId(`contest-format-${row.contestType}`).click();
       await expect(page.getByTestId(`contest-format-${row.contestType}`)).toBeChecked();
+      // The rules show once the event's presets have landed, filled from the format's default.
+      await expect(page.getByTestId('create-contest-rules-loading')).toHaveCount(0);
       for (const testId of FIELD_COUNT_INPUTS) {
         const input = page.getByTestId(testId);
         if ((await input.count()) > 0 && Number(await input.inputValue()) > FIELD_SIZE) await input.fill(String(FIELD_SIZE));

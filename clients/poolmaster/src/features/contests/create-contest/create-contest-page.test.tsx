@@ -1362,7 +1362,7 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
     listEventsMock.mockReset();
   });
 
-  it('keeps the format the commissioner chose when the event\'s presets arrive after the choice, starting it on that format\'s own preset', async () => {
+  it('keeps the format the commissioner chose when the event\'s presets arrive after the choice, holding the rules until they land and starting on that format\'s own preset', async () => {
     await primeDrawMocks();
     // The chosen event's presets are held back until after the commissioner has chosen a format.
     const templates: unknown = await listContestConfigTemplatesMock();
@@ -1385,8 +1385,10 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
     fireEvent.click(screen.getByTestId('contest-format-RANDOM_DRAW'));
     expect(screen.getByTestId('contest-format-RANDOM_DRAW')).toBeChecked();
 
-    // The page asks for the event's presets once the event is chosen; they answer only now.
+    // The page asks for the event's presets once the event is chosen; the rules wait for them.
     await waitFor(() => expect(held.release).toBeDefined());
+    expect(screen.getByTestId('create-contest-rules-loading')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Golfers per entry')).not.toBeInTheDocument();
     await act(async () => { held.release?.(); await Promise.resolve(); });
 
     await waitFor(() => expect(screen.getByTestId('contest-template-golf-random-draw-1')).toBeChecked());

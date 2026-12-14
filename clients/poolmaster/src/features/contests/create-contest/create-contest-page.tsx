@@ -268,6 +268,7 @@ export function CreateContestPage() {
       />
       <CreateContestRulesSection
         bounds={draft.rulesBounds}
+        isLoadingPresets={selectedEvent !== null && templatesQuery.isPending}
         onChange={changeRules}
         rulesError={draft.rulesError}
         salaryCap={draft.salaryCap}
