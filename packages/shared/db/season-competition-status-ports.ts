@@ -1,4 +1,4 @@
-import type { BackgroundJobRequest, FinalSlot, SeasonCompetitionStatus, SeasonSlotStatus } from '../domain';
+import type { BackgroundJobRequest, FinalSlot, SeasonCompetitionStatus, SeasonCompetitionStatusMove, SeasonSlotStatus } from '../domain';
 
 /**
  * What a Season competition's status and champion are computed from (#2158), read in one go: where
@@ -30,10 +30,14 @@ export interface SeasonPhaseStatusState {
   playedCompetitionStatuses: SeasonCompetitionStatus[];
 }
 
-/** A guarded move of a Season competition: written only while it still has the status and champion it was read with. */
+/**
+ * A guarded move of a Season competition (#3160): written only while it still has a status the
+ * move starts from and the champion it was read with. Its status moves by a declared move of
+ * `SEASON_COMPETITION_STATUS_MOVES`, or keeps the status it has when only its champion changes.
+ */
 export interface SeasonCompetitionMove {
-  from: { status: SeasonCompetitionStatus; championParticipantId: string | null };
-  to: { status: SeasonCompetitionStatus; championParticipantId: string | null };
+  status: SeasonCompetitionStatusMove | { keeps: SeasonCompetitionStatus };
+  champion: { from: string | null; to: string | null };
 }
 
 /** Season competition and phase status (#2158): what the refresh reads, and its guarded writes. */
@@ -41,9 +45,9 @@ export interface SeasonCompetitionStatusRepository {
   findCompetition(seasonCompetitionId: string): Promise<SeasonCompetitionStatusState | null>;
   /** The Season competitions whose real FINAL Season slot the event plays. */
   findCompetitionIdsOfEventFinals(sportEventId: string): Promise<string[]>;
-  /** Writes the move with the follow-up jobs, in one transaction; false when the row had moved on. */
-  moveCompetition(seasonCompetitionId: string, move: SeasonCompetitionMove, jobs: readonly BackgroundJobRequest[]): Promise<boolean>;
+  /** The one write of a competition's status and champion: the move with the follow-up jobs, in one transaction; false when the row had moved on. */
+  moveCompetitionStatus(seasonCompetitionId: string, move: SeasonCompetitionMove, jobs: readonly BackgroundJobRequest[]): Promise<boolean>;
   findPhase(seasonPhaseId: string): Promise<SeasonPhaseStatusState | null>;
-  /** Writes the move; false when the row had moved on. Nothing follows from it (#2666). */
-  movePhase(seasonPhaseId: string, move: { from: SeasonCompetitionStatus; to: SeasonCompetitionStatus }): Promise<boolean>;
+  /** The one write of a phase's status: a declared move; false when the row had moved on. Nothing follows from it (#2666). */
+  movePhaseStatus(seasonPhaseId: string, move: SeasonCompetitionStatusMove): Promise<boolean>;
 }

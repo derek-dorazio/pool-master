@@ -1,4 +1,4 @@
-import { BackgroundJobType, ContestEntryStatus, ContestStatus, isDeclaredSportEventTransition, JobTrigger, ProviderCode, SeasonCompetitionStatus, SeasonSlotStatus, SportEventStatus, StartPrecision, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestEntryStatus, ContestStatus, isDeclaredStatusMove, JobTrigger, ProviderCode, SeasonCompetitionStatus, SeasonSlotStatus, SPORT_EVENT_STATUS_MOVES, SportEventStatus, StartPrecision, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { BACKGROUND_JOB_PAYLOADS, BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import {
   DOMAIN_EVENT_HANDLERS,
@@ -212,7 +212,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
     const declaredRescheduled = new Set(DOMAIN_EVENT_HANDLERS.SPORT_EVENT_RESCHEDULED.flatMap((handler) => handler.queues));
 
     for (const from of Object.values(SportEventStatus)) {
-      for (const to of Object.values(SportEventStatus).filter((each) => isDeclaredSportEventTransition(from, each))) {
+      for (const to of Object.values(SportEventStatus).filter((each) => isDeclaredStatusMove(SPORT_EVENT_STATUS_MOVES, from, each))) {
         for (const type of typesOf((await events.collect(statusChanged(from, to))).jobs)) expect(declared).toContain(type);
       }
     }

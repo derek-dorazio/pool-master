@@ -828,13 +828,13 @@ describe('ParticipantRepository — search and matching', () => {
   });
 });
 
-describe('PrismaSportEventRepository.transitionStatus', () => {
+describe('PrismaSportEventRepository.moveStatus', () => {
   it('[leaves-others] makes its guarded move on the event named only, leaving another event in the same status', async () => {
     const mine = await createEvent('transition mine', { status: 'SCHEDULED' });
     const other = await createEvent('transition other', { status: 'SCHEDULED' });
     const before = await eventRows(other.id);
 
-    await expect(new PrismaSportEventRepository(getAppPrisma()).transitionStatus(mine.id, { from: 'SCHEDULED', to: 'IN_PROGRESS' })).resolves.toMatchObject({ status: 'IN_PROGRESS' });
+    await expect(new PrismaSportEventRepository(getAppPrisma()).moveStatus([mine.id], { from: ['SCHEDULED'], to: 'IN_PROGRESS' })).resolves.toEqual([mine.id]);
 
     expect(await eventRows(other.id)).toEqual(before);
   });

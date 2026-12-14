@@ -1,4 +1,16 @@
-import type { ContestCreate, ContestEntryRoundMatchPredictionChange, ContestRepository, ContestStatusMoveWrite } from '@poolmaster/shared/db';
+import type {
+  ContestCreate,
+  ContestEntryRoundMatchPredictionChange,
+  ContestRepository,
+  ContestStatusMoveWrite,
+  SeasonCompetitionMove,
+  SeasonCompetitionStatusRepository,
+  SeasonSlotStatusMoveWrite,
+  SlotStatusRepository,
+  SportEventCreate,
+  SportEventRepository,
+  SportEventStatusMoveWrite,
+} from '@poolmaster/shared/db';
 import {
   CONTEST_ENTRY_INITIAL_STATUS,
   CONTEST_ENTRY_STATUS_MOVES,
@@ -15,6 +27,22 @@ import {
   type ContestEntryStatusMove,
   type ContestStatusMove,
   type StatusMoves,
+  adminSlotStatusMoves,
+  declaredStatusMove,
+  matchStatusMoveFrom,
+  matchStatusMoveTo,
+  MatchStatus,
+  SEASON_COMPETITION_STATUS_MOVES,
+  SEASON_SLOT_STATUS_MOVES,
+  SeasonCompetitionStatus,
+  SeasonSlotStatus,
+  SPORT_EVENT_INITIAL_STATUS,
+  SPORT_EVENT_STATUS_MOVES,
+  SportEventStatus,
+  type MatchStatusMove,
+  type SeasonCompetitionStatusMove,
+  type SeasonSlotStatusMove,
+  type SportEventStatusMove,
 } from '@poolmaster/shared/domain';
 
 const Light = { RED: 'RED', GREEN: 'GREEN', AMBER: 'AMBER' } as const;
@@ -111,5 +139,75 @@ describe('a status\'s declared moves, read from its one table', () => {
     // @ts-expect-error AMBER has no row, so the table is not exhaustive over Light.
     const partial = { [Light.RED]: [Light.GREEN], [Light.GREEN]: [Light.AMBER] } as const satisfies StatusMoves<Light>;
     expect(Object.keys(partial)).toHaveLength(2);
+  });
+});
+
+describe('the event, slot, competition and Match status tables (#3160, E3)', () => {
+  it('builds the declared move between two statuses known only at run time, and none for an undeclared move or a status moving to itself', () => {
+    expect(declaredStatusMove(SPORT_EVENT_STATUS_MOVES, SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS)).toEqual({ to: SportEventStatus.IN_PROGRESS, from: [SportEventStatus.SCHEDULED] });
+    expect(declaredStatusMove(SPORT_EVENT_STATUS_MOVES, SportEventStatus.COMPLETED, SportEventStatus.IN_PROGRESS)).toBeNull();
+    expect(declaredStatusMove(SEASON_SLOT_STATUS_MOVES, SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.IN_PROGRESS)).toBeNull();
+  });
+
+  it('lets a slot go back to SCHEDULED only from IN_PROGRESS, and keeps COMPLETED and CANCELLED final; a root admin\'s moves are a part of the table', () => {
+    expect(fromsInto(SEASON_SLOT_STATUS_MOVES, SeasonSlotStatus.SCHEDULED)).toEqual([SeasonSlotStatus.IN_PROGRESS]);
+    expect(SEASON_SLOT_STATUS_MOVES[SeasonSlotStatus.COMPLETED]).toEqual([]);
+    expect(SEASON_SLOT_STATUS_MOVES[SeasonSlotStatus.CANCELLED]).toEqual([]);
+    for (const from of Object.values(SeasonSlotStatus)) {
+      for (const to of adminSlotStatusMoves(from)) expect(isDeclaredStatusMove(SEASON_SLOT_STATUS_MOVES, from, to)).toBe(true);
+    }
+  });
+
+  it('lets a competition, a phase, a Match and a Game move from every status to every other, as what they follow does', () => {
+    for (const from of Object.values(SeasonCompetitionStatus)) {
+      expect(fromsInto(SEASON_COMPETITION_STATUS_MOVES, from)).toEqual(Object.values(SeasonCompetitionStatus).filter((each) => each !== from));
+    }
+    for (const to of Object.values(MatchStatus)) {
+      expect(matchStatusMoveTo(to).from).toEqual(Object.values(MatchStatus).filter((each) => each !== to));
+    }
+  });
+
+  it('builds a Match move from only the statuses given, leaving out its own `to`', () => {
+    expect(matchStatusMoveFrom(MatchStatus.IN_PROGRESS, [MatchStatus.SCHEDULED, MatchStatus.POSTPONED, MatchStatus.IN_PROGRESS]))
+      .toEqual({ to: MatchStatus.IN_PROGRESS, from: [MatchStatus.SCHEDULED, MatchStatus.POSTPONED] });
+  });
+
+  it('creates an event a draft', () => {
+    expect(SPORT_EVENT_INITIAL_STATUS).toBe(SportEventStatus.DRAFT);
+  });
+
+  it('refuses at compile time an event or slot move its table does not declare', () => {
+    accepts<SportEventStatusMove>({ to: SportEventStatus.SCHEDULED, from: [SportEventStatus.DRAFT] });
+    accepts<SeasonSlotStatusMove>({ to: SeasonSlotStatus.CANCELLED, from: [SeasonSlotStatus.SCHEDULED, SeasonSlotStatus.IN_PROGRESS] });
+    // @ts-expect-error Nothing leaves COMPLETED: a finished event does not restart.
+    accepts<SportEventStatusMove>({ to: SportEventStatus.IN_PROGRESS, from: [SportEventStatus.COMPLETED] });
+    // @ts-expect-error Nothing moves back into DRAFT.
+    accepts<SportEventStatusMove>({ to: SportEventStatus.DRAFT, from: [SportEventStatus.SCHEDULED] });
+    // @ts-expect-error A draft starts only by being released first.
+    accepts<SportEventStatusMoveWrite>({ to: SportEventStatus.IN_PROGRESS, from: [SportEventStatus.DRAFT], endDate: new Date(0) });
+    // @ts-expect-error A completed slot is final: corrections go through Re-settle.
+    accepts<SeasonSlotStatusMove>({ to: SeasonSlotStatus.IN_PROGRESS, from: [SeasonSlotStatus.COMPLETED] });
+    // @ts-expect-error Its write is held the same way, whoever sets it.
+    accepts<SeasonSlotStatusMoveWrite>({ to: SeasonSlotStatus.SCHEDULED, from: [SeasonSlotStatus.CANCELLED], setBy: { userId: 'admin', at: new Date(0) } });
+    // @ts-expect-error A status does not move to itself.
+    accepts<SeasonCompetitionStatusMove>({ to: SeasonCompetitionStatus.COMPLETED, from: [SeasonCompetitionStatus.COMPLETED] });
+    // @ts-expect-error Nor does a Match's.
+    accepts<MatchStatusMove>({ to: MatchStatus.COMPLETED, from: [MatchStatus.COMPLETED] });
+    expect(true).toBe(true);
+  });
+
+  it('refuses at compile time a status on an event create, and the old status writes by name', () => {
+    const event = {} as SportEventCreate;
+    // @ts-expect-error A new event names no status: the adapter writes the initial one.
+    accepts<SportEventCreate>({ ...event, status: SportEventStatus.SCHEDULED });
+    // @ts-expect-error The single-event write is gone: moveStatus is the one write.
+    accepts<keyof SportEventRepository>('transitionStatus');
+    // @ts-expect-error As is the slot's.
+    accepts<keyof SlotStatusRepository>('transitionStatus');
+    // @ts-expect-error And the competition's and phase's.
+    accepts<keyof SeasonCompetitionStatusRepository>('moveCompetition');
+    // @ts-expect-error A competition's status moves by a declared move, never a bare status.
+    accepts<SeasonCompetitionMove['status']>({ to: SeasonCompetitionStatus.COMPLETED, from: SeasonCompetitionStatus.IN_PROGRESS });
+    expect(true).toBe(true);
   });
 });

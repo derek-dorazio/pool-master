@@ -1,6 +1,29 @@
 import { MatchStatus, PredictionVoidReason } from './enums';
 import type { SportEventRoundMatch } from './sport-catalog-types';
 import type { PredictionVoid } from './types';
+import { statusMoveTo, type AnyStatusMove, type StatusMove, type StatusMoves } from './status-moves';
+
+/**
+ * The declared status moves of a Match and of its Games (#3160), which share the status. It is the
+ * feed's value, or a test event's entered one, replacing the last: the feed may correct any status
+ * to any other (a final taken back, a postponed game played), so every status moves to every other.
+ * `moveMatchStatus` and `moveGameStatus` in the core-api adapters are the one writers.
+ */
+export const MATCH_STATUS_MOVES = {
+  [MatchStatus.SCHEDULED]: [MatchStatus.IN_PROGRESS, MatchStatus.COMPLETED, MatchStatus.CANCELLED, MatchStatus.POSTPONED],
+  [MatchStatus.IN_PROGRESS]: [MatchStatus.SCHEDULED, MatchStatus.COMPLETED, MatchStatus.CANCELLED, MatchStatus.POSTPONED],
+  [MatchStatus.COMPLETED]: [MatchStatus.SCHEDULED, MatchStatus.IN_PROGRESS, MatchStatus.CANCELLED, MatchStatus.POSTPONED],
+  [MatchStatus.CANCELLED]: [MatchStatus.SCHEDULED, MatchStatus.IN_PROGRESS, MatchStatus.COMPLETED, MatchStatus.POSTPONED],
+  [MatchStatus.POSTPONED]: [MatchStatus.SCHEDULED, MatchStatus.IN_PROGRESS, MatchStatus.COMPLETED, MatchStatus.CANCELLED],
+} as const satisfies StatusMoves<MatchStatus>;
+
+/** The status a Match or Game is created in when nothing has been played: a bracket load, or a Game a sync adds. A feed's result row is created in the feed's status. */
+export const MATCH_INITIAL_STATUS = MatchStatus.SCHEDULED;
+
+/** A declared move of a Match's or Game's status: into `To`, or any declared move. */
+export type MatchStatusMove<To extends MatchStatus = MatchStatus> = To extends MatchStatus
+  ? ([To] extends [AnyStatusMove<typeof MATCH_STATUS_MOVES>['to']] ? StatusMove<typeof MATCH_STATUS_MOVES, To> : never)
+  : never;
 
 /**
  * Statuses of a game still to be played (#1791): SCHEDULED, and POSTPONED, which a game takes only
@@ -35,4 +58,18 @@ export function gamePickVoidReasonOf(match: Pick<SportEventRoundMatch, 'status' 
 /** The picks that stand (#2016): a voided pick counts for nothing, and only a survivor season reads it. */
 export function standingPicks<Pick extends { void: PredictionVoid | null }>(picks: readonly Pick[]): Pick[] {
   return picks.filter((pick) => pick.void === null);
+}
+
+/** The move of a Match's or Game's status to `to` from any status: a feed's value replacing the last. */
+export function matchStatusMoveTo<To extends MatchStatus>(to: To): MatchStatusMove<To> {
+  return statusMoveTo(MATCH_STATUS_MOVES, to) as MatchStatusMove<To>;
+}
+
+/**
+ * The move of a Match's or Game's status to `to` from only the statuses given (a live status, which
+ * a result already in stands against): every other status the table declares a move from is left out.
+ */
+export function matchStatusMoveFrom<To extends MatchStatus>(to: To, from: readonly MatchStatus[]): MatchStatusMove<To> {
+  const move = matchStatusMoveTo(to);
+  return { ...move, from: move.from.filter((status) => from.includes(status)) };
 }

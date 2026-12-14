@@ -5,7 +5,7 @@
  * answers only the case's rows. A suite file runs `afterSportEventsWorlds` after its cases.
  */
 import { randomUUID } from 'node:crypto';
-import { newEventIds } from '../../support/sport-event-rows';
+import { createSportEventRow } from '../../support/sport-event-rows';
 import type {
   FieldGameRepository,
   ParticipantProviderMappingRepository,
@@ -257,10 +257,10 @@ export function inMemorySportEvents(store: InMemorySportEvents): SportEventsWorl
         ...(slotStatus !== undefined && { status: slotStatus }),
       });
       const laterIds = laterSlotsAt.map((later) => store.addTestSlot({ id: league.id, currentSeasonId: seasonId }, later, { isTestData: false, label: null }));
-      const [event] = await events.createMany([{
+      const event = await createSportEventRow(events, {
         name: name ?? `Open ${randomUUID().slice(0, 6)}`, startDate: startsAt, status, sportLeagueId: league.id, sportLeagueSeasonId: seasonId,
         autoLifecycleEnabled: true, seasonSlotIds: [slotId, ...laterIds],
-      }], newEventIds(1));
+      });
       return event.id;
     },
     slot: async (league, startsAt, { testSlot = false } = {}) => store.addTestSlot({ id: league.id, currentSeasonId: league.seasonId }, startsAt, testSlot ? {} : { isTestData: false, label: null }),
