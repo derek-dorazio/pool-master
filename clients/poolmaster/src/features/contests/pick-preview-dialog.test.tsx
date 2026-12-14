@@ -155,6 +155,18 @@ describe('Preview contest entry', () => {
     });
   });
 
+  it('says the picks page could not be drawn, with a retry, when the server refuses the preview', async () => {
+    previewRosterPicksMock.mockResolvedValue({ error: { error: { code: 'CONTEST_RULES_INVALID', message: 'Pick at least one golfer per tier.' } }, status: 400 });
+    renderAction();
+
+    openPreview();
+
+    const refusal = await screen.findByTestId('pick-preview-error');
+    expect(refusal).toHaveTextContent('We could not draw the picks page. Please try again.');
+    expect(within(refusal).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.queryByTestId('contest-entry-participant-sep-scheffler')).not.toBeInTheDocument();
+  });
+
   it('closes the preview from its Close button, leaving the setup form as it was', async () => {
     previewRosterPicksMock.mockResolvedValue({ data: rosterPreview() });
     renderAction();
