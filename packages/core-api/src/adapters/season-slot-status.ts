@@ -17,6 +17,7 @@ import { resolveSlotNotSettledIn } from './prisma-provider-sync-finding-reposito
  * answered. A root admin's move records `setBy`; any other clears whoever set it last. A move to
  * COMPLETED or CANCELLED settles the slots it moved, so their open SLOT_NOT_SETTLED findings resolve
  * at `movedAt` in the same transaction (#3301): every settle, by its Matches or by hand, comes here.
+ * A test slot is never covered (findCoveredSlotsAwaitingSettle), so its settle runs no resolve.
  */
 export async function moveSeasonSlotStatus(
   tx: Prisma.TransactionClient,
@@ -29,9 +30,10 @@ export async function moveSeasonSlotStatus(
   const rows = await tx.sportLeagueSeasonCompetitionSlot.updateManyAndReturn({
     where: { id: { in: [...seasonSlotIds] }, status: { in: [...move.from] } },
     data: { status: move.to, statusSetAt: setBy?.at ?? null, statusSetByUserId: setBy?.userId ?? null },
-    select: { id: true },
+    select: { id: true, isTestData: true },
   });
-  const moved = rows.map((row) => row.id);
-  if (isSlotStatusSettled(move.to)) await resolveSlotNotSettledIn(tx, moved, movedAt);
-  return moved;
+  // Only a real slot is covered, so only a real one can hold the finding: a test slot's settle reads nothing more.
+  const realSettled = rows.filter((row) => !row.isTestData).map((row) => row.id);
+  if (isSlotStatusSettled(move.to)) await resolveSlotNotSettledIn(tx, realSettled, movedAt);
+  return rows.map((row) => row.id);
 }
