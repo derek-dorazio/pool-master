@@ -15,8 +15,9 @@ import type {
   DeletedDraftContest,
   DrawOwingReceipts,
   ReminderCheck,
+  SeasonSlotOfSeason,
 } from '@poolmaster/shared/db';
-import { compareCoveredSlots, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SeasonSlotStatus, type SlotKind, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES, NO_CONTEST_REACH, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
+import { compareCoveredSlots, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SeasonSlotStatus, type SlotKind, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 import { neverOpeningDraft } from './never-opening-draft';
 import { slotLockingWithinWhere } from './prisma-lock';
@@ -317,20 +318,16 @@ export class PrismaContestRepository implements ContestRepository {
     return rows.map((row) => row.id);
   }
 
-  async countCoveringSeasonSlot(seasonSlotId: string, statuses: readonly ContestStatus[]): Promise<ContestReach> {
-    const slot = await this.seasonOfSlot(seasonSlotId);
-    if (slot === null) return NO_CONTEST_REACH;
-    return this.reachOf(contestsRunBySeasonSlotWhere(slot, statuses));
+  async countCoveringSeasonSlot(slot: SeasonSlotOfSeason, statuses: readonly ContestStatus[]): Promise<ContestReach> {
+    return this.reachOf(contestsRunBySeasonSlotWhere({ id: slot.seasonSlotId, sportLeagueSeasonId: slot.sportLeagueSeasonId }, statuses));
   }
 
-  async countFinishingWithSeasonSlot(seasonSlotId: string, statuses: readonly ContestStatus[]): Promise<SlotFinishReach> {
-    const slot = await this.seasonOfSlot(seasonSlotId);
-    if (slot === null) return { settles: NO_CONTEST_REACH, finishes: NO_CONTEST_REACH };
-    const settled = contestsRunBySeasonSlotWhere(slot, statuses);
+  async countFinishingWithSeasonSlot(slot: SeasonSlotOfSeason, statuses: readonly ContestStatus[]): Promise<SlotFinishReach> {
+    const settled = contestsRunBySeasonSlotWhere({ id: slot.seasonSlotId, sportLeagueSeasonId: slot.sportLeagueSeasonId }, statuses);
     // Of them, those with no other covered slot still to finish.
     const finished: Prisma.ContestWhereInput = {
       AND: [settled, {
-        seasonSlots: { none: { sportLeagueSeasonCompetitionSlotId: { not: slot.id }, seasonSlot: { status: { in: [...NOT_OVER_SEASON_SLOT_STATUSES] } } } },
+        seasonSlots: { none: { sportLeagueSeasonCompetitionSlotId: { not: slot.seasonSlotId }, seasonSlot: { status: { in: [...NOT_OVER_SEASON_SLOT_STATUSES] } } } },
       }],
     };
     const [settles, finishes] = await Promise.all([this.reachOf(settled), this.reachOf(finished)]);

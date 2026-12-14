@@ -776,6 +776,12 @@ export type ContestHead = Pick<Contest, 'id' | 'leagueId' | 'updatedAt'>;
  * The one port for `Contest` (#247 merged the contest-management copy into it). `create` is
  * called by the one creation path, `ContestManagementService.createContest` (#245).
  */
+/** A Season slot named with its Season: the pair a contest's slot rows are indexed by. */
+export interface SeasonSlotOfSeason {
+  seasonSlotId: string;
+  sportLeagueSeasonId: string;
+}
+
 export interface ContestRepository {
   findById(id: string): Promise<Contest | null>;
   /** The contest's own row in one read, remembered for the request; null when there is none (#2089). */
@@ -829,17 +835,18 @@ export interface ContestRepository {
   findIdsCoveringSeasonSlot(seasonSlotId: string, statuses: readonly Contest['status'][]): Promise<string[]>;
   /**
    * How many contests `findIdsCoveringSeasonSlot` lists for the slot and statuses, and how many
-   * leagues they are in: what a root admin is told a slot's start takes live (#3300). Counts
-   * only, three reads however many cover it. Nothing for a slot that does not exist.
+   * leagues they are in: what a root admin is told a slot's start takes live (#3300). The slot is
+   * named with its Season, which the caller read it with. Counts only, two reads however many
+   * cover it.
    */
-  countCoveringSeasonSlot(seasonSlotId: string, statuses: readonly Contest['status'][]): Promise<ContestReach>;
+  countCoveringSeasonSlot(slot: SeasonSlotOfSeason, statuses: readonly Contest['status'][]): Promise<ContestReach>;
   /**
    * What finishing the slot reaches (#3300): `settles`, the contests `findIdsCoveringSeasonSlot`
    * lists for it and the leagues they are in, and `finishes`, those of them whose every other
-   * covered slot is already over, so they go final with it. Counts only, five reads however many
-   * cover it. Nothing for a slot that does not exist.
+   * covered slot is already over, so they go final with it. Counts only, four reads however many
+   * cover it.
    */
-  countFinishingWithSeasonSlot(seasonSlotId: string, statuses: readonly Contest['status'][]): Promise<SlotFinishReach>;
+  countFinishingWithSeasonSlot(slot: SeasonSlotOfSeason, statuses: readonly Contest['status'][]): Promise<SlotFinishReach>;
   /** The contests on any of the events, each once, oldest first (#1255). */
   findBySportEvents(sportEventIds: readonly string[]): Promise<Contest[]>;
   /**

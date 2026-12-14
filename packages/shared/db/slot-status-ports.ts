@@ -8,6 +8,8 @@ import type { BackgroundJobRequest, MatchStatus, SeasonSlotStatus, SeasonSlotSta
 export interface SlotStatusState {
   /** The Season slot (`SportLeagueSeasonCompetitionSlot`), whose status this is. */
   seasonSlotId: string;
+  /** The slot's Season, which its contests' slot rows are found by with it. */
+  sportLeagueSeasonId: string;
   /** The Season competition the slot is in (#2158). */
   seasonCompetitionId: string;
   /** The Season slot's sport league. */

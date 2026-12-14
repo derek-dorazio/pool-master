@@ -141,7 +141,7 @@ const PINNED_TRANSITION_COUNTS: Array<[string, number]> = [
   ['SELECT sport_league_competition_slots', 2],
   ['SELECT sport_league_competitions', 2],
   ['SELECT sport_league_phases', 2],
-  ['SELECT sport_league_season_competition_slots', 4], // the event reads' (#2006), and the slot's Season for the consequence's counts (#3300)
+  ['SELECT sport_league_season_competition_slots', 3], // the event reads' (#2006)
   // The event's sport through its Season and league, once for the slot's event and once for the
   // event following it (#2042): one statement per level, constant, and kept for the reason the game
   // result's pin gives (#2089).
@@ -830,7 +830,7 @@ const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
   ['SELECT sport_league_competition_slots', 4],
   ['SELECT sport_league_competitions', 4],
   ['SELECT sport_league_phases', 4], // one more: the contests' covered slots' phases, their place in play (#2287)
-  ['SELECT sport_league_season_competition_slots', 6], // the event reads' and the contests' Season slots, and the slot's Season for the consequence's counts (#3300)
+  ['SELECT sport_league_season_competition_slots', 5], // the event reads' and the contests' Season slots
   ['SELECT sport_league_seasons', 4], // a sport is read through its event's Season and league (#2042, #2004), kept as the game result's pin says (#2089)
   ['SELECT sport_leagues', 4],
   ['SELECT sports', 4],

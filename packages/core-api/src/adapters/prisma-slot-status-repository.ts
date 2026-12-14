@@ -21,6 +21,7 @@ export class PrismaSlotStatusRepository implements SlotStatusRepository {
       select: {
         id: true,
         sportLeagueSeasonCompetitionSlotId: true,
+        sportLeagueSeasonId: true,
         feedFinalAt: true,
         seasonSlot: { select: { status: true, sportLeagueId: true, isTestData: true, sportLeagueSeasonCompetitionId: true } },
         rounds: { select: { matches: { select: { status: true } } } },
@@ -29,6 +30,7 @@ export class PrismaSlotStatusRepository implements SlotStatusRepository {
     });
     return slots.map((slot) => ({
       seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId,
+      sportLeagueSeasonId: slot.sportLeagueSeasonId,
       seasonCompetitionId: slot.seasonSlot.sportLeagueSeasonCompetitionId,
       sportLeagueId: slot.seasonSlot.sportLeagueId,
       status: slot.seasonSlot.status,

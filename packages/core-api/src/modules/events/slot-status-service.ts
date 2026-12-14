@@ -242,9 +242,9 @@ export class SlotStatusService {
   private async consequencesOf({ event, slots, slot }: EventSlot, targets: readonly AdminSlotStatusTarget[]): Promise<SlotStatusMoveConsequence[]> {
     const { seasonSlotId } = slot;
     const [finish, goesLive] = await Promise.all([
-      targets.some(isSlotStatusSettled) ? this.deps.contests.countFinishingWithSeasonSlot(seasonSlotId, CONTEST_SETTLES_FROM) : null,
+      targets.some(isSlotStatusSettled) ? this.deps.contests.countFinishingWithSeasonSlot(slot, CONTEST_SETTLES_FROM) : null,
       targets.includes(SeasonSlotStatus.IN_PROGRESS) && startsTestSlotNow(slot, SeasonSlotStatus.IN_PROGRESS)
-        ? this.deps.contests.countCoveringSeasonSlot(seasonSlotId, CONTEST_GOES_LIVE_FROM)
+        ? this.deps.contests.countCoveringSeasonSlot(slot, CONTEST_GOES_LIVE_FROM)
         : NO_CONTEST_REACH,
     ]);
     const finishReach = finish ?? { settles: NO_CONTEST_REACH, finishes: NO_CONTEST_REACH };
