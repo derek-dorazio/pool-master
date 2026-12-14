@@ -8,17 +8,21 @@
 
 import type { Prisma } from '@prisma/client';
 import type { SlotStatusSetBy } from '@poolmaster/shared/db';
-import type { SeasonSlotStatusMove } from '@poolmaster/shared/domain';
+import { isSlotStatusSettled, type SeasonSlotStatusMove } from '@poolmaster/shared/domain';
+import { resolveSlotNotSettledIn } from './prisma-provider-sync-finding-repository';
 
 /**
  * Moves every one of the slots still in one of the move's `from` statuses, in one guarded write,
  * and answers the ids this call moved: a slot another caller already moved is neither moved nor
- * answered. A root admin's move records `setBy`; any other clears whoever set it last.
+ * answered. A root admin's move records `setBy`; any other clears whoever set it last. A move to
+ * COMPLETED or CANCELLED settles the slots it moved, so their open SLOT_NOT_SETTLED findings resolve
+ * at `movedAt` in the same transaction (#3301): every settle, by its Matches or by hand, comes here.
  */
 export async function moveSeasonSlotStatus(
   tx: Prisma.TransactionClient,
   seasonSlotIds: readonly string[],
   move: SeasonSlotStatusMove,
+  movedAt: Date,
   setBy?: SlotStatusSetBy,
 ): Promise<string[]> {
   if (seasonSlotIds.length === 0) return [];
@@ -27,5 +31,7 @@ export async function moveSeasonSlotStatus(
     data: { status: move.to, statusSetAt: setBy?.at ?? null, statusSetByUserId: setBy?.userId ?? null },
     select: { id: true },
   });
-  return rows.map((row) => row.id);
+  const moved = rows.map((row) => row.id);
+  if (isSlotStatusSettled(move.to)) await resolveSlotNotSettledIn(tx, moved, movedAt);
+  return moved;
 }

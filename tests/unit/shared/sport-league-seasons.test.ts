@@ -8,6 +8,7 @@ import { expect, jest } from '@jest/globals';
 import {
   currentSeasonOf,
   eventDatesFromSlots,
+  isNextSeasonNeeded,
   testEventSlotRefusal,
   LeaguePhase,
   orderSportLeagueSeasons,
@@ -399,5 +400,21 @@ describe('previousSeasonIds', () => {
     ];
 
     expect(previousSeasonIds(seasons)).toEqual(new Map([['pga-2026', 'pga-2024'], ['nfl-2026', 'nfl-2025']]));
+  });
+});
+
+describe('isNextSeasonNeeded (#3303)', () => {
+  const NOW = new Date('2027-01-15T00:00:00.000Z');
+  const DAY = 24 * 60 * 60 * 1000;
+  const endingIn = (ms: number) => ({ endsAt: new Date(NOW.getTime() + ms) });
+
+  it('is needed once the only Season still to end ends within the lead, at the boundary too, and not a minute past it', () => {
+    expect(isNextSeasonNeeded([endingIn(60 * DAY)], NOW, 60)).toBe(true);
+    expect(isNextSeasonNeeded([endingIn(60 * DAY + 60_000)], NOW, 60)).toBe(false);
+  });
+
+  it('is not needed when a later Season is already there, and is needed when no Season is left to end', () => {
+    expect(isNextSeasonNeeded([endingIn(5 * DAY), endingIn(400 * DAY)], NOW, 60)).toBe(false);
+    expect(isNextSeasonNeeded([], NOW, 60)).toBe(true);
   });
 });

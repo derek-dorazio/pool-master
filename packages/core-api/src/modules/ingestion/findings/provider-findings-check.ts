@@ -30,6 +30,13 @@
  *   watch horizon or already started.
  * - GAME_NOT_STARTED_AT_KICKOFF (#3068): a synced Game still scheduled the start grace after a
  *   kickoff the feed sent with its time, until GAME_OVERDUE takes over (`gameNotStartedAtKickoffHolds`).
+ * - SLOT_NOT_SETTLED (#3301): a covered slot whose Matches give it a final status it has not taken
+ *   (`isSlotPlayedNotSettled`), a whole typical game length of its provider league after its play
+ *   ended (`slotSettleDueSince`). Raised here only; the settle itself resolves it in its own
+ *   transaction (`moveSeasonSlotStatus`), and this check resolves the rest.
+ * - NEXT_SEASON_MISSING (#3303): a league whose Seasons still to end all end within the platform's
+ *   next-Season lead (`isNextSeasonNeeded`), the same for every league, fed or pushed. Adding its
+ *   next Season resolves it in that write, and this check resolves the rest.
  *
  * The job names the provider by its code; findings are raised under the feed's id its leagues'
  * mappings carry.
@@ -44,13 +51,15 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
-import type { CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LiveEventView, OverdueGameView, SportLeagueRepository, SyncDueWorkReader, UndatedGameView } from '@poolmaster/shared/db';
+import type { CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LiveEventView, OverdueGameView, SportLeagueRepository, SyncDueWorkReader, UndatedGameView } from '@poolmaster/shared/db';
 import {
   gameNotStartedAtKickoffHolds,
   gameNotStartedWindowOf,
   gameOverdueExpectedEnd,
   gamePostponedWaitStart,
   isNextGameToPlay,
+  isNextSeasonNeeded,
+  isSlotPlayedNotSettled,
   isQuietFor,
   OVERDUE_AFTER_MS,
   playUnderwaySince,
@@ -58,6 +67,7 @@ import {
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   slotGamesNotPlacedHolds,
+  slotSettleDueSince,
   slotStartDueAt,
   START_GRACE_MS,
   startWatchHorizonEnd,
@@ -73,7 +83,7 @@ import type { ProviderSyncFindingService, SlotFindingKind } from './provider-syn
 
 export interface ProviderFindingsCheckOptions {
   sportLeagues: Pick<SportLeagueRepository, 'findEventSynced'>;
-  dueWork: Pick<SyncDueWorkReader, 'findLiveEvents' | 'findOverdueGames' | 'findCoveredSlotsWithoutGames' | 'findCoveredSlotsWithoutStart' | 'findUndatedCoveredGames' | 'findGamesPastKickoff' | 'findPlayerPickLeagueIds'>;
+  dueWork: Pick<SyncDueWorkReader, 'findLiveEvents' | 'findOverdueGames' | 'findCoveredSlotsWithoutGames' | 'findCoveredSlotsWithoutStart' | 'findCoveredSlotsAwaitingSettle' | 'findUndatedCoveredGames' | 'findGamesPastKickoff' | 'findPlayerPickLeagueIds' | 'findSeasonSpans'>;
   registry: Pick<ProviderRegistry, 'all'>;
   schedule: { getConfig(): Promise<IngestionScheduleConfig> };
   /** A provider league's (`providerLeagues.id`) quiet window: its Provider row's `quietAfterMinutes`. Zero says never. */
@@ -82,7 +92,7 @@ export interface ProviderFindingsCheckOptions {
   typicalGameMinutes: (providerLeagueId: string) => number | undefined;
   /** Whether a provider's plan includes player stats: its Provider row's `hasPlayerStats`. */
   providerHasPlayerStats: (providerCode: ProviderCode) => boolean;
-  findings: Pick<ProviderSyncFindingService, 'raiseOfSourceCounted' | 'resolveGameFindingsNoLongerHeld' | 'resolveSlotFindingsNoLongerHeld'>;
+  findings: Pick<ProviderSyncFindingService, 'raiseOfSourceCounted' | 'resolveGameFindingsNoLongerHeld' | 'resolveSlotFindingsNoLongerHeld' | 'resolveLeagueFindingsNoLongerHeld'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -162,6 +172,8 @@ export class ProviderFindingsCheck {
       { providerId, action: 'ingestion.syncFinding.slotsWithoutStartFailed', message: 'Could not raise or resolve the covered slots with no start time', check: () => this.checkSlotsWithoutStart(providerId, leagues, now) },
       { providerId, action: 'ingestion.syncFinding.gamesWithoutKickoffFailed', message: 'Could not raise or resolve the covered Games with no start time', check: () => this.checkGamesWithoutKickoff(providerId, leagues, now) },
       { providerId, action: 'ingestion.syncFinding.gamesNotStartedFailed', message: 'Could not raise or resolve the Games not started at kickoff', check: () => this.checkGamesNotStarted(providerId, leagues, now) },
+      { providerId, action: 'ingestion.syncFinding.slotsNotSettledFailed', message: 'Could not raise or resolve the covered slots finished and not settled', check: () => this.checkSlotsNotSettled(providerId, leagues, now) },
+      { providerId, action: 'ingestion.syncFinding.nextSeasonsFailed', message: 'Could not raise or resolve the leagues needing their next Season', check: () => this.checkNextSeasons(providerId, leagues, config, now) },
     ];
     if (config.SCORES.enabled) {
       checks.push({ providerId, action: 'ingestion.syncFinding.quietLiveScoresFailed', message: 'Could not raise No live scores for the quiet events in play', check: () => this.raiseQuietLiveScores(providerId, leagues, now) });
@@ -318,13 +330,47 @@ export class ProviderFindingsCheck {
     return { opened, resolved };
   }
 
-  /** Raises slot findings, each a WARNING naming its Season slot. */
-  private async raiseSlotFindings(providerId: string, raises: ReadonlyArray<{ kind: SlotFindingKind; slot: { sportLeagueId: string; seasonSlotId: string } }>): Promise<number> {
+  /**
+   * The covered slots whose play is over and which nothing settled (#3301), from one read: held
+   * while their Matches give them a final status they have not taken, raised once a typical game
+   * length of their provider league has passed since their play ended. Each names the event playing
+   * it, whose Complete move is its fix. The provider's others resolve.
+   */
+  private async checkSlotsNotSettled(providerId: string, leagues: readonly CheckedLeague[], now: Date): Promise<CheckCounts> {
+    const slots = await this.options.dueWork.findCoveredSlotsAwaitingSettle({ leagues });
+    const { heldSeasonSlotIds, raises } = slotsNotSettledOf(leagues, slots, now);
+    const opened = await this.raiseSlotFindings(providerId, raises.map((slot) => ({ kind: ProviderSyncFindingKind.SLOT_NOT_SETTLED, slot })));
+    const resolved = await this.options.findings.resolveSlotFindingsNoLongerHeld(ProviderSyncFindingKind.SLOT_NOT_SETTLED, providerId, heldSeasonSlotIds);
+    return { opened, resolved };
+  }
+
+  /**
+   * The leagues needing their next Season (#3303), from one read of their Seasons still to end: held
+   * and raised alike once every one of them ends within the platform's next-Season lead, which is
+   * itself the wait. The provider's others resolve.
+   */
+  private async checkNextSeasons(providerId: string, leagues: readonly CheckedLeague[], config: IngestionScheduleConfig, now: Date): Promise<CheckCounts> {
+    const spans = groupBy(await this.options.dueWork.findSeasonSpans({ leagues, now }), (span) => span.sportLeagueId);
+    const held = leagues.filter((league) => isNextSeasonNeeded(spans.get(league.sportLeagueId) ?? [], now, config.nextSeasonLeadDays));
+    const opened = await this.raise(providerId, held.map((league) => ({
+      kind: ProviderSyncFindingKind.NEXT_SEASON_MISSING,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: league.sportLeagueId,
+      sportEventId: null,
+      providerValue: null,
+      providerValueName: null,
+    })));
+    const resolved = await this.options.findings.resolveLeagueFindingsNoLongerHeld(ProviderSyncFindingKind.NEXT_SEASON_MISSING, providerId, held.map((league) => league.sportLeagueId));
+    return { opened, resolved };
+  }
+
+  /** Raises slot findings, each a WARNING naming its Season slot, and the event playing it where the kind names one. */
+  private async raiseSlotFindings(providerId: string, raises: ReadonlyArray<{ kind: SlotFindingKind; slot: { sportLeagueId: string; seasonSlotId: string; sportEventId?: string } }>): Promise<number> {
     return this.raise(providerId, raises.map(({ kind, slot }) => ({
       kind,
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId: slot.sportLeagueId,
-      sportEventId: null,
+      sportEventId: slot.sportEventId ?? null,
       seasonSlotId: slot.seasonSlotId,
       providerValue: null,
       providerValueName: null,
@@ -406,6 +452,20 @@ function gamesWithoutKickoffOf(leagues: readonly CheckedLeague[], games: readonl
     return [{ sportLeagueId: game.sportLeagueId, sportEventId: game.sportEventId, providerValue: externalId }];
   });
   return { heldGameIds: raises.map((raise) => raise.providerValue), raises };
+}
+
+/**
+ * The provider's covered slots played and not settled (to keep open), and those to raise: their
+ * provider league's typical game length has passed since their play ended (`slotSettleDueSince`).
+ * A slot of a league with no typical length is held but never raised.
+ */
+function slotsNotSettledOf(leagues: readonly CheckedLeague[], slots: readonly CoveredSlotAwaitingSettleView[], now: Date) {
+  const leaguesById = new Map(leagues.map((league) => [league.sportLeagueId, league]));
+  const held = slots.filter((slot) => isSlotPlayedNotSettled(slot.scoringFamily, { current: slot.status, matchStatuses: slot.matchStatuses, feedFinal: slot.feedFinalAt !== null }));
+  return {
+    heldSeasonSlotIds: held.map((slot) => slot.seasonSlotId),
+    raises: held.filter((slot) => slotSettleDueSince(slot, leaguesById.get(slot.sportLeagueId)?.typicalGameMinutes, now) !== null),
+  };
 }
 
 /** The items by a key, each group in the items' order. */
