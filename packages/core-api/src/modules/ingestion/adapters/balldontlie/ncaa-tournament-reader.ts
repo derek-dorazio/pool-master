@@ -108,12 +108,16 @@ export class NcaaTournamentReader {
    */
   async regularSeasonGames(season: number, span: ProviderDateSpan): Promise<ProviderRegularSeasonGame[]> {
     const games = await this.seasonGamesIn(season, span);
-    return games.flatMap((game) => (game.date === undefined ? [] : [{
-      providerGameId: listedGameId(this.league, game),
-      startsAt: new Date(game.date),
-      completed: game.status_state === CompetitionStatusState.FINAL,
-      teams: listedTeamIds(this.league, game),
-    }]));
+    // A game listed before its teams are known (#3252) is no first game of anyone's season.
+    return games.flatMap((game) => {
+      const teams = listedTeamIds(this.league, game);
+      return game.date === undefined || teams === null ? [] : [{
+        providerGameId: listedGameId(this.league, game),
+        startsAt: new Date(game.date),
+        completed: game.status_state === CompetitionStatusState.FINAL,
+        teams: [teams.homeExternalId, teams.awayExternalId] as const,
+      }];
+    });
   }
 
   /**

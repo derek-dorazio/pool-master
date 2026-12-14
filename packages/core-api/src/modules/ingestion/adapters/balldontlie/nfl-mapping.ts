@@ -14,7 +14,7 @@ import { ProviderEventIdKind, type Sport, StartPrecision } from '@poolmaster/sha
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderPlayoffSeed, ProviderScheduledGame, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
-import { bothTeamsStated, CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
+import { bothTeamsStated, CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted, listedTeamsOf, statusHasStarted } from './competition-status';
 import { NFL_GAMES_ENDPOINT, type NflGame, type NflStanding, type NflTeam } from './nfl-contract';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { teamConference } from './team-conference';
@@ -83,10 +83,14 @@ export function toNflTeamParticipant(sport: Sport, team: NflTeam, path: string):
   };
 }
 
-/** The teams playing a scope's games, each once, in the order they first appear. */
+/**
+ * The teams playing a scope's games, each once, in the order they first appear. A game listed
+ * before its teams are known adds none (#3252).
+ */
 export function toNflFieldParticipants(sport: Sport, games: readonly NflGame[]): ProviderParticipant[] {
   const teams = new Map<string, ProviderParticipant>();
   for (const game of games) {
+    if (game.home_team === undefined && game.visitor_team === undefined) continue;
     for (const team of [required(game.home_team, game.id, 'home_team'), required(game.visitor_team, game.id, 'visitor_team')]) {
       const participant = toNflTeamParticipant(sport, team, NFL_GAMES_ENDPOINT.path);
       teams.set(participant.externalId, participant);
@@ -110,12 +114,16 @@ function toNflPlacedGame(game: NflGame): ProviderScheduledGame {
   return { ...toNflScheduledGame(game), ...(slotPlace !== null && { slotPlace }) };
 }
 
-/** A game as scheduled, naming no round: its caller says where it is played. */
+/**
+ * A game as scheduled, naming no round: its caller says where it is played. A game listed before
+ * its teams are known has none (#3252).
+ */
 function toNflScheduledGame(game: NflGame): ProviderScheduledGame {
+  const where = { path: NFL_GAMES_ENDPOINT.path, game: `game ${game.id === undefined ? '(no id)' : String(game.id)}`, homeField: 'home_team', awayField: 'visitor_team' };
+  const teams = listedTeamsOf(game.home_team?.id, game.visitor_team?.id, where, statusHasStarted(game.status_state));
   return {
     games: [{ providerGameId: String(required(game.id, game.id, 'id')), gameNumber: 1 }],
-    homeTeamExternalId: participantFeedId(required(required(game.home_team, game.id, 'home_team').id, game.id, 'home_team.id')),
-    awayTeamExternalId: participantFeedId(required(required(game.visitor_team, game.id, 'visitor_team').id, game.id, 'visitor_team.id')),
+    teams: teams === null ? null : { homeExternalId: participantFeedId(teams.home), awayExternalId: participantFeedId(teams.away) },
     scheduledAt: { at: new Date(required(game.date, game.id, 'date')), precision: StartPrecision.DATE_TIME },
   };
 }
@@ -170,19 +178,22 @@ function seededStandings(sport: Sport, standings: readonly NflStanding[], path: 
 }
 
 /**
- * The postseason's games with both teams decided (#1728), each with its place (postseason week 3),
+ * The postseason's games with both teams decided (#1728), and those listed before either team is
+ * (#3252, the Super Bowl scheduled ahead of its teams), each with its place (postseason week 3),
  * which names its round through the Season slot it maps to (#2341): no round is counted from the
  * weeks, whose numbers have a gap before the Super Bowl. A game with no place takes, in the slate, the round
  * of the stored match its teams hold, else it is left out. A game with a team the field does not
- * have (an all-star game) is left out.
+ * have (an all-star game) is left out, and so is one naming one team only: mid-bracket, the feed
+ * can name the team waiting on its opponent.
  */
 function toNflPostseasonGames(games: readonly NflGame[], fieldTeamIds: ReadonlySet<string>): ProviderScheduledGame[] {
-  const decided = games.filter((game) => {
+  const listed = games.filter((game) => {
     const home = game.home_team?.id;
     const away = game.visitor_team?.id;
+    if (home === undefined && away === undefined) return true;
     return home !== undefined && away !== undefined && fieldTeamIds.has(participantFeedId(home)) && fieldTeamIds.has(participantFeedId(away));
   });
-  return decided.map(toNflPlacedGame);
+  return listed.map(toNflPlacedGame);
 }
 
 /** Each game's teams, state and score, for the GAME live-score category. */

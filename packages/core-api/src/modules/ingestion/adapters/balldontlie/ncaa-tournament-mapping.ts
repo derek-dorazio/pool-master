@@ -21,9 +21,9 @@
 
 import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, type ProviderSlotPlay, type Sport, StartPrecision } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
-import type { ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
+import type { ProviderGameTeams, ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
-import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
+import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted, listedTeamsOf, statusHasStarted } from './competition-status';
 import type { NcaaBracketGame, NcaaBracketTeam, NcaaGame, NcaaTeam, NcaaTournamentLeague } from './ncaa-tournament-contract';
 import { feedPeriodScores } from './period-scores';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
@@ -76,22 +76,27 @@ export function listedGameId(league: NcaaTournamentLeague, game: NcaaGame): stri
 }
 
 /** A games list row's home and visiting teams by their feed ids. */
-export function listedTeamIds(league: NcaaTournamentLeague, game: NcaaGame): [home: string, visitor: string] {
+/** A games list row's home and visiting teams by their feed ids; null for a game listed before its teams are known (#3252). */
+export function listedTeamIds(league: NcaaTournamentLeague, game: NcaaGame): ProviderGameTeams | null {
   const path = league.paths.games;
   const name = listedGameName(game);
-  return [
-    participantFeedId(required(required(game.home_team, path, name, 'home_team').id, path, name, 'home_team.id')),
-    participantFeedId(required(required(game.visitor_team, path, name, 'visitor_team').id, path, name, 'visitor_team.id')),
-  ];
+  const teams = listedTeamsOf(game.home_team, game.visitor_team, { path, game: name, homeField: 'home_team', awayField: 'visitor_team' }, statusHasStarted(game.status_state));
+  if (teams === null) return null;
+  return {
+    homeExternalId: participantFeedId(required(teams.home.id, path, name, 'home_team.id')),
+    awayExternalId: participantFeedId(required(teams.away.id, path, name, 'visitor_team.id')),
+  };
 }
 
 /** Each games list row as a play with no place (#2155): the feed names no tournament or round for it. */
 function toNcaaListedGamePlays(league: NcaaTournamentLeague, games: readonly NcaaGame[]): ProviderSlotPlay[] {
   const path = league.paths.games;
-  return games.map((game) => {
+  // A game listed before its teams are known (#3252) is no play: with no place and no teams, nothing could place it but a guess.
+  return games.flatMap((game) => {
     const name = listedGameName(game);
     const startsAt = new Date(required(game.date, path, name, 'date'));
-    return { place: null, startsAt, endsAt: startsAt, teams: listedTeamIds(league, game), gameIds: [String(required(game.id, path, name, 'id'))] };
+    const teams = listedTeamIds(league, game);
+    return teams === null ? [] : [{ place: null, startsAt, endsAt: startsAt, teams: [teams.homeExternalId, teams.awayExternalId], gameIds: [String(required(game.id, path, name, 'id'))] }];
   });
 }
 
@@ -103,11 +108,9 @@ export function toNcaaListedScheduledGames(league: NcaaTournamentLeague, games: 
   const path = league.paths.games;
   return games.map((game) => {
     const name = listedGameName(game);
-    const [homeTeamExternalId, awayTeamExternalId] = listedTeamIds(league, game);
     return {
       games: [{ providerGameId: listedGameId(league, game), gameNumber: 1 }],
-      homeTeamExternalId,
-      awayTeamExternalId,
+      teams: listedTeamIds(league, game),
       scheduledAt: { at: new Date(required(game.date, path, name, 'date')), precision: StartPrecision.DATE_TIME },
     };
   });
@@ -119,6 +122,8 @@ export function toNcaaListedParticipants(league: NcaaTournamentLeague, sport: Sp
   const teams = new Map<string, ProviderParticipant>();
   for (const game of games) {
     const name = listedGameName(game);
+    // A game listed before its teams are known (#3252) adds none.
+    if (game.home_team === undefined && game.visitor_team === undefined) continue;
     for (const team of [required(game.home_team, path, name, 'home_team'), required(game.visitor_team, path, name, 'visitor_team')]) {
       const participant = toNcaaTeamParticipant(league, sport, team);
       teams.set(participant.externalId, participant);
@@ -211,7 +216,8 @@ export function toNcaaGameScoreUpdates(league: NcaaTournamentLeague, games: read
 export function toNcaaListedGameScoreUpdates(league: NcaaTournamentLeague, games: readonly NcaaGame[]): GameScoreUpdate[] {
   const path = league.paths.games;
   return games.flatMap((game) => {
-    if (game.status_state === CompetitionStatusState.UNKNOWN) return [];
+    // A game listed before its teams are known (#3252) has no score to pass on.
+    if (game.status_state === CompetitionStatusState.UNKNOWN || (game.home_team === undefined && game.visitor_team === undefined)) return [];
     const name = listedGameName(game);
     const state = GAME_STATE_BY_STATUS[game.status_state];
     const started = hasStarted(state);
@@ -232,19 +238,20 @@ export function toNcaaListedGameScoreUpdates(league: NcaaTournamentLeague, games
  * The tournament's games with both teams decided, the First Four's included, each placed by its
  * vendor round (#2442), the place its event's plays carry, so its match is in the round of the
  * Season slot the place maps to, never a round counted from the vendor's numbering. A First Four
- * winner's round of 64 game pairs with its match once the winner has advanced into it.
+ * winner's round of 64 game pairs with its match once the winner has advanced into it. A game with
+ * neither team decided yet is passed on with none (#3252), for its kickoff; one with one team
+ * decided is left out, the bracket's normal state while the other side's game is still to play.
  */
 export function toNcaaScheduledGames(games: readonly NcaaBracketGame[]): ProviderScheduledGame[] {
   return games.flatMap((game) => {
     const home = decidedTeam(game.home_team);
     const away = decidedTeam(game.away_team);
     const round = game.round;
-    if (!home || !away || round === undefined || game.game_id === undefined || game.game_id === null) return [];
+    if ((home === null) !== (away === null) || round === undefined || game.game_id === undefined || game.game_id === null) return [];
     return [{
       games: [{ providerGameId: String(game.game_id), gameNumber: 1 }],
       slotPlace: seasonPlace(ProviderSeasonType.POSTSEASON, round),
-      homeTeamExternalId: participantFeedId(home.id),
-      awayTeamExternalId: participantFeedId(away.id),
+      teams: home === null || away === null ? null : { homeExternalId: participantFeedId(home.id), awayExternalId: participantFeedId(away.id) },
       scheduledAt: game.date ? { at: new Date(game.date), precision: StartPrecision.DATE_TIME } : null,
     }];
   });

@@ -153,7 +153,7 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
 
       const detail = await harness.adapter.getEventDetails('2024', feedScope('nba', '2024'));
 
-      expect(detail?.games?.filter((game) => game.slotPlace !== undefined).map((game) => [game.slotPlace, game.games, game.homeTeamExternalId, game.awayTeamExternalId])).toEqual([
+      expect(detail?.games?.filter((game) => game.slotPlace !== undefined).map((game) => [game.slotPlace, game.games, game.teams?.homeExternalId, game.teams?.awayExternalId])).toEqual([
         [playIn(), [{ providerGameId: '18443001', gameNumber: 1 }], '10', '18'],
         [playIn(), [{ providerGameId: '18443002', gameNumber: 1 }], '6', '20'],
       ]);
@@ -178,7 +178,7 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
 
       const detail = await harness.adapter.getEventDetails('2025', feedScope('nba', '2025'));
 
-      expect(detail?.games?.map((game) => [game.slotPlace, game.homeTeamExternalId, game.awayTeamExternalId])).toEqual([
+      expect(detail?.games?.map((game) => [game.slotPlace, game.teams?.homeExternalId, game.teams?.awayExternalId])).toEqual([
         [undefined, '20', '6'],
         [undefined, '8', '10'],
       ]);

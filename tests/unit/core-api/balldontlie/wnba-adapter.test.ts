@@ -134,7 +134,7 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
       expect(detail).not.toHaveProperty('rounds');
       expect(detail?.games).toHaveLength(7);
       // Las Vegas hosted Game 1 of the Finals; the slate finds the series' match by its two teams, and names no round.
-      expect(detail?.games?.filter((game) => game.homeTeamExternalId === team(7) && game.awayTeamExternalId === team(10))).toEqual([
+      expect(detail?.games?.filter((game) => game.teams !== null && game.teams.homeExternalId === team(7) && game.teams.awayExternalId === team(10))).toEqual([
         {
           games: [
             { providerGameId: '4252021', gameNumber: 1 },
@@ -143,7 +143,7 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
             { providerGameId: '4252023', gameNumber: 3, startsAt: timed(new Date('2025-10-07T23:30:00.000Z')) },
             { providerGameId: '4252024', gameNumber: 4, startsAt: timed(new Date('2025-10-09T23:30:00.000Z')) },
           ],
-          homeTeamExternalId: team(7), awayTeamExternalId: team(10), scheduledAt: timed(new Date('2025-10-03T23:30:00.000Z')),
+          teams: { homeExternalId: team(7), awayExternalId: team(10) }, scheduledAt: timed(new Date('2025-10-03T23:30:00.000Z')),
         },
       ]);
     });

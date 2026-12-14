@@ -17,7 +17,7 @@ import { ProviderEventIdKind, type ProviderPlace, type Sport, StartPrecision } f
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
-import { bothTeamsStated, CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
+import { bothTeamsStated, CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted, listedTeamsOf, statusHasStarted } from './competition-status';
 import { EPL_MATCHES_ENDPOINT, type SoccerMatch, type SoccerTeam } from './soccer-contract';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { participantFeedId, teamsNamedBy } from './participant-feed-id';
@@ -87,6 +87,8 @@ export function toEplFieldParticipants(sport: Sport, matches: readonly SoccerMat
   const teamsById = new Map(teams.map((team) => [team.id, team]));
   const field = new Map<string, ProviderParticipant>();
   for (const match of matches) {
+    // A match listed before its teams are known (#3252) adds none.
+    if (match.home_team_id === undefined && match.away_team_id === undefined) continue;
     for (const [side, teamId] of [['home_team_id', match.home_team_id], ['away_team_id', match.away_team_id]] as const) {
       const id = required(teamId, EPL_MATCHES_ENDPOINT.path, matchName(match), side);
       const team = teamsById.get(id);
@@ -107,16 +109,19 @@ function slotPlaceOf(match: SoccerMatch): { slotPlace?: ProviderPlace } {
 /**
  * A matchweek's matches as scheduled, each placed by its matchweek's slot (#2442), for a synced
  * league's event to take its matches from (#1728): its match is in the round of the Season slot the
- * place maps to. Every Premier League match is at the home ground.
+ * place maps to. Every Premier League match is at the home ground. A match listed before its teams
+ * are known (#3252) has none.
  */
 export function toEplScheduledGames(matches: readonly SoccerMatch[]): ProviderScheduledGame[] {
-  return matches.map((match) => ({
-    games: [{ providerGameId: String(required(match.id, EPL_MATCHES_ENDPOINT.path, 'a match', 'id')), gameNumber: 1 }],
-    ...slotPlaceOf(match),
-    homeTeamExternalId: participantFeedId(required(match.home_team_id, EPL_MATCHES_ENDPOINT.path, matchName(match), 'home_team_id')),
-    awayTeamExternalId: participantFeedId(required(match.away_team_id, EPL_MATCHES_ENDPOINT.path, matchName(match), 'away_team_id')),
-    scheduledAt: { at: new Date(required(match.date, EPL_MATCHES_ENDPOINT.path, matchName(match), 'date')), precision: StartPrecision.DATE_TIME },
-  }));
+  return matches.map((match) => {
+    const teams = listedTeamsOf(match.home_team_id, match.away_team_id, { path: EPL_MATCHES_ENDPOINT.path, game: matchName(match), homeField: 'home_team_id', awayField: 'away_team_id' }, statusHasStarted(match.status_state));
+    return {
+      games: [{ providerGameId: String(required(match.id, EPL_MATCHES_ENDPOINT.path, 'a match', 'id')), gameNumber: 1 }],
+      ...slotPlaceOf(match),
+      teams: teams === null ? null : { homeExternalId: participantFeedId(teams.home), awayExternalId: participantFeedId(teams.away) },
+      scheduledAt: { at: new Date(required(match.date, EPL_MATCHES_ENDPOINT.path, matchName(match), 'date')), precision: StartPrecision.DATE_TIME },
+    };
+  });
 }
 
 /**

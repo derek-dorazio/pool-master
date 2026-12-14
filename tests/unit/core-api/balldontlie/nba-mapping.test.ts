@@ -2,7 +2,7 @@ import { StartPrecision } from '@poolmaster/shared/domain';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
 import { nbaGameListSchema, nbaTeamListSchema } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nba-contract';
 import { toNbaPlayoffGame, toNbaPlayoffTeam, toNbaPlayoffTeams } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nba-mapping';
-import { toPlayInGames, toPlayoffSeriesGames } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
+import { toPlayInGames, toPlayoffSeriesGames, hasTeams } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { readRecordedResponse } from '../../../support/balldontlie-vendor-spec';
 import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 
@@ -50,6 +50,13 @@ describe('NBA playoffs normalizers', () => {
     expect(toNbaPlayoffGame({ ...GAME, datetime: null }, BALLDONTLIE_PATHS.nba.games)).toMatchObject({ start: Date.parse('2025-06-05'), startPrecision: StartPrecision.DATE });
   });
 
+  it('reads a Finals game the league lists before its teams are known as one with no teams (#3252), its id and tip-off kept, and refuses one naming one team only or none once under way', () => {
+    const listedEarly = { ...GAME, home_team: undefined, visitor_team: undefined, status_state: CompetitionStatusState.SCHEDULED };
+    expect(toNbaPlayoffGame(listedEarly, BALLDONTLIE_PATHS.nba.games)).toMatchObject({ id: 18444001, start: Date.parse('2025-06-06T00:30:00Z'), home: null, away: null });
+    expect(() => toNbaPlayoffGame({ ...listedEarly, home_team: OKC }, BALLDONTLIE_PATHS.nba.games)).toThrow('game 18444001 has no visitor_team');
+    expect(() => toNbaPlayoffGame({ ...GAME, home_team: undefined, visitor_team: undefined }, BALLDONTLIE_PATHS.nba.games)).toThrow('game 18444001 has no home_team');
+  });
+
   it('reads a game with no score yet as having none, not 0-0', () => {
     expect(toNbaPlayoffGame({ ...GAME, home_team_score: undefined, visitor_team_score: undefined }, BALLDONTLIE_PATHS.nba.games)).toMatchObject({ homeScore: null, awayScore: null });
   });
@@ -71,7 +78,7 @@ describe('NBA playoffs normalizers', () => {
 });
 
 describe('NBA games and teams as the live feed sends them (recorded, #2797)', () => {
-  const gamesIn = (file: string) => nbaGameListSchema.parse(readRecordedResponse('nba', file)).data.map((game) => toNbaPlayoffGame(game, BALLDONTLIE_PATHS.nba.games));
+  const gamesIn = (file: string) => nbaGameListSchema.parse(readRecordedResponse('nba', file)).data.map((game) => toNbaPlayoffGame(game, BALLDONTLIE_PATHS.nba.games)).filter(hasTeams);
 
   it('groups the recorded 2024 playoffs\' games into the 15 series of a full bracket', () => {
     expect(toPlayoffSeriesGames(gamesIn('recorded-games-2024-playoffs.json'))).toHaveLength(15);

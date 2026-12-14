@@ -4970,6 +4970,9 @@ model SportEventRoundMatch {
   matchNumber               Int               @map("match_number")
   /// On a synced event a root admin may enter it where the feed sends none or a day only (#3066), held
   /// by a waived GAME_KICKOFF_MISSING until the feed's timed kickoff replaces it.
+  /// A round's only match takes the kickoff the feed posts for the round's game before its teams are
+  /// known (#3252, owner 12-14). A round of several matches does not: the feed does not say which
+  /// match the time belongs to. Game 1's kickoff is this one.
   /// Source: FEED (the game's scheduled start) | ADMIN (test events; an entered kickoff, #3066). Write: SYNCED.
   scheduledDate             DateTime?         @map("scheduled_date") @db.Timestamptz
   /// Whether `scheduledDate` is a day only (DATE) or a time of day (DATE_TIME) (#3068); set with it,

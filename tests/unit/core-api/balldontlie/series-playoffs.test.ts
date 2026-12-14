@@ -6,6 +6,7 @@ import {
   toPlayoffsFieldParticipants,
   toPlayoffsGameScoreUpdates,
   toPlayInGames,
+  toTeamlessGames,
   type PlayoffGame,
   type PlayoffTeam,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
@@ -85,8 +86,7 @@ describe('a play-in the feed sends apart from the series', () => {
     expect(toPlayInGames(games)).toEqual(games.map((each) => ({
       games: [{ providerGameId: String(each.id), gameNumber: 1 }],
       slotPlace: playIn(),
-      homeTeamExternalId: String(each.home.id),
-      awayTeamExternalId: String(each.away.id),
+      teams: { homeExternalId: String(each.home.id), awayExternalId: String(each.away.id) },
       scheduledAt: timed(new Date(each.start)),
     })));
   });
@@ -120,5 +120,17 @@ describe('a play-in the feed sends apart from the series', () => {
 
   it('lists no play-in place for a league whose feed sends no play-in', () => {
     expect(toPlayoffsEvent(Sport.BASKETBALL, '2025', { series: semifinals(), playIn: [] }).providerSlots.some((play) => play.place !== null)).toBe(false);
+  });
+});
+
+describe('games listed before their teams are known (#3252)', () => {
+  const teamless = (day: number) => ({ ...game(day, 1, 2, null, null, CompetitionStatusState.SCHEDULED), home: null, away: null });
+
+  it('passes on a play-in game with its play-in place and a series game with no place, each with its kickoff and no teams, and makes no series of them', () => {
+    const [playInGame, finalGame] = [teamless(1), teamless(9)];
+    expect(toTeamlessGames({ playIn: [playInGame], series: [finalGame] })).toEqual([
+      { games: [{ providerGameId: String(playInGame.id), gameNumber: 1 }], slotPlace: playIn(), teams: null, scheduledAt: timed(new Date(playInGame.start)) },
+      { games: [{ providerGameId: String(finalGame.id), gameNumber: 1 }], teams: null, scheduledAt: timed(new Date(finalGame.start)) },
+    ]);
   });
 });

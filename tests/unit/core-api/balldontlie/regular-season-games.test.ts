@@ -130,7 +130,7 @@ describe('BalldontlieAdapter: a rating window\'s week event (26.4d)', () => {
     const detail = await harness.adapter.getEventDetails('2025', weekScope('nba'));
     const scores = await harness.adapter.getLiveScores('2025', weekScope('nba'));
 
-    expect(detail?.games).toEqual([{ games: [{ providerGameId: '1', gameNumber: 1 }], homeTeamExternalId: home, awayTeamExternalId: away, scheduledAt: timed(new Date('2025-10-21T23:30:00Z')) }]);
+    expect(detail?.games).toEqual([{ games: [{ providerGameId: '1', gameNumber: 1 }], teams: { homeExternalId: home, awayExternalId: away }, scheduledAt: timed(new Date('2025-10-21T23:30:00Z')) }]);
     expect(detail?.participants.map((team) => team.externalId)).toEqual([home, away]);
     expect(detail).toMatchObject({ externalId: '2025', providerSlots: [], startDate: new Date('2025-10-21T23:30:00Z') });
     expect(scores).toMatchObject({ category: 'GAME', games: [{ providerGameId: '1', gameNumber: 1, homeTeamExternalId: home, awayTeamExternalId: away, state: ProviderGameState.FINAL }] });

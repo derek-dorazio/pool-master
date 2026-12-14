@@ -37,8 +37,8 @@ const ProviderScheduledGameSchema = z.object({
   games: z.array(z.object({ providerGameId: z.string().min(1), gameNumber: z.number().int().min(1), startsAt: StartSchema.optional() })).min(1),
   // The place the provider puts the game in (#2341), absent where the feed names none (#2442).
   slotPlace: ProviderPlaceSchema.optional(),
-  homeTeamExternalId: z.string().min(1),
-  awayTeamExternalId: z.string().min(1),
+  // Both teams, or null for a game listed before its teams are known (#3252).
+  teams: z.object({ homeExternalId: z.string().min(1), awayExternalId: z.string().min(1) }).nullable(),
   scheduledAt: StartSchema.nullable(),
 });
 

@@ -40,7 +40,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEvents } from '../domain-events/domain-events';
-import type { ProviderScheduledGame } from '../ingestion/core/provider-interface';
+import type { ProviderGameTeams, ProviderScheduledGame } from '../ingestion/core/provider-interface';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { reseededRounds, roundPlacementBlocker } from './bracket-reseed';
 import type { BracketSeatService } from './bracket-seat-service';
@@ -65,6 +65,15 @@ interface EventRounds {
    */
   seatsFed: boolean;
 }
+
+/** A provider game listed with both its teams: the only kind a slate pairs, places by its teams, or maps to a Game. */
+type PairedScheduledGame = ProviderScheduledGame & { teams: ProviderGameTeams };
+
+/** A provider game listed before its teams are known (#3252): it gives its round's one match a kickoff, and nothing else. */
+type TeamlessScheduledGame = ProviderScheduledGame & { teams: null };
+
+/** A slate's input with only the games that name their teams. */
+type PairedSlateInput = Omit<ProviderGameSlateInput, 'games'> & { games: readonly PairedScheduledGame[] };
 
 /** A round with the span of time its slot holds games by: a calendar week's, or a date window's. */
 interface RoundSpan {
@@ -212,18 +221,21 @@ export class ProviderGameSlateService {
     }
 
     const [rounds, seatsFed] = await Promise.all([this.eventRounds(event.id, input), this.deps.seats.isSeatsFed(event.id)]);
+    // A game listed before its teams are known (#3252) is never paired, placed by its teams or mapped:
+    // it gives a kickoff to its round's one match (`teamlessKickoffsOf`), and nothing else.
+    const paired = input.games.filter((game): game is PairedScheduledGame => game.teams !== null);
+    const teamless = input.games.filter((game): game is TeamlessScheduledGame => game.teams === null);
     // A seats-fed event's feed lists the league's other games too: only its field's teams' are read.
-    const fieldRowOf = await this.fieldRows(event, input, seatsFed);
+    const fieldRowOf = await this.fieldRows(event, { ...input, games: paired }, seatsFed);
     if (fieldRowOf === null) {
       return { outcome: 'SKIPPED', reason: 'TEAMS_NOT_IN_FIELD' };
     }
-    const own = fieldRowOf.onField;
-    const ownInput = own === input.games ? input : { ...input, games: own };
+    const ownInput: PairedSlateInput = { ...input, games: fieldRowOf.onField };
     const kickoffs: EnteredKickoffs = {
       entered: await this.deps.findings.enteredKickoffValuesOfSource(input.providerId, { sportEventId: event.id, providerValues: ownInput.games.flatMap((game) => game.games.map((each) => each.providerGameId)) }),
       released: new Set(),
     };
-    const outcome = await this.syncMatches(event, ownInput, fieldRowOf.rowOf, { ...rounds, seatsFed }, kickoffs);
+    const outcome = await this.syncMatches(event, ownInput, teamless, fieldRowOf.rowOf, { ...rounds, seatsFed }, kickoffs);
     if (outcome.outcome !== 'UNCHANGED') await this.dateRoundsByKickoff(event.id);
     await this.mapProviderGames(event, ownInput, fieldRowOf.rowOf, kickoffs, seatsFed);
     if (kickoffs.released.size > 0) {
@@ -238,7 +250,7 @@ export class ProviderGameSlateService {
    * a series' later Game the start the feed lists for it (#2773): its kickoff, which its slot is
    * dated from (`gameKickoffOf`). Game 1's kickoff is its match's, which the match sync writes.
    */
-  private async mapProviderGames(event: SportEvent, input: ProviderGameSlateInput, fieldRowOf: (teamExternalId: string) => string, kickoffs: EnteredKickoffs, seatsFed: boolean): Promise<void> {
+  private async mapProviderGames(event: SportEvent, input: PairedSlateInput, fieldRowOf: (teamExternalId: string) => string, kickoffs: EnteredKickoffs, seatsFed: boolean): Promise<void> {
     const providerGameIds = input.games.flatMap((game) => game.games.map((each) => each.providerGameId));
     if (providerGameIds.length === 0) return;
     const providerCode = requireProviderCodeOfSourceId(input.providerId);
@@ -255,7 +267,7 @@ export class ProviderGameSlateService {
     const mapped: { sportEventRoundMatchGameId: string; externalId: string }[] = [];
     const rescheduled: { id: string; scheduledDate: Date; scheduledDatePrecision: StartPrecision }[] = [];
     for (const game of seatsFed ? seatedGamesOf(input.games, matches, fieldRowOf) : input.games) {
-      const match = matchByPair.get(pairKey({ sides: sidesOfProviderGame(fieldRowOf(game.homeTeamExternalId), fieldRowOf(game.awayTeamExternalId), false) }));
+      const match = matchByPair.get(pairKey({ sides: sidesOfProviderGame(fieldRowOf(game.teams.homeExternalId), fieldRowOf(game.teams.awayExternalId), false) }));
       const gameOne = match === undefined ? undefined : gameAt.get(JSON.stringify([match.id, 1]));
       if (match === undefined || gameOne === undefined) continue;
       for (const { providerGameId, gameNumber, startsAt } of game.games) {
@@ -332,7 +344,8 @@ export class ProviderGameSlateService {
 
   private async syncMatches(
     event: SportEvent,
-    input: ProviderGameSlateInput,
+    input: PairedSlateInput,
+    teamless: readonly TeamlessScheduledGame[],
     fieldRowOf: (teamExternalId: string) => string,
     eventRounds: EventRounds,
     kickoffs: EnteredKickoffs,
@@ -341,6 +354,8 @@ export class ProviderGameSlateService {
     // A seats-fed event's games are those its seated matches' teams play after their seats were set.
     const gamesOf = (matches: readonly SportEventRoundMatch[]) => (eventRounds.seatsFed ? seatedGamesOf(input.games, matches, fieldRowOf) : input.games);
     const { matches: slate, feedPlacedRounds } = slateOf(gamesOf(stored), fieldRowOf, eventRounds, stored);
+    // The kickoffs the matches take: the paired games', and those teamless games give their round's one match (#3252).
+    const kickoffsOf = (matches: readonly SportEventRoundMatch[], paired: readonly SlateMatch[]) => [...paired, ...teamlessKickoffsOf(teamless, eventRounds, matches)];
     const draft = event.status === SportEventStatus.DRAFT;
     if (draft) {
       // A seated postseason's bracket is its seats' (#2182), never the provider's. Otherwise games
@@ -359,7 +374,7 @@ export class ProviderGameSlateService {
           // game the feed names no place for is found by the pair it holds, so the slate is read
           // again from the matches just loaded.
           const loaded = await this.deps.matches.findBySportEvent(event.id);
-          await this.updateMatches(event, loaded, slateOf(gamesOf(loaded), fieldRowOf, eventRounds, loaded).matches, [], kickoffs);
+          await this.updateMatches(event, loaded, kickoffsOf(loaded, slateOf(gamesOf(loaded), fieldRowOf, eventRounds, loaded).matches), [], kickoffs);
         }
         await this.carrySpreads(event, stored);
         this.deps.logger?.info(
@@ -371,12 +386,13 @@ export class ProviderGameSlateService {
       // A seated event's draft loads its feed-placed rounds with its seats' bracket (`withFeedRounds`),
       // and one whose seats cannot be read waits for them: the feed opens rounds only where there are none.
       const opened = seeded.kind === 'NONE' ? await this.openFeedRounds(event, stored, slate, feedPlacedRounds, eventRounds.rounds) : [];
-      return this.updateMatches(event, opened.length === 0 ? stored : await this.deps.matches.findBySportEvent(event.id), slate, opened, kickoffs);
+      const current = opened.length === 0 ? stored : await this.deps.matches.findBySportEvent(event.id);
+      return this.updateMatches(event, current, kickoffsOf(current, slate), opened, kickoffs);
     }
     const placed = await this.placeReseededRounds(event, stored, slate);
     const opened = await this.openFeedRounds(event, stored, slate, feedPlacedRounds, eventRounds.rounds);
     const current = placed.length === 0 && opened.length === 0 ? stored : await this.deps.matches.findBySportEvent(event.id);
-    return this.updateMatches(event, current, slate, [...placed, ...opened], kickoffs);
+    return this.updateMatches(event, current, kickoffsOf(current, slate), [...placed, ...opened], kickoffs);
   }
 
   /**
@@ -444,8 +460,8 @@ export class ProviderGameSlateService {
    * for a seats-fed event (10h.2d) only the games both of whose teams are on its field. Null when a
    * game's team is not on the field yet (an event's field is its feed's teams, so its games wait).
    */
-  private async fieldRows(event: SportEvent, input: ProviderGameSlateInput, seatsFed: boolean): Promise<{ rowOf: (teamExternalId: string) => string; onField: readonly ProviderScheduledGame[] } | null> {
-    const teamIds = [...new Set(input.games.flatMap((game) => [game.homeTeamExternalId, game.awayTeamExternalId]))];
+  private async fieldRows(event: SportEvent, input: PairedSlateInput, seatsFed: boolean): Promise<{ rowOf: (teamExternalId: string) => string; onField: readonly PairedScheduledGame[] } | null> {
+    const teamIds = [...new Set(input.games.flatMap((game) => [game.teams.homeExternalId, game.teams.awayExternalId]))];
     const [mappings, field] = await Promise.all([
       this.deps.mappings.findByProviderExternalIds(requireProviderCodeOfSourceId(input.providerId), { sportEventId: event.id }, teamIds),
       this.deps.field.findBySportEvent(event.id),
@@ -463,7 +479,7 @@ export class ProviderGameSlateService {
       return row;
     };
     if (seatsFed) {
-      return { rowOf, onField: input.games.filter((game) => rowByTeam.has(game.homeTeamExternalId) && rowByTeam.has(game.awayTeamExternalId)) };
+      return { rowOf, onField: input.games.filter((game) => rowByTeam.has(game.teams.homeExternalId) && rowByTeam.has(game.teams.awayExternalId)) };
     }
     const missing = teamIds.filter((teamId) => !rowByTeam.has(teamId));
     if (missing.length > 0) {
@@ -566,7 +582,9 @@ export class ProviderGameSlateService {
         sideNumber,
         homeAway: game.sides.find((side) => side.sportEventParticipantId === sportEventParticipantId)?.homeAway ?? HomeAway.NONE,
       }));
-      const movesHomeAway = gameOne !== null && homeAway.some((side) => homeAwayOf(gameOne, side.sideNumber) !== side.homeAway);
+      // A match with a side still to be set has no team to put at home (a teamless game's kickoff, #3252).
+      const sidesSet = match.sides.every((side) => side.sportEventParticipantId !== null);
+      const movesHomeAway = gameOne !== null && sidesSet && homeAway.some((side) => homeAwayOf(gameOne, side.sideNumber) !== side.homeAway);
       const patch = {
         ...(movesKickoff && { scheduledDate: fedKickoff.at, scheduledDatePrecision: fedKickoff.precision }),
         ...(movesHomeAway && { gameOneHomeAway: homeAway }),
@@ -629,12 +647,12 @@ function spanRoundOf(game: ProviderScheduledGame, rounds: ReadonlyArray<RoundSpa
  * read, as the score writer links neither and raises GAME_MATCH_AMBIGUOUS for a root admin to settle.
  */
 function seatedGamesOf(
-  games: readonly ProviderScheduledGame[],
+  games: readonly PairedScheduledGame[],
   matches: readonly SportEventRoundMatch[],
   fieldRowOf: (teamExternalId: string) => string,
-): ProviderScheduledGame[] {
+): PairedScheduledGame[] {
   const setAtByPair = new Map(matches.map((match) => [pairKey(match), sidesSetAt(match)]));
-  const pairOf = (game: ProviderScheduledGame) => pairKey({ sides: sidesOfProviderGame(fieldRowOf(game.homeTeamExternalId), fieldRowOf(game.awayTeamExternalId), false) });
+  const pairOf = (game: PairedScheduledGame) => pairKey({ sides: sidesOfProviderGame(fieldRowOf(game.teams.homeExternalId), fieldRowOf(game.teams.awayExternalId), false) });
   const fitting = games.filter((game) => {
     const pair = pairOf(game);
     if (!setAtByPair.has(pair)) return false;
@@ -646,26 +664,84 @@ function seatedGamesOf(
   return fitting.filter((game) => claims.get(pairOf(game)) === 1);
 }
 
+/**
+ * The round a game's feed puts it in without its teams: by the place it names (#2341), else the slot
+ * a root admin confirmed it on, else the calendar week, else the date window holding its start, each
+ * with whether the feed itself placed it. Undefined when none does: a game with its teams is then
+ * found by the stored match they hold (`slateOf`), and one without stays out.
+ */
+function feedRoundOf(
+  game: ProviderScheduledGame,
+  { roundOfPlace, roundOfGame, roundOfWeek, roundOfWindow }: Pick<EventRounds, 'roundOfPlace' | 'roundOfGame' | 'roundOfWeek' | 'roundOfWindow'>,
+): { roundNumber: number; byFeed: boolean } | null | undefined {
+  // A placed game is in the round its place's slot is (#2341), and nowhere (null) when no slot takes the place.
+  const { slotPlace } = game;
+  if (slotPlace !== undefined) {
+    const roundNumber = roundOfPlace.find(({ place }) => samePlace(place, slotPlace))?.roundNumber;
+    return roundNumber === undefined ? null : { roundNumber, byFeed: true };
+  }
+  const confirmedOrWeek = confirmedRoundOf(game, roundOfGame) ?? spanRoundOf(game, roundOfWeek);
+  if (confirmedOrWeek !== undefined) return { roundNumber: confirmedOrWeek, byFeed: false };
+  const byWindow = spanRoundOf(game, roundOfWindow);
+  return byWindow === undefined ? undefined : { roundNumber: byWindow, byFeed: true };
+}
+
+/**
+ * The kickoffs games listed before their teams are known give the event's matches (#3252, owner
+ * 12-14): a round's only match takes the kickoff the feed posts for the round's game, as a Super
+ * Bowl's time is known before its teams. Each teamless game's round is the one the feed puts it in
+ * (`feedRoundOf`), never one found by teams. It counts only where that round holds exactly one
+ * stored match, with neither side set yet, and exactly one teamless game claims the round. A round
+ * of several matches takes nothing: the feed does not say which match the time belongs to. A round
+ * with no stored match stays empty: a round's size is read from stored matches (a seated bracket,
+ * an admin's), never from the feed's games. Each answer is a slate match of two empty sides, found
+ * in `updateMatches` by that empty pair, so the kickoff is written by the one kickoff writer.
+ */
+function teamlessKickoffsOf(
+  teamless: readonly ProviderScheduledGame[],
+  eventRounds: Pick<EventRounds, 'neutralRounds' | 'roundOfPlace' | 'roundOfGame' | 'roundOfWeek' | 'roundOfWindow'>,
+  stored: ReadonlyArray<{ roundNumber: number; matchNumber: number; sides: ReadonlyArray<{ sportEventParticipantId: string | null }> }>,
+): SlateMatch[] {
+  const claims = new Map<number, ProviderScheduledGame[]>();
+  for (const game of teamless) {
+    const round = feedRoundOf(game, eventRounds);
+    if (round === null || round === undefined) continue;
+    claims.set(round.roundNumber, [...(claims.get(round.roundNumber) ?? []), game]);
+  }
+  return [...claims].flatMap(([roundNumber, games]) => {
+    const round = stored.filter((match) => match.roundNumber === roundNumber);
+    const [game] = games;
+    const [only] = round;
+    if (games.length !== 1 || round.length !== 1 || only.sides.some((side) => side.sportEventParticipantId !== null)) return [];
+    const isNeutralSite = eventRounds.neutralRounds.has(roundNumber);
+    return [{
+      matchNumber: only.matchNumber,
+      roundNumber,
+      sides: sidesOfProviderGame(null, null, isNeutralSite),
+      isNeutralSite,
+      scheduledDate: game.scheduledAt?.at ?? null,
+      scheduledDatePrecision: game.scheduledAt?.precision ?? null,
+      scheduledAt: game.scheduledAt,
+      gameOneProviderId: game.games.find((each) => each.gameNumber === 1)?.providerGameId ?? null,
+      advancesTo: null,
+    }];
+  });
+}
+
 function slateOf(
-  games: readonly ProviderScheduledGame[],
+  games: readonly PairedScheduledGame[],
   fieldRowOf: (teamExternalId: string) => string,
-  { neutralRounds, roundOfPlace, roundOfGame, roundOfWeek, roundOfWindow }: EventRounds,
+  eventRounds: EventRounds,
   stored: readonly SportEventRoundMatch[],
 ): Slate {
+  const { neutralRounds } = eventRounds;
   const storedRoundOf = new Map(stored.map((match) => [pairKey(match), match.roundNumber]));
   const numbered = new Map<number, number>();
-  const placedGames = games.flatMap((game): Array<{ game: ProviderScheduledGame; roundNumber: number; byFeed: boolean }> => {
-    // A placed game is in the round its place's slot is (#2341), and nowhere when no slot takes the place.
-    const { slotPlace } = game;
-    if (slotPlace !== undefined) {
-      const roundNumber = roundOfPlace.find(({ place }) => samePlace(place, slotPlace))?.roundNumber;
-      return roundNumber === undefined ? [] : [{ game, roundNumber, byFeed: true }];
-    }
-    const confirmedOrWeek = confirmedRoundOf(game, roundOfGame) ?? spanRoundOf(game, roundOfWeek);
-    if (confirmedOrWeek !== undefined) return [{ game, roundNumber: confirmedOrWeek, byFeed: false }];
-    const byWindow = spanRoundOf(game, roundOfWindow);
-    if (byWindow !== undefined) return [{ game, roundNumber: byWindow, byFeed: true }];
-    const roundNumber = storedRoundOf.get(pairKey({ sides: sidesOfProviderGame(fieldRowOf(game.homeTeamExternalId), fieldRowOf(game.awayTeamExternalId), false) }));
+  const placedGames = games.flatMap((game): Array<{ game: PairedScheduledGame; roundNumber: number; byFeed: boolean }> => {
+    const byFeed = feedRoundOf(game, eventRounds);
+    if (byFeed === null) return [];
+    if (byFeed !== undefined) return [{ game, ...byFeed }];
+    const roundNumber = storedRoundOf.get(pairKey({ sides: sidesOfProviderGame(fieldRowOf(game.teams.homeExternalId), fieldRowOf(game.teams.awayExternalId), false) }));
     return roundNumber === undefined ? [] : [{ game, roundNumber, byFeed: false }];
   });
   const notByFeed = new Set(placedGames.filter((each) => !each.byFeed).map((each) => each.roundNumber));
@@ -678,7 +754,7 @@ function slateOf(
       return {
         matchNumber,
         roundNumber,
-        sides: sidesOfProviderGame(fieldRowOf(game.homeTeamExternalId), fieldRowOf(game.awayTeamExternalId), neutralRounds.has(roundNumber)),
+        sides: sidesOfProviderGame(fieldRowOf(game.teams.homeExternalId), fieldRowOf(game.teams.awayExternalId), neutralRounds.has(roundNumber)),
         isNeutralSite: neutralRounds.has(roundNumber),
         scheduledDate: game.scheduledAt?.at ?? null,
         scheduledDatePrecision: game.scheduledAt?.precision ?? null,

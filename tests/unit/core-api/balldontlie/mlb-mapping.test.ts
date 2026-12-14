@@ -3,7 +3,7 @@ import { Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { mlbGameListSchema, mlbTeamListSchema, type MlbGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/mlb-contract';
 import { isMlbClub, toMlbPlayoffGame, toMlbPlayoffTeam } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/mlb-mapping';
-import { toPlayoffSeriesGames } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
+import { toPlayoffSeriesGames, hasTeams } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { toPlayoffsEvent } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { readBalldontlieFixture, readRecordedResponse } from '../../../support/balldontlie-vendor-spec';
 import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
@@ -31,7 +31,7 @@ const dodgers = rowAt(mlbTeamListSchema.parse(readBalldontlieFixture('mlb', 'tea
 
 describe('MLB postseason league', () => {
   it('groups a real postseason\'s games into its 11 series, one per pair of teams, with no round counted from them', () => {
-    const series = toPlayoffSeriesGames(postseason2025.map((game) => toMlbPlayoffGame(game, BALLDONTLIE_PATHS.mlb.games)));
+    const series = toPlayoffSeriesGames(postseason2025.map((game) => toMlbPlayoffGame(game, BALLDONTLIE_PATHS.mlb.games)).filter(hasTeams));
 
     expect(series).toHaveLength(11);
   });
@@ -95,7 +95,7 @@ describe('toMlbPlayoffGame', () => {
   });
 
   it('makes a full postseason, twelve teams to a World Series won four games to three, an event of 2025', () => {
-    const event = toPlayoffsEvent(Sport.BASEBALL, '2025', { series: postseason2025.map((game) => toMlbPlayoffGame(game, BALLDONTLIE_PATHS.mlb.games)), playIn: [] });
+    const event = toPlayoffsEvent(Sport.BASEBALL, '2025', { series: postseason2025.map((game) => toMlbPlayoffGame(game, BALLDONTLIE_PATHS.mlb.games)).filter(hasTeams), playIn: [] });
     expect(event).toMatchObject({
       externalId: '2025',
       sport: Sport.BASEBALL,
@@ -105,7 +105,7 @@ describe('toMlbPlayoffGame', () => {
   });
 
   it('gives each series one play with no code and its two teams, from Game 1 to its last game, so the events sync places it by the bracket match they hold and never by a counted round', () => {
-    const event = toPlayoffsEvent(Sport.BASEBALL, '2025', { series: postseason2025.map((game) => toMlbPlayoffGame(game, BALLDONTLIE_PATHS.mlb.games)), playIn: [] });
+    const event = toPlayoffsEvent(Sport.BASEBALL, '2025', { series: postseason2025.map((game) => toMlbPlayoffGame(game, BALLDONTLIE_PATHS.mlb.games)).filter(hasTeams), playIn: [] });
     expect(event.providerSlots).toHaveLength(11);
     expect(event.providerSlots.every((play) => play.place === null && play.teams?.length === 2)).toBe(true);
     expect(event.providerSlots.at(-1)?.endsAt).toEqual(new Date('2025-10-30T23:08:00.000Z'));
@@ -114,7 +114,7 @@ describe('toMlbPlayoffGame', () => {
 });
 
 describe('MLB games and teams as the live feed sends them (recorded, #2797)', () => {
-  const games = mlbGameListSchema.parse(readRecordedResponse('mlb', 'recorded-games-2025-postseason.json')).data.map((game) => toMlbPlayoffGame(game, BALLDONTLIE_PATHS.mlb.games));
+  const games = mlbGameListSchema.parse(readRecordedResponse('mlb', 'recorded-games-2025-postseason.json')).data.map((game) => toMlbPlayoffGame(game, BALLDONTLIE_PATHS.mlb.games)).filter(hasTeams);
 
   it('groups the recorded 2025 postseason\'s games into its 11 series, the Wild Card Series to the World Series', () => {
     expect(toPlayoffSeriesGames(games)).toHaveLength(11);

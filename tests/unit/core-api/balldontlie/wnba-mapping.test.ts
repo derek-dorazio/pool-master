@@ -3,7 +3,7 @@ import { Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { wnbaGameListSchema, wnbaTeamListSchema, type WnbaGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-contract';
 import { toWnbaPlayoffGame, toWnbaPlayoffTeam } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-mapping';
-import { toPlayoffSeriesGames } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
+import { toPlayoffSeriesGames, hasTeams } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { toPlayoffsEvent } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { readBalldontlieFixture, readRecordedResponse } from '../../../support/balldontlie-vendor-spec';
 import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
@@ -31,13 +31,13 @@ const aces = rowAt(wnbaTeamListSchema.parse(readBalldontlieFixture('wnba', 'team
 
 describe('WNBA playoffs league', () => {
   it('groups a real postseason\'s games into its 7 series, one per pair of teams, with no round counted from them', () => {
-    const series = toPlayoffSeriesGames(season2025.map((game) => toWnbaPlayoffGame(game, BALLDONTLIE_PATHS.wnba.games)).filter((game) => game.postseason));
+    const series = toPlayoffSeriesGames(season2025.map((game) => toWnbaPlayoffGame(game, BALLDONTLIE_PATHS.wnba.games)).filter(hasTeams).filter((game) => game.postseason));
 
     expect(series).toHaveLength(7);
   });
 
   it('gives each series\' later games their own start and Game 1 none, since Game 1\'s start is the series\' own', () => {
-    const series = toPlayoffSeriesGames(season2025.map((game) => toWnbaPlayoffGame(game, BALLDONTLIE_PATHS.wnba.games)).filter((game) => game.postseason));
+    const series = toPlayoffSeriesGames(season2025.map((game) => toWnbaPlayoffGame(game, BALLDONTLIE_PATHS.wnba.games)).filter(hasTeams).filter((game) => game.postseason));
 
     for (const { games, scheduledAt } of series) {
       const [gameOne, ...later] = games;
@@ -94,7 +94,7 @@ describe('toWnbaPlayoffGame', () => {
   });
 
   it('makes a full playoffs, eight teams to Finals won four games to none, an event of 2025', () => {
-    const event = toPlayoffsEvent(Sport.BASKETBALL, '2025', { series: season2025.map((game) => toWnbaPlayoffGame(game, BALLDONTLIE_PATHS.wnba.games)).filter((game) => game.postseason), playIn: [] });
+    const event = toPlayoffsEvent(Sport.BASKETBALL, '2025', { series: season2025.map((game) => toWnbaPlayoffGame(game, BALLDONTLIE_PATHS.wnba.games)).filter(hasTeams).filter((game) => game.postseason), playIn: [] });
     expect(event).toMatchObject({
       externalId: '2025',
       sport: Sport.BASKETBALL,
@@ -105,7 +105,7 @@ describe('toWnbaPlayoffGame', () => {
 });
 
 describe('the WNBA as the live feed sends it (recorded, #2797)', () => {
-  const games = wnbaGameListSchema.parse(readRecordedResponse('wnba', 'recorded-games-2025-playoffs.json')).data.map((game) => toWnbaPlayoffGame(game, BALLDONTLIE_PATHS.wnba.games));
+  const games = wnbaGameListSchema.parse(readRecordedResponse('wnba', 'recorded-games-2025-playoffs.json')).data.map((game) => toWnbaPlayoffGame(game, BALLDONTLIE_PATHS.wnba.games)).filter(hasTeams);
 
   it('groups the recorded 2025 playoffs\' games into the 7 series of that year\'s bracket, every game marked a playoff game', () => {
     expect(games.every((game) => game.postseason)).toBe(true);
