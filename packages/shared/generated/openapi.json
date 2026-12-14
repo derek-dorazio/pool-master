@@ -95543,7 +95543,8 @@
               "SPORT_EVENT_STILL_DRAFT_EMAILS",
               "DRAW_SWEEPSTAKES",
               "CHECK_PROVIDER_FINDINGS",
-              "REOPEN_VOIDED_ENTRY_WEEKS"
+              "REOPEN_VOIDED_ENTRY_WEEKS",
+              "TELL_SETTLED_EVENT_START"
             ],
             "description": "The job's handler. Its kind follows from it."
           },
@@ -95903,7 +95904,8 @@
                     "SPORT_EVENT_STILL_DRAFT_EMAILS",
                     "DRAW_SWEEPSTAKES",
                     "CHECK_PROVIDER_FINDINGS",
-                    "REOPEN_VOIDED_ENTRY_WEEKS"
+                    "REOPEN_VOIDED_ENTRY_WEEKS",
+                    "TELL_SETTLED_EVENT_START"
                   ],
                   "description": "The job's handler. Its kind follows from it."
                 },
@@ -96243,7 +96245,8 @@
                   "SPORT_EVENT_STILL_DRAFT_EMAILS",
                   "DRAW_SWEEPSTAKES",
                   "CHECK_PROVIDER_FINDINGS",
-                  "REOPEN_VOIDED_ENTRY_WEEKS"
+                  "REOPEN_VOIDED_ENTRY_WEEKS",
+                  "TELL_SETTLED_EVENT_START"
                 ],
                 "description": "The job's handler. Its kind follows from it."
               },

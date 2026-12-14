@@ -315,36 +315,30 @@ export class ProviderSyncFindingService {
    * each league it syncs. Once its secret is set, or its webhooks are off, its findings resolve;
    * while it is still missing, a league the Provider no longer syncs has its finding resolved
    * (#2070). Checked when a worker task starts, since the secret is read from its environment.
-   * One statement per Provider, whatever the number of leagues.
+   * One statement for every Provider, whatever the number of Providers and leagues (#3150).
    */
   async checkWebhookSecrets(input: {
     syncedLeagues: readonly Pick<SportLeague, 'id' | 'selectedProviderMapping'>[];
     isMissingSecret: (provider: ProviderSettings) => boolean;
   }): Promise<void> {
-    const now = this.now();
     const raises: ProviderSyncFindingRaise[] = [];
-    for (const provider of this.deps.providers.all()) {
-      if (!input.isMissingSecret(provider)) {
-        // poolmaster-allow-query-in-loop: once per Provider row, a handful
-        await this.deps.repository.resolveOpenOfProvider({ kind: ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING, providerId: provider.id }, now);
-        continue;
-      }
+    const resolves = this.deps.providers.all().map((provider) => {
+      if (!input.isMissingSecret(provider)) return { providerId: provider.id };
       const syncedIds = input.syncedLeagues.filter((league) => league.selectedProviderMapping?.providerCode === provider.code).map((league) => league.id);
-      // poolmaster-allow-query-in-loop: once per Provider row, a handful
-      await this.deps.repository.resolveOpenOfProvider({ kind: ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING, providerId: provider.id, exceptSportLeagueIds: syncedIds }, now);
-      for (const league of input.syncedLeagues) {
-        if (league.selectedProviderMapping?.providerCode !== provider.code) continue;
+      for (const sportLeagueId of syncedIds) {
         raises.push({
           kind: ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING,
           severity: ProviderSyncFindingSeverity.ERROR,
-          sportLeagueId: league.id,
+          sportLeagueId,
           sportEventId: null,
           providerId: provider.id,
           providerValue: null,
           providerValueName: null,
         });
       }
-    }
+      return { providerId: provider.id, exceptSportLeagueIds: syncedIds };
+    });
+    await this.deps.repository.resolveOpenOfProviders({ kind: ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING, providers: resolves }, this.now());
     await this.raise(raises);
   }
 
@@ -728,7 +722,7 @@ export class ProviderSyncFindingService {
 
   /** The Provider answered again: its rate-limit findings resolve. Returns how many did. */
   async resolveProviderRateLimited(providerId: string): Promise<number> {
-    return this.deps.repository.resolveOpenOfProvider({ kind: ProviderSyncFindingKind.PROVIDER_RATE_LIMITED, providerId }, this.now());
+    return this.deps.repository.resolveOpenOfProviders({ kind: ProviderSyncFindingKind.PROVIDER_RATE_LIMITED, providers: [{ providerId }] }, this.now());
   }
 
   /**
