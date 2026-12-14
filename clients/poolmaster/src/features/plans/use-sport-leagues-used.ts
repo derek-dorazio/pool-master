@@ -1,6 +1,11 @@
-import { queryOptions, skipToken, useQueries, useQuery } from '@tanstack/react-query';
-import { listSportLeaguesUsed, type SportLeaguesUsedResponse } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { useQueries, useQuery } from '@tanstack/react-query';
+import { listSportLeaguesUsedOptions, listSportLeaguesUsedQueryKey, type SportLeaguesUsedResponse } from '@/lib/api';
+import { readsOf, readWhenKnown } from '@/lib/api-reads';
+
+/** Every year's sports-leagues-used read of one league: what a new contest in it makes stale. */
+export function sportLeaguesUsedReads(leagueId: string) {
+  return [readsOf(listSportLeaguesUsedQueryKey, { path: { id: leagueId } })];
+}
 
 type SportLeaguesUsedResult = { data?: SportLeaguesUsedResponse };
 
@@ -17,15 +22,12 @@ function byChampionshipYear(results: SportLeaguesUsedResult[]): ReadonlyMap<numb
  * its loading and error. Waits while the year is not known (null).
  */
 function sportLeaguesUsedQuery(leagueId: string | undefined, championshipYear: number | null, offered: readonly string[]) {
-  return queryOptions({
-    queryKey: QueryKeys.plans.sportLeaguesUsed(leagueId, championshipYear, offered),
-    queryFn: championshipYear === null ? skipToken : async () => {
-      const response = await listSportLeaguesUsed({ path: { id: leagueId ?? '' }, query: { championshipYear, sportLeagueIds: [...offered] } });
-      return response.data;
-    },
-    enabled: Boolean(leagueId),
+  return {
+    ...readWhenKnown(listSportLeaguesUsedOptions, leagueId && championshipYear !== null
+      ? { path: { id: leagueId }, query: { championshipYear, sportLeagueIds: [...offered] } }
+      : null),
     retry: false,
-  });
+  };
 }
 
 /** A championship year and the sports leagues a page offers contests in that year. */

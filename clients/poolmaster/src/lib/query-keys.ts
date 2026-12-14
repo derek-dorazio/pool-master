@@ -146,15 +146,6 @@ export const QueryKeys = {
     detail: (leagueId: QueryKeyId, squadId: QueryKeyId) => ['poolmaster', 'league-teams', leagueId, squadId] as const,
   },
   /** Every plan's caps and features: the commissioner's comparison table (#945). */
-  plans: {
-    list: ['poolmaster', 'plans'] as const,
-    sportLeaguesUsedAll: (leagueId: QueryKeyId) => ['poolmaster', 'plans', 'sport-leagues-used', leagueId] as const,
-    /** One championship year's sports leagues used, and which of the offered sports leagues are over the cap (#2021). */
-    sportLeaguesUsed: (leagueId: QueryKeyId, championshipYear: number | null, offeredSportLeagueIds: readonly string[]) =>
-      ['poolmaster', 'plans', 'sport-leagues-used', leagueId, championshipYear, [...offeredSportLeagueIds].sort().join(',')] as const,
-    /** What a league uses of its plan's caps now (#972): the commissioner Plan page. */
-    usage: (leagueId: QueryKeyId) => ['poolmaster', 'plans', 'usage', leagueId] as const,
-  },
   leagueInvitations: {
     byLeague: (leagueId: QueryKeyId) => ['poolmaster', 'league-invitations', leagueId] as const,
   },
