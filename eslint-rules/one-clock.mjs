@@ -15,6 +15,10 @@
  * (`import { systemClock as wallClock }`) and a namespace import (`clock.systemClock`).
  *
  * `new Date(value)` builds a date from a value and is not a clock read.
+ *
+ * Rule: rules/architecture-rules.md §5 *One clock*
+ * Why lint: `Date.now()` and `new Date()` are globals the compiler cannot take away; the Clock
+ * is injected, and lint guards the global.
  */
 /** `Date.now`, called or passed on as a clock (`options.now ?? Date.now`). */
 function isDateNow(node) {
