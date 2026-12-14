@@ -471,6 +471,8 @@ export const enUS = {
       START_TIME_MISSING: 'Slot has no start time',
       GAME_KICKOFF_MISSING: 'Game has no start time',
       GAME_NOT_STARTED_AT_KICKOFF: 'Game not started at kickoff',
+      SLOT_NOT_SETTLED: 'Slot finished, not settled',
+      NEXT_SEASON_MISSING: 'Next Season needed',
       SLOT_GAMES_NOT_PLACED_AT_START: 'Slot started with no games placed',
       PERIOD_SCORES_DISAGREE: 'Period scores do not fit the game',
       FEED_DISAGREES_WITH_OVERRIDE: 'Feed disagrees',

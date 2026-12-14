@@ -207,6 +207,9 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.GAME_KICKOFF_MISSING]: [],
   [ProviderSyncFindingKind.GAME_NOT_STARTED_AT_KICKOFF]: [],
   [ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START]: [],
+  // The slot's own Complete move, the same move its slot line offers (setEventSlotStatus).
+  [ProviderSyncFindingKind.SLOT_NOT_SETTLED]: [ProviderSyncFindingAction.COMPLETE_SLOT],
+  [ProviderSyncFindingKind.NEXT_SEASON_MISSING]: [],
   [ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE]: [ProviderSyncFindingAction.REMOVE_OVERRIDE, ProviderSyncFindingAction.KEEP_OVERRIDE],
   [ProviderSyncFindingKind.ADMIN_FILL_REPLACED]: [ProviderSyncFindingAction.PUT_VALUE_BACK, ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL],
 };
@@ -304,6 +307,8 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.GAME_KICKOFF_MISSING]: [],
   [ProviderSyncFindingKind.GAME_NOT_STARTED_AT_KICKOFF]: [],
   [ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START]: ['seasonSlotId'],
+  [ProviderSyncFindingKind.SLOT_NOT_SETTLED]: ['seasonSlotId'],
+  [ProviderSyncFindingKind.NEXT_SEASON_MISSING]: [],
   [ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE]: ['adminOverrideId'],
   [ProviderSyncFindingKind.ADMIN_FILL_REPLACED]: ['adminOverrideId'],
 };

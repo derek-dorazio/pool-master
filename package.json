@@ -106,7 +106,7 @@
     "rules:check:card-corners": "node scripts/check-card-corners.mjs",
     "rules:check:enum-order-maps": "node scripts/check-enum-order-maps.mjs",
     "rules:check:enum-sorted-in-code": "node scripts/check-enum-sorted-in-code.mjs",
-    "lint:service": "eslint 'packages/**/*.ts' 'scripts/**/*.ts' --max-warnings 0 && eslint 'tests/**/*.{ts,tsx}' --max-warnings 0",
+    "lint:service": "eslint 'packages/core-api/**/*.ts' --max-warnings 0 && eslint 'packages/**/*.ts' 'scripts/**/*.ts' --ignore-pattern 'packages/core-api/**' --max-warnings 0 && eslint 'tests/unit/**/*.{ts,tsx}' --max-warnings 0 && eslint 'tests/integration/**/*.{ts,tsx}' --max-warnings 0 && eslint 'tests/**/*.{ts,tsx}' --ignore-pattern 'tests/unit/**' --ignore-pattern 'tests/integration/**' --max-warnings 0",
     "lint:webapp": "eslint 'clients/poolmaster/src/**/*.{ts,tsx}' 'clients/poolmaster/e2e/**/*.ts' 'clients/poolmaster/*.config.ts' 'clients/poolmaster/.storybook/*.{ts,tsx}' --max-warnings 0",
     "typecheck:service": "turbo typecheck --filter=!@poolmaster/poolmaster",
     "typecheck:webapp": "turbo typecheck --filter=@poolmaster/poolmaster",

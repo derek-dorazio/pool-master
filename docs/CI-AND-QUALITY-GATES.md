@@ -518,7 +518,13 @@ anything, so its CI step sets `NODE_OPTIONS=--max-old-space-size=6144`. In Novem
 typescript-eslint 8.72 (#1184) pushed the single program past 6 GB as well (peak resident
 about 6.8 GB, against 6.6 GB on 8.58), so `lint:service` now runs two ESLint processes in
 turn: `packages/` with `scripts/`, then `tests/`. Each builds a smaller program; under
-ESLint 10 (#1384) they peak at about 5.1 GB and 4.4 GB. A local run with a larger default heap does not show this;
+ESLint 10 (#1384) they peak at about 5.1 GB and 4.4 GB. In December 2026 the `tests/` process
+reached 6.4 GB and ran out (main 968e562, #3323), so `tests/` is now three processes:
+`tests/unit/` (about 4.3 GB), `tests/integration/` (about 3.7 GB) and every other `tests/`
+folder (about 5.3 GB, most of it the shared `tests/tsconfig.json` program each process builds
+again). `packages/core-api/` (about 5.5 GB) runs apart from the other packages and `scripts/`
+(about 2.6 GB) too. When one of them nears 6 GB, split it the same way rather than raise the heap.
+A local run with a larger default heap does not show this;
 reproduce a CI failure with `NODE_OPTIONS=--max-old-space-size=6144 npm run lint:service`.
 
 Note that `npm run lint` and `npm run typecheck` each build that program, in

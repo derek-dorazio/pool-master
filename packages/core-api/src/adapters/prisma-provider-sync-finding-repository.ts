@@ -12,7 +12,7 @@ import type {
 import {
   ProviderSyncFindingStatus,
   type ProviderSyncFinding,
-  type ProviderSyncFindingKind,
+  ProviderSyncFindingKind,
   type ProviderSyncFindingOpened,
   type ProviderSyncFindingRaise,
   ProviderSyncFindingSeverity,
@@ -390,6 +390,33 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     });
     return count;
   }
+}
+
+/**
+ * A settle's own resolve (#3301): the OPEN SLOT_NOT_SETTLED findings of the slots it moved to
+ * COMPLETED or CANCELLED, inside the transaction that moved them, so a settled slot never shows one
+ * and a settle that rolls back leaves it open. `moveSeasonSlotStatus`, the one writer of a slot's
+ * status, calls it.
+ */
+export async function resolveSlotNotSettledIn(tx: Prisma.TransactionClient, seasonSlotIds: readonly string[], resolvedAt: Date): Promise<number> {
+  if (seasonSlotIds.length === 0) return 0;
+  const { count } = await tx.providerSyncFinding.updateMany({
+    where: openOfKind(ProviderSyncFindingKind.SLOT_NOT_SETTLED, { seasonSlotId: { in: [...seasonSlotIds] } }),
+    data: resolvedBySync(resolvedAt),
+  });
+  return count;
+}
+
+/**
+ * A new Season's own resolve (#3303): the league's OPEN NEXT_SEASON_MISSING findings, inside the
+ * transaction that adds its next Season, so a rolled-back add leaves them open.
+ */
+export async function resolveNextSeasonMissingIn(tx: Prisma.TransactionClient, sportLeagueId: string, resolvedAt: Date): Promise<number> {
+  const { count } = await tx.providerSyncFinding.updateMany({
+    where: openOfKind(ProviderSyncFindingKind.NEXT_SEASON_MISSING, { sportLeagueId }),
+    data: resolvedBySync(resolvedAt),
+  });
+  return count;
 }
 
 /**

@@ -79,8 +79,12 @@ export interface ProviderSyncFindingServiceDeps {
 export type GameFindingKind = typeof ProviderSyncFindingKind.GAME_OVERDUE | typeof ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE | typeof ProviderSyncFindingKind.GAME_KICKOFF_MISSING
   | typeof ProviderSyncFindingKind.GAME_NOT_STARTED_AT_KICKOFF;
 
-/** The findings the provider findings check holds on a Season slot it reads (#2383, #3064). */
-export type SlotFindingKind = typeof ProviderSyncFindingKind.SLOT_HAS_NO_GAMES | typeof ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START | typeof ProviderSyncFindingKind.START_TIME_MISSING;
+/** The findings the provider findings check holds on a Season slot it reads (#2383, #3064, #3301). */
+export type SlotFindingKind = typeof ProviderSyncFindingKind.SLOT_HAS_NO_GAMES | typeof ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START | typeof ProviderSyncFindingKind.START_TIME_MISSING
+  | typeof ProviderSyncFindingKind.SLOT_NOT_SETTLED;
+
+/** The findings the provider findings check holds on a whole sport league it reads (#3303). */
+export type LeagueFindingKind = typeof ProviderSyncFindingKind.NEXT_SEASON_MISSING;
 
 /**
  * The one list of sync findings: the sync raises them here and the root admin resolves them here.
@@ -638,6 +642,17 @@ export class ProviderSyncFindingService {
     const provider = this.providerOfSourceId(providerSourceId);
     if (provider === undefined) return 0;
     return this.deps.repository.resolveOpenOfProviderExceptSlots({ kind, providerId: provider.id, exceptSeasonSlotIds: heldSeasonSlotIds }, this.now());
+  }
+
+  /**
+   * The findings check found these of the Provider's (by its adapter's source id) sport leagues
+   * still holding a league finding of `kind` (#3303). Every other OPEN finding of that kind of the
+   * Provider resolves, in one statement, since its league no longer holds it. Returns how many did.
+   */
+  async resolveLeagueFindingsNoLongerHeld(kind: LeagueFindingKind, providerSourceId: string, heldSportLeagueIds: readonly string[]): Promise<number> {
+    const provider = this.providerOfSourceId(providerSourceId);
+    if (provider === undefined) return 0;
+    return this.deps.repository.resolveOpenOfProviders({ kind, providers: [{ providerId: provider.id, exceptSportLeagueIds: heldSportLeagueIds }] }, this.now());
   }
 
   /** The Provider answered again: its rate-limit findings resolve. Returns how many did. */

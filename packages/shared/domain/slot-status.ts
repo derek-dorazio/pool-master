@@ -92,6 +92,17 @@ export function seasonSlotStatusOf(scoringFamily: ScoringFamily, facts: SlotStat
 }
 
 /**
+ * Whether a slot's Matches give it a final status it has not taken (#3301): it is not COMPLETED or
+ * CANCELLED, yet its family's completion rule holds or the feed cancelled every Match, which is
+ * `seasonSlotStatusOf`'s own answer. Its status refresh moves such a slot; one still waiting means
+ * nothing settled it (its event's automatic lifecycle is off, or the refresh never ran), which the
+ * SLOT_NOT_SETTLED finding shows a root admin once `slotSettleDueSince`'s wait has passed.
+ */
+export function isSlotPlayedNotSettled(scoringFamily: ScoringFamily, facts: SlotStatusFacts): boolean {
+  return !isSlotStatusSettled(facts.current) && isSlotStatusSettled(seasonSlotStatusOf(scoringFamily, facts));
+}
+
+/**
  * Whether a COMPLETED slot's Matches changed after it completed (#2013): its family's completion
  * rule no longer holds, as when a Match moved back from final or the feed took back a
  * tournament's final. The slot stays COMPLETED, since COMPLETED is final; the change is a finding

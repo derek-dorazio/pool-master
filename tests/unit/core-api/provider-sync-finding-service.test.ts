@@ -227,7 +227,7 @@ describe('providerSyncFindingActions for missing rating history', () => {
 });
 
 describe('a finding kind\'s own-row subject columns', () => {
-  it('declares for every kind which of our own rows it names: the rating and roster-team findings their team, the slot findings (the three a Re-settle corrects, the two a FINAL\'s champion raises, the unnamed-event finding, the missing first game, the missing final box score, the undated and conference-less slots, and the slots with no start time or no games at their start among them) their slot, and the cup findings their cup', () => {
+  it('declares for every kind which of our own rows it names: the rating and roster-team findings their team, the slot findings (the three a Re-settle corrects, the two a FINAL\'s champion raises, the unnamed-event finding, the missing first game, the missing final box score, the undated and conference-less slots, the slots with no start time or no games at their start, and the slot finished and not settled among them) their slot, and the cup findings their cup', () => {
     // A raise naming none of our rows fits every kind but those that declare one; each of those
     // fits once it names exactly its own columns.
     const columns = ['participantId', 'seasonSlotId', 'cupId', 'adminOverrideId'] as const;
@@ -257,6 +257,7 @@ describe('a finding kind\'s own-row subject columns', () => {
       ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING,
       ProviderSyncFindingKind.START_TIME_MISSING,
       ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START,
+      ProviderSyncFindingKind.SLOT_NOT_SETTLED,
       ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE,
       ProviderSyncFindingKind.ADMIN_FILL_REPLACED,
     ].sort());
@@ -281,6 +282,7 @@ describe('a finding kind\'s own-row subject columns', () => {
       [ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING]: 'seasonSlotId',
       [ProviderSyncFindingKind.START_TIME_MISSING]: 'seasonSlotId',
       [ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START]: 'seasonSlotId',
+      [ProviderSyncFindingKind.SLOT_NOT_SETTLED]: 'seasonSlotId',
     });
   });
 

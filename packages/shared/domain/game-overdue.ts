@@ -61,3 +61,34 @@ export function gamePostponedWaitStart(game: OverdueGameFacts, now: Date): Date 
 export function overdueStartCutoff(now: Date): Date {
   return new Date(now.getTime() - OVERDUE_AFTER_MS);
 }
+
+/** When a slot's play ended, as the SLOT_NOT_SETTLED wait reads it (#3301). */
+export interface SlotPlayEndFacts {
+  /** The kickoff of each of its Matches; null for one with none. */
+  matchKickoffs: ReadonlyArray<Date | null>;
+  /** When the feed called its play final; null when it has not. */
+  feedFinalAt: Date | null;
+  /** The slot's posted end; null when it has none. */
+  endsAt: Date | null;
+}
+
+/**
+ * Since when a slot played but not settled (`isSlotPlayedNotSettled`) has waited for its settle
+ * (#3301): a whole `typicalGameMinutes`, its provider league's typical game length, after its play
+ * ended, which is the expected end of its last Match (its kickoff plus that length) or the feed's
+ * final, whichever is later; with neither, its posted end. Null when it has none of these, or the
+ * league has no typical length: such a slot is never judged. A slot whose wait ends after `now`
+ * is not yet due.
+ */
+export function slotSettleDueSince(slot: SlotPlayEndFacts, typicalGameMinutes: number | undefined, now: Date): Date | null {
+  if (typicalGameMinutes === undefined) return null;
+  const typicalMs = typicalGameMinutes * MINUTE_MS;
+  const ends = [
+    ...slot.matchKickoffs.flatMap((kickoff) => (kickoff === null ? [] : [kickoff.getTime() + typicalMs])),
+    ...(slot.feedFinalAt === null ? [] : [slot.feedFinalAt.getTime()]),
+  ];
+  const playEnded = ends.length > 0 ? Math.max(...ends) : slot.endsAt?.getTime() ?? null;
+  if (playEnded === null) return null;
+  const dueSince = playEnded + typicalMs;
+  return dueSince <= now.getTime() ? new Date(dueSince) : null;
+}
