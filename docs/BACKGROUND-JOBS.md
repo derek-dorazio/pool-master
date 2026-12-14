@@ -146,7 +146,7 @@ hands the job starter to those entry points alone), and no new one is added. Eve
 
 Adding a type: a value in `BackgroundJobType` (domain enum and Prisma enum, by migration), its
 payload schema in `BACKGROUND_JOB_PAYLOADS`, its scope in `BACKGROUND_JOB_SCOPES`, its kind in
-`BACKGROUND_JOB_KINDS`, and its handler where index.ts builds the runner. Every registry is
+`BACKGROUND_JOB_KINDS`, and its handler in the handler map `composeApp` builds (`packages/core-api/src/composition/app.ts`). Every registry is
 exhaustive over the enum, so a type missing one fails typecheck. Say in the table above how the
 handler is idempotent.
 

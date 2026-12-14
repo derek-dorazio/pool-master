@@ -10,10 +10,8 @@ import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 // Registers the named components these routes $ref (#192).
 import '@poolmaster/shared/dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { readPublicReadCacheTtlMs } from '../../core/public-cache';
-import { ReadCache } from '../../core/read-cache';
-import { createEventPageHandlers } from './handler';
-import type { EventPageReadView, EventPageService, EventPageView } from './service';
+import { createEventPageHandlers, type EventPageReadCaches } from './handler';
+import type { EventPageService } from './service';
 import { AccessRole, PublicReason } from '../../plugins/route-access';
 
 const TAGS = ['Event pages'];
@@ -42,17 +40,15 @@ const PAGE_READ = 'Active or retired: a retired page has no offers and names the
 
 export interface EventPagesModuleOptions {
   eventPageService: EventPageService;
+  /** The lists and pages this container read lately (#1181), built by the composition root (#3244). */
+  eventPageReadCaches: EventPageReadCaches;
 }
 
 export function eventPagesModule(fastify: FastifyInstance, opts: EventPagesModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
   // No write reaches these caches: the pages are seeded by migration, and an offer's next slot and
   // whether it opens follow the events, so each task's copy is at most one TTL old (#1181).
-  const ttlMs = readPublicReadCacheTtlMs(process.env);
-  const handlers = createEventPageHandlers(opts.eventPageService, {
-    lists: new ReadCache<EventPageView[]>(ttlMs),
-    pages: new ReadCache<EventPageReadView>(ttlMs),
-  }, systemClock);
+  const handlers = createEventPageHandlers(opts.eventPageService, opts.eventPageReadCaches, systemClock);
 
   fastify.get('/', {
     // #1007 — migration-seeded event pages, identical for every viewer and tied to no league or user.
