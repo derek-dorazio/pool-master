@@ -28,6 +28,7 @@ import { FINDING_SEEN_AGAIN, expectJobQueuedAgainWritesNothing, expectSecondRunW
 import { createSlottedEvent } from '../../support/slotted-events';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { endOfAnswer } from '../../support/job-answers';
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -230,12 +231,24 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
   });
 
   // The CHECK_CHAMPIONSHIP_YEAR job's check of one year, as if run at `now`.
-  const check = (now: Date) => new ChampionshipYearCheck({
-    years: new PrismaChampionshipYearRepository(getAppPrisma()),
-    jobs: integrationBackgroundJobs(getAppPrisma()).queue,
-    findings: integrationSyncFindings(getAppPrisma()),
-    now: () => now,
-  });
+  // One year's check, as if run at `now`, ended as the runner ends it: the year ends it answers are queued.
+  const check = (now: Date) => {
+    const { queue } = integrationBackgroundJobs(getAppPrisma());
+    const service = new ChampionshipYearCheck({
+      years: new PrismaChampionshipYearRepository(getAppPrisma()),
+      jobs: queue,
+      findings: integrationSyncFindings(getAppPrisma()),
+      now: () => now,
+    });
+    return {
+      checkJobYear: async (payload: { championshipYear: number }) => endOfAnswer(await service.checkJobYear(payload), (requests) => queue.enqueueAll(requests)),
+      checkYear: async (year: number) => {
+        const checked = await service.checkYear(year);
+        if ('jobs' in checked) await queue.enqueueAll(checked.jobs);
+        return checked;
+      },
+    };
+  };
   // The hourly check, as if run at `now`: it only queues each due year's check job.
   const sweep = (now: Date) => runnableSweep((sweeps) => new ChampionshipYearSettleScheduler({ sweeps,
     unitOfWork: passThroughUnitOfWork,

@@ -247,15 +247,15 @@ describeRepositoryContract<ContestsWorld>(
       });
     });
 
-    describe('ContestRepository.transitionStatus', () => {
+    describe('ContestRepository.moveStatus', () => {
       it('[leaves-others] makes its guarded move of the contest only from one of the statuses named, leaving another contest', async () => {
         const w = world();
         const league = await w.league();
         const event = await w.event({ startDate: at(48) });
         const draft = await w.contest(league, [event.id], { status: ContestStatus.DRAFT });
         const other = await w.contest(league, [event.id], { status: ContestStatus.DRAFT });
-        expect(await w.contests.transitionStatus(draft, { from: [ContestStatus.DRAFT], to: ContestStatus.OPEN, openedAt: NOW })).toBe(true);
-        expect(await w.contests.transitionStatus(draft, { from: [ContestStatus.DRAFT], to: ContestStatus.ACTIVE })).toBe(false);
+        expect(await w.contests.moveStatus([draft], { from: [ContestStatus.DRAFT], to: ContestStatus.OPEN, openedAt: NOW })).toEqual([draft]);
+        expect(await w.contests.moveStatus([draft], { from: [ContestStatus.DRAFT], to: ContestStatus.OPEN, openedAt: NOW })).toEqual([]);
         expect([(await w.contests.findById(draft))?.status, (await w.contests.findById(other))?.status]).toEqual([ContestStatus.OPEN, ContestStatus.DRAFT]);
       });
     });
@@ -302,15 +302,15 @@ describeRepositoryContract<ContestsWorld>(
       });
     });
 
-    describe('SportEventRepository.findBySportInStatuses', () => {
-      it('answers the sport\'s events in the statuses named, by start', async () => {
+    describe('SportEventRepository.findOfferableBySport', () => {
+      it('answers the sport\'s events a contest can be made on, by start, leaving out a finished one', async () => {
         const w = world();
         const late = await w.event({ startDate: at(72) });
         const early = await w.event({ startDate: at(24) });
         const done = await w.event({ startDate: at(12), status: SportEventStatus.COMPLETED });
-        const answered = ids(await w.events.findBySportInStatuses(Sport.GOLF, [SportEventStatus.SCHEDULED]));
+        const answered = ids(await w.events.findOfferableBySport(Sport.GOLF));
         expect(among(answered, [late.id, early.id, done.id])).toEqual([early.id, late.id]);
-        expect(among(ids(await w.events.findBySportInStatuses(Sport.FOOTBALL, [SportEventStatus.SCHEDULED])), [late.id, early.id])).toEqual([]);
+        expect(among(ids(await w.events.findOfferableBySport(Sport.FOOTBALL)), [late.id, early.id])).toEqual([]);
       });
     });
 
@@ -338,13 +338,13 @@ describeRepositoryContract<ContestsWorld>(
       });
     });
 
-    describe('SportEventRepository.findReleasedBySportInStatuses', () => {
-      it('answers the sport\'s released events in the statuses named, by start, leaving out a draft', async () => {
+    describe('SportEventRepository.findReleasedOfferableBySport', () => {
+      it('answers the sport\'s released events a contest can be made on, by start, leaving out a draft', async () => {
         const w = world();
         const late = await w.event({ startDate: at(72) });
         const early = await w.event({ startDate: at(24) });
         const draft = await w.event({ startDate: at(48), status: SportEventStatus.DRAFT });
-        const answered = ids(await w.events.findReleasedBySportInStatuses(Sport.GOLF, [SportEventStatus.SCHEDULED, SportEventStatus.DRAFT]));
+        const answered = ids(await w.events.findReleasedOfferableBySport(Sport.GOLF));
         expect(among(answered, [late.id, early.id, draft.id])).toEqual([early.id, late.id]);
       });
     });

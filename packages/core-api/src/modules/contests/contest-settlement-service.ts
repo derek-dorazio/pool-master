@@ -30,8 +30,11 @@ import {
   isSlotStatusSettled,
   PLAYER_PICK_CONTEST_TYPES,
   rankTallies,
+  CONTEST_SETTLES_FROM,
+  CONTEST_STATUS_MOVES,
+  isDeclaredStatusMove,
 } from '@poolmaster/shared/domain';
-import type { FinalBoxScoreWait } from '../ingestion/stats/final-box-score-wait';
+import type { FinalBoxScoreWait, FinalBoxScoreWaiting } from '../ingestion/stats/final-box-score-wait';
 import { loadPickEmScoring, loadPickEmWeekStandings, PickEmRulesMissingError } from './pick-em-standings';
 import type { PickEmScoring } from './pick-em-standings';
 import { loadSurvivorSeason, type SurvivorStandingsReadDeps } from './survivor-standings';
@@ -77,14 +80,14 @@ function createNoopLogger(): LifecycleLogger {
 
 
 /**
- * What settlement never touches: a contest already settled, and a DRAFT. A draft
- * leaves only by being opened or deleted (#117), so completing one would publish a contest
- * nobody could enter to the league as finished. Its event starting leaves it a draft too.
+ * Whether settlement leaves a contest be: one already settled, and a DRAFT, the statuses
+ * `CONTEST_STATUS_MOVES` declares no move to COMPLETED from. A draft leaves only by being opened
+ * or deleted (#117), so completing one would publish a contest nobody could enter to the league
+ * as finished. Its event starting leaves it a draft too.
  */
-const NOT_SETTLED: readonly ContestStatus[] = [ContestStatus.COMPLETED, ContestStatus.DRAFT];
-
-/** Every status settlement may complete a contest from. */
-const SETTLEABLE = Object.values(ContestStatus).filter((status) => !NOT_SETTLED.includes(status));
+function isNotSettled(status: ContestStatus): boolean {
+  return !isDeclaredStatusMove(CONTEST_STATUS_MOVES, status, ContestStatus.COMPLETED);
+}
 
 /*
  * A covered slot settles once it is COMPLETED or CANCELLED (18.A, `isSlotStatusSettled`). A
@@ -101,10 +104,10 @@ export interface ContestSettlementSummary {
   standingsUpserted: number;
   completed: boolean;
   /**
-   * When to look again, for a contest picking players whose every slot is finished but a Game of
+   * What it waits on, for a contest picking players whose every slot is finished but a Game of
    * which waits on its final box score (#2670); null otherwise.
    */
-  recheckAt: Date | null;
+  waiting: FinalBoxScoreWaiting | null;
 }
 
 export interface ContestSettlementDeps extends BracketStandingsReadDeps {
@@ -198,7 +201,7 @@ function isPlayedSlot(slot: ContestCoveredSlot): slot is PlayedSlot {
   return slot.sportEventId !== null;
 }
 
-type SlotSettlement = { slotsSettled: number; standingsUpserted: number; completed: boolean; recheckAt?: Date | null };
+type SlotSettlement = { slotsSettled: number; standingsUpserted: number; completed: boolean; waiting?: FinalBoxScoreWaiting | null };
 
 /**
  * A contest whose stored configuration cannot be scored is never settled under a guessed rule: the
@@ -209,7 +212,7 @@ function cannotSettle(contest: Contest, reason: string, cause?: unknown): Perman
   return new PermanentBackgroundJobError(`Contest ${contest.id} cannot be settled: ${reason}`, cause === undefined ? undefined : { cause });
 }
 
-const NOTHING_SETTLED = { slotsSettled: 0, standingsUpserted: 0, completed: false, recheckAt: null } as const satisfies SlotSettlement;
+const NOTHING_SETTLED = { slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null } as const satisfies SlotSettlement;
 
 /**
  * Settles contests and writes their entry standings; the one writer of a contest's final standings.
@@ -232,7 +235,7 @@ export class ContestSettlementService {
    * `settleContest` leaves them alone, so the slot's job may queue them without harm.
    */
   async contestIdsToSettleOnSlot(seasonSlotId: string): Promise<string[]> {
-    return this.deps.contests.findIdsCoveringSeasonSlot(seasonSlotId, SETTLEABLE);
+    return this.deps.contests.findIdsCoveringSeasonSlot(seasonSlotId, CONTEST_SETTLES_FROM);
   }
 
   /**
@@ -246,7 +249,7 @@ export class ContestSettlementService {
    */
   async settleContest(contestId: string, input: { settleAt: Date }): Promise<ContestSettlementSummary> {
     const contest = await this.deps.contests.findById(contestId);
-    if (!contest || NOT_SETTLED.includes(contest.status)) return { contestId, ...NOTHING_SETTLED };
+    if (!contest || isNotSettled(contest.status)) return { contestId, ...NOTHING_SETTLED };
     return this.settle(contest, { settleAt: input.settleAt, resettleSeasonSlotId: null });
   }
 
@@ -279,7 +282,7 @@ export class ContestSettlementService {
     const sportEvent = await this.deps.sportEvents.findById(played.match.sportEventId);
     if (sportEvent === null) return none;
     const settled = await this.settleSquaresContest(contest, sportEvent, played, settleAt);
-    return { contestId: contest.id, slotsSettled: 1, ...settled, recheckAt: null };
+    return { contestId: contest.id, slotsSettled: 1, ...settled, waiting: null };
   }
 
   /** A squares contest's Game, by its id, with the match it is a Game of; null when there is none. */
@@ -343,7 +346,7 @@ export class ContestSettlementService {
       completed: settled.completed,
       allFinished: run.allFinished,
     }, 'Settled a contest\'s finished covered slots');
-    return { contestId, ...settled, recheckAt: settled.recheckAt ?? null };
+    return { contestId, ...settled, waiting: settled.waiting ?? null };
   }
 
   /** Settles by the contest's type: every type but squares, which settle on their Game (`settleGameContest`). */
@@ -382,7 +385,7 @@ export class ContestSettlementService {
       const waiting = await this.deps.finalBoxScores.waitingOn(counted);
       if (waiting !== null) {
         this.logger.info({ contestId: run.contest.id, gamesWaiting: waiting.games, recheckAt: waiting.recheckAt }, 'A contest picking players waits on its Games\' final box scores');
-        return { ...NOTHING_SETTLED, recheckAt: waiting.recheckAt };
+        return { ...NOTHING_SETTLED, waiting };
       }
     }
     return settle();
@@ -403,7 +406,7 @@ export class ContestSettlementService {
       this.logger.info({ sportEventRoundMatchGameId, status: played?.game.status ?? null }, 'Skipped settling a Game\'s squares contests because the Game is no longer decided');
       return { contestIds: [], gameCancelled: false };
     }
-    const contests = await this.deps.contests.findSquaresOnGames([sportEventRoundMatchGameId], SETTLEABLE);
+    const contests = await this.deps.contests.findSquaresOnGames([sportEventRoundMatchGameId], CONTEST_SETTLES_FROM);
     return { contestIds: contests.map((contest) => contest.id), gameCancelled: played.game.status === MatchStatus.CANCELLED };
   }
 
@@ -420,7 +423,7 @@ export class ContestSettlementService {
       this.deps.contests.findById(input.contestId),
     ]);
     if (sportEvent === null || played === null || !isMatchDecided(played.game.status)) return false;
-    if (contest === null || contest.contestType !== ContestType.SQUARES || NOT_SETTLED.includes(contest.status)) return false;
+    if (contest === null || contest.contestType !== ContestType.SQUARES || isNotSettled(contest.status)) return false;
     const settled = await this.settleSquaresContest(contest, sportEvent, played, input.completedAt);
     return settled.completed;
   }
@@ -746,7 +749,7 @@ export class ContestSettlementService {
     if (contest.status === ContestStatus.COMPLETED) return false;
     // Its handler tells the league F1 or F2, the final results, by a job written with the move.
     return this.contestLifecycle.transition(contest.id, {
-      from: SETTLEABLE,
+      from: CONTEST_SETTLES_FROM,
       to: ContestStatus.COMPLETED,
       endsAt: finishedAt,
       settledAt: finishedAt,

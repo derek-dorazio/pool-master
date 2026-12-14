@@ -4,7 +4,6 @@ import {
   ContestEntryStatus,
   ContestStatus,
   HomeAway,
-  MatchSide,
   PickEmMode,
   TiebreakerKind,
   ContestType,
@@ -14,6 +13,7 @@ import {
   sideParticipantId,
   entrySlotIdsOf,
   StartPrecision,
+  contestEntryStatusMoveTo,
 } from '@poolmaster/shared/domain';
 import type { SportEventRoundMatch } from '@poolmaster/shared/domain';
 import {
@@ -50,7 +50,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { applySlotTiebreakerRule } from '../slot-tiebreakers';
 import { sportPlay } from '../../support/sport-play';
-import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
+import { AWAY_SIDE, HOME_SIDE, MatchSide } from '../../support/match-sides';
 import { singleGameResult } from '../../support/match-rows';
 import { PICK_EM_SCORING } from '../../support/scoring-fixtures';
 
@@ -190,7 +190,7 @@ async function submitHomePicks(entryId: string, sportEventId: string, games: rea
       confidence: null,
     })),
     clearedMatchIds: [],
-    slotStatus: ContestEntryStatus.SUBMITTED,
+    slotStatus: contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED),
     at,
   });
 }

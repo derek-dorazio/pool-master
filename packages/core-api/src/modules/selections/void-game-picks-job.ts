@@ -10,7 +10,7 @@
 
 import { z } from 'zod';
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
@@ -25,14 +25,14 @@ export const ReopenVoidedEntryWeeksJobPayloadSchema = z.object({
 });
 
 /** The job voiding the event's unplayed games' picks, due at once. */
-function voidUnplayedGamePicksJob(jobs: Pick<BackgroundJobQueue, 'request'>, sportEventId: string): BackgroundJobRequest {
+function voidUnplayedGamePicksJob(jobs: JobRequests, sportEventId: string): BackgroundJobRequest {
   return jobs.request(BackgroundJobType.VOID_UNPLAYED_GAME_PICKS, { sportEventId }, {
     dedupeKey: `${BackgroundJobType.VOID_UNPLAYED_GAME_PICKS}:${sportEventId}`,
   });
 }
 
 /** The job reopening one contest's weeks a void on the event left short, due at once. */
-function reopenVoidedEntryWeeksJob(jobs: Pick<BackgroundJobQueue, 'request'>, sportEventId: string, contestId: string): BackgroundJobRequest {
+function reopenVoidedEntryWeeksJob(jobs: JobRequests, sportEventId: string, contestId: string): BackgroundJobRequest {
   return jobs.request(BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS, { sportEventId, contestId }, {
     dedupeKey: `${BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS}:${sportEventId}:${contestId}`,
   });

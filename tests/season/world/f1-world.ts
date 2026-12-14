@@ -5,6 +5,7 @@
  * sessions and finishes them with a finishing order; the routes read the world as it stands.
  */
 import { pagedRoute, type FakeRequest, type FakeRoute } from '../../support/balldontlie-fake-api';
+import { shiftStarts } from './starts';
 
 export interface F1Driver {
   id: number;
@@ -88,6 +89,14 @@ export class F1World {
     const weekend: F1WeekendRow = { id, name, season, start: at.toISOString(), end: sessions[sessions.length - 1].date, sessions };
     this.weekends.push(weekend);
     return weekend;
+  }
+
+  /** The vendor brings the weekend forward, its first session to start at `to`, keeping the sessions' gaps; answers the last session's start. */
+  bringForward(weekend: F1WeekendRow, to: Date): Date {
+    const last = shiftStarts(weekend.sessions, to, (session) => new Date(session.date), (session, at) => { session.date = at.toISOString(); });
+    weekend.start = weekend.sessions[0].date;
+    weekend.end = last.toISOString();
+    return last;
   }
 
   /** Every session of the weekend finishes in `order`, best first. */

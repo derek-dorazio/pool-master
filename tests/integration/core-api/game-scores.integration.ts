@@ -5,7 +5,7 @@ import { expect } from '@jest/globals';
 import { automaticResettlesDueNow } from '../../support/automatic-resettle';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ContestStatus, SportEventStatus, HomeAway, JobTrigger, MatchSide, MatchStatus, PeriodKind, PeriodUnit, ProviderCode, ProviderGameState, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, SeasonSlotStatus, ContestType, Sport, StartPrecision } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, SportEventStatus, HomeAway, JobTrigger, MatchStatus, PeriodKind, PeriodUnit, ProviderCode, ProviderGameState, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, SeasonSlotStatus, ContestType, Sport, StartPrecision } from '@poolmaster/shared/domain';
 import type { SportDataProvider } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
@@ -29,7 +29,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
 import { eventRoundSlots, feedScopeOf, mapEventToProvider, fixtureSeasonId, type TestRoundSlot } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
-import { AWAY_SIDE, HOME_SIDE, homeAwayOf } from '../../support/match-sides';
+import { AWAY_SIDE, HOME_SIDE, homeAwayOf, MatchSide } from '../../support/match-sides';
 import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
 import { squaresGameCreate } from '../../support/squares-game-row';
 import { periodBody } from '../../support/match-requests';
@@ -237,7 +237,7 @@ async function publish(externalId: string, games: GameScoreUpdate[], scope?: { s
 
 /** A scores job queued by the system for the event, as the scores sweep queues one. */
 function queuedScoresJob(sportEventId: string) {
-  return enqueueOneReturning(new BackgroundJobQueue({ now: () => new Date(), jobs: new PrismaBackgroundJobRepository(getAppPrisma()), currentStart: testCurrentJobStart }), BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId }, { start: { trigger: JobTrigger.SYSTEM } });
+  return enqueueOneReturning(new BackgroundJobQueue({ now: () => new Date(), jobs: new PrismaBackgroundJobRepository(getAppPrisma()), currentStart: testCurrentJobStart }), BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId }, { dedupeKey: null, start: { trigger: JobTrigger.SYSTEM } });
 }
 
 /** A provider's live scores written as the app writes them, for the event a scores job is about. */

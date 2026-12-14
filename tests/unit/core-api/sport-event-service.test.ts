@@ -1,4 +1,5 @@
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
+import { endOfAnswer, jobsOfAnswer } from '../../support/job-answers';
 import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
 import { SlotResettleService } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
 import { expect, jest } from '@jest/globals';
@@ -456,6 +457,30 @@ describe('SportEventService.importProviderSeason', () => {
     expect(slots.map((slot) => ({ id: slot.id, startsAt: slot.startsAt, endsAt: slot.endsAt })))
       .toEqual([{ id: slotId, startsAt: slate[0].startDate, endsAt: slate[0].endDate }]);
     expect(created[0].event).toEqual(expect.objectContaining({ startDate: slate[0].startDate, endDate: slate[0].endDate }));
+  });
+
+  it('writes a new event\'s lock-time job with its slot\'s first dates, so a lock job that ran before the dates were written works the lock out again and entries open', async () => {
+    // The created event's own lock job is written with the event, before its slot's dates: a worker
+    // may run it in between, find no start, and write no lock. The dates' write must queue it again.
+    const datedWrites: Array<{ slotIds: string[]; lockJobs: unknown[] }> = [];
+    const { store, service, sportLeague } = setup(Sport.GOLF, undefined, undefined, undefined, (inMemory) => {
+      const seasons = inMemory.seasonRepo();
+      return {
+        ...seasons,
+        recordSyncedSlots: async (record) => {
+          datedWrites.push({
+            slotIds: record.slotDates.map((dated) => dated.seasonSlotId),
+            lockJobs: (record.jobs ?? []).filter((job) => job.type === BackgroundJobType.REFRESH_EVENT_LOCKS).map((job) => job.payload),
+          });
+          return seasons.recordSyncedSlots(record);
+        },
+      };
+    });
+    const [slotId] = slotsFor(store, sportLeague, [slate[0]]);
+
+    const { created } = await service.importProviderSeason(importOf(sportLeague, [slate[0]]));
+
+    expect(datedWrites).toEqual([{ slotIds: [slotId], lockJobs: [{ sportEventId: created[0].event.id }] }]);
   });
 
   it('takes an event\'s dates from the slots its games matched, leaving out games whose code no mapping includes', async () => {
@@ -1093,10 +1118,13 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     expect(kept).toEqual({ changes: [], settledStartEventIds: [eventId] });
     expect(lastToldStarts).toHaveBeenCalledWith([eventId]);
     expect(notice.sportEventChangedJobs).not.toHaveBeenCalled();
-    await expect(service.tellSettledStart(eventId)).resolves.toEqual({ changedCount: 1 });
+    // The job answers the change email's job (#3152); the runner writes it with the outcome.
+    const answer = await service.tellSettledStart(eventId);
+    await expect(endOfAnswer(answer)).resolves.toEqual({ changedCount: 1 });
     expect(notice.sportEventChangedJobs).toHaveBeenCalledTimes(1);
     expect(notice.sportEventChangedJobs).toHaveBeenCalledWith({ id: eventId, startDate: listed.startDate }, { kind: 'RESCHEDULED', previousStart: told });
-    expect(noticeJobs(store)).toHaveLength(1);
+    expect(jobsOfAnswer(answer).filter((job) => job.type === BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS)).toHaveLength(1);
+    expect(noticeJobs(store)).toEqual([]);
   });
 
   it('reads the told starts of every listed event in one read and tells none of them in the sync, however many held-back starts settled, naming each for its own job (#3150)', async () => {
@@ -1488,18 +1516,18 @@ describe('SportEventService — read, update, delete', () => {
     }
   });
 
-  it('narrows a sport\'s list to the statuses asked for', async () => {
+  it('lists a sport\'s events a contest can be made on, leaving a finished one out: the API decides which', async () => {
     const { store, service } = setup();
     const scheduled = store.addEvent({ status: SportEventStatus.SCHEDULED });
     const live = store.addEvent({ status: SportEventStatus.IN_PROGRESS });
     store.addEvent({ status: SportEventStatus.COMPLETED });
 
-    const listed = await service.listReleasedEvents({ sport: Sport.GOLF, statuses: [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS] });
+    const listed = await service.listReleasedEvents({ sport: Sport.GOLF });
 
     expect(listed.map(({ event }) => event.id).sort()).toEqual([scheduled.id, live.id].sort());
   });
 
-  it('gives a member a sport\'s released events of sport leagues switched on, and a root admin every one in the statuses', async () => {
+  it('gives a member a sport\'s offerable events of sport leagues switched on, and a root admin switched-off leagues\' too, a draft to neither', async () => {
     const { store, service } = setup();
     const sportId = store.sports[0]?.id ?? 'sport-golf';
     const on = store.addSportLeague(sportId, 'Tour On');
@@ -1508,13 +1536,13 @@ describe('SportEventService — read, update, delete', () => {
     const offered = store.addEvent({ status: SportEventStatus.SCHEDULED, sportLeagueId: on.id });
     const draft = store.addEvent({ status: SportEventStatus.DRAFT, sportLeagueId: on.id });
     const switchedOff = store.addEvent({ status: SportEventStatus.SCHEDULED, sportLeagueId: off.id });
-    const statuses = [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED];
 
-    const forMember = await service.listReleasedEvents({ sport: Sport.GOLF, statuses });
-    const forRootAdmin = await service.listEventsForAdmin({ sport: Sport.GOLF, statuses });
+    const forMember = await service.listReleasedEvents({ sport: Sport.GOLF });
+    const forRootAdmin = await service.listEventsForAdmin({ sport: Sport.GOLF });
 
     expect(forMember.map(({ event }) => event.id)).toEqual([offered.id]);
-    expect(forRootAdmin.map(({ event }) => event.id).sort()).toEqual([offered.id, draft.id, switchedOff.id].sort());
+    expect(forRootAdmin.map(({ event }) => event.id).sort()).toEqual([offered.id, switchedOff.id].sort());
+    expect(forRootAdmin.map(({ event }) => event.id)).not.toContain(draft.id);
   });
 
   it('gives a member one Season\'s released events and a root admin its drafts too', async () => {
@@ -1557,13 +1585,9 @@ describe('SportEventService — read, update, delete', () => {
 
   it.each([
     ['nothing named', {}],
-    ['statuses alone', { statuses: [SportEventStatus.DRAFT] }],
-    ['a sport without statuses', { sport: Sport.GOLF }],
-    ['a sport with no statuses', { sport: Sport.GOLF, statuses: [] }],
-    ['statuses with a Season', { sportLeagueSeasonId: IN_MEMORY_SEASON_ID, statuses: [SportEventStatus.SCHEDULED] }],
-    ['statuses with a sport league', { sportLeagueId: 'pga', statuses: [SportEventStatus.SCHEDULED] }],
+    ['a sport and a sport league', { sport: Sport.GOLF, sportLeagueId: 'pga' }],
     ['a Season and a sport league', { sportLeagueSeasonId: IN_MEMORY_SEASON_ID, sportLeagueId: 'pga' }],
-    ['a sport and a Season', { sport: Sport.GOLF, statuses: [SportEventStatus.SCHEDULED], sportLeagueSeasonId: IN_MEMORY_SEASON_ID }],
+    ['a sport and a Season', { sport: Sport.GOLF, sportLeagueSeasonId: IN_MEMORY_SEASON_ID }],
   ])('refuses a list naming %s with 400 SPORT_EVENT_FILTER_REQUIRED: exactly one list is named', async (_label, query) => {
     const { store, service } = setup();
     store.addEvent();
@@ -1785,13 +1809,13 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
     expect(response.events).toEqual([expect.objectContaining({ id: event.id, adminCounts: expect.objectContaining({ contestCount: 3 }) })]);
   });
 
-  it('passes the statuses asked for on to the list, so contest setup reads only events it can offer', async () => {
+  it('answers a sport\'s list with only events a contest can be made on, so contest setup sends the sport alone', async () => {
     const { store, handlers } = setupHandlers();
     const scheduled = store.addEvent({ status: SportEventStatus.SCHEDULED });
     store.addEvent({ status: SportEventStatus.COMPLETED });
 
     const response = await handlers.listEvents(asFastifyRequest<ListEventsRequest>({
-      query: { sport: Sport.GOLF, status: [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS] },
+      query: { sport: Sport.GOLF },
       authUser: MEMBER,
       log,
     }));

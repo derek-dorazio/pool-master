@@ -5,10 +5,6 @@ import { buildApp } from './app';
 import type { ContestFeedEventResponse, LiveReplayResponse, LiveScoresSnapshotResponse } from './contracts';
 import { ScenarioStore, sandboxGolfScenarioId } from './scenario-store';
 
-/* eslint-disable @typescript-eslint/no-floating-promises --
- * node:test registers top-level tests unawaited; see scenario-store.test.ts for why these
- * are not prefixed with `void`. */
-
 const scenarioDir = resolve(process.cwd(), 'contest-feed-scenarios');
 const minuteMs = 60 * 1000;
 

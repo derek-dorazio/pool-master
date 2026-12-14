@@ -45,7 +45,7 @@ import type {
   SquaresGameChoicesResponse,
   UpdateSportEventRoundMatchRequest,
 } from '@poolmaster/shared/dto/bracket.dto';
-import { ProviderSyncKind, gameKickoffOf, matchPlaceOf, OFFERABLE_SPORT_EVENT_STATUSES, type MatchPlace } from '@poolmaster/shared/domain';
+import { ProviderSyncKind, gameKickoffOf, matchPlaceOf, type MatchPlace } from '@poolmaster/shared/domain';
 import {
   mapGolfRoundScorePreviewToDto,
   mapRaceResultPreviewToDto,
@@ -62,7 +62,7 @@ import { SportEventError } from './errors';
 import type { SportEventServices } from './wiring';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { SlotStatusService } from './slot-status-service';
-import type { ChooseSlotTiebreakerGameRequest, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SeasonSlotWindowResponse, SeasonTeamListResponse, SetSeasonSeedGroupNamesRequest, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotPlayInLinksRequest, SetSeasonSlotStatusRequest, SetSeasonSlotWindowRequest, SetSeasonTeamsRequest, SlotResettleResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
+import type { ChooseSlotTiebreakerGameRequest, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SeasonSlotWindowResponse, SeasonTeamListResponse, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotPlayInLinksRequest, SetSeasonSlotStatusRequest, SetSeasonSlotWindowRequest, SetSeasonTeamsRequest, SlotResettleResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
 import { toSportEventSlotTiebreakerDto } from '../../mappers/slot-tiebreaker.mapper';
 import { toSeasonSeedGroupListResponse, toSeasonSlotBracketSeatsDto, toSeasonTeamListResponse } from '../../mappers/bracket-seats.mapper';
 import { toSlotResettleResponse } from '../../mappers/slot-resettle.mapper';
@@ -102,10 +102,9 @@ function isMemberEventList(query: SportEventListQuery): boolean {
   return isOfferableEventList(query) || oneSeason;
 }
 
-/** The events that can still take a contest: what Create contest chooses from. */
+/** The events that can still take a contest, a sport's: what Create contest chooses from (#3142). */
 function isOfferableEventList(query: SportEventListQuery): boolean {
-  return query.status !== undefined && query.status.length > 0
-    && query.status.every((status) => OFFERABLE_SPORT_EVENT_STATUSES.includes(status));
+  return query.sport !== undefined;
 }
 
 export interface EventHandlerDeps {
@@ -165,7 +164,6 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
   return {
     listEvents: async (request: FastifyRequest<{ Querystring: SportEventListQuery }>): Promise<SportEventListResponse> => {
       const logger = request.contextLogger ?? request.log;
-      const { status, ...filters } = request.query;
       // A DRAFT event is the admin's work in progress: only a root admin sees it (#431), and only
       // a root admin's list counts its readiness (#1198).
       const rootAdmin = isRootAdmin(request);
@@ -173,7 +171,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
         logger.warn({ action: 'events.route.list.forbidden', data: { ...request.query } }, 'Rejected an unbounded sport event list from a caller without the root-admin claim');
         throw new SportEventError('Only a root admin may list events beyond those open for contests or one sport league season.', 'ROOT_ADMIN_ACCESS_REQUIRED', 403);
       }
-      const query = { ...filters, statuses: status };
+      const { query } = request;
       const asOf = now();
       const events = (rootAdmin ? await sportEvents.listEventsForAdmin(query) : await sportEvents.listReleasedEvents(query)).map((summary) => mapSportEventToDto(summary, asOf));
       logger.info({
@@ -451,16 +449,25 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       return { slot: toSeasonSlotBracketSeatsDto(await services.seats.seasonSlotSeats(request.params.seasonSlotId)) };
     },
 
-    /** A root admin sets a Season slot's bracket seats from the published bracket (#2053), before or after its event exists. */
+    /**
+     * A root admin sets a Season slot's bracket seats from the published bracket (#2053), before or
+     * after its event exists, and names its seed groups this Season (10h.2f) in the same save
+     * (#3132): the names first, then the seats, in the route's one unit of work.
+     */
     setSeasonSlotBracketSeats: async (
       request: FastifyRequest<{ Params: { seasonSlotId: string }; Body: SetSeasonSlotBracketSeatsRequest }>,
     ): Promise<SeasonSlotBracketSeatsResponse> => {
-      const slot = await services.seats.setSeasonSlotSeats(
-        request.params.seasonSlotId,
-        request.body.seats.map((seat) => ({ seatId: seat.seatId, participantId: seat.participantId, seedGroupId: seat.seedGroupId ?? null })),
-        rootAdminUserId(request),
-        request.body.teamsSetAt === undefined ? undefined : new Date(request.body.teamsSetAt),
-      );
+      const { seasonSlotId } = request.params;
+      const { seats, seedGroupNames, teamsSetAt } = request.body;
+      if (seedGroupNames !== undefined) await services.seats.setSeasonSeedGroupNames(seasonSlotId, seedGroupNames, rootAdminUserId(request));
+      const slot = seats === undefined
+        ? await services.seats.seasonSlotSeats(seasonSlotId)
+        : await services.seats.setSeasonSlotSeats(
+          seasonSlotId,
+          seats.map((seat) => ({ seatId: seat.seatId, participantId: seat.participantId, seedGroupId: seat.seedGroupId ?? null })),
+          rootAdminUserId(request),
+          teamsSetAt === undefined ? undefined : new Date(teamsSetAt),
+        );
       // The route names no event, so the field this container last read of the slot's event is forgotten here (#1163).
       if (slot.sportEventId !== null) eventFieldCache.forget(slot.sportEventId);
       return { slot: toSeasonSlotBracketSeatsDto(slot) };
@@ -479,11 +486,6 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     /** A Season slot's seed groups and their names this Season (10h.2f). */
     getSeasonSeedGroups: async (request: FastifyRequest<{ Params: { seasonSlotId: string } }>): Promise<SeasonSeedGroupListResponse> =>
       toSeasonSeedGroupListResponse(await services.seats.seasonSeedGroups(request.params.seasonSlotId)),
-
-    /** A root admin names seed groups this Season (10h.2f): a region's name from the published bracket. */
-    setSeasonSeedGroupNames: async (
-      request: FastifyRequest<{ Params: { seasonSlotId: string }; Body: SetSeasonSeedGroupNamesRequest }>,
-    ): Promise<SeasonSeedGroupListResponse> => toSeasonSeedGroupListResponse(await services.seats.setSeasonSeedGroupNames(request.params.seasonSlotId, request.body.names, rootAdminUserId(request))),
 
     /** A root admin sets a Season's teams, each in its conference (10h.2c.5): what its bracket seats hold, for test data the team sync does not fill. */
     setSeasonTeams: async (

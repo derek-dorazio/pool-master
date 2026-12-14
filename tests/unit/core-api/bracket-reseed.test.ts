@@ -1,6 +1,6 @@
-import { bracketInput, homeAwayOf, legacyMatch, withHomeAway } from '../../support/match-sides';
+import { bracketInput, homeAwayOf, legacyMatch, MatchSide, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
-import { matchIsNeutralSite, matchPlaceOf, MatchEnding, MatchSide, MatchStatus, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { matchIsNeutralSite, matchPlaceOf, MatchEnding, MatchStatus, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import {
   findReseededPlaceGaps,
   findRoundMatchupProblems,

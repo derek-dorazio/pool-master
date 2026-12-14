@@ -18,6 +18,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { mockFn } from '../../support/mock-fn';
 import { testDomainEvents } from '../../support/domain-events';
 import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { endOfAnswer } from '../../support/job-answers';
 
 const EVENT = 'event-1';
 const SLOT = 'slot-1';
@@ -47,7 +48,7 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
     findResettledAt: mockFn<ContestResettleRepository['findResettledAt']>(async () => resettledAt),
     markResettled: mockFn<ContestResettleRepository['markResettled']>(async () => undefined),
   };
-  const settlement = { resettleContest: mockFn<ContestSettlementService['resettleContest']>(async (contestId) => ({ contestId, slotsSettled: 1, standingsUpserted: 2, completed: true, recheckAt: null })) };
+  const settlement = { resettleContest: mockFn<ContestSettlementService['resettleContest']>(async (contestId) => ({ contestId, slotsSettled: 1, standingsUpserted: 2, completed: true, waiting: null })) };
   const findings = { resolveResettledSlot: jest.fn<(seasonSlotId: string, lastSeenBefore: Date) => Promise<number>>(async () => 3) };
   const logger = fakeLogger();
   const notices = { tellRootAdmins: mockFn<SlotResettleNotices['tellRootAdmins']>(async () => 1) };
@@ -63,6 +64,9 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
     now: () => now,
     logger,
   });
+  // The slot's job as the runner ends it: the jobs it answers are written through the queue.
+  const answerSlotJob = service.resettleSlotContests.bind(service);
+  service.resettleSlotContests = async (payload) => endOfAnswer(await answerSlotJob(payload), (requests) => queue.enqueueAll(requests));
   return { service, resettles, settlement, findings, enqueueAll, logger, jobRows, notices };
 }
 
@@ -216,7 +220,7 @@ describe('the Re-settle\'s contest job', () => {
 
   it('records a contest whose settlement froze and rewrote nothing for the slot re-settled with no "Results corrected" email or board rebuild, so its close job still completes', async () => {
     const { service, settlement, resettles } = setup({ now: LATER });
-    settlement.resettleContest.mockResolvedValueOnce({ contestId: 'contest-a', slotsSettled: 0, standingsUpserted: 0, completed: true, recheckAt: null });
+    settlement.resettleContest.mockResolvedValueOnce({ contestId: 'contest-a', slotsSettled: 0, standingsUpserted: 0, completed: true, waiting: null });
 
     await expect(service.resettleContest({ contestId: 'contest-a', seasonSlotId: SLOT, requestedAt: slotPayload.requestedAt }, { jobId: 'job-7' })).resolves.toEqual({ changedCount: 0 });
 

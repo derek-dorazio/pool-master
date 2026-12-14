@@ -6,14 +6,12 @@
  * the suite proves and `README.md` for how a run is built.
  */
 import { getSeasonSlotGames, setSeasonSlotGames } from '@poolmaster/shared/generated/hey-api';
-import { must, sleep } from './harness';
-import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, openFindings, pickSlot, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean } from './journey';
+import { must } from './harness';
+import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, kickOffNow, openFindings, pickSlot, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { NcaafWorld, type NcaafGameRow } from './world/ncaaf-world';
 
-/** Time from scheduling the games to their kickoff: enough to confirm, sync, release, set up and pick. */
-const KICKOFF_LEAD_MS = 5 * 60 * 1000;
 /** The vendor's week numbers, counted on across the season: the title games' weekend, then the bowls'. */
 const TITLE_WEEK = 15;
 const BOWL_WEEK = 16;
@@ -56,9 +54,9 @@ test('college football\'s title games and bowls are confirmed on their slots by 
   const league = await addSyncedSeason(active, 'ncaamf', 'ncaaf', year);
 
   // Each conference's title game (its first two teams, the first the feed's home side), and two
-  // bowls between conferences' third teams, all kicking off together soon. Both slots are played at
+  // bowls between conferences' third teams, all kicking off together later. Both slots are played at
   // neutral sites, so every game shows neither side at home and picks back the feed's sides.
-  const kickoff = new Date(Date.now() + KICKOFF_LEAD_MS);
+  const kickoff = new Date(Date.now() + SCHEDULE_AHEAD_MS);
   const titleGames = [0, 1, 2, 3].map((index) => world.schedule(year, TITLE_WEEK, world.conference(index)[0], world.conference(index)[1], kickoff));
   const bowls = [[0, 1], [2, 3]].map(([home, visitor]) => world.schedule(year, BOWL_WEEK, world.conference(home)[2], world.conference(visitor)[2], kickoff));
 
@@ -109,8 +107,9 @@ test('college football\'s title games and bowls are confirmed on their slots by 
     plays.push({ castLeague, pickEms });
   }
 
-  // Every home side wins; the scores sync reads the finals and the pick'ems settle.
-  await sleep(Math.max(0, kickoff.getTime() + 5_000 - Date.now()));
+  // The vendor brings every game forward to kick off now; every home side wins, the scores sync
+  // reads the finals and the pick'ems settle.
+  await kickOffNow(active, league, [titleEventId, bowlEventId], (to) => world.bringForward([...titleGames, ...bowls], to));
   for (const game of [...titleGames, ...bowls]) world.finish(game, 31, 17);
   await syncScores(active, [titleEventId, bowlEventId]);
 

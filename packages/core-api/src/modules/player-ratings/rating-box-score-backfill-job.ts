@@ -9,7 +9,7 @@
 
 import { z } from 'zod';
 import { BackgroundJobType, type BackgroundJobRequest, type ProviderCode } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 
@@ -22,7 +22,7 @@ export type BackfillRatingBoxScoresJobPayload = z.infer<typeof BackfillRatingBox
 
 /** The backfill of one league, one waiting at a time, keyed to the provider whose box scores it reads. */
 export function backfillRatingBoxScoresRequest(
-  queue: Pick<BackgroundJobQueue, 'request'>,
+  queue: JobRequests,
   payload: BackfillRatingBoxScoresJobPayload,
   options: { providerCode: ProviderCode; runAt?: Date },
 ): BackgroundJobRequest {

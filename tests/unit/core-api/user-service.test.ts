@@ -58,6 +58,8 @@ function buildUser(overrides: Partial<User> = {}): User {
 const self = { userId: 'user-1', isRootAdmin: false };
 const rootAdmin = { userId: 'admin-1', isRootAdmin: true };
 const stranger = { userId: 'other-1', isRootAdmin: false };
+/** buildUser's own name and email, with a new username: a profile save that only renames. */
+const renamingTo = (username: string) => ({ firstName: 'Derek', lastName: 'Dorazio', email: 'user@example.com', username });
 
 function createPrismaMock(passwordHash: string | null = null, activeRootAdminIds: readonly string[] = []) {
   const tx = {
@@ -108,7 +110,7 @@ describe('A6 — every User write is by the subject, or by a root admin', () => 
   it('lets a user write their own record', async () => {
     const { users, service } = serviceFor(buildUser());
 
-    await expect(service.updateUsername(self, 'user-1', 'renamed'))
+    await expect(service.updateProfile(self, 'user-1', renamingTo('renamed')))
       .resolves.toMatchObject({ username: 'renamed' });
     expect(users.update).toHaveBeenCalled();
   });
@@ -118,7 +120,7 @@ describe('A6 — every User write is by the subject, or by a root admin', () => 
     // do it, and there was no code path.
     const { users, service } = serviceFor(buildUser());
 
-    await expect(service.updateUsername(rootAdmin, 'user-1', 'corrected'))
+    await expect(service.updateProfile(rootAdmin, 'user-1', renamingTo('corrected')))
       .resolves.toMatchObject({ username: 'corrected' });
     expect(users.update).toHaveBeenCalled();
   });
@@ -126,7 +128,7 @@ describe('A6 — every User write is by the subject, or by a root admin', () => 
   it('refuses an ordinary user writing somebody else’s record, before reading it', async () => {
     const { users, service } = serviceFor(buildUser());
 
-    await expect(service.updateUsername(stranger, 'user-1', 'hijacked'))
+    await expect(service.updateProfile(stranger, 'user-1', renamingTo('hijacked')))
       .rejects.toMatchObject({ code: 'USER_WRITE_FORBIDDEN', statusCode: 403 });
     // Rejected on authority alone — the subject is not even loaded.
     expect(users.findById).not.toHaveBeenCalled();
@@ -164,6 +166,54 @@ describe('A6 — every User write is by the subject, or by a root admin', () => 
 
 });
 
+describe('one profile save writes every field together (#3132)', () => {
+  it('writes a new username with the name and email in the one profile write, lower-cased', async () => {
+    const { users, service } = serviceFor(buildUser());
+
+    await service.updateProfile(self, 'user-1', { firstName: 'Dee', lastName: 'Dorazio', email: 'user@example.com', username: ' NewName ' });
+
+    expect(users.update).toHaveBeenCalledTimes(1);
+    expect(users.update).toHaveBeenCalledWith('user-1', { email: 'user@example.com', firstName: 'Dee', lastName: 'Dorazio', username: 'newname' });
+  });
+
+  it('checks a taken username before any write, so the name is not saved without it', async () => {
+    const { users, service } = serviceFor(buildUser(), {
+      findHolderOtherThan: jest.fn((identifier: string) => Promise.resolve(identifier === 'taken' ? buildUser({ id: 'someone-else' }) : null)),
+    });
+
+    await expect(service.updateProfile(self, 'user-1', { firstName: 'Dee', lastName: 'Dorazio', email: 'user@example.com', username: 'taken' }))
+      .rejects.toMatchObject({ code: 'ACCOUNT_USERNAME_TAKEN', statusCode: 409 });
+    expect(users.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses a role change from a caller who is not a root admin before reading or writing anything', async () => {
+    const { users, service } = serviceFor(buildUser());
+
+    await expect(service.updateProfile(self, 'user-1', { ...renamingTo('userone'), isRootAdmin: true }))
+      .rejects.toMatchObject({ code: 'ROOT_ADMIN_ACCESS_REQUIRED', statusCode: 403 });
+    expect(users.findById).not.toHaveBeenCalled();
+    expect(users.update).not.toHaveBeenCalled();
+  });
+
+  it('changes the role before the profile in the same save, so the last-root-admin lock comes first, then writes the profile', async () => {
+    const { prisma, tx, users, service } = serviceFor(buildUser());
+
+    await service.updateProfile(rootAdmin, 'user-1', { ...renamingTo('userone'), isRootAdmin: true });
+
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(tx.user.update).toHaveBeenCalledWith({ where: { id: 'user-1' }, data: { isRootAdmin: true } });
+    expect(tx.user.update.mock.invocationCallOrder[0]).toBeLessThan(jest.mocked(users.update).mock.invocationCallOrder[0] ?? 0);
+  });
+
+  it('leaves the role alone when the save sends the role the user already has', async () => {
+    const { prisma, service } = serviceFor(buildUser({ isRootAdmin: true }));
+
+    await service.updateProfile(rootAdmin, 'user-1', { ...renamingTo('userone'), isRootAdmin: true });
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+});
+
 describe('profile, username and preferences', () => {
   it('trims the names and lowercases the email before writing, through the email change when the address is new', async () => {
     const { users, emailChanged, service } = serviceFor(buildUser());
@@ -185,10 +235,10 @@ describe('profile, username and preferences', () => {
     // One check for both columns: login accepts either, so a username matching somebody
     // else's email address is just as unusable as a duplicate username.
     const { users, service } = serviceFor(buildUser(), {
-      findHolderOtherThan: jest.fn().mockResolvedValue(buildUser({ id: 'someone-else' })),
+      findHolderOtherThan: jest.fn((identifier: string) => Promise.resolve(identifier === 'taken@example.com' ? buildUser({ id: 'someone-else' }) : null)),
     });
 
-    await expect(service.updateUsername(self, 'user-1', 'taken@example.com'))
+    await expect(service.updateProfile(self, 'user-1', renamingTo('taken@example.com')))
       .rejects.toMatchObject({ code: 'ACCOUNT_USERNAME_TAKEN', statusCode: 409 });
     await expect(service.updateProfile(self, 'user-1', {
       firstName: 'Derek',

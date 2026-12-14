@@ -18,7 +18,7 @@ import {
   StartPrecision,
   type StartWithPrecision,
 } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { DomainEventType, SportEventFieldSynced } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 import type { ProviderScheduledGame, ProviderScheduledGameId } from '../ingestion/core/provider-interface';
@@ -78,7 +78,7 @@ const jobStartOf = (start: StartWithPrecision): JobStart => ({ at: start.at.toIS
  * waiting job syncs the games the first one brought. The next sync after it is claimed queues a
  * fresh job, so games a provider changed in between are taken then.
  */
-export function syncEventGamesAndTiersJob(jobs: Pick<BackgroundJobQueue, 'request'>, synced: Omit<SportEventFieldSynced, 'type'>): BackgroundJobRequest {
+export function syncEventGamesAndTiersJob(jobs: JobRequests, synced: Omit<SportEventFieldSynced, 'type'>): BackgroundJobRequest {
   return jobs.request(BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS, {
     sportEventId: synced.sportEvent.id,
     providerId: synced.providerId,

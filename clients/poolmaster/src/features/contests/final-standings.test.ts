@@ -25,8 +25,8 @@ describe('describeFinalStandings', () => {
     expect(standings?.yourFinish).toBe('You finished 3rd of 4');
   });
 
-  it('lists every one of the viewer\'s entries best first', () => {
-    const rows = [row('Sharks 2', 11, 2, true), row('Big Hitters', 1, 11), row('Sharks 1', 3, 9, true), row('Sharks 3', 5, 7, true)];
+  it('lists every one of the viewer\'s entries best first, as the board sends them', () => {
+    const rows = [row('Big Hitters', 1, 11), row('Sharks 1', 3, 9, true), row('Sharks 3', 5, 7, true), row('Sharks 2', 11, 2, true)];
 
     expect(describeFinalStandings(rows)?.yourFinish).toBe('You finished 3rd, 5th, and 11th of 4');
   });

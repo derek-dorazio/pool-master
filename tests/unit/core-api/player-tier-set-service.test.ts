@@ -2,7 +2,6 @@ import { expect } from '@jest/globals';
 import type { PlayerSetPlacement, PlayerSetRow, ValuedSlot, SportEventSlotTierDefinition } from '@poolmaster/shared/db';
 import {
   FieldOrderBasis,
-  MatchSide,
   MatchStatus,
   PlatformTierProfileLastTier,
   SeasonSlotStatus,
@@ -16,9 +15,10 @@ import {
   type SportEventTierSlot,
 } from '@poolmaster/shared/domain';
 import { PlayerTierSetService, type PlayerTierSetServiceDeps } from '../../../packages/core-api/src/modules/events/player-tier-set-service';
+import type { FinalBoxScoreWaiting } from '../../../packages/core-api/src/modules/ingestion/stats/final-box-score-wait';
 import { buildParticipant, buildSportLeague } from '../../factories';
 import { fakeLogger } from '../../support/fake-logger';
-import { legacyMatch } from '../../support/match-sides';
+import { legacyMatch, MatchSide } from '../../support/match-sides';
 import { roundSlot } from '../../support/round-slots';
 import type { FastifyBaseLogger } from 'fastify';
 
@@ -89,7 +89,7 @@ interface Setup {
   ratings?: Record<string, number>;
   writes?: boolean;
   /** What the rated slot still waits on (#2688): none unless a test says so. */
-  waiting?: { games: number; recheckAt: Date } | null;
+  waiting?: FinalBoxScoreWaiting | null;
   /** When the rated slot's last final box score was scored (#2688). */
   lastFinalBoxScoreAt?: Date | null;
 }
@@ -123,7 +123,7 @@ function serviceOver(setup: Setup = {}) {
 }
 
 /** What a run answers having built these slots' sets, and waiting on nothing. */
-const built = (sportEventSlotIds: string[]) => ({ sportEventSlotIds, recheckAt: null, ratedBeforeFinalBoxScores: false });
+const built = (sportEventSlotIds: string[]) => ({ sportEventSlotIds, waiting: null, ratedBeforeFinalBoxScores: false });
 
 describe('PlayerTierSetService.buildDue', () => {
   it('builds the first slot\'s set of a released event: players best-rated first, two to a tier, the last tier taking everyone left', async () => {
@@ -145,16 +145,16 @@ describe('PlayerTierSetService.buildDue', () => {
   });
 
   it('builds no set from ratings as of a slot whose final Games wait on their final box scores, and says when to look again', async () => {
-    const recheckAt = new Date('2026-01-11T23:32:00.000Z');
+    const waiting = { games: 1, recheckAt: new Date('2026-01-11T23:32:00.000Z'), readJobs: [] };
     const { service, written } = serviceOver({
       slots: [slot('wild-card', SeasonSlotStatus.COMPLETED), slot('divisional', SeasonSlotStatus.SCHEDULED)],
       built: ['wild-card'],
       players: [player('a', 'team-1')],
       ratings: { a: 10 },
-      waiting: { games: 1, recheckAt },
+      waiting,
     });
 
-    expect(await service.buildDue('league-1', 'season-wild-card', new Date('2026-01-11T23:31:00.000Z'))).toEqual({ sportEventSlotIds: [], recheckAt, ratedBeforeFinalBoxScores: false });
+    expect(await service.buildDue('league-1', 'season-wild-card', new Date('2026-01-11T23:31:00.000Z'))).toEqual({ sportEventSlotIds: [], waiting, ratedBeforeFinalBoxScores: false });
     expect(written).toEqual([]);
   });
 
@@ -169,7 +169,7 @@ describe('PlayerTierSetService.buildDue', () => {
     const early = serviceOver(setup);
     const late = serviceOver(setup);
 
-    expect(await early.service.buildDue('league-1', 'season-wild-card', new Date('2026-01-11T23:31:00.000Z'))).toEqual({ sportEventSlotIds: [], recheckAt: null, ratedBeforeFinalBoxScores: true });
+    expect(await early.service.buildDue('league-1', 'season-wild-card', new Date('2026-01-11T23:31:00.000Z'))).toEqual({ sportEventSlotIds: [], waiting: null, ratedBeforeFinalBoxScores: true });
     expect(early.written).toEqual([]);
     expect(await late.service.buildDue('league-1', 'season-wild-card', new Date('2026-01-11T23:41:00.000Z'))).toEqual(built(['divisional']));
   });

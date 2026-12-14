@@ -296,6 +296,7 @@ function leaderboardResponse(entryTotalScore = -5) {
       upsetBonus: false,
       unplayedRoundToPar: 8,
       currentRound: null,
+      roundNumbers: [1, 2],
       participants: [
         participant({
           id: 'sep-1',
@@ -483,6 +484,7 @@ describe('ContestLeaderboardPage', () => {
       upsetBonus: true,
       unplayedRoundToPar: null,
       currentRound: null,
+      roundNumbers: [],
       participants: [teamRow('sep-1', 'Vermont'), teamRow('sep-2', 'Gonzaga'), teamRow('sep-3', 'Arizona'), teamRow('sep-4', 'Duke')],
       entries: [{
         ...base.entries[0],
@@ -882,7 +884,7 @@ describe('ContestLeaderboardPage', () => {
     ]);
     leaderboard.entries[0].picks[0].golf = { scoreToPar: 22, unplayedRoundNumbers: [3, 4] };
     // The contest's own setting, not 80 strokes: each unplayed round reads +10.
-    primeMocks({ leaderboard: { ...leaderboard, unplayedRoundToPar: 10 } });
+    primeMocks({ leaderboard: { ...leaderboard, unplayedRoundToPar: 10, roundNumbers: [1, 2, 3, 4] } });
 
     renderLeaderboard();
 
@@ -1052,6 +1054,7 @@ describe('ContestLeaderboardPage', () => {
         upsetBonus: false,
         unplayedRoundToPar: 8,
         currentRound: null,
+        roundNumbers: [],
         participants: [participant({
           id: 'sep-1',
           name: 'Rory McIlroy',
@@ -1080,6 +1083,7 @@ describe('ContestLeaderboardPage', () => {
         upsetBonus: false,
         unplayedRoundToPar: 8,
         currentRound: null,
+        roundNumbers: [],
         participants: [],
         entries: [],
         asOf: null,

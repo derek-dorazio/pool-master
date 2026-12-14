@@ -346,8 +346,9 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       }),
   });
 
+  // The adapter's citext name column: a name in another case is the same name (#3183).
   const squadNameTaken = (leagueId: string, name: string, exceptId: string | null) =>
-    squads.where((row) => row.leagueId === leagueId && row.name === name && row.id !== exceptId).length > 0;
+    squads.where((row) => row.leagueId === leagueId && row.name.toLowerCase() === name.toLowerCase() && row.id !== exceptId).length > 0;
   const squadRepo: SquadRepository = {
     findById: async (id) => squads.get(id),
     findByLeague: async (leagueId, includeInactive = false) =>
@@ -358,8 +359,6 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     },
     findDetailsByLeague: async (leagueId) => squads.where((row) => row.leagueId === leagueId).map(squadDetails),
     countActiveByLeague: unexercised('SquadRepository.countActiveByLeague'),
-    findByLeagueAndName: async (leagueId, name) =>
-      one(squads.where((row) => row.leagueId === leagueId && row.name === name)),
     // The adapter's @@unique([leagueId, name]), inactive teams included: a taken name is a taken key.
     create: async (row) => {
       if (squadNameTaken(row.leagueId, row.name, null)) throw await takenKeyError(UniqueKey.SQUAD_NAME);

@@ -1354,9 +1354,9 @@ model Squad {
   leagueId  String             @map("league_id") @db.Uuid
   /// Source: FK (User). Write: ONCE.
   createdBy String             @map("created_by") @db.Uuid
-  /// Unique in its league.
+  /// Unique in its league, case ignored (citext, #3183): "Eagles" and "eagles" are one name.
   /// Source: MEMBER (an owner or a commissioner). Write: UPDATED.
-  name      String
+  name      String             @db.Citext
   /// Source: MEMBER (an owner or a commissioner). Write: UPDATED.
   iconKey   PrismaSquadIconKey @default(CAPTAIN_SMILE_FIELD) @map("icon_key")
   /// Source: MEMBER (commissioner inactivates it). Write: UPDATED.
@@ -3243,7 +3243,9 @@ model Contest {
   leagueId                 String              @map("league_id") @db.Uuid
   /// Source: MEMBER (commissioner). Write: UPDATED.
   name                     String
-  /// Source: MEMBER (commissioner opens it) | SYSTEM (the contest lifecycle moves it to Live and Final, or back to Open). Write: UPDATED.
+  /// Moved only by a declared move of `CONTEST_STATUS_MOVES` through `ContestRepository.moveStatus`,
+  /// which `ContestLifecycle` alone calls; created in `CONTEST_INITIAL_STATUS` (#3160).
+  /// Source: MEMBER (commissioner opens it) | SYSTEM (the contest lifecycle moves it to Live and Final). Write: UPDATED.
   status                   PrismaContestStatus @default(DRAFT)
   /// Source: COPY (ContestConfigTemplate.contestType). Write: ONCE.
   contestType              PrismaContestType   @map("contest_type")
@@ -4241,7 +4243,9 @@ model ContestEntrySlot {
   contestId           String                   @map("contest_id") @db.Uuid
   /// Source: FK (ContestSeasonSlot). Write: ONCE.
   contestSeasonSlotId String                   @map("contest_season_slot_id") @db.Uuid
-  /// Source: MEMBER (submit) | SYSTEM (a random draw submits). Write: UPDATED.
+  /// Moved only by a declared move of `CONTEST_ENTRY_STATUS_MOVES` through `moveEntrySlotStatus`
+  /// (`adapters/contest-entry-slot-status.ts`), its one writer (#3160).
+  /// Source: MEMBER (submit, or an edit after submit) | SYSTEM (a random draw or a squares draw submits). Write: UPDATED.
   status              PrismaContestEntryStatus @default(DRAFT)
   /// Source: SYSTEM (when submitted). Write: UPDATED.
   submittedAt         DateTime?                @map("submitted_at") @db.Timestamptz
@@ -6597,7 +6601,7 @@ model SportLeagueSeasonCompetitionSeedGroup {
   /// Source: FK (SportLeagueCompetitionSeedGroup). Write: ONCE.
   seedGroupId                    String   @map("seed_group_id") @db.Uuid
   /// The group's name this Season, as the league publishes it: East, Fort Worth 1. Never translated.
-  /// Source: ADMIN (the root admin's Season seed group names PUT, the set-bracket-seeds skill). Write: UPDATED.
+  /// Source: ADMIN (`seedGroupNames` on the root admin's Season slot bracket seats PUT, the set-bracket-seeds skill). Write: UPDATED.
   name                           String   @db.VarChar(100)
   createdAt                      DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                      DateTime @updatedAt @map("updated_at") @db.Timestamptz

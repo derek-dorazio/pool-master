@@ -69,6 +69,12 @@ export const UpdateLeaguePlanRequestSchema = z.object({
 }).describe('A league\'s new plan.');
 export type UpdateLeaguePlanRequest = z.infer<typeof UpdateLeaguePlanRequestSchema>;
 
+const UpdateCustomerLeaguePlanRequestSchema = z.object({
+  plan: UpdateLeaguePlanRequestSchema.shape.plan.optional().describe('The plan to move the league to, any plan a root admin may pick. Left out, the plan is unchanged.'),
+  extendRenewalMonths: ExtendPlanRenewalRequestSchema.shape.months.optional().describe('How many months from now the league\'s gifted plan runs to, as extendLeaguePlanRenewal. Left out, the renewal date is unchanged.'),
+}).describe('A root admin\'s save of one league on Customers › Leagues (#3132): its plan and its gifted plan\'s end, written together or not at all.');
+export type UpdateCustomerLeaguePlanRequest = z.infer<typeof UpdateCustomerLeaguePlanRequestSchema>;
+
 export const ListSportLeaguesUsedQuerySchema = z.object({
   championshipYear: z.number().int().min(2000).max(9999).describe('The championship year to count, such as 2026: a contest counts in its Season\'s championship year.'),
   sportLeagueIds: z.array(z.uuid()).max(100).optional().describe('Sports leagues a page offers contests in that year: the answer says which of them a new contest would put over the plan\'s cap.'),
@@ -131,6 +137,7 @@ registerSchema('PlanEntitlementsDto', PlanEntitlementsDtoSchema);
 registerSchema('PlanFeatureGroupDto', PlanFeatureGroupDtoSchema);
 registerSchema('LeaguePlanListResponse', LeaguePlanListResponseSchema);
 registerSchema('UpdateLeaguePlanRequest', UpdateLeaguePlanRequestSchema);
+registerSchema('UpdateCustomerLeaguePlanRequest', UpdateCustomerLeaguePlanRequestSchema);
 registerSchema('ExtendPlanRenewalRequest', ExtendPlanRenewalRequestSchema);
 registerSchema('ExtendRunningPlanRenewalsResponse', ExtendRunningPlanRenewalsResponseSchema);
 registerSchema('ListSportLeaguesUsedQuery', ListSportLeaguesUsedQuerySchema);

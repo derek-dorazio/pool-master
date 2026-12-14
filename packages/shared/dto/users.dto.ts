@@ -92,13 +92,10 @@ export const UserProfileUpdateRequestSchema = z.object({
     .min(1)
     .max(100)
     .describe('Updated last name.'),
-}).describe("Profile update payload. Sent by the user themselves or by a root admin (access rule A6).");
+  username: UsernameInputSchema.optional().describe('Updated login username, unique across usernames AND emails because login accepts either (409 ACCOUNT_USERNAME_TAKEN). Left out, it is unchanged.'),
+  isRootAdmin: z.boolean().optional().describe('Whether the user holds the platform root-admin role after the save. Root admin only (403 otherwise); the platform keeps at least one root admin (409 ACCOUNT_LAST_ROOT_ADMIN), and a demotion revokes the user\'s sessions. Left out, it is unchanged.'),
+}).describe("Profile update payload: every field of one save, written together or not at all (#3132). Sent by the user themselves or by a root admin (access rule A6).");
 export type UserProfileUpdateRequest = z.infer<typeof UserProfileUpdateRequestSchema>;
-
-export const UserUsernameUpdateRequestSchema = z.object({
-  username: UsernameInputSchema.describe('Updated unique login username.'),
-}).describe('Username update payload.');
-export type UserUsernameUpdateRequest = z.infer<typeof UserUsernameUpdateRequestSchema>;
 
 export const UserPreferencesUpdateRequestSchema = z.object({
   timezone: z
@@ -151,11 +148,6 @@ export const UserDeleteRequestSchema = z.object({
 }).describe('Permanent-delete confirmation payload.');
 export type UserDeleteRequest = z.infer<typeof UserDeleteRequestSchema>;
 
-export const SetUserRootAdminRequestSchema = z.object({
-  isRootAdmin: z.boolean().describe('Whether the target user should hold the platform-level root-admin role after the change.'),
-}).describe('Root-admin role-change payload.');
-export type SetUserRootAdminRequest = z.infer<typeof SetUserRootAdminRequestSchema>;
-
 const SetUserStatusRequestSchema = z.object({
   status: UserStatusSchema.describe('The status the account should have after the change. Root admin only.'),
 }).describe('Root-admin status-change payload.');
@@ -166,11 +158,9 @@ registerSchema('UserDto', UserDtoSchema);
 registerSchema('MemberUserDto', MemberUserDtoSchema);
 registerSchema('UserResponse', UserResponseSchema);
 registerSchema('UserProfileUpdateRequest', UserProfileUpdateRequestSchema);
-registerSchema('UserUsernameUpdateRequest', UserUsernameUpdateRequestSchema);
 registerSchema('UserPreferencesUpdateRequest', UserPreferencesUpdateRequestSchema);
 registerSchema('UserPasswordChangeRequest', UserPasswordChangeRequestSchema);
 registerSchema('UserResetPasswordResponse', UserResetPasswordResponseSchema);
 registerSchema('UserDeleteRequest', UserDeleteRequestSchema);
-registerSchema('SetUserRootAdminRequest', SetUserRootAdminRequestSchema);
 registerSchema('SetUserStatusRequest', SetUserStatusRequestSchema);
 registerSchema('UserStatus', UserStatusSchema);

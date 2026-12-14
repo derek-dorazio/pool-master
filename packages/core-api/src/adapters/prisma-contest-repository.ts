@@ -11,12 +11,12 @@ import type {
   ContestRepository,
   ContestYearFull,
   ContestYearLimits,
-  ContestStatusTransition,
+  ContestStatusMoveWrite,
   DeletedDraftContest,
   DrawOwingReceipts,
   ReminderCheck,
 } from '@poolmaster/shared/db';
-import { compareCoveredSlots, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SeasonSlotStatus, type SlotKind, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES } from '@poolmaster/shared/domain';
+import { compareCoveredSlots, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SeasonSlotStatus, type SlotKind, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 import { neverOpeningDraft } from './never-opening-draft';
 import { slotLockingWithinWhere } from './prisma-lock';
@@ -227,7 +227,7 @@ export class PrismaContestRepository implements ContestRepository {
         data: {
           leagueId: contest.leagueId,
           name: contest.name,
-          status: contest.status,
+          status: CONTEST_INITIAL_STATUS,
           contestType: contest.contestType,
           sportLeagueSeasonId: contest.sportLeagueSeasonId,
           championshipYear: contest.championshipYear,
@@ -431,27 +431,30 @@ export class PrismaContestRepository implements ContestRepository {
     });
   }
 
-  async transitionStatus(id: string, transition: ContestStatusTransition): Promise<boolean> {
-    return (await this.transitionStatuses([id], transition)).length > 0;
-  }
-
   /**
-   * One guarded write. With `jobs`, the jobs for the contests it moved are written in the same
-   * transaction, so a move that rolls back queues nothing and a committed one never loses its job.
+   * The one write of a contest's status after its creation (#3160): one guarded write. With
+   * `jobs`, the jobs for the contests it moved are written in the same transaction, so a move
+   * that rolls back queues nothing and a committed one never loses its job.
    */
-  async transitionStatuses(ids: readonly string[], transition: ContestStatusTransition): Promise<string[]> {
+  async moveStatus(ids: readonly string[], move: ContestStatusMoveWrite): Promise<string[]> {
     if (ids.length === 0) return [];
-    const { jobs } = transition;
-    const move = async (db: PrismaClient | Prisma.TransactionClient): Promise<string[]> => {
+    const { jobs } = move;
+    const write = async (db: PrismaClient | Prisma.TransactionClient): Promise<string[]> => {
       const moved = (await db.contest.updateManyAndReturn({
-        where: { id: { in: [...ids] }, status: { in: [...transition.from] } },
-        data: toStatusTransitionData(transition),
+        where: { id: { in: [...ids] }, status: { in: [...move.from] } },
+        data: {
+          status: move.to,
+          ...(move.openedAt && { openedAt: move.openedAt }),
+          ...(move.nextReminderAt && { nextReminderAt: move.nextReminderAt }),
+          ...(move.endsAt && { endsAt: move.endsAt }),
+          ...(move.settledAt && { settledAt: move.settledAt }),
+        },
         select: { id: true },
       })).map((row) => row.id);
       if (jobs && moved.length > 0) await insertBackgroundJobs(db, jobs(moved));
       return moved;
     };
-    return forgettingReads(ReadMemoKey.contest, () => (jobs ? this.prisma.$transaction(move) : move(this.prisma)));
+    return forgettingReads(ReadMemoKey.contest, () => (jobs ? this.prisma.$transaction(write) : write(this.prisma)));
   }
 
   async replaceCoveredSlots(id: string, seasonSlotIds: readonly string[], whileIn: readonly Contest['status'][]): Promise<boolean> {
@@ -713,13 +716,3 @@ async function yearWithoutRoom(
     : null;
 }
 
-/** The columns a status move writes: the status, and each moment it sets. */
-function toStatusTransitionData(transition: ContestStatusTransition): Prisma.ContestUpdateManyMutationInput {
-  return {
-    status: transition.to,
-    ...(transition.openedAt && { openedAt: transition.openedAt }),
-    ...(transition.nextReminderAt && { nextReminderAt: transition.nextReminderAt }),
-    ...(transition.endsAt && { endsAt: transition.endsAt }),
-    ...(transition.settledAt && { settledAt: transition.settledAt }),
-  };
-}

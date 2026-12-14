@@ -11,7 +11,7 @@
 
 import { z } from 'zod';
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 
@@ -84,7 +84,7 @@ export const RESETTLE_GIVE_UP_AFTER_MS = 24 * 60 * 60 * 1000;
  * the slot twice and queue two contest jobs for each contest, each keyed by its own request.
  */
 export function resettleSlotContestsJob(
-  jobs: Pick<BackgroundJobQueue, 'request'>,
+  jobs: JobRequests,
   payload: { of: ResettleOf; seasonSlotId: string; sportEventId: string; requestedAt: Date; askedAt?: Date },
   runAt?: Date,
 ): BackgroundJobRequest {
@@ -119,7 +119,7 @@ export const resettleCorrectedSlotHandler: DomainEventHandler<typeof DomainEvent
  * The job that settles one contest again. Keyed by the contest and the request, so a retry of the
  * slot's job queues no second one while the first waits: twins could run at once and both email.
  */
-export function resettleContestJob(jobs: Pick<BackgroundJobQueue, 'request'>, payload: { contestId: string; seasonSlotId: string; requestedAt: string }): BackgroundJobRequest {
+export function resettleContestJob(jobs: JobRequests, payload: { contestId: string; seasonSlotId: string; requestedAt: string }): BackgroundJobRequest {
   return jobs.request(BackgroundJobType.RESETTLE_CONTEST, payload, {
     dedupeKey: `${BackgroundJobType.RESETTLE_CONTEST}:${payload.contestId}:${payload.requestedAt}`,
   });
@@ -131,7 +131,7 @@ export function resettleContestJob(jobs: Pick<BackgroundJobQueue, 'request'>, pa
  * second one while the first waits.
  */
 export function closeResettledSlotFindingsJob(
-  jobs: Pick<BackgroundJobQueue, 'request'>,
+  jobs: JobRequests,
   payload: { of: ResettleOf; seasonSlotId: string; sportEventId: string; requestedAt: string; askedAt: string },
   now: Date,
 ): BackgroundJobRequest {

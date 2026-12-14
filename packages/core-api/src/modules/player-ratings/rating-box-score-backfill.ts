@@ -30,12 +30,13 @@ import {
   JobErrorType,
   backgroundJobTypesOfKind,
   syncSeasonStateOf,
-  type BackgroundJobOutcome,
+  type BackgroundJobRequest,
   type ProviderCode,
 } from '@poolmaster/shared/domain';
 import type { IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
 import { schedulePolicyDelayMs } from '../../core/schedule-policy-delay';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
+import { QueuesJobs, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import { PermanentBackgroundJobError, type BackgroundJobContext } from '../background-jobs/background-job-runner';
 import type { DeferredJobError } from '../background-jobs/job-error-type';
 import type { GameBoxScoreSync } from '../ingestion/stats/game-box-score-sync';
@@ -64,7 +65,7 @@ export interface RatingBoxScoreBackfillDeps {
   /** The Provider row of a code, as the job queue keys a sync job to it; undefined for a code with no row. */
   providerIdOf: (code: ProviderCode) => string | undefined;
   boxScores: Pick<GameBoxScoreSync, 'syncGames'>;
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  jobs: JobRequests;
   now: Clock;
 }
 
@@ -75,19 +76,26 @@ export interface RatingBoxScoreBackfillResult {
   sportEventId: string | null;
   gamesAsked: number;
   rowsWritten: number;
-  /** Whether another run was queued for the Games still missing. */
+  /** Whether another run was asked for, for the Games still missing. */
   continued: boolean;
+}
+
+/** One run's record, and its own next run when Games remain. */
+interface RatingBoxScoreBackfillRun {
+  result: RatingBoxScoreBackfillResult;
+  next?: BackgroundJobRequest;
 }
 
 export class RatingBoxScoreBackfill {
   constructor(private readonly deps: RatingBoxScoreBackfillDeps) {}
 
-  async run(payload: BackfillRatingBoxScoresJobPayload, context: Pick<BackgroundJobContext, 'renewLease'>): Promise<BackgroundJobOutcome> {
-    const result = await this.backfill(payload, context);
-    return { changedCount: result.rowsWritten, result: { ...result } };
+  async run(payload: BackfillRatingBoxScoresJobPayload, context: Pick<BackgroundJobContext, 'renewLease'>): Promise<BackgroundJobAnswer> {
+    const { result, next } = await this.backfill(payload, context);
+    const outcome = { changedCount: result.rowsWritten, result: { ...result } };
+    return next === undefined ? outcome : new QueuesJobs([next], () => outcome);
   }
 
-  private async backfill(payload: BackfillRatingBoxScoresJobPayload, context: Pick<BackgroundJobContext, 'renewLease'>): Promise<RatingBoxScoreBackfillResult> {
+  private async backfill(payload: BackfillRatingBoxScoresJobPayload, context: Pick<BackgroundJobContext, 'renewLease'>): Promise<RatingBoxScoreBackfillRun> {
     const nothing = { sportEventId: null, gamesAsked: 0, rowsWritten: 0, continued: false };
     const sportLeague = await this.deps.sportLeagues.findById(payload.sportLeagueId);
     if (!sportLeague) throw new PermanentBackgroundJobError(`Sport league ${payload.sportLeagueId} no longer exists`);
@@ -96,7 +104,7 @@ export class RatingBoxScoreBackfill {
     const league = { sportLeagueId: sportLeague.id, sportLeagueProviderMappingId: mapping.id };
 
     const offering = await this.deps.dueWork.findPlayerPickLeagueIds({ leagues: [league] });
-    if (!offering.has(sportLeague.id)) return { ...nothing, skipped: 'NO_PLAYER_PICK_CONTEST' };
+    if (!offering.has(sportLeague.id)) return { result: { ...nothing, skipped: 'NO_PLAYER_PICK_CONTEST' } };
 
     const now = this.now();
     const nextRunAt = new Date(now.getTime() + await this.boxScoreIntervalMs(league, now));
@@ -107,24 +115,24 @@ export class RatingBoxScoreBackfill {
 
     const asked = new Set(payload.askedGameIds);
     const remaining = (await this.deps.ratings.findMissingWindowGames(sportLeague.id)).filter((game) => !asked.has(game.sportEventRoundMatchGameId));
-    if (remaining.length === 0) return nothing;
+    if (remaining.length === 0) return { result: nothing };
 
     const sportEventId = remaining[0].sportEventId;
     const gameIds = remaining.filter((game) => game.sportEventId === sportEventId).map((game) => game.sportEventRoundMatchGameId);
     const read = await this.deps.boxScores.syncGames(sportLeague.id, gameIds);
     if (!await context.renewLease()) throw new Error(`Another try took over ${sportLeague.name}'s rating box score backfill`);
-    if (!read.planHasStats) return { ...nothing, sportEventId, gamesAsked: gameIds.length, skipped: 'PLAN_HAS_NO_STATS' };
+    if (!read.planHasStats) return { result: { ...nothing, sportEventId, gamesAsked: gameIds.length, skipped: 'PLAN_HAS_NO_STATS' } };
 
     const next: BackfillRatingBoxScoresJobPayload = {
       sportLeagueId: sportLeague.id,
       askedGameIds: [...asked, ...gameIds],
     };
     const continued = remaining.some((game) => game.sportEventId !== sportEventId);
-    if (continued) {
-      // poolmaster-allow-direct-job: the backfill queues its own next run, one interval later
-      await this.deps.jobs.enqueueAll([backfillRatingBoxScoresRequest(this.deps.jobs, next, { providerCode: mapping.providerCode, runAt: nextRunAt })]);
-    }
-    return { sportEventId, gamesAsked: gameIds.length, rowsWritten: read.rowsWritten, continued };
+    return {
+      result: { sportEventId, gamesAsked: gameIds.length, rowsWritten: read.rowsWritten, continued },
+      // Its own next run, one interval later, while Games remain.
+      ...(continued && { next: backfillRatingBoxScoresRequest(this.deps.jobs, next, { providerCode: mapping.providerCode, runAt: nextRunAt }) }),
+    };
   }
 
   /** The league's BOX_SCORES interval for its Season state now, as the sync tick reads it. */

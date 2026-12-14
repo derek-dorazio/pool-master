@@ -151,7 +151,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       tags: TAGS,
       summary: 'List sport events',
       description:
-        'One list of sport events, never paged: one Season\'s (`sportLeagueSeasonId`), one sport league\'s across its Seasons (`sportLeagueId`), or a sport\'s events in some statuses (`sport` with `status`). Exactly one is named, so the list never reads every event: 400 SPORT_EVENT_FILTER_REQUIRED otherwise. A root admin may read any of the three. Any other signed-in user, for contest setup, may list only one Season\'s events or a sport\'s in the statuses that can still take a contest (SCHEDULED, IN_PROGRESS), only of sport leagues switched on: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise (#1348). '
+        'One list of sport events, never paged: one Season\'s (`sportLeagueSeasonId`), one sport league\'s across its Seasons (`sportLeagueId`), or a sport\'s events a contest can be made on now (`sport`), soonest first. Exactly one is named, so the list never reads every event: 400 SPORT_EVENT_FILTER_REQUIRED otherwise. A root admin may read any of the three. Any other signed-in user, for contest setup, may list one Season\'s events or a sport\'s events a contest can be made on, only of sport leagues switched on; naming a sport league\'s whole list answers 403 ROOT_ADMIN_ACCESS_REQUIRED (#1348). '
         + 'Each event carries its loaded field '
         + 'size, contest-setup readiness and tier count; a root admin\'s list also carries each event\'s adminCounts. '
         + 'DRAFT events (not yet released for contests) are listed for a root admin only.',
@@ -708,11 +708,12 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       tags: TAGS,
       summary: 'Set a Season slot\'s bracket seats',
       description: 'A root admin sets seats on one Season slot from the published bracket (#2053), all or none, before or after an event plays it: each to one of the Season\'s `teams`, or empty. '
+        + 'The same save may name seed groups of the slot\'s competition this Season (10h.2f, `seedGroupNames`, #3132), written first in the one transaction: a March Madness region\'s name from the committee\'s bracket ("East"), or a women\'s regional\'s host city. Only a group that takes a name each Season (`namedPerSeason`) takes one; a seated event\'s SEATS_FILLED ready check waits for every such name. A name can be corrected at any time, release included (send names without `seats`): every match read shows the new name at once, since nothing copies it. A null name clears it; groups left out keep theirs. '
         + 'Seats left out keep their team. The events sync places a series in the slot of the match its teams hold, so setting the first round\'s seats lets the postseason\'s event be made. '
         + 'Where an event plays the slot, its field rows are read with the seats\' seeds (a seat is a seed\'s one home) and its BRACKET_SEATS_EMPTY finding follows. The change and who made it are logged. '
         + '404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot, BRACKET_SEAT_TEAM_NOT_IN_SEASON for a team that is not one of the Season\'s, '
         + 'BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat\'s conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition\'s seats, BRACKET_SEAT_FED_BY_PLAY_IN for a team on a seat a play-in link fills, '
-        + 'BRACKET_SEATS_SET_IN_FUTURE for a `teamsSetAt` after now. Root admin only.',
+        + 'BRACKET_SEATS_SET_IN_FUTURE for a `teamsSetAt` after now, SEED_GROUP_LISTED_TWICE, SEED_GROUP_NOT_IN_COMPETITION, SEED_GROUP_NOT_NAMED_PER_SEASON for a group whose name holds every Season. A refused part leaves nothing written. Root admin only.',
       operationId: 'setSeasonSlotBracketSeats',
       params: {
         type: 'object',
@@ -763,27 +764,6 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       response: { 200: schemaRef('SeasonSeedGroupListResponse'), ...errors(401, 403, 404) },
     },
     handler: handler.getSeasonSeedGroups,
-  });
-
-  fastify.put('/season-slots/:seasonSlotId/seed-group-names', {
-    ...write,
-    schema: {
-      tags: TAGS,
-      summary: 'Name a Season slot\'s seed groups this Season',
-      description: 'A root admin names seed groups of the slot\'s competition for its Season (10h.2f), all or none: a March Madness region\'s name from the committee\'s bracket ("East"), or a women\'s regional\'s host city. '
-        + 'Only a group that takes a name each Season (`namedPerSeason`) takes one; a seated event\'s SEATS_FILLED ready check waits for every such name. A name can be corrected at any time, release included: every match read shows the new name at once, since nothing copies it. '
-        + 'A null name clears it; groups left out keep theirs. Answers every group of the competition. The change and who made it are logged. One statement per group named. '
-        + '404 SEASON_SLOT_NOT_FOUND. 422 SEED_GROUP_LISTED_TWICE, SEED_GROUP_NOT_IN_COMPETITION, SEED_GROUP_NOT_NAMED_PER_SEASON for a group whose name holds every Season. Root admin only.',
-      operationId: 'setSeasonSeedGroupNames',
-      params: {
-        type: 'object',
-        required: ['seasonSlotId'],
-        properties: { seasonSlotId: uuid },
-      },
-      body: schemaRef('SetSeasonSeedGroupNamesRequest'),
-      response: { 200: schemaRef('SeasonSeedGroupListResponse'), ...errors(400, 401, 403, 404, 422) },
-    },
-    handler: handler.setSeasonSeedGroupNames,
   });
 
   fastify.put('/seasons/:sportLeagueSeasonId/teams', {

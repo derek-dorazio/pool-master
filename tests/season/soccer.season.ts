@@ -4,13 +4,11 @@
  * matches played through the sync and the contests settled. See `season.season.ts` for what the
  * suite proves and `README.md` for how a run is built.
  */
-import { sleep } from './harness';
-import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, openFindings, pickSlot, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean } from './journey';
+import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, kickOffNow, openFindings, pickSlot, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { SoccerWorld } from './world/soccer-world';
 
-const KICKOFF_LEAD_MS = 4 * 60 * 1000;
 /** The world has no season before this one, so no team has a rating to order a field by. */
 const EXPECTED_WARNINGS = ['FIELD_HAS_NO_ORDER WARNING'];
 
@@ -37,8 +35,8 @@ test('a synced soccer season\'s matchweek pick\'em and survivor are set up in tw
   const year = await championshipYearOfItsOwn(run.admin);
   const league = await addSyncedSeason(run, 'epl', 'epl', year);
 
-  // A match in every matchweek, all kicking off together soon, a second apart.
-  const firstKickoff = Date.now() + KICKOFF_LEAD_MS;
+  // A match in every matchweek, all kicking off together later, a second apart.
+  const firstKickoff = Date.now() + SCHEDULE_AHEAD_MS;
   league.slots.forEach((slot, index) => {
     const round = slot.place?.place;
     if (round === null || round === undefined) throw new Error(`The Premier League's slot ${slot.key} has no feed place`);
@@ -83,8 +81,8 @@ test('a synced soccer season\'s matchweek pick\'em and survivor are set up in tw
     plays.push({ castLeague, pickEm, survivor, skipper });
   }
 
-  // Every match kicks off, then the home side wins every one; the sync reads it.
-  await sleep(Math.max(0, firstKickoff + league.slots.length * 1000 + 5_000 - Date.now()));
+  // The vendor brings every match forward to kick off now, then the home side wins every one; the sync reads it.
+  await kickOffNow(run, league, released.map((event) => event.id), (to) => world.bringForward(world.matches, to));
   for (const match of world.matches) world.finish(match, 2, 1);
   await syncScores(run, released.map((event) => event.id));
 

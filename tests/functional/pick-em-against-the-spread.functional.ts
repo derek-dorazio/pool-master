@@ -24,11 +24,9 @@ import {
 } from '@poolmaster/shared/generated/hey-api';
 import {
   ContestEntryStatus,
-
   ContestStatus,
   GamePickBasis,
   ScoringDefinition,
-  MatchSide,
   ParticipantStandingStatus,
   PickEmMode,
   PickOutcome,
@@ -48,7 +46,7 @@ import {
   getFunctionalPrisma,
 } from './setup';
 import { expectDefined } from '../support/expect-defined';
-import { AWAY_SIDE, HOME_SIDE, pickSideOf } from '../support/match-sides';
+import { AWAY_SIDE, HOME_SIDE, MatchSide, pickSideOf } from '../support/match-sides';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { standardPricingFor } from './standard-pricing';
 import { expectMatchesSchema } from '../support/expect-matches-schema';

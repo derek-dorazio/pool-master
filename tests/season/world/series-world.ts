@@ -9,6 +9,7 @@
  * stands at each request.
  */
 import { pagedRoute, type FakeRequest, type FakeRoute } from '../../support/balldontlie-fake-api';
+import { shiftStarts } from './starts';
 
 /** The first vendor id of the world's roster players: each team's ten follow the one before. */
 const ROSTER_FIRST_ID = 85_001;
@@ -381,6 +382,11 @@ export class SeriesWorld {
     const game: SeriesGameRow = { id: this.nextGameId++, season, kind, at, home, visitor, state: 'scheduled', homeScore: 0, visitorScore: 0 };
     this.games.push(game);
     return game;
+  }
+
+  /** The vendor brings the games forward, the earliest to start at `to`, keeping their gaps; answers the last start. */
+  bringForward(games: readonly SeriesGameRow[], to: Date): Date {
+    return shiftStarts(games, to, (game) => game.at, (game, at) => { game.at = at; });
   }
 
   /** Finishes a game with its final score. */

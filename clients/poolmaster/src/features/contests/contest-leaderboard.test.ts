@@ -6,10 +6,7 @@ import type {
   SportEventParticipantRoundDto,
 } from '@/lib/api';
 import { buildLeaderboardView, type LeaderboardPickRow, type LeaderboardView } from './contest-leaderboard';
-import {
-  formatCurrentRoundLabel,
-  resolveRoundNumbers,
-} from './contest-leaderboard-rounds';
+import { formatCurrentRoundLabel } from './contest-leaderboard-rounds';
 import { formatThru } from './scoring-family-ui/stroke-play';
 
 /** The round columns stroke play adds after THR, as round numbers. */
@@ -124,6 +121,7 @@ function responseFixture(
     unplayedRoundToPar: 8,
     unplayedRoundToParText: '+8',
     currentRound: null,
+    roundNumbers: [],
     participants: [],
     entries: [],
     asOf: null,
@@ -145,25 +143,6 @@ describe('formatCurrentRoundLabel', () => {
   it('labels a finished round', () => {
     expect(formatCurrentRoundLabel({ roundNumber: 4, isComplete: true }, numberedRound))
       .toBe('Round 4 — Complete');
-  });
-});
-
-describe('resolveRoundNumbers', () => {
-  it('returns no columns for a field with no rounds', () => {
-    expect(resolveRoundNumbers([participantFixture({ id: 'sep-1' })])).toEqual([]);
-  });
-
-  it('unions the field\'s round numbers in order, without duplicating a shared round', () => {
-    expect(resolveRoundNumbers([
-      participantFixture({
-        id: 'sep-1',
-        rounds: [roundFixture({ roundNumber: 2 }), roundFixture({ roundNumber: 1 })],
-      }),
-      participantFixture({
-        id: 'sep-2',
-        rounds: [roundFixture({ roundNumber: 1 }), roundFixture({ roundNumber: 3 })],
-      }),
-    ])).toEqual([1, 2, 3]);
   });
 });
 
@@ -235,6 +214,7 @@ describe('buildLeaderboardView', () => {
     // The whole strokes-vs-to-par rule is the scoring definition's; this proves the view
     // routes each cell through it rather than deciding for itself.
     const view = buildLeaderboardView(responseFixture({
+      roundNumbers: [1, 2],
       participants: [rory],
       entries: [entryFixture({
         picks: [pickFixture({
@@ -251,7 +231,7 @@ describe('buildLeaderboardView', () => {
     expect(view.footnote).toBeNull();
   });
 
-  it('shows a cut golfer\'s contest score with the contest\'s unplayed-round score against par in each unplayed round, adding columns for rounds nobody has played yet', () => {
+  it('shows a cut golfer\'s contest score with the contest\'s unplayed-round score against par in each unplayed round, under the round columns the API sends, rounds nobody has played yet among them', () => {
     const cut = participantFixture({
       id: 'sep-cut',
       name: 'Cut Golfer',
@@ -262,6 +242,7 @@ describe('buildLeaderboardView', () => {
       ],
     });
     const view = buildLeaderboardView(responseFixture({
+      roundNumbers: [1, 2, 3, 4],
       participants: [cut],
       entries: [entryFixture({
         picks: [pickFixture({
@@ -341,6 +322,7 @@ describe('buildLeaderboardView', () => {
   it('shows no total for an entry with nothing scored yet while others are scored', () => {
     // Rory's rounds give the field its round columns; the unscored pick has a gap in each.
     const view = buildLeaderboardView(responseFixture({
+      roundNumbers: [1, 2],
       participants: [rory, unscored],
       entries: [entryFixture({
         displayPosition: null,
@@ -417,10 +399,11 @@ describe('buildLeaderboardView', () => {
     expect(view.entries[0].picks.map((pick) => pick.pickId)).toEqual(['pick-1']);
   });
 
-  it('pads a golfer\'s row to the field\'s round columns', () => {
-    // Scottie has only round 1; Rory's round 2 still creates the column, so the cell is a gap
+  it('pads a golfer\'s row to the round columns the API sends', () => {
+    // Scottie has only round 1; the board's round 2 column still shows, so the cell is a gap
     // rather than a shifted score.
     const view = buildLeaderboardView(responseFixture({
+      roundNumbers: [1, 2],
       participants: [rory, scottie],
       entries: [entryFixture({
         picks: [
@@ -442,7 +425,7 @@ describe('buildLeaderboardView', () => {
   });
 
   it('returns no entries for a contest nobody has entered', () => {
-    const view = buildLeaderboardView(responseFixture({ participants: [rory] }));
+    const view = buildLeaderboardView(responseFixture({ participants: [rory], roundNumbers: [1, 2] }));
 
     expect(view.entries).toEqual([]);
     expect(roundNumbersOf(view)).toEqual([1, 2]);

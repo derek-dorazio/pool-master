@@ -476,8 +476,7 @@ describe('Contract verification (root admin)', () => {
     const rootAdmin = await createTestUser({ displayName: 'Root Admin Filter Required', isRootAdmin: true });
     const refusals: Array<{ url: string; code: string }> = [
       { url: '/api/v1/events', code: 'SPORT_EVENT_FILTER_REQUIRED' },
-      // #2983 — exactly one list: a sport needs its statuses, and two lists are never mixed.
-      { url: '/api/v1/events?sport=GOLF', code: 'SPORT_EVENT_FILTER_REQUIRED' },
+      // #2983 — exactly one list: two lists are never mixed.
       { url: `/api/v1/events?sportLeagueId=${randomUUID()}&sportLeagueSeasonId=${randomUUID()}`, code: 'SPORT_EVENT_FILTER_REQUIRED' },
       { url: '/api/v1/participants', code: 'SEARCH_TERM_REQUIRED' },
       { url: '/api/v1/participants?q=ab', code: 'SEARCH_TERM_REQUIRED' },
@@ -500,8 +499,6 @@ describe('Contract verification (root admin)', () => {
       `/api/v1/participants?sportLeagueId=${sportLeagueId}`,
       '/api/v1/participants?q=scheffler',
       `/api/v1/participants/${randomUUID()}/provider-mappings`,
-      '/api/v1/events?sport=GOLF&status=DRAFT',
-      '/api/v1/events?sport=GOLF&status=SCHEDULED&status=COMPLETED',
       `/api/v1/events?sportLeagueId=${sportLeagueId}`,
     ];
     for (const url of refused) {
@@ -520,7 +517,8 @@ describe('Contract verification (root admin)', () => {
     }
 
     const answered = [
-      '/api/v1/events?sport=GOLF&status=SCHEDULED&status=IN_PROGRESS',
+      // #3142 — a sport's events a contest can be made on: the API decides which.
+      '/api/v1/events?sport=GOLF',
       `/api/v1/events?sportLeagueSeasonId=${randomUUID()}`,
     ];
     for (const url of answered) {
@@ -597,17 +595,16 @@ describe('Contract verification (root admin)', () => {
     expect(detailRes.json<UserResponse>().user.id).toBe(rootAdmin.user.id);
     expect(detailRes.json()).not.toHaveProperty('viewerAuthority');
 
+    // #3132: the role is part of the one profile save.
     const setRootAdminRes = await getApp().inject({
-      method: 'POST',
-      url: `/api/v1/users/${targetUser.user.id}/root-admin`,
+      method: 'PUT',
+      url: `/api/v1/users/${targetUser.user.id}/profile`,
       headers: rootAdmin.headers,
-      payload: {
-        isRootAdmin: true,
-        reason: 'Contract verification',
-      },
+      payload: { email: targetUser.user.email, firstName: targetUser.user.firstName, lastName: targetUser.user.lastName, isRootAdmin: true },
     });
     expect(setRootAdminRes.statusCode).toBe(200);
-    expect(SuccessResponseSchema.safeParse(setRootAdminRes.json()).success).toBe(true);
+    expect(UserResponseSchema.safeParse(setRootAdminRes.json()).success).toBe(true);
+    expect(setRootAdminRes.json<UserResponse>().user.isRootAdmin).toBe(true);
 
     const resetPasswordRes = await getApp().inject({
       method: 'POST',
@@ -1060,12 +1057,10 @@ describe('Contract verification (root admin)', () => {
     expect(userRes.json<ErrorEnvelope>().error.code).toBe('USER_NOT_FOUND');
 
     const missingRoleChangeRes = await getApp().inject({
-      method: 'POST',
-      url: '/api/v1/users/00000000-0000-0000-0000-000000000000/root-admin',
+      method: 'PUT',
+      url: '/api/v1/users/00000000-0000-0000-0000-000000000000/profile',
       headers: rootAdmin.headers,
-      payload: {
-        isRootAdmin: true,
-      },
+      payload: { email: 'missing-role-change@integration.test', firstName: 'Missing', lastName: 'User', isRootAdmin: true },
     });
     expect(missingRoleChangeRes.statusCode).toBe(404);
     expect(ErrorEnvelopeSchema.safeParse(missingRoleChangeRes.json()).success).toBe(true);

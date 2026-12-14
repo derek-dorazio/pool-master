@@ -55,8 +55,8 @@ inferred*).
    sync links it. Then resolve the warning.
    **Name the regions.** A seed group whose `namedPerSeason` is true (a March Madness region) takes
    its name each Season from the published bracket ("South", "Fort Worth 1"): `PUT
-   /api/v1/events/season-slots/:seasonSlotId/seed-group-names` with `{ names: [{ seedGroupId, name }] }` (`null` clears one), or fill
-   the names in the same Seeds dialog. Name the group by where its winner goes, never by the order
+   /api/v1/events/season-slots/:seasonSlotId/bracket-seats` with `{ seedGroupNames: [{ seedGroupId, name }] }` (`null` clears one;
+   send `seats` in the same body to set both in one save), or fill the names in the same Seeds dialog. Name the group by where its winner goes, never by the order
    the paste lists the regions: REGION_1's winner meets REGION_2's in the first national semifinal,
    as each group's description says. A name can be corrected after the event is released, and
    every match reads it at once.

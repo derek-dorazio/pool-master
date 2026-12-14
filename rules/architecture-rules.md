@@ -364,9 +364,16 @@ provider loops, the email sender), and prod runs more than one task. So that a j
 - **Every job request names a dedupe key** (#3015), built from the ids of what the job is
   about (`<TYPE>:<id>`), so a double-submitted request, a retried write or a second sweep before
   the first job runs queues nothing more: the waiting job absorbs it. Where a second job does no
-  harm (each carries ids the other does not, and running twice changes nothing), the line before
-  the request says why: `// No dedupe: <reason>`. `poolmaster/job-request-dedupe-key` (ESLint)
-  refuses a request with neither.
+  harm (each carries ids the other does not, and running twice changes nothing), the request
+  passes `dedupeKey: null` and the line before says why. The type holds it:
+  `BackgroundJobOptions.dedupeKey` is required, so a request that names neither does not compile.
+- **A job never calls the queue** (#3152). A handler whose run queues jobs (its own next run, or
+  one job per contest, cup or league of its subject) builds the requests with `JobRequests` and
+  answers them in `QueuesJobs`; the runner writes them with the job's outcome in one unit of
+  work, so a try that throws or loses its claim queues none. Its next run is a request for its
+  own type, with its own payload, time and dedupe key. A handler holds `JobRequests`, which
+  builds and writes nothing; `JobStarter` (`enqueueAll`, `enqueueRequestReturning`) is for what
+  starts work with no write behind it: a sweep, an admin or webhook route, and the runner.
 - **A job payload holds only ids, the moment of the change and who asked** (#3014): the ids of
   its subject, the time the change happened (`settleAt`, `ratedAt`) and the person or run that
   asked. It holds no feed data and no fact a row already holds: the job reads those as it runs.
@@ -715,14 +722,29 @@ model's unique keys (read from the Prisma DMMF) with a plain value.
   typed edit lists the columns it may change (`Partial<Pick<Squad, 'name' | 'iconKey'>>`), and
   only columns the schema's `///` marks writable after create. `poolmaster/no-catch-all-updates`
   holds this in `packages/shared/db/*ports.ts`.
-- **A status column moves only through a guarded write.** A write that sets a status (a column
+- **A lifecycle status has one transition table, one move method and one writer.** The table
+  lives in `packages/shared/domain` (`X_STATUS_MOVES`, `as const satisfies StatusMoves<Status>`,
+  with the status a row is created in beside it), and the move type is derived from it
+  (`status-moves.ts`: `StatusMove`, `FromsInto`), so a move the table does not declare does not
+  compile. The repository port has one `moveStatus` method taking that move: a guarded write
+  (`where status in from`) that answers what it moved. No other port input carries the column,
+  and create names no status (the adapter writes the initial one). A list of "statuses X may
+  happen from" is read from the table (`fromsInto`, `isDeclaredStatusMove`), never written beside
+  it. Inside the adapters, the column is written only in its owner's file: a second adapter that
+  must move it calls the owner's function inside its own transaction (`moveEntrySlotStatus` in
+  `adapters/contest-entry-slot-status.ts` is the example). `poolmaster/guarded-status-writes`
+  holds the owner file, with no marker and no exception, and refuses to run when a table has no
+  owner named. Contest and contest entry slot status are held this way; the other statuses
+  follow (#3160), and until each has its table the next bullet holds it.
+- **A status column with no table yet moves only through a guarded write.** A write that sets a status (a column
   named `status` or `…Status`) names the status it moves from in its `where` (`updateMany`, or
   `updateManyAndReturn` to answer the row), so a request that read the row before another
   committed matches nothing instead of overwriting it, and the method answers whether its move
   won (null or false); the caller refuses the loser with its typed error. Where a status is not a
   state the row moves through by request (the feed's value replacing the last one, an attribute
   an admin sets to anything, rows already locked in the same transaction), the method's JSDoc
-  says so on a line starting `Unguarded:` with the reason, and review holds the reason.
+  says so on a line starting `Unguarded:` with the reason, and review holds the reason. New code
+  adds no `Unguarded:` line: it gives the status a table.
   `poolmaster/guarded-status-writes` holds this in `packages/core-api/src`. The defect it
   prevents: an invitation revoke read PENDING, an accept committed, and the revoke's write by id
   left the invitation REVOKED with the invitee seated (#2981).

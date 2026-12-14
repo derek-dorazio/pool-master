@@ -9,6 +9,7 @@ import { CupCrowningService, type CupCrowningServiceDeps } from '../../../packag
 import { DISCARD_BACKGROUND_JOB, RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { CUP_CROWNING_GRACE_MS, CrownDueCupsOf } from '../../../packages/core-api/src/modules/cups/cup-crowning-job-requests';
 import type { CupCrowning, CupCrowningHold } from '../../../packages/core-api/src/modules/cups/service';
+import { endOfAnswer } from '../../support/job-answers';
 
 const NOW = new Date('2026-12-01T12:00:00.000Z');
 
@@ -59,13 +60,16 @@ function build({ counting = [], covering = [], stored = [], due = [], lostRace =
       raise: async (findings) => { raised.push(...findings); },
       resolveOfCup: async ({ cupId }) => { resolved.push(cupId); return 1; },
     },
-    jobs: {
-      request: (type, payload, options) => ({ type, payload, dedupeKey: options?.dedupeKey, start: options?.start ?? { trigger: JobTrigger.SCHEDULE } }),
-      enqueueAll: async (requests) => { queued.push(requests); return requests.length; },
-    },
+    jobs: { request: (type, payload, options) => ({ type, payload, dedupeKey: options.dedupeKey ?? undefined, start: options.start ?? { trigger: JobTrigger.SCHEDULE } }) },
     now: () => now,
   };
-  return { service: new CupCrowningService(deps), crowned, raised, ensured, resolved, queued };
+  const service = new CupCrowningService(deps);
+  /** The job as the runner ends it: the jobs it answers are queued in one insert, and its end is told how many were written. */
+  const crownDueCups = async (payload: Parameters<CupCrowningService['crownDueCups']>[0]) => endOfAnswer(
+    await service.crownDueCups(payload),
+    async (requests) => { queued.push(requests); return requests.length; },
+  );
+  return { service: { crownDueCups, flagCrownedCupCorrection: service.flagCrownedCupCorrection.bind(service) }, crowned, raised, ensured, resolved, queued };
 }
 
 describe('crowning the cups a final contest counts (#2036)', () => {
@@ -123,7 +127,7 @@ describe('crowning the cups a finished slot covers (#2036)', () => {
     const { service, queued } = build({});
 
     await expect(service.crownDueCups(SLOT_RUN)).resolves.toBe(DISCARD_BACKGROUND_JOB);
-    expect(queued).toEqual([[]]);
+    expect(queued).toEqual([]);
   });
 });
 

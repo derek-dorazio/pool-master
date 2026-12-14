@@ -5,6 +5,7 @@ import {
   BackgroundJobRunner,
   DISCARD_BACKGROUND_JOB,
   PermanentBackgroundJobError,
+  QueuesJobs,
   RunAgainLater,
   readBackgroundJobMaxTasks,
   readBackgroundJobPollMs,
@@ -154,6 +155,83 @@ describe('background job runner (#1440)', () => {
 
     expect(jobs.rows).toEqual([]);
     expect(logger.info).toHaveBeenCalledWith(expect.objectContaining({ action: 'backgroundJobs.discarded' }), expect.any(String));
+  });
+
+  describe('a handler that answers the jobs its run queues (#3152)', () => {
+    const NEXT_RUN = new Date(START + 30 * MINUTE);
+    /** The run's own next run, under a key, and one job of another event. */
+    const answered = (queue: BackgroundJobQueue) => [
+      queue.request(BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(1), { runAt: NEXT_RUN, dedupeKey: 'next-run' }),
+      queue.request(BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(2), { runAt: NEXT_RUN, dedupeKey: 'other-event' }),
+    ];
+    const queuedByTheRun = (jobs: InMemoryBackgroundJobs) => jobs.rows.filter((row) => row.status === BackgroundJobStatus.QUEUED).map((row) => ({ payload: row.payload, runAt: row.runAt, dedupeKey: row.dedupeKey, trigger: row.trigger }));
+
+    it('queues the jobs with the outcome, each started by the job, and tells the answer how many were written', async () => {
+      const ends: number[] = [];
+      const { jobs, runner, queue } = setup({ handler: async () => new QueuesJobs(answered(queue), (queued) => { ends.push(queued); return { changedCount: queued }; }) });
+      await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(), { start: TEST_JOB_START });
+
+      await runner.drain();
+
+      expect(ends).toEqual([2]);
+      expect(jobs.rows[0]).toMatchObject({ status: BackgroundJobStatus.SUCCEEDED, changedCount: 2 });
+      expect(queuedByTheRun(jobs)).toEqual([
+        { payload: syncPayload(1), runAt: NEXT_RUN, dedupeKey: 'next-run', trigger: JobTrigger.SYSTEM },
+        { payload: syncPayload(2), runAt: NEXT_RUN, dedupeKey: 'other-event', trigger: JobTrigger.SYSTEM },
+      ]);
+    });
+
+    it('queues its next run once when the job runs twice: the key the first run\'s next run holds writes no second', async () => {
+      const ends: number[] = [];
+      const { jobs, runner, queue } = setup({ handler: async () => new QueuesJobs(answered(queue).slice(0, 1), (queued) => { ends.push(queued); return queued === 0 ? DISCARD_BACKGROUND_JOB : { changedCount: queued }; }) });
+      await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+      await runner.drain();
+      await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+
+      await runner.drain();
+
+      expect(ends).toEqual([1, 0]);
+      expect(queuedByTheRun(jobs)).toHaveLength(1);
+      // The second run kept nothing, so its row is gone: the first run's row and its next run remain.
+      expect(jobs.rows.map((row) => row.status)).toEqual([BackgroundJobStatus.SUCCEEDED, BackgroundJobStatus.QUEUED]);
+    });
+
+    it('queues the jobs of a run that waits or leaves no row, as it does for one that succeeds', async () => {
+      const waiting = setup({ handler: async () => new QueuesJobs(answered(waiting.queue).slice(1), () => new RunAgainLater(NEXT_RUN, 'not done yet')) });
+      const discarding = setup({ handler: async () => new QueuesJobs(answered(discarding.queue).slice(1), () => DISCARD_BACKGROUND_JOB) });
+      await enqueueOne(waiting.queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+      await enqueueOne(discarding.queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+
+      await waiting.runner.drain();
+      await discarding.runner.drain();
+
+      expect(waiting.jobs.rows.map((row) => [row.status, row.runAt, row.dedupeKey])).toEqual([
+        [BackgroundJobStatus.QUEUED, NEXT_RUN, undefined],
+        [BackgroundJobStatus.QUEUED, NEXT_RUN, 'other-event'],
+      ]);
+      expect(discarding.jobs.rows.map((row) => row.dedupeKey)).toEqual(['other-event']);
+    });
+
+    it('calls the queue for nothing when the answer carries no job', async () => {
+      const { jobs, runner, queue } = setup({ handler: async () => new QueuesJobs([], (queued) => ({ changedCount: queued })) });
+      const enqueueAll = jest.spyOn(jobs, 'enqueueAll');
+      await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+      enqueueAll.mockClear();
+
+      await runner.drain();
+
+      expect(enqueueAll).not.toHaveBeenCalled();
+      expect(only(jobs)).toMatchObject({ status: BackgroundJobStatus.SUCCEEDED, changedCount: 0 });
+    });
+
+    it('queues nothing when the handler throws after building its jobs', async () => {
+      const { jobs, runner, queue } = setup({ handler: async () => { answered(queue); throw new Error('the read failed'); } });
+      await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+
+      await runner.drain();
+
+      expect(only(jobs)).toMatchObject({ status: BackgroundJobStatus.QUEUED, lastError: 'the read failed' });
+    });
   });
 
   it('deletes nothing for a discarding try that outran its lease and was claimed again, so the newer attempt\'s row stands', async () => {
@@ -343,7 +421,7 @@ describe('background job runner (#1440)', () => {
 
   it('leaves a job queued for later untouched until its run time comes', async () => {
     const { jobs, handler, runner, queue, time } = setup();
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(), { runAt: new Date(START + 5 * MINUTE) });
+    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(), { dedupeKey: null, runAt: new Date(START + 5 * MINUTE) });
 
     await runner.drain();
     expect(handler).not.toHaveBeenCalled();
@@ -527,7 +605,7 @@ describe('background job runner (#1440)', () => {
       },
     });
     for (let index = 1; index <= 5; index++) {
-      await jobs.enqueueAll([queue.request(BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(index))]);
+      await jobs.enqueueAll([queue.request(BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(index), { dedupeKey: null })]);
     }
 
     await runner.drain();

@@ -5,6 +5,7 @@
  * the routes read the world as it stands at each request.
  */
 import { pagedRoute, type FakeRequest, type FakeRoute } from '../../support/balldontlie-fake-api';
+import { shiftStarts } from './starts';
 
 export interface NflTeam {
   id: number;
@@ -119,6 +120,14 @@ export class NflWorld {
   /** Sets how strong a team plays: its players' stat lines in every game it plays scale with it. */
   strength(team: NflTeam, strength: number): void {
     this.strengths.set(team.id, strength);
+  }
+
+  /** The vendor brings the games forward, the earliest to start at `to`, keeping their gaps; answers the last start. */
+  bringForward(games: readonly NflGameRow[], to: Date): Date {
+    return shiftStarts(games, to, (game) => new Date(game.date), (game, at) => {
+      game.date = at.toISOString();
+      game.updatedAt = new Date().toISOString();
+    });
   }
 
   /** Plays a game: in progress with the score so far, or final. */

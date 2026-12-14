@@ -1,4 +1,4 @@
-import { BackgroundJobType, ContestEntryStatus, ContestStatus, isDeclaredSportEventTransition, ProviderCode, SeasonCompetitionStatus, SeasonSlotStatus, SportEventStatus, StartPrecision, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestEntryStatus, ContestStatus, isDeclaredSportEventTransition, JobTrigger, ProviderCode, SeasonCompetitionStatus, SeasonSlotStatus, SportEventStatus, StartPrecision, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { BACKGROUND_JOB_PAYLOADS, BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import {
   DOMAIN_EVENT_HANDLERS,
@@ -34,6 +34,7 @@ import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '
 import { reg } from '../../support/provider-places';
 import { instanceOf } from '../../support/narrow';
 import { mockFn } from '../../support/mock-fn';
+import { endOfAnswer, jobsOfAnswer } from '../../support/job-answers';
 import type { ContestRepository } from '@poolmaster/shared/db';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { timed } from '../../support/timed-starts';
@@ -1109,24 +1110,29 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
   });
 });
 
+/** The box score read a waiting job answers, as `FinalBoxScoreWait` builds it. */
+const BOX_SCORE_READ: BackgroundJobRequest = { type: BackgroundJobType.SYNC_EVENT_BOX_SCORES, payload: {}, start: { trigger: JobTrigger.SYSTEM } };
+
 describe('settleContestJobHandler', () => {
   it.each([
-    ['a contest it completed', { slotsSettled: 1, standingsUpserted: 2, completed: true, recheckAt: null }, 2],
-    ['a contest still waiting for a slot', { slotsSettled: 1, standingsUpserted: 0, completed: false, recheckAt: null }, 1],
+    ['a contest it completed', { slotsSettled: 1, standingsUpserted: 2, completed: true, waiting: null }, 2],
+    ['a contest still waiting for a slot', { slotsSettled: 1, standingsUpserted: 0, completed: false, waiting: null }, 1],
   ])('settles %s at the job\'s settle time and reports each slot it froze, and the contest when it completed', async (_case, settled, changedCount) => {
     const settleContest = jest.fn().mockResolvedValue({ contestId: 'contest-1', ...settled });
 
     await expect(settleContestJobHandler({ settleContest })({ contestId: 'contest-1', settleAt: '2026-05-31T22:00:00.000Z' })).resolves.toEqual({ changedCount });
     expect(settleContest).toHaveBeenCalledWith('contest-1', { settleAt: new Date('2026-05-31T22:00:00.000Z') });
   });
-  it('runs again when a contest picking players waits on its Games\' final box scores, settling nothing until then', async () => {
+  it('runs again when a contest picking players waits on its Games\' final box scores, answering the reads it waits on and settling nothing until then', async () => {
     const recheckAt = new Date('2026-05-31T22:02:00.000Z');
-    const settleContest = jest.fn().mockResolvedValue({ contestId: 'contest-1', slotsSettled: 0, standingsUpserted: 0, completed: false, recheckAt });
+    const settleContest = jest.fn().mockResolvedValue({ contestId: 'contest-1', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: { games: 1, recheckAt, readJobs: [BOX_SCORE_READ] } });
 
     const answer = await settleContestJobHandler({ settleContest })({ contestId: 'contest-1', settleAt: '2026-05-31T22:00:00.000Z' });
 
-    expect(answer).toBeInstanceOf(RunAgainLater);
-    expect(answer).toMatchObject({ at: recheckAt });
+    expect(jobsOfAnswer(answer)).toEqual([BOX_SCORE_READ]);
+    const end = await endOfAnswer(answer);
+    expect(end).toBeInstanceOf(RunAgainLater);
+    expect(end).toMatchObject({ at: recheckAt });
   });
 });
 
@@ -1135,13 +1141,13 @@ describe('buildPlayerTierSetsJobHandler', () => {
   const payload = { of: 'RATINGS' as const, sportLeagueId: 'league-1', ratedAsOfSeasonSlotId: 'slot-1', ratedAt: RATED };
 
   it('[RATINGS] builds as of the payload\'s ratings and reports each set it wrote', async () => {
-    const buildDue = jest.fn().mockResolvedValue({ sportEventSlotIds: ['es-1'], recheckAt: null, ratedBeforeFinalBoxScores: false });
+    const buildDue = jest.fn().mockResolvedValue({ sportEventSlotIds: ['es-1'], waiting: null, ratedBeforeFinalBoxScores: false });
 
     await expect(buildPlayerTierSetsJobHandler({ buildDue })(payload)).resolves.toEqual({ changedCount: 1, result: { sportEventSlotIds: ['es-1'] } });
     expect(buildDue).toHaveBeenCalledWith('league-1', 'slot-1', new Date(RATED));
   });
   it('[FIRST_SLOTS] builds the league\'s first slots, with no rated slot and no rating time', async () => {
-    const buildDue = jest.fn().mockResolvedValue({ sportEventSlotIds: [], recheckAt: null, ratedBeforeFinalBoxScores: false });
+    const buildDue = jest.fn().mockResolvedValue({ sportEventSlotIds: [], waiting: null, ratedBeforeFinalBoxScores: false });
 
     await buildPlayerTierSetsJobHandler({ buildDue })({ of: 'FIRST_SLOTS' as const, sportLeagueId: 'league-1' });
 
@@ -1149,15 +1155,17 @@ describe('buildPlayerTierSetsJobHandler', () => {
   });
   it('runs again when the rated slot\'s Games wait on their final box scores', async () => {
     const recheckAt = new Date('2027-01-10T12:02:00.000Z');
-    const buildDue = jest.fn().mockResolvedValue({ sportEventSlotIds: [], recheckAt, ratedBeforeFinalBoxScores: false });
+    const buildDue = jest.fn().mockResolvedValue({ sportEventSlotIds: [], waiting: { games: 1, recheckAt, readJobs: [BOX_SCORE_READ] }, ratedBeforeFinalBoxScores: false });
 
     const answer = await buildPlayerTierSetsJobHandler({ buildDue })(payload);
 
-    expect(answer).toBeInstanceOf(RunAgainLater);
-    expect(answer).toMatchObject({ at: recheckAt });
+    expect(jobsOfAnswer(answer)).toEqual([BOX_SCORE_READ]);
+    const end = await endOfAnswer(answer);
+    expect(end).toBeInstanceOf(RunAgainLater);
+    expect(end).toMatchObject({ at: recheckAt });
   });
   it('discards a build whose ratings were written before the slot\'s last final box score read', async () => {
-    const buildDue = jest.fn().mockResolvedValue({ sportEventSlotIds: [], recheckAt: null, ratedBeforeFinalBoxScores: true });
+    const buildDue = jest.fn().mockResolvedValue({ sportEventSlotIds: [], waiting: null, ratedBeforeFinalBoxScores: true });
 
     await expect(buildPlayerTierSetsJobHandler({ buildDue })(payload)).resolves.toBe(DISCARD_BACKGROUND_JOB);
   });

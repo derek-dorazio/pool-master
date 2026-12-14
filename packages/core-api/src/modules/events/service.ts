@@ -88,7 +88,7 @@ import type { SportEventBracketService } from './sport-event-bracket-service';
 import { dailyRoundSchedule, roundsInSlots, type SportEventRoundService } from './sport-event-round-service';
 import type { SportEventTierService } from './sport-event-tier-service';
 import type { RescheduleNoticeGap } from './reschedule-notice-gap';
-import { DISCARD_BACKGROUND_JOB, NO_JOBS_FOR_WRITE, combineJobsForWrite, type BackgroundJobAnswer } from '../background-jobs';
+import { DISCARD_BACKGROUND_JOB, NO_JOBS_FOR_WRITE, QueuesJobs, combineJobsForWrite, type BackgroundJobAnswer } from '../background-jobs';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 
 /**
@@ -146,10 +146,9 @@ export interface SportEventSummary {
 /** An event summary with the root admin's counts filled in. */
 export type SportEventAdminSummary = SportEventSummary & { adminCounts: SportEventAdminCounts };
 
-/** What an event list names (#2983): one Season, one sport league, or a sport with statuses. */
+/** What an event list names (#2983): one Season, one sport league, or a sport's events a contest can be made on now (#3142). */
 export interface SportEventListRequest {
   sport?: Sport;
-  statuses?: readonly SportEventStatus[];
   sportLeagueId?: string;
   sportLeagueSeasonId?: string;
 }
@@ -382,8 +381,9 @@ export class SportEventService {
 
   /**
    * One event list (#2983), never paged (§16): one Season's, one sport league's (every Season), or a
-   * sport's events in some statuses. Exactly one of the three is named, and statuses only with a
-   * sport, so the list never reads every event ever with its counts (#1180): 400
+   * sport's events a contest can be made on now, soonest first (#3142: the API decides which, not
+   * the caller). Exactly one of the three is named, so the list never reads every event ever with
+   * its counts (#1180): 400
    * SPORT_EVENT_FILTER_REQUIRED otherwise. This is a member's list: released events only (#431),
    * a sport's only those of sport leagues switched on (#1812). A member lists no sport league
    * (the route refuses it), so a league list is refused here too.
@@ -393,7 +393,7 @@ export class SportEventService {
     if (list.of === 'league') this.refuseList(query);
     const events = list.of === 'season'
       ? await this.deps.sportEvents.findReleasedBySeason(list.sportLeagueSeasonId)
-      : await this.deps.sportEvents.findReleasedBySportInStatuses(list.sport, list.statuses);
+      : await this.deps.sportEvents.findReleasedOfferableBySport(list.sport);
     return this.listed(query, events, await this.summarize(events));
   }
 
@@ -404,7 +404,7 @@ export class SportEventService {
       ? await this.deps.sportEvents.findBySeason(list.sportLeagueSeasonId)
       : list.of === 'league'
         ? await this.deps.sportEvents.findBySportLeague(list.sportLeagueId)
-        : await this.deps.sportEvents.findBySportInStatuses(list.sport, list.statuses);
+        : await this.deps.sportEvents.findOfferableBySport(list.sport);
     return this.listed(query, events, await this.summarizeForAdmin(events));
   }
 
@@ -413,28 +413,28 @@ export class SportEventService {
     return summaries;
   }
 
-  /** The one list a query names: a Season, a sport league, or a sport with statuses; 400 otherwise. */
+  /** The one list a query names: a Season, a sport league, or a sport's offerable events; 400 otherwise. */
   private whichList(query: SportEventListRequest):
     | { of: 'season'; sportLeagueSeasonId: string }
     | { of: 'league'; sportLeagueId: string }
-    | { of: 'sport'; sport: Sport; statuses: readonly SportEventStatus[] } {
+    | { of: 'sport'; sport: Sport } {
     this.deps.logger?.debug({ action: 'events.list.start', data: { ...query } }, 'Listing sport events');
-    const { sport, statuses, sportLeagueId, sportLeagueSeasonId } = query;
-    if (sportLeagueSeasonId !== undefined && sport === undefined && statuses === undefined && sportLeagueId === undefined) {
+    const { sport, sportLeagueId, sportLeagueSeasonId } = query;
+    if (sportLeagueSeasonId !== undefined && sport === undefined && sportLeagueId === undefined) {
       return { of: 'season', sportLeagueSeasonId };
     }
-    if (sportLeagueId !== undefined && sport === undefined && statuses === undefined && sportLeagueSeasonId === undefined) {
+    if (sportLeagueId !== undefined && sport === undefined && sportLeagueSeasonId === undefined) {
       return { of: 'league', sportLeagueId };
     }
-    if (sport !== undefined && statuses !== undefined && statuses.length > 0 && sportLeagueId === undefined && sportLeagueSeasonId === undefined) {
-      return { of: 'sport', sport, statuses };
+    if (sport !== undefined && sportLeagueId === undefined && sportLeagueSeasonId === undefined) {
+      return { of: 'sport', sport };
     }
     return this.refuseList(query);
   }
 
   private refuseList(query: SportEventListRequest): never {
     this.deps.logger?.warn({ action: 'events.list.filterRequired', data: { ...query } }, 'Rejected a sport event list naming no one list');
-    throw new SportEventError('Choose one Season, one sport league, or a sport with the statuses to list.', 'SPORT_EVENT_FILTER_REQUIRED', 400);
+    throw new SportEventError('Choose one Season, one sport league, or a sport.', 'SPORT_EVENT_FILTER_REQUIRED', 400);
   }
 
   /**
@@ -587,6 +587,8 @@ export class SportEventService {
     const editions: NewEdition[] = [];
     /** Each edition's name from the model (`syncedEventName`), in step with `editions`; undefined where the provider's name stands. */
     const editionNames: Array<ModelEventName | undefined> = [];
+    /** Each edition's slots, in step with `editions`: a new event whose slot this import dates is rescheduled with those dates. */
+    const editionSlotIds: string[][] = [];
     const skipped: ProviderSeasonImport['skipped'] = [];
     const unmatched: Array<ProviderSeasonImport['unmatched'][number]> = [];
     const eventSlots: SyncedSlotsRecord['eventSlots'][number][] = [];
@@ -702,6 +704,7 @@ export class SportEventService {
           continue;
         }
         editionNames.push(modelName);
+        editionSlotIds.push(plays.map(({ slot }) => slot.seasonSlotId));
         editions.push(providerEdition({
           ...providerEvent,
           name: editionName,
@@ -715,6 +718,14 @@ export class SportEventService {
       }
     }
     const written = await this.createEditions(sportLeague, editions);
+    // A new event's lock job is written with the event, before its slots' first dates: a worker can
+    // run it in between and find no start. Its dated slots raise the reschedule with their dates, so
+    // the job runs again once they are written, as for any other event's (#3078). Writing the event
+    // and its slots' dates in one write (#3111) is the root fix, and makes this reschedule unneeded.
+    const datedSlotIds = new Set(slotDates.map((dated) => dated.seasonSlotId));
+    written.forEach(({ event }, index) => {
+      if ((editionSlotIds[index] ?? []).some((seasonSlotId) => datedSlotIds.has(seasonSlotId))) rescheduledEvents.add(event.id);
+    });
     const rescheduled = rescheduledEvents.size === 0 ? NO_JOBS_FOR_WRITE
       : await this.deps.domainEvents.collect({
         type: DomainEventType.SEASON_SLOTS_RESCHEDULED,
@@ -989,11 +1000,12 @@ export class SportEventService {
     if (toldStart === undefined || !isToldOtherStart(toldStart, event)) return DISCARD_BACKGROUND_JOB;
     const told = await this.deps.lifecycle.sportEventRescheduledJobs(event, toldStart, { membersToldRecently: false });
     if (told.jobs.length === 0) return DISCARD_BACKGROUND_JOB;
-    // An empty write that only carries the jobs into a transaction: #3152 E1 makes this a returned fanOut.
-    await this.deps.sportEvents.update(event.id, {}, { jobs: told.jobs });
-    told.queued();
-    this.deps.logger?.info({ sportEventId: event.id, toldStart: toldStart.toISOString(), startDate: event.startDate.toISOString() }, 'Told members the start a synced event settled on');
-    return { changedCount: told.jobs.length };
+    // The job answers its follow-ups (#3152): the runner writes them with its outcome.
+    return new QueuesJobs(told.jobs, () => {
+      told.queued();
+      this.deps.logger?.info({ sportEventId: event.id, toldStart: toldStart.toISOString(), startDate: event.startDate.toISOString() }, 'Told members the start a synced event settled on');
+      return { changedCount: told.jobs.length };
+    });
   }
 
   /**

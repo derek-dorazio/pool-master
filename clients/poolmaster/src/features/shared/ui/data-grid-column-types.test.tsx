@@ -2,10 +2,11 @@ import { Sport, alphabeticalOrder, explicitOrder } from "@poolmaster/shared/doma
 
 /** The sports' display order as the API gives it (SportDto.displayOrder). */
 const SPORT_DISPLAY_ORDER = explicitOrder<string>({ FOOTBALL: 0, BASKETBALL: 1, BASEBALL: 2, HOCKEY: 3, SOCCER: 4, GOLF: 5, AUTO_RACING: 6, TENNIS: 7, HORSE_RACING: 8, CYCLING: 9, RUNNING: 10 });
-import { createColumnHelper, type ColumnDef } from "@tanstack/react-table";
+import { createColumnHelper } from "@tanstack/react-table";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DataGrid } from "./data-grid";
+import type { DataGridColumns } from "./data-grid-filters";
 
 type Row = {
   id: string;
@@ -26,8 +27,7 @@ const ROWS: Row[] = [
 
 const helper = createColumnHelper<Row>();
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const COLUMNS: ColumnDef<Row, any>[] = [
+const COLUMNS: DataGridColumns<Row> = [
   helper.accessor("name", { header: "Name", meta: { type: { kind: "text" } } }),
   helper.accessor("members", { header: "Members", meta: { type: { kind: "number" } } }),
   helper.accessor("active", { header: "Active", meta: { type: { kind: "boolean", nullable: true } } }),
@@ -37,7 +37,7 @@ const COLUMNS: ColumnDef<Row, any>[] = [
   helper.display({ id: "actions", header: "Actions", cell: () => "…" }),
 ];
 
-function renderGrid(columns: ColumnDef<Row>[] = COLUMNS) {
+function renderGrid(columns: DataGridColumns<Row> = COLUMNS) {
   render(
     <DataGrid
       columns={columns}
@@ -322,8 +322,7 @@ describe("date and time columns", () => {
   });
 
   it("pick whole days on a date-only column, the end day counting to its last minute", () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const columns: ColumnDef<Row, any>[] = [
+    const columns: DataGridColumns<Row> = [
       helper.accessor("name", { header: "Name", meta: { type: { kind: "text" } } }),
       helper.accessor("starts", { header: "Starts", meta: { type: { kind: "date", direction: "future" } } }),
     ];

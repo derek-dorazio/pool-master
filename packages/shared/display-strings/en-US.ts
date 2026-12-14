@@ -171,10 +171,6 @@ export const enUS = {
       CANCELLED: 'Cancelled',
       POSTPONED: 'Postponed',
     },
-    MatchSide: {
-      HOME: 'Home',
-      AWAY: 'Away',
-    },
     MatchEnding: {
       PLAYED: 'Played',
       RETIREMENT: { name: 'Retirement', short: 'ret.' },

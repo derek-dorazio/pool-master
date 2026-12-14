@@ -125,9 +125,17 @@ export default tseslint.config(
       // fixable by hand and would block CI on generated output, so it is excluded
       // — matching the scanners, which never walked the generated tree.
       '**/generated/**',
-      // Generated declaration output; never belonged in lint scope.
+      // Declaration files: generated output, and module augmentations, whose type parameters
+      // must repeat the library's own to merge whether or not they are used.
       '**/*.d.ts',
     ],
+  },
+  {
+    // #2825 — a suppression the code no longer needs fails lint, so none outlives its reason.
+    // `@ts-ignore` and `@ts-nocheck` are refused, and `@ts-expect-error` needs a description, by
+    // `@typescript-eslint/ban-ts-comment` in `strictTypeChecked`; only a type test, which proves
+    // that something does not compile, has a use for it.
+    linterOptions: { reportUnusedDisableDirectives: 'error' },
   },
   {
     languageOptions: {
@@ -162,6 +170,14 @@ export default tseslint.config(
       // operation — `process.env`, an OpenAPI schema node rewritten in place, and
       // `Record`-typed React state. The rule's alternative, a `Map`, fits none of them.
       '@typescript-eslint/no-dynamic-delete': 'off',
+      // A promise may pass on a failure whose type is unknown (a caught error, a library's
+      // rejection); only one made here, of a known non-Error type, is refused.
+      '@typescript-eslint/prefer-promise-reject-errors': ['error', { allowThrowingUnknown: true }],
+      // node:test registers each top-level `test(...)` and awaits it itself, so the promise it
+      // returns is not one a caller drops: the rule's own option for such a call.
+      '@typescript-eslint/no-floating-promises': ['error', {
+        allowForKnownSafeCalls: [{ from: 'package', name: 'test', package: 'node:test' }],
+      }],
       // #550: a check the types say can never matter is either dead code or a sign the
       // type is wrong. Where a value really can be missing but its type says otherwise (an
       // index lookup, a record keyed by input, a browser API absent on some origins), widen
@@ -514,7 +530,16 @@ export default tseslint.config(
   {
     files: ['packages/core-api/src/**/*.ts'],
     plugins: { poolmaster },
-    rules: { 'poolmaster/guarded-status-writes': 'error' },
+    rules: {
+      'poolmaster/guarded-status-writes': ['error', {
+        // One entry per transition table in packages/shared/domain: its Prisma model, its status
+        // column, and the one adapter file that writes it. The rule refuses to run without one.
+        owners: {
+          CONTEST_STATUS_MOVES: { model: 'contest', column: 'status', file: 'packages/core-api/src/adapters/prisma-contest-repository.ts' },
+          CONTEST_ENTRY_STATUS_MOVES: { model: 'contestEntrySlot', column: 'status', file: 'packages/core-api/src/adapters/contest-entry-slot-status.ts' },
+        },
+      }],
+    },
   },
   {
     // Backend source reads "now" one way: from the Clock its dependencies hand it; only the
@@ -559,14 +584,6 @@ export default tseslint.config(
     ],
     plugins: { poolmaster },
     rules: { 'poolmaster/follow-ups-via-domain-events': 'error' },
-  },
-  {
-    // Backend source: every background job request names a dedupe key, or says on the line
-    // before why a duplicate is harmless (#3015).
-    files: ['packages/core-api/src/**/*.ts'],
-    ignores: ['**/*.test.ts', '**/__tests__/**'],
-    plugins: { poolmaster },
-    rules: { 'poolmaster/job-request-dedupe-key': 'error' },
   },
   {
     // Backend source: a job payload holds ids, the moment of the change and who asked, with a
@@ -898,7 +915,9 @@ export default tseslint.config(
       // value import from the same module. `fixStyle: 'inline-type-imports'` is
       // what makes both satisfiable at once (`import { a, type B } from 'm'`); the
       // default separate-import style would have the two rules undo each other.
-      'import-x/no-duplicates': 'error',
+      // A `?raw` or `?url` import is a different module from the plain one (Vite serves the file's
+      // text), so imports differing only in their query are not duplicates.
+      'import-x/no-duplicates': ['error', { considerQueryString: true }],
 
       // OFF -- the two CommonJS-interop rules. `tsconfig.base.json` sets
       // `esModuleInterop: true`, which makes `import X from 'cjs-module'` correct

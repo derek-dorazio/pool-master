@@ -533,18 +533,6 @@ describeRepositoryContract<LeaguePeople>(
       });
     });
 
-    describe('SquadRepository.findByLeagueAndName', () => {
-      it('answers the league\'s squad of exactly that name, not another league\'s', async () => {
-        const w = world();
-        const home = await league(w);
-        const owner = await user(w);
-        const mine = await squad(w, home, owner, { name: 'Birdies' });
-        await squad(w, await league(w), owner, { name: 'Eagles' });
-        expect((await w.squads.findByLeagueAndName(home.id, 'Birdies'))?.id).toBe(mine.id);
-        expect(await w.squads.findByLeagueAndName(home.id, 'Eagles')).toBeNull();
-      });
-    });
-
     describe('SquadRepository.inactivate', () => {
       it('makes that squad inactive only, keeping its name', async () => {
         const w = world();
@@ -571,6 +559,17 @@ describeRepositoryContract<LeaguePeople>(
         expect(takenKeyOf(refused)).toBe(UniqueKey.SQUAD_NAME);
         await expect(squad(w, away, owner, { name: retired.name })).resolves.toMatchObject({ name: retired.name, leagueId: away.id });
       });
+
+      it('refuses a name another squad of the league holds in another case, as a taken SQUAD_NAME key', async () => {
+        const w = world();
+        const home = await league(w);
+        const owner = await user(w);
+        const held = await squad(w, home, owner, { name: `Eagles ${tag()}` });
+
+        const refused: unknown = await squad(w, home, owner, { name: held.name.toUpperCase() }).catch((error: unknown) => error);
+
+        expect(takenKeyOf(refused)).toBe(UniqueKey.SQUAD_NAME);
+      });
     });
 
     describe('SquadRepository.editDetails', () => {
@@ -596,6 +595,19 @@ describeRepositoryContract<LeaguePeople>(
 
         expect(takenKeyOf(refused)).toBe(UniqueKey.SQUAD_NAME);
         await expect(w.squads.editDetails(mine.id, { name: mine.name })).resolves.toMatchObject({ name: mine.name });
+      });
+
+      it('refuses a rename to another squad\'s name in another case as a taken SQUAD_NAME key, and lets a squad change only the case of its own name', async () => {
+        const w = world();
+        const home = await league(w);
+        const owner = await user(w);
+        const mine = await squad(w, home, owner, { name: `Birdies ${tag()}` });
+        const other = await squad(w, home, owner, { name: `Eagles ${tag()}` });
+
+        const refused: unknown = await w.squads.editDetails(mine.id, { name: other.name.toLowerCase() }).catch((error: unknown) => error);
+
+        expect(takenKeyOf(refused)).toBe(UniqueKey.SQUAD_NAME);
+        await expect(w.squads.editDetails(mine.id, { name: mine.name.toUpperCase() })).resolves.toMatchObject({ name: mine.name.toUpperCase() });
       });
     });
 

@@ -14,7 +14,8 @@ import type {
   ContestEntry,
   ContestEntrySlotStatus,
   ContestEntryRoundMatchPrediction,
-  ContestEntryStatus,
+  ContestEntryStatusMove,
+  ContestStatusMove,
   League,
   LeaguePlan,
   LeagueInvitation,
@@ -400,15 +401,6 @@ export interface SquadRepository {
   /** Every squad in the league, active and inactive, oldest first, with its owners. */
   findDetailsByLeague(leagueId: string): Promise<SquadDetails[]>;
   countActiveByLeague(leagueId: string): Promise<number>;
-  /**
-   * Resolves a squad by its name within a league. Squad names are unique per league
-   * (`@@unique([leagueId, name])`, #202), so this returns at most one row, and it
-   * spans active AND inactive squads because the constraint does.
-   *
-   * The predicate belongs here rather than in a caller scanning `findByLeague`: the
-   * database holds the constraint, so the database should answer the question.
-   */
-  findByLeagueAndName(leagueId: string, name: string): Promise<Squad | null>;
   create(squad: Omit<Squad, 'id' | 'createdAt' | 'updatedAt'>): Promise<Squad>;
   /** Renames the squad or changes its icon: each given field is written, an omitted one kept. */
   editDetails(id: string, details: SquadDetailsEdit): Promise<Squad>;
@@ -852,17 +844,13 @@ export interface ContestRepository {
    */
   replaceCoveredSlots(id: string, seasonSlotIds: readonly string[], whileIn: readonly Contest['status'][]): Promise<boolean>;
   /**
-   * Moves a contest to `to` (with its start or end time), but only while it is in one of the
-   * `from` statuses. Returns whether this call made the change: a guarded single write, so two
-   * runs of the same event transition (a provider re-sending it) cannot both apply it.
+   * The one write of a contest's status (#3160): moves every one of `ids` still in one of the
+   * move's `from` statuses to its `to` (with its start or end time), in one guarded write (#1199).
+   * Answers the ids this call moved, so two runs of the same move (a provider re-sending an event)
+   * cannot both apply it. The move is a declared one of `CONTEST_STATUS_MOVES`: any other does not
+   * compile. `ContestLifecycle` is its one caller.
    */
-  transitionStatus(id: string, transition: ContestStatusTransition): Promise<boolean>;
-  /**
-   * `transitionStatus` for several contests at once (#1199): one guarded write moving every one
-   * of `ids` still in a `from` status. Answers the ids this call moved, so two runs cannot both
-   * move the same contest.
-   */
-  transitionStatuses(ids: readonly string[], transition: ContestStatusTransition): Promise<string[]>;
+  moveStatus(ids: readonly string[], move: ContestStatusMoveWrite): Promise<string[]>;
   /** Deletes a contest with its entries, picks, selection state, configuration and rules. */
   delete(id: string): Promise<void>;
   /**
@@ -882,29 +870,33 @@ export interface ReminderCheck {
   at: Date | null;
 }
 
-export interface ContestStatusTransition {
-  from: readonly Contest['status'][];
-  to: Contest['status'];
+/** The moments a contest's status move sets with it. */
+export interface ContestStatusMoveTimes {
   openedAt?: Date;
   /** When the entry reminder sweep first looks at the contest (#1170): set as it opens. */
   nextReminderAt?: Date;
   endsAt?: Date;
   /** When settlement completed the contest (18.B): set with its move to COMPLETED. */
   settledAt?: Date;
+}
+
+/** A declared move of a contest's status, as `moveStatus` writes it: its moments and the jobs it causes. */
+export type ContestStatusMoveWrite = ContestStatusMove & ContestStatusMoveTimes & {
   /**
    * The background jobs the move causes, written in its transaction (#1387): given the contests
    * that moved, so a contest already moved by someone else queues nothing.
    */
   jobs?: (movedContestIds: readonly string[]) => readonly BackgroundJobRequest[];
-}
+};
 
 /**
  * A new contest in its Season, with the Season slots it covers (#2014), resolved once by
  * `resolveCoveredSeasonSlots`. `championshipYear` is that Season's year, which the plan's cap counts by.
+ * It names no status: a contest is created in `CONTEST_INITIAL_STATUS` (#3160).
  */
 export type ContestCreate = Pick<
   Contest,
-  'leagueId' | 'name' | 'status' | 'contestType' | 'sportLeagueSeasonId' | 'championshipYear'
+  'leagueId' | 'name' | 'contestType' | 'sportLeagueSeasonId' | 'championshipYear'
 > & {
   seasonSlotIds: readonly string[];
   /** A squares contest's Game (#2050), one of a covered slot's. */
@@ -1119,8 +1111,8 @@ export interface ContestEntryRoundMatchPredictionChange {
   saves: readonly ContestEntryRoundMatchPredictionSidedWrite[];
   /** Games whose pick is removed. */
   clearedMatchIds: readonly string[];
-  /** The entry's status for the slot after the change, when it changes: `submittedAt` is `at` for SUBMITTED, cleared for DRAFT. */
-  slotStatus: ContestEntryStatus | null;
+  /** The move of the entry's status for the slot, when it changes (#3160): `submittedAt` is `at` for SUBMITTED, cleared for DRAFT. */
+  slotStatus: ContestEntryStatusMove | null;
   /** The entry's tiebreaker guess after the change, when it changes (#717): kept on its row for the slot. */
   tiebreakerValue?: number | null;
   /** Background jobs the change causes (the contest's leaderboard rebuild, #1466), written with it. */

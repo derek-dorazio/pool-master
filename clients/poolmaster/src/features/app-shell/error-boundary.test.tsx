@@ -29,13 +29,10 @@ describe('ErrorBoundary', () => {
     expect(screen.getByTestId('error-boundary')).toHaveAttribute('data-kind', 'error');
     expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
     expect(loggerSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
+      expect.objectContaining<Record<string, unknown>>({
         action: 'app.errorBoundary.caught',
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- Vitest asymmetric-matcher sentinel, typed any by design.
         err: expect.any(Error),
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- Vitest asymmetric-matcher sentinel, typed any by design.
-        data: expect.objectContaining({
-          // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- Vitest asymmetric-matcher sentinel, typed any by design.
+        data: expect.objectContaining<Record<string, unknown>>({
           componentStack: expect.any(String),
         }),
       }),

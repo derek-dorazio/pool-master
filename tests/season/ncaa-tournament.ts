@@ -20,25 +20,16 @@ import {
   listEventParticipants,
   listEventSquaresGames,
   runContestDraw,
-  setSeasonSeedGroupNames,
   setSeasonSlotBracketSeats,
   setSeasonSlotPlayInLinks,
   type SeasonSlotBracketSeatsResponse,
 } from '@poolmaster/shared/generated/hey-api';
-import { automaticResettleDueNow, awaitJobsIdle, must, sleep } from './harness';
-import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, openFindings, pickBySeed, pickRoster, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, type SeasonSlot } from './journey';
+import { automaticResettleDueNow, awaitJobsIdle, must } from './harness';
+import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickBySeed, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, type SeasonSlot } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { NCAAB_VENDOR, NCAAW_VENDOR, NcaaTournamentWorld, type NcaaGameRow, type NcaaRegion, type NcaaTeam, type NcaaVendorDialect } from './world/ncaa-tournament-world';
 
-/**
- * Time from scheduling a wave that sets contests up to its tip-off: enough to release and fill both
- * leagues' brackets before the First Four, set up the round of 64's contests, and set up the round
- * of 32's survivor or the final's squares.
- */
-const SETUP_LEAD_MS: Partial<Record<string, number>> = { PLAY_IN: 4 * 60 * 1000, ROUND_OF_64: 3 * 60 * 1000, ROUND_OF_32: 2 * 60 * 1000, FINAL: 2 * 60 * 1000 };
-/** Time from scheduling a later wave to its tip-off: enough to sync and pick. */
-const NEXT_WAVE_LEAD_MS = 75 * 1000;
 /** The regions as the committee names them this Season, in the bracket's order of its seed groups. */
 const REGIONS: readonly NcaaRegion[] = [{ id: 1, label: 'East' }, { id: 2, label: 'West' }, { id: 3, label: 'South' }, { id: 4, label: 'Midwest' }];
 /** The First Four: the region (by its place in `REGIONS`) and seed of each round-of-64 seat a play-in fills. */
@@ -84,6 +75,15 @@ interface WaveMatch {
   loser: { team: NcaaTeam; seed: number };
 }
 
+/** A round-of-64 game of the committee's bracket: its sides, and the First Four game (by its place in the wave) that fills one of them, -1 for none. */
+interface RoundOf64Game {
+  region: NcaaRegion;
+  home: { team: NcaaTeam | null; seed: number };
+  away: { team: NcaaTeam | null; seed: number };
+  fedBy: number;
+  fedSide: 'home' | 'away';
+}
+
 /** One league's contests on the tournament. */
 interface LeaguePlay {
   castLeague: CastLeague;
@@ -124,7 +124,10 @@ export async function playNcaaTournament(dialect: NcaaTournamentDialect, started
   };
   const regionOf = new Map<number, NcaaRegion>();
   const seedOf = new Map<number, number>();
-  const firstWave = await seatTheField(active, world, slotOfKind('ROUND_OF_64'), slotOfKind('PLAY_IN'), regionOf, seedOf);
+  const committeeBracket = await seatTheField(active, world, slotOfKind('ROUND_OF_64'), slotOfKind('PLAY_IN'), regionOf, seedOf);
+  const firstWave = committeeBracket.firstFour;
+  /** The round of 64's games the vendor lists with the First Four, each First Four game's winner filled in once it is final. */
+  let roundOf64Games: Array<{ game: NcaaGameRow; drawn: RoundOf64Game }> = [];
 
   const cast = await seasonCast(active, 'Season Suite Tournament');
   const plays: LeaguePlay[] = cast.map((castLeague) => ({ castLeague, decided: [], survivors: [] }));
@@ -133,9 +136,17 @@ export async function playNcaaTournament(dialect: NcaaTournamentDialect, started
   let championship: NcaaGameRow | undefined;
   while (wave.length > 0) {
     const kind = wave[0].slotKind;
-    const tipOff = new Date(Date.now() + (SETUP_LEAD_MS[eventId === undefined ? 'PLAY_IN' : kind] ?? NEXT_WAVE_LEAD_MS));
+    const tipOff = new Date(Date.now() + SCHEDULE_AHEAD_MS);
     const round = roundOf(slotOfKind(kind));
-    const games = wave.map((match) => world.schedule(year, round, kind === 'SEMIFINAL' || kind === 'FINAL' ? null : (regionOf.get(match.winner.team.id) ?? null), { team: match.winner.team, seed: match.winner.seed }, { team: match.loser.team, seed: match.loser.seed }, tipOff));
+    // A game the vendor already lists (the round of 64, listed with the First Four) is played as listed.
+    const games = wave.map((match) => world.gameBetween(match.winner.team, match.loser.team)
+      ?? world.schedule(year, round, kind === 'SEMIFINAL' || kind === 'FINAL' ? null : (regionOf.get(match.winner.team.id) ?? null), { team: match.winner.team, seed: match.winner.seed }, { team: match.loser.team, seed: match.loser.seed }, tipOff));
+    if (kind === 'PLAY_IN') {
+      // The vendor lists the round of 64 with the First Four, as the committee draws it, each seat a
+      // First Four game fills still to be decided: its games date the round, so a bracket can be filled before the First Four.
+      const roundOf64 = roundOf(slotOfKind('ROUND_OF_64'));
+      roundOf64Games = committeeBracket.roundOf64.map((each) => ({ drawn: each, game: world.schedule(year, roundOf64, each.region, each.home, each.away, new Date(tipOff.getTime() + 60_000)) }));
+    }
     await syncEvents(active, league);
 
     if (eventId === undefined) {
@@ -205,9 +216,8 @@ export async function playNcaaTournament(dialect: NcaaTournamentDialect, started
       for (const survivor of own.survivors) await pickSurvivor(castLeague, survivor, wave[0].seasonSlotId);
     }
 
-    // A lead too short shows here rather than as a pick refused past its lock.
-    if (Date.now() >= tipOff.getTime()) throw new Error(`The ${kind} wave's setup and picks ran ${String(Date.now() - tipOff.getTime())} ms past its tip-off`);
-    await sleep(tipOff.getTime() + 5_000 - Date.now());
+    // The vendor brings the wave forward to tip off now.
+    await kickOffNow(active, league, [eventId], (to) => world.bringForward(games, to));
     for (const game of games) {
       if (kind === 'FINAL') {
         world.finish(game, ...CHAMPIONSHIP);
@@ -217,6 +227,12 @@ export async function playNcaaTournament(dialect: NcaaTournamentDialect, started
       }
     }
     await syncScores(active, [eventId]);
+    if (kind === 'PLAY_IN') {
+      // Each First Four winner takes its round-of-64 side in the vendor's bracket.
+      for (const { game, drawn: fed } of roundOf64Games) {
+        if (fed.fedBy >= 0) world.decide(game, fed.fedSide, wave[fed.fedBy].winner.team);
+      }
+    }
     wave = earliest(await bracketMatches(active, world, eventId, tournament, seedOf));
   }
   if (eventId === undefined || championship === undefined) throw new Error('The tournament was never played');
@@ -302,10 +318,10 @@ async function pickSurvivor(castLeague: CastLeague, survivor: LeaguePlay['surviv
  * Four's two teams of each game seated, and each game's winner linked to its round-of-64 seat.
  * Answers the First Four as the first wave.
  */
-async function seatTheField(active: SeasonRun, world: NcaaTournamentWorld, roundOf64: SeasonSlot, playIn: SeasonSlot, regionOf: Map<number, NcaaRegion>, seedOf: Map<number, number>): Promise<WaveMatch[]> {
+async function seatTheField(active: SeasonRun, world: NcaaTournamentWorld, roundOf64: SeasonSlot, playIn: SeasonSlot, regionOf: Map<number, NcaaRegion>, seedOf: Map<number, number>): Promise<{ firstFour: WaveMatch[]; roundOf64: RoundOf64Game[] }> {
   const read = async (slot: SeasonSlot): Promise<Seats> => (await must(getSeasonSlotBracketSeats({ client: active.admin, path: { seasonSlotId: slot.id } }), `Read ${slot.key}'s seats`)).slot;
   const main = await read(roundOf64);
-  await must(setSeasonSeedGroupNames({ client: active.admin, path: { seasonSlotId: roundOf64.id }, body: { names: main.groups.map((group, index) => ({ seedGroupId: group.id, name: REGIONS[index].label })) } }), 'Name the regions');
+  await must(setSeasonSlotBracketSeats({ client: active.admin, path: { seasonSlotId: roundOf64.id }, body: { seedGroupNames: main.groups.map((group, index) => ({ seedGroupId: group.id, name: REGIONS[index].label })) } }), 'Name the regions');
   const participantOf = (seats: Seats, team: NcaaTeam) => {
     const listed = seats.teams.find((each) => each.name === team.full_name);
     if (!listed) throw new Error(`${team.full_name} is not one of the Season's teams`);
@@ -340,10 +356,24 @@ async function seatTheField(active: SeasonRun, world: NcaaTournamentWorld, round
     { seatId: seatOf(game.matchNumber, 2), participantId: participantOf(firstFour, game.second) },
   ]) } }), 'Seat the First Four');
   await must(setSeasonSlotPlayInLinks({ client: active.admin, path: { seasonSlotId: playIn.id }, body: { links: games.map((game) => ({ matchNumber: game.matchNumber, outcome: 'WINNER' as const, toSeatId: game.toSeatId, toMatchNumber: null, toSideNumber: null })) } }), 'Link the First Four to its seats');
-  return games.map((game) => ({ slotKind: playIn.slotKind, seasonSlotId: playIn.id, winner: { team: game.first, seed: game.seed }, loser: { team: game.second, seed: game.seed } }));
+  // The round of 64 as the committee's bracket draws it: each match's two seats, the better seed
+  // at home, a seat a First Four game fills still to be decided.
+  const byMatch = new Map<number, Seats['seats']>();
+  for (const seat of main.seats) byMatch.set(seat.matchNumber ?? 0, [...(byMatch.get(seat.matchNumber ?? 0) ?? []), seat]);
+  const roundOf64Games = [...byMatch.values()].map((pair) => {
+    const [home, away] = [...pair].sort((left, right) => (left.seed ?? 0) - (right.seed ?? 0)).map((seat) => {
+      const fedBy = fedSeats.indexOf(seat);
+      return { side: { team: fedBy >= 0 ? null : teamOf(regionIndex(seat), seat.seed ?? 0), seed: seat.seed ?? 0 }, fedBy };
+    });
+    return { region: REGIONS[regionIndex(pair[0])], home: home.side, away: away.side, fedBy: home.fedBy >= 0 ? home.fedBy : away.fedBy, fedSide: home.fedBy >= 0 ? 'home' as const : 'away' as const };
+  });
+  return {
+    firstFour: games.map((game) => ({ slotKind: playIn.slotKind, seasonSlotId: playIn.id, winner: { team: game.first, seed: game.seed }, loser: { team: game.second, seed: game.seed } })),
+    roundOf64: roundOf64Games,
+  };
 }
 
-/** A later wave: each match of the event's bracket still to play whose two sides are known and which has no game yet. */
+/** A later wave: each match of the event's bracket still to play whose two sides are known and whose game is not yet played. */
 async function bracketMatches(active: SeasonRun, world: NcaaTournamentWorld, eventId: string, tournament: readonly SeasonSlot[], seedOf: ReadonlyMap<number, number>): Promise<WaveMatch[]> {
   const { matches } = await must(getEventBracket({ client: active.admin, path: { eventId } }), 'Read the bracket');
   const { participants } = await must(listEventParticipants({ client: active.admin, path: { eventId } }), 'List the field');
@@ -353,11 +383,11 @@ async function bracketMatches(active: SeasonRun, world: NcaaTournamentWorld, eve
     const team = world.teamNamed(row.participant.name);
     return { team, seed: seedOf.get(team.id) ?? Number.MAX_SAFE_INTEGER };
   };
-  const scheduled = (a: NcaaTeam, b: NcaaTeam) => world.games.some((game) => game.round !== null && ((game.home.team === a && game.away.team === b) || (game.home.team === b && game.away.team === a)));
+  const played = (a: NcaaTeam, b: NcaaTeam) => world.gameBetween(a, b)?.state === 'final';
   return matches.flatMap((match) => {
     const slot = tournament.find((each) => each.id === match.slot.seasonSlotId);
     const [side1, side2] = [1, 2].map((side) => entrant(match.sides.find((each) => each.sideNumber === side)?.sportEventParticipantId ?? null));
-    if (!slot || match.isFinal || !side1 || !side2 || scheduled(side1.team, side2.team)) return [];
+    if (!slot || match.isFinal || !side1 || !side2 || played(side1.team, side2.team)) return [];
     const [winner, loser] = side2.seed < side1.seed ? [side2, side1] : [side1, side2];
     return [{ slotKind: slot.slotKind, seasonSlotId: slot.id, winner, loser }];
   });

@@ -2,7 +2,7 @@ import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { InjectOptions, LightMyRequestResponse } from 'fastify';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
-import { BackgroundJobType, ContestStatus, MatchSide, PeriodUnit, ContestType, Sport } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, PeriodUnit, ContestType, Sport } from '@poolmaster/shared/domain';
 import type {
   ContestResponse,
   LeagueContextResponse,
@@ -46,6 +46,7 @@ import { tierSetSlot, defineTiersByHand, valueByHand } from '../../support/event
 import { squaresGameCreate } from '../../support/squares-game-row';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { enqueueOne } from '../../support/enqueue-one';
+import { MatchSide } from '../../support/match-sides';
 
 // The routes #1355 brought under the request query budget, against Postgres: each reads the
 // joiner, the team, the league and the contest's events once however many steps of the request
@@ -245,7 +246,7 @@ describe('Joining a league by invitation (#1355)', () => {
       ['SELECT league_memberships', 3],
       ['SELECT leagues', 2], // one of them the league's row lock, taken before the joiner is seated (#2948)
       ['SELECT squad_memberships', 3],
-      ['SELECT squads', 3],
+      ['SELECT squads', 2], // the joiner's team takes its name at the index, with no read for a free name first (#3158)
       ['SELECT users', 2],
       ['UPDATE league_invitations', 1],
     ]);
@@ -513,15 +514,15 @@ async function squaresContestUnderWay(options: { gameFinished: boolean; contests
 
 /** Fails `contestId`'s first move to COMPLETED, as a lost connection would; restore it after. */
 function failSecondContestCompletionOnce(contestId: string | undefined) {
-  const transitionStatus = PrismaContestRepository.prototype.transitionStatus;
+  const moveStatus = PrismaContestRepository.prototype.moveStatus;
   let failed = false;
-  return jest.spyOn(PrismaContestRepository.prototype, 'transitionStatus')
-    .mockImplementation(async function (this: PrismaContestRepository, id, transition) {
-      if (!failed && id === contestId && transition.to === ContestStatus.COMPLETED) {
+  return jest.spyOn(PrismaContestRepository.prototype, 'moveStatus')
+    .mockImplementation(async function (this: PrismaContestRepository, ids, move) {
+      if (!failed && contestId !== undefined && ids.includes(contestId) && move.to === ContestStatus.COMPLETED) {
         failed = true;
         throw new Error('connection lost');
       }
-      return transitionStatus.call(this, id, transition);
+      return moveStatus.call(this, ids, move);
     });
 }
 
