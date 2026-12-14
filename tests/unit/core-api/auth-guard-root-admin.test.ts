@@ -1,14 +1,14 @@
 import jwt from 'jsonwebtoken';
-import { requireRootAdmin } from '../../../packages/core-api/src/core/root-admin-guard';
 import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
+import { AccessRole } from '../../../packages/core-api/src/plugins/route-access';
 import { buildTestFastify } from '../../support/test-fastify';
 
 const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
 process.env.JWT_SECRET = JWT_SECRET;
 
-// The root-admin write guard (#236) runs at `onRequest`, before validation and before the
-// global auth guard's preHandler, so it reads the token itself. These cases pin both halves:
+// A ROOT_ADMIN-only route (#236, #3161) is decided by the auth guard at `onRequest`, before
+// validation and before its own preHandler, so it reads the token itself. These cases pin both halves:
 // a real root admin gets through with the auth guard registered as the app registers it, and
 // a non-admin is refused with 403 even when the request would fail validation.
 
@@ -22,7 +22,7 @@ async function buildApp() {
   app.setErrorHandler(globalErrorHandler);
   await app.register(authGuard);
   app.post('/things/:id', {
-    onRequest: requireRootAdmin,
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       params: { type: 'object', required: ['id'], properties: { id: { type: 'string', format: 'uuid' } } },
     },
@@ -31,7 +31,7 @@ async function buildApp() {
   return app;
 }
 
-describe('requireRootAdmin', () => {
+describe('auth guard on a root-admin-only route', () => {
   const id = '00000000-0000-4000-8000-000000000001';
 
   it('lets a root admin through, and the auth guard still sets the user for the handler', async () => {

@@ -264,7 +264,7 @@ describe('when a live event\'s scores last changed (#2094)', () => {
     expect(events.at(0)?.lastScoresChangedAt).toEqual(at(-40 * 60_000));
     // The Games with their slots and events, then one grouped read of the runs.
     expect(statements).toHaveLength(6);
-    await expect(findUnindexedScans(getPrisma(), statements.map(({ sql }) => ({ sql, test: 'PrismaSyncDueWorkReader.findLiveEvents' })))).resolves.toEqual([]);
+    await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'PrismaSyncDueWorkReader.findLiveEvents' })))).resolves.toEqual([]);
   });
 });
 
@@ -493,7 +493,7 @@ describe('the Games that may be overdue (#2013)', () => {
       { sportEventId: event.id, sportLeagueId: league.sportLeagueId, status: MatchStatus.POSTPONED, scheduledDate: postponed.scheduledDate, providerGameIds: [] },
     ]));
     expect(games).toHaveLength(3);
-    await expect(findUnindexedScans(getPrisma(), statements.map(({ sql }) => ({ sql, test: 'PrismaSyncDueWorkReader.findOverdueGames' })))).resolves.toEqual([]);
+    await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'PrismaSyncDueWorkReader.findOverdueGames' })))).resolves.toEqual([]);
   });
 
   it('reads nothing, sending no statement, when the tick names no league', async () => {
@@ -841,7 +841,7 @@ describe('the covered Season slots past their start with no Games (#2383, #3064)
     ]));
     expect(slots).toHaveLength(3);
     expect(statements).toHaveLength(1);
-    await expect(findUnindexedScans(getPrisma(), statements.map(({ sql }) => ({ sql, test: 'PrismaSyncDueWorkReader.findCoveredSlotsWithoutGames' })))).resolves.toEqual([]);
+    await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'PrismaSyncDueWorkReader.findCoveredSlotsWithoutGames' })))).resolves.toEqual([]);
   });
 
   it('reads nothing, sending no statement, when the tick names no league', async () => {
@@ -916,7 +916,7 @@ describe('the covered Season slots with no posted start (#3064)', () => {
       windowStartsAt: null,
       coveringContests: [{ earlierSlots: [{ status: SeasonSlotStatus.COMPLETED, startsAt: at(-30 * HOUR), endsAt: at(-26 * HOUR) }] }],
     }]);
-    await expect(findUnindexedScans(getPrisma(), statements.map(({ sql }) => ({ sql, test: 'PrismaSyncDueWorkReader.findCoveredSlotsWithoutStart' })))).resolves.toEqual([]);
+    await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'PrismaSyncDueWorkReader.findCoveredSlotsWithoutStart' })))).resolves.toEqual([]);
   });
 
   it('reads nothing, sending no statement, when the tick names no league', async () => {
@@ -965,7 +965,7 @@ describe('the covered Games with no kickoff (#3064)', () => {
     const { result: games, statements } = await recordStatements(() => new PrismaSyncDueWorkReader(getAppPrisma()).findUndatedCoveredGames({ leagues: [league], horizonEnd: at(48 * HOUR) }));
 
     expect(games.map((game) => game.providerGameIds)).toEqual([[{ providerCode: ProviderCode.BALLDONTLIE, externalId: 'day-only-1' }]]);
-    await expect(findUnindexedScans(getPrisma(), statements.map(({ sql }) => ({ sql, test: 'PrismaSyncDueWorkReader.findUndatedCoveredGames' })))).resolves.toEqual([]);
+    await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'PrismaSyncDueWorkReader.findUndatedCoveredGames' })))).resolves.toEqual([]);
   });
 
   it('reads a scheduled Game with no kickoff in a covered slot starting within the horizon, with its Match and provider id, and none with a kickoff, cancelled, moved, of a slot beyond the horizon, uncovered, or of a test slot', async () => {
@@ -1002,7 +1002,7 @@ describe('the covered Games with no kickoff (#3064)', () => {
       match: { status: MatchStatus.SCHEDULED, games: [{ gameNumber: 1, status: MatchStatus.SCHEDULED }] },
       providerGameIds: [{ providerCode: ProviderCode.BALLDONTLIE, externalId: 'undated-1' }],
     }]);
-    await expect(findUnindexedScans(getPrisma(), statements.map(({ sql }) => ({ sql, test: 'PrismaSyncDueWorkReader.findUndatedCoveredGames' })))).resolves.toEqual([]);
+    await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'PrismaSyncDueWorkReader.findUndatedCoveredGames' })))).resolves.toEqual([]);
   });
 
   it('reads nothing, sending no statement, when the tick names no league', async () => {
@@ -1057,7 +1057,7 @@ describe('the Games past a timed kickoff (#3068)', () => {
       kickoff: { at: at(-HOUR), precision: StartPrecision.DATE_TIME },
       providerGameIds: [{ providerCode: ProviderCode.BALLDONTLIE, externalId: 'late-1' }],
     }]);
-    await expect(findUnindexedScans(getPrisma(), statements.map(({ sql }) => ({ sql, test: 'PrismaSyncDueWorkReader.findGamesPastKickoff' })))).resolves.toEqual([]);
+    await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'PrismaSyncDueWorkReader.findGamesPastKickoff' })))).resolves.toEqual([]);
   });
 
   it('reads nothing, sending no statement, when the tick names no league', async () => {

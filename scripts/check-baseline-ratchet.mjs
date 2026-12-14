@@ -25,7 +25,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-/** A count per key: the text-style, titled-tile, card-corner, page-sections and button-style baselines per file, and the retired names per name. */
+/** A count per key: the text-style, titled-tile, page-sections and button-style baselines per file, and the retired names per name. */
 function countsPerFile(text) {
   return new Map(Object.entries(JSON.parse(text)).filter(([key]) => !key.startsWith('$')));
 }
@@ -79,14 +79,9 @@ export { coverageFloors, listedEntries };
 export const BASELINES = [
   { file: 'scripts/text-style-baseline.json', read: countsPerFile },
   { file: 'scripts/titled-tile-baseline.json', read: countsPerFile },
-  { file: 'scripts/card-corner-baseline.json', read: countsPerFile },
-  { file: 'eslint-rules/query-states-baseline.mjs', read: listedFiles },
   { file: 'eslint-rules/button-style-baseline.json', read: countsPerFile },
-  { file: 'eslint-rules/clock-year-baseline.json', read: countsPerFile },
   { file: 'eslint-rules/dto-shape-baseline.json', read: countsPerFile },
   { file: 'eslint-rules/local-enum-baseline.json', read: countsPerFile },
-  { file: 'eslint-rules/positional-pick-baseline.json', read: countsPerFile },
-  { file: 'eslint-rules/raw-sql-baseline.json', read: countsPerFile },
   { file: 'scripts/page-sections-baseline.json', read: countsPerFile },
   { file: 'scripts/retired-names.json', read: countsPerFile },
   { file: 'scripts/sport-registry-frozen.json', read: listedFiles },

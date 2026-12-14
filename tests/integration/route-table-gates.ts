@@ -1,24 +1,15 @@
 /**
- * #2818 — the access gate each route runs, read from the running app: Fastify's route listing
- * names every hook a route runs (its own, and its module's), so a route's role is read from the
- * gates it is actually given, not from a list kept beside them.
+ * #2818, #3161 — who may call each route, read from the spec: the auth guard writes every
+ * operation's roles into it (`x-roles`) from the route's own `access`, so a route's role is read
+ * from what it declares and the guard enforces, not from a list kept beside it. For each role, the
+ * caller one role short of it and the refusal they get, and the caller who holds it.
  *
  * Scaffolding only: no assertions here.
  */
-import type { FastifyInstance } from 'fastify';
-
-/** The roles a gate holds a route to. */
-export type RouteRole = 'commissioner' | 'rootAdmin';
-
-/**
- * The gate functions that hold a route to a role, by the name the gate's factory gives it
- * (`leagues/permissions.ts`, `core/root-admin-guard.ts`). A root admin passes every one.
- */
-const ROLE_GATES: Readonly<Partial<Record<string, RouteRole>>> = {
-  checkCommissioner: 'commissioner',
-  checkContestCommissioner: 'commissioner',
-  requireRootAdmin: 'rootAdmin',
-};
+import { AccessRole } from '../../packages/core-api/src/plugins/route-access';
+import type { RouteTableWorld } from './route-table-fixture';
+import type { Route } from './route-table-requests';
+import type { TestUserResult } from './helpers';
 
 /** `METHOD /path` with `{param}` placeholders and no trailing slash, as the spec and the app both spell it. */
 export function routeKey(method: string, path: string): string {
@@ -27,35 +18,86 @@ export function routeKey(method: string, path: string): string {
   return `${method.toUpperCase()} ${trimmed}`;
 }
 
-/** The role every route of the app is held to, by `routeKey`; a route with no role gate is absent. */
-export function routeRoles(app: FastifyInstance): Map<string, RouteRole> {
-  // A tree: each route line is its path segment under its parent's, with the methods it serves
-  // (`│   ├── /details (PUT)`); a line with no branch mark is another method of the same node; the
-  // hook lines under a route line name the hooks those methods run.
-  const listing = app.printRoutes({ includeHooks: true, commonPrefix: false });
-  const roles = new Map<string, RouteRole>();
-  const segments: string[] = [];
-  let current: string[] = [];
-  for (const line of listing.split('\n')) {
-    const route = /^((?:│ {3}| {4})*)(├── |└── )?(\S*) \(([A-Z, ]+)\)$/.exec(line);
-    if (route !== null) {
-      const [, indent, , segment, methods] = route;
-      // A line with a branch mark is a new node; one without is another method of the node above.
-      if (/^(?:│ {3}| {4})*[├└]── /.test(line)) {
-        const depth = indent.length / 4;
-        segments.length = depth;
-        segments[depth] = segment;
-      }
-      const path = segments.join('');
-      current = methods.split(',').map((method) => routeKey(method.trim(), path));
-      continue;
-    }
-    const hooks = /• \((onRequest|preHandler)\) \[(.*)\]/.exec(line);
-    if (hooks === null) continue;
-    for (const name of hooks[2].split(',').map((each) => each.trim().replace(/^"|"$/g, '').replace(/\(\)$/, ''))) {
-      const role = ROLE_GATES[name];
-      if (role !== undefined) for (const key of current) roles.set(key, role);
-    }
-  }
-  return roles;
+/** The roles a route declares, root admin among them where a league or team role admits one. */
+export function rolesOf(route: Route): readonly AccessRole[] {
+  return route.operation['x-roles'];
 }
+
+/** A world's callers, and a signed-in user who belongs to no league of it. */
+export interface RouteTableCallers {
+  world: RouteTableWorld;
+  outsider: TestUserResult;
+}
+
+/**
+ * The role a route is held to: the narrowest it declares. A route naming `ROOT_ADMIN` beside a
+ * league, team or account role is held to that role, which root admins pass too.
+ */
+export function heldRoleOf(route: Route): AccessRole {
+  const roles = rolesOf(route);
+  return roles.find((role) => role !== AccessRole.ROOT_ADMIN) ?? AccessRole.ROOT_ADMIN;
+}
+
+/** The roles a signed-in caller can fall one role short of. */
+const ROLES_WITH_A_CALLER_SHORT: ReadonlySet<AccessRole> = new Set([
+  AccessRole.ROOT_ADMIN,
+  AccessRole.COMMISSIONER,
+  AccessRole.LEAGUE_MEMBER,
+  AccessRole.SQUAD_ACTOR,
+  AccessRole.ACCOUNT_OWNER,
+]);
+
+/** Whether a signed-in caller can fall one role short of `role`. */
+export function hasCallerOneRoleShort(role: AccessRole): boolean {
+  return ROLES_WITH_A_CALLER_SHORT.has(role);
+}
+
+/** Who is one role short of a role, and the 403 code the guard answers them; a role no signed-in caller falls short of has none. */
+export function oneRoleShort(role: AccessRole, route: Route, { world, outsider }: RouteTableCallers): { label: string; caller: TestUserResult; code: string } | undefined {
+  switch (role) {
+    case AccessRole.ROOT_ADMIN:
+      return { label: 'a commissioner, not a root admin', caller: world.a.commissioner, code: 'ROOT_ADMIN_ACCESS_REQUIRED' };
+    case AccessRole.COMMISSIONER:
+      return { label: 'a member of the league', caller: world.a.member, code: 'LEAGUE_PERMISSION_DENIED' };
+    case AccessRole.LEAGUE_MEMBER:
+    case AccessRole.SQUAD_ACTOR:
+      return { label: 'a signed-in user outside the league', caller: outsider, code: 'LEAGUE_MEMBERSHIP_REQUIRED' };
+    case AccessRole.ACCOUNT_OWNER:
+      // The path names the member's account; the commissioner is someone else.
+      return { label: 'another user', caller: world.a.commissioner, code: route.method === 'GET' ? 'USER_READ_FORBIDDEN' : 'USER_WRITE_FORBIDDEN' };
+    case AccessRole.SIGNED_IN:
+    case AccessRole.PUBLIC:
+    case AccessRole.INVITE_HOLDER:
+    case AccessRole.WEBHOOK_SIGNED:
+      return undefined;
+  }
+}
+
+/** Who holds a role in league A; `null` for a role open without a session. A provider's signed delivery has no caller here. */
+export function holderOf(role: AccessRole, { world, outsider }: RouteTableCallers): TestUserResult | null | undefined {
+  switch (role) {
+    case AccessRole.ROOT_ADMIN: return world.rootAdmin;
+    case AccessRole.COMMISSIONER: return world.a.commissioner;
+    case AccessRole.LEAGUE_MEMBER:
+    case AccessRole.SQUAD_ACTOR:
+    case AccessRole.ACCOUNT_OWNER: return world.a.member;
+    case AccessRole.SIGNED_IN: return outsider;
+    case AccessRole.PUBLIC:
+    case AccessRole.INVITE_HOLDER: return null;
+    case AccessRole.WEBHOOK_SIGNED: return undefined;
+  }
+}
+
+/** The codes an access check refuses with; a business rule's own 403 is none of these. */
+export const ACCESS_REFUSALS: ReadonlySet<string> = new Set([
+  'AUTH_SESSION_REQUIRED',
+  'AUTH_ACCESS_TOKEN_INVALID',
+  'ROOT_ADMIN_ACCESS_REQUIRED',
+  'LEAGUE_PERMISSION_DENIED',
+  'LEAGUE_MEMBERSHIP_REQUIRED',
+  'LEAGUE_MEMBERSHIP_INACTIVE',
+  'SQUAD_OWNER_REQUIRED',
+  'SQUAD_OWNER_SCOPE_FORBIDDEN',
+  'USER_READ_FORBIDDEN',
+  'USER_WRITE_FORBIDDEN',
+]);

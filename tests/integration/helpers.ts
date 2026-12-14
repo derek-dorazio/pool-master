@@ -26,10 +26,12 @@ import { startSmtpSinkServer, type CapturedMail, type SmtpSinkServer } from '../
 import { RecordingCdnInvalidator } from '../support/recording-cdn-invalidator';
 import { statementLog } from './statement-log';
 import { describeUnindexedScans, indexCheck } from './index-check';
+import { disconnectPlanPrisma } from './index-plan-database';
 
 // Plugins and modules from core-api
 import { healthPlugin } from '../../packages/core-api/src/plugins/health';
 import { authGuard } from '../../packages/core-api/src/plugins/auth-guard';
+import { versionModule } from '../../packages/core-api/src/modules/version/routes';
 import { rootAdminRateLimitPlugin } from '../../packages/core-api/src/plugins/root-admin-rate-limit';
 import { idPathParametersPlugin } from '../../packages/core-api/src/plugins/id-path-parameters';
 import { etagPlugin } from '../../packages/core-api/src/plugins/etag-support';
@@ -469,6 +471,9 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   testApp.register(idPathParametersPlugin);
   testApp.register(authGuard);
   testApp.register(healthPlugin);
+  // Both version routes, as in index.ts, so every route the spec documents is served (#3161).
+  testApp.register(versionModule, { prefix: '/version', operationId: 'getRootVersion' });
+  testApp.register(versionModule, { prefix: '/api/v1/version', operationId: 'getVersion' });
   testApp.register(etagPlugin, { now: () => new Date() });
   testApp.register(rootAdminRateLimitPlugin);
   testApp.setErrorHandler(globalErrorHandler);
@@ -571,6 +576,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     seasonTeams: integrationSeasonTeams(prisma, integrationSyncFindings(prisma, providerSettings)),
     runLedger: providerSyncRunLedger,
     jobs: backgroundJobs.queue,
+    domainEvents,
   });
   // The year-end job (#2021, #2666), as index.ts wires it.
   const championshipYears = new ChampionshipYearCloseService({ now: () => new Date(), years: new PrismaLeagueChampionshipYearRepository(prisma), standings: createChampionshipService(prisma, testApp.log), domainEvents, logger: testApp.log });
@@ -866,7 +872,8 @@ export async function teardownIntegrationTests(): Promise<void> {
   const startedAppPrisma = appPrisma as PrismaClient | undefined;
   if (startedApp) await startedApp.close();
   // Planned before disconnecting, and failed after the rest of teardown has run.
-  const unindexed = startedPrisma ? await describeUnindexedScans(startedPrisma) : null;
+  const unindexed = startedPrisma ? await describeUnindexedScans() : null;
+  await disconnectPlanPrisma();
   if (startedPrisma) await startedPrisma.$disconnect();
   if (startedAppPrisma) await startedAppPrisma.$disconnect();
   await stopIntegrationMailSink();

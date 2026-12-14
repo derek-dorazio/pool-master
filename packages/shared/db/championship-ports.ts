@@ -162,11 +162,6 @@ export interface LeagueChampionshipYearRepository {
    * written, when it was already closed, which a close never undoes.
    */
   close(key: LeagueChampionshipYearKey, closedAt: Date, standings: readonly LeagueChampionshipYearStandingRow[], jobs: readonly BackgroundJobRequest[]): Promise<boolean>;
-  /**
-   * Stores a closed year's standings when it has none: a year closed before the close stored them
-   * (#2666). The close and its frozen profiles are kept. False when it has them already.
-   */
-  storeMissingStandings(key: LeagueChampionshipYearKey, standings: readonly LeagueChampionshipYearStandingRow[]): Promise<boolean>;
 }
 
 /** One squad's final place in a closed year, as the close writes it (#2666). */
@@ -218,11 +213,6 @@ export interface ChampionshipYearRepository {
   findLeaguesToClose(year: number): Promise<string[]>;
   /** Marks the year SETTLED; false when it was settled already. */
   settle(year: number, settledAt: Date): Promise<boolean>;
-  /**
-   * The league years closed with no standings stored, in a league with a squad: closed before the
-   * close stored them (#2666). The year-end job stores each one's.
-   */
-  findClosedYearsWithoutStandings(): Promise<LeagueChampionshipYearKey[]>;
 }
 
 /**

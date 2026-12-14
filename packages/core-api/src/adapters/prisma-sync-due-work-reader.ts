@@ -57,13 +57,16 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
       where: {
         AND: [
           { OR: [gameInPlayWhere(input.now), { status: MatchStatus.COMPLETED }] },
+          // Once for the read, not in each league's branch below: inside an OR, Postgres cannot
+          // check it against each event's own slots, so it hashed every Season slot once per
+          // league (#2840).
+          { eventSlot: { sportEvent: NOT_TEST_EVENT } },
           {
             // Each league with its own correction window.
             OR: input.leagues.map((league) => ({
               eventSlot: {
                 sportEvent: {
                   sportLeagueId: league.sportLeagueId,
-                  ...NOT_TEST_EVENT,
                   sportLeague: { contestConfigTemplates: { some: PLAYER_PICK_TEMPLATE } },
                 },
                 seasonSlot: { contestSlots: { some: { contest: boxScoreReadingContest(league.correctionsSince) } } },

@@ -26,7 +26,7 @@ function squadDetailsInclude(leagueMembership: Prisma.LeagueMembershipWhereInput
       include: {
         user: {
           omit: { passwordHash: true },
-          include: { memberships: { where: leagueMembership, select: { role: true } } },
+          include: { memberships: { where: leagueMembership, select: { role: true, status: true } } },
         },
       },
     },
@@ -82,7 +82,7 @@ export class PrismaSquadRepository implements SquadRepository {
     // Resolves against the @@unique([leagueId, name]) index, so at most one row, and
     // deliberately unfiltered by isActive — the constraint covers inactive squads too.
     const row = await this.prisma.squad.findUnique({
-      // poolmaster-allow-name-match: the duplicate-name check; a team name the member chooses is unique per league
+      // poolmaster-allow-name-match: finds a free default team name inside a join's transaction, which opens no savepoint, so a refused insert would abort the join (waits on #3158)
       where: { leagueId_name: { leagueId, name } },
     });
     return row ? mapToSquad(row) : null;
@@ -102,7 +102,8 @@ export class PrismaSquadRepository implements SquadRepository {
   }
 
   async editDetails(id: string, details: SquadDetailsEdit): Promise<Squad> {
-    // A rename at the same moment as another team taking the name names the name it lost (#3131).
+    // A rename the league's name key refuses (another team holds the name, or took it at the same
+    // moment) names the key it lost to (#3131, #3151).
     return refusingTakenKeys(SQUAD_UNIQUE_KEYS, () => this.written(id, {
       ...(details.name !== undefined && { name: details.name }),
       ...(details.iconKey !== undefined && { iconKey: details.iconKey }),
@@ -143,6 +144,7 @@ function mapToSquadDetails(row: SquadDetailsRow): SquadDetails {
       membership: mapToSquadMembership(membership),
       user: mapToUser(membership.user),
       leagueRole: membership.user.memberships[0]?.role ?? null,
+      leagueMembershipStatus: membership.user.memberships[0]?.status ?? null,
     })),
   };
 }

@@ -33,48 +33,18 @@ describe('check-contract-verification', () => {
     assert.deepEqual([...findCheckedSchemas(['MatchResponseSchema'], ['SportEventRoundMatchResponseSchema.safeParse(body)'])], []);
   });
 
-  it('fails a response schema that no test checks and the gap list does not name', () => {
-    const findings = evaluateContractVerification({ schemas, checked: new Set(['SportEventBracketResponseSchema']), gaps: [] });
+  it('fails a response schema that no test checks', () => {
+    const findings = evaluateContractVerification({ schemas, checked: new Set(['SportEventBracketResponseSchema']) });
     assert.equal(findings.length, 1);
     assert.match(findings[0].message, /SportEventRoundMatchResponseSchema is never checked/);
   });
 
-  it('passes when every schema is checked or listed as a known gap', () => {
-    const findings = evaluateContractVerification({
-      schemas,
-      checked: new Set(['SportEventBracketResponseSchema']),
-      gaps: [{ schema: 'SportEventRoundMatchResponseSchema', endpoints: 'PATCH /bracket/rounds/:roundNumber/matches/:matchNumber' }],
-    });
+  it('passes when every schema is checked', () => {
+    const findings = evaluateContractVerification({ schemas, checked: new Set(['SportEventBracketResponseSchema', 'SportEventRoundMatchResponseSchema']) });
     assert.deepEqual(findings, []);
   });
 
-  it('fails a gap entry once its schema is checked, and one that names no exported schema, so the list only shrinks', () => {
-    const findings = evaluateContractVerification({
-      schemas,
-      checked: new Set(['SportEventBracketResponseSchema', 'SportEventRoundMatchResponseSchema']),
-      gaps: [
-        { schema: 'SportEventRoundMatchResponseSchema', endpoints: 'PATCH /bracket/rounds/:roundNumber/matches/:matchNumber' },
-        { schema: 'RetiredResponseSchema', endpoints: 'GET /gone' },
-      ],
-    });
-    assert.deepEqual(findings.map((finding) => finding.message), [
-      'SportEventRoundMatchResponseSchema is checked now; delete its entry.',
-      'RetiredResponseSchema is listed but is not an exported response schema; delete its entry.',
-    ]);
-  });
-
-  it('fails a gap list longer than the ceiling, so a new schema cannot be parked on it', () => {
-    const findings = evaluateContractVerification({
-      schemas,
-      checked: new Set(),
-      gaps: [
-        { schema: 'SportEventBracketResponseSchema', endpoints: 'GET /bracket' },
-        { schema: 'SportEventRoundMatchResponseSchema', endpoints: 'PATCH /bracket/rounds/:roundNumber/matches/:matchNumber' },
-      ],
-      ceiling: 1,
-    });
-    assert.deepEqual(findings.map((finding) => finding.message), [
-      '2 gaps are listed, over the ceiling of 1. A new response schema gets its contract-verification case, not a gap entry.',
-    ]);
+  it('counts a 200 body parsed by okBody as the schema\'s check', () => {
+    assert.deepEqual([...findCheckedSchemas(['LeagueMembersResponseSchema'], ['okBody(response, LeagueMembersResponseSchema).members'])], ['LeagueMembersResponseSchema']);
   });
 });

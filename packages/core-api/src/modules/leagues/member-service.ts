@@ -14,6 +14,7 @@ import {
   requireCommissionerLeft,
 } from './member-lifecycle';
 import { revokePendingOwnerInvitations } from '../squads/owner-membership';
+import { takesRoleChange } from './league-manager';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 
 export interface ChangeRoleInput {
@@ -65,19 +66,22 @@ export class MemberService {
       }, 'Cannot change role for missing league member');
       throw new MemberNotFoundError(input.targetUserId, input.leagueId);
     }
-    if (membership.status !== LeagueMembershipStatus.ACTIVE) {
+    // The seat's own flags decide (#3134): the screen offers only what this write takes.
+    if (!takesRoleChange(membership, input.newRole)) {
+      const inactive = membership.status !== LeagueMembershipStatus.ACTIVE;
       this.logger?.warn({
-        action: 'leagueMember.changeRole.inactive',
+        action: inactive ? 'leagueMember.changeRole.inactive' : 'leagueMember.changeRole.unchanged',
         data: {
           leagueId: input.leagueId,
           targetUserId: input.targetUserId,
           status: membership.status,
+          role: membership.role,
+          newRole: input.newRole,
         },
-      }, 'Cannot change role for inactive league member');
-      throw new MemberOperationError(
-        'Cannot change the role of an inactive league member',
-        'LEAGUE_MEMBER_INACTIVE',
-      );
+      }, inactive ? 'Cannot change role for inactive league member' : 'League member already has that role');
+      throw inactive
+        ? new MemberOperationError('Cannot change the role of an inactive league member', 'LEAGUE_MEMBER_INACTIVE')
+        : new MemberOperationError('The member already has that role', 'LEAGUE_MEMBER_ROLE_UNCHANGED');
     }
     // Read before the transaction, which is safe: a stale read can only add a check the lock then
     // settles, and a promotion never needs one.
