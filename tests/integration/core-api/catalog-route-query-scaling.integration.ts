@@ -202,6 +202,19 @@ describe('sport catalog reads cost the same statements for 2 rows as for 20', ()
     });
   });
 
+  it("GET a sport league's test participants: the same statements for 2 as for 20 (#2096)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/sport-leagues/{sportLeagueId}/test-participants',
+      seed: async (participants) => {
+        const sportLeague = await seedSportLeague(participants);
+        await getPrisma().participant.updateMany({ where: { sportLeagueId: sportLeague.id }, data: { isTestData: true } });
+        return { sportLeague, rootAdmin: await createTestUser({ isRootAdmin: true }) };
+      },
+      call: ({ sportLeague, rootAdmin }) => get(`/api/v1/sport-leagues/${sportLeague.id}/test-participants`, rootAdmin),
+      rowsShown: (response) => okBody(response, ParticipantListResponseSchema).participants.length,
+    });
+  });
+
   it("GET a reseeded round's proposed matchups: the same statements for 2 matchups as for 20", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/events/{eventId}/bracket/rounds/{roundNumber}/reseed',

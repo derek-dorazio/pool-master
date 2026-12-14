@@ -1,6 +1,6 @@
 import { sportLeagueNounOf, type Sport, type SportNoun } from '@poolmaster/shared/domain';
 import { useQuery } from '@tanstack/react-query';
-import { getParticipant, listSportLeagueParticipants, listSportLeagues, listSports } from '@/lib/api';
+import { getParticipant, listSportLeagueParticipants, listSportLeagueTestParticipants, listSportLeagues, listSports } from '@/lib/api';
 import type { ParticipantDto, SportDto, SportLeagueDto } from '@/lib/api';
 import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
@@ -63,18 +63,33 @@ export function useSportLeagueNoun(sport: Sport, sportLeagueId: string | undefin
  * belongs to one league, so this is the league's whole roster, read once and never paged; screens
  * filter it by status and name in the browser.
  */
-export function useLeagueRosterQuery(sportLeagueId: string, options: { enabled?: boolean; testData?: boolean } = {}) {
-  const testData = options.testData ?? false;
+export function useLeagueRosterQuery(sportLeagueId: string, enabled = true) {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.leagueRoster(sportLeagueId, testData),
+    queryKey: QueryKeys.rootAdmin.manageSport.leagueRoster(sportLeagueId),
     queryFn: async (): Promise<ParticipantDto[]> => {
-      const response = await listSportLeagueParticipants({ path: { sportLeagueId }, query: { testData } });
+      const response = await listSportLeagueParticipants({ path: { sportLeagueId } });
       if (!response.data?.participants) {
         throwApiError(response.error, 'The roster response is missing data.');
       }
       return response.data.participants;
     },
-    enabled: sportLeagueId !== '' && (options.enabled ?? true),
+    enabled: sportLeagueId !== '' && enabled,
+    retry: false,
+  });
+}
+
+/** One sport league's test participants (#2096): the only ones a test event's field takes. */
+export function useLeagueTestParticipantsQuery(sportLeagueId: string, enabled = true) {
+  return useQuery({
+    queryKey: QueryKeys.rootAdmin.manageSport.leagueTestParticipants(sportLeagueId),
+    queryFn: async (): Promise<ParticipantDto[]> => {
+      const response = await listSportLeagueTestParticipants({ path: { sportLeagueId } });
+      if (!response.data?.participants) {
+        throwApiError(response.error, 'The test participants response is missing data.');
+      }
+      return response.data.participants;
+    },
+    enabled: sportLeagueId !== '' && enabled,
     retry: false,
   });
 }

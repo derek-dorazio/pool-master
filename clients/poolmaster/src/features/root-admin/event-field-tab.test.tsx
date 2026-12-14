@@ -32,6 +32,7 @@ const {
   addEventParticipantsMock,
   listSportLeaguesMock,
   listSportLeagueParticipantsMock,
+  listSportLeagueTestParticipantsMock,
   mockLogger,
 } = vi.hoisted(() => {
   const logger = {
@@ -55,6 +56,7 @@ const {
     addEventParticipantsMock: vi.fn(),
     listSportLeaguesMock: vi.fn(),
     listSportLeagueParticipantsMock: vi.fn(),
+    listSportLeagueTestParticipantsMock: vi.fn(),
     mockLogger: logger,
   };
 });
@@ -71,6 +73,7 @@ bindApiMocks({
   addEventParticipants: addEventParticipantsMock,
   listSportLeagues: listSportLeaguesMock,
   listSportLeagueParticipants: listSportLeagueParticipantsMock,
+  listSportLeagueTestParticipants: listSportLeagueTestParticipantsMock,
 });
 
 vi.mock('@/lib/logger', () => ({
@@ -547,7 +550,7 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
   });
 
   it('pool-master-za4 adds participants from the event\'s own league roster', async () => {
-    seed();
+    seed({ tournament: { isTestData: false } });
     listSportLeagueParticipantsMock.mockResolvedValue({
       data: {
         participants: [
@@ -614,7 +617,7 @@ describe('Field editor header actions: refusals, singular counts and closing dia
     }
 
     it('selects every offered golfer with select-all, clears them again, and reports a plural add with skips', async () => {
-      seed();
+      seed({ tournament: { isTestData: false } });
       listSportLeagueParticipantsMock.mockResolvedValue(
         rosterOf({ id: 'p-jon', name: 'Jon Rahm' }, { id: 'p-cam', name: 'Cameron Smith' }),
       );
@@ -642,7 +645,7 @@ describe('Field editor header actions: refusals, singular counts and closing dia
     });
 
     it('unticks a golfer that was ticked, so it is not added', async () => {
-      seed();
+      seed({ tournament: { isTestData: false } });
       listSportLeagueParticipantsMock.mockResolvedValue(rosterOf({ id: 'p-jon', name: 'Jon Rahm' }));
       renderPage();
 
@@ -657,7 +660,7 @@ describe('Field editor header actions: refusals, singular counts and closing dia
     });
 
     it('offers no inactive golfer, and says every active golfer is already in the field when the roster adds no one new', async () => {
-      seed();
+      seed({ tournament: { isTestData: false } });
       listSportLeagueParticipantsMock.mockResolvedValue(rosterOf({ id: 'p-rory', name: 'Rory McIlroy' }, { id: 'p-old', name: 'Old Timer', status: 'INACTIVE' }));
       renderPage();
 
@@ -668,7 +671,7 @@ describe('Field editor header actions: refusals, singular counts and closing dia
     });
 
     it('shows the server\'s reason when the league roster cannot be loaded', async () => {
-      seed();
+      seed({ tournament: { isTestData: false } });
       listSportLeagueParticipantsMock.mockResolvedValue(
         refusal('SPORT_LEAGUE_NOT_FOUND', 'Sport league league-1 was not found.', 404),
       );
@@ -679,23 +682,30 @@ describe('Field editor header actions: refusals, singular counts and closing dia
       expect(await screen.findByText('Sport league not found.')).toBeInTheDocument();
     });
 
-    it.each([
-      [true, 'the league\'s test participants'],
-      [false, 'the league\'s roster'],
-    ])('offers a test event (%s) %s, which the API lists apart', async (isTestData) => {
-      seed({ tournament: { isTestData } });
-      listSportLeagueParticipantsMock.mockResolvedValue(rosterOf({ id: 'p-test', name: 'Test Golfer' }));
+    it('offers a test event only the league\'s test participants, which the API lists apart from the roster', async () => {
+      seed({ tournament: { isTestData: true } });
+      listSportLeagueTestParticipantsMock.mockResolvedValue(rosterOf({ id: 'p-test', name: 'Test Golfer' }));
       renderPage();
 
       await openAddModal();
 
       expect(await screen.findByTestId('root-admin-event-field-add-candidate-p-test')).toBeInTheDocument();
-      // The mock reads the request's query string, so the flag arrives as its text.
-      expect(listSportLeagueParticipantsMock).toHaveBeenCalledWith(expect.objectContaining({ query: { testData: String(isTestData) } }));
+      expect(listSportLeagueParticipantsMock).not.toHaveBeenCalled();
+    });
+
+    it('offers a real event only the league\'s roster, never its test participants', async () => {
+      seed({ tournament: { isTestData: false } });
+      listSportLeagueParticipantsMock.mockResolvedValue(rosterOf({ id: 'p-real', name: 'Real Golfer' }));
+      renderPage();
+
+      await openAddModal();
+
+      expect(await screen.findByTestId('root-admin-event-field-add-candidate-p-real')).toBeInTheDocument();
+      expect(listSportLeagueTestParticipantsMock).not.toHaveBeenCalled();
     });
 
     it('narrows the roster to the typed name, and says no new golfers matched when none does', async () => {
-      seed();
+      seed({ tournament: { isTestData: false } });
       listSportLeagueParticipantsMock.mockResolvedValue(
         rosterOf({ id: 'p-jon', name: 'Jon Rahm' }, { id: 'p-cam', name: 'Cameron Smith' }),
       );
@@ -714,7 +724,7 @@ describe('Field editor header actions: refusals, singular counts and closing dia
     });
 
     it('shows the server\'s reason and keeps the selection when adding golfers is refused', async () => {
-      seed();
+      seed({ tournament: { isTestData: false } });
       listSportLeagueParticipantsMock.mockResolvedValue(rosterOf({ id: 'p-jon', name: 'Jon Rahm' }));
       addEventParticipantsMock.mockResolvedValue(
         refusal('SPORT_EVENT_NOT_DRAFT', 'The field is locked for this tournament.', 409),
@@ -731,7 +741,7 @@ describe('Field editor header actions: refusals, singular counts and closing dia
     });
 
     it('closes the add dialog from its close button without adding anyone', async () => {
-      seed();
+      seed({ tournament: { isTestData: false } });
       listSportLeagueParticipantsMock.mockResolvedValue(rosterOf());
       renderPage();
 

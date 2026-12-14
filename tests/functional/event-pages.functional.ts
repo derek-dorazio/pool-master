@@ -80,14 +80,10 @@ describe('SDK Functional: event pages (#1007)', () => {
     expect([EventPageOfferState.NOT_YET, EventPageOfferState.OPEN]).toContain(primary.state);
     expect(page.offers.filter((offer) => offer.isPrimary)).toHaveLength(1);
 
-    // --- The list carries the same page --------------------------------------------------------
-    const list = EventPageListResponseSchema.parse((await listEventPages({ client: visitor, query: { sport: Sport.FOOTBALL } })).data);
-    expect(list.eventPages.find((listed) => listed.urlSegment === 'championship-weekend')?.offers.find((offer) => offer.isPrimary)?.template.templateKey)
+    // --- The list: the same page, among only pages with a primary edition coming, soonest first (#1202)
+    const upcoming = EventPageListResponseSchema.parse((await listEventPages({ client: visitor, query: { sport: Sport.FOOTBALL } })).data);
+    expect(upcoming.eventPages.find((listed) => listed.urlSegment === 'championship-weekend')?.offers.find((offer) => offer.isPrimary)?.template.templateKey)
       .toBe('nfl-squares');
-
-    // --- The upcoming list: only pages with a primary edition coming, soonest first (#1202) ------
-    const upcoming = EventPageListResponseSchema.parse((await listEventPages({ client: visitor, query: { sport: Sport.FOOTBALL, upcoming: true } })).data);
-    expect(upcoming.eventPages.map((listed) => listed.urlSegment)).toContain('championship-weekend');
     const starts = upcoming.eventPages.map((listed) => expectDefined(listed.offers.find((offer) => offer.isPrimary)).nextSlot.startDate);
     expect(starts).toEqual([...starts].sort((left, right) => (left ?? '\uffff').localeCompare(right ?? '\uffff')));
 

@@ -223,6 +223,7 @@ describe('sport league handlers', () => {
     updateSportLeague: jest.fn((..._args: unknown[]) => Promise.resolve(sportLeague)),
     deleteSportLeague: jest.fn((..._args: unknown[]) => Promise.resolve()),
     listParticipants: jest.fn((..._args: unknown[]) => Promise.resolve([participant])),
+    listTestParticipants: jest.fn((..._args: unknown[]) => Promise.resolve([{ ...participant, id: 'p-test' }])),
     updateRankings: jest.fn((..._args: unknown[]) => Promise.resolve([participant])),
     createTestSlot: jest.fn((..._args: unknown[]) => Promise.resolve(testSlot)),
     deleteTestSlot: jest.fn((..._args: unknown[]) => Promise.resolve()),
@@ -341,14 +342,15 @@ describe('sport league handlers', () => {
     expect(deleted.statusCode).toBe(204);
   });
 
-  it('lists and re-ranks a sport league\'s own participants', async () => {
-    const listed = await callHandler(handlers.listParticipants, stubRequest({ params, query: {} }));
-    await callHandler(handlers.listParticipants, stubRequest({ params, query: { testData: true } }));
+  it('lists a sport league\'s roster and, apart from it, its test participants, and re-ranks its participants', async () => {
+    const listed = await callHandler(handlers.listParticipants, stubRequest({ params }));
+    const testOnes = await callHandler(handlers.listTestParticipants, stubRequest({ params }));
     const ranked = await callHandler(handlers.updateParticipantRankings, stubRequest({ params, body: { rankings: [{ participantId: 'p1', ranking: 1 }] } }));
 
     expect(listed.body).toMatchObject({ participants: [{ id: 'p1', sportLeagueId: 'sl1' }] });
-    expect(service.listParticipants).toHaveBeenNthCalledWith(1, 'sl1', false);
-    expect(service.listParticipants).toHaveBeenNthCalledWith(2, 'sl1', true);
+    expect(testOnes.body).toMatchObject({ participants: [{ id: 'p-test' }] });
+    expect(service.listParticipants).toHaveBeenCalledWith('sl1');
+    expect(service.listTestParticipants).toHaveBeenCalledWith('sl1');
     expect(service.updateRankings).toHaveBeenCalledWith('sl1', [{ participantId: 'p1', ranking: 1 }]);
     expect(ranked.body).toMatchObject({ participants: [{ ranking: 1 }] });
   });

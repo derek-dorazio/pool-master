@@ -525,9 +525,16 @@ export class SportLeagueService {
    * participants, which a test event's field takes (#2096). 404 SPORT_LEAGUE_NOT_FOUND for an
    * unknown sport league.
    */
-  async listParticipants(sportLeagueId: string, testData = false): Promise<Participant[]> {
+  /** The league's roster: no test participant is on it (#2096). */
+  async listParticipants(sportLeagueId: string): Promise<Participant[]> {
     await this.requireSportLeague(sportLeagueId);
-    return this.deps.participants.findBySportLeague(sportLeagueId, testData);
+    return this.deps.participants.findBySportLeague(sportLeagueId);
+  }
+
+  /** The league's test participants, the only ones a test event's field takes (#2096). */
+  async listTestParticipants(sportLeagueId: string): Promise<Participant[]> {
+    await this.requireSportLeague(sportLeagueId);
+    return this.deps.participants.findBySportLeague(sportLeagueId, true);
   }
 
   async updateRankings(

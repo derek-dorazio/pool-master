@@ -8,7 +8,7 @@ import { QueryKeys } from '@/lib/query-keys';
  * A team that is not in the league fails with `SQUAD_NOT_FOUND`. Disabled until both ids are
  * known, so a viewer with no team issues no request.
  */
-export function leagueSquadQueryOptions(leagueId: string, squadId: string | null) {
+function leagueSquadQueryOptions(leagueId: string, squadId: string | null) {
   return queryOptions({
     queryKey: QueryKeys.leagueTeams.detail(leagueId, squadId ?? ''),
     queryFn: async (): Promise<SquadDto> => {

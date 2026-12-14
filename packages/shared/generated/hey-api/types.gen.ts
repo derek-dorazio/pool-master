@@ -7831,16 +7831,6 @@ export type SportLeagueListQuery = {
 };
 
 /**
- * Which of a sport league's participants to list.
- */
-export type SportLeagueParticipantListQuery = {
-    /**
-     * True lists only the league's test participants, the ones a test event's field takes; false or omitted lists its roster, which holds no test participant.
-     */
-    testData?: boolean;
-};
-
-/**
  * Sport leagues matching the filters.
  */
 export type SportLeagueListResponse = {
@@ -37587,21 +37577,17 @@ export type EventPageListQuery = {
      */
     sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
     /**
-     * true: only the pages with a slot coming, the one their primary offer shows (with `contestType`, their soonest offer of that type), soonest first (#1202). Omitted or false: every active page, by sport then display order.
-     */
-    upcoming?: boolean;
-    /**
      * Only offers of this contest type, and only the pages left with one (#2507): the Clutch Card page's calendar asks for CLUTCH_CARD. Omitted: every offer.
      */
     contestType?: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
 };
 
 /**
- * The active event pages.
+ * The active event pages with a slot coming.
  */
 export type EventPageListResponse = {
     /**
-     * The active pages, by sport then display order, or soonest first when only the upcoming ones are asked for. A page between seasons has no offers.
+     * The active pages with a slot coming, the one their primary offer shows (with `contestType`, their soonest offer of that type), soonest first (#1202). A page between seasons has no offers, so it is not listed.
      */
     eventPages: Array<{
         id: string;
@@ -49804,12 +49790,7 @@ export type ListSportLeagueParticipantsData = {
     path: {
         sportLeagueId: string;
     };
-    query?: {
-        /**
-         * True lists only the league's test participants, the ones a test event's field takes; false or omitted lists its roster, which holds no test participant.
-         */
-        testData?: boolean;
-    };
+    query?: never;
     url: '/api/v1/sport-leagues/{sportLeagueId}/participants';
 };
 
@@ -49834,6 +49815,45 @@ export type ListSportLeagueParticipantsResponses = {
 };
 
 export type ListSportLeagueParticipantsResponse = ListSportLeagueParticipantsResponses[keyof ListSportLeagueParticipantsResponses];
+
+export type ListSportLeagueTestParticipantsData = {
+    body?: never;
+    path: {
+        sportLeagueId: string;
+    };
+    query?: never;
+    url: '/api/v1/sport-leagues/{sportLeagueId}/test-participants';
+};
+
+export type ListSportLeagueTestParticipantsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListSportLeagueTestParticipantsError = ListSportLeagueTestParticipantsErrors[keyof ListSportLeagueTestParticipantsErrors];
+
+export type ListSportLeagueTestParticipantsResponses = {
+    /**
+     * Participant-list response.
+     */
+    200: ParticipantListResponse;
+};
+
+export type ListSportLeagueTestParticipantsResponse = ListSportLeagueTestParticipantsResponses[keyof ListSportLeagueTestParticipantsResponses];
 
 export type UpdateSportLeagueParticipantRankingsData = {
     body: SportLeagueParticipantRankingsRequest;
@@ -50290,10 +50310,6 @@ export type ListEventPagesData = {
          */
         sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
         /**
-         * true: only the pages with a slot coming, the one their primary offer shows (with `contestType`, their soonest offer of that type), soonest first (#1202). Omitted or false: every active page, by sport then display order.
-         */
-        upcoming?: boolean;
-        /**
          * Only offers of this contest type, and only the pages left with one (#2507): the Clutch Card page's calendar asks for CLUTCH_CARD. Omitted: every offer.
          */
         contestType?: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
@@ -50303,7 +50319,7 @@ export type ListEventPagesData = {
 
 export type ListEventPagesResponses = {
     /**
-     * The active event pages.
+     * The active event pages with a slot coming.
      */
     200: EventPageListResponse;
 };

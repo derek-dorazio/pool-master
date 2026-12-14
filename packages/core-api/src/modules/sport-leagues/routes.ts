@@ -378,13 +378,25 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
     schema: {
       tags: TAGS,
       summary: 'List a sport league\'s participants',
-      description: 'Who competes in the sport league (#1853), best rank first, unranked last, then by name. Never paged. A test participant is on no roster; testData=true lists only the test participants, which a test event\'s field takes (#2096).',
+      description: 'Who competes in the sport league (#1853), best rank first, unranked last, then by name. Never paged. A test participant is on no roster: listSportLeagueTestParticipants lists those.',
       operationId: 'listSportLeagueParticipants',
       params: SPORT_LEAGUE_PARAMS,
-      querystring: schemaRef('SportLeagueParticipantListQuery'),
       response: { 200: schemaRef('ParticipantListResponse'), ...errors(404) },
     },
     handler: handler.listParticipants,
+  });
+
+  fastify.get('/:sportLeagueId/test-participants', {
+    onRequest: requireRootAdmin,
+    schema: {
+      tags: TAGS,
+      summary: 'List a sport league\'s test participants',
+      description: 'The sport league\'s test participants, the only ones a test event\'s field takes (#2096), in roster order. Never paged. None of them is on the roster (listSportLeagueParticipants). Root admin only: only a root admin adds to a test event\'s field.',
+      operationId: 'listSportLeagueTestParticipants',
+      params: SPORT_LEAGUE_PARAMS,
+      response: { 200: schemaRef('ParticipantListResponse'), ...errors(401, 403, 404) },
+    },
+    handler: handler.listTestParticipants,
   });
 
   fastify.patch('/:sportLeagueId/participants/rankings', {

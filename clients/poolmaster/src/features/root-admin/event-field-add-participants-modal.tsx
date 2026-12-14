@@ -13,7 +13,7 @@ import {
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import type { AddSportEventParticipantsResponse } from '@/lib/api';
-import { useLeagueRosterQuery } from './use-sport-catalog';
+import { useLeagueRosterQuery, useLeagueTestParticipantsQuery } from './use-sport-catalog';
 import { fieldWriteKeys } from './use-sport-event';
 
 /** A participant of the event's sport league offered for the field. */
@@ -56,7 +56,10 @@ export function EventFieldAddParticipantsModal({
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
 
   const { participant, sportLeague } = sportVocabulary(sport);
-  const rosterQuery = useLeagueRosterQuery(sportLeagueId, { testData: testEvent });
+  // A test event's field takes only the league's test participants, a real one only its roster (#2096).
+  const leagueRosterQuery = useLeagueRosterQuery(sportLeagueId, !testEvent);
+  const testParticipantsQuery = useLeagueTestParticipantsQuery(sportLeagueId, testEvent);
+  const rosterQuery = testEvent ? testParticipantsQuery : leagueRosterQuery;
   const searchTerm = search.trim();
 
   const addMutation = useInvalidatingMutation({
@@ -89,7 +92,6 @@ export function EventFieldAddParticipantsModal({
 
   const candidates = useMemo<AddCandidate[]>(() => {
     const needle = searchTerm.toLowerCase();
-    // poolmaster-allow-list-lookup: the league's roster, read whole and cached for the roster grid; the read takes no status
     return (rosterQuery.data ?? [])
       .filter((entry) => entry.status === ParticipantStatus.ACTIVE && !existingParticipantIds.has(entry.id))
       .filter((entry) => needle === '' || entry.name.toLowerCase().includes(needle))
