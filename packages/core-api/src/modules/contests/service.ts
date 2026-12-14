@@ -178,7 +178,7 @@ import {
 import type { EventFieldReads, SportEventParticipantView } from '../events/sport-event-participant-service';
 import { batchedLeaderboardDeps } from './batched-leaderboard-reads';
 import type { EventPickValues, ParticipantValuationView, SportEventTierService } from '../events/sport-event-tier-service';
-import { entryLineup, lineupValueShown, type EntryLineup } from './entry-lineup';
+import { entryLineup, lineupValueShown } from './entry-lineup';
 import { contestEntriesCap, type PlanEntitlements, type PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import {
   emailRecipientOf,
@@ -446,17 +446,15 @@ export class ContestService {
   }
 
   /**
-   * The entries' shown picks as their lineups show them (#3140, `entryLineup`): each pick's tier or
-   * price in the set its event's picks come from (`findTierSetSeasonSlots`'s), in lineup order, and
-   * a budget entry's spends. One read of the sets however many entries; none for a contest whose
-   * picks show neither.
+   * The tiers and prices of shown picks in the sets their events' picks come from
+   * (`findTierSetSeasonSlots`'s), by event, for `entryLineup` (#3140). One read of the sets however
+   * many entries the picks belong to; none for a contest whose picks show neither.
    */
-  private async lineupsOf(contest: Contest, picksByEntry: ReadonlyMap<string, readonly ContestEntryPickWithParticipant[]>): Promise<Map<string, EntryLineup>> {
-    const sportEventIds = [...new Set([...picksByEntry.values()].flatMap((picks) => picks.map((pick) => pick.sportEventId)))];
-    const values = lineupValueShown(contest.contestType) === null || sportEventIds.length === 0
+  private async lineupValuesOf(contest: Contest, picks: readonly ContestEntryPickWithParticipant[]): Promise<Map<string, EventPickValues>> {
+    const sportEventIds = [...new Set(picks.map((pick) => pick.sportEventId))];
+    return lineupValueShown(contest.contestType) === null || sportEventIds.length === 0
       ? new Map<string, EventPickValues>()
-      : await this.deps.tiers.pickValuesForSportEvents(sportEventIds, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds));
-    return new Map([...picksByEntry].map(([entryId, picks]) => [entryId, entryLineup(contest, picks, values)]));
+      : this.deps.tiers.pickValuesForSportEvents(sportEventIds, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds));
   }
 
   /** The contest's events, in its sequence order. */
@@ -886,7 +884,7 @@ export class ContestService {
         name: row.squadName,
       },
       // Another squad's entry lists no picks at all (rather than none) until an event is revealed.
-      isOwner || picksRevealed ? (await this.lineupsOf(context.contest, new Map([[row.id, visiblePicks]]))).get(row.id) ?? null : null,
+      isOwner || picksRevealed ? entryLineup(context.contest, visiblePicks, await this.lineupValuesOf(context.contest, visiblePicks)) : null,
     );
 
     return { entry };
@@ -2204,12 +2202,12 @@ export class ContestService {
     const ownEntryIds = new Set(options.requesterSquadId
       ? rows.filter((row) => row.squadId === options.requesterSquadId).map((row) => row.id)
       : []);
-    const shownByEntry = new Map<string, ContestEntryPickWithParticipant[]>(rows.map((row) => [row.id, []]));
+    const shownByEntry = new Map<string, ContestEntryPickWithParticipant[]>();
     for (const pick of picks) {
       if (!ownEntryIds.has(pick.entryId) && !options.revealedEventIds.has(pick.sportEventId)) continue;
-      shownByEntry.get(pick.entryId)?.push(pick);
+      shownByEntry.set(pick.entryId, [...(shownByEntry.get(pick.entryId) ?? []), pick]);
     }
-    const lineups = await this.lineupsOf(contest, shownByEntry);
+    const values = await this.lineupValuesOf(contest, [...shownByEntry.values()].flat());
 
     return rows.map((row) => toContestEntryDto(
       {
@@ -2218,7 +2216,7 @@ export class ContestService {
       },
       { name: row.squadName },
       // Another squad's entry lists no picks at all (rather than none) until an event is revealed.
-      ownEntryIds.has(row.id) || options.revealedEventIds.size > 0 ? lineups.get(row.id) ?? null : null,
+      ownEntryIds.has(row.id) || options.revealedEventIds.size > 0 ? entryLineup(contest, shownByEntry.get(row.id) ?? [], values) : null,
     ));
   }
 
