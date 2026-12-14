@@ -1,5 +1,4 @@
 import { displayString, sportWord } from '@poolmaster/shared/display-strings';
-import { useQueries } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 import { useParams } from 'react-router';
 import type { Sport } from '@poolmaster/shared/domain';
@@ -10,7 +9,7 @@ import {
 } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { contestEventsForTemplate } from '@/features/contests/contest-template-events';
-import { sportEventsQueryOptions } from '@/features/contests/sport-events-query';
+import { useSportEventsQueries } from '@/features/contests/sport-events-query';
 import { useActiveContestTemplatesQuery } from '@/features/contests/use-active-contest-templates-query';
 import { Heading, PageHeader, QueryState, refetchFailed, SectionCard } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
@@ -66,7 +65,7 @@ export function LeagueContestTypesPage() {
   // A commissioner's create links need each sport's events: a contest type with none coming up
   // says so instead of linking.
   const sports = useMemo(() => catalog.map(({ sport }) => sport), [catalog]);
-  const eventQueries = useQueries({ queries: sports.map((sport) => sportEventsQueryOptions(sport, true)) });
+  const eventQueries = useSportEventsQueries(sports);
   const eventsBySport = new Map<Sport, SportEventDto[] | undefined>(sports.map((sport, index) => [sport, eventQueries[index]?.data]));
 
   const isError = templatesQuery.isError || sportLeaguesQuery.isError;

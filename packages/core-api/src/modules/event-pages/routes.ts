@@ -60,7 +60,7 @@ export function eventPagesModule(fastify: FastifyInstance, opts: EventPagesModul
     schema: {
       tags: TAGS,
       summary: 'List event pages',
-      description: `The active event pages, of one sport or every sport, each with its offers and their next Season slots; with \`upcoming=true\`, only the pages with a slot coming, soonest first, for How to Play's and the welcome page's Coming up row. ${PUBLIC}`,
+      description: `The active event pages with a slot coming, of one sport or every sport, soonest first, each with its offers and their next Season slots: How to Play's and the welcome page's Coming up row, an event page's next up and the Clutch Card calendar. ${PUBLIC}`,
       operationId: 'listEventPages',
       querystring: schemaRef('EventPageListQuery'),
       response: { 200: schemaRef('EventPageListResponse') },

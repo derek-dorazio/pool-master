@@ -74,6 +74,7 @@ jobs:
       code: ${{ steps.classify.outputs.code }}
       service: ${{ steps.classify.outputs.service }}
       client: ${{ steps.classify.outputs.client }}
+      season: ${{ steps.classify.outputs.season }}
       batch: ${{ steps.classify.outputs.batch }}
     steps:
       - uses: actions/checkout@v7
@@ -986,6 +987,39 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "- Target: production build via \`vite preview\`, \`/api\` proxied to core-api on a throwaway Postgres" >> $GITHUB_STEP_SUMMARY
           echo "- Specs: all (guards, smoke, golden journey acts 1-7, squad management, racing and knockout journeys, password recovery, screens match the API) — #278, #84, #280, #326, #327, #363, #623, #749, #848" >> $GITHUB_STEP_SUMMARY
+
+  # The full-season suite (tests/season, .github/workflows/season.yml), the stability gate on the
+  # API (rules/architecture-principles.md §5, move A): a whole season played through the real API
+  # against a fake vendor, one job a row. It runs when the API, the shared package or the suite
+  # changes (`season`), and on every code push to main. Gated like the suites above (#350, #778):
+  # an unfinished `changes` runs it rather than skipping it.
+  season-rows:
+    name: season
+    needs: [all-contract-gates, changes]
+    if: ${{ !cancelled() && needs.all-contract-gates.result == 'success'
+        && needs.changes.outputs.season != 'false' && needs.changes.outputs.batch != 'true' }}
+    permissions:
+      contents: read
+      # The coverage row reads whether each pending entry's ticket is still open.
+      issues: read
+    uses: ./.github/workflows/season.yml
+
+  # The one required check for the full-season suite: green when every row passed, or when the
+  # change runs no row (a skipped job is no failure). A matrix's jobs are named by row, so branch
+  # protection requires this job rather than each row.
+  season-suite:
+    name: season-suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [season-rows]
+    if: ${{ always() }}
+    steps:
+      - name: Every season row passed, or none had to run
+        env:
+          RESULT: ${{ needs.season-rows.result }}
+        run: |
+          echo "season rows: $RESULT"
+          [ "$RESULT" = "success" ] || [ "$RESULT" = "skipped" ]
 
   # =========================================================================
   # QA deploy: publish images -> migrate -> roll out -> browser e2e.

@@ -58,7 +58,7 @@ export function useCustomerUserActions({
   const name = customerUserName(user);
   const [nextStatus, setNextStatus] = useState<UserStatus>(user.status);
   const isActive = user.status === UserStatus.ACTIVE;
-  const invalidates = [QueryKeys.rootAdmin.users, QueryKeys.users.detail(user.id)];
+  const invalidates = [QueryKeys.rootAdmin.users];
 
   const resetPasswordMutation = useInvalidatingMutation({
     mutationFn: async () => {

@@ -92,17 +92,26 @@ scheduled a few minutes ahead the way a game or a race session can. The golf row
 tomorrow, picks, then has the vendor move it to today and play it, as a real tournament brought
 forward would be: the move reaches the app through the sync, like every other result.
 
+A series row plays its regular-season day in the same Monday-to-Sunday week (the league's time
+zone) as every playoff game it lists. This works around defect #3214 and goes when it lands: a
+postseason game the vendor names no round for is placed in the last calendar-week slot whose week
+holds its kickoff, before the match its teams hold, so a playoff game in a later week than the
+regular season's last games joins a regular-season week. Real seasons hit it too: the 2025 NHL and
+WNBA playoffs began in the week of their last regular-season games. Within about 45 minutes of the
+week's end the row waits for the next week, and in a week's first two minutes it waits them out.
+
 ## Time budget
 
-`.github/workflows/season.yml` runs each row file as its own job, in parallel, with 45 minutes
-each, so the run takes about as long as its longest row. Kickoffs are brought forward rather than
+`.github/workflows/season.yml` runs each row file as its own job, in parallel, with 60 minutes
+each, so the run takes about as long as its longest row (about 7.5 minutes for all 14 in CI). A
+series row near a week's end can wait up to 45 minutes first (until #3214 lands, above). Kickoffs are brought forward rather than
 waited for, so a row now takes about as long as its syncs, picks and settlement reads: the series
 leagues' files about 4 to 5.5 minutes each (their Clutch Cards wait on rating, tier set and final box
 score reads), `playoffs.season.ts` about 5, each NCAA basketball tournament's file about 3, and
 `season.season.ts`, `soccer.season.ts`, `cross-sport.season.ts`, `race.season.ts` and the
 college football and golf files 1 to 2 each. A new league or row
-aims for 5 to 10 minutes. A row file that nears 45 minutes splits into two files, or raises the
-job's timeout in the same PR.
+aims for 5 to 10 minutes. A row file that nears 15 minutes of its own
+work splits into two files, since the 60-minute limit also holds a series row's week-end wait.
 
 ## Coverage
 

@@ -10,7 +10,7 @@ import { QueryKeys } from '@/lib/query-keys';
  */
 export function useActiveContestTemplatesQuery({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
-    queryKey: QueryKeys.contestConfigTemplates.list({ active: true }),
+    queryKey: QueryKeys.contestConfigTemplates.active,
     queryFn: async (): Promise<ContestConfigTemplateDto[]> => {
       const response = await listContestConfigTemplates({ query: { active: true } });
       if (!response.data?.templates) {

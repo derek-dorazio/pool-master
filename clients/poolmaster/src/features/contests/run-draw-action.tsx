@@ -50,7 +50,7 @@ export function RunDrawAction({
     invalidates: [
       QueryKeys.selectionStates.byContest(contestId),
       ...entryWriteKeys(contestId),
-      QueryKeys.contests.list({ leagueId }),
+      QueryKeys.contests.byLeague(leagueId),
       QueryKeys.managedContests.all,
     ],
     onError: (error) => {

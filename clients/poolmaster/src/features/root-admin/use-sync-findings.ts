@@ -96,7 +96,7 @@ export function useLinkSyncFindingSlot(findingId: string, options: { onSuccess?:
       if (!response.data?.finding) throwApiError(response.error, 'Slot link response is missing data.');
       return response.data.finding;
     },
-    invalidates: [...FINDING_CHANGE_INVALIDATES, QueryKeys.rootAdmin.syncFindingSlotChoices(findingId), QueryKeys.rootAdmin.manageSport.leagues],
+    invalidates: [...FINDING_CHANGE_INVALIDATES, QueryKeys.rootAdmin.syncFindingSlotChoices(findingId), QueryKeys.rootAdmin.manageSport.leagues, QueryKeys.sportLeagues.all],
     onSuccess: options.onSuccess,
   });
 }

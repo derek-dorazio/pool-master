@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
   getGamePicks,
@@ -128,4 +128,14 @@ export function useGamePicks({
   });
 
   return { gamePicksQuery, saveMutation, setTiebreakerDraft, submitMutation, tiebreakerDraft };
+}
+
+/** One entry's picks on one of the contest's game slots: the shared read. */
+export function useGamePicksQuery(contest: Pick<ContestDto, 'id' | 'status'>, entryId: string, contestSeasonSlotId: string) {
+  return useQuery(gamePicksQueryOptions(contest, entryId, contestSeasonSlotId));
+}
+
+/** Several entries' picks on one game slot, in `entryIds` order: the shared read for each. */
+export function useGamePicksQueries(contest: Pick<ContestDto, 'id' | 'status'>, entryIds: readonly string[], contestSeasonSlotId: string) {
+  return useQueries({ queries: entryIds.map((entryId) => gamePicksQueryOptions(contest, entryId, contestSeasonSlotId)) });
 }

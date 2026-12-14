@@ -1,4 +1,4 @@
-import { ParticipantStatus, type Sport, sportVocabulary } from '@poolmaster/shared/domain';
+import { type Sport, sportVocabulary } from '@poolmaster/shared/domain';
 import { extractErrorMessage, throwApiError } from '@/lib/errors';
 import { useMemo, useState } from 'react';
 import { addEventParticipants } from '@/lib/api';
@@ -13,7 +13,7 @@ import {
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import type { AddSportEventParticipantsResponse } from '@/lib/api';
-import { useLeagueRosterQuery } from './use-sport-catalog';
+import { useEventFieldCandidatesQuery } from './use-event-field-candidates-query';
 import { fieldWriteKeys } from './use-sport-event';
 
 /** A participant of the event's sport league offered for the field. */
@@ -25,29 +25,20 @@ type AddCandidate = {
 };
 
 /**
- * "Add more participants": the active participants of the event's sport league not yet on the
- * field (#1853: a participant belongs to one league, so the field is the league's own), its test
- * participants for a test event (#2096), narrowed
- * by name, ticked and added in one `addEventParticipants` call. A save closes the picker and says
- * what was added in a toast.
+ * "Add more participants": who the API says can join the field (#3136: the event's sport league's
+ * active participants not on it yet, its test participants for a test event), narrowed by the
+ * admin's search, ticked and added in one `addEventParticipants` call. A save closes the picker
+ * and says what was added in a toast.
  */
 export function EventFieldAddParticipantsModal({
   eventId,
-  existingParticipantIds,
   onClose,
   sport,
-  sportLeagueId,
-  testEvent,
 }: {
   eventId: string;
   /** The event's sport, for its words. */
   sport: Sport;
-  /** The event's sport league, whose participants are offered. */
-  sportLeagueId: string;
-  existingParticipantIds: ReadonlySet<string>;
   onClose: () => void;
-  /** A test event's field takes the league's test participants, which are on no roster (#2096). */
-  testEvent: boolean;
 }) {
   const logger = getLogger().child({
     feature: 'root-admin-sport-event-field-page',
@@ -56,7 +47,7 @@ export function EventFieldAddParticipantsModal({
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
 
   const { participant, sportLeague } = sportVocabulary(sport);
-  const rosterQuery = useLeagueRosterQuery(sportLeagueId, { testData: testEvent });
+  const rosterQuery = useEventFieldCandidatesQuery(eventId);
   const searchTerm = search.trim();
 
   const addMutation = useInvalidatingMutation({
@@ -89,16 +80,14 @@ export function EventFieldAddParticipantsModal({
 
   const candidates = useMemo<AddCandidate[]>(() => {
     const needle = searchTerm.toLowerCase();
-    // poolmaster-allow-list-lookup: the league's roster, read whole and cached for the roster grid; the read takes no status
     return (rosterQuery.data ?? [])
-      .filter((entry) => entry.status === ParticipantStatus.ACTIVE && !existingParticipantIds.has(entry.id))
       .filter((entry) => needle === '' || entry.name.toLowerCase().includes(needle))
       .map((entry) => ({
         detail: entry.ranking === null ? null : `Ranking ${entry.ranking}`,
         id: entry.id,
         name: entry.name,
       }));
-  }, [existingParticipantIds, rosterQuery.data, searchTerm]);
+  }, [rosterQuery.data, searchTerm]);
 
   const allRosterPicked = candidates.length > 0
     && candidates.every((candidate) => selected.has(candidate.id));

@@ -1,4 +1,3 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { displayString, profileWords } from '@poolmaster/shared/display-strings';
 import {
@@ -6,7 +5,7 @@ import {
   type BudgetPricingProfile,
   type SlotPricing, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import { AutoAssignSportEventPricesRequestSchema, type AutoAssignSportEventPricesRequest } from '@poolmaster/shared/dto';
-import { autoAssignEventSlotPrices, previewEventSlotPrices, type SportEventOverviewDto } from '@/lib/api';
+import { autoAssignEventSlotPrices, type SportEventOverviewDto } from '@/lib/api';
 import {
   Button,
   ConfirmDialog,
@@ -17,9 +16,9 @@ import {
 import { extractErrorMessage, throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { valuationWriteKeys } from './use-sport-event';
-import { sportLeagueQueryOptions } from '@/features/contests/use-bracket-round-label';
+import { useSportLeagueQuery } from './use-sport-league-overviews';
+import { usePricePreviewQuery } from './use-price-preview-query';
 import { usePlatformPricingProfilesQuery } from './use-profiles';
 import type { EventFieldEntry } from './event-field-patch';
 import { describeFieldOrder } from './field-order-copy';
@@ -69,34 +68,6 @@ function parseDraft(platformPricingProfileId: string, draft: PricingDraft): { pr
 }
 
 /**
- * What the values would charge the slot's best and worst participant (#2107), as the API prices
- * them; the API refuses values that contradict each other, and the dialog shows its reason.
- */
-function usePricePreview(eventId: string, seasonSlotId: string, pricing: AutoAssignSportEventPricesRequest | null, enabled: boolean) {
-  // The profile the values started from changes no price, so the preview takes the five values alone.
-  const values = {
-    salaryCap: pricing?.salaryCap ?? 0,
-    unit: pricing?.unit ?? 0,
-    topSharePercent: pricing?.topSharePercent ?? 0,
-    floorSharePercent: pricing?.floorSharePercent ?? 0,
-    steepness: pricing?.steepness ?? 0,
-  };
-  return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.slotPricePreview(eventId, seasonSlotId, values),
-    queryFn: async () => {
-      const response = await previewEventSlotPrices({ path: { eventId, seasonSlotId }, query: values });
-      if (!response.data) {
-        throwApiError(response.error, 'Price preview response is missing data.');
-      }
-      return response.data;
-    },
-    enabled: enabled && pricing !== null,
-    placeholderData: keepPreviousData,
-    retry: false,
-  });
-}
-
-/**
  * Tiers page › Auto-assign prices (#93): prices the tournament's active field for budget contests
  * on the pricing curve, best seed first. The admin picks a pricing profile (#1844: the sport
  * league's own first), may change any of its five values, and sees what the best and worst golfer will cost
@@ -128,7 +99,7 @@ export function PriceAssignAction({
   const logger = getLogger().child({ feature: 'root-admin-event-field' });
   const pricingQuery = usePlatformPricingProfilesQuery();
   const profiles = pricingQuery.data ?? [];
-  const sportLeagueQuery = useQuery(sportLeagueQueryOptions(sportLeagueId));
+  const sportLeagueQuery = useSportLeagueQuery(sportLeagueId);
   const [open, setOpen] = useState(false);
   const [profileId, setProfileId] = useState('');
   const [draft, setDraft] = useState<PricingDraft | null>(null);
@@ -174,7 +145,7 @@ export function PriceAssignAction({
   }
 
   const parsed = draft ? parseDraft(profileId, draft) : null;
-  const previewQuery = usePricePreview(eventId, seasonSlotId, parsed?.pricing ?? null, open);
+  const previewQuery = usePricePreviewQuery(eventId, seasonSlotId, parsed?.pricing ?? null, open);
   // A preview of earlier values stands in while the new ones are read, but never once they are refused.
   const preview = parsed?.pricing && !previewQuery.isError ? previewQuery.data : undefined;
   const refusal = parsed?.pricing && previewQuery.isError
