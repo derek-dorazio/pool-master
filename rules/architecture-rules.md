@@ -765,7 +765,9 @@ model's unique keys (read from the Prisma DMMF) with a plain value.
   status are held this way. A status the feed or a root admin sets gets an any-to-any table and
   the same one writer, whose column writers take the status with the other columns, since every
   move is declared: a participant's roster status, a field row's place in its event, a FIELD side
-  result's status, a standing's status and a Season slot's window status. The job, email and sync
+  result's status and a standing's status. A Season slot's window status is any to any too, but
+  its column writers refuse it: `writeSlotWindow` sets a window with its dates, and
+  `moveSlotWindowStatus` confirms a guessed one by a guarded move. The job, email and sync
   statuses follow (#3160), and until each has its table the next bullet holds it.
 - **A status column with no table yet moves only through a guarded write.** A write that sets a status (a column
   named `status` or `…Status`) names the status it moves from in its `where` (`updateMany`, or

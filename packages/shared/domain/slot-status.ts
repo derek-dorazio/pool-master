@@ -31,7 +31,7 @@ export type SeasonSlotStatusMove<To extends SeasonSlotStatus = SeasonSlotStatus>
 /**
  * A Season slot's date window status's declared moves (#3160): the feed or a root admin sets a
  * window as a best guess or as the published dates, either over the other, and a sync confirms a
- * guessed window once its games arrive. Any to any. `writeSlotWindow` and `confirmSlotWindows` in
+ * guessed window once its games arrive. Any to any. `writeSlotWindow` and `moveSlotWindowStatus` in
  * the core-api adapters are its writers.
  */
 export const SLOT_WINDOW_STATUS_MOVES = {

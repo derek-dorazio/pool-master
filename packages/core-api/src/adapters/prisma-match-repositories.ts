@@ -180,7 +180,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       updateMatch(this.prisma, id, kickoff),
       ...sideTeamUpdates(this.prisma, id, sides, at),
       ...(isNeutralSite === undefined ? [] : [updateGamesWhere(this.prisma, { sportEventRoundMatchId: id }, { isNeutralSite })]),
-      // A match's two sides at most.
+      // A match's two sides at most, each its own value (waits on #2834).
       ...gameOneHomeAway.map(({ sideNumber, homeAway }) => updateSideResultsWhere(
         this.prisma,
         { sportEventRoundMatchId: id, game: { gameNumber: 1 }, side: { sideNumber } },
