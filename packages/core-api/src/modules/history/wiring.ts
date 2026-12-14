@@ -2,10 +2,12 @@
  * The one construction of HistoryService (#837) and YearReviewService (#872).
  */
 import { leagueMembershipCache } from '../../core/wiring';
+import { systemClock } from '../../core/clock';
 import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   PrismaChampionshipRepository,
+  PrismaContestRepository,
   PrismaLeagueChampionshipYearRepository,
   PrismaLeagueMembershipRepository,
   PrismaLeagueRepository,
@@ -32,6 +34,8 @@ export function createHistoryService(
     championship: createChampionshipService(prisma, logger),
     cups: createCupService(prisma, logger, planEntitlements),
     closedYears: new PrismaLeagueChampionshipYearRepository(prisma),
+    contests: new PrismaContestRepository(prisma),
+    now: systemClock,
     logger,
   });
 }

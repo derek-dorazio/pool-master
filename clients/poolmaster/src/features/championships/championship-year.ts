@@ -10,12 +10,15 @@ export function parseChampionshipYearParam(value: string | undefined): number | 
 }
 
 /**
- * The years the Championships page offers, newest first: every championship year and cup season
- * the league has, and the calendar's years (#2021), which always hold the current year, so a
- * league with nothing counted yet still opens it.
+ * The years a year picker offers (#3135): the calendar's `offeredYears`, the API's one list for
+ * the league's plan, newest first. The year being read is kept in the picker even when the list
+ * leaves it out (a link to a year with nothing in it), in its place among the others.
  */
-export function championshipYearsOffered(championshipYears: readonly number[], cupSeasons: readonly number[], calendarYears: readonly number[]): number[] {
-  return [...new Set([...calendarYears, ...championshipYears, ...cupSeasons])].sort((left, right) => right - left);
+export function yearsOffered(calendar: ChampionshipCalendarResponse | undefined, yearRead: number): number[] {
+  const offered = calendar?.offeredYears ?? [];
+  if (offered.includes(yearRead)) return offered;
+  const after = offered.findIndex((year) => year < yearRead);
+  return after === -1 ? [...offered, yearRead] : [...offered.slice(0, after), yearRead, ...offered.slice(after)];
 }
 
 /** Whether the league has closed the year (#2021), as the calendar says; a year it has nothing in is open. */

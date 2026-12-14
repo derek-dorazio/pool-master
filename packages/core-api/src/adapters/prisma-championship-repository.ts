@@ -123,16 +123,16 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
       where: {
         leagueId,
         status: ContestStatus.COMPLETED,
-        ...('championshipYear' in filter
-          ? {
-            championshipYear: filter.championshipYear,
+        ...('contestIds' in filter
+          ? { id: { in: [...filter.contestIds] } }
+          : {
+            ...('championshipYear' in filter && { championshipYear: filter.championshipYear }),
             // Went final at or after the moment: its end, or for a contest with no end the time it
             // settled, as the history list dates a contest.
             ...(filter.finishedSince !== undefined && {
               OR: [{ endsAt: { gte: filter.finishedSince } }, { endsAt: null, settledAt: { gte: filter.finishedSince } }],
             }),
-          }
-          : { id: { in: [...filter.contestIds] } }),
+          }),
       },
       select: {
         id: true,

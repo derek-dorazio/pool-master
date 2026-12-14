@@ -28,6 +28,7 @@ import {
   listCupSeasons,
   listCups,
   listEventParticipants,
+  getSquadLatestContests,
   listSportLeagues,
   openContest,
   releaseEvent,
@@ -41,6 +42,7 @@ import {
   ChampionshipProfilesResponseSchema,
   ChampionshipResponseSchema,
   ContestResultListResponseSchema,
+  SquadLatestContestsResponseSchema,
   ChampionshipYearListResponseSchema,
   CupListResponseSchema,
   CupProjectionResponseSchema,
@@ -333,7 +335,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     expect(years.map((row) => [row.year, row.isOver, row.leaders.length])).toEqual([[year, false, 2]]);
 
     // --- Drill-through: the year's contests newest first, then the member's Played and its 1sts --
-    const yearContests = async (query: { squadId?: string; place?: number }) => ContestResultListResponseSchema.parse(expectDefined((await listContestResults({
+    const yearContests = async (query: { squadId?: string; place?: number; finishOf?: string; enteredOnly?: boolean }) => ContestResultListResponseSchema.parse(expectDefined((await listContestResults({
       client: member.client,
       path: { id: league.id },
       query: { year, ...query },
@@ -353,6 +355,18 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     const strangerSquad = await listContestResults({ client: member.client, path: { id: league.id }, query: { year, squadId: randomUUID() } });
     expect(strangerSquad.response?.status).toBe(404);
     expect(strangerSquad.error?.error.code).toBe('SQUAD_NOT_FOUND');
+    // My team's Past contests (#3135): the latest few the team entered, newest first, and All a year
+    // at a time of only the contests it entered.
+    const latest = SquadLatestContestsResponseSchema.parse(expectDefined((await getSquadLatestContests({
+      client: member.client,
+      path: { id: league.id, squadId: memberSquadId },
+    })).data));
+    expect(latest).toMatchObject({ hasMore: false });
+    expect(latest.contests.map((row) => [row.contestId, row.squadEntered, row.squadFinish?.place])).toEqual([
+      [valleyContest, true, 2],
+      [harbourContest, true, 1],
+    ]);
+    expect((await yearContests({ finishOf: memberSquadId, enteredOnly: true })).map((row) => row.contestId)).toEqual([valleyContest, harbourContest]);
 
     // --- No cup weight (#2023): every contest counts x1, and the opt-out route is gone ---------
     const optOut = await commissioner.client.put({

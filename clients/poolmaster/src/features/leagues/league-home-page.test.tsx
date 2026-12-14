@@ -29,7 +29,7 @@ const listMyContestEntriesMock = vi.fn();
 const listContestsMock = vi.fn();
 const listCupsMock = vi.fn();
 const getChampionshipCalendarMock = vi.fn();
-const listContestResultsMock = vi.fn();
+const listRecentlyFinalContestsMock = vi.fn();
 const getEventBracketMock = vi.fn();
 const getLeagueSquadMock = vi.fn();
 const refreshTokenMock = vi.fn();
@@ -46,7 +46,7 @@ bindApiMocks({
   listContests: listContestsMock,
   listCups: listCupsMock,
   getChampionshipCalendar: getChampionshipCalendarMock,
-  listContestResults: listContestResultsMock,
+  listRecentlyFinalContests: listRecentlyFinalContestsMock,
   getEventBracket: getEventBracketMock,
   getLeagueSquad: getLeagueSquadMock,
   refreshToken: refreshTokenMock,
@@ -210,9 +210,8 @@ function primeMocks({
   ));
   listCupsMock.mockResolvedValue(apiSuccess({ cups }));
   getChampionshipCalendarMock.mockResolvedValue(apiSuccess(buildChampionshipCalendar()));
-  // The finals belong to the calendar's current year; its newest closed year has none lately.
-  const { currentYear } = buildChampionshipCalendar();
-  listContestResultsMock.mockImplementation(({ query }: { query: { year: number } }) => apiSuccess({ contests: query.year === currentYear ? finals : [] }));
+  // The API's own list of recent finals (#3135): its window, years and order.
+  listRecentlyFinalContestsMock.mockResolvedValue(apiSuccess({ contests: finals }));
   // The viewer's team's entries across the league's current contests, in one read (#1197).
   listMyContestEntriesMock.mockResolvedValue(apiSuccess({ entries: Object.values(entriesByContest).flat(), places }));
   getLeagueSetupGuideMock.mockResolvedValue(apiSuccess({ guide: setupGuide }));
@@ -228,7 +227,7 @@ afterEach(() => {
   for (const mock of [
     getCurrentUserMock, getContestLeaderboardMock, getLeagueByCodeMock,
     listMyContestEntriesMock, listContestsMock, listCupsMock, getLeagueSquadMock, refreshTokenMock,
-    listContestResultsMock, getEventBracketMock, getChampionshipCalendarMock, getLeagueSetupGuideMock, dismissLeagueSetupGuideMock,
+    listRecentlyFinalContestsMock, getEventBracketMock, getChampionshipCalendarMock, getLeagueSetupGuideMock, dismissLeagueSetupGuideMock,
   ]) {
     mock.mockReset();
   }
@@ -526,7 +525,7 @@ describe('League Home', () => {
     expect(getContestLeaderboardMock).not.toHaveBeenCalled();
   });
 
-  it('makes one request each for the league, its contests and the team\'s entries, one leaderboard per live hero, and one results read per recently final year', async () => {
+  it('makes one request each for the league, its contests, the team\'s entries and the recent finals, and one leaderboard per live hero', async () => {
     primeMocks({
       contests: [contest('open-1', 'RBC Heritage Tiers', 'OPEN'), contest('live-1', 'Masters Pick 6', 'ACTIVE'), contest('live-2', 'NBA Finals Stars', 'ACTIVE')],
       entriesByContest: { 'live-1': [entry('live-1', 'team-1')] },
@@ -543,9 +542,8 @@ describe('League Home', () => {
     expect(listContestsMock).toHaveBeenCalledTimes(1);
     expect(listMyContestEntriesMock).toHaveBeenCalledTimes(1);
     expect(getContestLeaderboardMock).toHaveBeenCalledTimes(2);
-    // One results read per year a contest may have gone final lately (the open year and the newest
-    // closed one); no games read: the list counts progress.
-    expect(listContestResultsMock).toHaveBeenCalledTimes(2);
+    // One read of the recent finals, whatever years they count in; no games read: the list counts progress.
+    expect(listRecentlyFinalContestsMock).toHaveBeenCalledTimes(1);
     expect(getEventBracketMock).not.toHaveBeenCalled();
   });
 
@@ -560,19 +558,24 @@ describe('League Home', () => {
     expect(getEventBracketMock).not.toHaveBeenCalled();
   });
 
-  it('keeps a contest gone final in the last few days in More contests with the team\'s finish, asking the server for only those days', async () => {
+  it('lists the recent finals the API answers in More contests, in its order, each with the team\'s finish, keeping no window of its own', async () => {
     primeMocks({
       contests: [contest('open-1', 'RBC Heritage Tiers', 'OPEN')],
-      finals: [buildContestResult({ completedAt: '2026-04-09T12:00:00.000Z', contestId: 'week-11', name: 'Week 11 Pick\'em', rankedEntryCount: 14, squadFinish: { tied: false, displayPlace: '5', place: 5, points: 0 } })],
+      // The API's order, kept as it comes, though the second went final later than the first.
+      finals: [
+        buildContestResult({ completedAt: '2026-04-09T12:00:00.000Z', contestId: 'week-11', name: 'Week 11 Pick\'em', rankedEntryCount: 14, squadFinish: { tied: false, displayPlace: '5', place: 5, points: 0 } }),
+        buildContestResult({ completedAt: '2026-04-09T18:00:00.000Z', contestId: 'week-10', name: 'Week 10 Pick\'em', rankedEntryCount: 9, squadFinish: null }),
+      ],
     });
 
     renderLeagueHome();
 
     expect(await screen.findByTestId('league-home-final-week-11')).toHaveTextContent('Final · you were 5th of 14');
-    // The server narrows the year's results to the last few days, from a day boundary.
-    expect(listContestResultsMock).toHaveBeenCalledWith(expect.objectContaining({
+    const finals = screen.getAllByTestId(/^league-home-final-week-\d+$/).map((row) => row.getAttribute('data-testid'));
+    expect(finals).toEqual(['league-home-final-week-11', 'league-home-final-week-10']);
+    expect(listRecentlyFinalContestsMock).toHaveBeenCalledWith(expect.objectContaining({
       path: { id: 'league-1' },
-      query: { finishOf: buildLeagueSquadMember().squadId, finishedSince: '2026-04-07T00:00:00.000Z', year: 2026 },
+      query: { finishOf: buildLeagueSquadMember().squadId },
     }));
   });
 

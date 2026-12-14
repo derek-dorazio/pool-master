@@ -17,9 +17,13 @@ export interface FinalContest {
 /** Which final contests to read (#2021): one championship year's, or those named. */
 /**
  * Which final contests to read: a championship year's, optionally only those that went final at
- * or after `finishedSince` (League Home's recent finals), or the listed contests.
+ * or after `finishedSince`; those of every year that went final at or after `finishedSince`
+ * (League Home's recent finals, #3135); or the listed contests.
  */
-export type FinalContestFilter = { championshipYear: number; finishedSince?: Date } | { contestIds: readonly string[] };
+export type FinalContestFilter =
+  | { championshipYear: number; finishedSince?: Date }
+  | { finishedSince: Date }
+  | { contestIds: readonly string[] };
 
 /** A slot definition a contest covers, as its perpetual trophy is keyed and named by (#2024). */
 export interface TrophySlotDefinition {

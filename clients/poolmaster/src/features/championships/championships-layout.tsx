@@ -14,13 +14,12 @@ import {
   type ChampionshipsYearTab,
   championshipsTitle,
   championshipsYearTabPaths,
-  championshipYearsOffered,
   isChampionshipYearClosed,
   openChampionshipYears,
   parseChampionshipYearParam,
+  yearsOffered,
 } from './championship-year';
-import { useChampionshipCalendarQuery, useChampionshipYearsQuery } from './use-championship-query';
-import { useCupSeasonsQuery } from './use-cups-query';
+import { useChampionshipCalendarQuery } from './use-championship-query';
 
 /**
  * Championships with no year opens the league's current championship year (#2021): the earliest
@@ -59,11 +58,6 @@ export function ChampionshipsLayout() {
   const year = parseChampionshipYearParam(yearParam);
   const calendarQuery = useChampionshipCalendarQuery(league?.id ?? '');
   const hasPastYears = hasPlanFeature(league, PlanFeature.PAST_YEARS);
-  // The year lists name earlier years, so they are asked for only on a plan that shows them.
-  const championshipYearsQuery = useChampionshipYearsQuery(
-    hasPastYears && hasPlanFeature(league, PlanFeature.CHAMPIONSHIP) ? league?.id ?? '' : '',
-  );
-  const cupSeasonsQuery = useCupSeasonsQuery(hasPastYears && hasPlanFeature(league, PlanFeature.CUP_STANDINGS) ? league?.id ?? '' : '');
 
   useEffect(() => {
     if (leagueQuery.isError) {
@@ -96,12 +90,8 @@ export function ChampionshipsLayout() {
   const tab: ChampionshipsYearTab = pathname.startsWith(paths.race)
     ? 'race'
     : pathname.startsWith(paths.trophies) ? 'trophies' : 'championship';
-  // A year being read is offered even before its lists load, or when a link names a year with nothing in it.
-  const years = championshipYearsOffered(
-    [year, ...(championshipYearsQuery.data ?? []).map((row) => row.year)],
-    cupSeasonsQuery.data ?? [],
-    hasPastYears ? calendar.years.map((row) => row.championshipYear) : openYears,
-  );
+  // The years to offer, for the league's plan, are the calendar's answer (#3135).
+  const years = yearsOffered(calendar, year);
   const isPastYearLocked = isClosed && !hasPastYears;
 
   return (
