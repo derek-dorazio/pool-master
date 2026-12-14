@@ -138,6 +138,8 @@ export type {
   SportEventRoundMatchPatch,
   SportEventRoundMatchRepository,
   SportEventRoundMatchWrite,
+  FeedMatchWrite,
+  FeedBracketWrite,
 } from './match-ports';
 export type { UnfinishedRankedContest, PollRankReader } from './poll-rank-ports';
 export type { SlotTiebreakerGame, SlotTiebreakerRepository, SlotTiebreakerState, SlotTiebreakerWrite } from './slot-tiebreaker-ports';

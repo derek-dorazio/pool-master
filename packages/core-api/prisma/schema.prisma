@@ -5184,6 +5184,8 @@ model SportEventRoundMatchGame {
 /// A provider's own id for one Game (#2007). Webhooks and score syncs find a game by it.
 /// A game id is unique within one league's provider mapping, never assumed across leagues (#2678):
 /// two leagues synced from one provider may reuse an id, and each maps its own Game.
+/// It is what tells two games of one pair apart in a round of games (a week where a pair meets
+/// twice, #3265): a feed's bracket load writes each match's Game 1 id with the bracket.
 /// Definitive for: none, a provider mapping of SportEventRoundMatchGame.
 model SportEventRoundMatchGameProviderMapping {
   id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid

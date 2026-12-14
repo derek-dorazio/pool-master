@@ -199,7 +199,10 @@ Two readings of this chain have both been held at once, so it is worth stating p
   unused teams means out. Its score is the weeks (rounds) it survived; it has no tiebreaker.
 - **A week of games is not a knockout** (#768). A slot whose matches form no bracket (an NFL
   regular-season week) ranks no team and crowns no champion: each team's standing is neutral,
-  complete once its game is played or cancelled.
+  complete once every game it plays in the slot is played or cancelled. A team may play several
+  games in it and a pair may meet more than once (#3265): each game is its own match, known by the
+  provider game id its Game holds, never by its pair. Only a knockout round refuses a team named
+  twice.
 - **A squares contest is a 10x10 grid on one Game** (`SQUARES`, #711), the Game the commissioner
   chose (#2050), read by its id, never by its place in its match (#2019), and only on a
   single-game slot that is not a regular-season week (a database check on `squaresEligible`).

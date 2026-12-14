@@ -92,6 +92,10 @@ They come from the owner's league-by-league template review of November 2026.
   feed is chosen.
 - **College football:** limit the weekly pick'em to ranked games, any game with a team ranked
   25 or better, which the commissioner can change.
+- **A team can play twice in a week** (#3265): a calendar week's event holds every game the feed
+  lists, so a team may play several games and a pair may meet twice. No template covers a
+  calendar-week slot today; the first one that does must say how its picks read such a week
+  (survivor's one team a week, a roster team's week score).
 - **Survivor on a playoff:** one pick per round. Tennis gets no survivor. A bracket is the
   better format there.
 
