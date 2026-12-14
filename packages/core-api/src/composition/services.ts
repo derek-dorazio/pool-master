@@ -8,7 +8,6 @@
  * compile at every caller and a new port fails here alone.
  */
 import type { FastifyBaseLogger } from 'fastify';
-import type { PrismaClient } from '@prisma/client';
 import type { Clock } from '../core/clock';
 import type { Adapters } from './adapters';
 import { AuthService } from '../modules/auth/auth-service';
@@ -239,7 +238,7 @@ export function buildBackgroundJobQueue(adapters: Adapters, deps: Omit<Construct
   return new BackgroundJobQueue({ ...deps, jobs: adapters.backgroundJobs });
 }
 
-/** The one insert path for roster picks and draws. It takes the database client until its writes are a port (B4b). */
-export function buildContestEntryPickService(prisma: PrismaClient, logger: FastifyBaseLogger): ContestEntryPickService {
-  return new ContestEntryPickService(prisma, logger);
+/** The one insert path for roster picks and draws. */
+export function buildContestEntryPickService(adapters: Adapters, logger?: FastifyBaseLogger): ContestEntryPickService {
+  return new ContestEntryPickService(adapters.contestEntryPickWriter, logger);
 }

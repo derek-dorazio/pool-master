@@ -1258,7 +1258,7 @@ export class ContestManagementService {
         );
       }
       return {
-        rules: { contestType: rules.contestType, mode: rules.mode, rankedTopN: rules.rankedTopN ?? null },
+        rules: storedContestRules(rules),
         scoring,
       };
     }

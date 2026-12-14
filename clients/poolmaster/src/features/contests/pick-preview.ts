@@ -58,7 +58,7 @@ export function previewRulesFor(configuration: ContestRulesDraft, scoring: Conte
     case ContestType.PICK_EM:
       return {
         kind: 'games',
-        rules: { contestType: ContestType.PICK_EM, mode: configuration.mode },
+        rules: { contestType: ContestType.PICK_EM, mode: configuration.mode, rankedTopN: configuration.rankedTopN },
         pickBasis,
       };
     case ContestType.BRACKET:

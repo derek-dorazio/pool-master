@@ -32,6 +32,7 @@ import { SignInRateLimit } from '../../packages/core-api/src/modules/auth/sign-i
 // #218 — the squad-owner invitation ACCEPT route lives here. It was missing from this harness,
 // so no integration test could exercise the only flow that produces a squad co-owner.
 import { buildAdapters, type Adapters } from '../../packages/core-api/src/composition/adapters';
+import type { ContestEntryPickService } from '../../packages/core-api/src/modules/contest-entry-picks';
 import { composeApp } from '../../packages/core-api/src/composition/app';
 import {
   buildAccountServices,
@@ -281,13 +282,18 @@ const integrationEntryReceipts = (prisma: PrismaClient, wiring: IntegrationSelec
   ? createEntryReceipts(integrationAdapters(prisma), { email: wiring.email, appBaseUrl: wiring.appBaseUrl ?? readApplicationBaseUrl(process.env), ...(wiring.logger && { logger: wiring.logger }) })
   : undefined);
 
+/** The one pick write path as write routes and jobs call it: each call is one unit of work. */
+export function integrationPickWrites(prisma: PrismaClient = getAppPrisma()): AsyncMethodsOf<ContestEntryPickService> {
+  return asWriteRouteCalls(buildContestEntryPickService(integrationAdapters(prisma)), prisma);
+}
+
 /** The selection service (#324), as index.ts builds it. */
 export function integrationSelectionService(prisma: PrismaClient, wiring: IntegrationSelectionWiring): SelectionService {
   const adapters = integrationAdapters(prisma);
   const logger = wiring.logger ?? fakeLogger();
   return buildSelectionService(adapters, {
     now: () => new Date(),
-    pickWrites: buildContestEntryPickService(prisma, logger),
+    pickWrites: buildContestEntryPickService(adapters, logger),
     tiers: integrationTiers(prisma),
     entryReceipts: integrationContestService(prisma, wiring),
     domainEvents: wiring.domainEvents,

@@ -12,7 +12,7 @@ import {
 import { SquadNotFoundError, SquadOperationError } from '../../../packages/core-api/src/modules/squads/errors';
 import { SquadService } from '../../../packages/core-api/src/modules/squads/service';
 import { inMemoryLeagueWorld, type InMemoryLeagueWorld } from '../../support/in-memory-league-world';
-import { asPrismaClient } from '../../support/prisma-double';
+import type { ContestEntryStandingRepository } from '@poolmaster/shared/db';
 import { commissionerActor, ownerActor, rootAdminActor } from '../../support/squad-actors';
 import { expectDefined } from '../../support/expect-defined';
 import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
@@ -37,7 +37,7 @@ interface TwoTeamLeague {
 }
 
 /** A league with a commissioner on their own team and one member who owns a team alone. */
-function leagueWithTwoTeams(prisma = asPrismaClient({})): TwoTeamLeague {
+function leagueWithTwoTeams(standings: Pick<ContestEntryStandingRepository, 'countFinishedPlacesOfSquad'> = { countFinishedPlacesOfSquad: async () => 0 }): TwoTeamLeague {
   const world = inMemoryLeagueWorld();
   const league = world.addLeague({ name: 'Office Pool', leagueCode: 'OFFICE' });
   const commissioner = world.addUser({ firstName: 'Casey', lastName: 'Commish' });
@@ -50,8 +50,7 @@ function leagueWithTwoTeams(prisma = asPrismaClient({})): TwoTeamLeague {
     membershipTransaction: world.transaction,
     leagueMemberships: world.memberships,
     users: world.users,
-    // Only `deleteInactiveSquad` reaches Prisma.
-    prisma,
+    standings,
   });
   return { world, league, commissioner, commissionerSquad, owner, ownerSquad, service };
 }
@@ -569,49 +568,30 @@ describe('Team use cases', () => {
       await expect(rejectionCode(service.deleteInactiveSquad(league.id, foreignSquad.id, 'admin'))).resolves.toBe('SQUAD_NOT_FOUND');
     });
 
-    /** A transaction client that records each delete, holding `entries` and `finishedPlaces` for the team. */
-    function recordingPrisma(entries: { id: string; contestId: string }[], finishedPlaces: number) {
-      const writes: string[] = [];
-      const tx = new Proxy({}, {
-        get: (_target, model: string) => (model === '$queryRaw'
-          ? (_strings: TemplateStringsArray, ...values: unknown[]) => { writes.push(`lock ${String(values[0])}`); return Promise.resolve([]); }
-          : {
-              findMany: () => Promise.resolve(entries),
-              count: () => Promise.resolve(finishedPlaces),
-              deleteMany: () => { writes.push(model); return Promise.resolve({ count: 1 }); },
-              delete: () => { writes.push(`${model}!`); return Promise.resolve({}); },
-            }),
-      });
-      return { writes, prisma: asPrismaClient({ $transaction: jest.fn((work: (client: typeof tx) => Promise<unknown>) => work(tx)) }) };
-    }
-
-    it('locks the team\'s contests, then deletes its entries and their picks, its invitations, its owners and itself', async () => {
-      const { writes, prisma } = recordingPrisma([{ id: 'entry-1', contestId: 'contest-b' }, { id: 'entry-2', contestId: 'contest-a' }], 0);
-      const { world, league, ownerSquad, service } = leagueWithTwoTeams(prisma);
+    it('locks the team\'s contests before counting its finished places, then deletes the team through its one cascade write', async () => {
+      const order: string[] = [];
+      const standings = { countFinishedPlacesOfSquad: jest.fn(async (_squadId: string) => { order.push('count'); return 0; }) };
+      const { world, league, ownerSquad, service } = leagueWithTwoTeams(standings);
       world.tables.squads.patch(ownerSquad.id, { isActive: false });
+      const lock = jest.spyOn(world.squads, 'lockEnteredContests').mockImplementation(async () => { order.push('lock'); });
+      const cascade = jest.spyOn(world.squads, 'deleteSquadCascade').mockImplementation(async () => { order.push('delete'); });
 
       await service.deleteInactiveSquad(league.id, ownerSquad.id, 'admin');
 
-      expect(writes).toEqual(['lock contest-a', 'lock contest-b', 'contestEntryPick', 'contestEntry', 'squadOwnerInvitation', 'squadMembership', 'squad!']);
-    });
-
-    it('deletes a team with no entries without touching entries or picks', async () => {
-      const { writes, prisma } = recordingPrisma([], 0);
-      const { world, league, ownerSquad, service } = leagueWithTwoTeams(prisma);
-      world.tables.squads.patch(ownerSquad.id, { isActive: false });
-
-      await service.deleteInactiveSquad(league.id, ownerSquad.id, 'admin');
-
-      expect(writes).toEqual(['squadOwnerInvitation', 'squadMembership', 'squad!']);
+      expect(order).toEqual(['lock', 'count', 'delete']);
+      expect(lock).toHaveBeenCalledWith(ownerSquad.id);
+      expect(standings.countFinishedPlacesOfSquad).toHaveBeenCalledWith(ownerSquad.id);
+      expect(cascade).toHaveBeenCalledWith(ownerSquad.id);
     });
 
     it('keeps a team that has places in finished contests, refusing with SQUAD_DELETE_HAS_RESULTS and deleting nothing', async () => {
-      const { writes, prisma } = recordingPrisma([{ id: 'entry-1', contestId: 'contest-a' }], 2);
-      const { world, league, ownerSquad, service } = leagueWithTwoTeams(prisma);
+      const { world, league, ownerSquad, service } = leagueWithTwoTeams({ countFinishedPlacesOfSquad: async () => 2 });
       world.tables.squads.patch(ownerSquad.id, { isActive: false });
+      const cascade = jest.spyOn(world.squads, 'deleteSquadCascade').mockResolvedValue(undefined);
 
       await expect(rejectionCode(service.deleteInactiveSquad(league.id, ownerSquad.id, 'admin'))).resolves.toBe('SQUAD_DELETE_HAS_RESULTS');
-      expect(writes).toEqual(['lock contest-a']);
+      expect(cascade).not.toHaveBeenCalled();
+      expect(world.tables.squads.get(ownerSquad.id)).not.toBeNull();
     });
   });
 });

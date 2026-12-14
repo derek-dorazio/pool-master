@@ -494,7 +494,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const selectionService = buildSelectionService(adapters, {
     now,
     // The one pick-write path (plans/117 §7.1); B4b moves its Prisma reads behind a port.
-    pickWrites: buildContestEntryPickService(prisma, app.log),
+    pickWrites: buildContestEntryPickService(adapters, app.log),
     tiers,
     entryReceipts: contestService,
     domainEvents,
@@ -573,7 +573,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     pointsProfiles: adapters.pointsProfiles,
     championshipProfiles: adapters.championshipProfiles,
     cupSettings: adapters.leagueCupSettingsTransaction,
-    prisma,
+    contests: adapters.contests,
     logger: app.log,
   });
   const invitationService = new InvitationService({ now: now,
@@ -617,7 +617,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     squadMemberships: adapters.squadMemberships,
     leagueMemberships: adapters.leagueMemberships,
     users: adapters.users,
-    prisma,
+    standings: adapters.contestEntryStandings,
     membershipTransaction: adapters.membershipTransaction,
     logger: app.log,
   });

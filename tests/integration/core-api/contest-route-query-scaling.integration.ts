@@ -365,7 +365,7 @@ async function seedOfferings({ templates, events }: { templates: number; events:
 type PredictionType = typeof ContestType.PICK_EM | typeof ContestType.SURVIVOR;
 
 const RULES_OF: Record<PredictionType, ContestRules> = {
-  [ContestType.PICK_EM]: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP },
+  [ContestType.PICK_EM]: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null },
   [ContestType.SURVIVOR]: storedContestRules({ contestType: ContestType.SURVIVOR }),
 };
 

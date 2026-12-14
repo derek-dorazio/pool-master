@@ -1,7 +1,6 @@
 import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
 import { expect } from '@jest/globals';
 import {
-  ContestStatus,
   LeagueIconKey,
   LeagueMembershipStatus,
   LeagueRole,
@@ -16,7 +15,7 @@ import {
 } from '../../../packages/core-api/src/modules/leagues/service';
 import { ALL_CONTESTS_PROFILE, CUP_CONTESTS_PROFILE, InMemoryChampionshipProfiles, InMemoryPointsProfiles, passThroughCupSettings, STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
 import { inMemoryLeagueWorld, type InMemoryLeagueWorld } from '../../support/in-memory-league-world';
-import { asPrismaClient } from '../../support/prisma-double';
+import type { ContestRepository } from '@poolmaster/shared/db';
 import { expectDefined } from '../../support/expect-defined';
 
 /** A membership cache of the test's own, as the app's composition root builds one (#3004). */
@@ -35,17 +34,17 @@ function profileDeps(world: InMemoryLeagueWorld, pointsProfiles: InMemoryPointsP
   return { pointsProfiles, championshipProfiles: new InMemoryChampionshipProfiles(), cupSettings: passThroughCupSettings({ replaceCupSettings: async (id, cup) => world.tables.leagues.patch(id, cup) }, pointsProfiles) };
 }
 
-/** No contests to count, for a test that reads no league list (#2637: the service always has a database). */
-const NO_CONTEST_COUNTS = asPrismaClient({ contest: { groupBy: async () => [] } });
+/** No active contests to count, for a test that reads no league list. */
+const NO_CONTEST_COUNTS: Pick<ContestRepository, 'countActiveByLeagues'> = { countActiveByLeagues: async () => new Map() };
 
-function serviceFor(world: InMemoryLeagueWorld, extra: { prisma?: ReturnType<typeof asPrismaClient> } = {}) {
+function serviceFor(world: InMemoryLeagueWorld, extra: { contests?: Pick<ContestRepository, 'countActiveByLeagues'> } = {}) {
   return new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache,
     leagues: world.leagues,
     memberships: world.memberships,
     joins: world.joins,
     users: world.users,
     ...profileDeps(world, new InMemoryPointsProfiles(() => world.tables.leagues.rows.values())),
-    prisma: extra.prisma ?? NO_CONTEST_COUNTS,
+    contests: extra.contests ?? NO_CONTEST_COUNTS,
   });
 }
 
@@ -167,23 +166,19 @@ describe('LeagueService — the caller\'s league list', () => {
     expect(rows.every((row) => row.membership !== null)).toBe(true);
   });
 
-  it('reports real member and active-contest counts, counting OPEN through ACTIVE contests but not DRAFT', async () => {
+  it('reports real member counts and the active-contest counts the contest port answers for the viewer\'s leagues', async () => {
     const world = inMemoryLeagueWorld();
     const viewer = world.addUser();
     const league = world.addLeague();
     world.addMember({ league, user: viewer, role: LeagueRole.COMMISSIONER });
     world.addMember({ league, user: world.addUser() });
-    const groupBy = jest.fn().mockResolvedValue([{ leagueId: league.id, _count: { _all: 3 } }]);
+    const countActiveByLeagues = jest.fn().mockResolvedValue(new Map([[league.id, 3]]));
 
-    const [row] = await serviceFor(world, { prisma: asPrismaClient({ contest: { groupBy } }) })
+    const [row] = await serviceFor(world, { contests: { countActiveByLeagues } })
       .listLeagues({ userId: viewer.id });
 
     expect(row).toMatchObject({ memberCount: 2, activeContestCount: 3 });
-    expect(groupBy).toHaveBeenCalledWith(expect.objectContaining({
-      where: expect.objectContaining({
-        status: { in: [ContestStatus.OPEN, ContestStatus.ACTIVE] },
-      }),
-    }));
+    expect(countActiveByLeagues).toHaveBeenCalledWith([league.id]);
   });
 
   it('returns no rows and no counts for a viewer with no leagues', async () => {
@@ -323,7 +318,7 @@ describe('LeagueService — championship settings', () => {
     const world = inMemoryLeagueWorld();
     const league = world.addLeague();
     const pointsProfiles = new InMemoryPointsProfiles(() => world.tables.leagues.rows.values());
-    const service = new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache, leagues: world.leagues, memberships: world.memberships, joins: world.joins, users: world.users, ...profileDeps(world, pointsProfiles), prisma: NO_CONTEST_COUNTS });
+    const service = new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache, leagues: world.leagues, memberships: world.memberships, joins: world.joins, users: world.users, ...profileDeps(world, pointsProfiles), contests: NO_CONTEST_COUNTS });
 
     await service.updateCupSettings(league.id, settings({ platformPointsProfileId: null, customPoints: [{ place: 1, points: 5 }] }), ALL_FEATURES);
     const own = world.tables.leagues.get(league.id)?.platformPointsProfileId;
