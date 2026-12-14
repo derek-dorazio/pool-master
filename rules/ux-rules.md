@@ -646,16 +646,24 @@ administration area (root admin included), reusing the same shared components.
     leads to a page of its own (a sport league, an event), and in ⤢ when its
     details open in a dialog over the grid (a participant, a contest template,
     a job). A row never does both.
-16. **Results and fields come from the feed; no page enters them.** Every active
-    league is provider-synced, so the League and Event pages show results,
-    participants and odds but offer no tool that adds or rewrites them by hand:
-    no result entry or correction, no postpone, no withdrawn-participant
-    replacement, no roster upload and no Tools tab (`domain-model-concepts.md` §4 *Not in the model*). A correction is a
-    Re-settle from the feed, which runs by itself and emails the root admins (#3060). Test events take their results through the admin
-    API on a test slot only, never from a screen. A dialog may still edit what
-    the feed never sends, such as a participant's short name, or a value the
-    platform sets (tier and price). The golf-round and race-order panels an
-    unsynced event still shows leave with #2008.
+16. **Results and fields come from the feed; an admin corrects one in place.**
+    Every active league gets its data through a provider (a licensed feed, or
+    the push provider of loaded documents), so the League and Event pages show
+    the fed results, participants and odds. A root admin who fills or corrects a
+    fed value on a real event does it where the value is shown, with the shared
+    override control, under `domain-model-conventions-rules.md` §17 *A fed value
+    and an admin's override*: a round's results as one grid on the event's
+    Rounds and results tab, a match's periods and final in its dialog, and a
+    participant's results this Season in their dialog, each linking to its
+    event. There is no separate result-entry screen and no Tools tab. A
+    correction asks for its note and confirms its consequence (item 17); a
+    correction on a settled slot settles it again and emails as #3060 does. A
+    push league's data arrives as a loaded document, never a roster or result
+    paste. A dialog still edits what the feed never sends, such as a
+    participant's short name, or a value the platform sets (tier and price). In
+    transition: a value family keeps today's refusal on real events
+    (`SPORT_EVENT_NOT_TEST_DATA`) until its override slice lands, and test
+    events take their results through the admin API on a test slot.
 17. **A root admin confirm says what will happen.** Before an action that changes
     state for others, the `ConfirmDialog` shows the consequence the API sends
     (`service-rules.md` §4 *An admin action answers its consequence before it is
