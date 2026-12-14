@@ -29,7 +29,7 @@ import {
   type ContestEntryRoundMatchPrediction,
   type Participant,
   type SportEventRoundMatch,
-  type SportEventParticipant, SportEventParticipantStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
+  type SportEventParticipant, SportEventParticipantStatus, SeasonSlotStatus, CONTEST_ENTRY_INITIAL_STATUS } from '@poolmaster/shared/domain';
 import { weekRoundSlot, withSlotTiebreakers } from './round-slots';
 import { legacyMatch } from './match-sides';
 import { expectDefined } from './expect-defined';
@@ -297,7 +297,10 @@ export class InMemoryGamePicks {
           });
         }
         if (slotStatus !== null) {
-          this.world.setEntrySlotStatus(contestEntryId, contestSeasonSlotId, slotStatus, when);
+          // As the adapter's one writer does: the move is guarded by the status it starts from.
+          const current = this.world.entries.get(contestEntryId)?.slots.find((row) => row.contestSeasonSlotId === contestSeasonSlotId)?.status ?? CONTEST_ENTRY_INITIAL_STATUS;
+          if (!(slotStatus.from as readonly string[]).includes(current)) throw new Error(`Entry ${contestEntryId} is not in a status its move to ${slotStatus.to} starts from.`);
+          this.world.setEntrySlotStatus(contestEntryId, contestSeasonSlotId, slotStatus.to, when);
         }
         if (tiebreakerValue !== undefined) {
           // On the entry's row for the slot, created as a draft when it has none.
