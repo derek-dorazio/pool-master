@@ -23,7 +23,7 @@ export interface EmailEventsModuleOptions {
   /** The SNS topic SES publishes this environment's events to; unset where SES events are off. */
   topicArn: string | undefined;
   /** Visits the SubscribeURL of a verified subscription confirmation. */
-  confirmSubscription?: (subscribeUrl: string) => Promise<void>;
+  confirmSubscription: (subscribeUrl: string) => Promise<void>;
 }
 
 export function emailEventsModule(fastify: FastifyInstance, opts: EmailEventsModuleOptions): void {
@@ -38,7 +38,7 @@ export function emailEventsModule(fastify: FastifyInstance, opts: EmailEventsMod
     }
   });
 
-  const confirmSubscription = opts.confirmSubscription ?? visitSubscribeUrl;
+  const { confirmSubscription } = opts;
   const fromSesEventsTopic = snsDeliveryVerifier(opts);
 
   fastify.post<{ Body: SnsMessage }>('/ses-events', {
@@ -100,7 +100,7 @@ function snsDeliveryVerifier(opts: Pick<EmailEventsModuleOptions, 'topicArn' | '
   };
 }
 
-async function visitSubscribeUrl(subscribeUrl: string): Promise<void> {
+export async function visitSubscribeUrl(subscribeUrl: string): Promise<void> {
   const response = await fetch(subscribeUrl, { signal: AbortSignal.timeout(SNS_FETCH_TIMEOUT_MS) });
   if (!response.ok) throw new Error(`Confirming the SNS subscription answered ${String(response.status)}`);
 }

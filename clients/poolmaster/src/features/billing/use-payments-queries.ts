@@ -1,25 +1,30 @@
-import { skipToken, useQuery } from '@tanstack/react-query';
-import { listLeaguePayments, listUserPayments, type LeaguePayment, type UserPayment } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { useQuery } from '@tanstack/react-query';
+import { listLeaguePaymentsOptions, listLeaguePaymentsQueryKey, listUserPaymentsOptions, listUserPaymentsQueryKey } from '@/lib/api';
+import { readsOf, readWhenKnown } from '@/lib/api-reads';
+import { SELF_USER_ID } from '@/features/account/user-routing';
+
+const MY_PAYMENTS = { path: { userId: SELF_USER_ID } };
+
+/** The payment reads a paid write in a league makes stale: the league's history and the payer's own. */
+export function paymentReads(leagueId: string) {
+  return [
+    readsOf(listLeaguePaymentsQueryKey, { path: { id: leagueId } }),
+    readsOf(listUserPaymentsQueryKey, MY_PAYMENTS),
+  ];
+}
 
 /** A league's payment history, newest first (#987). Commissioners and root admins only. */
 export function useLeaguePaymentsQuery(leagueId: string | undefined) {
   return useQuery({
-    queryKey: QueryKeys.payments.league(leagueId),
-    queryFn: leagueId ? async (): Promise<LeaguePayment[]> => {
-      const response = await listLeaguePayments({ path: { id: leagueId } });
-      return response.data.payments;
-    } : skipToken,
+    ...readWhenKnown(listLeaguePaymentsOptions, leagueId ? { path: { id: leagueId } } : null),
+    select: (answer) => answer.payments,
   });
 }
 
 /** The signed-in user's payments in any of their leagues, newest first (#987). */
 export function useMyPaymentsQuery() {
   return useQuery({
-    queryKey: QueryKeys.payments.mine,
-    queryFn: async (): Promise<UserPayment[]> => {
-      const response = await listUserPayments({ path: { userId: 'me' } });
-      return response.data.payments;
-    },
+    ...listUserPaymentsOptions(MY_PAYMENTS),
+    select: (answer) => answer.payments,
   });
 }
