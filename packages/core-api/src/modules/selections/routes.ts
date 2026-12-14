@@ -10,21 +10,18 @@
  * `selection-rules.ts`, the error codes in `selection-errors.ts` (#324).
  */
 
-import { leagueMembershipCache } from '../../core/wiring';
 import type { FastifyInstance } from 'fastify';
 // Registers the named components this module's routes $ref (#192).
 import '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { getAppPrisma } from '../../core/prisma-context';
-import { PrismaContestRepository, PrismaLeagueMembershipRepository, PrismaLeagueRepository } from '../../adapters';
-import { leagueOfContest, leagueScope, requireWritableLeague } from '../leagues/permissions';
+import type { ContestRepository, LeagueRepository } from '@poolmaster/shared/db';
+import { leagueOfContest, leagueScope, requireWritableLeague, type LeagueScopedModuleOptions } from '../leagues/permissions';
 import { createSelectionHandlers } from './handler';
-import { createPredictionService, createSelectionService, createSquaresService } from './wiring';
 import { createSquaresHandlers } from './squares-handler';
-import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
-import type { PlanModuleOptions } from '../plans/routes';
-import type { DomainEvents } from '../domain-events';
+import type { PredictionService } from './prediction-service';
+import type { SelectionService } from './service';
+import type { SquaresService } from './squares-service';
 import { AccessRole } from '../../plugins/route-access';
 
 const contestIdParams = {
@@ -88,27 +85,25 @@ const squaresBoxParams = {
 /** What every squares route answers for a contest it can't serve (#711). */
 const SQUARES_REFUSALS = '404 CONTEST_NOT_FOUND (a draft is shown only to its commissioners); 409 CONTEST_FORMAT_MISMATCH for a contest that is not squares.';
 
-/** What follows an entry's lineup or prediction week submitted or sent back to draft (#1946, #1969), its board's rebuild among them (#1466). */
-export interface SelectionsModuleOptions {
-  domainEvents: Pick<DomainEvents, 'collect' | 'collectAll' | 'collectEach'>;
+export interface SelectionsModuleOptions extends LeagueScopedModuleOptions {
+  selectionService: SelectionService;
+  predictionService: PredictionService;
+  squaresService: SquaresService;
+  /** The contest a route's path names: its league is the route's access scope. */
+  contests: ContestRepository;
+  leagues: Pick<LeagueRepository, 'findById'>;
 }
 
-export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptions & PlanModuleOptions & SelectionsModuleOptions): void {
+export function selectionsModule(fastify: FastifyInstance, opts: SelectionsModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const prisma = getAppPrisma(fastify);
-  const mail = { email: opts.email, appBaseUrl: readApplicationBaseUrl(process.env) };
-  const handlers = createSelectionHandlers(
-    createSelectionService(prisma, fastify.log, { ...mail, planEntitlements: opts.planEntitlements, domainEvents: opts.domainEvents }),
-    createPredictionService(prisma, fastify.log, { ...mail, domainEvents: opts.domainEvents }),
-  );
+  const handlers = createSelectionHandlers(opts.selectionService, opts.predictionService);
   // #291 — the selection room shows every entry's picks, so reading it needs membership of the
   // contest's league, as every other contest read does.
-  const membershipRepo = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
-  const contestRepo = new PrismaContestRepository(prisma);
+  const { leagueMemberships: membershipRepo, contests: contestRepo } = opts;
   const contestLeague = leagueScope(membershipRepo, leagueOfContest(contestRepo));
   // Every write here is refused in an inactive league (#2692).
-  const writableLeague = requireWritableLeague(new PrismaLeagueRepository(prisma), leagueOfContest(contestRepo));
+  const writableLeague = requireWritableLeague(opts.leagues, leagueOfContest(contestRepo));
 
   fastify.get('/:contestId', {
     schema: {
@@ -266,7 +261,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
 
   // --- Squares (#711) ---------------------------------------------------------------
 
-  const squares = createSquaresHandlers(createSquaresService(prisma, fastify.log, mail));
+  const squares = createSquaresHandlers(opts.squaresService);
 
   fastify.get('/:contestId/squares', {
     schema: {

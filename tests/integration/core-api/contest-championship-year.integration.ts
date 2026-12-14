@@ -11,9 +11,8 @@ import { ChampionshipYearSettleScheduler } from '../../../packages/core-api/src/
 import { ChampionshipYearCheck } from '../../../packages/core-api/src/modules/championship/year-check-service';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { ChampionshipYearCloseService } from '../../../packages/core-api/src/modules/championship/year-close-service';
-import { createChampionshipService } from '../../../packages/core-api/src/modules/championship/wiring';
 import { SeasonCompetitionRefreshOf } from '../../../packages/core-api/src/modules/events/season-competition-status-job-requests';
-import { cleanupTestData, createTestUser, deliverQueuedIntegrationEmail, ensureSeasonCupDefinition, getApp, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSeasonCompetitionStatuses, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, deliverQueuedIntegrationEmail, ensureSeasonCupDefinition, getApp, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSeasonCompetitionStatuses, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationChampionship } from '../helpers';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
@@ -111,7 +110,7 @@ async function footballYear(championshipYear = 2025, ends: { divisional?: Date; 
 
 const closer = (now: Date) => new ChampionshipYearCloseService({
   years: new PrismaLeagueChampionshipYearRepository(getAppPrisma()),
-  standings: createChampionshipService(getAppPrisma()),
+  standings: integrationChampionship(),
   domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }),
   now: () => now,
 });

@@ -29,7 +29,7 @@ import { SYNC_PROVIDER_SELECT, syncCorrectionHoursOf, type SyncProviderRow } fro
 import type { SyncWriteDiagnostics } from './sync-write-diagnostics';
 import { emptySyncWriteDiagnostics } from './sync-write-diagnostics';
 import type { DomainEvents } from '../../domain-events';
-import type { LiveScoreTargetEvent, LiveScoreWriteDeps, LiveScoreWriter, ScoringFamilyEvent, ScoringFamilyModule } from '../../scoring-families';
+import type { LiveScoreTargetEvent, LiveScoreWriteDeps, LiveScoreWritePorts, LiveScoreWriter, ScoringFamilyEvent, ScoringFamilyModule } from '../../scoring-families';
 import { countLiveScoreUpdates } from './live-score-count';
 
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
@@ -46,7 +46,10 @@ export class LiveScoreValidationError extends Error {
 }
 
 export interface LiveScorePublisherDeps {
+  /** The publisher's own read of the event, on the client until #3004's B4c moves it behind a port. */
   prisma: PrismaClient;
+  /** What the event's scoring family writes through (#3004). */
+  ports: LiveScoreWritePorts;
   providerId: string;
   /** What follows the changes a family's writer makes (#1946): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;

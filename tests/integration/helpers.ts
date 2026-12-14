@@ -16,7 +16,7 @@ import { SYNCED_SLOT_KEY_PREFIX } from '../support/test-slots';
 import type { FastifyInstance } from 'fastify';
 import { PrismaClient, type Prisma } from '@prisma/client';
 import { separateRelationLoads } from '../../packages/core-api/src/core/relation-load-strategy';
-import { JOB_UNIT_OF_WORK, unitOfWorkClient } from '../../packages/core-api/src/core/unit-of-work';
+import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, unitOfWorkClient } from '../../packages/core-api/src/core/unit-of-work';
 import { PrismaUnitOfWork } from '../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { unitOfWorkRoutes } from '../../packages/core-api/src/plugins/unit-of-work';
 import jwt from 'jsonwebtoken';
@@ -76,7 +76,7 @@ import { buildAdapters, type Adapters } from '../../packages/core-api/src/compos
 import { leagueMembershipCache } from '../../packages/core-api/src/core/wiring';
 import { createEventPageService } from '../../packages/core-api/src/modules/event-pages/wiring';
 import type { EventPageService } from '../../packages/core-api/src/modules/event-pages/service';
-import { createContestOpeningReader } from '../../packages/core-api/src/modules/contest-management/wiring';
+import { createContestManagementService, createContestOfferingsReader, createContestOpeningReader } from '../../packages/core-api/src/modules/contest-management/wiring';
 import { eventPagesModule } from '../../packages/core-api/src/modules/event-pages/routes';
 import { contestConfigTemplatesModule } from '../../packages/core-api/src/modules/contest-config-templates/routes';
 import { participantsModule } from '../../packages/core-api/src/modules/participants/routes';
@@ -119,7 +119,7 @@ import { providerWebhooksModule } from '../../packages/core-api/src/modules/inge
 import { ProviderNotificationService } from '../../packages/core-api/src/modules/ingestion/provider-notifications';
 import { ProviderCode, type ProviderSettings } from '@poolmaster/shared/domain';
 import { TEST_BALLDONTLIE_WEBHOOK_SECRET } from '../support/balldontlie-webhooks';
-import { createContestEmailJobs, createContestExpandedNotices, createContestNotices, createLiveStandings, createMemberJoinedNotices, createSlotResettleNotices } from '../../packages/core-api/src/modules/notifications';
+import { createContestEmailJobs, createContestExpandedNotices, createContestNotices, createEntryReceipts, createLiveStandings, createMemberJoinedNotices, createSlotResettleNotices } from '../../packages/core-api/src/modules/notifications';
 import { contestLiveStandingsJobHandler, sportEventLiveStandingsJobHandler } from '../../packages/core-api/src/modules/notifications/live-standings-job-handler';
 import { jobHandlers, testCurrentJobStart } from '../support/in-memory-background-jobs';
 import { createEventLifecycleService } from '../../packages/core-api/src/modules/events/wiring';
@@ -128,6 +128,8 @@ import type { SportEventServices } from '../../packages/core-api/src/modules/eve
 import type { SportDataProviderLookup } from '../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { DomainEvents } from '../../packages/core-api/src/modules/domain-events';
 import { testDomainEvents } from '../support/domain-events';
+import { fakeLogger } from '../support/fake-logger';
+import { integrationPlanEntitlements } from './plan-entitlements';
 import { createContestService, createContestSettlementService } from '../../packages/core-api/src/modules/contests/wiring';
 import { settleContestJobHandler } from '../../packages/core-api/src/modules/contests/settle-slot-job-requests';
 import { rebuildLeaderboardsJobHandler } from '../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
@@ -170,7 +172,25 @@ import { GamePlayerScoreService } from '../../packages/core-api/src/modules/play
 import { PlayerRatingService } from '../../packages/core-api/src/modules/player-ratings/player-rating-service';
 import { ChampionshipYearCloseService } from '../../packages/core-api/src/modules/championship/year-close-service';
 import { ChampionshipYearCheck } from '../../packages/core-api/src/modules/championship/year-check-service';
-import { createChampionshipService } from '../../packages/core-api/src/modules/championship/wiring';
+import { ChampionshipService } from '../../packages/core-api/src/modules/championship/service';
+import { ChampionshipCalendarService } from '../../packages/core-api/src/modules/championship/calendar-service';
+import { SportEventTierService } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
+import { writePlayerFieldRows } from '../../packages/core-api/src/modules/ingestion/persistence/player-field-rows';
+import { SelectionService } from '../../packages/core-api/src/modules/selections/service';
+import { PredictionService } from '../../packages/core-api/src/modules/selections/prediction-service';
+import { SquaresService } from '../../packages/core-api/src/modules/selections/squares-service';
+import { DrawReceipts } from '../../packages/core-api/src/modules/selections/draw-receipts';
+import type { FastifyBaseLogger } from 'fastify';
+import type { ContestService } from '../../packages/core-api/src/modules/contests/service';
+import { ContestEntryPickService } from '../../packages/core-api/src/modules/contest-entry-picks';
+import { LeaguePickerOrderReader } from '../../packages/core-api/src/modules/contest-management/picker-order';
+import { ContestConfigTemplateService } from '../../packages/core-api/src/modules/contest-config-templates/service';
+import { SportLeaguePageService } from '../../packages/core-api/src/modules/sport-catalog/sport-league-page';
+import { SportLeagueOverviewService } from '../../packages/core-api/src/modules/sport-catalog/sport-league-overview';
+import { SeasonAdminService } from '../../packages/core-api/src/modules/sport-catalog/season-admin-service';
+import { SeasonSlotGamesService } from '../../packages/core-api/src/modules/events/season-slot-games-service';
+import { SeasonSlotWindowService } from '../../packages/core-api/src/modules/events/season-slot-window-service';
+import { ParticipantService as AppParticipantService } from '../../packages/core-api/src/modules/participants/service';
 import { SeasonFirstGameRead } from '../../packages/core-api/src/modules/events/season-first-game-read';
 import { LeagueEventsSync } from '../../packages/core-api/src/modules/events/league-events-sync';
 import { ProviderSeasonScheduleReader } from '../../packages/core-api/src/modules/events/provider-season-schedule-reader';
@@ -278,12 +298,174 @@ export function integrationAdapters(prisma: PrismaClient = getAppPrisma()): Adap
   return buildAdapters(prisma, { leagueMembershipCache });
 }
 
+/** The app's one tier service, as index.ts builds it (#3004). */
+export function integrationTiers(prisma: PrismaClient = getAppPrisma(), now: () => Date = () => new Date()): SportEventTierService {
+  const adapters = integrationAdapters(prisma);
+  return new SportEventTierService({
+    now,
+    sportEvents: adapters.sportEvents,
+    tiers: adapters.sportEventSlotTiers,
+    valuations: adapters.sportEventSlotParticipantValuations,
+    field: adapters.sportEventParticipants,
+    matches: adapters.sportEventRoundMatches,
+    participants: adapters.participants,
+    ratings: adapters.playerRatings,
+    platformTierProfiles: adapters.platformTierProfiles,
+    platformPricingProfiles: adapters.platformPricingProfiles,
+  });
+}
+
+/** What a selection-family service is built with in a test: the app's one map and, for receipts, the outbox. */
+export interface IntegrationSelectionWiring {
+  domainEvents: DomainEvents;
+  planEntitlements?: PlanEntitlementsService;
+  email?: EmailService;
+  appBaseUrl?: string;
+  logger?: FastifyBaseLogger;
+}
+
+/** The app's one contest service, as index.ts builds it (#3004): receipts only when the outbox is given. */
+export function integrationContestService(prisma: PrismaClient = getAppPrisma(), wiring: Omit<IntegrationSelectionWiring, 'domainEvents'> = {}): ContestService {
+  return createContestService(integrationAdapters(prisma), wiring.logger ?? fakeLogger(), {
+    planEntitlements: wiring.planEntitlements ?? integrationPlanEntitlements(prisma),
+    tiers: integrationTiers(prisma),
+    ...(wiring.email && { email: wiring.email }),
+    ...(wiring.appBaseUrl !== undefined && { appBaseUrl: wiring.appBaseUrl }),
+  });
+}
+
+const integrationEntryReceipts = (prisma: PrismaClient, wiring: IntegrationSelectionWiring) => (wiring.email
+  ? createEntryReceipts(integrationAdapters(prisma), { email: wiring.email, appBaseUrl: wiring.appBaseUrl ?? readApplicationBaseUrl(process.env), ...(wiring.logger && { logger: wiring.logger }) })
+  : undefined);
+
+/** The selection service (#324), as index.ts builds it. */
+export function integrationSelectionService(prisma: PrismaClient, wiring: IntegrationSelectionWiring): SelectionService {
+  const adapters = integrationAdapters(prisma);
+  const logger = wiring.logger ?? fakeLogger();
+  return new SelectionService({
+    now: () => new Date(),
+    contests: adapters.contests,
+    configurations: adapters.contestConfigurations,
+    entries: adapters.contestEntries,
+    memberships: adapters.leagueMemberships,
+    squadMemberships: adapters.squadMemberships,
+    field: adapters.sportEventParticipants,
+    participants: adapters.participants,
+    picks: adapters.contestEntryPicks,
+    pickWrites: new ContestEntryPickService(prisma, logger),
+    tiers: integrationTiers(prisma),
+    sportEvents: adapters.sportEvents,
+    matches: adapters.sportEventRoundMatches,
+    entryReceipts: integrationContestService(prisma, wiring),
+    domainEvents: wiring.domainEvents,
+    logger,
+  });
+}
+
+/** The draw receipts sweep and handler (#1171, #2853), as index.ts builds them. */
+export function integrationDrawReceipts(prisma: PrismaClient, wiring: IntegrationSelectionWiring & { jobs: BackgroundJobQueue }): DrawReceipts {
+  return new DrawReceipts({ contests: integrationAdapters(prisma).contests, selections: integrationSelectionService(prisma, wiring), jobs: wiring.jobs, logger: wiring.logger ?? fakeLogger() });
+}
+
+/** The prediction service (#716), as index.ts builds it. */
+export function integrationPredictionService(prisma: PrismaClient, wiring: IntegrationSelectionWiring): PredictionService {
+  const adapters = integrationAdapters(prisma);
+  const receipts = integrationEntryReceipts(prisma, wiring);
+  return new PredictionService({
+    now: () => new Date(),
+    contests: adapters.contests,
+    configurations: adapters.contestConfigurations,
+    entries: adapters.contestEntries,
+    squadMemberships: adapters.squadMemberships,
+    sportEvents: adapters.sportEvents,
+    matches: adapters.sportEventRoundMatches,
+    field: adapters.sportEventParticipants,
+    participants: adapters.participants,
+    predictions: adapters.contestEntryRoundMatchPredictions,
+    seats: adapters.bracketSeats,
+    polls: adapters.pollRanks,
+    ...(receipts && { receipts }),
+    domainEvents: wiring.domainEvents,
+    logger: wiring.logger ?? fakeLogger(),
+  });
+}
+
+/** The squares service (#1760), as index.ts builds it. */
+export function integrationSquaresService(prisma: PrismaClient, wiring: Omit<IntegrationSelectionWiring, 'domainEvents'> = {}): SquaresService {
+  const adapters = integrationAdapters(prisma);
+  const receipts = integrationEntryReceipts(prisma, { ...wiring, domainEvents: testDomainEvents() });
+  return new SquaresService({
+    now: () => new Date(),
+    contests: adapters.contests,
+    configurations: adapters.contestConfigurations,
+    entries: adapters.contestEntries,
+    memberships: adapters.leagueMemberships,
+    squadMemberships: adapters.squadMemberships,
+    sportEvents: adapters.sportEvents,
+    matches: adapters.sportEventRoundMatches,
+    field: adapters.sportEventParticipants,
+    participants: adapters.participants,
+    squares: adapters.squares,
+    standings: adapters.contestEntryStandings,
+    ...(receipts && { receipts }),
+    logger: wiring.logger ?? fakeLogger(),
+  });
+}
+
+/** What a contest can be made of now (#2020), the commissioner notices' read, as index.ts gives it. */
+export function integrationOfferings(prisma: PrismaClient = getAppPrisma()) {
+  return createContestOfferingsReader(integrationAdapters(prisma));
+}
+
+/** The event field writes a field service makes (#2026), as index.ts gives them. */
+export function integrationPlayerFieldRows(domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>, prisma: PrismaClient = getAppPrisma()) {
+  return (input: Parameters<typeof writePlayerFieldRows>[1]) => writePlayerFieldRows(prisma, input, domainEvents);
+}
+
+/** The services the events routes are given, as index.ts builds them (#3004). */
+export function integrationEventsModuleServices(
+  prisma: PrismaClient,
+  wiring: { providerRegistry: ProviderRegistry; webhookProviderIds: () => readonly string[]; domainEvents: DomainEvents; sportEventServices?: SportEventServices },
+) {
+  const adapters = integrationAdapters(prisma);
+  return {
+    sportEventServices: wiring.sportEventServices ?? integrationSportEventServices(prisma),
+    sportLeaguePageService: new SportLeaguePageService({ now: () => new Date(), reader: adapters.sportLeaguePages, webhookProviderIds: wiring.webhookProviderIds }),
+    seasonSlotGamesService: new SeasonSlotGamesService({ seasons: adapters.sportLeagueSeasons, seasonSchedule: new ProviderSeasonScheduleReader(prisma, wiring.providerRegistry), findings: adapters.providerSyncFindings }),
+    seasonSlotWindowService: new SeasonSlotWindowService({ seasons: adapters.sportLeagueSeasons, domainEvents: wiring.domainEvents }),
+  };
+}
+
+/** The participants routes' service, as index.ts builds it (#3004). */
+export function integrationParticipantService(prisma: PrismaClient, domainEvents: DomainEvents, logger: FastifyBaseLogger = fakeLogger()): AppParticipantService {
+  const adapters = integrationAdapters(prisma);
+  return new AppParticipantService(adapters.participants, adapters.participantProviderMappings, domainEvents, () => new Date(), logger);
+}
+
+/** The email outbox's ports and unit of work, as index.ts gives them (#3004). */
+export function integrationEmailOutboxDeps(prisma: PrismaClient = getAppPrisma()) {
+  return { ports: integrationAdapters(prisma), unitOfWork: new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK) };
+}
+
+/** A league's championship standings (#863), as index.ts builds them. */
+export function integrationChampionship(prisma: PrismaClient = getAppPrisma()): ChampionshipService {
+  const adapters = integrationAdapters(prisma);
+  return new ChampionshipService({
+    finishes: adapters.championships,
+    leagues: adapters.leagues,
+    squads: adapters.squads,
+    closedYears: adapters.leagueChampionshipYears,
+    pointsProfiles: adapters.pointsProfiles,
+    championshipProfiles: adapters.championshipProfiles,
+  });
+}
+
 /** The event page service, as index.ts wires it. */
 export function integrationEventPages(prisma: PrismaClient = getAppPrisma(), adapters: Adapters = integrationAdapters(prisma)): EventPageService {
   return createEventPageService({
     now: () => new Date(),
     pages: adapters.eventPages,
-    openingReader: () => createContestOpeningReader(prisma),
+    openingReader: () => createContestOpeningReader(integrationAdapters(prisma)),
     clutchCardOffering: adapters.clutchCardOfferings,
     polls: adapters.pollRanks,
     scoringProfiles: adapters.platformScoringProfiles,
@@ -321,7 +503,7 @@ export function integrationBackgroundJobs(prisma: PrismaClient = getAppPrisma())
  */
 export function integrationEventLifecycle(prisma: PrismaClient = getAppPrisma(), now?: () => Date): EventLifecycleService {
   const { queue } = integrationBackgroundJobs(prisma);
-  const lifecycle = createEventLifecycleService(prisma, { domainEvents: testDomainEvents({ queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: queue, now: now ?? (() => new Date()) });
+  const lifecycle = createEventLifecycleService(integrationAdapters(prisma), { domainEvents: testDomainEvents({ queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: queue, now: now ?? (() => new Date()) });
   // The go-live job, called directly, ends as the runner ends it: its next run is written to the job table.
   const answerGoLive = lifecycle.activateEventContests.bind(lifecycle);
   lifecycle.activateEventContests = (payload) => endJobAnswer(answerGoLive(payload));
@@ -352,12 +534,12 @@ export function integrationSlotResettles(
     now: () => new Date(),
     slots: new PrismaSlotStatusRepository(prisma),
     resettles: new PrismaContestResettleRepository(prisma),
-    settlement: wiring.settlement ?? createContestSettlementService(prisma, undefined, { domainEvents, ...integrationSettlementWiring(prisma) }),
+    settlement: wiring.settlement ?? createContestSettlementService(integrationAdapters(prisma), undefined, { domainEvents, ...integrationSettlementWiring(prisma) }),
     findings: integrationSyncFindings(prisma),
     domainEvents,
     jobs,
     sportEvents: new PrismaSportEventRepository(prisma),
-    notices: createSlotResettleNotices(prisma, { email: wiring.email ?? emailServiceInto(), appBaseUrl: readApplicationBaseUrl(process.env) }),
+    notices: createSlotResettleNotices(integrationAdapters(prisma), { email: wiring.email ?? emailServiceInto(), appBaseUrl: readApplicationBaseUrl(process.env) }),
   });
 }
 
@@ -405,7 +587,8 @@ export const integrationEmailConfig = (): EmailConfig => EMAIL_SETTINGS.defaults
 
 /** The event services over `integrationEventLifecycle`, for a test of the services themselves. */
 export function integrationSportEventServices(prisma: PrismaClient = getAppPrisma(), providers?: SportDataProviderLookup): SportEventServices {
-  return createSportEventServices(prisma, undefined, integrationEventLifecycle(prisma), testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }), integrationSyncFindings(prisma), integrationEmailConfig, providers);
+  const domainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
+  return createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(prisma), (input) => writePlayerFieldRows(prisma, input, domainEvents));
 }
 
 /**
@@ -517,12 +700,11 @@ export function getAppPrisma(): PrismaClient {
 async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   const testApp = buildTestFastify();
 
-  testApp.decorate('prisma', prisma);
 
   // Core plugins. Each request shares its point reads, as the API's do (#1355).
   testApp.register(requestReadMemo);
   testApp.register(requestJobStart);
-  testApp.register(unitOfWorkRoutes);
+  testApp.register(unitOfWorkRoutes, { prisma });
   // Before every route, as in index.ts: each id in a route path is a UUID (#2863).
   testApp.register(idPathParametersPlugin);
   testApp.register(authGuard);
@@ -559,7 +741,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   // The outbox's sender has no timer here: a queued email wakes it, as in the app, and
   // deliverQueuedIntegrationEmail() waits for it to reach the sink.
   const outbox = createEmailOutbox({
-    prisma,
+    ...integrationEmailOutboxDeps(prisma),
     readConfig: () => settings.get(EMAIL_SETTINGS),
     planEntitlements,
     env: process.env,
@@ -568,7 +750,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   emailSender = outbox.sender;
   // The job runner has no timer here: a queued job wakes it, as in the app, unless a test holds it.
   const backgroundJobs = integrationBackgroundJobs(prisma);
-  const memberJoined = createMemberJoinedNotices(prisma, {
+  const memberJoined = createMemberJoinedNotices(integrationAdapters(prisma), {
     email,
     jobs: backgroundJobs.queue,
     readConfig: () => settings.get(EMAIL_SETTINGS),
@@ -577,18 +759,20 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   });
   // An event's status change and a game's result start and settle its contests, and queue their
   // emails as jobs, as in index.ts.
-  const contestNotices = createContestNotices(prisma, { email, jobs: backgroundJobs.queue, appBaseUrl: readApplicationBaseUrl(process.env), logger: testApp.log });
-  const contestEmailJobs = createContestEmailJobs(prisma, { notices: contestNotices, logger: testApp.log });
-  const leaderboardRebuilder = createContestService(prisma, testApp.log, { planEntitlements });
-  // The adapters and the cup, history and event page services, as index.ts builds them (#3004).
+  // The adapters and the services, each built once as index.ts builds them (#3004).
   const adapters = integrationAdapters(prisma);
-  const championshipService = createChampionshipService(prisma, testApp.log);
+  const tiers = integrationTiers(prisma);
+  const contestNotices = createContestNotices(adapters, { email, jobs: backgroundJobs.queue, appBaseUrl: readApplicationBaseUrl(process.env), logger: testApp.log, tiers });
+  const contestEmailJobs = createContestEmailJobs(adapters, { notices: contestNotices, logger: testApp.log });
+  const contestService = createContestService(adapters, testApp.log, { planEntitlements, tiers, email, appBaseUrl: readApplicationBaseUrl(process.env) });
+  const championshipService = integrationChampionship(prisma);
+  const championshipCalendarService = new ChampionshipCalendarService({ now: () => new Date(), years: adapters.leagueChampionshipYears, settleSeasons: adapters.championshipYears, cups: adapters.cups, planEntitlements });
   const cupService = new CupService({
     now: () => new Date(),
     cups: adapters.cups,
     leagues: adapters.leagues,
     pointsProfiles: adapters.pointsProfiles,
-    liveContests: leaderboardRebuilder,
+    liveContests: contestService,
     squads: adapters.squads,
     sportLeagues: adapters.sportLeagues,
     logger: testApp.log,
@@ -694,15 +878,15 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     leagues: adapters.leagues,
     expansions: adapters.contestExpansions,
     planEntitlements,
-    entryWindow: leaderboardRebuilder,
+    entryWindow: contestService,
     readConfig: () => settings.get(BILLING_SETTINGS),
-    expanded: createContestExpandedNotices(prisma, { email, appBaseUrl, logger: testApp.log }),
+    expanded: createContestExpandedNotices(integrationAdapters(prisma), { email, appBaseUrl, logger: testApp.log }),
     logger: testApp.log,
   });
   // What follows each change (#1946), as in index.ts.
   const domainEvents = new DomainEvents({ queue: backgroundJobs.queue, sportEventChanged: contestNotices });
-  const contestSettlement = createContestSettlementService(prisma, testApp.log, { domainEvents, jobs: backgroundJobs.queue, findings: integrationSyncFindings(prisma) });
-  const eventLifecycleService = createEventLifecycleService(prisma, { now: () => new Date(),
+  const contestSettlement = createContestSettlementService(adapters, testApp.log, { domainEvents, jobs: backgroundJobs.queue, findings: integrationSyncFindings(prisma), championship: championshipService });
+  const eventLifecycleService = createEventLifecycleService(integrationAdapters(prisma), { now: () => new Date(),
     domainEvents,
     logger: testApp.log,
     contestSettlement,
@@ -711,7 +895,8 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     goLiveJobs: backgroundJobs.queue,
   });
   // The app's event services, as index.ts wires them: the event sync's, and the automatic release job's (#1823).
-  const appSportEvents = createSportEventServices(prisma, testApp.log, eventLifecycleService, domainEvents, integrationSyncFindings(prisma, providerSettings), integrationEmailConfig, providers).sportEvents;
+  const sportEventServices = createSportEventServices(adapters, testApp.log, tiers, eventLifecycleService, domainEvents, integrationSyncFindings(prisma, providerSettings), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(prisma, providerRegistry), (input) => writePlayerFieldRows(prisma, input, domainEvents));
+  const appSportEvents = sportEventServices.sportEvents;
   const ingestionConfigService = new IngestionConfigService(settings);
   const platformSettingsService = new PlatformSettingsService({
     settings,
@@ -792,7 +977,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   // Players' composite Game scores, written as a box score write queues them (#2027), as index.ts wires it.
   const gamePlayerScores = new GamePlayerScoreService({ now: () => new Date(), scores: new PrismaGamePlayerScoreRepository(prisma), stats: new PrismaGamePlayerStatRepository(prisma), domainEvents });
   // Live standings (#2849): a results write's event job queues each live contest's check, as index.ts wires it.
-  const liveStandings = createLiveStandings(prisma, { email, jobs: backgroundJobs.queue, readConfig: () => settings.get(EMAIL_SETTINGS), appBaseUrl: readApplicationBaseUrl(process.env), logger: testApp.log, planEntitlements });
+  const liveStandings = createLiveStandings(integrationAdapters(prisma), { email, jobs: backgroundJobs.queue, readConfig: () => settings.get(EMAIL_SETTINGS), appBaseUrl: readApplicationBaseUrl(process.env), logger: testApp.log, planEntitlements, leaderboards: contestService });
   const runner = backgroundJobs.runWith({
     SYNC_LEAGUE_EVENTS: (payload, context) => leagueEventsSync.run(payload, context),
     // Each new or moved event's locks (#3077, #3078), as index.ts wires it.
@@ -813,7 +998,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     RELEASE_SPORT_EVENT: releaseSportEventJobHandler(appSportEvents),
     SETTLE_GAME_CONTESTS: (payload) => eventLifecycleService.settleFinishedGameContests(payload),
     SETTLE_GAME_CONTEST: (payload) => eventLifecycleService.settleGameContest(payload),
-    REBUILD_LEADERBOARDS: rebuildLeaderboardsJobHandler({ snapshots: new PrismaContestLeaderboardSnapshotRepository(prisma), jobs: backgroundJobs.queue, rebuilder: leaderboardRebuilder }),
+    REBUILD_LEADERBOARDS: rebuildLeaderboardsJobHandler({ snapshots: new PrismaContestLeaderboardSnapshotRepository(prisma), jobs: backgroundJobs.queue, rebuilder: contestService }),
     RESOLVE_MAPPED_PARTICIPANT_FINDINGS: resolveMappedParticipantFindingsJobHandler(integrationSyncFindings(prisma)),
     CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeJobYear(payload),
     CHECK_CHAMPIONSHIP_YEAR: (payload) => championshipYearCheck.checkJobYear(payload),
@@ -874,35 +1059,46 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   });
   testApp.register(invitationsModule, { prefix: '/api/v1/invitations', invitationService, users: adapters.users });
   testApp.register(teamInvitationsModule, { prefix: '/api/v1/team-invitations', squadOwnerInvitationService, authService, signInRateLimit });
-  testApp.register(contestsModule, { prefix: '/api/v1/leagues/:id/contests', email, planEntitlements, domainEvents, cupService });
+  const contestManagementService = createContestManagementService(adapters, testApp.log, planEntitlements, { domainEvents, cups: cupService, tiers, contestOpened: contestNotices });
+  testApp.register(contestsModule, { prefix: '/api/v1/leagues/:id/contests', planEntitlements, contestService, contestManagementService, leagues: adapters.leagues, leagueMemberships: adapters.leagueMemberships });
   testApp.register(contestManagementModule, {
     prefix: '/api/v1/leagues/:id/contest-management',
-    email,
-    planEntitlements,
-    domainEvents,
-    cupService,
+    contestManagementService,
+    leaguePickerOrderReader: new LeaguePickerOrderReader({ favorites: adapters.leagueFavoriteSportLeagues, sports: adapters.sports }),
+    leagueMemberships: adapters.leagueMemberships,
   });
-  testApp.register(contestsByIdModule, { prefix: '/api/v1/contests', email, planEntitlements });
+  testApp.register(contestsByIdModule, { prefix: '/api/v1/contests', contestService, contests: adapters.contests, leagues: adapters.leagues, leagueMemberships: adapters.leagueMemberships });
   // The trophy room's routes, for the query-scaling tests of its reads (#1242).
   const closedYears = new PrismaLeagueChampionshipYearRepository(prisma);
   testApp.register(cupsModule, { prefix: '/api/v1/leagues/:id/cups', planEntitlements, closedYears, cupService, cups: adapters.cups, leagueMemberships: adapters.leagueMemberships });
-  testApp.register(championshipModule, { prefix: '/api/v1/leagues/:id/championship', planEntitlements, closedYears });
+  testApp.register(championshipModule, { prefix: '/api/v1/leagues/:id/championship', planEntitlements, closedYears, championshipService, championshipCalendarService, leagueMemberships: adapters.leagueMemberships });
   testApp.register(historyModule, { prefix: '/api/v1/leagues/:id/history', planEntitlements, closedYears, historyService, leagueMemberships: adapters.leagueMemberships });
-  testApp.register(participantsModule, { prefix: '/api/v1/participants', domainEvents });
+  testApp.register(participantsModule, { prefix: '/api/v1/participants', participantService: integrationParticipantService(prisma, domainEvents, testApp.log) });
   testApp.register(usersModule, { prefix: '/api/v1/users', userService, authService, paymentHistoryService, emailPreferences: outbox.preferences });
+  const eventsServices = integrationEventsModuleServices(prisma, { providerRegistry, webhookProviderIds, domainEvents, sportEventServices });
+  const { sportLeaguePageService } = eventsServices;
   testApp.register(eventsModule, {
-    prefix: '/api/v1/events', eventLifecycleService, ingestionService, providerRegistry, cdn, domainEvents, webhookProviderIds,
+    prefix: '/api/v1/events', ingestionService, cdn, ...eventsServices,
     slotTiebreakers: new SlotTiebreakerService({ now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(prisma), findings: integrationSyncFindings(prisma), domainEvents }),
     slotStatuses,
     slotResettles,
-    findings: integrationSyncFindings(prisma),
-    readEmailConfig: integrationEmailConfig,
   });
-  testApp.register(sportsModule, { prefix: '/api/v1/sports' });
+  testApp.register(sportsModule, { prefix: '/api/v1/sports', sports: adapters.sports });
   testApp.register(eventPagesModule, { prefix: '/api/v1/event-pages', eventPageService });
-  testApp.register(contestConfigTemplatesModule, { prefix: '/api/v1/contest-config-templates', cdn });
-  testApp.register(sportLeaguesModule, { prefix: '/api/v1/sport-leagues', cdn, providers, webhookProviderIds, domainEvents });
-  const profiles = createProfileServices(prisma, testApp.log);
+  testApp.register(contestConfigTemplatesModule, {
+    prefix: '/api/v1/contest-config-templates',
+    cdn,
+    contestConfigTemplateService: new ContestConfigTemplateService(adapters.contestConfigTemplates, adapters.clutchCardOfferings, adapters.pollRanks, testApp.log),
+  });
+  testApp.register(sportLeaguesModule, {
+    prefix: '/api/v1/sport-leagues',
+    cdn,
+    sportLeagueService: sportEventServices.sportLeagues,
+    sportLeagueOverviewService: new SportLeagueOverviewService({ now: () => new Date(), reader: adapters.sportLeagueOverviews }),
+    sportLeaguePageService,
+    seasonAdminService: new SeasonAdminService({ now: () => new Date(), seasons: adapters.sportLeagueSeasons, domainEvents, logger: testApp.log }),
+  });
+  const profiles = createProfileServices(adapters, testApp.log);
   testApp.register(platformTierProfilesModule, { prefix: '/api/v1/tier-profiles', platformTierProfiles: profiles.platformTierProfiles });
   testApp.register(platformPricingProfilesModule, { prefix: '/api/v1/pricing-profiles', platformPricingProfiles: profiles.platformPricingProfiles });
   testApp.register(platformScoringProfilesModule, { prefix: '/api/v1/scoring-profiles', platformScoringProfiles: profiles.platformScoringProfiles });
@@ -910,8 +1106,13 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   testApp.register(platformPointsProfilesModule, { prefix: '/api/v1/points-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
   testApp.register(championshipYearsAdminModule, { prefix: '/api/v1/championship-years', championshipYearsAdmin: new ChampionshipYearAdminService({ now: () => new Date(), years: new PrismaChampionshipYearRepository(prisma) }) });
   testApp.register(platformChampionshipProfilesModule, { prefix: '/api/v1/championship-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
-  testApp.register(selectionsModule, { prefix: '/api/v1/selections', email, planEntitlements, domainEvents });
-  testApp.register(pickPreviewModule, { prefix: '/api/v1/leagues/:id/pick-preview', planEntitlements, domainEvents });
+  // The selection, prediction and squares services, each built once as index.ts builds them (#3004).
+  const selectionWiring = { domainEvents, planEntitlements, email, appBaseUrl: readApplicationBaseUrl(process.env), logger: testApp.log };
+  const selectionService = integrationSelectionService(prisma, selectionWiring);
+  const predictionService = integrationPredictionService(prisma, selectionWiring);
+  const squaresService = integrationSquaresService(prisma, selectionWiring);
+  testApp.register(selectionsModule, { prefix: '/api/v1/selections', selectionService, predictionService, squaresService, contests: adapters.contests, leagues: adapters.leagues, leagueMemberships: adapters.leagueMemberships });
+  testApp.register(pickPreviewModule, { prefix: '/api/v1/leagues/:id/pick-preview', selectionService, predictionService, leagueMemberships: adapters.leagueMemberships });
   testApp.register(platformModule, { prefix: '/api/v1/platform', ingestionConfigService, platformSettingsService, cdn });
   const activity = new ActivityService({ now: () => new Date(),
     jobs: new PrismaBackgroundJobRepository(prisma),
@@ -1590,6 +1791,6 @@ export async function ensureSeasonCupDefinition(sportLeagueId: string, prisma: P
  * What settlement needs beyond its handler map (#2670): the queue its final box score reads go on,
  * and the sync findings, on the integration queue.
  */
-export function integrationSettlementWiring(prisma: PrismaClient = getAppPrisma()): { jobs: BackgroundJobQueue; findings: ProviderSyncFindingService } {
-  return { jobs: integrationBackgroundJobs(prisma).queue, findings: integrationSyncFindings(prisma) };
+export function integrationSettlementWiring(prisma: PrismaClient = getAppPrisma()): { jobs: BackgroundJobQueue; findings: ProviderSyncFindingService; championship: ChampionshipService } {
+  return { jobs: integrationBackgroundJobs(prisma).queue, findings: integrationSyncFindings(prisma), championship: integrationChampionship(prisma) };
 }

@@ -4,123 +4,147 @@
  * services that move a contest.
  */
 
-import { leagueMembershipCache } from '../../core/wiring';
 import { systemClock } from '../../core/clock';
-import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailConfig } from '@poolmaster/shared/dto';
-import {
-  PrismaContestConfigurationRepository,
-  PrismaContestEntrySlotStandingRepository,
-  PrismaContestEntryRoundMatchPredictionRepository,
-  PrismaContestEntryPickRepository,
-  PrismaContestEntryRepository,
-  PrismaContestEntryStandingRepository,
-  PrismaContestRepository,
-  PrismaLeagueMembershipRepository,
-  PrismaLeagueRepository,
-  PrismaLeagueFavoriteSportLeagueRepository,
-  PrismaSportEventRoundMatchRepository,
-  PrismaSportEventRoundRepository,
-  PrismaSportEventRepository,
-  PrismaSportLeagueRepository,
-  PrismaSquadMembershipRepository,
-  PrismaSquaresRepository,
-  PrismaStandingsEmailPositionRepository,
-  PrismaUserRepository,
-} from '../../adapters';
-import { PrismaSportLeagueSeasonRepository } from '../../adapters/prisma-sport-league-season-repository';
-import { PrismaSlotTiebreakerRepository } from '../../adapters/prisma-slot-tiebreaker-repository';
-import { createContestService } from '../contests/wiring';
-import { createContestOfferingsReader } from '../contest-management/wiring';
 import type { EmailService } from '../email';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
-import { createEventFieldReader, createSportEventTierService } from '../events/wiring';
+import { createEventFieldReader } from '../events/wiring';
 import { CommissionerNotices, type CommissionerNoticeDeps } from './commissioner-notices';
 import { ContestExpandedNotices } from './contest-expanded-notices';
 import { ContestEmailJobs } from './contest-email-jobs';
-import { ContestNotices } from './contest-notices';
+import { ContestNotices, type ContestNoticeDeps } from './contest-notices';
 import { DraftEventNotices, type DraftEventNoticeDeps } from './draft-event-notices';
 import { EntryReceipts } from './entry-receipts';
-import { EntryReminders } from './entry-reminders';
-import { LiveStandings } from './live-standings';
+import { EntryReminders, type EntryReminderDeps } from './entry-reminders';
+import { LiveStandings, type LiveStandingsDeps } from './live-standings';
 import { MemberJoinedNotices } from './member-joined-notices';
 import { PlanPreviewNotices } from './plan-preview-notices';
 import { SlotResettleNotices } from './slot-resettle-notices';
 import { LeaguePlanService } from '../plans/league-plan-service';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { DueNotificationKind, type NamedDueNotifications } from './due-notifications-scheduler';
+import type {
+  ContestConfigurationRepository,
+  ContestEntryPickRepository,
+  ContestEntryRepository,
+  ContestEntryRoundMatchPredictionRepository,
+  ContestEntrySlotStandingRepository,
+  ContestEntryStandingRepository,
+  ContestRepository,
+  ContestSquaresRepository,
+  LeagueFavoriteSportLeagueRepository,
+  LeagueMembershipRepository,
+  LeagueRepository,
+  SlotTiebreakerRepository,
+  SportEventParticipantRepository,
+  SportEventRepository,
+  SportEventRoundMatchRepository,
+  SportEventRoundRepository,
+  SportLeagueRepository,
+  SportLeagueSeasonRepository,
+  SquadMembershipRepository,
+  StandingsEmailPositionRepository,
+  UserRepository,
+} from '@poolmaster/shared/db';
 
-export function createEntryReminders(prisma: PrismaClient, options: {
+/** The ports this module's factories read, named as the composition root names them (#3004). */
+export interface NotificationPorts {
+  readonly contestConfigurations: ContestConfigurationRepository;
+  readonly contestEntries: ContestEntryRepository;
+  readonly contestEntryPicks: ContestEntryPickRepository;
+  readonly contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository;
+  readonly contestEntrySlotStandings: ContestEntrySlotStandingRepository;
+  readonly contestEntryStandings: ContestEntryStandingRepository;
+  readonly contests: ContestRepository;
+  readonly leagueFavoriteSportLeagues: LeagueFavoriteSportLeagueRepository;
+  readonly leagueMemberships: LeagueMembershipRepository;
+  readonly leagues: LeagueRepository;
+  readonly slotTiebreakers: SlotTiebreakerRepository;
+  readonly sportEventParticipants: SportEventParticipantRepository;
+  readonly sportEventRoundMatches: SportEventRoundMatchRepository;
+  readonly sportEventRounds: SportEventRoundRepository;
+  readonly sportEvents: SportEventRepository;
+  readonly sportLeagueSeasons: SportLeagueSeasonRepository;
+  readonly sportLeagues: SportLeagueRepository;
+  readonly squadMemberships: SquadMembershipRepository;
+  readonly squares: ContestSquaresRepository;
+  readonly standingsEmailPositions: StandingsEmailPositionRepository;
+  readonly users: UserRepository;
+}
+
+export function createEntryReminders(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contests' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'squares' | 'users'>, options: {
   email: EmailService;
   /** Where the sweep queues each contest's check (#2848). */
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   readConfig: () => EmailConfig;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
+  /** The app's one tier service (#3004). */
+  tiers: EntryReminderDeps['tiers'];
 }): EntryReminders {
   return new EntryReminders({
-    contests: new PrismaContestRepository(prisma),
-    sportEvents: new PrismaSportEventRepository(prisma),
-    configurations: new PrismaContestConfigurationRepository(prisma),
-    matches: new PrismaSportEventRoundMatchRepository(prisma),
-    entries: new PrismaContestEntryRepository(prisma),
-    picks: new PrismaContestEntryPickRepository(prisma),
-    predictions: new PrismaContestEntryRoundMatchPredictionRepository(prisma),
-    tiers: createSportEventTierService(prisma, options.logger),
-    sportLeagues: new PrismaSportLeagueRepository(prisma),
-    squares: new PrismaSquaresRepository(prisma),
-    leagues: new PrismaLeagueRepository(prisma),
-    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
-    squadMemberships: new PrismaSquadMembershipRepository(prisma),
-    users: new PrismaUserRepository(prisma),
+    contests: ports.contests,
+    sportEvents: ports.sportEvents,
+    configurations: ports.contestConfigurations,
+    matches: ports.sportEventRoundMatches,
+    entries: ports.contestEntries,
+    picks: ports.contestEntryPicks,
+    predictions: ports.contestEntryRoundMatchPredictions,
+    sportLeagues: ports.sportLeagues,
+    squares: ports.squares,
+    leagues: ports.leagues,
+    memberships: ports.leagueMemberships,
+    squadMemberships: ports.squadMemberships,
+    users: ports.users,
     ...options,
   });
 }
 
-export function createContestNotices(prisma: PrismaClient, options: {
+export function createContestNotices(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contests' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'users'>, options: {
   email: EmailService;
   /** Where an event change queues each contest's email job (#1458); only the app's own notices tell event changes. */
   jobs?: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   appBaseUrl: string;
   logger: FastifyBaseLogger;
+  /** The app's one tier service (#3004). */
+  tiers: ContestNoticeDeps['tiers'];
 }): ContestNotices {
   return new ContestNotices({ now: systemClock,
-    contests: new PrismaContestRepository(prisma),
-    configurations: new PrismaContestConfigurationRepository(prisma),
-    sportEvents: new PrismaSportEventRepository(prisma),
-    sportLeagues: new PrismaSportLeagueRepository(prisma),
-    matches: new PrismaSportEventRoundMatchRepository(prisma),
-    tiers: createSportEventTierService(prisma, options.logger),
-    entries: new PrismaContestEntryRepository(prisma),
-    leagues: new PrismaLeagueRepository(prisma),
-    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
-    squadMemberships: new PrismaSquadMembershipRepository(prisma),
-    users: new PrismaUserRepository(prisma),
+    contests: ports.contests,
+    configurations: ports.contestConfigurations,
+    sportEvents: ports.sportEvents,
+    sportLeagues: ports.sportLeagues,
+    matches: ports.sportEventRoundMatches,
+    entries: ports.contestEntries,
+    leagues: ports.leagues,
+    memberships: ports.leagueMemberships,
+    squadMemberships: ports.squadMemberships,
+    users: ports.users,
     ...options,
   });
 }
 
 /** The handlers of the contest email jobs (#1387, #1458), over `notices`. */
-export function createContestEmailJobs(prisma: PrismaClient, options: {
+export function createContestEmailJobs(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contestEntryStandings' | 'contests' | 'slotTiebreakers' | 'sportEventRoundMatches' | 'sportEvents'>, options: {
   notices: Pick<ContestNotices, 'contestStarted' | 'contestSettled' | 'contestEventChanged' | 'contestReopened' | 'contestResultsCorrected'>;
   logger: FastifyBaseLogger;
 }): ContestEmailJobs {
   return new ContestEmailJobs({ now: systemClock,
-    contests: new PrismaContestRepository(prisma),
-    sportEvents: new PrismaSportEventRepository(prisma),
+    contests: ports.contests,
+    sportEvents: ports.sportEvents,
     finalStandings: {
-      configurations: new PrismaContestConfigurationRepository(prisma),
-      standings: new PrismaContestEntryStandingRepository(prisma),
-      entries: new PrismaContestEntryRepository(prisma),
+      configurations: ports.contestConfigurations,
+      standings: ports.contestEntryStandings,
+      entries: ports.contestEntries,
     },
-    matches: new PrismaSportEventRoundMatchRepository(prisma),
-    slots: new PrismaSlotTiebreakerRepository(prisma),
+    matches: ports.sportEventRoundMatches,
+    slots: ports.slotTiebreakers,
     ...options,
   });
 }
 
-export function createCommissionerNotices(prisma: PrismaClient, options: {
+export function createCommissionerNotices(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntryStandings' | 'contests' | 'leagueFavoriteSportLeagues' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'users'>, options: {
   email: EmailService;
   /** Where the sweep queues each league's notices (#2850). */
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
@@ -129,37 +153,38 @@ export function createCommissionerNotices(prisma: PrismaClient, options: {
   logger: FastifyBaseLogger;
   /** The event pages an event's notice links to: the app's one event page service. */
   eventPages: CommissionerNoticeDeps['eventPages'];
+  /** The offerings Create contest offers, read the same way (#2020): the app's one offerings reader. */
+  offerings: CommissionerNoticeDeps['offerings'];
 }): CommissionerNotices {
   return new CommissionerNotices({
-    sportEvents: new PrismaSportEventRepository(prisma),
-    contests: new PrismaContestRepository(prisma),
-    configurations: new PrismaContestConfigurationRepository(prisma),
-    matches: new PrismaSportEventRoundMatchRepository(prisma),
-    offerings: createContestOfferingsReader(prisma),
-    leagues: new PrismaLeagueRepository(prisma),
-    favorites: new PrismaLeagueFavoriteSportLeagueRepository(prisma),
-    sportLeagues: new PrismaSportLeagueRepository(prisma),
-    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
-    users: new PrismaUserRepository(prisma),
-    standings: new PrismaContestEntryStandingRepository(prisma),
+    sportEvents: ports.sportEvents,
+    contests: ports.contests,
+    configurations: ports.contestConfigurations,
+    matches: ports.sportEventRoundMatches,
+    leagues: ports.leagues,
+    favorites: ports.leagueFavoriteSportLeagues,
+    sportLeagues: ports.sportLeagues,
+    memberships: ports.leagueMemberships,
+    users: ports.users,
+    standings: ports.contestEntryStandings,
     ...options,
   });
 }
 
-export function createContestExpandedNotices(prisma: PrismaClient, options: {
+export function createContestExpandedNotices(ports: Pick<NotificationPorts, 'leagueMemberships' | 'leagues' | 'users'>, options: {
   email: EmailService;
   appBaseUrl: string;
   logger: FastifyBaseLogger;
 }): ContestExpandedNotices {
   return new ContestExpandedNotices({
-    leagues: new PrismaLeagueRepository(prisma),
-    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
-    users: new PrismaUserRepository(prisma),
+    leagues: ports.leagues,
+    memberships: ports.leagueMemberships,
+    users: ports.users,
     ...options,
   });
 }
 
-export function createDraftEventNotices(prisma: PrismaClient, options: {
+export function createDraftEventNotices(ports: Pick<NotificationPorts, 'sportEvents' | 'users'>, options: {
   email: EmailService;
   appBaseUrl: string;
   logger: FastifyBaseLogger;
@@ -169,67 +194,68 @@ export function createDraftEventNotices(prisma: PrismaClient, options: {
   jobs: DraftEventNoticeDeps['jobs'];
 }): DraftEventNotices {
   return new DraftEventNotices({
-    sportEvents: new PrismaSportEventRepository(prisma),
-    users: new PrismaUserRepository(prisma),
+    sportEvents: ports.sportEvents,
+    users: ports.users,
     ...options,
   });
 }
 
-export function createSlotResettleNotices(prisma: PrismaClient, options: {
+export function createSlotResettleNotices(ports: Pick<NotificationPorts, 'sportEvents' | 'sportLeagueSeasons' | 'users'>, options: {
   email: EmailService;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
 }): SlotResettleNotices {
   return new SlotResettleNotices({
-    users: new PrismaUserRepository(prisma),
-    sportEvents: new PrismaSportEventRepository(prisma),
-    seasons: new PrismaSportLeagueSeasonRepository(prisma),
+    users: ports.users,
+    sportEvents: ports.sportEvents,
+    seasons: ports.sportLeagueSeasons,
     ...options,
   });
 }
 
-export function createEntryReceipts(prisma: PrismaClient, options: {
+export function createEntryReceipts(ports: Pick<NotificationPorts, 'leagues' | 'sportLeagues' | 'squadMemberships' | 'users'>, options: {
   email: EmailService;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
 }): EntryReceipts {
   return new EntryReceipts({
-    leagues: new PrismaLeagueRepository(prisma),
-    squadMemberships: new PrismaSquadMembershipRepository(prisma),
-    users: new PrismaUserRepository(prisma),
-    sportLeagues: new PrismaSportLeagueRepository(prisma),
+    leagues: ports.leagues,
+    squadMemberships: ports.squadMemberships,
+    users: ports.users,
+    sportLeagues: ports.sportLeagues,
     ...options,
   });
 }
 
 /** Live standings (#877), told by jobs a results write queues (#2849), not by a sweep. */
-export function createLiveStandings(prisma: PrismaClient, options: {
+export function createLiveStandings(ports: Pick<NotificationPorts, 'sportEventParticipants' | 'contestEntrySlotStandings' | 'contests' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'standingsEmailPositions' | 'users'>, options: {
   email: EmailService;
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   readConfig: () => EmailConfig;
   appBaseUrl: string;
   logger: FastifyBaseLogger;
   planEntitlements: PlanEntitlementsService;
+  /** The app's one contest service (#3004): live standings read each contest's leaderboard through it. */
+  leaderboards: LiveStandingsDeps['leaderboards'];
 }): LiveStandings {
   return new LiveStandings({
-    contests: new PrismaContestRepository(prisma),
-    sportEvents: new PrismaSportEventRepository(prisma),
-    eventParticipants: createEventFieldReader(prisma),
-    slotStandings: new PrismaContestEntrySlotStandingRepository(prisma),
-    leaderboards: createContestService(prisma, options.logger, { planEntitlements: options.planEntitlements }),
-    matches: new PrismaSportEventRoundMatchRepository(prisma),
-    rounds: new PrismaSportEventRoundRepository(prisma),
-    sportLeagues: new PrismaSportLeagueRepository(prisma),
-    positions: new PrismaStandingsEmailPositionRepository(prisma),
-    leagues: new PrismaLeagueRepository(prisma),
-    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
-    squadMemberships: new PrismaSquadMembershipRepository(prisma),
-    users: new PrismaUserRepository(prisma),
+    contests: ports.contests,
+    sportEvents: ports.sportEvents,
+    eventParticipants: createEventFieldReader(ports),
+    slotStandings: ports.contestEntrySlotStandings,
+    matches: ports.sportEventRoundMatches,
+    rounds: ports.sportEventRounds,
+    sportLeagues: ports.sportLeagues,
+    positions: ports.standingsEmailPositions,
+    leagues: ports.leagues,
+    memberships: ports.leagueMemberships,
+    squadMemberships: ports.squadMemberships,
+    users: ports.users,
     ...options,
   });
 }
 
-export function createMemberJoinedNotices(prisma: PrismaClient, options: {
+export function createMemberJoinedNotices(ports: Pick<NotificationPorts, 'leagueMemberships' | 'leagues' | 'squadMemberships' | 'users'>, options: {
   email: EmailService;
   /** Where the sweep queues each league's next day email (#2851). */
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
@@ -238,15 +264,15 @@ export function createMemberJoinedNotices(prisma: PrismaClient, options: {
   logger: FastifyBaseLogger;
 }): MemberJoinedNotices {
   return new MemberJoinedNotices({
-    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
-    leagues: new PrismaLeagueRepository(prisma),
-    squadMemberships: new PrismaSquadMembershipRepository(prisma),
-    users: new PrismaUserRepository(prisma),
+    memberships: ports.leagueMemberships,
+    leagues: ports.leagues,
+    squadMemberships: ports.squadMemberships,
+    users: ports.users,
     ...options,
   });
 }
 
-export function createPlanPreviewNotices(prisma: PrismaClient, options: {
+export function createPlanPreviewNotices(ports: Pick<NotificationPorts, 'leagueMemberships' | 'leagues' | 'users'>, options: {
   email: EmailService;
   /** Where the sweep queues each league's reminder (#2852). */
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
@@ -255,12 +281,12 @@ export function createPlanPreviewNotices(prisma: PrismaClient, options: {
   logger: FastifyBaseLogger;
   planEntitlements: PlanEntitlementsService;
 }): PlanPreviewNotices {
-  const leagues = new PrismaLeagueRepository(prisma);
+  const leagues = ports.leagues;
   return new PlanPreviewNotices({
     leagues,
     plans: new LeaguePlanService({ now: systemClock, leagues, planEntitlements: options.planEntitlements, logger: options.logger }),
-    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
-    users: new PrismaUserRepository(prisma),
+    memberships: ports.leagueMemberships,
+    users: ports.users,
     ...options,
   });
 }

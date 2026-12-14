@@ -11,7 +11,6 @@ import { IngestionService } from '../../../packages/core-api/src/modules/ingesti
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { ProviderSettingsService } from '../../../packages/core-api/src/modules/ingestion/provider-settings-service';
 import { buildTestFastify } from '../../support/test-fastify';
-import { asPrismaClient } from '../../support/prisma-double';
 import { stubInstance } from '../../support/stub-instance';
 
 const EVENT_ID = '00000000-0000-4000-8000-0000000000e1';
@@ -53,10 +52,6 @@ async function buildIngestionSyncApp() {
   const providerService = createIngestionServiceMock();
   const providerSettings = { updateProvider: jest.fn(), updateLeague: jest.fn() };
   // No `user.findUnique` stub: authorization reads the token claim and never the row (A10).
-  // The decoration stays because the module expects the instance to carry a Prisma client.
-  const prisma = asPrismaClient({});
-
-  app.decorate('prisma', prisma);
   app.setErrorHandler(globalErrorHandler);
   // Registered as the app registers it: the guard decides the module's `ROOT_ADMIN` routes at
   // onRequest, and the auth guard's preHandler sets the user the handlers read.

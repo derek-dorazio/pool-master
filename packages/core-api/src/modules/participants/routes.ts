@@ -2,7 +2,6 @@
  * Participants module — registers participant search and CRUD routes.
  */
 
-import { systemClock } from '../../core/clock';
 import type { FastifyInstance } from 'fastify';
 // Registers ErrorEnvelope, which this module's error responses $ref (#192).
 import '@poolmaster/shared/dto/errors.dto';
@@ -10,32 +9,19 @@ import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 // Registers the named components this module's routes $ref (#192).
 import '@poolmaster/shared/dto/participants.dto';
-import {
-  PrismaParticipantRepository,
-  PrismaParticipantProviderMappingRepository,
-} from '../../adapters';
-import { ParticipantService } from './service';
-import type { DomainEventsModuleOptions } from '../domain-events';
+import type { ParticipantService } from './service';
 import { createParticipantHandlers } from './handler';
-import { getAppPrisma } from '../../core/prisma-context';
-import { eventFieldCache } from '../events/wiring';
+import { eventFieldCache } from '../events/event-field-cache';
 import { AccessRole } from '../../plugins/route-access';
 
-export function participantsModule(fastify: FastifyInstance, opts: DomainEventsModuleOptions): void {
+export interface ParticipantsModuleOptions {
+  participantService: ParticipantService;
+}
+
+export function participantsModule(fastify: FastifyInstance, opts: ParticipantsModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const prisma = getAppPrisma(fastify);
-  const participantRepo = new PrismaParticipantRepository(prisma);
-  const providerMappingRepo = new PrismaParticipantProviderMappingRepository(prisma);
-
-  const participantService = new ParticipantService(
-    participantRepo,
-    providerMappingRepo,
-    opts.domainEvents,
-    systemClock, fastify.log.child({ module: 'participants.service' }),
-  );
-
-  const handler = createParticipantHandlers(participantService);
+  const handler = createParticipantHandlers(opts.participantService);
 
   // A write here changes what every event's field shows of a participant (#1163): its name
   // or status. Rare enough to forget every event field this container read.
