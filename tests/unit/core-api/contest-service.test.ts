@@ -63,6 +63,8 @@ import { fakeLogger } from '../../support/fake-logger';
 import { InMemoryLeaderboardSnapshots } from '../../support/in-memory-leaderboard-snapshots';
 import type { MailDeliveryProvider } from '../../../packages/core-api/src/modules/email/mail-delivery';
 import { expectDefined } from '../../support/expect-defined';
+import { takenKeyError } from '../../support/unique-key-taken';
+import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { platinumEntitlements } from '../../support/plan-entitlements';
 import { contestEntriesCap } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
@@ -1533,7 +1535,7 @@ describe('ContestService', () => {
       expect(result.name).toBe('Renamed Entry');
     });
 
-    it('rejects renaming a contest entry to a duplicate team entry name', async () => {
+    it('rejects renaming a contest entry to a name another of the team\'s entries holds with CONTEST_ENTRY_NAME_DUPLICATE, from the repository\'s taken name key', async () => {
       const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.OPEN });
       const membership = buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' });
       const contestRepo = createMockContestRepo({
@@ -1567,6 +1569,7 @@ describe('ContestService', () => {
             updatedAt: new Date('2026-01-01'),
           },
         ]),
+        update: jest.fn().mockRejectedValue(await takenKeyError(UniqueKey.CONTEST_ENTRY_NAME)),
       });
       const service = buildService({
         contests: contestRepo,
@@ -1593,7 +1596,7 @@ describe('ContestService', () => {
       })).rejects.toMatchObject({
         code: 'CONTEST_ENTRY_NAME_DUPLICATE',
       });
-      expect(entryRepo.update).not.toHaveBeenCalled();
+      expect(entryRepo.update).toHaveBeenCalledWith('entry-1', { name: 'second bullet' });
     });
 
     it('rejects renaming a contest entry once the contest is live', async () => {

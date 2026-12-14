@@ -192,6 +192,7 @@ import {
 } from '../email';
 import { errorMessage } from '../../core/error-message';
 import { storeFromRead } from '../../core/unit-of-work';
+import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 
 /** Why a leaderboard GET may write: it stores the stale board it computed again. */
 const STALE_BOARD_STORE = 'a leaderboard read stores the stale board it computed again from committed rows';
@@ -1733,7 +1734,15 @@ export class ContestService {
       // Born a draft on each slot row it has (#2016); the owner submits each once its lineup is
       // complete (#481, #713).
       contestSeasonSlotIds: entrySlotIdsOf(context.contest),
-    }, { entriesPerContest: (expandedTo) => contestEntriesCap(entitlements, expandedTo), entriesPerSquad: maxEntriesPerSquad });
+    }, { entriesPerContest: (expandedTo) => contestEntriesCap(entitlements, expandedTo), entriesPerSquad: maxEntriesPerSquad }).catch((error: unknown) => {
+      // The team renamed another entry to the name this one would take (#3151).
+      if (takenKeyOf(error) !== UniqueKey.CONTEST_ENTRY_NAME) throw error;
+      this.logger.warn({ contestId, userId, squadId: squad.id }, 'contest entry create default name taken');
+      throw new ContestEntryOperationError(
+        'Another of your entries already has the name a new entry would take. Rename it, then add the entry.',
+        'CONTEST_ENTRY_NAME_DUPLICATE',
+      );
+    });
     if (result.status === 'squadLimitReached') {
       this.logger.warn({ contestId, userId, squadId: squad.id, maxEntriesPerSquad: result.entriesPerSquad }, 'contest entry create entry limit reached');
       throw new ContestEntryOperationError(
@@ -1850,22 +1859,9 @@ export class ContestService {
 
     if (updates.name !== undefined) {
       // The request's shape refuses a blank name (`UpdateContestEntryRequestSchema`: trimmed, at least one character).
-      const sanitizedName = updates.name.trim();
-
-      const normalizedName = sanitizedName.toLocaleLowerCase();
-      // poolmaster-allow-name-match: entry names must be unique in a contest: a duplicate check on the new name, not a lookup
-      const duplicateEntry = entries.find(
-        (entry) => entry.id !== entryId && entry.name.trim().toLocaleLowerCase() === normalizedName,
-      );
-      if (duplicateEntry) {
-        this.logger.warn({ contestId, entryId, userId, duplicateEntryId: duplicateEntry.id }, 'contest entry update duplicate name');
-        throw new ContestEntryOperationError(
-          'You already have another entry with that name in this contest',
-          'CONTEST_ENTRY_NAME_DUPLICATE',
-        );
-      }
-
-      pendingUpdates.name = sanitizedName;
+      // Unique among the team's entries in the contest, case ignored: the database's key decides
+      // it at the write below, so two renames at once cannot both take one name (#3151).
+      pendingUpdates.name = updates.name.trim();
     }
 
     if (updates.tiebreakerValue !== undefined) {
@@ -1895,7 +1891,14 @@ export class ContestService {
       pendingUpdates.tiebreakerValue = updates.tiebreakerValue;
     }
 
-    await this.deps.entries.update(entryId, pendingUpdates);
+    await this.deps.entries.update(entryId, pendingUpdates).catch((error: unknown) => {
+      if (takenKeyOf(error) !== UniqueKey.CONTEST_ENTRY_NAME) throw error;
+      this.logger.warn({ contestId, entryId, userId }, 'contest entry update duplicate name');
+      throw new ContestEntryOperationError(
+        'You already have another entry with that name in this contest',
+        'CONTEST_ENTRY_NAME_DUPLICATE',
+      );
+    });
     const dto = await this.loadEntryDtoById(entryId, context.contest);
     this.logger.info({ contestId, entryId, userId }, 'contest entry update completed');
     return dto;
