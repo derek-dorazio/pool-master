@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { AUTH_ME_QUERY_KEY, type AuthSessionUser } from '@/features/auth/auth-session-cache';
+import { authMeQueryKey, type AuthSessionEntry } from '@/features/auth/auth-session-cache';
 import { mockApi } from '@/test/msw-api';
 import { buildCurrentUser, primeMyAccount, primeMyAccountThenRefetches, renderMyAccount } from '@/test/my-account-harness';
 
@@ -37,7 +37,7 @@ describe('My account › Account', () => {
     expect(await screen.findByText('Account inactivated')).toBeVisible();
     expect(await screen.findByTestId('my-account-inactive-status')).toBeVisible();
     expect(screen.getByTestId('my-account-lifecycle')).toHaveTextContent('Show me in my leagues');
-    expect(queryClient.getQueryData<AuthSessionUser>(AUTH_ME_QUERY_KEY)).toMatchObject({ status: 'INACTIVE' });
+    expect(queryClient.getQueryData<AuthSessionEntry>(authMeQueryKey())?.user).toMatchObject({ status: 'INACTIVE' });
   });
 
   it('reactivates an inactive account after the member confirms', async () => {

@@ -186,13 +186,6 @@ export const QueryKeys = {
     teamOwnerPreview: (inviteCode: QueryKeyId) =>
       ['poolmaster', 'team-owner-invitation-preview', inviteCode] as const,
   },
-  auth: {
-    me: ['poolmaster', 'auth', 'me'] as const,
-    refresh: ['poolmaster', 'auth', 'refresh'] as const,
-  },
-  emailPreferences: {
-    detail: (userId: QueryKeyId) => ['poolmaster', 'email-preferences', userId] as const,
-  },
   rootAdmin: {
     eventSyncEvents: (sportLeagueSeasonId: QueryKeyId, kind: EventSyncKind) =>
       ['poolmaster', 'root-admin', 'event-sync-events', sportLeagueSeasonId, kind] as const,

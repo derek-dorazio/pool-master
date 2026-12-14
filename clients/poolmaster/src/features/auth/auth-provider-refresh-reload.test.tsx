@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from './auth-provider';
 import { useAuth } from './auth-context';
-import { AUTH_ME_QUERY_KEY } from './auth-session-cache';
+import { authMeQueryKey } from './auth-session-cache';
 
 const { getCurrentUserMock, mockLogger, refreshTokenMock } = vi.hoisted(() => {
   const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn(), child: vi.fn() };
@@ -47,6 +47,6 @@ describe('AuthProvider session refresh', () => {
     ));
     expect(refreshTokenMock).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('auth-state')).toHaveTextContent('guest');
-    expect(queryClient.getQueryData(AUTH_ME_QUERY_KEY)).toBeNull();
+    expect(queryClient.getQueryData(authMeQueryKey())).toBeNull();
   });
 });

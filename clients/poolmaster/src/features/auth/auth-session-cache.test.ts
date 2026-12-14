@@ -1,11 +1,11 @@
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 import {
-  AUTH_ME_QUERY_KEY,
-  AUTH_REFRESH_QUERY_KEY,
+  authMeQueryKey,
   clearAuthSession,
   setAuthSessionUser,
   type AuthSessionUser,
+  type AuthSessionEntry,
 } from './auth-session-cache';
 
 function createQueryClient() {
@@ -39,12 +39,12 @@ describe('pool-master-rop.78.11 auth session cache', () => {
   // the behaviour under test is the plain replacement that remains.
   it('pool-master-rop.78.11 caches the user an account update returns', () => {
     const queryClient = createQueryClient();
-    queryClient.setQueryData(AUTH_ME_QUERY_KEY, buildUser());
+    queryClient.setQueryData(authMeQueryKey(), { user: buildUser() });
 
     const updatedUser = setAuthSessionUser(queryClient, buildUser({ firstName: 'Dee' }));
 
     expect(updatedUser.firstName).toBe('Dee');
-    expect(queryClient.getQueryData<AuthSessionUser>(AUTH_ME_QUERY_KEY)).toMatchObject({
+    expect(queryClient.getQueryData<AuthSessionEntry>(authMeQueryKey())?.user).toMatchObject({
       id: 'user-1',
       firstName: 'Dee',
     });
@@ -52,12 +52,10 @@ describe('pool-master-rop.78.11 auth session cache', () => {
 
   it('pool-master-rop.78.11 clears auth server-state without a Zustand mirror', () => {
     const queryClient = createQueryClient();
-    queryClient.setQueryData(AUTH_ME_QUERY_KEY, buildUser());
-    queryClient.setQueryData(AUTH_REFRESH_QUERY_KEY, { csrfToken: 'csrf' });
+    queryClient.setQueryData(authMeQueryKey(), { user: buildUser() });
 
     clearAuthSession(queryClient);
 
-    expect(queryClient.getQueryData(AUTH_ME_QUERY_KEY)).toBeNull();
-    expect(queryClient.getQueryData(AUTH_REFRESH_QUERY_KEY)).toBeUndefined();
+    expect(queryClient.getQueryData(authMeQueryKey())).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { AUTH_ME_QUERY_KEY, type AuthSessionUser } from '@/features/auth/auth-session-cache';
+import { authMeQueryKey, type AuthSessionEntry } from '@/features/auth/auth-session-cache';
 import { mockApi } from '@/test/msw-api';
 import { buildCurrentUser, primeMyAccount, primeMyAccountThenRefetches, renderMyAccount } from '@/test/my-account-harness';
 
@@ -54,7 +54,7 @@ describe('My account › Profile', () => {
     expect(await screen.findByText('Profile saved')).toBeVisible();
     expect(screen.queryByTestId('my-account-profile-dialog')).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('my-account-profile-name')).toHaveTextContent('Updated Person'));
-    expect(queryClient.getQueryData<AuthSessionUser>(AUTH_ME_QUERY_KEY)).toMatchObject({ email: 'updated@example.com' });
+    expect(queryClient.getQueryData<AuthSessionEntry>(authMeQueryKey())?.user).toMatchObject({ email: 'updated@example.com' });
   });
 
   it('saves a changed username, lower-cased, with the unchanged name and email in the one profile request, and shows it on the page', async () => {

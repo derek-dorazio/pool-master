@@ -5,7 +5,7 @@ import { bindApiMocks } from '@/test/msw-api';
 import { RegisterRequestSchema } from '@poolmaster/shared/dto';
 import { buildCurrentUser } from '@/features/leagues/test/fixtures';
 import { requestMaxLength } from '@/features/shared/ui/request-bounds';
-import { AUTH_ME_QUERY_KEY } from './auth-session-cache';
+import { authMeQueryKey } from './auth-session-cache';
 import { SignUpForm } from './sign-up-form';
 
 const { mockLogger, registerUserMock, registerWithTeamOwnerInvitationMock } = vi.hoisted(() => {
@@ -133,7 +133,7 @@ describe('SignUpForm', () => {
     expect(registerUserMock).toHaveBeenCalledWith(expect.objectContaining({
       body: expect.objectContaining({ email: 'jordan@example.com', username: 'jordan@example.com', firstName: 'Jordan', lastName: 'Rivers' }) as unknown,
     }));
-    expect(queryClient.getQueryData(AUTH_ME_QUERY_KEY)).toEqual(user);
+    expect(queryClient.getQueryData(authMeQueryKey())).toEqual({ user });
   });
 
   it('tells the member to wait a minute when this address has signed up too often, and leaves them on the form', async () => {

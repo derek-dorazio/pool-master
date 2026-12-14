@@ -6,10 +6,10 @@ import { type z } from 'zod';
 import { UserProfileUpdateRequestSchema } from '@poolmaster/shared/dto';
 import { updateUserProfile, type UserDto } from '@/lib/api';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
-import { AUTH_ME_QUERY_KEY, setAuthSessionUser } from '@/features/auth/auth-session-cache';
+import { authMeQueryKey, setAuthSessionUser } from '@/features/auth/auth-session-cache';
 import { FormField, FormModal, Input, SectionCard, SectionRow, SectionRows, showToast } from '@/features/shared/ui';
 import { useSectionDialog } from './use-section-dialog';
+import { ownEmailPreferencesQueryKey } from '../email-preferences';
 import { SELF_USER_ID } from '../user-routing';
 
 const ProfileFormSchema = UserProfileUpdateRequestSchema.pick({ email: true, firstName: true, lastName: true }).extend({
@@ -65,7 +65,7 @@ export function MyAccountProfileSection({ user }: { user: UserDto }) {
       showToast({ title: displayString('page.account.profileProfileSaved'), tone: 'success' });
     },
     // A new email address is not suppressed, so the "we can't email you" notice may go.
-    invalidates: [AUTH_ME_QUERY_KEY, QueryKeys.emailPreferences.detail(SELF_USER_ID)],
+    invalidates: [authMeQueryKey(), ownEmailPreferencesQueryKey()],
   });
 
   const dialog = useSectionDialog({ form, mutation, valuesNow: () => valuesOf(user) });

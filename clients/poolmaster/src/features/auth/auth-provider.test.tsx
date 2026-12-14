@@ -2,14 +2,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
+import { ApiUnexpectedAnswerError } from '@/lib/errors';
 import { AuthProvider } from './auth-provider';
 import { useAuth } from './auth-context';
 import {
-  AUTH_ME_QUERY_KEY,
+  authMeQueryKey,
   setAuthSessionUser,
   type AuthSessionUser,
+  type AuthSessionEntry,
 } from './auth-session-cache';
-import { QueryKeys } from '@/lib/query-keys';
 
 const {
   getCurrentUserMock,
@@ -144,7 +145,7 @@ describe('AuthProvider', () => {
 
     await screen.findByText('user-1');
 
-    expect(queryClient.getQueryData<AuthSessionUser>(AUTH_ME_QUERY_KEY)?.id).toBe('user-1');
+    expect(queryClient.getQueryData<AuthSessionEntry>(authMeQueryKey())?.user.id).toBe('user-1');
     expect(mockLogger.info).toHaveBeenCalledWith(
       expect.objectContaining<Record<string, unknown>>({
         action: 'auth.me.succeeded',
@@ -178,7 +179,7 @@ describe('AuthProvider', () => {
 
     // #206 — the recovered user is the evidence of recovery; there is no session id
     // in any response body any more.
-    expect(queryClient.getQueryData<AuthSessionUser>(AUTH_ME_QUERY_KEY)?.id).toBe('user-2');
+    expect(queryClient.getQueryData<AuthSessionEntry>(authMeQueryKey())?.user.id).toBe('user-2');
     expect(mockLogger.info).toHaveBeenCalledWith(
       expect.objectContaining<Record<string, unknown>>({
         action: 'auth.refresh.succeeded',
@@ -190,20 +191,18 @@ describe('AuthProvider', () => {
     );
   });
 
-  it('pool-master-rop.78.11 clears query-cached auth when refresh returns no session data', async () => {
+  it('pool-master-rop.78.11 clears query-cached auth when refresh answers with no session', async () => {
     getCurrentUserMock.mockRejectedValue(new Error('Unauthorized'));
-    refreshTokenMock.mockResolvedValue({
-      data: null,
-    });
+    refreshTokenMock.mockRejectedValue(new ApiUnexpectedAnswerError(200));
 
     const { queryClient } = renderAuthProvider({ user: buildUser() });
 
     await waitFor(() => expect(screen.getByTestId('auth-state')).toHaveTextContent('guest'));
 
-    expect(queryClient.getQueryData(AUTH_ME_QUERY_KEY)).toBeNull();
+    expect(queryClient.getQueryData(authMeQueryKey())).toBeNull();
     expect(mockLogger.warn).toHaveBeenCalledWith(
       expect.objectContaining({
-        action: 'auth.refresh.missingSession',
+        action: 'auth.refresh.failed',
       }),
       expect.any(String),
     );
@@ -224,31 +223,29 @@ describe('AuthProvider', () => {
         },
       })
       .mockRejectedValueOnce(new Error('Unauthorized'));
-    refreshTokenMock.mockResolvedValue({
-      data: null,
-    });
+    refreshTokenMock.mockRejectedValue(new ApiUnexpectedAnswerError(200));
 
     const { queryClient } = renderAuthProvider();
 
-    // Step 1: initial me failure → first refresh attempt (resolves with no
-    // session data → clearSessionState).
+    // Step 1: initial me failure → first refresh attempt (answers with no
+    // session, which the client throws → clearSessionState).
     await waitFor(() => {
       expect(refreshTokenMock).toHaveBeenCalledTimes(1);
     });
     await waitFor(() => {
-      expect(queryClient.getQueryData(AUTH_ME_QUERY_KEY)).toBeNull();
+      expect(queryClient.getQueryData(authMeQueryKey())).toBeNull();
     });
 
     // Step 2: external invalidation that succeeds. This is the "recovery
     // without refresh" the bug used to re-arm on. The guard must absorb it.
-    await queryClient.invalidateQueries({ queryKey: QueryKeys.auth.me });
+    await queryClient.invalidateQueries({ queryKey: authMeQueryKey() });
     await waitFor(() => {
-      expect(queryClient.getQueryData<AuthSessionUser>(AUTH_ME_QUERY_KEY)?.id).toBe('user-1');
+      expect(queryClient.getQueryData<AuthSessionEntry>(authMeQueryKey())?.user.id).toBe('user-1');
     });
 
     // Step 3: external invalidation that fails. With the broken guard this
     // triggers a second refresh attempt. With the fix the guard stays armed.
-    await queryClient.invalidateQueries({ queryKey: QueryKeys.auth.me });
+    await queryClient.invalidateQueries({ queryKey: authMeQueryKey() });
 
     // Allow any pending effects to flush before asserting the count.
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -302,7 +299,7 @@ describe('AuthProvider', () => {
 
     await waitFor(() => expect(screen.getByTestId('auth-state')).toHaveTextContent('guest'));
 
-    expect(queryClient.getQueryData(AUTH_ME_QUERY_KEY)).toBeNull();
+    expect(queryClient.getQueryData(authMeQueryKey())).toBeNull();
     expect(mockLogger.warn).toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'auth.logout.failed',
@@ -339,7 +336,7 @@ describe('AuthProvider', () => {
 
     await waitFor(() => expect(screen.getByTestId('auth-state')).toHaveTextContent('guest'));
 
-    expect(queryClient.getQueryData(AUTH_ME_QUERY_KEY)).toBeNull();
+    expect(queryClient.getQueryData(authMeQueryKey())).toBeNull();
     expect(mockLogger.warn).toHaveBeenCalledWith(
       expect.objectContaining<Record<string, unknown>>({
         action: 'auth.logout.failed',

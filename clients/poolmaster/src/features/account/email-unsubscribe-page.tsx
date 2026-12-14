@@ -5,9 +5,8 @@ import { unsubscribeFromEmail } from '@/lib/api';
 import { extractErrorMessage, hasErrorCode } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { Button, LinkButton, Notice, StatusPage } from '@/features/shared/ui';
-import { SELF_USER_ID } from './user-routing';
+import { ownEmailPreferencesQueryKey } from './email-preferences';
 
 function readToken(search: string): string | null {
   const token = new URLSearchParams(search).get('token');
@@ -31,7 +30,7 @@ export function EmailUnsubscribePage() {
     onError: (error) => {
       logger.warn({ action: 'email.unsubscribe.failed', err: error }, 'Unsubscribe failed');
     },
-    invalidates: [QueryKeys.emailPreferences.detail(SELF_USER_ID)],
+    invalidates: [ownEmailPreferencesQueryKey()],
   });
 
   if (!token || hasErrorCode(unsubscribeMutation.error, 'EMAIL_UNSUBSCRIBE_LINK_INVALID')) {

@@ -1,9 +1,18 @@
 import type { QueryClient } from '@tanstack/react-query';
-import type { UserDto } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { getUserQueryKey, type GetUserResponse, type UserDto } from '@/lib/api';
+import { SELF_USER_ID } from '@/features/account/user-routing';
 
-export const AUTH_ME_QUERY_KEY = QueryKeys.auth.me;
-export const AUTH_REFRESH_QUERY_KEY = QueryKeys.auth.refresh;
+/** The signed-in user's read, `GET /users/me`: what the auth provider holds. */
+export const AUTH_ME_READ = { path: { userId: SELF_USER_ID } };
+
+/**
+ * The signed-in user's one cache entry, the generated key of `getUser` for `me`. It holds the
+ * API's whole answer (`{ user }`), or null once the session is gone. Built when asked, since the
+ * generated key carries the client's base URL.
+ */
+export function authMeQueryKey() {
+  return getUserQueryKey(AUTH_ME_READ);
+}
 
 /**
  * The cached session user is the canonical `UserDto` (#202).
@@ -16,6 +25,8 @@ export const AUTH_REFRESH_QUERY_KEY = QueryKeys.auth.refresh;
  */
 export type AuthSessionUser = UserDto;
 export type AuthSessionData = AuthSessionUser | null;
+/** What the session's cache entry holds: the API's answer, or null when no one is signed in. */
+export type AuthSessionEntry = GetUserResponse | null;
 
 // #206 — this used to carry a `withResolvedSessionId` merge, because account responses
 // returned a user without the `sessionId` that the current-user read had supplied and a naive
@@ -25,11 +36,11 @@ export function setAuthSessionUser(
   queryClient: QueryClient,
   user: AuthSessionUser,
 ): AuthSessionUser {
-  queryClient.setQueryData<AuthSessionData>(AUTH_ME_QUERY_KEY, user);
+  const entry: AuthSessionEntry = { user };
+  queryClient.setQueryData<AuthSessionEntry>(authMeQueryKey(), entry);
   return user;
 }
 
 export function clearAuthSession(queryClient: QueryClient): void {
-  queryClient.setQueryData<AuthSessionData>(AUTH_ME_QUERY_KEY, null);
-  queryClient.removeQueries({ queryKey: AUTH_REFRESH_QUERY_KEY, exact: true });
+  queryClient.setQueryData<AuthSessionEntry>(authMeQueryKey(), null);
 }

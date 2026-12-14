@@ -5,8 +5,8 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import {
-  AUTH_ME_QUERY_KEY,
-  type AuthSessionUser,
+  authMeQueryKey,
+  type AuthSessionEntry,
 } from './auth-session-cache';
 import { AuthHomePage } from './auth-home-page';
 import type { fetchInvitationPreview } from '@/features/leagues/invitation-preview';
@@ -206,7 +206,7 @@ describe('AuthHomePage', () => {
 
     await screen.findByTestId('welcome-destination');
 
-    expect(queryClient.getQueryData<AuthSessionUser>(AUTH_ME_QUERY_KEY)?.id).toBe('user-1');
+    expect(queryClient.getQueryData<AuthSessionEntry>(authMeQueryKey())?.user.id).toBe('user-1');
     expect(mockLogger.info).toHaveBeenCalledWith(
       expect.objectContaining<Record<string, unknown>>({
         action: 'auth.login.succeeded',
@@ -484,7 +484,7 @@ describe('AuthHomePage', () => {
 
     await screen.findByTestId('welcome-destination');
 
-    expect(queryClient.getQueryData<AuthSessionUser>(AUTH_ME_QUERY_KEY)).toMatchObject({
+    expect(queryClient.getQueryData<AuthSessionEntry>(authMeQueryKey())?.user).toMatchObject({
       id: 'user-registered',
       email: 'registered@example.com',
       username: 'registered',
