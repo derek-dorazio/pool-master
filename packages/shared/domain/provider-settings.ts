@@ -4,7 +4,7 @@
  * and edited on the Providers page. Each environment's database holds its own values; the API key
  * and webhook secret stay in Secrets Manager.
  */
-import type { ProviderCode, ProviderSyncStart, ProviderWebhookEventSet, Sport } from '@poolmaster/contract';
+import { ProviderCode, ProviderSyncStart, type ProviderWebhookEventSet, type Sport } from '@poolmaster/contract';
 
 /** The ranges each provider setting is held to, in the API and the database alike. */
 export const PROVIDER_REQUESTS_PER_MINUTE_RANGE = { min: 1, max: 6000 } as const;
@@ -58,6 +58,8 @@ export interface ProviderSettings {
   /** Whether its webhooks are taken: only while its signing secret is set too, and only with a connection. */
   webhooksEnabled: boolean;
   hasPlayerStats: boolean;
+  /** Whether it names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes (#3282). */
+  namesOurKeys: boolean;
   isEnabled: boolean;
   leagues: ProviderLeagueSettings[];
 }
@@ -83,3 +85,18 @@ export type ProviderSettingsUpdate = Partial<Pick<ProviderSettings, 'webhooksEna
 export type ProviderLeagueSettingsCreate = Pick<ProviderLeagueSettings, 'code' | 'name' | 'sport' | 'quietAfterMinutes' | 'typicalGameMinutes' | 'statCorrectionHours'>;
 
 export type ProviderLeagueSettingsUpdate = Partial<Pick<ProviderLeagueSettings, 'quietAfterMinutes' | 'typicalGameMinutes' | 'statCorrectionHours' | 'isEnabled'>>;
+
+/** A provider row made while the API runs (#3282): one the API never calls, with no league yet. */
+export type ProviderSettingsCreate = Pick<ProviderSettings, 'code' | 'name' | 'syncStart' | 'namesOurKeys'>;
+
+/**
+ * The test data provider's row (#3282): made-up documents loaded to try the product out. Never
+ * called, synced when a document is loaded, and naming a league's definitions by our own keys.
+ * Made through the API only where the environment allows test data.
+ */
+export const TEST_DATA_PROVIDER: ProviderSettingsCreate = {
+  code: ProviderCode.TEST_DATA,
+  name: 'Test data',
+  syncStart: ProviderSyncStart.ON_LOAD,
+  namesOurKeys: true,
+};

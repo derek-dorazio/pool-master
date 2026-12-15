@@ -55,6 +55,7 @@ const POOLMASTER: ProviderSettings = {
   connection: null,
   webhooksEnabled: false,
   hasPlayerStats: false,
+  namesOurKeys: true,
   isEnabled: true,
   leagues: [LEAGUE],
 };

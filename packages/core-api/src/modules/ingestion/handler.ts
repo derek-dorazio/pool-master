@@ -8,6 +8,7 @@ import {
   ProviderDocumentHeaderSchema,
   ProviderDocumentSchema,
   type CreateProviderLeagueRequest,
+  type ProviderCreatedResponse,
   type ProviderDocumentLoadResponse,
   type ProviderDocumentWire,
   type EventSyncRequest,
@@ -41,6 +42,7 @@ export function createIngestionHandlers(
     updateProvider,
     updateProviderLeague,
     createProviderLeague,
+    createTestDataProvider,
     loadProviderDocument,
     getSyncRun,
     submitEventSync,
@@ -60,6 +62,11 @@ export function createIngestionHandlers(
   ) {
     const saved = await providerSettings.updateProvider(request.params.providerId, request.body);
     return reply.send({ provider: toProviderSettingsDto(saved.provider, saved.webhookSecretSet) });
+  }
+
+  async function createTestDataProvider(_request: FastifyRequest, reply: FastifyReply) {
+    const response: ProviderCreatedResponse = await providerSettings.createTestDataProvider();
+    return reply.send(response);
   }
 
   async function createProviderLeague(

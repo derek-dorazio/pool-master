@@ -67,6 +67,7 @@ export function toProviderSettingsDto(provider: ProviderSettings, webhookSecretS
     webhooksEnabled: provider.webhooksEnabled,
     webhookSecretSet,
     hasPlayerStats: provider.hasPlayerStats,
+    namesOurKeys: provider.namesOurKeys,
     isEnabled: provider.isEnabled,
     leagues: provider.leagues.map(toProviderLeagueDto),
   };

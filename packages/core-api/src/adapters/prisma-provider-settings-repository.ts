@@ -4,8 +4,9 @@
  */
 import { Prisma, PrismaProviderPlayoffSeeds, PrismaProviderWebhookEventSet } from '@prisma/client';
 import type { ProviderSettingsRepository } from '@poolmaster/shared/db';
-import type { ProviderCode, ProviderConnection, ProviderLeagueSettings, ProviderLeagueSettingsCreate, ProviderLeagueSettingsUpdate, ProviderSettings, ProviderSettingsUpdate } from '@poolmaster/shared/domain';
+import type { ProviderCode, ProviderConnection, ProviderLeagueSettings, ProviderLeagueSettingsCreate, ProviderLeagueSettingsUpdate, ProviderSettings, ProviderSettingsCreate, ProviderSettingsUpdate } from '@poolmaster/shared/domain';
 import type { RepositoryClient } from '../core/repository-client';
+import { mayFailOnConstraint } from '../core/unit-of-work';
 
 const PROVIDER_INCLUDE = {
   leagues: { include: { sport: { select: { sport: true } } }, orderBy: { code: 'asc' } },
@@ -47,6 +48,7 @@ function toProvider(row: ProviderRow): ProviderSettings {
     connection: connectionOf(row),
     webhooksEnabled: row.webhooksEnabled,
     hasPlayerStats: row.hasPlayerStats,
+    namesOurKeys: row.namesOurKeys,
     isEnabled: row.isEnabled,
     leagues: row.leagues.map(toProviderLeague),
   };
@@ -63,6 +65,18 @@ export class PrismaProviderSettingsRepository implements ProviderSettingsReposit
   async findById(id: string): Promise<ProviderSettings | null> {
     const row = await this.prisma.provider.findUnique({ where: { id }, include: PROVIDER_INCLUDE });
     return row === null ? null : toProvider(row);
+  }
+
+  async createIfMissing(provider: ProviderSettingsCreate): Promise<ProviderSettings> {
+    try {
+      const row = await mayFailOnConstraint(() => this.prisma.provider.create({ data: provider, include: PROVIDER_INCLUDE }));
+      return toProvider(row);
+    } catch (error) {
+      // The unique key on a provider's code decides, so two calls at once make one row and both answer it.
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) throw error;
+      const row = await this.prisma.provider.findUniqueOrThrow({ where: { code: provider.code }, include: PROVIDER_INCLUDE });
+      return toProvider(row);
+    }
   }
 
   async update(id: string, updates: ProviderSettingsUpdate): Promise<ProviderSettings | 'NOT_FOUND'> {

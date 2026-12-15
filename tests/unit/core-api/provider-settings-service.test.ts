@@ -12,6 +12,13 @@ function rowsRepository(initial: ProviderSettings[]): ProviderSettingsRepository
   return {
     findAll: () => Promise.resolve(rows),
     findById: (id) => Promise.resolve(rows.find((row) => row.id === id) ?? null),
+    createIfMissing: (provider) => {
+      const existing = rows.find((row) => row.code === provider.code);
+      if (existing !== undefined) return Promise.resolve(existing);
+      const made: ProviderSettings = { ...provider, id: `provider-${provider.code}`, connection: null, webhooksEnabled: false, hasPlayerStats: false, isEnabled: true, leagues: [] };
+      rows = [...rows, made];
+      return Promise.resolve(made);
+    },
     findIdsByCodes: (codes) => Promise.resolve(new Map(rows.filter((row) => codes.includes(row.code)).map((row) => [row.code, row.id]))),
     update: (id, updates) => {
       const row = rows.find((each) => each.id === id);
@@ -40,13 +47,13 @@ function rowsRepository(initial: ProviderSettings[]): ProviderSettingsRepository
   };
 }
 
-async function setup({ secret, rows = [balldontlieTestProvider({ webhooksEnabled: false })] }: { secret?: string; rows?: ProviderSettings[] } = {}) {
+async function setup({ secret, rows = [balldontlieTestProvider({ webhooksEnabled: false })], allowsTestData = true }: { secret?: string; rows?: ProviderSettings[]; allowsTestData?: boolean } = {}) {
   const repository = rowsRepository(rows);
   const store = new ProviderSettingsStore(repository);
   await store.load();
   const logger = fakeLogger();
   const webhooks = new ProviderWebhookSwitch(store, secret === undefined ? {} : { [ProviderCode.BALLDONTLIE]: secret });
-  return { service: new ProviderSettingsService({ repository, store, webhooks, logger }), store, logger };
+  return { service: new ProviderSettingsService({ repository, store, webhooks, allowsTestData, logger }), store, logger, repository };
 }
 
 const PROVIDER_ID = balldontlieTestProvider().id;

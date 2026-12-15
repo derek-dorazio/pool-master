@@ -83,12 +83,18 @@ export const ProviderCode = {
   BALLDONTLIE: 'BALLDONTLIE',
   /** Real data we curate from published sources, loaded as provider documents (#3282). */
   POOLMASTER: 'POOLMASTER',
+  /**
+   * Made-up data for trying the product out, loaded as provider documents (#3282). Its row exists
+   * only where the environment allows test data.
+   */
+  TEST_DATA: 'TEST_DATA',
 } as const;
 export type ProviderCode = (typeof ProviderCode)[keyof typeof ProviderCode];
 /** Alphabetical: no provider ranks before another by its code. */
 export const ProviderCodeOrder = explicitOrder<ProviderCode>({
   [ProviderCode.BALLDONTLIE]: 0,
   [ProviderCode.POOLMASTER]: 1,
+  [ProviderCode.TEST_DATA]: 2,
 });
 
 /**
@@ -1826,6 +1832,14 @@ export const ProviderSyncFindingKind = {
    */
   ADMIN_FILL_REPLACED: 'ADMIN_FILL_REPLACED',
   /**
+   * A provider league has gone longer than its expected gap without a load of a sync kind (#3282),
+   * while a slot the league covers is in progress: what the product shows may be stale. WARNING,
+   * one per league and sync kind (`syncKind`). Raised by the findings check for a provider league
+   * with an expected gap for the kind; the next load of the kind resolves it, and so does the
+   * check once no covered slot is in progress.
+   */
+  PROVIDER_LOAD_OVERDUE: 'PROVIDER_LOAD_OVERDUE',
+  /**
    * A final game whose periods the feed sends do not fit it (#2476): their count of periods of play
    * is not its slot's, or its periods do not add up to its final score. The game's score is
    * written; its periods are not, and any written while it was played are cleared, so a squares
@@ -2018,6 +2032,12 @@ export const ProviderSyncFindingAction = {
   MAP_PARTICIPANT: 'MAP_PARTICIPANT',
   /** Add the tournament's name as a pattern of one of the league's slot definitions (SLOT_NAME_UNMATCHED). */
   LINK_SLOT: 'LINK_SLOT',
+  /**
+   * Write the league's missing identity mapping rows (#3282), for an unmapped slot, conference,
+   * division or seed group value from a provider that names our own keys: a definition added
+   * since the rows were last written gets its row, and the finding resolves.
+   */
+  WRITE_IDENTITY_MAPPINGS: 'WRITE_IDENTITY_MAPPINGS',
   /** Complete the slot of a game the feed postponed with no new date, in its event's Slots tab (GAME_POSTPONED_NO_DATE). */
   COMPLETE_SLOT: 'COMPLETE_SLOT',
   /** Rate the league's players again (PLAYER_RATING_HISTORY_MISSING): queues its rating job. */
@@ -2048,16 +2068,17 @@ export type ProviderSyncFindingAction = (typeof ProviderSyncFindingAction)[keyof
 export const ProviderSyncFindingActionOrder = explicitOrder<ProviderSyncFindingAction>({
   [ProviderSyncFindingAction.MAP_PARTICIPANT]: 0,
   [ProviderSyncFindingAction.LINK_SLOT]: 1,
-  [ProviderSyncFindingAction.COMPLETE_SLOT]: 2,
-  [ProviderSyncFindingAction.RERUN_RATINGS]: 3,
-  [ProviderSyncFindingAction.RESETTLE]: 4,
-  [ProviderSyncFindingAction.REMOVE_OVERRIDE]: 5,
-  [ProviderSyncFindingAction.KEEP_OVERRIDE]: 6,
-  [ProviderSyncFindingAction.PUT_VALUE_BACK]: 7,
-  [ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]: 8,
-  [ProviderSyncFindingAction.RESOLVE]: 9,
-  [ProviderSyncFindingAction.WAIVE]: 10,
-  [ProviderSyncFindingAction.REOPEN]: 11,
+  [ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS]: 2,
+  [ProviderSyncFindingAction.COMPLETE_SLOT]: 3,
+  [ProviderSyncFindingAction.RERUN_RATINGS]: 4,
+  [ProviderSyncFindingAction.RESETTLE]: 5,
+  [ProviderSyncFindingAction.REMOVE_OVERRIDE]: 6,
+  [ProviderSyncFindingAction.KEEP_OVERRIDE]: 7,
+  [ProviderSyncFindingAction.PUT_VALUE_BACK]: 8,
+  [ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]: 9,
+  [ProviderSyncFindingAction.RESOLVE]: 10,
+  [ProviderSyncFindingAction.WAIVE]: 11,
+  [ProviderSyncFindingAction.REOPEN]: 12,
 });
 
 /** How a sport event is released for contests, on the League page (#1865). */

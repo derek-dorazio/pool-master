@@ -527,7 +527,7 @@ export async function integrationProviderSettings(prisma: PrismaClient, registry
     webhooks,
     webhookProviderIds: () => webhooks.onProviderIds(),
     providers: providerLookupOf(store, registry),
-    settingsService: buildProviderSettingsService(adapters, { store, webhooks }),
+    settingsService: buildProviderSettingsService(adapters, { store, webhooks, allowsTestData: true }),
     documentService: buildProviderDocumentService(adapters, { providers: store, jobs: integrationBackgroundJobs(prisma).queue, now: () => new Date() }),
   };
 }

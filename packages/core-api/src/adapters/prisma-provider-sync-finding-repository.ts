@@ -33,7 +33,7 @@ import type { RepositoryClient, RepositoryTransactionClient } from '../core/repo
 const FINDING_INCLUDE = {
   sportLeague: { select: { id: true, name: true, sport: { select: { sport: true, urlSegment: true } } } },
   sportEvent: { select: { id: true, name: true } },
-  provider: { select: { id: true, name: true } },
+  provider: { select: { id: true, name: true, namesOurKeys: true } },
   participant: { select: { id: true, name: true } },
   seasonSlot: { select: { id: true, label: true, definition: { select: { name: true, slotKind: true, weekNumber: true } } } },
   cup: { select: { id: true, league: { select: { name: true } }, sportLeagueSeason: { select: { championshipYear: true } }, cupDefinition: { select: { nameKind: true, properName: true } } } },

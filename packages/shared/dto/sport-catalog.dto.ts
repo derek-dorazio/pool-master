@@ -529,6 +529,17 @@ const NextSportLeagueSeasonProposalResponseSchema = z.object({
 }).describe('What the next Season\'s form starts from (#1995): a prefill the admin checks against the league\'s published schedule and confirms, never a value written unconfirmed.');
 export type NextSportLeagueSeasonProposalResponse = z.infer<typeof NextSportLeagueSeasonProposalResponseSchema>;
 
+const ProviderIdentityMappingsResponseSchema = z.object({
+  added: z.object({
+    slots: z.number().int().describe('Slot definition mapping rows added.'),
+    positions: z.number().int().describe('Position mapping rows added.'),
+    conferences: z.number().int().describe('Conference mapping rows added.'),
+    divisions: z.number().int().describe('Division mapping rows added.'),
+    seedGroups: z.number().int().describe('Seed group mapping rows added.'),
+  }).describe('How many provider mapping rows of each kind the call added. A definition that already had its row adds none, so a second call answers zeros.'),
+}).describe('What writing a league\'s identity mapping rows added.');
+export type ProviderIdentityMappingsResponse = z.infer<typeof ProviderIdentityMappingsResponseSchema>;
+
 const CreatedSportLeagueSeasonResponseSchema = z.object({
   sportLeagueSeasonId: z.uuid().describe('The new Season; listSportLeagueSeasons lists it with its phases, competitions and slots.'),
 }).describe('The Season a root admin added (#1995).');
@@ -704,6 +715,7 @@ registerSchema('AddSportLeagueSeasonProviderIdRequest', AddSportLeagueSeasonProv
 registerSchema('AddedSportLeagueSeasonProviderIdResponse', AddedSportLeagueSeasonProviderIdResponseSchema);
 registerSchema('NextSportLeagueSeasonProposalResponse', NextSportLeagueSeasonProposalResponseSchema);
 registerSchema('CreatedSportLeagueSeasonResponse', CreatedSportLeagueSeasonResponseSchema);
+registerSchema('ProviderIdentityMappingsResponse', ProviderIdentityMappingsResponseSchema);
 registerSchema('SportLeagueSeasonSlotResponse', SportLeagueSeasonSlotResponseSchema);
 registerSchema('SetSeasonSlotStatusRequest', SetSeasonSlotStatusRequestSchema);
 registerSchema('SportLeagueSeasonCompetitionDto', SportLeagueSeasonCompetitionDtoSchema);

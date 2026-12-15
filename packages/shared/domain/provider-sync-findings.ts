@@ -74,7 +74,8 @@ export interface ProviderSyncFinding {
   sportLeague: { id: string; name: string; sport: Sport; sportUrlSegment: string };
   /** Its event, named as every read names one (#2314). */
   sportEvent: ({ id: string } & EventNameFields) | null;
-  provider: { id: string; name: string } | null;
+  /** The Provider it is about, with whether that provider names our own keys (#3282). */
+  provider: { id: string; name: string; namesOurKeys: boolean } | null;
   providerValue: string | null;
   providerValueName: string | null;
   /** Why it was raised (#2677); null where its kind says it all. */
@@ -202,6 +203,7 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.NEXT_SEASON_MISSING]: [],
   [ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE]: [ProviderSyncFindingAction.REMOVE_OVERRIDE, ProviderSyncFindingAction.KEEP_OVERRIDE],
   [ProviderSyncFindingKind.ADMIN_FILL_REPLACED]: [ProviderSyncFindingAction.PUT_VALUE_BACK, ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL],
+  [ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE]: [],
 };
 
 /**
@@ -210,6 +212,18 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
  * side may be right, and the record of the admin's decision lives on the override.
  */
 const OVERRIDE_FINDING_KINDS: readonly ProviderSyncFindingKind[] = [ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, ProviderSyncFindingKind.ADMIN_FILL_REPLACED];
+
+/**
+ * The kinds about a provider value none of a league's mapping rows names, of the definitions the
+ * identity mapping action writes rows for (#3282). For a provider that names our own keys the
+ * value is a definition's key or code, so the finding's own action is to write the missing rows.
+ */
+export const IDENTITY_MAPPED_VALUE_KINDS: readonly ProviderSyncFindingKind[] = [
+  ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED,
+  ProviderSyncFindingKind.CONFERENCE_UNMAPPED,
+  ProviderSyncFindingKind.DIVISION_UNMAPPED,
+  ProviderSyncFindingKind.SEED_GROUP_UNMAPPED,
+];
 
 /** Whether the kind is about a root admin's override, so only its own actions close it. */
 function isOverrideFindingKind(kind: ProviderSyncFindingKind): boolean {
@@ -301,6 +315,8 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.NEXT_SEASON_MISSING]: [],
   [ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE]: ['adminOverrideId'],
   [ProviderSyncFindingKind.ADMIN_FILL_REPLACED]: ['adminOverrideId'],
+  // The sync kind, in syncKind, as SYNC_FAILED names its own.
+  [ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE]: [],
 };
 
 /**
@@ -335,10 +351,11 @@ export function providerSyncFindingSubjectMismatch(raise: Pick<ProviderSyncFindi
  * kind's own action (an unmapped participant is mapped), resolved or waived; a resolved or
  * waived one can be opened again. The API sends these; the web app only draws them.
  */
-export function providerSyncFindingActions(finding: Pick<ProviderSyncFinding, 'kind' | 'status'>): ProviderSyncFindingAction[] {
+export function providerSyncFindingActions(finding: Pick<ProviderSyncFinding, 'kind' | 'status' | 'provider'>): ProviderSyncFindingAction[] {
   if (isOverrideFindingKind(finding.kind)) return finding.status === ProviderSyncFindingStatus.OPEN ? [...KIND_ACTIONS[finding.kind]] : [];
   if (finding.status !== ProviderSyncFindingStatus.OPEN) return [ProviderSyncFindingAction.REOPEN];
-  return [...KIND_ACTIONS[finding.kind], ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE];
+  const identity = IDENTITY_MAPPED_VALUE_KINDS.includes(finding.kind) && finding.provider?.namesOurKeys === true ? [ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS] : [];
+  return [...identity, ...KIND_ACTIONS[finding.kind], ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE];
 }
 
 /**

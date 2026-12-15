@@ -13,6 +13,7 @@ type ProviderSourceId = string;
 const PROVIDER_SOURCE_IDS: Readonly<Record<ProviderCode, ProviderSourceId>> = {
   [ProviderCode.BALLDONTLIE]: 'balldontlie',
   [ProviderCode.POOLMASTER]: 'poolmaster',
+  [ProviderCode.TEST_DATA]: 'test-data',
 };
 
 /** The `providerId` a provider's events and participants carry, from its Provider code. */

@@ -16,6 +16,8 @@ export class ProviderSettingsStore {
   private timer: NodeJS.Timeout | undefined;
   /** The one re-read a missed lookup started, while it runs. */
   private rereadingAfterMiss: Promise<void> | undefined;
+  /** What runs each time the rows held change: after a read, and after a save this task took. */
+  private readonly rowsChangedListeners: (() => void)[] = [];
 
   constructor(
     private readonly repository: Pick<ProviderSettingsRepository, 'findAll'>,
@@ -25,6 +27,19 @@ export class ProviderSettingsStore {
   /** Reads every provider and its leagues. */
   async load(): Promise<void> {
     this.providers = await this.repository.findAll();
+    this.rowsChanged();
+  }
+
+  /**
+   * Runs `listener` each time the rows held change (#3282): after every read, and after a save
+   * this task took. The provider wiring keeps each enabled row's adapter registered by it.
+   */
+  onRowsChanged(listener: () => void): void {
+    this.rowsChangedListeners.push(listener);
+  }
+
+  private rowsChanged(): void {
+    for (const listener of this.rowsChangedListeners) listener();
   }
 
   /** Reads the rows again every minute until `stop`; a failed read keeps the last rows and is logged. */
@@ -86,14 +101,23 @@ export class ProviderSettingsStore {
    * read keeps the last rows and is logged.
    */
   rereadAfterMiss(providerLeagueId: string): void {
-    this.logger?.warn(
-      { action: 'ingestion.providerSettings.leagueMissed', providerLeagueId, rereading: this.rereadingAfterMiss === undefined },
-      'A provider league is not among the provider rows this task holds; reading the rows again',
-    );
+    this.rereadAfter({ action: 'ingestion.providerSettings.leagueMissed', providerLeagueId }, 'A provider league is not among the provider rows this task holds; reading the rows again');
+  }
+
+  /**
+   * The same for a provider no row held names (#3282, the provider registry's miss): a provider
+   * another task made seconds ago is held, and its adapter registered, once the read settles.
+   */
+  rereadAfterMissedProvider(providerCode: ProviderCode): void {
+    this.rereadAfter({ action: 'ingestion.providerSettings.providerMissed', providerCode }, 'A provider is not among the provider rows this task holds; reading the rows again');
+  }
+
+  private rereadAfter(missed: { action: string; providerLeagueId?: string; providerCode?: ProviderCode }, message: string): void {
+    this.logger?.warn({ ...missed, rereading: this.rereadingAfterMiss === undefined }, message);
     if (this.rereadingAfterMiss !== undefined) return;
     this.rereadingAfterMiss = this.load()
       .catch((error: unknown) => {
-        this.logger?.error({ action: 'ingestion.providerSettings.refreshFailed', providerLeagueId, error: errorMessage(error) }, 'Could not read the provider settings again after a missed provider league; keeping the last ones');
+        this.logger?.error({ ...missed, action: 'ingestion.providerSettings.refreshFailed', error: errorMessage(error) }, 'Could not read the provider settings again after a missed lookup; keeping the last ones');
       })
       .finally(() => {
         this.rereadingAfterMiss = undefined;
@@ -105,6 +129,7 @@ export class ProviderSettingsStore {
     this.providers = this.providers.some((provider) => provider.id === saved.id)
       ? this.providers.map((provider) => (provider.id === saved.id ? saved : provider))
       : [...this.providers, saved].sort((a, b) => a.code.localeCompare(b.code));
+    this.rowsChanged();
   }
 }
 

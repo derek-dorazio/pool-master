@@ -853,6 +853,7 @@ enum PrismaProviderSyncFindingKind {
   NEXT_SEASON_MISSING
   FEED_DISAGREES_WITH_OVERRIDE
   ADMIN_FILL_REPLACED
+  PROVIDER_LOAD_OVERDUE
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -5525,6 +5526,9 @@ enum PrismaProviderCode {
   /// Real data we curate from published sources for a league no licensed feed supplies, loaded as
   /// provider documents (#3282).
   POOLMASTER
+  /// Made-up data for trying the product out, loaded as provider documents (#3282). Its row is
+  /// made through the API only where the environment allows test data, never by migration.
+  TEST_DATA
 }
 
 /// What starts a provider's syncs (#3282). SCHEDULED: the sync tick queues each kind on its
@@ -5595,6 +5599,12 @@ model Provider {
   /// minutes, since the provider does not notify each hole. Null with the rest of the connection.
   /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
   webhookRoundPollMinutes Int?                    @map("webhook_round_poll_minutes")
+  /// Whether the provider names a league's slots, positions, conferences, divisions and seed
+  /// groups by our own keys and codes (#3282), so its mapping rows can be written from the
+  /// league's definitions (the identity mapping action) instead of from the provider's own list.
+  /// Independent of `syncStart`: a licensed feed that only pushes names its own.
+  /// Source: MIGRATION | ADMIN (the test data provider's creation). Write: ONCE.
+  namesOurKeys            Boolean                 @default(false) @map("names_our_keys")
   /// Whether its plan includes player box scores.
   /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
   hasPlayerStats          Boolean                 @default(false) @map("has_player_stats")
@@ -5661,10 +5671,11 @@ model ProviderLeague {
   createdAt                DateTime                      @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                DateTime                      @updatedAt @map("updated_at") @db.Timestamptz
 
-  provider     Provider                     @relation(fields: [providerId], references: [id], onDelete: Restrict)
-  sport        Sport                        @relation(fields: [sportId], references: [id], onDelete: Restrict)
-  sportLeagues SportLeagueProviderMapping[]
-  documents    ProviderDocument[]
+  provider         Provider                        @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  sport            Sport                           @relation(fields: [sportId], references: [id], onDelete: Restrict)
+  sportLeagues     SportLeagueProviderMapping[]
+  documents        ProviderDocument[]
+  syncExpectations ProviderLeagueSyncExpectation[]
 
   @@unique([providerId, code])
   @@index([sportId])
@@ -7081,6 +7092,29 @@ model SportLeagueSeasonCompetitionSlotGameProviderMapping {
   @@unique([sportLeagueProviderMappingId, externalId], map: "season_slot_game_provider_mappings_game_key")
   @@index([sportLeagueId, sportLeagueSeasonCompetitionSlotId], map: "season_slot_game_provider_mappings_slot_idx")
   @@map("sport_league_season_competition_slot_game_provider_mappings")
+}
+
+/// How long a provider league may go between loads of one sync kind while a slot it feeds is in
+/// progress (#3282): past it the findings check raises PROVIDER_LOAD_OVERDUE on each league syncing
+/// from it, and the next load of the kind resolves it. A kind with no row has no expectation and
+/// is never overdue. Set by a root admin on the provider league.
+/// Definitive for: the expected gap between a provider league's loads of a sync kind.
+model ProviderLeagueSyncExpectation {
+  id                 String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (ProviderLeague). Write: ONCE.
+  providerLeagueId   String                 @map("provider_league_id") @db.Uuid
+  /// Source: ADMIN (set the expected gap). Write: ONCE.
+  syncKind           PrismaProviderSyncKind @map("sync_kind")
+  /// The longest gap between loads of the kind, in minutes; a CHECK holds it positive.
+  /// Source: ADMIN (set the expected gap). Write: UPDATED.
+  expectedGapMinutes Int                    @map("expected_gap_minutes")
+  createdAt          DateTime               @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime               @updatedAt @map("updated_at") @db.Timestamptz
+
+  providerLeague ProviderLeague @relation(fields: [providerLeagueId], references: [id], onDelete: Cascade)
+
+  @@unique([providerLeagueId, syncKind], map: "provider_league_sync_expectations_league_kind_key")
+  @@map("provider_league_sync_expectations")
 }
 
 /// One document loaded for a provider league (#3282): what a provider whose reads return loaded

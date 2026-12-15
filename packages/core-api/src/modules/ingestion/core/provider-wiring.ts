@@ -14,6 +14,7 @@ import type { ProviderRegistry } from './provider-registry';
 import { BalldontlieAdapter, StoredDocumentProvider } from '../adapters';
 import { isDeployedEnvironment, readAppEnv } from '../../../core/config';
 import { readBackgroundJobMaxTasks } from '../../background-jobs/background-job-runner';
+import { errorMessage } from '../../../core/error-message';
 import type { ProviderRateLimitObserver } from './provider-call-policy';
 
 /** The Provider rows as the adapters read them: a row by code, and its enabled leagues. */
@@ -23,6 +24,12 @@ export interface ProviderRows {
   enabledLeagues(code: ProviderCode): ProviderLeagueSettings[];
   /** A look among the rows that is made once more over rows read again when it misses (`ProviderSettingsStore.lookingAgain`). */
   lookingAgain<Found>(look: () => Found | undefined): Promise<Found | undefined>;
+}
+
+/** The rows as the task's wiring follows them: told when they change, and able to read them again after a miss. */
+export interface RefreshedProviderRows extends ProviderRows {
+  onRowsChanged(listener: () => void): void;
+  rereadAfterMissedProvider(code: ProviderCode): void;
 }
 
 /**
@@ -38,6 +45,17 @@ export type ProviderDocuments = Pick<ProviderDocumentRepository, 'findNewest'>;
 export type ProviderRateLimitObservers = (code: ProviderCode) => ProviderRateLimitObserver;
 
 type RowFactory = (row: ProviderSettings, rows: ProviderRows, documents: ProviderDocuments, env: NodeJS.ProcessEnv, logger?: FastifyBaseLogger, rateLimits?: ProviderRateLimitObservers) => SportDataProvider | null;
+
+/** A provider whose reads return loaded documents (#3282): it needs no secret and calls nothing, with a connection or without. */
+const storedDocuments: RowFactory = (row, rows, documents) => new StoredDocumentProvider({
+  providerCode: row.code,
+  providerId: providerSourceIdOf(row.code),
+  providerName: row.name,
+  // The rows as last read: a provider league made while the task runs is served without a restart.
+  leagues: () => rows.enabledLeagues(row.code),
+  lookingAgain: (look) => rows.lookingAgain(look),
+  documents,
+});
 
 /** Each Provider code's adapter. One whose secret is not set here is not built, and says so. */
 const rowFactories: Readonly<Record<ProviderCode, RowFactory>> = {
@@ -67,16 +85,8 @@ const rowFactories: Readonly<Record<ProviderCode, RowFactory>> = {
       ...(logger && { logger }),
     });
   },
-  // Its reads return loaded documents (#3282): it needs no secret and calls nothing, with a connection or without.
-  [ProviderCode.POOLMASTER]: (row, rows, documents) => new StoredDocumentProvider({
-    providerCode: row.code,
-    providerId: providerSourceIdOf(row.code),
-    providerName: row.name,
-    // The rows as last read: a provider league made while the task runs is served without a restart.
-    leagues: () => rows.enabledLeagues(row.code),
-    lookingAgain: (look) => rows.lookingAgain(look),
-    documents,
-  }),
+  [ProviderCode.POOLMASTER]: storedDocuments,
+  [ProviderCode.TEST_DATA]: storedDocuments,
 };
 
 /** The enabled Provider rows' adapters; a row whose secret is not set is left out. */
@@ -103,17 +113,59 @@ function requireDefaultProviderConfigured(
   throw new Error(message);
 }
 
+/**
+ * Keeps the registry holding exactly the adapters of the enabled Provider rows (#3282), and is the
+ * only place an adapter is built: once as the task starts, then each time the rows held change (a
+ * minute's read, a re-read after a miss, a save this task took). So a provider row made or switched
+ * on while the task runs is served without a restart, and one switched off stops being answered.
+ *
+ * As the task starts a row whose adapter cannot be built stops the start, as it always has. Later a
+ * failure is logged with the providers' codes and leaves them unregistered: it never takes a
+ * running task down. A row whose adapter was not built (its secret is not set here) is not tried
+ * again until it is switched off and on.
+ *
+ * A lookup that finds no adapter for a provider with no row held has the rows read again, without
+ * being waited for: a provider another task just made is running here by the next lookup.
+ */
 export function registerConfiguredProviders(
   registry: ProviderRegistry,
-  rows: ProviderRows,
+  rows: RefreshedProviderRows,
   documents: ProviderDocuments,
   env: NodeJS.ProcessEnv = process.env,
   logger?: FastifyBaseLogger,
   buildProviders: SportDataProviderFactory = buildProvidersFromRows,
   rateLimits?: ProviderRateLimitObservers,
 ): void {
-  // Every provider is built before any is registered.
-  const providers = buildProviders(rows, documents, env, logger, rateLimits);
+  /** The enabled rows an adapter was asked for, built or not. */
+  const tried = new Set<ProviderCode>();
+
+  /** Builds and registers the adapters of enabled rows not tried yet; answers those built. */
+  const registerUntried = (untried: readonly ProviderSettings[]): SportDataProvider[] => {
+    // The factory sees only the rows still to build; every other read is of the rows as held.
+    const toBuild: ProviderRows = {
+      all: () => untried,
+      byCode: (code) => rows.byCode(code),
+      enabledLeagues: (code) => rows.enabledLeagues(code),
+      lookingAgain: (look) => rows.lookingAgain(look),
+    };
+    // Every provider is built before any is registered.
+    const built = buildProviders(toBuild, documents, env, logger, rateLimits).filter((provider) => !tried.has(provider.providerCode));
+    for (const row of untried) tried.add(row.code);
+    for (const provider of built) {
+      tried.add(provider.providerCode);
+      registry.register(provider);
+      logger?.info(
+        { action: 'ingestion.providers.registered', providerId: provider.providerId, providerCode: provider.providerCode },
+        'Registered configured sport data provider.',
+      );
+    }
+    return built;
+  };
+
+  const enabledRows = () => rows.all().filter((row) => row.isEnabled);
+
+  // As the task starts: each is registered by its Provider code; a league reaches it through its selected mapping (#2073).
+  const providers = registerUntried(enabledRows());
 
   // A provider whose reads return loaded documents always builds (#3282), so it never stands in
   // for a missing licensed feed: an enabled provider the API calls must have built too.
@@ -127,12 +179,30 @@ export function registerConfiguredProviders(
     );
   }
 
-  // Each is registered by its Provider code; a league reaches it through its selected mapping (#2073).
-  for (const provider of providers) {
-    registry.register(provider);
-    logger?.info(
-      { action: 'ingestion.providers.registered', providerId: provider.providerId, providerCode: provider.providerCode },
-      'Registered configured sport data provider.',
-    );
-  }
+  rows.onRowsChanged(() => {
+    const enabled = enabledRows();
+    const enabledCodes = new Set(enabled.map((row) => row.code));
+    // A row switched off, or gone, is answered no more; switched on again it is built afresh.
+    for (const code of [...tried].filter((each) => !enabledCodes.has(each))) {
+      tried.delete(code);
+      registry.unregister(code);
+      logger?.info({ action: 'ingestion.providers.unregistered', providerCode: code }, 'A provider is switched off, so it no longer runs here.');
+    }
+    const untried = enabled.filter((row) => !tried.has(row.code));
+    if (untried.length === 0) return;
+    try {
+      registerUntried(untried);
+    } catch (error) {
+      for (const row of untried) tried.add(row.code);
+      logger?.error(
+        { action: 'ingestion.providers.lateBuildFailed', providerCodes: untried.map((row) => row.code), error: errorMessage(error) },
+        'A provider switched on while the task runs could not be built, so it does not run here',
+      );
+    }
+  });
+
+  registry.onMiss((code) => {
+    // A provider with a row held and no adapter has nothing new to read: it is off, or its secret is not set here.
+    if (rows.byCode(code) === undefined) rows.rereadAfterMissedProvider(code);
+  });
 }

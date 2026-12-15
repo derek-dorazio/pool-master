@@ -22,6 +22,7 @@ import type {
   SportLeagueSyncListResponse,
   SyncableProviderLeagueListResponse,
   UpdateSportLeagueRequest,
+  ProviderIdentityMappingsResponse,
 } from '@poolmaster/shared/dto/sport-catalog.dto';
 import type { ParticipantListResponse } from '@poolmaster/shared/dto/participants.dto';
 import { sendError } from '../../core/error-handler';
@@ -45,6 +46,7 @@ import {
 import type { SportLeaguePageService } from '../sport-catalog/sport-league-page';
 import type { SportLeagueOverviewService } from '../sport-catalog/sport-league-overview';
 import type { SeasonAdminService } from '../sport-catalog/season-admin-service';
+import type { ProviderIdentityMappingService } from '../ingestion/provider-identity-mapping-service';
 import { sportContestTypesOf, type SportLeagueService } from '../sport-catalog/sport-league-service';
 
 type SportLeagueParams = { Params: { sportLeagueId: string } };
@@ -59,10 +61,15 @@ export function buildSportLeagueHandlers(
   overviews: SportLeagueOverviewService,
   page: SportLeaguePageService,
   seasonAdmin: SeasonAdminService,
+  identityMappings: ProviderIdentityMappingService,
   now: Clock,
 ) {
   const notFound = (reply: FastifyReply, sportLeagueId: string) => sendError(reply, 404, 'SPORT_LEAGUE_NOT_FOUND', `Sport league ${sportLeagueId} was not found.`);
   return {
+    writeProviderIdentityMappings: async (request: FastifyRequest<SportLeagueParams>, reply: FastifyReply) => {
+      const response: ProviderIdentityMappingsResponse = { added: await identityMappings.apply(request.params.sportLeagueId) };
+      return reply.send(response);
+    },
     listSyncs: async (request: FastifyRequest<SportLeagueParams>, reply: FastifyReply) => {
       const syncs = await page.listSyncs(request.params.sportLeagueId);
       if (syncs === null) return notFound(reply, request.params.sportLeagueId);

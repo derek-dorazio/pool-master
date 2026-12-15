@@ -114,7 +114,7 @@ describe('the provider, unmapped participant and provider event mappers', () => 
     const settings: ProviderSettings & { webhookSecretSet: boolean } = {
       id: 'prov-1', code: ProviderCode.BALLDONTLIE, name: 'BALLDONTLIE', syncStart: ProviderSyncStart.SCHEDULED,
       connection: { baseUrl: 'https://api.example.test', requestsPerMinute: 5, webhookPollMinutes: 10, webhookRoundPollMinutes: 5 }, webhooksEnabled: true,
-      hasPlayerStats: true, isEnabled: true, leagues: [league], webhookSecretSet: false,
+      hasPlayerStats: true, namesOurKeys: false, isEnabled: true, leagues: [league], webhookSecretSet: false,
     };
     const dto = toProviderSummaryDto({ ...provider, settings });
     expect(dto.settings).toEqual({ ...settings, leagues: [{ id: 'pl-1', code: 'nfl', name: 'NFL', sport: Sport.FOOTBALL, webhookEventSet: 'GAME_PERIODS', quietAfterMinutes: 30, typicalGameMinutes: 200, statCorrectionHours: 72, isEnabled: true }] });

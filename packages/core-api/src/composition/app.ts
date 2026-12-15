@@ -21,7 +21,7 @@ import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, logUnitOfWorkFailuresTo } from '.
 import { requestJobStart } from '../plugins/request-job-start';
 import { requestQueryUsage } from '../plugins/request-query-usage';
 import { globalErrorHandler } from '../core/error-handler';
-import { readAppEnv } from '../core/config';
+import { allowsTestData, readAppEnv } from '../core/config';
 import { lockedSweeps } from '../core/locked-sweep';
 import { NightlyCleanupScheduler } from '../core/nightly-cleanup';
 import { type LeagueMembershipCache } from '../core/league-membership-cache';
@@ -178,6 +178,7 @@ import { LeaguePickerOrderReader } from '../modules/contest-management/picker-or
 import { ContestConfigTemplateService } from '../modules/contest-config-templates/service';
 import { SportLeagueOverviewService } from '../modules/sport-catalog/sport-league-overview';
 import { SeasonAdminService } from '../modules/sport-catalog/season-admin-service';
+import { ProviderIdentityMappingService } from '../modules/ingestion/provider-identity-mapping-service';
 import { rebuildLeaderboardsJobHandler } from '../modules/contests/leaderboard-rebuild-job-requests';
 import { settleContestJobHandler } from '../modules/contests/settle-slot-job-requests';
 import { buildPlayerTierSetsJobHandler } from '../modules/events/player-tier-sets-job';
@@ -1096,6 +1097,12 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     sportLeagueOverviewService: new SportLeagueOverviewService({ now: now, reader: adapters.sportLeagueOverviews, findings: syncFindings }),
     sportLeaguePageService,
     seasonAdminService: new SeasonAdminService({ now: now, seasons: adapters.sportLeagueSeasons, domainEvents, logger: app.log }),
+    providerIdentityMappingService: new ProviderIdentityMappingService({
+      mappings: adapters.providerDefinitionMappings,
+      providerById: (providerId) => providerSettings.all().find((provider) => provider.id === providerId),
+      findings: syncFindings,
+      logger: app.log,
+    }),
   });
   const profiles = createProfileServices(adapters, app.log);
   app.register(platformTierProfilesModule, { prefix: '/api/v1/tier-profiles', platformTierProfiles: profiles.platformTierProfiles });
@@ -1124,7 +1131,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     leagueEventsSync,
     providerRemap,
     activity,
-    providerSettings: buildProviderSettingsService(adapters, { store: providerSettings, webhooks: providerWebhooks, logger: app.log }),
+    providerSettings: buildProviderSettingsService(adapters, { store: providerSettings, webhooks: providerWebhooks, allowsTestData: allowsTestData(readAppEnv()), logger: app.log }),
     providerDocuments: buildProviderDocumentService(adapters, { providers: providerSettings, jobs: backgroundJobs, now, logger: app.log }),
   });
   app.register(syncFindingsModule, { prefix: '/api/v1/ingestion/sync-findings', syncFindings });

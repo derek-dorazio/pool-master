@@ -113,6 +113,21 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
     handler: handler.updateProviderLeague,
   });
 
+  fastify.post('/provider-settings/test-data', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
+    schema: {
+      tags: ['Ingestion'],
+      summary: 'Make the test data provider',
+      description: 'Makes the provider of made-up test documents where it has no row yet (#3282), and answers its id; calling it again answers the same row and changes nothing. '
+        + 'The provider is never called over the network, syncs when a document is loaded, and names a league\'s slots, positions, conferences, divisions and seed groups by our own keys and codes. '
+        + 'The task that takes the request serves it at once, and every other task within a minute. Its leagues are added with createProviderLeague. '
+        + '403 TEST_DATA_NOT_ALLOWED in an environment that allows no test data (staging and production), where nothing is written. Root admin only.',
+      operationId: 'createTestDataProvider',
+      response: { 200: schemaRef('ProviderCreatedResponse'), ...errors() },
+    },
+    handler: handler.createTestDataProvider,
+  });
+
   fastify.post('/provider-settings/:providerId/leagues', {
     access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {

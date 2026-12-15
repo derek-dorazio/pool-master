@@ -8335,7 +8335,7 @@ export type SportLeagueProviderMappingDto = {
     /**
      * The provider.
      */
-    providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+    providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
     /**
      * The provider's name, e.g. "BALLDONTLIE".
      */
@@ -8421,7 +8421,7 @@ export type SportLeagueDto = {
         /**
          * The provider.
          */
-        providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+        providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
         /**
          * The provider's name, e.g. "BALLDONTLIE".
          */
@@ -8591,7 +8591,7 @@ export type SportLeagueListResponse = {
             /**
              * The provider.
              */
-            providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+            providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
             /**
              * The provider's name, e.g. "BALLDONTLIE".
              */
@@ -8769,7 +8769,7 @@ export type SportLeagueResponse = {
             /**
              * The provider.
              */
-            providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+            providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
             /**
              * The provider's name, e.g. "BALLDONTLIE".
              */
@@ -10459,7 +10459,7 @@ export type SportLeaguePositionProviderCodeDto = {
     /**
      * The provider whose code it is.
      */
-    provider: 'BALLDONTLIE' | 'POOLMASTER';
+    provider: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
     /**
      * The provider's own code for the league the code is from.
      */
@@ -10498,7 +10498,7 @@ export type SportLeaguePositionDto = {
         /**
          * The provider whose code it is.
          */
-        provider: 'BALLDONTLIE' | 'POOLMASTER';
+        provider: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
         /**
          * The provider's own code for the league the code is from.
          */
@@ -10542,7 +10542,7 @@ export type SportLeaguePositionListResponse = {
             /**
              * The provider whose code it is.
              */
-            provider: 'BALLDONTLIE' | 'POOLMASTER';
+            provider: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
             /**
              * The provider's own code for the league the code is from.
              */
@@ -10566,7 +10566,7 @@ export type SportLeagueConferenceProviderCodeDto = {
     /**
      * The provider whose code it is.
      */
-    provider: 'BALLDONTLIE' | 'POOLMASTER';
+    provider: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
     /**
      * The provider's own code for the league the code is from.
      */
@@ -10609,7 +10609,7 @@ export type SportLeagueConferenceDivisionDto = {
         /**
          * The provider whose code it is.
          */
-        provider: 'BALLDONTLIE' | 'POOLMASTER';
+        provider: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
         /**
          * The provider's own code for the league the code is from.
          */
@@ -10653,7 +10653,7 @@ export type SportLeagueConferenceDto = {
         /**
          * The provider whose code it is.
          */
-        provider: 'BALLDONTLIE' | 'POOLMASTER';
+        provider: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
         /**
          * The provider's own code for the league the code is from.
          */
@@ -10695,7 +10695,7 @@ export type SportLeagueConferenceDto = {
             /**
              * The provider whose code it is.
              */
-            provider: 'BALLDONTLIE' | 'POOLMASTER';
+            provider: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
             /**
              * The provider's own code for the league the code is from.
              */
@@ -10744,7 +10744,7 @@ export type SportLeagueConferenceListResponse = {
             /**
              * The provider whose code it is.
              */
-            provider: 'BALLDONTLIE' | 'POOLMASTER';
+            provider: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
             /**
              * The provider's own code for the league the code is from.
              */
@@ -10786,7 +10786,7 @@ export type SportLeagueConferenceListResponse = {
                 /**
                  * The provider whose code it is.
                  */
-                provider: 'BALLDONTLIE' | 'POOLMASTER';
+                provider: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
                 /**
                  * The provider's own code for the league the code is from.
                  */
@@ -11608,6 +11608,37 @@ export type CreatedSportLeagueSeasonResponse = {
      * The new Season; listSportLeagueSeasons lists it with its phases, competitions and slots.
      */
     sportLeagueSeasonId: string;
+};
+
+/**
+ * What writing a league's identity mapping rows added.
+ */
+export type ProviderIdentityMappingsResponse = {
+    /**
+     * How many provider mapping rows of each kind the call added. A definition that already had its row adds none, so a second call answers zeros.
+     */
+    added: {
+        /**
+         * Slot definition mapping rows added.
+         */
+        slots: number;
+        /**
+         * Position mapping rows added.
+         */
+        positions: number;
+        /**
+         * Conference mapping rows added.
+         */
+        conferences: number;
+        /**
+         * Division mapping rows added.
+         */
+        divisions: number;
+        /**
+         * Seed group mapping rows added.
+         */
+        seedGroups: number;
+    };
 };
 
 /**
@@ -12620,7 +12651,7 @@ export type SportEventProviderMappingDto = {
     /**
      * The provider that has this id for the event.
      */
-    providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+    providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
     /**
      * That provider's name.
      */
@@ -12771,7 +12802,7 @@ export type SportEventDto = {
         /**
          * The provider that has this id for the event.
          */
-        providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+        providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
         /**
          * That provider's name.
          */
@@ -13487,7 +13518,7 @@ export type SportEventListResponse = {
             /**
              * The provider that has this id for the event.
              */
-            providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+            providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
             /**
              * That provider's name.
              */
@@ -14172,7 +14203,7 @@ export type SportEventResponse = {
             /**
              * The provider that has this id for the event.
              */
-            providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+            providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
             /**
              * That provider's name.
              */
@@ -33293,7 +33324,7 @@ export type ProviderSyncFindingDto = {
     /**
      * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
      */
-    kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'FEED_DISAGREES_WITH_OVERRIDE' | 'ADMIN_FILL_REPLACED' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
+    kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'FEED_DISAGREES_WITH_OVERRIDE' | 'ADMIN_FILL_REPLACED' | 'PROVIDER_LOAD_OVERDUE' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
     /**
      * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
      */
@@ -33474,7 +33505,7 @@ export type ProviderSyncFindingDto = {
     /**
      * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
      */
-    actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+    actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
 };
 
 /**
@@ -33555,7 +33586,7 @@ export type ProviderSyncFindingListResponse = {
         /**
          * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
          */
-        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'FEED_DISAGREES_WITH_OVERRIDE' | 'ADMIN_FILL_REPLACED' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'FEED_DISAGREES_WITH_OVERRIDE' | 'ADMIN_FILL_REPLACED' | 'PROVIDER_LOAD_OVERDUE' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
         /**
          * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
          */
@@ -33736,7 +33767,7 @@ export type ProviderSyncFindingListResponse = {
         /**
          * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
          */
-        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
     }>;
 };
 
@@ -33752,7 +33783,7 @@ export type ProviderSyncFindingResponse = {
         /**
          * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
          */
-        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'FEED_DISAGREES_WITH_OVERRIDE' | 'ADMIN_FILL_REPLACED' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'FEED_DISAGREES_WITH_OVERRIDE' | 'ADMIN_FILL_REPLACED' | 'PROVIDER_LOAD_OVERDUE' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
         /**
          * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
          */
@@ -33933,7 +33964,7 @@ export type ProviderSyncFindingResponse = {
         /**
          * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
          */
-        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
     };
 };
 
@@ -34096,7 +34127,7 @@ export type SeasonSlotGamesDto = {
         /**
          * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
          */
-        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'FEED_DISAGREES_WITH_OVERRIDE' | 'ADMIN_FILL_REPLACED' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'FEED_DISAGREES_WITH_OVERRIDE' | 'ADMIN_FILL_REPLACED' | 'PROVIDER_LOAD_OVERDUE' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
         /**
          * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
          */
@@ -34277,7 +34308,7 @@ export type SeasonSlotGamesDto = {
         /**
          * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
          */
-        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
     }>;
 };
 
@@ -34348,7 +34379,7 @@ export type SeasonSlotGamesResponse = {
             /**
              * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
              */
-            kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'FEED_DISAGREES_WITH_OVERRIDE' | 'ADMIN_FILL_REPLACED' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
+            kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'FEED_DISAGREES_WITH_OVERRIDE' | 'ADMIN_FILL_REPLACED' | 'PROVIDER_LOAD_OVERDUE' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
             /**
              * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
              */
@@ -34529,7 +34560,7 @@ export type SeasonSlotGamesResponse = {
             /**
              * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
              */
-            actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+            actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
         }>;
     };
 };
@@ -42123,7 +42154,7 @@ export type ProviderSettingsDto = {
     /**
      * Which provider the row is; it picks the adapter.
      */
-    code: 'BALLDONTLIE' | 'POOLMASTER';
+    code: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
     /**
      * The provider's display name.
      */
@@ -42165,6 +42196,10 @@ export type ProviderSettingsDto = {
      * Whether the provider plan includes player box scores.
      */
     hasPlayerStats: boolean;
+    /**
+     * Whether the provider names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes, so a league syncing from it can have its mapping rows written from its own definitions.
+     */
+    namesOurKeys: boolean;
     /**
      * Whether the provider is used at all. A change takes effect when the server tasks next start.
      */
@@ -42267,7 +42302,7 @@ export type ProviderSummaryDto = {
         /**
          * Which provider the row is; it picks the adapter.
          */
-        code: 'BALLDONTLIE' | 'POOLMASTER';
+        code: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
         /**
          * The provider's display name.
          */
@@ -42309,6 +42344,10 @@ export type ProviderSummaryDto = {
          * Whether the provider plan includes player box scores.
          */
         hasPlayerStats: boolean;
+        /**
+         * Whether the provider names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes, so a league syncing from it can have its mapping rows written from its own definitions.
+         */
+        namesOurKeys: boolean;
         /**
          * Whether the provider is used at all. A change takes effect when the server tasks next start.
          */
@@ -42396,7 +42435,7 @@ export type ProviderSettingsResponse = {
         /**
          * Which provider the row is; it picks the adapter.
          */
-        code: 'BALLDONTLIE' | 'POOLMASTER';
+        code: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
         /**
          * The provider's display name.
          */
@@ -42438,6 +42477,10 @@ export type ProviderSettingsResponse = {
          * Whether the provider plan includes player box scores.
          */
         hasPlayerStats: boolean;
+        /**
+         * Whether the provider names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes, so a league syncing from it can have its mapping rows written from its own definitions.
+         */
+        namesOurKeys: boolean;
         /**
          * Whether the provider is used at all. A change takes effect when the server tasks next start.
          */
@@ -42565,6 +42608,16 @@ export type ProviderLeagueResponse = {
 };
 
 /**
+ * The provider row a create answered: the one made, or the one that was already there.
+ */
+export type ProviderCreatedResponse = {
+    /**
+     * The Provider row (ProviderSettingsDto.id).
+     */
+    providerId: string;
+};
+
+/**
  * The ranges the API and the database hold each provider setting to (#1997), so the Providers page checks a value before it saves without holding the ranges itself.
  */
 export type ProviderSettingRangesDto = {
@@ -42678,7 +42731,7 @@ export type ProviderListResponse = {
             /**
              * Which provider the row is; it picks the adapter.
              */
-            code: 'BALLDONTLIE' | 'POOLMASTER';
+            code: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
             /**
              * The provider's display name.
              */
@@ -42720,6 +42773,10 @@ export type ProviderListResponse = {
              * Whether the provider plan includes player box scores.
              */
             hasPlayerStats: boolean;
+            /**
+             * Whether the provider names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes, so a league syncing from it can have its mapping rows written from its own definitions.
+             */
+            namesOurKeys: boolean;
             /**
              * Whether the provider is used at all. A change takes effect when the server tasks next start.
              */
@@ -44859,7 +44916,7 @@ export type UpcomingStartsResponse = {
             /**
              * START_TIME_MISSING, GAME_KICKOFF_MISSING or SLOT_GAMES_NOT_PLACED_AT_START.
              */
-            kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'FEED_DISAGREES_WITH_OVERRIDE' | 'ADMIN_FILL_REPLACED' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
+            kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'FEED_DISAGREES_WITH_OVERRIDE' | 'ADMIN_FILL_REPLACED' | 'PROVIDER_LOAD_OVERDUE' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
         }>;
         /**
          * Its Games on the watch, earliest kickoff first, those with none last.
@@ -44923,7 +44980,7 @@ export type UpcomingStartsResponse = {
                 /**
                  * START_TIME_MISSING, GAME_KICKOFF_MISSING or SLOT_GAMES_NOT_PLACED_AT_START.
                  */
-                kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'FEED_DISAGREES_WITH_OVERRIDE' | 'ADMIN_FILL_REPLACED' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
+                kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'FEED_DISAGREES_WITH_OVERRIDE' | 'ADMIN_FILL_REPLACED' | 'PROVIDER_LOAD_OVERDUE' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
             }>;
         }>;
     }>;
@@ -45136,7 +45193,7 @@ export type ProviderDocument = {
     /**
      * The provider the document is loaded for.
      */
-    providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+    providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
     /**
      * That provider's own code for the league (a ProviderLeague's code).
      */
@@ -45399,7 +45456,7 @@ export type ProviderDocument = {
     /**
      * The provider the document is loaded for.
      */
-    providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+    providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
     /**
      * That provider's own code for the league (a ProviderLeague's code).
      */
@@ -45826,7 +45883,7 @@ export type ProviderDocument = {
     /**
      * The provider the document is loaded for.
      */
-    providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+    providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
     /**
      * That provider's own code for the league (a ProviderLeague's code).
      */
@@ -45988,7 +46045,7 @@ export type ProviderDocument = {
     /**
      * The provider the document is loaded for.
      */
-    providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+    providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
     /**
      * That provider's own code for the league (a ProviderLeague's code).
      */
@@ -46026,7 +46083,7 @@ export type ProviderDocument = {
          * The player's ids at other providers, where this provider states them. Left out where it states none.
          */
         readonly crossReferenceIds?: Array<{
-            providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+            providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
             externalId: string;
         }>;
     }>;
@@ -46039,7 +46096,7 @@ export type ProviderDocument = {
     /**
      * The provider the document is loaded for.
      */
-    providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+    providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
     /**
      * That provider's own code for the league (a ProviderLeague's code).
      */
@@ -46161,7 +46218,7 @@ export type ProviderDocumentWritable = {
     /**
      * The provider the document is loaded for.
      */
-    providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+    providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
     /**
      * That provider's own code for the league (a ProviderLeague's code).
      */
@@ -46393,7 +46450,7 @@ export type ProviderDocumentWritable = {
     /**
      * The provider the document is loaded for.
      */
-    providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+    providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
     /**
      * That provider's own code for the league (a ProviderLeague's code).
      */
@@ -46796,7 +46853,7 @@ export type ProviderDocumentWritable = {
     /**
      * The provider the document is loaded for.
      */
-    providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+    providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
     /**
      * That provider's own code for the league (a ProviderLeague's code).
      */
@@ -46958,7 +47015,7 @@ export type ProviderDocumentWritable = {
     /**
      * The provider the document is loaded for.
      */
-    providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+    providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
     /**
      * That provider's own code for the league (a ProviderLeague's code).
      */
@@ -47002,7 +47059,7 @@ export type ProviderDocumentWritable = {
     /**
      * The provider the document is loaded for.
      */
-    providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+    providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
     /**
      * That provider's own code for the league (a ProviderLeague's code).
      */
@@ -54991,6 +55048,49 @@ export type GetNextSportLeagueSeasonProposalResponses = {
 
 export type GetNextSportLeagueSeasonProposalResponse = GetNextSportLeagueSeasonProposalResponses[keyof GetNextSportLeagueSeasonProposalResponses];
 
+export type WriteSportLeagueProviderIdentityMappingsData = {
+    body?: never;
+    path: {
+        sportLeagueId: string;
+    };
+    query?: never;
+    url: '/api/v1/sport-leagues/{sportLeagueId}/provider-identity-mappings';
+};
+
+export type WriteSportLeagueProviderIdentityMappingsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type WriteSportLeagueProviderIdentityMappingsError = WriteSportLeagueProviderIdentityMappingsErrors[keyof WriteSportLeagueProviderIdentityMappingsErrors];
+
+export type WriteSportLeagueProviderIdentityMappingsResponses = {
+    /**
+     * What writing a league's identity mapping rows added.
+     */
+    200: ProviderIdentityMappingsResponse;
+};
+
+export type WriteSportLeagueProviderIdentityMappingsResponse = WriteSportLeagueProviderIdentityMappingsResponses[keyof WriteSportLeagueProviderIdentityMappingsResponses];
+
 export type AddSportLeagueSeasonProviderIdData = {
     body: AddSportLeagueSeasonProviderIdRequest;
     path: {
@@ -56608,6 +56708,39 @@ export type UpdateProviderLeagueResponses = {
 };
 
 export type UpdateProviderLeagueResponse = UpdateProviderLeagueResponses[keyof UpdateProviderLeagueResponses];
+
+export type CreateTestDataProviderData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/ingestion/provider-settings/test-data';
+};
+
+export type CreateTestDataProviderErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type CreateTestDataProviderError = CreateTestDataProviderErrors[keyof CreateTestDataProviderErrors];
+
+export type CreateTestDataProviderResponses = {
+    /**
+     * The provider row a create answered: the one made, or the one that was already there.
+     */
+    200: ProviderCreatedResponse;
+};
+
+export type CreateTestDataProviderResponse = CreateTestDataProviderResponses[keyof CreateTestDataProviderResponses];
 
 export type CreateProviderLeagueData = {
     body: CreateProviderLeagueRequest;

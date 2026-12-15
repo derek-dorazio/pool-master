@@ -22,6 +22,7 @@ import { SportLeagueService, type SportLeagueSummary } from '../../../packages/c
 import { SportLeagueOverviewService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-overview';
 import { SportLeaguePageService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-page';
 import { SeasonAdminService } from '../../../packages/core-api/src/modules/sport-catalog/season-admin-service';
+import { ProviderIdentityMappingService } from '../../../packages/core-api/src/modules/ingestion/provider-identity-mapping-service';
 import { buildSportLeagueHandlers } from '../../../packages/core-api/src/modules/sport-leagues/handler';
 import { buildCup, buildCupDefinition, buildParticipant, buildSportLeague, buildSquad } from '../../factories';
 import { mockFn } from '../../support/mock-fn';
@@ -293,6 +294,9 @@ describe('sport league handlers', () => {
     },
     webhookProviderIds: () => [],
   });
+  const identityMappings = {
+    apply: jest.fn((..._args: unknown[]) => Promise.resolve({ slots: 2, positions: 1, conferences: 0, divisions: 0, seedGroups: 0 })),
+  } satisfies Partial<ProviderIdentityMappingService>;
   const seasonAdmin = {
     propose: mockFn<SeasonAdminService['propose']>(() => Promise.resolve({
       previousName: '2027-28', previousProviderSeasonId: '2027', championshipYear: 2029,
@@ -301,7 +305,7 @@ describe('sport league handlers', () => {
     create: jest.fn((..._args: unknown[]) => Promise.resolve('season-new')),
     addProviderSeasonId: jest.fn((..._args: unknown[]) => Promise.resolve('season-mapping-new')),
   } satisfies Partial<SeasonAdminService>;
-  const handlers = buildSportLeagueHandlers(stubInstance(SportLeagueService, service), new ReadCache<SportLeagueListResponse>(60_000), overviews, page, stubInstance(SeasonAdminService, seasonAdmin), () => new Date());
+  const handlers = buildSportLeagueHandlers(stubInstance(SportLeagueService, service), new ReadCache<SportLeagueListResponse>(60_000), overviews, page, stubInstance(SeasonAdminService, seasonAdmin), stubInstance(ProviderIdentityMappingService, identityMappings), () => new Date());
   const params = { sportLeagueId: 'sl1' };
 
   it('answers the root admin\'s overview with every sport league mapped to its row', async () => {

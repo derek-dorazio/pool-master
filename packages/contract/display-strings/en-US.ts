@@ -42,6 +42,7 @@ export const enUS = {
     ProviderCode: {
       BALLDONTLIE: 'BALLDONTLIE',
       POOLMASTER: 'PoolMaster',
+      TEST_DATA: 'Test data',
     },
     ProviderSyncStart: {
       SCHEDULED: 'On a schedule',
@@ -482,6 +483,7 @@ export const enUS = {
       PERIOD_SCORES_DISAGREE: 'Period scores do not fit the game',
       FEED_DISAGREES_WITH_OVERRIDE: 'Feed disagrees',
       ADMIN_FILL_REPLACED: 'Replaced your fill',
+      PROVIDER_LOAD_OVERDUE: 'Load overdue',
       CUP_CHANGED_AFTER_CROWNING: 'Crowned cup\'s contest corrected',
       CUP_WAITING_ON_CONTEST: 'Cup waiting on a contest',
       FIRST_GAME_NOT_FOUND: 'First game not found',
@@ -524,6 +526,7 @@ export const enUS = {
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',
       LINK_SLOT: 'Link to existing',
+      WRITE_IDENTITY_MAPPINGS: 'Map the league\'s definitions',
       COMPLETE_SLOT: 'Complete slot',
       RERUN_RATINGS: 'Re-run ratings',
       RESETTLE: 'Re-settle',
@@ -1528,6 +1531,8 @@ export const enUS = {
     PROVIDER_LEAGUE_NOT_FOUND: 'Provider league not found.',
     PROVIDER_LEAGUE_REFUSED: 'The provider refused this league.',
     PROVIDER_LEAGUE_UNKNOWN: 'The provider does not read this league.',
+    TEST_DATA_NOT_ALLOWED: 'This environment allows no test data.',
+    PROVIDER_NAMES_ITS_OWN_VALUES: 'This league\'s provider names slots, positions and conferences by its own values, so they are not written from the league\'s definitions.',
     PROVIDER_NOT_CALLED: 'This provider is not called over the network, so it has no connection and takes no webhooks.',
     PROVIDER_NOT_FOUND: 'Provider not found.',
     PROVIDER_TAKES_NO_DOCUMENTS: 'This provider is read over the network, so it takes no loaded documents.',

@@ -350,3 +350,9 @@ export type {
   SeasonDocumentKind,
   StoredProviderDocument,
 } from './provider-document-ports';
+export type {
+  LeagueMappingDefinitions,
+  ProviderDefinitionMappingCounts,
+  ProviderDefinitionMappingRepository,
+  ProviderDefinitionMappingRows,
+} from './provider-definition-mapping-ports';

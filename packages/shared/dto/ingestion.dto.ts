@@ -70,6 +70,7 @@ export const ProviderSettingsDtoSchema = z.object({
   webhooksEnabled: z.boolean().describe('Whether the provider\'s webhook notifications are taken. They are only while its signing secret is set too (webhookSecretSet).'),
   webhookSecretSet: z.boolean().describe('Whether the provider\'s webhook signing secret is set in this environment (Secrets Manager). Read only.'),
   hasPlayerStats: z.boolean().describe('Whether the provider plan includes player box scores.'),
+  namesOurKeys: z.boolean().describe('Whether the provider names a league\'s slots, positions, conferences, divisions and seed groups by our own keys and codes, so a league syncing from it can have its mapping rows written from its own definitions.'),
   isEnabled: z.boolean().describe('Whether the provider is used at all. A change takes effect when the server tasks next start.'),
   leagues: z.array(ProviderLeagueDtoSchema).describe('The provider\'s own leagues, by code.'),
 }).describe('A data provider\'s settings (#1997): its Provider row and its leagues. The API key and webhook secret are not here: they stay in Secrets Manager.');
@@ -136,6 +137,11 @@ export const ProviderLeagueResponseSchema = z.object({
   league: ProviderLeagueDtoSchema,
 }).describe('A provider league as saved.');
 export type ProviderLeagueResponse = z.infer<typeof ProviderLeagueResponseSchema>;
+
+export const ProviderCreatedResponseSchema = z.object({
+  providerId: z.uuid().describe('The Provider row (ProviderSettingsDto.id).'),
+}).describe('The provider row a create answered: the one made, or the one that was already there.');
+export type ProviderCreatedResponse = z.infer<typeof ProviderCreatedResponseSchema>;
 
 const SettingRangeDtoSchema = z.object({
   min: z.number().int().describe('The smallest value the API takes.'),
@@ -301,6 +307,7 @@ registerSchema('ProviderSettingsResponse', ProviderSettingsResponseSchema);
 registerSchema('UpdateProviderLeagueRequest', UpdateProviderLeagueRequestSchema);
 registerSchema('CreateProviderLeagueRequest', CreateProviderLeagueRequestSchema);
 registerSchema('ProviderLeagueResponse', ProviderLeagueResponseSchema);
+registerSchema('ProviderCreatedResponse', ProviderCreatedResponseSchema);
 registerSchema('ProviderSettingRangesDto', ProviderSettingRangesDtoSchema);
 registerSchema('ProviderListResponse', ProviderListResponseSchema);
 registerSchema('ProviderSyncRunDto', ProviderSyncRunDtoSchema);
