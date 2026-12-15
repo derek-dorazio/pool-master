@@ -5,7 +5,7 @@ import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 // An event's derived facts are written in its writer's unit of work, each step reading what the
 // last wrote (#3111).
-function derivations(unitOfWork: UnitOfWork = passThroughUnitOfWork) {
+function derivations(unitOfWork: UnitOfWork = passThroughUnitOfWork, eventFound = true) {
   const steps: string[] = [];
   const step = (name: string, changedCount: number) => async (...args: unknown[]) => {
     steps.push(`${name}(${args.map((arg) => JSON.stringify(arg)).join(', ')})`);
@@ -15,7 +15,7 @@ function derivations(unitOfWork: UnitOfWork = passThroughUnitOfWork) {
     slotStatuses: {
       refreshSlots: async (sportEventId: string) => {
         steps.push(`slots("${sportEventId}")`);
-        return { changedCount: 1, movedCompetitionIds: ['playoffs'], event: buildSportEvent({ id: sportEventId }), followEvent: () => step('event', 1)(sportEventId) };
+        return { changedCount: 1, movedCompetitionIds: ['playoffs'], event: eventFound ? buildSportEvent({ id: sportEventId }) : null, followEvent: () => step('event', 1)(sportEventId) };
       },
     },
     competitions: { refreshOfEvent: async (event, moved) => step('competitions', 1)(event.id, moved) },
@@ -56,5 +56,12 @@ describe('EventDerivations.afterWrite', () => {
 
     expect(seen).toHaveLength(3);
     expect(seen.every(Boolean)).toBe(true);
+  });
+
+  it('moves no competition for an event the slot step found gone', async () => {
+    const { service, steps } = derivations(passThroughUnitOfWork, false);
+
+    await expect(service.afterWrite('event-1')).resolves.toMatchObject({ competitions: 0 });
+    expect(steps).toEqual(['slots("event-1")', 'event("event-1")']);
   });
 });
