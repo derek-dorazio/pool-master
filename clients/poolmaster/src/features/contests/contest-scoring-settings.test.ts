@@ -1,4 +1,4 @@
-import { CONTEST_SCORING_BOUNDS, ContestType, GamePickBasis, ScoringDefinition, type ContestScoring } from '@poolmaster/shared/domain';
+import { CONTEST_SCORING_BOUNDS, GamePickBasis, ScoringDefinition, type ContestScoring } from '@poolmaster/shared/domain';
 import { describe, expect, it } from 'vitest';
 import { EMPTY_SCORING_SETTINGS_VALUES, scoringSettingsUiFor } from './contest-scoring-settings';
 import { FinishPositionPointsFields, KnockoutRoundPointsFields } from './contest-scoring-settings-fields';
@@ -24,25 +24,25 @@ describe('knockout round points settings', () => {
     expect(knockoutUi.parse({ ...knockoutValues, upsetBonusPerSeed: '-1' }, knockoutSetup).error).toBe('The upset bonus per seed must be a whole number in range: 0 is no bonus.');
   });
 
-  it('fills the form from a preset and describes it for members, telling a roster contest that a bye counts as a win', () => {
+  it('fills the form from a preset and describes it for members, telling them a bye counts as a win where the API says it does', () => {
     const preset = { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 1 } };
 
     expect(knockoutUi.toValues(preset, EMPTY_SCORING_SETTINGS_VALUES)).toMatchObject({ pointsPerWin: '1', roundMultiplier: '2', upsetBonusPerSeed: '1' });
-    expect(knockoutUi.describe(preset, ContestType.TIERED))
+    expect(knockoutUi.describe(preset, true))
       .toBe('A win scores 1 point in the first round, doubled each round after. A bye counts as a win. A win over a better seed adds the seed difference.');
   });
 
-  it('leaves the bye out of a bracket contest\'s description, since a bracket scores picks, not the teams\' wins', () => {
+  it('leaves the bye out where the API says a bye is no win, as for a bracket scoring picks', () => {
     const preset = { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: { pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 0 } };
 
-    expect(knockoutUi.describe(preset, ContestType.BRACKET)).toBe('A win scores 1 point in the first round, the same in every round.');
+    expect(knockoutUi.describe(preset, false)).toBe('A win scores 1 point in the first round, the same in every round.');
   });
 
   it('keeps the form as it is for a preset of another definition', () => {
     const golf = { scoringDefinition: ScoringDefinition.STROKES_TO_PAR_TOTAL, settings: { unplayedRoundToPar: 8 } };
 
     expect(knockoutUi.toValues(golf, knockoutValues)).toBe(knockoutValues);
-    expect(knockoutUi.describe(golf, ContestType.TIERED)).toBeNull();
+    expect(knockoutUi.describe(golf, true)).toBeNull();
   });
 });
 
@@ -70,7 +70,7 @@ describe('finish position points settings', () => {
     };
 
     expect(finishUi.toValues(preset, EMPTY_SCORING_SETTINGS_VALUES)).toMatchObject({ placePoints: '5, 3', didNotFinishPoints: '0' });
-    expect(finishUi.describe(preset, ContestType.TIERED)).toBe('Points by finishing place: 5, 3.');
+    expect(finishUi.describe(preset, true)).toBe('Points by finishing place: 5, 3.');
   });
 });
 
@@ -87,7 +87,7 @@ describe('scoringSettingsUiFor', () => {
       expect(ui.Fields).toBeNull();
       expect(ui.parse(EMPTY_SCORING_SETTINGS_VALUES, none)).toEqual({ scoring: null, draft: none, error: null });
       expect(ui.toValues(golf, knockoutValues)).toBe(knockoutValues);
-      expect(ui.describe(null, ContestType.PICK_EM)).toBeNull();
+      expect(ui.describe(null, false)).toBeNull();
     }
   });
 
@@ -99,7 +99,7 @@ describe('scoringSettingsUiFor', () => {
     expect(ui.toValues(straightUp, EMPTY_SCORING_SETTINGS_VALUES)).toMatchObject({ pointsPerWin: '2' });
     const scoring = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 3, pickBasis: GamePickBasis.STRAIGHT_UP } };
     expect(ui.parse({ ...EMPTY_SCORING_SETTINGS_VALUES, pointsPerWin: '3' }, straightUp)).toEqual({ scoring, draft: scoring, error: null });
-    expect(ui.describe(null, ContestType.PICK_EM)).toBeNull();
+    expect(ui.describe(null, false)).toBeNull();
   });
 
   it('never sends a straight-up setup\'s pick\'em against the spread, and keeps an against-the-spread setup\'s basis', () => {

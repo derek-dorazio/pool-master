@@ -1337,7 +1337,7 @@ describe('ContestManagementService', () => {
       { coveredSlotDefinitionIds: ['definition-event-slot'], setKind: TierSetKind.FIELD },
     );
     // The contest's tier count is its first event's, and its roster that many tiers times its picks per tier.
-    expect(result).toMatchObject({ tierCount: 2, rosterSize: 2 });
+    expect(result).toMatchObject({ tierCount: 2, rosterSize: 2, byeCountsAsWin: true });
     expect(result.sportEvents[0]?.effectiveTiers).toEqual([
       {
         tierKey: 'tier-1',
@@ -1394,7 +1394,8 @@ describe('ContestManagementService', () => {
     const result = await service.getContest('league-1', 'contest-1');
 
     expect(tiers.getEffectiveTiersForSportEvents).not.toHaveBeenCalled();
-    expect(result).toMatchObject({ tierCount: 0, rosterSize: null });
+    // A pick'em scores picks, so a bye is no win.
+    expect(result).toMatchObject({ tierCount: 0, rosterSize: null, byeCountsAsWin: false });
     expect(result.sportEvents).toEqual([
       { sportEventId: 'week-1', effectiveTiers: [], tieredRosterChoices: [] },
       { sportEventId: 'week-2', effectiveTiers: [], tieredRosterChoices: [] },
