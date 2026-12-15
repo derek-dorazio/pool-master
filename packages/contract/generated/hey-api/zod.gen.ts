@@ -18894,31 +18894,55 @@ export const zSetSlotStatusResponse = z.object({
 });
 
 /**
- * What a Re-settle of a Season slot reaches.
+ * What a Re-settle of a Season slot does (resettleEventSlot), counted by the filter its job lists the contests by.
+ */
+export const zSlotResettleConsequenceDto = z.object({
+    resettles: z.object({
+        contests: z.int().gte(0).lte(9007199254740991),
+        leagues: z.int().gte(0).lte(9007199254740991)
+    }),
+    standsYearClosed: z.object({
+        contests: z.int().gte(0).lte(9007199254740991),
+        leagues: z.int().gte(0).lte(9007199254740991)
+    }),
+    undoable: z.boolean()
+});
+
+/**
+ * What a Re-settle of one of an event's slots will do, for the root admin's confirm.
+ */
+export const zSlotResettlePreviewResponse = z.object({
+    seasonSlotId: z.uuid(),
+    canResettle: z.boolean(),
+    consequence: z.object({
+        resettles: z.object({
+            contests: z.int().gte(0).lte(9007199254740991),
+            leagues: z.int().gte(0).lte(9007199254740991)
+        }),
+        standsYearClosed: z.object({
+            contests: z.int().gte(0).lte(9007199254740991),
+            leagues: z.int().gte(0).lte(9007199254740991)
+        }),
+        undoable: z.boolean()
+    })
+});
+
+/**
+ * What a root admin's Re-settle of a slot does. Its contests are settled again in background jobs.
  */
 export const zSlotResettleResponse = z.object({
     seasonSlotId: z.uuid(),
-    contests: z.array(z.object({
-        contestId: z.uuid(),
-        contestName: z.string(),
-        contestType: z.enum([
-            'TIERED',
-            'BUDGET_PICK',
-            'RANDOM_DRAW',
-            'PICK_EM',
-            'BRACKET',
-            'SURVIVOR',
-            'SQUARES',
-            'CLUTCH_CARD'
-        ]),
-        leagueId: z.uuid(),
-        leagueName: z.string(),
-        championshipYear: z.int().gte(-9007199254740991).lte(9007199254740991),
-        yearClosed: z.boolean(),
-        resettledAt: z.iso.datetime().nullable()
-    })),
-    contestsReached: z.int().gte(0).lte(9007199254740991),
-    canResettle: z.boolean()
+    consequence: z.object({
+        resettles: z.object({
+            contests: z.int().gte(0).lte(9007199254740991),
+            leagues: z.int().gte(0).lte(9007199254740991)
+        }),
+        standsYearClosed: z.object({
+            contests: z.int().gte(0).lte(9007199254740991),
+            leagues: z.int().gte(0).lte(9007199254740991)
+        }),
+        undoable: z.boolean()
+    })
 });
 
 export const zSeasonSeedGroupListResponse = z.object({
