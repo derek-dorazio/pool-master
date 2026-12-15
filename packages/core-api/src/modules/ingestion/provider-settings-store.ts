@@ -1,7 +1,10 @@
 /**
- * The Provider and ProviderLeague rows a task works from (#1997): read once at startup, then again
- * every minute, so an edit on the Providers page reaches every task without a database call per
- * provider request. The task that saves an edit takes it at once.
+ * The Provider and ProviderLeague rows a task holds a copy of (#1997): read once at startup, then
+ * again every minute. PENDING REMOVAL (#3383): nothing that calls a provider, runs a job or loads
+ * a document reads it any more; each reads the rows with its own work. What still reads the copy
+ * (the cadence facts, the webhook switch, the Providers page list and the composition root's
+ * closures) moves to a read of its own next, and this class is deleted with the last of them. Add
+ * no reader.
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { ProviderSettingsRepository } from '@poolmaster/shared/db';
@@ -14,11 +17,6 @@ export const PROVIDER_SETTINGS_REFRESH_MS = 60_000;
 export class ProviderSettingsStore {
   private providers: readonly ProviderSettings[] = [];
   private timer: NodeJS.Timeout | undefined;
-  /** The one re-read a missed lookup started, while it runs. */
-  private rereadingAfterMiss: Promise<void> | undefined;
-  /** What runs each time the rows held change: after a read, and after a save this task took. */
-  private readonly rowsChangedListeners: (() => void)[] = [];
-
   constructor(
     private readonly repository: Pick<ProviderSettingsRepository, 'findAll'>,
     private readonly logger?: FastifyBaseLogger,
@@ -27,19 +25,6 @@ export class ProviderSettingsStore {
   /** Reads every provider and its leagues. */
   async load(): Promise<void> {
     this.providers = await this.repository.findAll();
-    this.rowsChanged();
-  }
-
-  /**
-   * Runs `listener` each time the rows held change (#3282): after every read, and after a save
-   * this task took. The provider wiring keeps each enabled row's adapter registered by it.
-   */
-  onRowsChanged(listener: () => void): void {
-    this.rowsChangedListeners.push(listener);
-  }
-
-  private rowsChanged(): void {
-    for (const listener of this.rowsChangedListeners) listener();
   }
 
   /** Reads the rows again every minute until `stop`; a failed read keeps the last rows and is logged. */
@@ -82,53 +67,11 @@ export class ProviderSettingsStore {
     return undefined;
   }
 
-  /**
-   * Looks among the rows held, and on a miss reads the rows once more and looks again (#3282): a
-   * provider league another task added seconds ago is found by a request that names it, without
-   * waiting for the next minute's read. One extra read per miss, and no more.
-   */
-  async lookingAgain<Found>(look: () => Found | undefined): Promise<Found | undefined> {
-    const held = look();
-    if (held !== undefined) return held;
-    await this.load();
-    return look();
-  }
-
-  /**
-   * Resolves once this task holds the Provider row with this id, or has read the rows once more
-   * looking for it (#3282): the background job runner awaits it before a job that names a
-   * provider, so a job for a provider another task made seconds ago finds it running here. A row
-   * held, switched on or off, reads nothing.
-   */
-  async holdingProvider(providerId: string): Promise<void> {
-    await this.lookingAgain(() => this.providers.find((provider) => provider.id === providerId));
-  }
-
-  /**
-   * Starts reading the rows again after the provider registry missed a provider no row held names
-   * (#3282), without being waited for: a provider another task made seconds ago is held, and its
-   * adapter registered, once the read settles. Misses while one such read runs start no second
-   * one, and a failed read keeps the last rows and is logged.
-   */
-  rereadAfterMissedProvider(providerCode: ProviderCode): void {
-    const missed = { action: 'ingestion.providerSettings.providerMissed', providerCode };
-    this.logger?.warn({ ...missed, rereading: this.rereadingAfterMiss === undefined }, 'A provider is not among the provider rows this task holds; reading the rows again');
-    if (this.rereadingAfterMiss !== undefined) return;
-    this.rereadingAfterMiss = this.load()
-      .catch((error: unknown) => {
-        this.logger?.error({ ...missed, action: 'ingestion.providerSettings.refreshFailed', error: errorMessage(error) }, 'Could not read the provider settings again after a missed lookup; keeping the last ones');
-      })
-      .finally(() => {
-        this.rereadingAfterMiss = undefined;
-      });
-  }
-
   /** Takes a provider as just saved, so the saving task need not wait for the next read. */
   replace(saved: ProviderSettings): void {
     this.providers = this.providers.some((provider) => provider.id === saved.id)
       ? this.providers.map((provider) => (provider.id === saved.id ? saved : provider))
       : [...this.providers, saved].sort((a, b) => a.code.localeCompare(b.code));
-    this.rowsChanged();
   }
 }
 

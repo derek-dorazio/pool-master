@@ -28,7 +28,7 @@ import { buildAdapters } from './composition/adapters';
 import { ProviderRegistry } from './modules/ingestion/core';
 import { createEventFieldCache } from './modules/events/event-field-cache';
 import { submittedSyncRunIdsOf } from './modules/ingestion/event-sync-job-requests';
-import { registerConfiguredProviders, type SportDataProviderFactory } from './modules/ingestion/core/provider-wiring';
+import { registerProviderAdapters, requireEnabledProvidersBuilt, type SportDataProviderFactory } from './modules/ingestion/core/provider-wiring';
 import {
   SnsMessageVerifier,
   readSesEventsTopicArn,
@@ -106,12 +106,11 @@ export function buildApp(options: BuildAppOptions = {}) {
     // A job given up after its leases kept lapsing fails the sync runs it left in progress (#1828).
     abandonedRuns: { failRunsOfJob: (job) => providerSyncRunLedger.failAbandonedRunsOfJob(job.id, submittedSyncRunIdsOf(job)) },
     handlers: jobHandlers,
-    // A job for a provider another task made seconds ago: the rows are read once more before it
-    // runs, and the provider wiring registers its adapter from them (#3282). A held row reads nothing.
-    providerRowsHeld: (providerId) => providerSettings.holdingProvider(providerId),
     pollMs: readBackgroundJobPollMs(process.env),
     logger: app.log,
   });
+  // Each Provider code's adapter is built here, once, from the code and this task's secrets (#3383): no row is read for it.
+  registerProviderAdapters(registry, adapters.providerDocuments, process.env, app.log, options.buildSportDataProviders, (code) => providerRateLimits.observerFor(code));
   if (role.runsBackgroundWork) backgroundJobs.wakes(backgroundJobRunner);
   const {
     syncTick, eventLifecycleScheduler, squaresAutoDrawScheduler, sweepstakesAutoDrawScheduler,
@@ -131,12 +130,12 @@ export function buildApp(options: BuildAppOptions = {}) {
     // place of a stored value; the background refresh then carries other tasks' saves here.
     await appSettings.load();
     appSettings.start();
-    // The provider rows load before any provider is called; a change of enable or the
-    // leagues read takes effect when the task next starts, the rest on the next read (#1997).
+    // The copy of the provider rows the cadence facts and the webhook switch still read (#3383 removes it).
     await providerSettings.load();
     providerSettings.start();
     bootPhasesMs.settingsLoaded = Math.round(performance.now());
-    registerConfiguredProviders(registry, providerSettings, adapters.providerDocuments, process.env, app.log, options.buildSportDataProviders, (code) => providerRateLimits.observerFor(code));
+    // A deployed task does not start while an enabled provider the API calls has no adapter here.
+    requireEnabledProvidersBuilt(registry, await adapters.providerSettings.findEnabled(), process.env, app.log);
     providerWebhooks.warnFlagsWithoutSecret(app.log);
 
     // An API-only task (#1186) serves requests and leaves everything below to the worker.

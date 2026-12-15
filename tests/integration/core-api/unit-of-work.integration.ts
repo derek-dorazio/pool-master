@@ -31,7 +31,7 @@ import { releaseSportEventJob } from '../../../packages/core-api/src/modules/eve
 import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
 import { PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
-import { jobHandlers, testCurrentJobStart, providerRowsAlwaysHeld } from '../../support/in-memory-background-jobs';
+import { jobHandlers, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { callsLogging, fakeLogger } from '../../support/fake-logger';
 import { dueRowClaimsOver } from '../../support/lock-code';
 
@@ -464,7 +464,7 @@ describe('unit of work for a job that lost its claim', () => {
     const logger = fakeLogger();
     const jobs = new PrismaBackgroundJobRepository(refusing, dueRowClaimsOver(refusing));
     const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
-    const runner = new BackgroundJobRunner({ providerRowsHeld: providerRowsAlwaysHeld, now: () => new Date(),
+    const runner = new BackgroundJobRunner({ now: () => new Date(),
       unitOfWork: new PrismaUnitOfWork(refusing, JOB_UNIT_OF_WORK),
       jobs,
       logger,

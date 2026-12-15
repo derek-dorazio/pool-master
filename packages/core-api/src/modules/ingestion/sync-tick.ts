@@ -86,7 +86,7 @@ export interface SyncTickOptions {
   dueWork: SyncDueWorkReader;
   jobHistory: Pick<BackgroundJobRepository, 'findLatestRunAt'>;
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
-  registry: Pick<ProviderRegistry, 'all'>;
+  registry: Pick<ProviderRegistry, 'builtCodes'>;
   schedule: { getConfig(): Promise<IngestionScheduleConfig> };
   /** Read each tick, so a change to a Provider row takes effect (#1997); undefined while no provider sends webhooks. */
   notifiedProviderCadence: () => NotifiedProviderCadence | undefined;
@@ -208,8 +208,7 @@ export class SyncTick {
 
   /** Each active league synced from a provider running here (#2073), with its provider league's settings. */
   private syncedLeagues(leagues: readonly SportLeague[]): Array<Omit<TickLeague, 'seasonState'>> {
-    const running = new Set(this.options.registry.all().map((provider) => provider.providerCode));
-    return syncedLeagueMappings(leagues, running).map((league) => ({
+    return syncedLeagueMappings(leagues, this.options.registry.builtCodes()).map((league) => ({
       ...league,
       quietAfterMs: this.options.quietAfterMs(league.providerLeagueId),
       sendsNotifications: this.options.leagueSendsNotifications(league.providerLeagueId),

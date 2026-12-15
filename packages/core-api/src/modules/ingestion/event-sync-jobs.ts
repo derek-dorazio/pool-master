@@ -37,7 +37,7 @@ export interface EventSyncJobsDependencies {
   feeds: Pick<EventFeedSync, 'runEventSync'>;
   syncRuns: Pick<ProviderSyncRunRepository, 'findManyByIds'>;
   syncRunLedger: Pick<ProviderSyncRunLedger, 'createSubmissions' | 'submittedRunOfJob' | 'executeFeedRun' | 'failInterruptedRuns' | 'failInterruptedRunsOfJob'>;
-  registry: Pick<ProviderRegistry, 'bySourceId'>;
+  registry: Pick<ProviderRegistry, 'forEvent'>;
   /** The ingestion schedule: a webhook's or the tick's scores job runs only while live scores are on. */
   schedule: { getConfig(): Promise<IngestionScheduleConfig> };
   syncOrchestrator?: Pick<SyncOrchestrator, 'normalizeRequest'>;
@@ -79,7 +79,7 @@ export class EventSyncJobs {
     if (payload.of === EventSyncOf.SUBMITTED_RUN) {
       return this.runSubmitted(payload.syncRunId, feed, context, { ...scope, kind, sportEventId: event.id });
     }
-    if (this.deps.registry.bySourceId(feedRef.providerId) === null) {
+    if (this.deps.registry.forEvent(feedScope) === null) {
       this.deps.logger?.info({ ...scope, kind, sportEventId: event.id }, 'Skipped an event sync because its provider is not running here');
       return NOTHING_CHANGED;
     }

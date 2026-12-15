@@ -79,7 +79,6 @@ import type {
   SportEventSlotTier,
   SportEventTierSlot,
   SportLeague,
-  SportLeagueProviderMapping,
   SportLeagueSeasonSlot,
   SlotPricing,
   SlotTierSettings, CompetitionFormat, ContestStatus, ProviderCode
@@ -91,7 +90,7 @@ import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-
 import { TIER_PROFILE_INCLUDE, toPlatformTierProfile } from './prisma-profile-repositories';
 import { GAME_SIDE_RESULTS_INCLUDE, MATCH_INCLUDE, toGameSideResult, toSportEventRoundMatch } from './prisma-match-repositories';
 import { mapToParticipant } from './prisma-participant-repository';
-import { SYNC_PROVIDER_SELECT, syncCorrectionHoursOf, syncProviderIdOf, syncProviderNameOf, type SelectedMappingRow } from './prisma-sync-provider';
+import { FEED_MAPPING_SELECT, PROVIDER_LEAGUE_WITH_PROVIDER_SELECT, SYNC_PROVIDER_SELECT, syncCorrectionHoursOf, syncProviderIdOf, syncProviderNameOf, toFeedMapping, toProviderLeagueWithProvider, toSelectedProviderMapping } from './prisma-sync-provider';
 import { SPORT_EVENT_SPORT_SELECT, SPORT_LEAGUE_SPORT_SELECT, sportEventSportWhere, sportOfEvent, sportUrlSegmentOfEvent } from './sport-of';
 import { readFieldMatchIds } from './field-match-read';
 import { eventSyncedByProvider, eventSyncedByProviders, SYNCED_LEAGUE } from './prisma-synced-event';
@@ -105,22 +104,6 @@ import type { RowLocks } from './row-locks';
 type Db = RepositoryClient;
 
 type SportLeagueRow = Prisma.SportLeagueGetPayload<{ include: typeof SYNC_PROVIDER_SELECT }>;
-
-/** A sport league's selected provider mapping as the domain reads it; null when the league is not synced. */
-export function toSelectedProviderMapping(mapping: SelectedMappingRow | null): SportLeagueProviderMapping | null {
-  if (mapping === null) return null;
-  const { providerLeague: league } = mapping;
-  return {
-    id: mapping.id,
-    providerLeagueId: league.id,
-    providerLeagueCode: league.code,
-    providerLeagueName: league.name,
-    providerCode: league.provider.code,
-    providerName: league.provider.name,
-    providerRowId: league.provider.id,
-    providerId: providerSourceIdOf(league.provider.code),
-  };
-}
 
 export class PrismaSportRepository implements SportRepository {
   constructor(private readonly prisma: Db) {}
@@ -248,13 +231,14 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
   async findFeedSource(id: string): Promise<SportLeagueFeedSource | null> {
     const row = await this.prisma.sportLeague.findUnique({
       where: { id },
-      select: { name: true, participantType: true, sport: { select: { sport: true } }, ...SYNC_PROVIDER_SELECT },
+      // The mapping's provider league and provider ride on this read (#3383): the sync's provider calls work for them.
+      select: { name: true, participantType: true, sport: { select: { sport: true } }, selectedProviderMapping: { select: FEED_MAPPING_SELECT } },
     });
     return row === null ? null : {
       name: row.name,
       sport: row.sport.sport,
       participantType: row.participantType,
-      selectedProviderMapping: toSelectedProviderMapping(row.selectedProviderMapping),
+      selectedProviderMapping: row.selectedProviderMapping === null ? null : toFeedMapping(row.selectedProviderMapping),
     };
   }
 
@@ -470,7 +454,8 @@ export class PrismaSportEventRepository implements SportEventRepository {
         },
         sportLeagueSeason: { select: { sportLeague: { select: { selectedProviderMapping: { select: {
           id: true,
-          providerLeague: { select: { code: true } },
+          // The provider league and its provider ride on this read (#3383): the event's reads work for them.
+          providerLeague: { select: PROVIDER_LEAGUE_WITH_PROVIDER_SELECT },
           seasonMappings: { where: { season: { sportEvents: { some: { id: sportEventId } } } }, select: { providerSeasonId: true } },
           slotMappings: {
             // Every place the league's mapping names: the event's slots' give its places, and all of
@@ -491,7 +476,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
     const league = event?.sportLeagueSeason.sportLeague.selectedProviderMapping;
     if (competition === undefined || league === null || league === undefined) return null;
     return {
-      providerLeagueCode: league.providerLeague.code,
+      providerLeague: toProviderLeagueWithProvider(league.providerLeague),
       // A Season has one provider id per league mapping (the mappings' season and provider key).
       providerSeasonId: league.seasonMappings.at(0)?.providerSeasonId ?? null,
       eventGrouping: competition.eventGrouping,
