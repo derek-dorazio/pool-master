@@ -4,7 +4,7 @@ import {
   loginUser,
   refreshToken,
   requestPasswordReset,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { ErrorEnvelopeSchema, PASSWORD_RESET_LINK_MINUTES, PasswordResetRequestedResponseSchema, SuccessResponseSchema } from '@poolmaster/shared/dto';
 import type { CapturedMail } from '../support/smtp-sink';
 import { buildRegisteredUser } from './builders';

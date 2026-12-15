@@ -3,7 +3,7 @@
  * unsubscribe an email's link and List-Unsubscribe header lead to.
  */
 import { z } from 'zod';
-import { EmailSuppressionReason, OptionalEmailCategory } from '../domain/enums';
+import { EmailSuppressionReason, OptionalEmailCategory } from '@poolmaster/contract';
 import { registerSchema } from './schema-registry';
 
 export const OptionalEmailCategorySchema = z.enum(OptionalEmailCategory).describe(

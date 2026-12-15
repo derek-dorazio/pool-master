@@ -18,7 +18,7 @@ import {
   runContestDraw,
   setSeasonSlotBracketSeats,
   setSeasonSlotWindow,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { must } from './harness';
 import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, lateTomorrowUtc, openFindings, pickBySeed, pickRoster, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, type SeasonSlot } from './journey';
 import { SeasonRun } from './run';

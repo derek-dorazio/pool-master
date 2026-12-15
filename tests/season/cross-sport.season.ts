@@ -7,7 +7,7 @@
  * championship counting the contests of both sports, and every member gets their year in review.
  * See `season.season.ts` for what the suite proves and `README.md` for how a run is built.
  */
-import { getChampionship, listCups, updateProviderLeague } from '@poolmaster/shared/generated/hey-api';
+import { getChampionship, listCups, updateProviderLeague } from '@poolmaster/contract/sdk';
 import { awaitJobsIdle, awaitMail, must, sleep } from './harness';
 import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickRoster, pickSlot, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncScores, type CastLeague } from './journey';
 import { SeasonRun } from './run';

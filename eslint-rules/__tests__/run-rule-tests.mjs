@@ -552,7 +552,7 @@ ruleTester.run('no-disabled-tests', noDisabledTests, {
 });
 
 // This rule reads the generated type names from disk, so its cases depend on the
-// real `packages/shared/generated/hey-api/types.gen.ts` rather than fixtures. The
+// real `packages/contract/generated/hey-api/types.gen.ts` rather than fixtures. The
 // names below are asserted to exist first, so a regeneration that removes one
 // fails loudly here instead of turning these cases into silent no-ops.
 const GENERATED_SAMPLE = ['GetHealthData', 'GetRootVersionResponse', 'ClientOptions'];
@@ -577,7 +577,7 @@ const GENERATED_SAMPLE = ['GetHealthData', 'GetRootVersionResponse', 'ClientOpti
     throw new Error(
       `no-parallel-api-types test fixtures are stale: ${stale.join(', ')} is no longer a `
       + 'generated hey-api type. Pick current names from '
-      + 'packages/shared/generated/hey-api/types.gen.ts.',
+      + 'packages/contract/generated/hey-api/types.gen.ts.',
     );
   }
 }

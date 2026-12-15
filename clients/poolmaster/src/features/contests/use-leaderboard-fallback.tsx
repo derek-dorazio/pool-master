@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import { isApiErrorCode } from '@poolmaster/shared/dto';
+import { isApiErrorCode } from '@poolmaster/contract';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useEffect, type ReactElement } from 'react';
 import { ErrorState, LoadingState } from '@/features/shared/ui';

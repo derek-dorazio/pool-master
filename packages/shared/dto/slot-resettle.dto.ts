@@ -4,7 +4,7 @@
  */
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
-import { ContestType } from '../domain/enums';
+import { ContestType } from '@poolmaster/contract';
 
 const SlotResettleContestDtoSchema = z.object({
   contestId: z.uuid(),

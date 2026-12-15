@@ -1,5 +1,4 @@
-import { getContest } from '@poolmaster/shared/generated/hey-api';
-import type { Client } from '@poolmaster/shared/generated/hey-api/client';
+import { getContest, type Client } from '@poolmaster/contract/sdk';
 import { expectDefined } from './expect-defined';
 
 /** What a contest read gives of each slot it covers: the event that plays it and the entry slot its picks sit on. */

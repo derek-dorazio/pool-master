@@ -2,7 +2,7 @@
  * Reading a match's sides and its Games' side results (#2046): the one place each fact about a
  * side is worked out, which every reader (pick'em, brackets, squares, the API's mappers) calls.
  */
-import { HomeAway, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder } from './enums';
+import { HomeAway, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder } from '@poolmaster/contract';
 import type { SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundMatchGameSideResult, SportEventRoundMatchSide } from './sport-catalog-types';
 
 /** What reading a match's sides needs of it. */

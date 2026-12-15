@@ -44,35 +44,15 @@
     "./openapi/*": {
       "types": "./openapi/*.ts",
       "default": "./dist/openapi/*.js"
-    },
-    "./generated": {
-      "types": "./generated/api-types.ts",
-      "default": "./generated/api-types.ts"
-    },
-    "./generated/hey-api": {
-      "types": "./generated/hey-api/index.ts",
-      "default": "./generated/hey-api/index.ts"
-    },
-    "./generated/hey-api/client": {
-      "types": "./generated/hey-api/client/index.ts",
-      "default": "./generated/hey-api/client/index.ts"
-    },
-    "./generated/hey-api/client/*": {
-      "types": "./generated/hey-api/client/*.ts",
-      "default": "./generated/hey-api/client/*.ts"
-    },
-    "./generated/hey-api/*": {
-      "types": "./generated/hey-api/*.ts",
-      "default": "./generated/hey-api/*.ts"
     }
   },
   "scripts": {
-    "build": "tsc",
-    "typecheck": "tsc --noEmit && tsc -p tsconfig.node.json",
+    "build": "tsc -b",
+    "typecheck": "tsc -b ../contract && tsc --noEmit",
     "lint": "eslint src/"
   },
   "dependencies": {
-    "i18next": "^26.7.2",
+    "@poolmaster/contract": "*",
     "zod": "^4.6.7"
   },
   "devDependencies": {

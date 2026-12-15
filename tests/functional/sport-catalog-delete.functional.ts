@@ -1,17 +1,6 @@
 import { deleteTestSportLeagues } from '../support/test-slots';
-import {
-  addEventParticipants,
-  createParticipant,
-  deleteEvent,
-  deleteParticipant,
-  deleteSportLeague,
-  getParticipant,
-  getSportLeague,
-  getLeagueFavoriteSportLeagues,
-  updateLeagueEventEmailSettings,
-} from '@poolmaster/shared/generated/hey-api';
+import { addEventParticipants, createParticipant, deleteEvent, deleteParticipant, deleteSportLeague, getLeagueFavoriteSportLeagues, getParticipant, getSportLeague, updateLeagueEventEmailSettings, type Client } from '@poolmaster/contract/sdk';
 import { ProviderCode } from '@poolmaster/shared/domain';
-import type { Client } from '@poolmaster/shared/generated/hey-api/client';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, type RegisteredUserContext, createTestEvent } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';

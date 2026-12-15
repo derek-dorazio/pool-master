@@ -3,9 +3,8 @@
  * status from its slots. Pure, so the refresh jobs and their tests read the same rule.
  */
 
-import { MatchStatus, SeasonSlotStatus, SlotWindowStatus, SportEventStatus } from './enums';
+import { MatchStatus, SeasonSlotStatus, SlotWindowStatus, SportEventStatus, ScoringFamily } from '@poolmaster/contract';
 import { isMatchDecided, isMatchUnplayed } from './match-status';
-import { ScoringFamily } from './sports/scoring-family';
 import { SPORT_EVENT_STATUS_MOVES } from './sport-event-status';
 import { isDeclaredStatusMove, type AnyStatusMove, type StatusMove, type StatusMoves } from './status-moves';
 

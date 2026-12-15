@@ -4,7 +4,7 @@
  * and edited on the Providers page. Each environment's database holds its own values; the API key
  * and webhook secret stay in Secrets Manager.
  */
-import type { ProviderCode, ProviderWebhookEventSet, Sport } from './enums';
+import type { ProviderCode, ProviderWebhookEventSet, Sport } from '@poolmaster/contract';
 
 /** The ranges each provider setting is held to, in the API and the database alike. */
 export const PROVIDER_REQUESTS_PER_MINUTE_RANGE = { min: 1, max: 6000 } as const;

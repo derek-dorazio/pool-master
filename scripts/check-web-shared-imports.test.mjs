@@ -21,7 +21,7 @@ describe('check-web-shared-imports (#2107)', () => {
       "import { LEAGUE_PLANS as plans } from '@poolmaster/shared';",
       "import { findTierLayoutProblem } from '@poolmaster/shared/domain/tier-profiles';",
       "import { t } from '@poolmaster/shared/display-strings';",
-      "import { sdk } from '@poolmaster/shared/generated/hey-api';",
+      "import { sdk } from '@poolmaster/contract/sdk';",
     ].join('\n');
     assert.deepEqual(sharedValueImports('a.tsx', text), ['getSportDefinition', 'LEAGUE_PLANS', 'findTierLayoutProblem']);
   });

@@ -1510,7 +1510,7 @@ into named methods, each with fewer cases: `architecture-rules.md` §5 *One func
 - Persistence for changed model fields
 - League isolation (formerly tenant isolation)
 - Critical business flows as documented in use-case companions
-- **Every refusal and finding is asserted.** Each `ApiErrorCode` (`packages/shared/dto/api-error-codes.ts`)
+- **Every refusal and finding is asserted.** Each `ApiErrorCode` (`packages/contract/api-error-codes.ts`)
   and each `ProviderSyncFindingKind` is a business rule with a name, and an integration test
   (`app.inject`, or the real job or sync) or a functional test makes the API refuse with it, or
   raise it, and asserts it. A new code lands with that test. `npm run rules:check:untested-rules`

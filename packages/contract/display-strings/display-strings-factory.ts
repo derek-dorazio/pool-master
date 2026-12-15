@@ -1,15 +1,14 @@
 /**
- * The one way the app turns a code into words (#1956): `displayString` for any key and
- * `enumLabel` for a shared enum's value, on an i18next instance over the display-string modules.
- * The web app and the email renderer call the same functions, so a word is written once
- * (`rules/ux-rules.md` §16 *Display Strings*).
+ * The lookups that turn a code into words (#1956), over any set of display-string modules:
+ * `createDisplayStrings` builds them on an i18next instance. The app's one instance, over the
+ * shipped modules, is in `display-strings.ts` (`rules/ux-rules.md` §16 *Display Strings*).
  *
  * The language part of a locale picks the module (`en-GB` reads `en-US`); a locale with no
- * module, or a key a module lacks, falls back to `en-US`.
+ * module, or a key a module lacks, falls back to the source locale.
  */
 import { createInstance, type i18n } from 'i18next';
-import type { CupName, Sport } from '../domain/enums';
-import type { ApiErrorCode } from '../dto/api-error-codes';
+import type { CupName, Sport } from '../enums';
+import type { ApiErrorCode } from '../api-error-codes';
 import type {
   DisplayEntry,
   DisplayStringsModule,
@@ -18,7 +17,7 @@ import type {
   SharedEnums,
 } from './display-strings-module';
 import type { enUS } from './en-US';
-import { DISPLAY_STRING_MODULES, SOURCE_LOCALE } from './languages';
+import { SOURCE_LOCALE } from './languages';
 import { isSportNounRole, type OptionalSportWordRole, type SportWordRole } from './sport-word-roles';
 
 type PluralBase<K extends string> = K extends `${infer Base}_${'zero' | 'one' | 'two' | 'few' | 'many' | 'other'}` ? Base : K;
@@ -115,7 +114,7 @@ export type SportWordLookup = <R extends SportWordRole>(source: SportWordSource,
  * A module as flat i18next keys: `enum.ContestStatus.LIVE` for an entry's name and
  * `enum.ContestStatus.LIVE.short` for its short form, when it has one.
  */
-export function flattenDisplayStrings(module: DisplayStringsModule): Record<string, string> {
+function flattenDisplayStrings(module: DisplayStringsModule): Record<string, string> {
   const flat: Record<string, string> = {};
   const add = (key: string, entry: DisplayEntry): void => {
     if (typeof entry === 'string') {
@@ -276,65 +275,4 @@ export function createDisplayStrings(modules: Readonly<Record<string, DisplayStr
       };
     },
   };
-}
-
-const appDisplayStrings = createDisplayStrings(DISPLAY_STRING_MODULES);
-
-/**
- * The words for a key, in the reader's language: `displayString('error.CONTEST_FULL')`,
- * `displayString('word.weekNumber', { n: 3 }, user.locale)`. `form: 'short'` gives the
- * entry's short form, or its name when it has none.
- */
-export function displayString<K extends DisplayStringKey>(key: K, ...args: DisplayStringArgs<K>): string {
-  return appDisplayStrings.displayString(key, ...args);
-}
-
-/**
- * What a sport's audience calls a role, in the reader's language (#1960):
- * `sportWord(Sport.GOLF, 'participant', { count: 2 })` is "golfers". A sport with no word of its
- * own reads the generic one (`word.participant`); an optional role (`rider`) may have none, and
- * reads undefined.
- */
-export const sportWord: SportWordLookup = ((source: SportWordSource, role: SportWordRole, options?: SportWordOptions) =>
-  appDisplayStrings.sportWord(source, role, options)) as SportWordLookup;
-
-/**
- * The words for one value of a shared enum: `enumLabel('ContestStatus', ContestStatus.LIVE)`.
- * `form: 'short'` gives the entry's short form, or its name when it has none.
- */
-export function enumLabel<E extends SharedEnumName>(enumName: E, code: SharedEnums[E], options?: EnumLabelOptions): string {
-  return appDisplayStrings.enumLabel(enumName, code, options);
-}
-
-/**
- * The one sentence about a value of a shared enum, apart from its name:
- * `enumLine('LeaguePlan', LeaguePlan.PRO)` is who the Pro plan is for.
- */
-export function enumLine<E extends EnumWithLines>(enumName: E, code: SharedEnums[E], locale?: string | null): string {
-  return appDisplayStrings.enumLine(enumName, code, locale);
-}
-
-/**
- * Whether a key has words: a key built at run time, such as an error code the API sent with the
- * screen's context (`error.CONTEST_ENTRY_LOCKED.pickEm`), is checked before it is looked up.
- */
-export function hasDisplayString(key: string, locale?: string | null): boolean {
-  return appDisplayStrings.hasDisplayString(key, locale);
-}
-
-/**
- * A cup's name, one line and (?) text in the reader's language (#2036), by its definition's name
- * kind: `cupWords({ nameKind: CupName.NAMED, properName: 'US Open' })` is "US Open Cup".
- */
-export function cupWords(cup: CupNameIdentity, locale?: string | null): CupWords {
-  return appDisplayStrings.cupWords(cup, locale);
-}
-
-/**
- * What commissioners and members read about a tier or pricing profile (#2194):
- * `profileWords('tierProfile', profile, locale)` gives the name and line seeded for its code,
- * or the row's own name and no line while none are seeded.
- */
-export function profileWords(section: ProfileDisplaySection, profile: ProfileIdentity, locale?: string | null): ProfileWords {
-  return appDisplayStrings.profileWords(section, profile, locale);
 }

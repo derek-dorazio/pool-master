@@ -1,4 +1,4 @@
-import { MatchStatus, PeriodKind, SlotKind } from './enums';
+import { MatchStatus, PeriodKind, SlotKind } from '@poolmaster/contract';
 import { gameScoreOf, hasPeriodScores, runningPeriodScores } from './match-sides';
 import { SQUARES_GRID_SIZE } from './contest-rules';
 import { isMatchUnplayed } from './match-status';

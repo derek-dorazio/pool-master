@@ -21,7 +21,7 @@ import {
   releaseEvent,
   submitContestEntry,
   selectContestPick,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { ContestStatus, isAtPlace, MatchStatus, ContestType, Sport, type ContestScoringSettings } from '@poolmaster/shared/domain';
 import {
   ContestEntryDetailResponseSchema,

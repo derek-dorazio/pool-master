@@ -984,88 +984,6 @@ export const SportEventStatusOrder = explicitOrder<SportEventStatus>({
   [SportEventStatus.CANCELLED]: 4,
 });
 
-/** Statuses an event reaches only once it has started: under way, or over (finished or called off). */
-export const STARTED_SPORT_EVENT_STATUSES: readonly SportEventStatus[] = [
-  SportEventStatus.IN_PROGRESS,
-  SportEventStatus.COMPLETED,
-  SportEventStatus.CANCELLED,
-];
-
-/** Statuses that finish an event: its results are in, or will never come. Nothing moves out of them. */
-export const FINISHED_SPORT_EVENT_STATUSES: readonly SportEventStatus[] = [
-  SportEventStatus.COMPLETED,
-  SportEventStatus.CANCELLED,
-];
-
-/** Statuses of an event that is not over: still to release, to start, or under way. */
-export const NOT_OVER_SPORT_EVENT_STATUSES: readonly SportEventStatus[] = Object.values(SportEventStatus)
-  .filter((status) => !FINISHED_SPORT_EVENT_STATUSES.includes(status));
-
-/** Whether the status says the event has started: under way, finished or called off. */
-function isSportEventStatusStarted(status: SportEventStatus): boolean {
-  return STARTED_SPORT_EVENT_STATUSES.includes(status);
-}
-
-/** Whether the status finishes the event: completed or cancelled. */
-export function isSportEventStatusFinished(status: SportEventStatus): boolean {
-  return FINISHED_SPORT_EVENT_STATUSES.includes(status);
-}
-
-/**
- * Whether the event is past its contest cutoff: its start time has passed, or its status says it
- * has started or been called off. The server and the web both ask this one question (#117, #431).
- * A contest's window with no start yet (a later playoff round not yet scheduled, #2013) has started
- * only once its status says so.
- */
-export function hasSportEventStarted(
-  event: { status: SportEventStatus; startDate: Date | string | null },
-  now: Date,
-): boolean {
-  if (isSportEventStatusStarted(event.status)) return true;
-  if (event.startDate === null) return false;
-  const startsAt = typeof event.startDate === 'string' ? Date.parse(event.startDate) : event.startDate.getTime();
-  return startsAt <= now.getTime();
-}
-
-/** A Season slot as the "has it started" rule reads it: its status (only to leave out a cancelled one), its posted start (null before the sync places one), and whether it is test data. */
-export interface SeasonSlotStartTiming {
-  status: SeasonSlotStatus;
-  startsAt: Date | null;
-  isTestData: boolean;
-}
-
-/**
- * The one rule for whether a Season slot has started (#2013, #2049, #3010), which a contest's
- * cutoff, a draft that can never open and a release's next slot all read: picks lock at the posted
- * start. A synced slot has started once, not cancelled, its posted start (`startsAt`, its first
- * game's scheduled start) has passed, however late the feed is; the feed's status never decides
- * it, so a slot the feed calls under way early has not started until its posted start. One with no
- * posted start yet is not scheduled, so it has not. The feed keeps `startsAt` current while a game
- * moves before it starts. A test slot is never scheduled by the sync and a root admin moves its
- * event by hand, so it goes by its event's timing. The reads that pick rows by it use the same rule
- * as Prisma filters (`prisma-season-slot-started.ts`).
- */
-export function hasSeasonSlotStarted(
-  slot: SeasonSlotStartTiming,
-  event: { status: SportEventStatus; startDate: Date | string | null },
-  now: Date,
-): boolean {
-  if (slot.isTestData) return hasSportEventStarted(event, now);
-  if (slot.status === SeasonSlotStatus.CANCELLED || slot.startsAt === null) return false;
-  return slot.startsAt.getTime() <= now.getTime();
-}
-
-/**
- * The statuses an event can still take a contest in: released and not yet started (or moved), or a
- * knockout under way for a squares game to come. A finished or called
- * off event never can. Contest setup lists events in these statuses, and they bound what a
- * caller other than a root admin may list (#1348).
- */
-export const OFFERABLE_SPORT_EVENT_STATUSES: readonly SportEventStatus[] = [
-  SportEventStatus.SCHEDULED,
-  SportEventStatus.IN_PROGRESS,
-];
-
 /**
  * Whether a contest of one setup can be created on an event (#1007, #1929). OPEN: Create contest
  * would take it now. NOT_YET: the event is unreleased, its field not loaded, or a later-round
@@ -2213,13 +2131,6 @@ export const JobTriggerOrder = explicitOrder<JobTrigger>({
 });
 
 /**
- * The triggers that name a person (#1861): the role the route they acted through requires, not
- * their highest role, so a root admin using a league's commissioner tools is a COMMISSIONER.
- */
-export const PERSON_JOB_TRIGGERS = [JobTrigger.ADMIN, JobTrigger.COMMISSIONER] as const;
-export type PersonJobTrigger = (typeof PERSON_JOB_TRIGGERS)[number];
-
-/**
  * Why a background job did not do its work (#1861), beside its error message. Set with the error
  * of a failed try (and kept while it waits to be retried, or once FAILED), and on a job that
  * finished but was held back, such as a release whose ready checks failed. Null on a job that
@@ -2367,19 +2278,6 @@ export const ContestStatusOrder = explicitOrder<ContestStatus>({
   [ContestStatus.ACTIVE]: 2,
   [ContestStatus.COMPLETED]: 3,
 });
-
-/**
- * The statuses of a contest the league has running: Open or Live. It counts for a league's
- * `activeContestCount`, takes picks, is told of event changes and keeps its events synced. DRAFT
- * is not one (#117): a draft is the commissioner's private setup, not a contest the league has.
- */
-export const ACTIVE_LEAGUE_CONTEST_STATUSES: readonly ContestStatus[] = [
-  ContestStatus.OPEN,
-  ContestStatus.ACTIVE,
-];
-
-/** The statuses of a contest not yet final: Set up, Open or Live. */
-export const UNFINISHED_CONTEST_STATUSES: readonly ContestStatus[] = [ContestStatus.DRAFT, ...ACTIVE_LEAGUE_CONTEST_STATUSES];
 
 /**
  * A named priority order (#1841): how League Home lists a league's current contests. Open
@@ -2917,11 +2815,6 @@ export type OptionalEmailCategory = (typeof OptionalEmailCategory)[keyof typeof 
 /** No natural order: A to Z by its display strings. */
 export const OptionalEmailCategoryOrder = alphabeticalOrder('OptionalEmailCategory');
 
-/** Whether a member can turn this email category off. */
-export function isOptionalEmailCategory(category: EmailCategory): category is OptionalEmailCategory {
-  return Object.values<EmailCategory>(OptionalEmailCategory).includes(category);
-}
-
 /**
  * A league's plan (#943), in order: a feature that starts at Pro is in Pro, Premium and
  * Platinum, and a cap never falls as the plan rises. Every league starts on Premium, a gift until
@@ -2991,28 +2884,6 @@ export const PlanFeatureGroupOrder = explicitOrder<PlanFeatureGroup>({
   [PlanFeatureGroup.CHAMPIONSHIPS]: 1,
   [PlanFeatureGroup.HISTORY]: 2,
 });
-
-export const PLAN_FEATURE_GROUP: Readonly<Record<PlanFeature, PlanFeatureGroup>> = {
-  EMAIL_CONTEST_OPENED: PlanFeatureGroup.EMAILS,
-  EMAIL_CONTEST_ENTRY_COMPLETED: PlanFeatureGroup.EMAILS,
-  EMAIL_CONTEST_RESULTS: PlanFeatureGroup.EMAILS,
-  EMAIL_CONTEST_EVENT_CHANGED: PlanFeatureGroup.EMAILS,
-  EMAIL_CONTEST_STARTED_SUMMARY: PlanFeatureGroup.EMAILS,
-  EMAIL_CONTEST_ENTRY_REMINDER: PlanFeatureGroup.EMAILS,
-  EMAIL_CONTEST_STANDINGS: PlanFeatureGroup.EMAILS,
-  EMAIL_EVENT_COMING_UP: PlanFeatureGroup.EMAILS,
-  EMAIL_EVENT_READY_FOR_CONTESTS: PlanFeatureGroup.EMAILS,
-  EMAIL_CONTEST_NOT_OPEN: PlanFeatureGroup.EMAILS,
-  EMAIL_YEAR_IN_REVIEW: PlanFeatureGroup.EMAILS,
-  EMAIL_LEAGUE_MEMBER_JOINED: PlanFeatureGroup.EMAILS,
-  CUP_STANDINGS: PlanFeatureGroup.CHAMPIONSHIPS,
-  CHAMPIONSHIP: PlanFeatureGroup.CHAMPIONSHIPS,
-  TROPHY_SHELF: PlanFeatureGroup.CHAMPIONSHIPS,
-  CUP_SETTINGS: PlanFeatureGroup.CHAMPIONSHIPS,
-  PAST_YEARS: PlanFeatureGroup.HISTORY,
-  ALL_TIME_SUMMARY: PlanFeatureGroup.HISTORY,
-  RECORD_BOOK: PlanFeatureGroup.HISTORY,
-};
 
 /** Why a league's plan changed (#1032), recorded on each plan change log row. */
 export const LeaguePlanChangeReason = {
@@ -3509,15 +3380,6 @@ export const LeagueFeatureSwitchOrder = explicitOrder<LeagueFeatureSwitch>({
 });
 
 /**
- * The plan features each switch takes away while OFF (#2667): the championship switch its
- * standings, the cups switch the cup standings (Clutch Cups included) and the trophy shelf. The
- * year in review email is in neither: it holds both parts, and leaves out the section of a part
- * that is off by reading the league's features, as the squad page does.
- */
-export const CHAMPIONSHIP_SWITCH_FEATURES: readonly PlanFeature[] = [PlanFeature.CHAMPIONSHIP];
-export const CUPS_SWITCH_FEATURES: readonly PlanFeature[] = [PlanFeature.CUP_STANDINGS, PlanFeature.TROPHY_SHELF];
-
-/**
  * A step of a new league's setup guide (#2705), shown to its commissioners on League Home until
  * every step is done or a commissioner dismisses it. INVITE_MEMBERS: email invitations sent, a join
  * link made, or a member joined. CHOOSE_FAVORITES: a favorite sport league chosen (#2709).
@@ -3776,19 +3638,6 @@ export const RecordType = {
 export type RecordType = (typeof RecordType)[keyof typeof RecordType];
 /** No natural order: A to Z by its display strings. */
 export const RecordTypeOrder = alphabeticalOrder('RecordType');
-
-/** The Hall of Lame's records (#873): shown below the record book, and hidden with the league's setting. */
-export const HALL_OF_LAME_RECORD_TYPES: readonly RecordType[] = [
-  RecordType.MOST_RUNNER_UPS,
-  RecordType.MOST_FOURTHS,
-  RecordType.MOST_LAST_PLACES,
-  RecordType.LONGEST_DROUGHT,
-];
-
-/** Whether a record type belongs to the Hall of Lame. */
-export function isHallOfLameRecord(type: RecordType): boolean {
-  return HALL_OF_LAME_RECORD_TYPES.includes(type);
-}
 
 /**
  * Which trophy a squad page's trophy shelf (#872) shows: a league championship finished 1st to 3rd

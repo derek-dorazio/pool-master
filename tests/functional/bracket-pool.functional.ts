@@ -24,7 +24,7 @@ import {
   setEventRoundMatchups,
   submitGamePicks,
   updateContestEntry,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import {
   ContestEntryStatus,
   ContestFormat,

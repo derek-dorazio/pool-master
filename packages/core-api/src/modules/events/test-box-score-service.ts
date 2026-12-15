@@ -8,7 +8,8 @@
  */
 
 import type { GamePlayerStatRepository } from '@poolmaster/shared/db';
-import type { ApiErrorCode, GameBoxScoreRequest, GameBoxScoreResponse } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
+import type { GameBoxScoreRequest, GameBoxScoreResponse } from '@poolmaster/shared/dto';
 import type { GamePlayerStatWriter } from '../ingestion/stats/game-player-stat-writer';
 
 class TestBoxScoreError extends Error {

@@ -1,4 +1,4 @@
-import type { ContestConfigTemplateListResponse, SelectionStateResponse } from '@poolmaster/shared/generated/hey-api';
+import type { ContestConfigTemplateListResponse, SelectionStateResponse } from '@poolmaster/contract/sdk';
 import { ContestFormat, ContestType, ParticipantType, ScoringFamily, Sport, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import { formatLoadReport, LoadAction, LoadMode, LoadSubject } from '../../../packages/core-api/scripts/seed-golf/load-report';
 import { SportDataContent, type SportDataFile } from '../../../packages/core-api/scripts/seed-golf/sport-data-file';

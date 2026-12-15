@@ -21,15 +21,8 @@ import { ContestOfferingsReader } from './offerings-reader';
 import { ContestLifecycle } from '../contests/contest-lifecycle';
 import type { CupService } from '../cups/service';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
-import type {
-  ContestManagementDetailDto,
-  ContestManagementSportEventDto,
-  ContestConfigurationRequest,
-  UpdateContestConfigurationRequest,
-  CreateContestRequest,
-  SetContestCoverageRequest,
-  ApiErrorCode,
-} from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
+import type { ContestManagementDetailDto, ContestManagementSportEventDto, ContestConfigurationRequest, UpdateContestConfigurationRequest, CreateContestRequest, SetContestCoverageRequest } from '@poolmaster/shared/dto';
 import {
   CONTEST_BUDGET_SALARY_CAP_MISMATCH,
   CONTEST_BRACKET_SINGLE_EVENT,

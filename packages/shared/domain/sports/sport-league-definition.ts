@@ -1,6 +1,5 @@
-import { type ParticipantType, type Sport } from '../enums';
 import { getSportDefinition } from './registry';
-import type { ScoringFamily } from './scoring-family';
+import type { ScoringFamily, ParticipantType, Sport } from '@poolmaster/contract';
 import type { SportDefinition } from './sport-definition';
 
 /**

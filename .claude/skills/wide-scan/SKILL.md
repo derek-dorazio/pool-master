@@ -44,7 +44,7 @@ for the area. A finding that is already ticketed is listed under "already ticket
 issue, not raised again.
 
 Then search the decisions log for each subject you are about to report, and read `x-no-screen`
-in `packages/shared/generated/openapi.json`: a route that carries it is kept on purpose. A finding the owner
+in `packages/contract/generated/openapi.json`: a route that carries it is kept on purpose. A finding the owner
 has already decided is reported with that decision as its verdict, never as new
 (`rules/workflow-rules.md` §1 *Decisions are written once, where the thing lives, and logged*).
 
