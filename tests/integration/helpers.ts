@@ -126,6 +126,8 @@ import { type SlotStatusService } from '../../packages/core-api/src/modules/even
 import { type SeasonCompetitionStatusService } from '../../packages/core-api/src/modules/events/season-competition-status-service';
 import { type LockTimeService } from '../../packages/core-api/src/modules/events/lock-time-service';
 import { EventDerivations } from '../../packages/core-api/src/modules/events/event-derivations';
+import { SeasonSlotDatesService } from '../../packages/core-api/src/modules/events/season-slot-dates-service';
+import { SlotTiebreakerService } from '../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { NO_SETTLE_JOBS } from '../support/event-settlement';
 import { bareTestFastify } from '../support/test-fastify';
 import { endOfAnswer } from '../support/job-answers';
@@ -350,7 +352,7 @@ export function integrationEventsModuleServices(
     sportEventServices: wiring.sportEventServices ?? integrationSportEventServices(prisma),
     sportLeaguePageService: buildSportLeaguePageService(adapters, { now: () => new Date(), webhookProviderIds: wiring.webhookProviderIds }),
     seasonSlotGamesService: buildSeasonSlotGamesService(adapters, { seasonSchedule: new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues, wiring.providerRegistry) }),
-    seasonSlotWindowService: buildSeasonSlotWindowService(adapters, { domainEvents: wiring.domainEvents }),
+    seasonSlotWindowService: buildSeasonSlotWindowService(adapters, { domainEvents: wiring.domainEvents, derivations: integrationEventDerivations(prisma, { domainEvents: wiring.domainEvents }) }),
   };
 }
 
@@ -463,13 +465,21 @@ export function integrationSlotStatuses(
     domainEvents: wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }),
     findings: integrationSyncFindings(prisma),
     locks: integrationLockTimes(prisma),
+    tiebreakers: integrationSlotTiebreakers(prisma),
     competitions: integrationSeasonCompetitionStatuses(prisma, wiring),
+    unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
   });
 }
 
+/** The slot tiebreaker game rule (#2048) as index.ts builds it. */
+export function integrationSlotTiebreakers(prisma: PrismaClient = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): SlotTiebreakerService {
+  return new SlotTiebreakerService({ now: () => new Date(), slots: integrationAdapters(prisma).slotTiebreakers, findings: integrationSyncFindings(prisma), domainEvents });
+}
+
 /**
- * An event's derived facts (#3111) as index.ts builds them: slot, event, competition and phase
- * status, written in the unit of work of the write they follow.
+ * An event's derived facts (#3111) as index.ts builds them: slot dates, lock times, tiebreaker
+ * games, and slot, event, competition and phase status, written in the unit of work of the write
+ * they follow.
  */
 export function integrationEventDerivations(
   prisma: PrismaClient = getAppPrisma(),
@@ -477,6 +487,9 @@ export function integrationEventDerivations(
 ): EventDerivations {
   const domainEvents = wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
   return new EventDerivations({
+    dates: new SeasonSlotDatesService({ seasons: integrationAdapters(prisma).sportLeagueSeasons, domainEvents }),
+    locks: buildLockTimeService(integrationAdapters(prisma), { domainEvents, now: () => new Date() }),
+    tiebreakers: integrationSlotTiebreakers(prisma, domainEvents),
     slotStatuses: integrationSlotStatuses(prisma, { ...wiring, domainEvents }),
     competitions: integrationSeasonCompetitionStatuses(prisma, { domainEvents }),
     unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),

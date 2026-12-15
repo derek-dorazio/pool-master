@@ -1,3 +1,4 @@
+import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { sportPlay } from '../../support/sport-play';
 import { testDomainEvents } from '../../support/domain-events';
 import { MatchStatus, PeriodUnit, Sport } from '@poolmaster/shared/domain';
@@ -431,12 +432,12 @@ describe('StrokePlayResultService — provider sync', () => {
 
     const called = await service.persistRoundUpdatesForSportEvent(event.id, rounds, 'balldontlie', { final: true });
 
-    expect(called.statusMoved).toBe(true);
+    // The final call moves the rounds' Games: the event's locks are derived with its statuses (#3111).
+    expect(called.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED] }]);
     expect(store.feedFinalAtByEvent.get(event.id)).toBeInstanceOf(Date);
-    expect(store.backgroundJobs).toEqual(expect.arrayContaining([eventLocksRefreshJob(event.id)]));
   });
 
-  it('writes nothing, queues no job and reports no status moved on a later tick that repeats the feed\'s final call with no score moved', async () => {
+  it('writes nothing, queues no job and reports no change on a later tick that repeats the feed\'s final call with no score moved', async () => {
     const { store, service, event } = await syncSetup();
     await store.addRounds(event.id, fourRounds);
     const rounds = [1, 2, 3, 4].map((round) => update('ext-ana', round, -1));
@@ -446,7 +447,7 @@ describe('StrokePlayResultService — provider sync', () => {
 
     const repeated = await service.persistRoundUpdatesForSportEvent(event.id, rounds, 'balldontlie', { final: true });
 
-    expect(repeated.statusMoved).toBe(false);
+    expect(repeated.changed).toEqual([{ sportEventId: event.id, wrote: [] }]);
     expect(store.backgroundJobs).toEqual([]);
     expect(store.feedFinalAtByEvent.get(event.id)).toBe(firstCall);
   });

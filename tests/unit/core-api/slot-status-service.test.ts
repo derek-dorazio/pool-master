@@ -1,3 +1,4 @@
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import type { SeasonSlotOfSeason, SlotStatusRepository, SlotStatusSetBy, SlotStatusState, UnplayedSlotCandidate } from '@poolmaster/shared/db';
 import {
   BackgroundJobType,
@@ -70,7 +71,11 @@ function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(),
   };
   const findings = { raise: jest.fn(async (_raises: readonly ProviderSyncFindingRaise[]) => undefined) };
   const locks = { refreshEventLocks: jest.fn(async (_sportEventId: string) => ({ changedCount: 1 })) };
-  const competitions = { refreshOfEvent: jest.fn(async (_event: Pick<SportEvent, 'id' | 'slotDefinitions'>, _movedCompetitionIds: readonly string[]) => ({ changedCount: 0 })) };
+  const competitions = {
+    refreshOfEvent: jest.fn(async (_event: Pick<SportEvent, 'id' | 'slotDefinitions'>, _movedCompetitionIds: readonly string[]) => ({ changedCount: 0 })),
+    refreshCompetition: jest.fn(async (_seasonCompetitionId: string) => ({ changedCount: 0 })),
+  };
+  const tiebreakers = { refresh: jest.fn(async (_sportEventId: string) => ({ changedCount: 0, replacedCount: 0 })) };
   const contests = {
     countCoveringSeasonSlot: jest.fn(async (_slot: SeasonSlotOfSeason, _statuses: readonly ContestStatus[]) => GOES_LIVE),
     countFinishingWithSeasonSlot: jest.fn(async (_slot: SeasonSlotOfSeason, _statuses: readonly ContestStatus[]) => FINISH),
@@ -84,9 +89,11 @@ function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(),
     domainEvents: testDomainEvents(),
     findings,
     locks,
+    tiebreakers,
     competitions,
+    unitOfWork: passThroughUnitOfWork,
   });
-  return { slotStatuses, store, transitions, eventLifecycle, findings, locks, contests, competitions };
+  return { slotStatuses, store, transitions, eventLifecycle, findings, locks, tiebreakers, contests, competitions };
 }
 
 describe('SlotStatusService.refreshSlots', () => {

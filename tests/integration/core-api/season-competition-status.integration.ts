@@ -472,7 +472,7 @@ describe('an event\'s derivation of its competitions (#3111)', () => {
       const finalMatch = expectDefined(matches[0], 'final');
       await decide(finalMatch.id, 1);
       await getAppPrisma().$transaction((tx) => moveMatchStatus(tx, [finalMatch.id], { from: [MatchStatus.SCHEDULED], to: MatchStatus.COMPLETED }));
-      const { result, statements } = await recordStatements(() => integrationEventDerivations().afterWrite(event.id));
+      const { result, statements } = await recordStatements(() => integrationEventDerivations().afterWrite(event.id, []));
       expect(await competitionRow(fixture.playoffs)).toEqual({ status: SeasonCompetitionStatus.COMPLETED, championParticipantId: finalMatch.sides[0] });
       return { result, counts: statementCounts(statements) };
     };

@@ -1,3 +1,4 @@
+import { recordingDerivations } from '../../support/event-derivations';
 import { jest } from '@jest/globals';
 import { AdminOverrideFact, AdminOverrideKind, gameNumbered, StartPrecision, type AdminOverrideStoredValue, type AdminOverrideSubject, type BackgroundJobRequest, type FactSource, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import type { SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
@@ -44,6 +45,7 @@ function entry({ isTest = false, gameOne = { scheduledDate: null, scheduledDateP
     closeByAdmin: async (id: string, close: { reason: string; closedValue: AdminOverrideStoredValue | null }) => { closed.push({ id, reason: close.reason, closedValue: close.closedValue }); return true; },
   };
   const kickoffEntry = new RootAdminKickoffEntry({
+    derivations: recordingDerivations(),
     sportEvents: { isTestEvent: async () => isTest },
     matches: { findBySportEvent: async () => bracket },
     bracket: { updateMatch },

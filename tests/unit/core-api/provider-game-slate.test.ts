@@ -1,3 +1,4 @@
+import { recordingDerivations } from '../../support/event-derivations';
 import { standingOverrideOn } from '../../support/standing-overrides';
 import { FED_FACTS } from '../../support/fed-facts';
 import { sportEventSlots } from '../../support/sport-play';
@@ -67,7 +68,7 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
     return [name, store.addToField(event.id, team.id).id];
   })) as Record<(typeof TEAMS)[number], string>;
   let sequence = 0;
-  const bracket = new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
+  const bracket = new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, derivations: recordingDerivations(), domainEvents: testDomainEvents(),
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
@@ -83,6 +84,7 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
   const games = store.gameRepo();
   const holds = kickoffHolds(entered, () => games.findBySportEvent(event.id, 'BALLDONTLIE'));
   const service = new ProviderGameSlateService({
+    derivations: recordingDerivations(),
     sportEvents: store.sportEventRepo(),
     matches: store.matchRepo(),
     games,
@@ -577,7 +579,7 @@ describe('ProviderGameSlateService', () => {
         followLoadedBracket: () => Promise.resolve(), isSeatsFed: () => Promise.resolve(false),
       };
       let sequence = 0;
-      const bracket = new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
+      const bracket = new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, derivations: recordingDerivations(), domainEvents: testDomainEvents(),
         sportEvents: store.sportEventRepo(),
         rounds: store.roundRepo(),
         field: store.fieldRepo(),
@@ -591,6 +593,7 @@ describe('ProviderGameSlateService', () => {
       });
       const logger = fakeLogger();
       const service = new ProviderGameSlateService({
+    derivations: recordingDerivations(),
         sportEvents: store.sportEventRepo(),
         matches: store.matchRepo(),
         games: store.gameRepo(),
@@ -925,7 +928,7 @@ describe('ProviderGameSlateService', () => {
         return [name, store.addToField(event.id, side.id).id];
       })) as Field;
       let sequence = 0;
-      const bracket = new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
+      const bracket = new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, derivations: recordingDerivations(), domainEvents: testDomainEvents(),
         sportEvents: store.sportEventRepo(),
         rounds: store.roundRepo(),
         field: store.fieldRepo(),
@@ -938,6 +941,7 @@ describe('ProviderGameSlateService', () => {
         },
       });
       const service = new ProviderGameSlateService({
+    derivations: recordingDerivations(),
         sportEvents: store.sportEventRepo(),
         matches: store.matchRepo(),
         games: store.gameRepo(),

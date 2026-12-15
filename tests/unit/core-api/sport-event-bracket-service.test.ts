@@ -1,3 +1,4 @@
+import { recordingDerivations } from '../../support/event-derivations';
 import { bracketInput, editInput, homeAwayOf, MatchSide, sideNumberOfMatchSide, type HomeAwayBracketInput, withHomeAway } from '../../support/match-sides';
 import { TEST_DATA_SOURCE } from '../../support/fed-facts';
 import { testDomainEvents } from '../../support/domain-events';
@@ -48,7 +49,7 @@ function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.DRAFT, pick
   let sequence = 0;
   const reminderRechecks = jest.fn<ContestRepository['recheckReminders']>().mockResolvedValue(undefined);
   const domainEvents = new RecordingDomainEvents();
-  const service = new SportEventBracketService({ ...NO_BRACKET_SEATS,
+  const service = new SportEventBracketService({ ...NO_BRACKET_SEATS, derivations: recordingDerivations(),
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
@@ -482,7 +483,7 @@ describe('SportEventBracketService.releaseBlockers (reseeded bracket)', () => {
     const seed = (number: number): string => expectDefined(seeds[number - 1]).id;
     // The conference is the competition's seed group, which a gap names.
     store.eventSeedGroups.set(event.id, [{ id: 'AFC', code: 'AFC', name: 'AFC' }]);
-    const service = new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
+    const service = new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, derivations: recordingDerivations(), domainEvents: testDomainEvents(),
       sportEvents: store.sportEventRepo(),
       rounds: store.roundRepo(),
       field: store.fieldRepo(),

@@ -1,3 +1,4 @@
+import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, GameSideStatus, JobTrigger, SeasonSlotStatus, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
@@ -216,11 +217,11 @@ describe('Formula 1 race results from the feed (#2045)', () => {
       session({ runners: [runner('31', 1), runner('32', 2)] }),
     ], SYNCED_PROVIDER_ID);
 
-    expect(outcome.statusMoved).toBe(true);
+    expect(outcome.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED] }]);
     const queued = await prisma.backgroundJob.findMany({ where: { sportEventId: event.id, status: 'QUEUED' }, select: { type: true } });
     expect(queued.map((job) => job.type)).not.toContain(BackgroundJobType.REFRESH_SLOT_STATUS);
     // What the score publisher runs once the batch is written.
-    await integrationEventDerivations().afterWrite(event.id);
+    await integrationEventDerivations().afterWrite(event.id, []);
     const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { seasonSlot: { select: { status: true } } } });
     expect(slot.seasonSlot.status).toBe(SeasonSlotStatus.COMPLETED);
   });

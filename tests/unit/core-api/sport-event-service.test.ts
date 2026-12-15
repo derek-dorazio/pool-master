@@ -1,3 +1,4 @@
+import { recordingDerivations } from '../../support/event-derivations';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { endOfAnswer, jobsOfAnswer } from '../../support/job-answers';
 import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
@@ -85,6 +86,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     () => new Date(),
   );
   const service = new SportEventService({
+    derivations: recordingDerivations(),
     sportEvents,
     sportLeagues: store.sportLeagueRepo(),
     sports: store.sportRepo(),
@@ -92,7 +94,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     seasons: seasons?.(store) ?? store.seasonRepo(),
     rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
     tiers: new SportEventTierService({ sportEvents, tiers: store.tierRepo(), valuations: store.valuationRepo(), field: store.fieldRepo(), matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo(), now: () => new Date() }),
-    bracket: new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
+    bracket: new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, derivations: recordingDerivations(), domainEvents: testDomainEvents(),
       sportEvents,
       rounds: store.roundRepo(),
       field: store.fieldRepo(),

@@ -1,3 +1,4 @@
+import { recordingDerivations } from '../../support/event-derivations';
 import { expect } from '@jest/globals';
 import type { SeasonSlotWindowTarget } from '@poolmaster/shared/db';
 import { BackgroundJobType, SeasonSlotStatus, SlotWindowStatus, type BackgroundJobRequest, type SlotWindow } from '@poolmaster/shared/domain';
@@ -17,6 +18,7 @@ function serviceOver(target: SeasonSlotWindowTarget | null) {
   const writes: Array<[string, SlotWindow]> = [];
   const jobs: BackgroundJobRequest[][] = [];
   const service = new SeasonSlotWindowService({
+    derivations: recordingDerivations(),
     seasons: {
       findSlotWindowTarget: async () => target,
       setSlotWindow: async (seasonSlotId, window, written) => {
