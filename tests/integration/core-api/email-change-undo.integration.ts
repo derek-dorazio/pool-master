@@ -33,6 +33,7 @@ import type {
   MailDeliveryResult,
 } from '../../../packages/core-api/src/modules/email';
 import { hashRefreshToken } from '../../../packages/core-api/src/modules/auth/refresh-token-hash';
+import { rowLocksOver } from '../../support/lock-code';
 
 const APP_BASE_URL = 'https://app.example.test';
 const DAY_MS = 24 * 60 * 60_000;
@@ -72,13 +73,13 @@ function failingWrites(outbox: InMemoryEmailMessages): InMemoryEmailMessages {
  * whose sender these tests deliver from. A failed outbox write still rolls the change back.
  */
 function emailChangesInto(outbox: InMemoryEmailMessages): EmailChangeTransaction {
-  const transaction = new PrismaEmailChangeTransaction(getAppPrisma());
+  const transaction = new PrismaEmailChangeTransaction(getAppPrisma(), rowLocksOver(getAppPrisma()));
   return { run: (work) => transaction.run((repos) => work({ ...repos, emails: { recordMany: (records) => outbox.recordMany(records) } })) };
 }
 
 function build(options: { now?: () => Date; outboxFails?: boolean } = {}) {
   const prisma = getAppPrisma();
-  const users = new PrismaUserRepository(getAppPrisma());
+  const users = new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
   const mail = new RecordingMailDelivery();
   const outbox = options.outboxFails ? failingWrites(inMemoryEmailMessages()) : inMemoryEmailMessages();
   const email = emailServiceOver(mail, outbox);

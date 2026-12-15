@@ -33,6 +33,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
+import { rowLocksOver } from '../../support/lock-code';
 
 // A pick'em entry's game picks against real Postgres (#716): the prediction port's read and its
 // one write (upsert, clear and the week's status, all or none), the database checks the migration
@@ -48,8 +49,8 @@ beforeEach(() => cleanupTestData());
 
 function repos() {
   return {
-    contests: new PrismaContestRepository(getAppPrisma()),
-    entries: new PrismaContestEntryRepository(getAppPrisma()),
+    contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    entries: new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     predictions: new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma()),
   };
 }

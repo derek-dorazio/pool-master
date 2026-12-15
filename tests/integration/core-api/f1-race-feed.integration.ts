@@ -34,6 +34,7 @@ import { integrationLockTimes,
 } from '../helpers';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
+import { rowLocksOver } from '../../support/lock-code';
 
 // Formula 1 from the feed (#2045) against real Postgres: a Grand Prix weekend lands on its Season
 // slot with only the sessions its league plays as Rounds, and the feed's race results land on the
@@ -89,7 +90,7 @@ function monaco(sessions = [
 async function runEventsSync(sportLeagueId: string, events: Array<ProviderEventDetailSummary & { externalId: string }>) {
   const prisma = getAppPrisma();
   const sync = new LeagueEventsSync({
-    sportLeagues: new PrismaSportLeagueRepository(prisma),
+    sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
     seasonSchedule: { listSeasonEvents: async () => events, listLeagueTeams: async () => [], listRegularSeasonGames: async () => [] },
     firstGames: { readFirstGames: async () => [] },
     ratingWindow: { windowSlotsNeeded: async () => [] },
@@ -223,7 +224,7 @@ describe('Formula 1 race results from the feed (#2045)', () => {
     await new SlotStatusService({
       now: () => new Date(),
       slots: new PrismaSlotStatusRepository(getAppPrisma()),
-      contests: new PrismaContestRepository(getAppPrisma()),
+      contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       sportEvents: new PrismaSportEventRepository(getAppPrisma()),
       eventLifecycle: integrationEventLifecycle(),
       domainEvents: testDomainEvents(),

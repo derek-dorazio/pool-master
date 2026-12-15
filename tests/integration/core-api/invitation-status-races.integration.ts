@@ -42,6 +42,7 @@ import {
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests, leagueMembershipCache } from '../helpers';
+import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -134,10 +135,10 @@ function leagueInvitationService(invitations: PrismaLeagueInvitationRepository =
   const prisma = getAppPrisma();
   return new InvitationService({ now: () => new Date(),
     invitations,
-    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
-    leagues: new PrismaLeagueRepository(prisma),
-    joins: new PrismaLeagueJoinTransaction(prisma, leagueMembershipCache),
-    users: new PrismaUserRepository(prisma),
+    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(prisma)),
+    leagues: new PrismaLeagueRepository(prisma, rowLocksOver(prisma)),
+    joins: new PrismaLeagueJoinTransaction(prisma, leagueMembershipCache, rowLocksOver(prisma)),
+    users: new PrismaUserRepository(prisma, rowLocksOver(prisma)),
     contests: { findOpenByLeague: async () => [] },
     memberJoined: { tellJoined: async () => undefined },
     squadMemberships: new PrismaSquadMembershipRepository(prisma),
@@ -154,13 +155,13 @@ function ownerInvitationService(overrides: {
   const prisma = getAppPrisma();
   return new SquadOwnerInvitationService({ now: () => new Date(),
     squadOwnerInvitations: overrides.invitations ?? new PrismaSquadOwnerInvitationRepository(prisma),
-    leagueMemberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
-    squads: new PrismaSquadRepository(prisma),
+    leagueMemberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(prisma)),
+    squads: new PrismaSquadRepository(prisma, rowLocksOver(prisma)),
     squadMemberships: new PrismaSquadMembershipRepository(prisma),
-    users: new PrismaUserRepository(prisma),
-    leagues: new PrismaLeagueRepository(prisma),
+    users: new PrismaUserRepository(prisma, rowLocksOver(prisma)),
+    leagues: new PrismaLeagueRepository(prisma, rowLocksOver(prisma)),
     memberJoined: { tellJoined: async () => undefined },
-    membershipTransaction: overrides.membershipTransaction ?? new PrismaMembershipTransaction(prisma, leagueMembershipCache),
+    membershipTransaction: overrides.membershipTransaction ?? new PrismaMembershipTransaction(prisma, leagueMembershipCache, rowLocksOver(prisma)),
     email: emailServiceInto(),
     appBaseUrl: 'https://app.example.test',
   });
@@ -241,7 +242,7 @@ describe('a co-owner invitation revoked while it is accepted', () => {
     const { leagueId, squadId, commissionerId, invitee } = await leagueWithInvitee('Owner Accept After Revoke');
     const invitation = await ownerInvitation(leagueId, squadId, commissionerId, invitee.email);
     let revoked: string = 'not run';
-    const transaction = new PrismaMembershipTransaction(getAppPrisma(), leagueMembershipCache);
+    const transaction = new PrismaMembershipTransaction(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma()));
     const holdingAccept: MembershipTransaction = {
       run: (work) => transaction.run((repos) => work({
         ...repos,

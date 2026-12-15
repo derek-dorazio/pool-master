@@ -6,10 +6,11 @@
  * column out: the schema default is SCHEDULED.
  */
 
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import type { WithoutStatus } from './without-status';
 import type { SeasonCompetitionMove } from '@poolmaster/shared/db';
 import type { SeasonCompetitionStatusMove } from '@poolmaster/shared/domain';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
 /**
  * Moves the competition, with its champion, while it still has a status the move starts from (or
@@ -19,7 +20,7 @@ import type { SeasonCompetitionStatusMove } from '@poolmaster/shared/domain';
  * - moves: a declared move, from one of its `from` statuses into its `to`
  * - keeps: the status stays, and only the champion changes, while the status is still the one kept
  */
-export async function moveSeasonCompetitionStatus(tx: Prisma.TransactionClient, seasonCompetitionId: string, { status, champion }: SeasonCompetitionMove): Promise<boolean> {
+export async function moveSeasonCompetitionStatus(tx: RepositoryTransactionClient, seasonCompetitionId: string, { status, champion }: SeasonCompetitionMove): Promise<boolean> {
   const moved = await tx.sportLeagueSeasonCompetition.updateMany({
     where: { id: seasonCompetitionId, status: { in: 'keeps' in status ? [status.keeps] : [...status.from] }, championParticipantId: champion.from },
     data: { ...('to' in status && { status: status.to }), championParticipantId: champion.to },
@@ -28,7 +29,7 @@ export async function moveSeasonCompetitionStatus(tx: Prisma.TransactionClient, 
 }
 
 /** Moves the phases still in a status the move starts from; answers the ids this call moved. */
-export async function moveSeasonPhaseStatus(tx: Prisma.TransactionClient, seasonPhaseIds: readonly string[], move: SeasonCompetitionStatusMove): Promise<string[]> {
+export async function moveSeasonPhaseStatus(tx: RepositoryTransactionClient, seasonPhaseIds: readonly string[], move: SeasonCompetitionStatusMove): Promise<string[]> {
   if (seasonPhaseIds.length === 0) return [];
   const rows = await tx.sportLeagueSeasonPhase.updateManyAndReturn({
     where: { id: { in: [...seasonPhaseIds] }, status: { in: [...move.from] } },
@@ -40,7 +41,7 @@ export async function moveSeasonPhaseStatus(tx: Prisma.TransactionClient, season
 
 /** Creates a Season's phases, each in its first status (the column's default). */
 export function createSeasonPhases(
-  db: PrismaClient | Prisma.TransactionClient,
+  db: RepositoryClient | RepositoryTransactionClient,
   rows: readonly WithoutStatus<Prisma.SportLeagueSeasonPhaseCreateManyInput>[],
 ): Prisma.PrismaPromise<Prisma.BatchPayload> {
   return db.sportLeagueSeasonPhase.createMany({ data: [...rows] });
@@ -48,7 +49,7 @@ export function createSeasonPhases(
 
 /** Creates a Season's competitions, each in its first status. Answers them as `select` picks them. */
 export function createSeasonCompetitions<S extends Prisma.SportLeagueSeasonCompetitionSelect>(
-  db: PrismaClient | Prisma.TransactionClient,
+  db: RepositoryClient | RepositoryTransactionClient,
   rows: readonly WithoutStatus<Prisma.SportLeagueSeasonCompetitionCreateManyInput>[],
   select: S,
 ) {
@@ -57,7 +58,7 @@ export function createSeasonCompetitions<S extends Prisma.SportLeagueSeasonCompe
 
 /** Writes the columns other than the status of the Season competitions the caller's filter picks; answers the unsent statement. */
 export function updateSeasonCompetitionsWhere(
-  db: PrismaClient | Prisma.TransactionClient,
+  db: RepositoryClient | RepositoryTransactionClient,
   where: Prisma.SportLeagueSeasonCompetitionWhereInput,
   data: WithoutStatus<Prisma.SportLeagueSeasonCompetitionUncheckedUpdateManyInput>,
 ): Prisma.PrismaPromise<Prisma.BatchPayload> {

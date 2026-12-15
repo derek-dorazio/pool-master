@@ -2,7 +2,6 @@
  * Prisma adapter for ContestEntryRepository port.
  */
 
-import type { Prisma, PrismaClient } from '@prisma/client';
 import type {
   ContestEntryCreate,
   ContestEntryUpdate,
@@ -16,9 +15,10 @@ import type {
   StandingsEmailPositionRepository,
 } from '@poolmaster/shared/db';
 import { ContestEntryStatus, contestHasEntryRoom, squadHasEntryRoom, type ContestEntry, type ContestEntrySlotStatus } from '@poolmaster/shared/domain';
-import { lockContestRow } from './contest-row-lock';
 import { createEntrySlotsAndReturn, writeEntryTiebreaker } from './contest-entry-slot-status';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import type { RowLocks } from './row-locks';
 
 /** An entry's name is unique among its team's entries in a contest, case ignored (citext, #3151). */
 const ENTRY_NAME_KEYS: readonly UniqueIndexKey[] = [{ columns: ['contest_id', 'squad_id', 'name'], key: UniqueKey.CONTEST_ENTRY_NAME }];
@@ -27,7 +27,7 @@ const ENTRY_NAME_KEYS: readonly UniqueIndexKey[] = [{ columns: ['contest_id', 's
 const ENTRY_SLOTS = { slots: { select: { contestSeasonSlotId: true, status: true, submittedAt: true, tiebreakerValue: true } } } as const;
 
 export class PrismaContestEntryRepository implements ContestEntryRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
 
   async findByIdWithSquad(id: string): Promise<ContestEntryWithSquad | null> {
     const row = await this.prisma.contestEntry.findUnique({
@@ -150,7 +150,7 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
   async create(entry: ContestEntryCreate, limits: ContestEntryCreateLimits): Promise<ContestEntryCreateResult> {
     // A new entry's name can be one the team already gave another entry by renaming it.
     return refusingTakenKeys(ENTRY_NAME_KEYS, () => this.prisma.$transaction(async (tx) => {
-      await lockContestRow(tx, entry.contestId);
+      await this.locks.contest(entry.contestId);
       if (await isContestDrawn(tx, entry.contestId)) return { status: 'contestDrawn' };
       // The cap from the contest's expansion, both read under the lock (#980); an expansion
       // takes the same lock, so it is either here or lands after this entry.
@@ -209,7 +209,7 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
   async delete(id: string): Promise<ContestEntryDeleteResult> {
     return this.prisma.$transaction(async (tx) => {
       const { contestId } = await tx.contestEntry.findUniqueOrThrow({ where: { id }, select: { contestId: true } });
-      await lockContestRow(tx, contestId);
+      await this.locks.contest(contestId);
       if (await isContestDrawn(tx, contestId)) return { status: 'contestDrawn' };
       // A roster pick holds its entry without a cascade, so a withdrawn entry's picks go first, in
       // the same change (#2673); its slots, predictions and boxes cascade with it.
@@ -221,7 +221,7 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
 }
 
 /** Whether the contest is drawn: a random draw has dealt (#601), or squares' digits are drawn (#711). */
-async function isContestDrawn(tx: Prisma.TransactionClient, contestId: string): Promise<boolean> {
+async function isContestDrawn(tx: RepositoryTransactionClient, contestId: string): Promise<boolean> {
   const [deals, digits] = await Promise.all([
     tx.contestDraw.count({ where: { contestId } }),
     tx.contestSquaresDraw.count({ where: { contestId } }),
@@ -234,7 +234,7 @@ async function isContestDrawn(tx: Prisma.TransactionClient, contestId: string): 
  * (#877, #3122), so recording it leaves the entry, and the update time its receipts read, as it was.
  */
 export class PrismaStandingsEmailPositionRepository implements StandingsEmailPositionRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findByContest(contestId: string): Promise<Map<string, number>> {
     const rows = await this.prisma.contestEntryStandingsEmailPosition.findMany({

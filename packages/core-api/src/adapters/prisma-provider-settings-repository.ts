@@ -2,9 +2,10 @@
  * The Provider and ProviderLeague tables (#1997): every provider with its leagues in one query,
  * and the Providers page's edits.
  */
-import { Prisma, type PrismaClient } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import type { ProviderSettingsRepository } from '@poolmaster/shared/db';
 import type { ProviderCode, ProviderLeagueSettings, ProviderLeagueSettingsUpdate, ProviderSettings, ProviderSettingsUpdate } from '@poolmaster/shared/domain';
+import type { RepositoryClient } from '../core/repository-client';
 
 const PROVIDER_INCLUDE = {
   leagues: { include: { sport: { select: { sport: true } } }, orderBy: { code: 'asc' } },
@@ -45,7 +46,7 @@ function toProvider(row: ProviderRow): ProviderSettings {
 }
 
 export class PrismaProviderSettingsRepository implements ProviderSettingsRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findAll(): Promise<ProviderSettings[]> {
     const rows = await this.prisma.provider.findMany({ include: PROVIDER_INCLUDE, orderBy: { code: 'asc' } });

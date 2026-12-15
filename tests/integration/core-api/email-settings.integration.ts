@@ -27,6 +27,7 @@ import {
   teardownIntegrationTests,
   restoreSettingsDefaults,
 } from '../helpers';
+import { dueRowClaimsOver } from '../../support/lock-code';
 
 type TestUser = Awaited<ReturnType<typeof createTestUser>>;
 
@@ -140,7 +141,7 @@ describe('league invite by email under the EMAIL_CONFIG setting', () => {
   it('sends nothing already waiting in the outbox once an admin switches email off, and records it skipped', async () => {
     // Queued as an API-only task queues email: recorded, and left for a sender to find.
     const recipientEmail = `queued-then-off-${Date.now()}@integration.test`;
-    const { message } = await new PrismaEmailMessageRepository(getAppPrisma()).record({
+    const { message } = await new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())).record({
       templateKey: 'PASSWORD_CHANGED',
       recipientEmail,
       about: NO_EMAIL_SUBJECT,
@@ -170,7 +171,7 @@ describe('league invite by email under the EMAIL_CONFIG setting', () => {
   it('sends nothing already waiting in the outbox to an address an admin then leaves off "Only send to", and records it skipped', async () => {
     // Queued as an API-only task queues email: recorded, and left for a sender to find.
     const recipientEmail = `queued-then-not-allowed-${Date.now()}@integration.test`;
-    const { message } = await new PrismaEmailMessageRepository(getAppPrisma()).record({
+    const { message } = await new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())).record({
       templateKey: 'PASSWORD_CHANGED',
       recipientEmail,
       about: NO_EMAIL_SUBJECT,

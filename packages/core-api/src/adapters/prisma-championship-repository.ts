@@ -2,11 +2,12 @@
  * Prisma adapter for the ChampionshipRepository port (#863).
  */
 
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import type { ChampionshipRepository, FinalContest, FinalContestFilter, TrophyContest } from '@poolmaster/shared/db';
 import { compareCoveredSlots, contestCountsInCup, ContestStatus, previousSeasonIds, type ContestSquadFinish, type SettledContestSquadFinish, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 import { eventNameIn, eventNamesOf } from './event-names';
+import type { RepositoryClient } from '../core/repository-client';
 
 /** A slot definition with what puts it in play order. */
 const TROPHY_DEFINITION_SELECT = { id: true, key: true, name: true, slotKind: true, weekNumber: true, awardsTrophy: true, ...SLOT_PLACE_SELECT } as const;
@@ -33,7 +34,7 @@ function settledFinishOf({ contest, ...finish }: ContestSquadFinish & { contest:
 }
 
 export class PrismaChampionshipRepository implements ChampionshipRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async replaceContestFinishes(contestId: string, finishes: readonly ContestSquadFinish[]): Promise<number> {
     return this.prisma.$transaction(async (tx) => {

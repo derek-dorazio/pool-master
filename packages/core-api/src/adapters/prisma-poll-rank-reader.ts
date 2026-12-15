@@ -2,12 +2,12 @@
  * A week's stored poll as a ranked pick'em reads it (#2165): each Season slot's poll rows, keyed
  * by the slot's event's field rows, and each league's poll size from its selected provider league.
  */
-import type { PrismaClient } from '@prisma/client';
 import type { UnfinishedRankedContest, PollRankReader } from '@poolmaster/shared/db';
 import { type SeasonSlotPoll, UNFINISHED_CONTEST_STATUSES } from '@poolmaster/shared/domain';
+import type { RepositoryClient } from '../core/repository-client';
 
 export class PrismaPollRankReader implements PollRankReader {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findPollRankCounts(sportLeagueIds: readonly string[]): Promise<Map<string, number>> {
     if (sportLeagueIds.length === 0) return new Map();

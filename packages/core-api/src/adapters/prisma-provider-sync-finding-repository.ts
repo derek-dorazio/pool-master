@@ -3,7 +3,7 @@
  * kind and subject (its NULLS NOT DISTINCT unique index is in the migration).
  */
 import { testSlotName } from '@poolmaster/shared/display-strings';
-import { Prisma, type PrismaClient } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import type {
   ProviderSyncFindingLeagueCount,
   ProviderSyncFindingLeagueValues,
@@ -28,6 +28,7 @@ import {
 import { eventNameIn, eventNamesOf } from './event-names';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { mayFailOnConstraint } from '../core/unit-of-work';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
 const FINDING_INCLUDE = {
   sportLeague: { select: { id: true, name: true, sport: { select: { sport: true, urlSegment: true } } } },
@@ -46,7 +47,7 @@ type FindingRow = Prisma.ProviderSyncFindingGetPayload<{ include: typeof FINDING
 const RAISE_TRIES = 2;
 
 export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async raise(raises: readonly ProviderSyncFindingRaise[], seenAt: Date, jobs: readonly BackgroundJobRequest[] = []): Promise<ProviderSyncFindingOpened[]> {
     const bySubject = new Map(raises.map((raise) => [subjectKey(raise), raise]));
@@ -417,7 +418,7 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
  * and a settle that rolls back leaves it open. `moveSeasonSlotStatus`, the one writer of a slot's
  * status, calls it.
  */
-export async function resolveSlotNotSettledIn(tx: Prisma.TransactionClient, seasonSlotIds: readonly string[], resolvedAt: Date): Promise<number> {
+export async function resolveSlotNotSettledIn(tx: RepositoryTransactionClient, seasonSlotIds: readonly string[], resolvedAt: Date): Promise<number> {
   if (seasonSlotIds.length === 0) return 0;
   const { count } = await tx.providerSyncFinding.updateMany({
     where: openOfKind(ProviderSyncFindingKind.SLOT_NOT_SETTLED, { seasonSlotId: { in: [...seasonSlotIds] } }),
@@ -430,7 +431,7 @@ export async function resolveSlotNotSettledIn(tx: Prisma.TransactionClient, seas
  * A new Season's own resolve (#3303): the league's OPEN NEXT_SEASON_MISSING findings, inside the
  * transaction that adds its next Season, so a rolled-back add leaves them open.
  */
-export async function resolveNextSeasonMissingIn(tx: Prisma.TransactionClient, sportLeagueId: string, resolvedAt: Date): Promise<number> {
+export async function resolveNextSeasonMissingIn(tx: RepositoryTransactionClient, sportLeagueId: string, resolvedAt: Date): Promise<number> {
   const { count } = await tx.providerSyncFinding.updateMany({
     where: openOfKind(ProviderSyncFindingKind.NEXT_SEASON_MISSING, { sportLeagueId }),
     data: resolvedBySync(resolvedAt),
@@ -477,7 +478,7 @@ function movedFromWhere({ sportEventId, providerValue, participantId }: Provider
  * One read of the subjects already kept, one insert of the new ones, one update per severity for
  * the ones seen again, and one more to open the resolved among them.
  */
-async function raiseIn(tx: Prisma.TransactionClient, raises: readonly ProviderSyncFindingRaise[], seenAt: Date): Promise<ProviderSyncFindingOpened[]> {
+async function raiseIn(tx: RepositoryTransactionClient, raises: readonly ProviderSyncFindingRaise[], seenAt: Date): Promise<ProviderSyncFindingOpened[]> {
   const existing = await tx.providerSyncFinding.findMany({
     where: { OR: raises.map(subjectWhere) },
     select: {

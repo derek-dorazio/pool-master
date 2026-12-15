@@ -19,6 +19,7 @@ import { cleanupTestData, drainBackgroundJobs, getAppPrisma, integrationBackgrou
 import { expectJobQueuedAgainWritesNothing, expectSecondRunWritesNothing } from '../run-twice';
 import { matchResults, seasonPlayed, seasonResettled, seasonSettled } from '../season-of-two-weeks';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
+import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -112,7 +113,7 @@ describe('SETTLE_CONTEST job, settling a week long after it finished', () => {
       readConfig,
       appBaseUrl: 'https://app.example.test',
       logger: fakeLogger(),
-      planEntitlements: new PlanEntitlementsService({ leagues: new PrismaLeagueRepository(getAppPrisma()), readConfig: () => PLAN_SETTINGS.defaults({}) }),
+      planEntitlements: new PlanEntitlementsService({ leagues: new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), readConfig: () => PLAN_SETTINGS.defaults({}) }),
     });
     const league = await getPrisma().league.findUniqueOrThrow({ where: { id: season.contest.leagueId }, select: { name: true } });
     // Other suites' contests may be due too; only this league's emails are this test's.

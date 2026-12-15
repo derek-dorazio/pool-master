@@ -443,10 +443,12 @@ Rules:
   controls Prisma has no API for: a row lock, a `SKIP LOCKED` claim, a Postgres advisory lock
   and a savepoint. They live in the lock code alone (the lock module, the claim helper, the job
   lock and the unit of work), which is the only code given a Prisma client that has
-  `$queryRaw` / `$executeRaw`; every repository gets a client type without them (#3154,
-  `architecture-principles.md` §5 *In transition*). `$queryRawUnsafe`, `$executeRawUnsafe` and
-  `Prisma.raw` are never used. Until #3154 lands, `poolmaster/no-raw-sql` and its markers still
-  stand; no new raw statement and no new marker is added outside the lock code.
+  `$queryRaw` / `$executeRaw`; every repository gets a client type without them
+  (`RepositoryClient`, `packages/core-api/src/core/repository-client.ts`), so an adapter that
+  writes SQL does not compile, on its client or inside a `$transaction` callback. An adapter
+  that needs a lock or a claim calls a method of `RowLocks` or `DueRowClaims` with ids; those take
+  no transaction argument and run on the unit of work that is open, and refuse to run with none
+  open. `$queryRawUnsafe`, `$executeRawUnsafe` and `Prisma.raw` are never used.
 - Keep persistence concerns out of handlers.
 - Keep Prisma row shapes from leaking directly into API responses.
 - When Prisma models change, update DTOs, mappers, route schemas, and tests in the same work.

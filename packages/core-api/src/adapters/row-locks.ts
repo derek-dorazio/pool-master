@@ -1,0 +1,174 @@
+/**
+ * Every row lock and transaction advisory lock the app takes (#3154): `SELECT … FOR UPDATE`,
+ * `FOR NO KEY UPDATE` and `pg_advisory_xact_lock`, which Prisma has no API for. One method per
+ * table and strength, so an adapter names what it locks and never writes SQL: an adapter's own
+ * client has no raw statements (`core/repository-client.ts`), and this is one of the few holders
+ * of the full client.
+ *
+ * It takes no transaction argument. The composition root builds it with the app's unit-of-work
+ * client, which sends a raw statement to the transaction of the unit of work that is open
+ * (`core/unit-of-work.ts`), so a lock joins the caller's transaction and lasts until it ends. With
+ * no unit of work open a lock would be released the moment it was taken, so taking one throws.
+ *
+ * `FOR NO KEY UPDATE`, where a lock below takes it, leaves rows that reference the locked one free
+ * to be written: a new row pointing at it takes only a key-share lock, which this does not block.
+ * `FOR UPDATE` conflicts with that key-share lock, for a caller that must see or stop new child rows.
+ */
+import type { Prisma, PrismaClient } from '@prisma/client';
+import { UserStatus, type LeaguePlan } from '@poolmaster/shared/domain';
+import { inUnitOfWork } from '../core/unit-of-work';
+
+export class RowLocks {
+  constructor(private readonly client: Pick<PrismaClient, '$queryRaw' | '$executeRaw'>) {}
+
+  /** The client inside the open unit of work; a lock taken with none open would not be held. */
+  private held(): Pick<PrismaClient, '$queryRaw' | '$executeRaw'> {
+    if (!inUnitOfWork()) throw new Error('A row lock was taken outside a unit of work, where it is released at once. Take it inside the transaction it protects.');
+    return this.client;
+  }
+
+  /**
+   * The contest's row (#644). Recording a random draw and creating or deleting an entry each take
+   * it first, so they run one after the other and the second sees what the first committed: a
+   * draw sees the entry that came in ahead of it, and an entry write sees the draw that closed
+   * the contest.
+   */
+  async contest(contestId: string): Promise<void> {
+    await this.held().$queryRaw`SELECT id FROM "contests" WHERE id = ${contestId}::uuid FOR UPDATE`;
+  }
+
+  /**
+   * Several contests' rows (#646), always in id order, so two writers that lock an overlapping
+   * set of contests cannot each hold one the other is waiting for.
+   */
+  async contests(contestIds: Iterable<string>): Promise<void> {
+    for (const contestId of [...new Set(contestIds)].sort()) {
+      await this.contest(contestId);
+    }
+  }
+
+  /**
+   * The rows of the contests under `contestIds` in one statement, in id order (#1195), for a
+   * caller locking a whole batch. The caller re-reads under the locks whatever it decided on
+   * before them: a writer it waited for has committed by then.
+   */
+  async contestsAtOnce(contestIds: readonly string[]): Promise<void> {
+    if (contestIds.length === 0) return;
+    await this.held().$queryRaw`SELECT id FROM "contests" WHERE id = ANY(${[...contestIds]}::uuid[]) ORDER BY id FOR UPDATE`;
+  }
+
+  /**
+   * One entry's row (#1259). A roster pick change takes it before it reads the entry's picks, so
+   * two changes to one entry run one after the other and the second decides on what the first
+   * wrote: a full roster is never overfilled, and a repeated pick of one golfer finds the first
+   * instead of tripping the one-pick-per-golfer index.
+   */
+  async contestEntry(entryId: string): Promise<void> {
+    await this.held().$queryRaw`SELECT id FROM "contest_entries" WHERE id = ${entryId}::uuid FOR UPDATE`;
+  }
+
+  /**
+   * The member's row, `FOR NO KEY UPDATE` (#1264). A refresh-token rotation and a reuse revoke
+   * each take it first, so they run one after the other: a revoke sees the token a rotation ahead
+   * of it inserted, and a rotation behind a revoke finds its token revoked. An account delete
+   * takes it before deleting the tokens, the same order, so it cannot deadlock with a refresh.
+   */
+  async member(userId: string): Promise<void> {
+    await this.held().$queryRaw`SELECT id FROM "users" WHERE id = ${userId}::uuid FOR NO KEY UPDATE`;
+  }
+
+  /**
+   * The active root admins' rows, `FOR NO KEY UPDATE`, in id order; answers their ids (#2474).
+   * Every write that can take a root admin out of ACTIVE or out of the role takes it first, so
+   * two such writes never deadlock and the second waits for the first to commit. Postgres then
+   * re-checks the WHERE against the committed rows, so the second writer sees the root admins as
+   * they stand after the first.
+   */
+  async activeRootAdmins(): Promise<string[]> {
+    const rows = await this.held().$queryRaw<{ id: string }[]>`
+    SELECT id FROM "users"
+    WHERE is_root_admin = true AND status = ${UserStatus.ACTIVE}::"UserStatus"
+    ORDER BY id
+    FOR NO KEY UPDATE`;
+    return rows.map((row) => row.id);
+  }
+
+  /** The league's row, `FOR UPDATE`: a plan change, or a contest counted against its plan's cap. */
+  async league(leagueId: string): Promise<void> {
+    await this.held().$queryRaw`SELECT id FROM "leagues" WHERE id = ${leagueId}::uuid FOR UPDATE`;
+  }
+
+  /** The league's row, `FOR NO KEY UPDATE`: a join or a membership change. */
+  async leagueForMembership(leagueId: string): Promise<void> {
+    await this.held().$queryRaw`SELECT id FROM "leagues" WHERE id = ${leagueId}::uuid FOR NO KEY UPDATE`;
+  }
+
+  /**
+   * The rows, in id order, of the leagues on `plan` whose plan renews after `after` and before
+   * `before`; answers their ids. The lock re-checks each row's date once it is free.
+   */
+  async leaguesRenewingBetween(plan: LeaguePlan, after: Date, before: Date): Promise<string[]> {
+    const rows = await this.held().$queryRaw<{ id: string }[]>`
+        SELECT id FROM "leagues"
+        WHERE "plan_renews_at" > ${after} AND "plan_renews_at" < ${before}
+          AND "plan" = ${plan}::"PrismaLeaguePlan"
+        ORDER BY id
+        FOR UPDATE`;
+    return rows.map((row) => row.id);
+  }
+
+  /**
+   * The rows, in id order, of the leagues on a paid plan that renewed at or before `now`; answers
+   * each with its plan. The lock re-checks each row, so one extended meanwhile is left out.
+   */
+  async leaguesWithEndedPlans(now: Date): Promise<Array<{ id: string; plan: LeaguePlan }>> {
+    return this.held().$queryRaw<Array<{ id: string; plan: LeaguePlan }>>`
+        SELECT id, plan FROM "leagues"
+        WHERE "plan_renews_at" <= ${now} AND plan <> 'FREE'
+        ORDER BY id
+        FOR UPDATE`;
+  }
+
+  /** The sport league's row, `FOR UPDATE`; false when there is no such sport league. */
+  async sportLeague(sportLeagueId: string): Promise<boolean> {
+    const locked = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "sport_leagues" WHERE id = ${sportLeagueId}::uuid FOR UPDATE`;
+    return locked.length > 0;
+  }
+
+  /** The participant's row, `FOR UPDATE`; false when there is no such participant. */
+  async participant(participantId: string): Promise<boolean> {
+    const locked = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "participants" WHERE id = ${participantId}::uuid FOR UPDATE`;
+    return locked.length > 0;
+  }
+
+  /** The row of the platform runtime config under `configKey`, when there is one. */
+  async platformRuntimeConfig(configKey: string): Promise<void> {
+    await this.held().$queryRaw`SELECT id FROM "platform_runtime_configs" WHERE "config_key" = ${configKey} FOR UPDATE`;
+  }
+
+  /**
+   * The Season's roster rows of `participantIds`, in id order (#3302), as an unsent statement:
+   * the caller puts it first in its batch transaction (`$transaction([...])`), so it runs in that
+   * transaction. The roster sync and the player rating job each write many of one Season's rows;
+   * each takes the rows' locks first, in one statement, so two writers of overlapping rows wait
+   * for each other instead of each holding a row the other needs.
+   */
+  seasonRosterRowsOfPlayers(sportLeagueSeasonId: string, participantIds: readonly string[]): Prisma.PrismaPromise<unknown> {
+    return this.client.$queryRaw`SELECT id FROM "sport_league_season_participant_teams" WHERE sport_league_season_id = ${sportLeagueSeasonId}::uuid AND participant_id = ANY(${[...participantIds]}::uuid[]) ORDER BY id FOR UPDATE`;
+  }
+
+  /** The roster rows `rosterRowIds`, in id order (#3302), as an unsent statement for the caller's batch transaction. */
+  rosterRows(rosterRowIds: readonly string[]): Prisma.PrismaPromise<unknown> {
+    return this.client.$queryRaw`SELECT id FROM "sport_league_season_participant_teams" WHERE id = ANY(${[...rosterRowIds]}::uuid[]) ORDER BY id FOR UPDATE`;
+  }
+
+  /**
+   * A transaction advisory lock per Game, in id order, for a rewrite of the Games' player stat
+   * lines. Not the Games' row locks: the score sync updates an event's Games in the feed's order,
+   * and a row lock taken here in another order would deadlock with it. A hash collision only
+   * makes two unrelated writes wait for each other.
+   */
+  async gamePlayerStatsOf(gameIds: readonly string[]): Promise<void> {
+    await this.held().$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(id::text, 0)) FROM unnest(${[...gameIds].sort()}::uuid[]) AS id ORDER BY id`;
+  }
+}

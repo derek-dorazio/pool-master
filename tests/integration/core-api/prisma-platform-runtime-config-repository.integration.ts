@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { PrismaPlatformRuntimeConfigRepository } from '../../../packages/core-api/src/adapters';
 import { cleanupTestData, createTestUser, getAppPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -15,7 +16,7 @@ beforeEach(() => cleanupTestData());
 describe('PrismaPlatformRuntimeConfigRepository.findRecentChanges', () => {
   it('reads a setting\'s latest changes newest first up to the limit, and leaves out another setting\'s', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
-    const repository = new PrismaPlatformRuntimeConfigRepository(getAppPrisma());
+    const repository = new PrismaPlatformRuntimeConfigRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
     const key = `test.settings.${randomUUID().slice(0, 8)}`;
     const other = `test.other.${randomUUID().slice(0, 8)}`;
     for (const value of [1, 2, 3]) {

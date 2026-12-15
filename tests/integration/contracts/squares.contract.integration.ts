@@ -15,6 +15,7 @@ import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardo
 import { describeRepositoryContract } from '../repository-contract';
 import { seedSquaresContest, SQUARES_KICKOFF } from '../squares-fixture';
 import { gameLocksAt, refreshEventLocks } from '../event-locks';
+import { rowLocksOver } from '../../support/lock-code';
 
 const HOUR = 60 * 60 * 1000;
 const KICKOFF = SQUARES_KICKOFF;
@@ -56,8 +57,8 @@ async function postgresWorld(): Promise<SquaresWorld> {
   const prisma = getPrisma();
   const games = new Map<string, string>();
   return {
-    squares: new PrismaSquaresRepository(getAppPrisma()),
-    contests: new PrismaContestRepository(getAppPrisma()),
+    squares: new PrismaSquaresRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     board: async () => {
       const fixture = await seedSquaresContest();
       games.set(fixture.contestId, fixture.gameId);

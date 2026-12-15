@@ -27,6 +27,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
+import { dueRowClaimsOver } from '../../support/lock-code';
 
 type QueuedRecord = Extract<EmailMessageRecord, { status: 'QUEUED' }>;
 
@@ -62,7 +63,7 @@ function firstClaimOf(id: string) {
 }
 
 function repository() {
-  return new PrismaEmailMessageRepository(getAppPrisma());
+  return new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
 }
 
 beforeAll(async () => {

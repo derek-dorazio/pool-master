@@ -3,13 +3,13 @@
  * sport leagues, and the event email settings saved with them.
  */
 
-import type { PrismaClient } from '@prisma/client';
 import type { LeagueFavoriteSportLeagueRepository } from '@poolmaster/shared/db';
 import type { EventEmailDelivery, Sport } from '@poolmaster/shared/domain';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
+import type { RepositoryClient } from '../core/repository-client';
 
 export class PrismaLeagueFavoriteSportLeagueRepository implements LeagueFavoriteSportLeagueRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   /** One read, with each favorite's sport league and sport for the order. */
   async findByLeague(leagueId: string): Promise<{ sportLeagueId: string; sport: Sport }[]> {

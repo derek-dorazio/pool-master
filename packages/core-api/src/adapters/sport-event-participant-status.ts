@@ -5,9 +5,10 @@
  * creates or changes a field row through them.
  */
 
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
-type Db = PrismaClient | Prisma.TransactionClient;
+type Db = RepositoryClient | RepositoryTransactionClient;
 
 /** Creates the field rows; answers the unsent statement. */
 export function createFieldRows(db: Db, rows: readonly Prisma.SportEventParticipantCreateManyInput[]): Prisma.PrismaPromise<Prisma.BatchPayload> {

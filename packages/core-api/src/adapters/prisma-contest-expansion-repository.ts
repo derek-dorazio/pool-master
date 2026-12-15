@@ -1,15 +1,15 @@
-import type { PrismaClient } from '@prisma/client';
 import type {
   ContestExpansionRepository,
   ContestExpansionState,
   ContestExpansionWrite,
   ContestExpansionWriteResult,
 } from '@poolmaster/shared/db';
-import { lockContestRow } from './contest-row-lock';
+import type { RepositoryClient } from '../core/repository-client';
+import type { RowLocks } from './row-locks';
 
 /** Contest expansions and their payment history lines (#980, #987). */
 export class PrismaContestExpansionRepository implements ContestExpansionRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
 
   async findState(contestId: string): Promise<ContestExpansionState> {
     const [expansion, entryCount, paid] = await Promise.all([
@@ -33,7 +33,7 @@ export class PrismaContestExpansionRepository implements ContestExpansionReposit
   async expand(write: ContestExpansionWrite): Promise<ContestExpansionWriteResult> {
     return this.prisma.$transaction(async (tx) => {
       // The lock entries are counted under, so an entry waiting on it sees the new cap.
-      await lockContestRow(tx, write.contestId);
+      await this.locks.contest(write.contestId);
       const highest = await tx.contestExpansion.aggregate({
         where: { contestId: write.contestId },
         _max: { entriesPerContest: true },

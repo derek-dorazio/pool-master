@@ -13,6 +13,7 @@ import { sportPlay } from '../../support/sport-play';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { deleteTestSportLeagues } from '../../support/test-slots';
+import { rowLocksOver } from '../../support/lock-code';
 
 const leagues: string[] = [];
 beforeAll(() => setupIntegrationTests());
@@ -81,7 +82,7 @@ describe('roster sync and player rating on one Season (#3302)', () => {
     await holding;
 
     // The sync moves the lower row's player (to forward) and marks both players seen.
-    const rosterSync = new PrismaSportLeagueRosterRepository(getAppPrisma()).applyRoster({
+    const rosterSync = new PrismaSportLeagueRosterRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).applyRoster({
       sportLeagueId, sportLeagueSeasonId, providerId: BALLDONTLIE_TEST_PROVIDER_ID,
       newPlayers: [], renamedPlayers: [], newRows: [],
       movedRows: [{ participantId: low.participantId, seasonTeamId, sportLeaguePositionId: forwardId }],
@@ -89,7 +90,7 @@ describe('roster sync and player rating on one Season (#3302)', () => {
     });
     await pause(500);
     // The rating job writes the higher row's rating first: one statement per distinct rating.
-    const ratingWrite = new PrismaPlayerRatingRepository(getAppPrisma()).writeRatings({
+    const ratingWrite = new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).writeRatings({
       writes: [{ rosterRowId: high.id, rating: 1.5 }, { rosterRowId: low.id, rating: 2.5 }],
       ratingAsOfSeasonSlotId: null,
       ratedAt: new Date(),

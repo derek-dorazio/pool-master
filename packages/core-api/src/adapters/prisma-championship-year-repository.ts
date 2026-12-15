@@ -3,7 +3,7 @@
  * and what the hourly year check reads to settle them.
  */
 
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import type { ChampionshipYearRepository, ChampionshipYearRow, ChampionshipYearUnfinishedContest } from '@poolmaster/shared/db';
 import {
   CHAMPIONSHIP_YEAR_INITIAL_STATUS,
@@ -14,6 +14,7 @@ import {
   SeasonSlotStatus,
 } from '@poolmaster/shared/domain';
 import { neverOpeningDraft } from './never-opening-draft';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
 /** The daily check's one move: an OPEN year is settled. */
 const SETTLE: ChampionshipYearStatusMove<typeof ChampionshipYearStatus.SETTLED> = { from: [ChampionshipYearStatus.OPEN], to: ChampionshipYearStatus.SETTLED };
@@ -23,7 +24,7 @@ const SETTLE: ChampionshipYearStatusMove<typeof ChampionshipYearStatus.SETTLED> 
  * repository calls it with the first Season that names the year, in the same transaction. This
  * file is the one writer of `ChampionshipYear` rows.
  */
-export function ensureChampionshipYear(db: PrismaClient | Prisma.TransactionClient, year: number): Prisma.PrismaPromise<Prisma.BatchPayload> {
+export function ensureChampionshipYear(db: RepositoryClient | RepositoryTransactionClient, year: number): Prisma.PrismaPromise<Prisma.BatchPayload> {
   return db.championshipYear.createMany({ data: [{ id: year, status: CHAMPIONSHIP_YEAR_INITIAL_STATUS }], skipDuplicates: true });
 }
 
@@ -31,7 +32,7 @@ export function ensureChampionshipYear(db: PrismaClient | Prisma.TransactionClie
 const NO_SLOTS = { _count: { _all: 0, endsAt: 0 }, _max: { endsAt: null } } as const;
 
 export class PrismaChampionshipYearRepository implements ChampionshipYearRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findAll(): Promise<ChampionshipYearRow[]> {
     const rows = await this.prisma.championshipYear.findMany({ select: { id: true, status: true, settledAt: true }, orderBy: { id: 'desc' } });

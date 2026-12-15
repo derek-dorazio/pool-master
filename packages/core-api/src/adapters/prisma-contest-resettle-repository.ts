@@ -4,11 +4,12 @@
  * (#3300), and each contest's re-settle recorded on it with its follow-up jobs.
  */
 
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import type { ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter, SeasonSlotOfSeason } from '@poolmaster/shared/db';
 import { ContestStatus, type BackgroundJobRequest, type SlotResettleConsequence } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { contestReachOf, updateContest } from './prisma-contest-repository';
+import type { RepositoryClient } from '../core/repository-client';
 
 /**
  * The contests a Re-settle of the slot reaches: those covering it that match `contests`, which each
@@ -40,7 +41,7 @@ function closedYearOfSeasonWhere(sportLeagueSeasonId: string): Prisma.LeagueCham
 }
 
 export class PrismaContestResettleRepository implements ContestResettleRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findCandidates(seasonSlotId: string, only?: ResettleCandidateFilter): Promise<ResettleCandidate[]> {
     // The slot's Season first, so the contests' slot rows are found by their (Season, slot) index.

@@ -12,6 +12,7 @@ import { EMAIL_SETTINGS, EmailSender } from '../../../packages/core-api/src/modu
 import { queryBudgetViolation } from '../../support/query-budget';
 import { buildTestFastify } from '../../support/test-fastify';
 import { z } from 'zod';
+import { dueRowClaimsOver } from '../../support/lock-code';
 
 // The per-request query budget against Postgres (#1244): each request counts the Prisma queries
 // it makes, its log line carries the count and the database time, and a request over the budget
@@ -35,7 +36,7 @@ const usageByUrl = new Map<string, RequestQueryUsage | undefined>();
 let backgroundDone: Promise<void>;
 // The app's email sender over the counted client: a request that queues an email wakes it.
 const emailSender = new EmailSender({ now: () => new Date(),
-  messages: new PrismaEmailMessageRepository(prisma),
+  messages: new PrismaEmailMessageRepository(prisma, dueRowClaimsOver(prisma)),
   transport: { providerName: 'smtp', send: () => Promise.resolve({ provider: 'smtp' }) },
   readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
 });

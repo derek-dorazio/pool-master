@@ -50,6 +50,7 @@ import { moveEventStatus } from '../../support/sport-event-status';
 import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 
 // The event-core write ports and the FIELD Game port (#236, #2008) against real Postgres:
 // what each write leaves in the tables, that "all or none" is all or none, and that
@@ -80,7 +81,7 @@ function repos() {
     tiers: new PrismaSportEventSlotTierRepository(getAppPrisma()),
     valuations: new PrismaSportEventSlotParticipantValuationRepository(getAppPrisma()),
     fieldGames: new PrismaFieldGameRepository(getAppPrisma()),
-    participants: new PrismaParticipantRepository(getAppPrisma()),
+    participants: new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     mappings: new PrismaParticipantProviderMappingRepository(getAppPrisma()),
   };
 }
@@ -915,7 +916,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
   });
 
   function sweeper() {
-    const jobs = new PrismaBackgroundJobRepository(getAppPrisma());
+    const jobs = new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
     return {
       jobs,
       scheduler: runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ sweeps,

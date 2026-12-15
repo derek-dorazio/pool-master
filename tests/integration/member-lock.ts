@@ -3,7 +3,8 @@
  * refresh-token rotation, a reuse revoke or an account delete would, and releases it on cue.
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { lockMemberRow } from '../../packages/core-api/src/adapters';
+import { unitOfWorkClient } from '../../packages/core-api/src/core/unit-of-work';
+import { rowLocksOver } from '../support/lock-code';
 
 type Work = (tx: Prisma.TransactionClient) => Promise<unknown>;
 
@@ -17,9 +18,11 @@ export function holdMemberLock(prisma: PrismaClient, userId: string, work: Work 
   const ready = new Promise<number>((resolve) => { signalReady = resolve; });
   let releaseWith!: (last: Work) => void;
   const released = new Promise<Work>((resolve) => { releaseWith = resolve; });
-  const committed = prisma.$transaction(async (tx) => {
+  // The lock joins the unit of work that is open, so the holder's transaction is one.
+  const client = unitOfWorkClient(prisma, 'allow');
+  const committed = client.$transaction(async (tx) => {
     const [{ pid }] = await tx.$queryRaw<[{ pid: number }]>`SELECT pg_backend_pid() AS pid`;
-    await lockMemberRow(tx, userId);
+    await rowLocksOver(client).member(userId);
     await work(tx);
     signalReady(pid);
     await (await released)(tx);
