@@ -127,7 +127,7 @@ describe('ingestion provider and run handlers', () => {
       .rejects.toMatchObject({ statusCode: 409, code: 'PROVIDER_LEAGUE_CODE_TAKEN' });
   });
 
-  it('loads a document that fits its kind: the decoded document, the body as sent and the caller go to the load, and its answer is sent with 202', async () => {
+  it('loads a document that fits its kind: the decoded document and the caller go to the load, and its answer is sent with 202', async () => {
     const documents = { load: jest.fn().mockResolvedValue({ providerDocumentId: 'doc-1', syncsQueued: 2 }) };
     const body = eventsDocumentWire();
 
@@ -136,7 +136,6 @@ describe('ingestion provider and run handlers', () => {
     expect(loaded).toMatchObject({ statusCode: 202, body: { providerDocumentId: 'doc-1', syncsQueued: 2 } });
     expect(documents.load).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'EVENTS', events: [expect.objectContaining({ startDate: new Date(body.events[0].startDate) })] }),
-      body,
       'admin-1',
     );
   });

@@ -82,7 +82,7 @@ export function createIngestionHandlers(
     if (!parsed.success) {
       return sendError(reply, 400, 'FST_ERR_VALIDATION', parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; '));
     }
-    const loaded = await providerDocuments.load(parsed.data, request.body, requireAuthUser(request).userId);
+    const loaded = await providerDocuments.load(parsed.data, requireAuthUser(request).userId);
     const response: ProviderDocumentLoadResponse = loaded;
     return reply.code(202).send(response);
   }

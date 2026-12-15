@@ -54,8 +54,8 @@ export class PrismaProviderDocumentRepository implements ProviderDocumentReposit
   async findNewest(providerLeagueIds: readonly string[], scope: ProviderDocumentScope): Promise<StoredProviderDocument | null> {
     if (providerLeagueIds.length === 0) return null;
     const ofScope = 'providerSeasonId' in scope
-      ? { syncKind: scope.syncKind, providerSeasonId: scope.providerSeasonId }
-      : { syncKind: scope.syncKind, eventReadId: scope.eventReadId };
+      ? { syncKind: scope.syncKind, providerSeasonId: scope.providerSeasonId, eventReadId: null }
+      : { syncKind: scope.syncKind, providerSeasonId: null, eventReadId: scope.eventReadId };
     return this.prisma.providerDocument.findFirst({
       where: { providerLeagueId: { in: [...providerLeagueIds] }, ...ofScope },
       orderBy: [{ loadedAt: 'desc' }, { id: 'desc' }],

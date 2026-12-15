@@ -1518,6 +1518,7 @@ export const enUS = {
     PLATFORM_TIER_PROFILE_NOT_FOUND: 'Tier profile not found.',
     PLAYER_TIER_PROFILE_NOT_BY_RATING: 'A player tier profile must order players by rating first.',
     PROFILE_FIRST_SOURCES_DIFFER: 'The tier profile and the pricing profile must start with the same order source.',
+    PROVIDER_LEAGUE_DISABLED: 'This provider league is switched off. Enable it on the Providers page first.',
     PROVIDER_DOCUMENT_FIELD_NOT_LOADED: 'Load the field document for this id first: it names the games these scores are for.',
     PROVIDER_DOCUMENT_NOTHING_TO_SYNC: 'Nothing takes this sync now, so the document was not loaded.',
     PROVIDER_DOCUMENT_SCOPE_UNKNOWN: 'Nothing synced from this provider league has the id the document names.',

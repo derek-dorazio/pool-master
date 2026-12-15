@@ -16,7 +16,8 @@ import {
   type ProviderLeagueSettings,
   type ProviderSettings,
 } from '@poolmaster/shared/domain';
-import { PROVIDER_DOCUMENT_SHAPE_VERSIONS, type ProviderDocument, type ProviderDocumentWire } from '@poolmaster/shared/dto';
+import { z } from 'zod';
+import { PROVIDER_DOCUMENT_SHAPE_VERSIONS, ProviderDocumentSchema, type ProviderDocument } from '@poolmaster/shared/dto';
 import type { Clock } from '../../core/clock';
 import type { ProviderSettingsStore } from './provider-settings-store';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
@@ -28,6 +29,7 @@ import { syncEventBoxScoresJob } from './stats/event-box-score-sync-job';
 export type ProviderDocumentErrorCode =
   | 'PROVIDER_NOT_FOUND'
   | 'PROVIDER_LEAGUE_NOT_FOUND'
+  | 'PROVIDER_LEAGUE_DISABLED'
   | 'PROVIDER_TAKES_NO_DOCUMENTS'
   | 'PROVIDER_DOCUMENT_SHAPE_VERSION'
   | 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN'
@@ -37,6 +39,7 @@ export type ProviderDocumentErrorCode =
 const STATUS_BY_CODE: Record<ProviderDocumentErrorCode, number> = {
   PROVIDER_NOT_FOUND: 404,
   PROVIDER_LEAGUE_NOT_FOUND: 404,
+  PROVIDER_LEAGUE_DISABLED: 422,
   PROVIDER_TAKES_NO_DOCUMENTS: 422,
   PROVIDER_DOCUMENT_SHAPE_VERSION: 422,
   PROVIDER_DOCUMENT_SCOPE_UNKNOWN: 422,
@@ -88,17 +91,19 @@ export class ProviderDocumentService {
   constructor(private readonly deps: ProviderDocumentServiceDeps) {}
 
   /**
-   * Stores a validated document and starts its kind's syncs. `wire` is the document as it was
-   * sent, which is what is stored; `document` is the same document decoded.
+   * Stores a validated document and starts its kind's syncs. What is stored is the document
+   * encoded back through its schema: exactly the checked shape, without any key the schema does
+   * not name.
    *
    * 404 PROVIDER_NOT_FOUND, PROVIDER_LEAGUE_NOT_FOUND (naming the code); 422
    * PROVIDER_TAKES_NO_DOCUMENTS for a provider the API calls over the network; 422
+   * PROVIDER_LEAGUE_DISABLED for a league that is switched off, whose syncs could only fail; 422
    * PROVIDER_DOCUMENT_SCOPE_UNKNOWN when nothing synced from the provider league has the id the
    * document names; 422 PROVIDER_DOCUMENT_FIELD_NOT_LOADED for game scores whose event read id
    * has no FIELD document, which names the games each event takes; 422 PROVIDER_DOCUMENT_NOTHING_TO_SYNC when what has it takes no sync of the
    * kind now. A refused load stores nothing.
    */
-  async load(document: ProviderDocument, wire: ProviderDocumentWire, loadedByUserId: string): Promise<ProviderDocumentLoad> {
+  async load(document: ProviderDocument, loadedByUserId: string): Promise<ProviderDocumentLoad> {
     // A league another task added seconds ago is not among the rows held yet: they are read once more before it is called unknown.
     const leagueOf = (rows: ProviderSettings | undefined) => rows?.leagues.find((each) => each.code === document.providerLeagueCode);
     const league = await this.deps.providers.lookingAgain(() => leagueOf(this.deps.providers.byCode(document.providerCode)));
@@ -110,13 +115,16 @@ export class ProviderDocumentService {
     if (league === undefined) {
       throw new ProviderDocumentError(`${provider.name} has no league with the code "${document.providerLeagueCode}".`, 'PROVIDER_LEAGUE_NOT_FOUND');
     }
+    if (!league.isEnabled) {
+      throw new ProviderDocumentError(`${provider.name}'s league ${league.name} is switched off, so nothing syncs from it. Enable it on the Providers page first.`, 'PROVIDER_LEAGUE_DISABLED');
+    }
     const start: JobStart = { trigger: JobTrigger.ADMIN, startedByUserId: loadedByUserId };
     const jobs = await this.syncJobs(document, provider, league, start);
     const stored = await this.deps.documents.store({
       providerLeagueId: league.id,
       scope: scopeOf(document),
       shapeVersion: document.shapeVersion,
-      document: wire,
+      document: z.encode(ProviderDocumentSchema, document),
       loadedByUserId,
       loadedAt: this.deps.now(),
     }, jobs);

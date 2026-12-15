@@ -204,6 +204,33 @@ describe('loadProviderDocument (#3282)', () => {
     expect(await getPrisma().backgroundJob.count()).toBe(0);
   });
 
+  it('refuses a document for a provider league switched off on the Providers page (422 PROVIDER_LEAGUE_DISABLED), storing nothing and queuing nothing', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const providerLeague = await addedProviderLeague(admin.headers);
+    await mappedLeague(providerLeague);
+    const off = await getApp().inject({ method: 'PATCH', url: `/api/v1/ingestion/provider-settings/${(await poolmaster()).id}/leagues/${providerLeague.id}`, headers: admin.headers, payload: JSON.stringify({ isEnabled: false }) });
+    expect(off.statusCode).toBe(200);
+
+    const res = await holdingBackgroundJobs(() => load(eventsDocumentWire({ providerLeagueCode: providerLeague.code, providerSeasonId: SEASON_ID }), admin.headers));
+
+    expect(res.statusCode).toBe(422);
+    expect(zErrorEnvelope.parse(res.json()).error).toMatchObject({ code: 'PROVIDER_LEAGUE_DISABLED', message: expect.stringContaining(providerLeague.name) as unknown });
+    expect(await getPrisma().providerDocument.count()).toBe(0);
+    expect(await getPrisma().backgroundJob.count()).toBe(0);
+  });
+
+  it('stores the document as checked, without a key its schema does not name', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const providerLeague = await addedProviderLeague(admin.headers);
+    await mappedLeague(providerLeague);
+    const document = eventsDocumentWire({ providerLeagueCode: providerLeague.code, providerSeasonId: SEASON_ID });
+
+    const res = await holdingBackgroundJobs(() => load({ ...document, notInTheSchema: 'kept out' }, admin.headers));
+
+    expect(res.statusCode).toBe(202);
+    expect((await documentsOf(providerLeague.id)).map((row) => row.document)).toEqual([document]);
+  });
+
   it('refuses a field document for an event the events sync has not made (422 PROVIDER_DOCUMENT_SCOPE_UNKNOWN naming the id), storing nothing', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const providerLeague = await addedProviderLeague(admin.headers);

@@ -220,6 +220,7 @@ answers 202 with `{ providerDocumentId, syncsQueued }`. The jobs are the ones Sy
 load shows on Activity like any sync. Refusals store nothing: 400 naming each field that does not
 fit, 422 `PROVIDER_DOCUMENT_SHAPE_VERSION` for a `shapeVersion` that is not the kind's current one,
 404 `PROVIDER_LEAGUE_NOT_FOUND`, 422 `PROVIDER_TAKES_NO_DOCUMENTS` for a called provider, 422
+`PROVIDER_LEAGUE_DISABLED` for a provider league that is switched off, 422
 `PROVIDER_DOCUMENT_SCOPE_UNKNOWN` when nothing synced from the provider league has the id the
 document names (a `FIELD` document before the `EVENTS` document that makes its event), 422
 `PROVIDER_DOCUMENT_FIELD_NOT_LOADED` for game scores under an id with no `FIELD` document loaded

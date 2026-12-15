@@ -7085,8 +7085,8 @@ model SportLeagueSeasonCompetitionSlotGameProviderMapping {
 
 /// One document loaded for a provider league (#3282): what a provider whose reads return loaded
 /// documents answers for one sync kind and scope. The newest row of a provider league, kind and
-/// scope (by `loadedAt`, then `id`) is the provider's current answer; older rows are history, pruned
-/// as sync run details are, and the newest of a scope is never pruned. The scope is the provider's
+/// scope (by `loadedAt`, then `id`) is the provider's current answer; older rows are history. Every
+/// load is kept today: nothing prunes this table yet (#3372). The scope is the provider's
 /// own ids, the ones `SportDataProvider`'s reads are asked with: a Season for EVENTS and ROSTER, the
 /// id an event is read by for FIELD, SCORES and BOX_SCORES (a CHECK pairs each kind with its scope).
 /// Written only by `PrismaProviderDocumentRepository`, from the load route.

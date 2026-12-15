@@ -104,7 +104,7 @@ function setup({
     jobs: queue,
     now: () => NOW,
   });
-  const load = (wire: ProviderDocumentWire) => service.load(ProviderDocumentSchema.decode(wire), wire, ADMIN);
+  const load = (wire: ProviderDocumentWire) => service.load(ProviderDocumentSchema.decode(wire), ADMIN);
   return { load, stored, documents, wake, reread };
 }
 
@@ -122,6 +122,23 @@ describe('ProviderDocumentService.load', () => {
     expect(stored[0].write).toEqual({ providerLeagueId: LEAGUE.id, scope: { syncKind: 'EVENTS', providerSeasonId: DOCUMENT_SEASON_ID }, shapeVersion: 1, document: wire, loadedByUserId: ADMIN, loadedAt: NOW });
     expect(stored[0].jobs.map((job) => [job.type, job.payload])).toEqual(seasons.map((season) => [BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: 'SEASON', ...season }]));
     expect(wake).toHaveBeenCalledTimes(1);
+  });
+
+  it('stores exactly the checked shape: a key the document schema does not name is not stored', async () => {
+    const { load, stored } = setup({ seasons: [{ sportLeagueId: randomUUID(), sportLeagueSeasonId: randomUUID() }] });
+    const wire = eventsDocumentWire();
+
+    await load({ ...wire, notInTheSchema: 'x'.repeat(100) } as ProviderDocumentWire);
+
+    expect(stored[0].write.document).toEqual(wire);
+  });
+
+  it('refuses a document for a provider league that is switched off (422 PROVIDER_LEAGUE_DISABLED), storing nothing and reading no target', async () => {
+    const { load, stored, documents } = setup({ providers: [{ ...POOLMASTER, leagues: [{ ...LEAGUE, isEnabled: false }] }] });
+
+    await expect(load(eventsDocumentWire())).rejects.toMatchObject({ statusCode: 422, code: 'PROVIDER_LEAGUE_DISABLED', message: expect.stringContaining(LEAGUE.name) as unknown });
+    expect(stored).toEqual([]);
+    expect(documents.findSeasonTargets).not.toHaveBeenCalled();
   });
 
   it('starts every sync as the admin who loaded the document, keyed to the document\'s provider', async () => {
