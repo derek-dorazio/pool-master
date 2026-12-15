@@ -79,7 +79,7 @@ export class EventSyncJobs {
     if (payload.of === EventSyncOf.SUBMITTED_RUN) {
       return this.runSubmitted(payload.syncRunId, feed, context, { ...scope, kind, sportEventId: event.id });
     }
-    if (this.deps.registry.forEvent(feedRef.providerId, feedScope) === null) {
+    if (this.deps.registry.forEvent(feedScope) === null) {
       this.deps.logger?.info({ ...scope, kind, sportEventId: event.id }, 'Skipped an event sync because its provider is not running here');
       return NOTHING_CHANGED;
     }

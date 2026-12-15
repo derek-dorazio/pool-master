@@ -5,7 +5,7 @@
  * after the task started reads the same as one a migration added.
  */
 import type { Prisma } from '@prisma/client';
-import { providerSourceIdOf, type ProviderLeagueWithProvider, type SportLeagueFeedMapping, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
+import { providerSourceIdOf, type ProviderConnection, type ProviderLeagueWithProvider, type SportLeagueFeedMapping, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 
 /** A sport league's selected provider mapping with its provider league and that league's provider. */
 const SELECTED_MAPPING_SELECT = {
@@ -61,18 +61,25 @@ export const PROVIDER_LEAGUE_WITH_PROVIDER_SELECT = {
 
 type ProviderLeagueWithProviderRow = Prisma.ProviderLeagueGetPayload<{ select: typeof PROVIDER_LEAGUE_WITH_PROVIDER_SELECT }>;
 
+/** A Provider row's four connection columns. */
+type ProviderConnectionColumns = { [K in keyof ProviderConnection]: ProviderConnection[K] | null };
+
+/**
+ * A Provider row's connection: its four columns are all set or all null (a CHECK holds the group
+ * whole), so one of them null means the provider has none. The one place a row's columns become
+ * its connection.
+ */
+export function providerConnectionOf({ baseUrl, requestsPerMinute, webhookPollMinutes, webhookRoundPollMinutes }: ProviderConnectionColumns): ProviderConnection | null {
+  if (baseUrl === null || requestsPerMinute === null || webhookPollMinutes === null || webhookRoundPollMinutes === null) return null;
+  return { baseUrl, requestsPerMinute, webhookPollMinutes, webhookRoundPollMinutes };
+}
+
 export function toProviderLeagueWithProvider(row: ProviderLeagueWithProviderRow): ProviderLeagueWithProvider {
   const { provider, sport, ...league } = row;
   const { baseUrl, requestsPerMinute, webhookPollMinutes, webhookRoundPollMinutes, ...columns } = provider;
   return {
     league: { ...league, sport: sport.sport },
-    provider: {
-      ...columns,
-      // The four columns are all set or all null (a CHECK holds the group whole).
-      connection: baseUrl === null || requestsPerMinute === null || webhookPollMinutes === null || webhookRoundPollMinutes === null
-        ? null
-        : { baseUrl, requestsPerMinute, webhookPollMinutes, webhookRoundPollMinutes },
-    },
+    provider: { ...columns, connection: providerConnectionOf({ baseUrl, requestsPerMinute, webhookPollMinutes, webhookRoundPollMinutes }) },
   };
 }
 

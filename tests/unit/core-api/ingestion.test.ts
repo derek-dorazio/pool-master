@@ -13,6 +13,7 @@ import type {
 } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { ProviderCode } from '@poolmaster/shared/domain';
 import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
+import { feedScope } from '../../support/balldontlie-feed-scope';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { thrownBy } from '../../support/narrow';
 
@@ -78,25 +79,22 @@ describe('ProviderRegistry', () => {
     registry = new ProviderRegistry();
   });
 
-  it('finds a running provider by its Provider code and by the id its feed carries, and none for a code not running', () => {
+  it('finds the adapter built for a Provider code, and none for a code with no adapter built', () => {
     const provider = createMockProvider({ providerId: 'balldontlie' });
     registry.register(provider);
 
     expect(registry.byCode(ProviderCode.BALLDONTLIE)).toBe(provider);
-    expect(registry.bySourceId('balldontlie')).toBe(provider);
     expect(registry.byCode(OTHER_PROVIDER)).toBeNull();
-    expect(registry.bySourceId('nonexistent')).toBeNull();
     expect(registry.builtCodes()).toEqual(new Set([ProviderCode.BALLDONTLIE]));
   });
 
-  it('replaces a Provider\'s earlier adapter, which its old feed id no longer finds', () => {
+  it('replaces a Provider\'s earlier adapter with the one registered after it', () => {
     const first = createMockProvider({ providerId: 'feed-v1' });
     const second = createMockProvider({ providerId: 'feed-v2' });
     registry.register(first);
     registry.register(second);
 
     expect(registry.byCode(ProviderCode.BALLDONTLIE)).toBe(second);
-    expect(registry.bySourceId('feed-v1')).toBeNull();
     expect(registry.builtCodes()).toEqual(new Set([ProviderCode.BALLDONTLIE]));
   });
 
@@ -161,16 +159,14 @@ describe('ProviderRegistry', () => {
     const on = { providerLeague: balldontlieLeague('nba') };
     const off = { providerLeague: { ...on.providerLeague, provider: { ...on.providerLeague.provider, isEnabled: false } } };
 
-    expect(registry.forEvent('balldontlie', on)).toBe(provider);
-    expect(registry.forEvent('balldontlie', off)).toBeNull();
+    expect(registry.forEvent(on)).toBe(provider);
+    expect(registry.forEvent(off)).toBeNull();
   });
 
-  it('gives an event with no feed scope the adapter built for the provider id its feed carries', () => {
-    const provider = createMockProvider({ providerId: 'balldontlie' });
-    registry.register(provider);
+  it('gives an event with no feed scope no adapter, though one is built: no row says its provider is switched on', () => {
+    registry.register(createMockProvider({ providerId: 'balldontlie' }));
 
-    expect(registry.forEvent('balldontlie', null)).toBe(provider);
-    expect(registry.forEvent('unknown-feed', null)).toBeNull();
+    expect(registry.forEvent(null)).toBeNull();
   });
 });
 
@@ -208,7 +204,7 @@ describe('EventFeedSync', () => {
       registry.register(provider);
 
       const feeds = new EventFeedSync(registry, callbacks, () => new Date());
-      const job = await feeds.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1');
+      const job = await feeds.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1', feedScope('pga', null));
 
       expect(job.status).toBe('COMPLETED');
       expect(job.recordsProcessed).toBe(1);

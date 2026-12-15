@@ -68,7 +68,6 @@ describe('provider adapters, built as the task starts (#3383)', () => {
       }),
     });
 
-    expect(registry.bySourceId('mock-contest-feed')).toBeNull();
     expect(registry.builtCodes()).toEqual(new Set([ProviderCode.POOLMASTER, ProviderCode.TEST_DATA]));
   });
 

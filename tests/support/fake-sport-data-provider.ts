@@ -32,7 +32,7 @@ export function fakeSportDataProvider(overrides: Partial<SportDataProvider> = {}
 
 /**
  * A real `ProviderRegistry` with these providers registered by their Provider codes (or an empty
- * one for `null`), so `byCode` / `bySourceId` / `forLeague` are the real lookups rather than stubs
+ * one for `null`), so `byCode` / `forEvent` / `forLeague` are the real lookups rather than stubs
  * that agree with whatever the test assumed.
  */
 export function registryWith(...providers: Array<SportDataProvider | null>): ProviderRegistry {

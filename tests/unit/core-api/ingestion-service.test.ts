@@ -14,6 +14,7 @@ import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { reg } from '../../support/provider-places';
 import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
+import { feedScope } from '../../support/balldontlie-feed-scope';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 
 type IngestionPorts = Pick<IngestionServiceDependencies, 'sportEvents' | 'syncRuns' | 'jobs' | 'sportLeagues' | 'providerSettings' | 'webhooks' | 'jobHistory'>;
@@ -37,7 +38,7 @@ const EVENT_ID = '5d0b8f2e-7c1a-4e3b-9f60-2a4c8e1d7b35';
 
 describe('IngestionService manual sync submission', () => {
   describe('a root admin\'s sync of one event, by its own id (#2004)', () => {
-    function buildEventSyncService(findById: jest.Mock, findFeedScope: jest.Mock = jest.fn().mockResolvedValue(null)) {
+    function buildEventSyncService(findById: jest.Mock, findFeedScope: jest.Mock = jest.fn().mockResolvedValue(feedScope('nfl', null))) {
       const registry = registryWith(fakeSportDataProvider({
         providerId: 'balldontlie',
       }));

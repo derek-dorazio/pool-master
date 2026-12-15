@@ -39,28 +39,14 @@ export interface LeagueProviderSource<M extends Pick<SportLeagueProviderMapping,
 
 export class ProviderRegistry {
   private readonly providers = new Map<ProviderCode, SportDataProvider>();
-  /** The same adapters by the id their feeds carry, for events and runs that name them by it. */
-  private readonly bySource = new Map<string, SportDataProvider>();
-
   /** Registers a Provider code's adapter as the task starts, in place of any earlier one of the same code. */
   register(provider: SportDataProvider): void {
-    const replaced = this.providers.get(provider.providerCode);
-    if (replaced !== undefined) this.bySource.delete(replaced.providerId);
     this.providers.set(provider.providerCode, provider);
-    this.bySource.set(provider.providerId, provider);
   }
 
   /** The adapter built for this Provider code, or null when none was built here. It says nothing of the Provider's row. */
   byCode(code: ProviderCode): SportDataProvider | null {
     return this.providers.get(code) ?? null;
-  }
-
-  /**
-   * The adapter whose feed carries this provider id (`balldontlie`), as events and sync runs name
-   * it; null for an id no Provider carries, or one whose adapter was not built here.
-   */
-  bySourceId(providerId: string): SportDataProvider | null {
-    return this.bySource.get(providerId) ?? null;
   }
 
   /** The Provider codes whose adapter was built here. */
@@ -77,14 +63,13 @@ export class ProviderRegistry {
   }
 
   /**
-   * The adapter an event's reads go to (#3383): that of the provider its feed carries the id of,
-   * while the provider's row, which the event's feed scope read joined, is switched on. Null when
-   * the provider is switched off or its adapter was not built here. An event with no feed scope
-   * names no provider league, so it has no row to go by: its adapter is answered as built, and
-   * reads nothing for it.
+   * The adapter an event's reads go to (#3383): that of the provider whose row the event's feed
+   * scope read joined, while that row is switched on and its adapter was built here. Null
+   * otherwise. An event with no feed scope (its league no longer syncs from the provider its feed
+   * id names) has no row to go by, so no provider is running for it.
    */
-  forEvent(providerId: string, scope: Pick<ProviderEventScope, 'providerLeague'> | null): SportDataProvider | null {
-    return scope === null ? this.bySourceId(providerId) : this.running(scope.providerLeague.provider);
+  forEvent(scope: Pick<ProviderEventScope, 'providerLeague'> | null): SportDataProvider | null {
+    return scope === null ? null : this.running(scope.providerLeague.provider);
   }
 
   /**

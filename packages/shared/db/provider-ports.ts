@@ -1,7 +1,7 @@
 import type { ProviderCode, ProviderLeagueSettings, ProviderRow, ProviderLeagueSettingsCreate, ProviderLeagueSettingsUpdate, ProviderSettings, ProviderSettingsCreate, ProviderSettingsUpdate } from '../domain';
 
 /** A provider league whole, load expectations included, with its provider's row. */
-export interface ProviderLeagueWithItsProvider {
+export interface ProviderLeagueSettingsWithProvider {
   provider: ProviderRow;
   league: ProviderLeagueSettings;
 }
@@ -17,9 +17,9 @@ export interface ProviderSettingsRepository {
   /** Every provider that is switched on, each with its leagues that are switched on, by code (#3383). */
   findEnabled(): Promise<ProviderSettings[]>;
   /** One provider league with its provider, switched on or off; null when there is none (#3383). */
-  findLeagueById(providerLeagueId: string): Promise<ProviderLeagueWithItsProvider | null>;
+  findLeagueById(providerLeagueId: string): Promise<ProviderLeagueSettingsWithProvider | null>;
   /** The league of the provider with this code that has this code of its own, with its provider; null when there is none (#3383). */
-  findLeagueByCode(providerCode: ProviderCode, providerLeagueCode: string): Promise<ProviderLeagueWithItsProvider | null>;
+  findLeagueByCode(providerCode: ProviderCode, providerLeagueCode: string): Promise<ProviderLeagueSettingsWithProvider | null>;
   /**
    * The provider with the code, made when there is none (#3282): enabled, with no connection, no
    * webhooks and no league. A code that already has a row answers that row as it stands, changing

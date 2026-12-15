@@ -299,7 +299,7 @@ export class IngestionService {
     // The provider the event's league selects (#2073), by the id its feed gives the event.
     // Its feed scope, with its provider's row as it is now (#3383): a provider switched off is not running.
     const feedScope = await this.sportEvents.findFeedScope(event.id, feedRef.providerId);
-    const provider = this.registry.forEvent(feedRef.providerId, feedScope);
+    const provider = this.registry.forEvent(feedScope);
     if (provider === null) {
       this.logger?.error({ sport: event.sport, providerId: feedRef.providerId, sportEventId }, 'Manual event sync was requested without a configured provider');
       throw new SportProviderNotFoundError(event.sport, feedRef.providerId);

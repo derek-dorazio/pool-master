@@ -151,10 +151,10 @@ export class EventFeedSync {
     providerId: string,
     eventId: string,
     sportEventId: string,
-    scope: ProviderEventScope | null = null,
+    scope: ProviderEventScope | null,
   ): Promise<IngestionJobRecord> {
     this.logger?.debug({ sport, providerId, eventId, sportEventId }, 'Polling live scores for event');
-    const provider = this.registry.forEvent(providerId, scope);
+    const provider = this.registry.forEvent(scope);
     if (!provider) {
       this.logger?.warn({ sport, providerId, eventId }, 'No provider registered for live score polling');
       return createFailedJob('EVENT_LIVE_SCORES_SYNC', providerId, sport, 'No provider registered', eventId, this.now());
@@ -207,10 +207,10 @@ export class EventFeedSync {
     providerId: string,
     eventId: string,
     sportEventId: string,
-    scope: ProviderEventScope | null = null,
+    scope: ProviderEventScope | null,
   ): Promise<IngestionJobRecord> {
     this.logger?.debug({ sport, providerId, eventId, sportEventId }, 'Running participant sync for event');
-    const provider = this.registry.forEvent(providerId, scope);
+    const provider = this.registry.forEvent(scope);
     if (!provider) {
       this.logger?.warn({ sport, providerId, eventId }, 'No provider registered for event participant sync');
       return createFailedJob('EVENT_PARTICIPANTS_SYNC', providerId, sport, 'No provider registered', eventId, this.now());
