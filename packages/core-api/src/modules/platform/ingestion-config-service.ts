@@ -63,6 +63,9 @@ export const INGESTION_SCHEDULE_SETTINGS = defineSettingsGroup<IngestionSchedule
     // A league goes in season two weeks before a Season starts (#2259), so its opening slot's field
     // (odds, spreads) syncs at the in-season interval before the first game.
     seasonLeadDays: 14,
+    // A league's next Season is asked for (NEXT_SEASON_MISSING, #3303) 60 days before its current
+    // one ends: time to find the new year's dates and the provider's id for it.
+    nextSeasonLeadDays: 60,
   }),
 });
 
@@ -135,6 +138,7 @@ function applyPatch(
     [ProviderSyncKind.ROSTER]: mergePolicy(config.ROSTER, patch.ROSTER),
     [ProviderSyncKind.BOX_SCORES]: mergePolicy(config.BOX_SCORES, patch.BOX_SCORES),
     seasonLeadDays: patch.seasonLeadDays ?? config.seasonLeadDays,
+    nextSeasonLeadDays: patch.nextSeasonLeadDays ?? config.nextSeasonLeadDays,
   };
 }
 

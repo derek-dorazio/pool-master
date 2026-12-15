@@ -205,6 +205,9 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.GAME_KICKOFF_MISSING]: [],
   [ProviderSyncFindingKind.GAME_NOT_STARTED_AT_KICKOFF]: [],
   [ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START]: [],
+  // The slot's own Complete move, the same move its slot line offers (setEventSlotStatus).
+  [ProviderSyncFindingKind.SLOT_NOT_SETTLED]: [ProviderSyncFindingAction.COMPLETE_SLOT],
+  [ProviderSyncFindingKind.NEXT_SEASON_MISSING]: [],
 };
 
 /** A subject column that names one of our own rows (#2347), as opposed to what the feed sent. */
@@ -286,6 +289,8 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.GAME_KICKOFF_MISSING]: [],
   [ProviderSyncFindingKind.GAME_NOT_STARTED_AT_KICKOFF]: [],
   [ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START]: ['seasonSlotId'],
+  [ProviderSyncFindingKind.SLOT_NOT_SETTLED]: ['seasonSlotId'],
+  [ProviderSyncFindingKind.NEXT_SEASON_MISSING]: [],
 };
 
 /**

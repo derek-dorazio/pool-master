@@ -1,4 +1,4 @@
-import { adminSlotStatusMoves, isSlotChangedAfterCompleted, MatchStatus, ScoringFamily, SeasonSlotStatus, SportEventStatus, seasonSlotStatusOf, sportEventStatusOfSlots } from '@poolmaster/shared/domain';
+import { adminSlotStatusMoves, isSlotChangedAfterCompleted, isSlotPlayedNotSettled, MatchStatus, ScoringFamily, SeasonSlotStatus, SportEventStatus, seasonSlotStatusOf, sportEventStatusOfSlots } from '@poolmaster/shared/domain';
 
 const facts = (matchStatuses: MatchStatus[], overrides: { current?: SeasonSlotStatus; feedFinal?: boolean } = {}) => ({
   current: overrides.current ?? SeasonSlotStatus.SCHEDULED,
@@ -99,5 +99,29 @@ describe('sportEventStatusOfSlots', () => {
   it('completes an event once every slot is completed or cancelled, and cancels it only when every slot is cancelled', () => {
     expect(sportEventStatusOfSlots([SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED])).toBe(SportEventStatus.COMPLETED);
     expect(sportEventStatusOfSlots([SeasonSlotStatus.CANCELLED, SeasonSlotStatus.CANCELLED])).toBe(SportEventStatus.CANCELLED);
+  });
+});
+
+describe('isSlotPlayedNotSettled (#3301)', () => {
+  it('holds for a slot still in progress or scheduled whose every Match is decided, or the feed cancelled every one', () => {
+    expect(isSlotPlayedNotSettled(ScoringFamily.HEAD_TO_HEAD, facts([MatchStatus.COMPLETED, MatchStatus.CANCELLED], { current: SeasonSlotStatus.IN_PROGRESS }))).toBe(true);
+    expect(isSlotPlayedNotSettled(ScoringFamily.FINISH_POSITION, facts([MatchStatus.COMPLETED]))).toBe(true);
+    expect(isSlotPlayedNotSettled(ScoringFamily.HEAD_TO_HEAD, facts([MatchStatus.CANCELLED, MatchStatus.CANCELLED], { current: SeasonSlotStatus.IN_PROGRESS }))).toBe(true);
+  });
+
+  it('does not hold while a Match is still to play or in play, or for a slot with no Match', () => {
+    expect(isSlotPlayedNotSettled(ScoringFamily.HEAD_TO_HEAD, facts([MatchStatus.COMPLETED, MatchStatus.IN_PROGRESS], { current: SeasonSlotStatus.IN_PROGRESS }))).toBe(false);
+    expect(isSlotPlayedNotSettled(ScoringFamily.HEAD_TO_HEAD, facts([MatchStatus.COMPLETED, MatchStatus.POSTPONED], { current: SeasonSlotStatus.IN_PROGRESS }))).toBe(false);
+    expect(isSlotPlayedNotSettled(ScoringFamily.HEAD_TO_HEAD, facts([]))).toBe(false);
+  });
+
+  it('does not hold for a slot already COMPLETED or CANCELLED', () => {
+    expect(isSlotPlayedNotSettled(ScoringFamily.HEAD_TO_HEAD, facts([MatchStatus.COMPLETED], { current: SeasonSlotStatus.COMPLETED }))).toBe(false);
+    expect(isSlotPlayedNotSettled(ScoringFamily.HEAD_TO_HEAD, facts([MatchStatus.CANCELLED], { current: SeasonSlotStatus.CANCELLED }))).toBe(false);
+  });
+
+  it('holds for a stroke-play slot only on the feed\'s final, whatever its rounds say', () => {
+    expect(isSlotPlayedNotSettled(ScoringFamily.STROKE_PLAY, facts([MatchStatus.COMPLETED], { current: SeasonSlotStatus.IN_PROGRESS }))).toBe(false);
+    expect(isSlotPlayedNotSettled(ScoringFamily.STROKE_PLAY, facts([MatchStatus.COMPLETED], { current: SeasonSlotStatus.IN_PROGRESS, feedFinal: true }))).toBe(true);
   });
 });

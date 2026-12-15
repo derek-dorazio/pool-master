@@ -1104,7 +1104,8 @@ export interface SportLeagueSeasonRepository {
    * provider mapping, a phase per phase definition, a competition per competition definition, a
    * Season slot per slot definition the mapping does not place by NAME_PATTERN (the sync makes
    * those on a name match), their bracket seats and play-in links, the league's new current
-   * Season when it moved, and `jobs`. A fixed number of statements however many definitions.
+   * Season when it moved, and `jobs`; the league's open NEXT_SEASON_MISSING finding resolves in it
+   * (#3303). A fixed number of statements however many definitions.
    */
   createNextSeason(input: NextSeasonCreate, jobs: readonly BackgroundJobRequest[]): Promise<NextSeasonCreateOutcome>;
   /**
@@ -1413,6 +1414,8 @@ export interface NextSeasonCreate {
   providerSeasonId: string;
   /** The league's current Season after the write, when it moves; undefined leaves it. */
   currentSeasonId?: string;
+  /** When it was added: the league's NEXT_SEASON_MISSING finding resolves at it, in the same write (#3303). */
+  createdAt: Date;
 }
 
 /** CONFLICT: a Season written meanwhile took its championship year or provider id. */
