@@ -475,7 +475,7 @@ export async function pickRoster(member: Member, contestId: string, entryId: str
 export async function awaitJob(admin: Client, type: string, since: Date, timeoutMs = 240_000): Promise<void> {
   const started = Date.now();
   for (;;) {
-    const { jobs } = await must(listActivity({ client: admin, query: { from: since.toISOString() } }), 'Read Activity');
+    const { jobs } = await must(listActivity({ client: admin, query: { from: since.toISOString(), view: 'ALL' } }), 'Read Activity');
     if (jobs.some((job) => job.type === type && job.status === 'SUCCEEDED')) return;
     if (Date.now() - started > timeoutMs) throw new Error(`No ${type} job finished since ${since.toISOString()}`);
     await sleep(1_000);

@@ -186,14 +186,14 @@ export async function awaitMail(sink: SmtpSinkServer, address: string, matches: 
 }
 
 /**
- * Waits until no background job is queued to run now or running, reading Activity as a root
+ * Waits until no background job is queued to run now or running, reading every job on Activity as a root
  * admin. Fails, naming them, when a job queued since `since` failed, or when work is still
  * waiting after `timeoutMs`.
  */
 export async function awaitJobsIdle(admin: Client, since: Date, timeoutMs = 300_000): Promise<void> {
   const started = Date.now();
   for (;;) {
-    const { jobs } = await must(listActivity({ client: admin, query: { from: since.toISOString() } }), 'Read Activity');
+    const { jobs } = await must(listActivity({ client: admin, query: { from: since.toISOString(), view: 'ALL' } }), 'Read Activity');
     const failed = jobs.filter((job) => job.status === 'FAILED');
     if (failed.length > 0) throw new Error(`Background jobs failed: ${failed.map((job) => `${job.type} ${job.id}`).join(', ')}`);
     const now = Date.now();
