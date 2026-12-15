@@ -25,14 +25,14 @@ describe('PrismaProviderSettingsRepository', () => {
   it('answers NOT_FOUND for an update of a provider id no row has, and null when reading one', async () => {
     const missing = randomUUID();
 
-    await expect(repository().update(missing, { requestsPerMinute: 10 })).resolves.toBe('NOT_FOUND');
+    await expect(repository().update(missing, { connection: { requestsPerMinute: 10 } })).resolves.toBe('NOT_FOUND');
     await expect(repository().findById(missing)).resolves.toBeNull();
   });
 
   it('passes on a refusal it does not own unchanged, such as a rate the CHECK constraint refuses', async () => {
     const provider = await seededProvider();
 
-    await expect(repository().update(provider.id, { requestsPerMinute: 0 })).rejects.toThrow();
+    await expect(repository().update(provider.id, { connection: { requestsPerMinute: 0 } })).rejects.toThrow();
     await expect(seededProvider()).resolves.toMatchObject({ requestsPerMinute: provider.requestsPerMinute });
   });
 

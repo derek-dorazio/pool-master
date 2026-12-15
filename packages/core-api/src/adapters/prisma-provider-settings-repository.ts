@@ -2,9 +2,9 @@
  * The Provider and ProviderLeague tables (#1997): every provider with its leagues in one query,
  * and the Providers page's edits.
  */
-import { Prisma } from '@prisma/client';
+import { Prisma, PrismaProviderPlayoffSeeds, PrismaProviderWebhookEventSet } from '@prisma/client';
 import type { ProviderSettingsRepository } from '@poolmaster/shared/db';
-import type { ProviderCode, ProviderLeagueSettings, ProviderLeagueSettingsUpdate, ProviderSettings, ProviderSettingsUpdate } from '@poolmaster/shared/domain';
+import type { ProviderCode, ProviderConnection, ProviderLeagueSettings, ProviderLeagueSettingsCreate, ProviderLeagueSettingsUpdate, ProviderSettings, ProviderSettingsUpdate } from '@poolmaster/shared/domain';
 import type { RepositoryClient } from '../core/repository-client';
 
 const PROVIDER_INCLUDE = {
@@ -29,16 +29,23 @@ function toProviderLeague(row: ProviderLeagueRow): ProviderLeagueSettings {
   };
 }
 
+/**
+ * The row's connection: its four columns are all set or all null (a CHECK holds the group whole),
+ * so one of them null means the provider has none.
+ */
+function connectionOf({ baseUrl, requestsPerMinute, webhookPollMinutes, webhookRoundPollMinutes }: ProviderRow): ProviderConnection | null {
+  if (baseUrl === null || requestsPerMinute === null || webhookPollMinutes === null || webhookRoundPollMinutes === null) return null;
+  return { baseUrl, requestsPerMinute, webhookPollMinutes, webhookRoundPollMinutes };
+}
+
 function toProvider(row: ProviderRow): ProviderSettings {
   return {
     id: row.id,
     code: row.code,
     name: row.name,
-    baseUrl: row.baseUrl,
-    requestsPerMinute: row.requestsPerMinute,
+    syncStart: row.syncStart,
+    connection: connectionOf(row),
     webhooksEnabled: row.webhooksEnabled,
-    webhookPollMinutes: row.webhookPollMinutes,
-    webhookRoundPollMinutes: row.webhookRoundPollMinutes,
     hasPlayerStats: row.hasPlayerStats,
     isEnabled: row.isEnabled,
     leagues: row.leagues.map(toProviderLeague),
@@ -60,7 +67,8 @@ export class PrismaProviderSettingsRepository implements ProviderSettingsReposit
 
   async update(id: string, updates: ProviderSettingsUpdate): Promise<ProviderSettings | 'NOT_FOUND'> {
     try {
-      const row = await this.prisma.provider.update({ where: { id }, data: updates, include: PROVIDER_INCLUDE });
+      const { connection, ...settings } = updates;
+      const row = await this.prisma.provider.update({ where: { id }, data: { ...settings, ...connection }, include: PROVIDER_INCLUDE });
       return toProvider(row);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') return 'NOT_FOUND';
@@ -73,6 +81,24 @@ export class PrismaProviderSettingsRepository implements ProviderSettingsReposit
     const { count } = await this.prisma.providerLeague.updateMany({ where: { id: leagueId, providerId }, data: updates });
     if (count === 0) return null;
     const row = await this.prisma.providerLeague.findUniqueOrThrow({ where: { id: leagueId }, include: { sport: { select: { sport: true } } } });
+    return toProviderLeague(row);
+  }
+
+  async createLeague(providerId: string, league: ProviderLeagueSettingsCreate): Promise<ProviderLeagueSettings | 'CODE_TAKEN'> {
+    const taken = await this.prisma.providerLeague.findUnique({ where: { providerId_code: { providerId, code: league.code } }, select: { id: true } });
+    if (taken !== null) return 'CODE_TAKEN';
+    const { sport, ...columns } = league;
+    const row = await this.prisma.providerLeague.create({
+      data: {
+        ...columns,
+        provider: { connect: { id: providerId } },
+        sport: { connect: { sport } },
+        // A league added here is one no feed reads: it sends no webhook events and no playoff seeds.
+        webhookEventSet: PrismaProviderWebhookEventSet.NONE,
+        playoffSeeds: PrismaProviderPlayoffSeeds.NOT_SENT,
+      },
+      include: { sport: { select: { sport: true } } },
+    });
     return toProviderLeague(row);
   }
 

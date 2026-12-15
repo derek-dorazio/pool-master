@@ -136,7 +136,6 @@ class DeferredPayloadCaptureProvider implements SportDataProvider, ProviderPaylo
   }
 
   getEventDetails = jest.fn().mockResolvedValue(null);
-  getParticipants = jest.fn().mockResolvedValue([]);
 
   private record(path: string): void {
     const payload: ProviderPayloadCapture = {
@@ -185,8 +184,8 @@ describe('EventFeedSync', () => {
         startDate: new Date('2026-04-10T12:00:00.000Z'),
         providerSlots: [],
         participants: [
-          { externalId: 'player-1', providerId: 'mock-provider', sport: 'GOLF', name: 'Player One', status: SportEventParticipantStatus.ACTIVE, metadata: {} },
-          { externalId: 'player-2', providerId: 'mock-provider', sport: 'GOLF', name: 'Player Two', status: SportEventParticipantStatus.ACTIVE, metadata: {} },
+          { externalId: 'player-1', providerId: 'mock-provider', sport: 'GOLF', name: 'Player One', status: SportEventParticipantStatus.ACTIVE },
+          { externalId: 'player-2', providerId: 'mock-provider', sport: 'GOLF', name: 'Player Two', status: SportEventParticipantStatus.ACTIVE },
         ],
       };
       const provider = fakeSportDataProvider({
@@ -497,7 +496,6 @@ describe('EventFeedSync', () => {
             sport: 'GOLF',
             name: 'Player One',
             status: SportEventParticipantStatus.ACTIVE,
-            metadata: {},
           },
         ],
       };

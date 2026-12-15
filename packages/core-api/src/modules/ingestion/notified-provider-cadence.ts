@@ -21,11 +21,12 @@ export function notifiedProviderCadenceOf(
 ): NotifiedProviderCadence | undefined {
   const providerIds = webhooks.onProviderIds();
   const provider = store.byCode(ProviderCode.BALLDONTLIE);
-  if (providerIds.length === 0 || provider === undefined) return undefined;
+  // Webhooks are on only for a provider with a connection (a CHECK on its row), whose pace this is.
+  if (providerIds.length === 0 || provider === undefined || provider.connection === null) return undefined;
   return {
     providerIds,
-    pollIntervalMs: provider.webhookPollMinutes * 60_000,
-    roundPollIntervalMs: provider.webhookRoundPollMinutes * 60_000,
+    pollIntervalMs: provider.connection.webhookPollMinutes * 60_000,
+    roundPollIntervalMs: provider.connection.webhookRoundPollMinutes * 60_000,
   };
 }
 

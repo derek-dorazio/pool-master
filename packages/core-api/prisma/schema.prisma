@@ -1002,6 +1002,7 @@ model User {
   startedBackgroundJobs    BackgroundJob[]                    @relation("BackgroundJobStartedBy")
   syncFindingStatusChanges ProviderSyncFinding[]              @relation("SyncFindingStatusChangedBy")
   adminOverridesEntered    AdminOverride[]                    @relation("AdminOverrideEnteredBy")
+  providerDocumentsLoaded  ProviderDocument[]                 @relation("ProviderDocumentLoadedBy")
   adminOverridesKept       AdminOverride[]                    @relation("AdminOverrideKeptBy")
   adminOverridesClosed     AdminOverride[]                    @relation("AdminOverrideClosedBy")
   chosenTiebreakerGames    SportEventSlot[]                   @relation("SportEventSlotTiebreakerGameChosenBy")
@@ -5521,6 +5522,18 @@ model SportEventSlotParticipantValuation {
 /// else about a provider is in code.
 enum PrismaProviderCode {
   BALLDONTLIE
+  /// Real data we curate from published sources for a league no licensed feed supplies, loaded as
+  /// provider documents (#3282).
+  POOLMASTER
+}
+
+/// What starts a provider's syncs (#3282). SCHEDULED: the sync tick queues each kind on its
+/// interval, as well as "Sync now". ON_LOAD: nothing is queued on a clock; a sync of a kind runs
+/// when a document of that kind is loaded, and on "Sync now". A property any provider can have: a
+/// licensed feed that only pushes to us is ON_LOAD too.
+enum PrismaProviderSyncStart {
+  SCHEDULED
+  ON_LOAD
 }
 
 /// Which of a provider's webhook events a provider league sends for its games (#1997): a game's
@@ -5550,34 +5563,45 @@ enum PrismaProviderPlayoffSeeds {
 /// exception to the rule that provider codes live only in *ProviderMapping tables.
 /// Definitive for: a data provider and its environment settings (rate, webhooks, plan).
 model Provider {
-  id                      String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                      String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: MIGRATION. Write: ONCE.
-  code                    PrismaProviderCode @unique
+  code                    PrismaProviderCode      @unique
   /// Source: MIGRATION. Write: ONCE.
-  name                    String             @db.VarChar(100)
+  name                    String                  @db.VarChar(100)
+  /// What starts its syncs: the tick's clock, or a loaded document (#3282).
+  /// Source: MIGRATION. Write: ONCE.
+  syncStart               PrismaProviderSyncStart @default(SCHEDULED) @map("sync_start")
+  /// The provider's connection (#3282): `baseUrl`, `requestsPerMinute`, `webhookPollMinutes` and
+  /// `webhookRoundPollMinutes` are one group, all set for a provider the API calls over the
+  /// network and all null for one it never calls (its reads return loaded documents). A CHECK
+  /// holds the group whole, a second that a SCHEDULED provider has it (it cannot be paced without
+  /// being called), and a third that `webhooksEnabled` is true only with it (a notified event is
+  /// still polled at the group's safety-net pace).
   /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
-  baseUrl                 String             @map("base_url") @db.VarChar(500)
+  baseUrl                 String?                 @map("base_url") @db.VarChar(500)
   /// The provider plan's request limit a minute, which every sync service holds its calls to.
+  /// Null with the rest of the connection.
   /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
-  requestsPerMinute       Int                @map("requests_per_minute")
+  requestsPerMinute       Int?                    @map("requests_per_minute")
   /// Whether the provider's webhook notifications are taken: only while its signing secret is
   /// set too. A notified event's scores are polled only at the safety-net pace below.
   /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
-  webhooksEnabled         Boolean            @default(false) @map("webhooks_enabled")
+  webhooksEnabled         Boolean                 @default(false) @map("webhooks_enabled")
   /// How often a notified event's scores are polled anyway while it is in play, in minutes.
+  /// Null with the rest of the connection.
   /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
-  webhookPollMinutes      Int                @map("webhook_poll_minutes")
+  webhookPollMinutes      Int?                    @map("webhook_poll_minutes")
   /// How often a notified event played in rounds is polled while a round is under way, in
-  /// minutes, since the provider does not notify each hole.
+  /// minutes, since the provider does not notify each hole. Null with the rest of the connection.
   /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
-  webhookRoundPollMinutes Int                @map("webhook_round_poll_minutes")
+  webhookRoundPollMinutes Int?                    @map("webhook_round_poll_minutes")
   /// Whether its plan includes player box scores.
   /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
-  hasPlayerStats          Boolean            @default(false) @map("has_player_stats")
+  hasPlayerStats          Boolean                 @default(false) @map("has_player_stats")
   /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
-  isEnabled               Boolean            @default(true) @map("is_enabled")
-  createdAt               DateTime           @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt               DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+  isEnabled               Boolean                 @default(true) @map("is_enabled")
+  createdAt               DateTime                @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt               DateTime                @updatedAt @map("updated_at") @db.Timestamptz
 
   leagues             ProviderLeague[]
   participantMappings ParticipantProviderMapping[]
@@ -5640,6 +5664,7 @@ model ProviderLeague {
   provider     Provider                     @relation(fields: [providerId], references: [id], onDelete: Restrict)
   sport        Sport                        @relation(fields: [sportId], references: [id], onDelete: Restrict)
   sportLeagues SportLeagueProviderMapping[]
+  documents    ProviderDocument[]
 
   @@unique([providerId, code])
   @@index([sportId])
@@ -7056,6 +7081,51 @@ model SportLeagueSeasonCompetitionSlotGameProviderMapping {
   @@unique([sportLeagueProviderMappingId, externalId], map: "season_slot_game_provider_mappings_game_key")
   @@index([sportLeagueId, sportLeagueSeasonCompetitionSlotId], map: "season_slot_game_provider_mappings_slot_idx")
   @@map("sport_league_season_competition_slot_game_provider_mappings")
+}
+
+/// One document loaded for a provider league (#3282): what a provider whose reads return loaded
+/// documents answers for one sync kind and scope. The newest row of a provider league, kind and
+/// scope (by `loadedAt`, then `id`) is the provider's current answer; older rows are history, pruned
+/// as sync run details are, and the newest of a scope is never pruned. The scope is the provider's
+/// own ids, the ones `SportDataProvider`'s reads are asked with: a Season for EVENTS and ROSTER, the
+/// id an event is read by for FIELD, SCORES and BOX_SCORES (a CHECK pairs each kind with its scope).
+/// Written only by `PrismaProviderDocumentRepository`, from the load route.
+/// Definitive for: a loaded provider document and who loaded it.
+model ProviderDocument {
+  id               String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (ProviderLeague), resolved from the document's provider and league codes. Write: ONCE.
+  providerLeagueId String                 @map("provider_league_id") @db.Uuid
+  /// The sync kind the document answers, and the job its load queues.
+  /// Source: ADMIN (the loaded document's `kind`). Write: ONCE.
+  syncKind         PrismaProviderSyncKind @map("sync_kind")
+  /// The provider's own id for the Season the document covers; set for EVENTS and ROSTER.
+  /// Source: ADMIN (the loaded document). Write: ONCE.
+  providerSeasonId String?                @map("provider_season_id") @db.VarChar(64)
+  /// The id the document's event is read by (`feedEventIdOf`): the provider's own id for the event,
+  /// or its Season's for an event found by its Season slots, whose document holds the Season's
+  /// games. Never an id to join to an event: several events can be read by one. Set for FIELD,
+  /// SCORES and BOX_SCORES.
+  /// Source: ADMIN (the loaded document). Write: ONCE.
+  eventReadId      String?                @map("event_read_id") @db.VarChar(255)
+  /// The version of the kind's document shape it was validated against at load
+  /// (`PROVIDER_DOCUMENT_SHAPE_VERSIONS`). A read refuses a row whose version is not current.
+  /// Source: SYSTEM (the load). Write: ONCE.
+  shapeVersion     Int                    @map("shape_version")
+  /// The document as loaded: the wire form of its kind's schema in
+  /// `packages/shared/dto/provider-document.dto.ts`, validated at load and again at every read.
+  /// Source: ADMIN (the load route's body). Write: ONCE.
+  document         Json
+  /// Source: FK (User, the root admin who loaded it); null once that account is deleted. Write: ONCE.
+  loadedByUserId   String?                @map("loaded_by_user_id") @db.Uuid
+  /// Source: SYSTEM (the Clock at load). Write: ONCE.
+  loadedAt         DateTime               @map("loaded_at") @db.Timestamptz
+
+  providerLeague ProviderLeague @relation(fields: [providerLeagueId], references: [id], onDelete: Restrict)
+  loadedBy       User?          @relation("ProviderDocumentLoadedBy", fields: [loadedByUserId], references: [id], onDelete: SetNull)
+
+  /// The newest document of a scope: not a missing level, the scope is the provider's own ids.
+  @@index([providerLeagueId, syncKind, providerSeasonId, eventReadId, loadedAt(sort: Desc), id(sort: Desc)], map: "provider_documents_newest_idx")
+  @@map("provider_documents")
 }
 
 /// One run of a provider sync: what it read, what it changed and how it ended.

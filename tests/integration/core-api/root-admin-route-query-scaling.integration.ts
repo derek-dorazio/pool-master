@@ -10,6 +10,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { randomUUID } from 'crypto';
 import {
   ProviderCode,
+  providerSourceIdOf,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   ProviderSyncFindingStatus,
@@ -97,10 +98,6 @@ class ScalingProvider implements SportDataProvider {
 
   async getEventDetails(): Promise<SportEventDetail | null> {
     return null;
-  }
-
-  async getParticipants(): Promise<ProviderParticipant[]> {
-    return this.participants;
   }
 
   async getLiveScores(eventId: string): Promise<LiveScoreResult> {
@@ -903,7 +900,7 @@ describe('fixed-length root admin lists cost the same statements every time', ()
       call: () => get('/api/v1/ingestion/providers', rootAdmin),
       rowsShown: (response) => {
         const { providers } = okBody(response, ProviderListResponseSchema);
-        expect(providers.map((summary) => [summary.providerId, summary.rateLimitedJobsLast24h])).toEqual([[provider.providerId, 3], [tennisProvider.providerId, 0]]);
+        expect(providers.map((summary) => [summary.providerId, summary.rateLimitedJobsLast24h])).toEqual([[provider.providerId, 3], [providerSourceIdOf(ProviderCode.POOLMASTER), 0], [tennisProvider.providerId, 0]]);
         return providers.length;
       },
       // The events' links read each event's provider ids, its slots and whether each is a test slot,

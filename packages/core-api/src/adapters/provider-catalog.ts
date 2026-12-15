@@ -6,8 +6,11 @@
  * provider again on every request.
  *
  * The task's `ProviderSettingsStore` is the catalog: it reads every provider row once the app is
- * ready and again every minute, and takes an edit saved on the Providers page at once. Provider
- * leagues are reference data a migration adds, so every mapping names one the store holds.
+ * ready and again every minute, and takes an edit saved on the Providers page at once. A called
+ * provider's leagues are reference data a migration adds; a league added through the API to the
+ * provider of loaded documents (#3282) is held by the task that added it at once and by the others
+ * from their next read. A lookup that misses one fails and tells the store, which reads the rows
+ * again (`rereadAfterMiss`), so the lookup after that finds it.
  */
 import type { ProviderLeagueSettings, ProviderSettings } from '@poolmaster/shared/domain';
 
@@ -19,6 +22,11 @@ export interface CatalogProviderLeague {
 
 export interface ProviderCatalog {
   findLeague(providerLeagueId: string): CatalogProviderLeague | undefined;
+  /**
+   * Told of a lookup that missed (#3282): starts reading the rows again, without being waited
+   * for, so the same lookup finds a league another task just added once that read has settled.
+   */
+  rereadAfterMiss(providerLeagueId: string): void;
 }
 
 /**
@@ -45,6 +53,8 @@ export function catalogProviderLeague(providerLeagueId: string): CatalogProvider
   }
   const found = catalog.findLeague(providerLeagueId);
   if (found === undefined) {
+    // The read fails as it always has: no fallback value, no skipped row. The rows are read again so the next one need not.
+    catalog.rereadAfterMiss(providerLeagueId);
     throw new Error(`Provider league ${providerLeagueId} is not among the provider rows this task holds.`);
   }
   return found;

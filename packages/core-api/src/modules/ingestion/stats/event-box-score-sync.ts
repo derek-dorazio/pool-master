@@ -49,7 +49,7 @@ export class EventBoxScoreSync {
 
     let result: GameBoxScoreSyncResult;
     try {
-      result = await this.options.boxScores.syncGames(sportLeague.id, payload.sportEventRoundMatchGameIds);
+      result = await this.options.boxScores.syncGames(sportLeague.id, payload.sportEventId, payload.sportEventRoundMatchGameIds);
     } catch (error) {
       await this.options.runLedger.failRun(run, startedAt, error, { stats: {} });
       throw error;

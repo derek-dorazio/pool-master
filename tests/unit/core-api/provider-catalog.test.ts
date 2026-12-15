@@ -22,15 +22,17 @@ describe('the provider rows sport league reads name their sync provider from', (
 
   it('answers a provider league with its provider from the rows set', () => {
     const { catalogProviderLeague, setProviderCatalog } = freshCatalog();
-    setProviderCatalog({ findLeague: (id) => (id === NFL.league.id ? NFL : undefined) });
+    setProviderCatalog({ findLeague: (id) => (id === NFL.league.id ? NFL : undefined), rereadAfterMiss: () => undefined });
 
     expect(catalogProviderLeague(NFL.league.id)).toEqual(NFL);
   });
 
-  it('refuses a provider league the rows do not hold', () => {
+  it('refuses a provider league the rows do not hold, and tells the rows of the miss so they are read again', () => {
     const { catalogProviderLeague, setProviderCatalog } = freshCatalog();
-    setProviderCatalog({ findLeague: () => undefined });
+    const rereadAfterMiss = jest.fn();
+    setProviderCatalog({ findLeague: () => undefined, rereadAfterMiss });
 
     expect(() => catalogProviderLeague('provider-league-unknown')).toThrow('Provider league provider-league-unknown is not among the provider rows this task holds.');
+    expect(rereadAfterMiss).toHaveBeenCalledWith('provider-league-unknown');
   });
 });

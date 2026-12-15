@@ -13,15 +13,15 @@
  */
 import fp from 'fastify-plugin';
 import type { FastifyInstance } from 'fastify';
-import { registeredSchemas } from '@poolmaster/shared/dto/schema-registry';
-import { zodToJsonSchema } from '@poolmaster/shared/dto/json-schema';
+import { registeredSchemas, SchemaSide } from '@poolmaster/shared/dto/schema-registry';
+import { zodToJsonSchema, zodToWireJsonSchema } from '@poolmaster/shared/dto/json-schema';
 
 export const schemaComponentsPlugin = fp((fastify: FastifyInstance) => {
-  for (const { name, schema } of registeredSchemas()) {
+  for (const { name, schema, side } of registeredSchemas()) {
     // Idempotent: every route module registers this plugin so it is self-contained,
     // and `addSchema` throws on a duplicate $id. Skipping an already-present schema
     // is what lets more than one module depend on it without ordering rules.
     if (fastify.getSchema(name) !== undefined) continue;
-    fastify.addSchema({ $id: name, ...zodToJsonSchema(schema) });
+    fastify.addSchema({ $id: name, ...(side === SchemaSide.WIRE ? zodToWireJsonSchema(schema) : zodToJsonSchema(schema)) });
   }
 }, { name: 'poolmaster-schema-components' });

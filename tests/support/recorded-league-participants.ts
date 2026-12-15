@@ -7,6 +7,9 @@ import type { ProviderParticipant } from '../../packages/core-api/src/modules/in
  * adapter, with the feed answered by one recorded response (#2797) for `endpoint` and a 404 for any
  * other path. Only `fetch` is stood in for.
  */
+/** The Season the recorded read is asked for: BALLDONTLIE lists a league's teams once, whatever the Season. */
+const RECORDED_SEASON_ID = '2025';
+
 export async function participantsOfRecording(
   league: { code: string; sport: Sport; name: string },
   endpoint: string,
@@ -25,7 +28,7 @@ export async function participantsOfRecording(
       apiKey: 'test-api-key',
       leagues: [league],
     });
-    return await adapter.getLeagueParticipants(league.sport, { providerLeagueCode: league.code });
+    return await adapter.getLeagueParticipants(league.sport, { providerLeagueCode: league.code, providerSeasonId: RECORDED_SEASON_ID });
   } finally {
     global.fetch = originalFetch;
   }

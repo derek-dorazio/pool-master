@@ -757,6 +757,7 @@ describe('mock contest feed provider event-first verification', () => {
       leagueSendsNotifications: () => true,
       statCorrectionHours: () => undefined,
       providerHasPlayerStats: () => true,
+      providerSyncsOnSchedule: () => true,
       jobLock: heldHere(),
       now: () => syncVerificationNow,
     }));

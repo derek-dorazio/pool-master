@@ -3,6 +3,7 @@
  * raises it, what a raise does to a resolved or waived finding, the retention cleanup, the startup
  * webhook check, and the root admin's routes over them. No mocks.
  */
+import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { buildProviderMapping } from '../../factories';
 import { whileTableRefuses } from '../refused-writes';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
@@ -552,7 +553,7 @@ describe('the startup webhook check', () => {
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(getPrisma()),
-      providers: { all: () => [{ ...provider, leagues: [] }] },
+      providers: { all: () => [balldontlieTestProvider({ id: provider.id, leagues: [] })] },
       participants: new ParticipantService(new PrismaParticipantRepository(getPrisma(), rowLocksOver(getPrisma())), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
       now: () => NOW,
@@ -580,7 +581,7 @@ describe('the startup webhook check, a league dropped from the synced set', () =
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(getPrisma()),
-      providers: { all: () => [{ ...provider, leagues: [] }] },
+      providers: { all: () => [balldontlieTestProvider({ id: provider.id, leagues: [] })] },
       participants: new ParticipantService(new PrismaParticipantRepository(getPrisma(), rowLocksOver(getPrisma())), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
       now: () => NOW,
@@ -921,7 +922,7 @@ describe('the failed sync finding (#2092)', () => {
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(prisma),
-      providers: { all: () => [{ ...provider, leagues: [] }] },
+      providers: { all: () => [balldontlieTestProvider({ id: provider.id, leagues: [] })] },
       participants: new ParticipantService(new PrismaParticipantRepository(prisma, rowLocksOver(prisma)), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents(), () => new Date()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
       now: () => NOW,
@@ -973,7 +974,7 @@ describe('the failed sync finding (#2092)', () => {
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(prisma),
-      providers: { all: () => [{ ...provider, leagues: [] }] },
+      providers: { all: () => [balldontlieTestProvider({ id: provider.id, leagues: [] })] },
       participants: new ParticipantService(new PrismaParticipantRepository(prisma, rowLocksOver(prisma)), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents(), () => new Date()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
       now: () => NOW,

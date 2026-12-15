@@ -109,6 +109,11 @@ export interface SportDataProviderLookup {
   /** Every provider league, each with its provider (#2064). */
   allLeagues(): Array<{ provider: Pick<ProviderSettings, 'id' | 'code' | 'name' | 'isEnabled'>; league: Pick<ProviderLeagueSettings, 'id' | 'name' | 'sport' | 'isEnabled' | 'code'> }>;
   findLeague(providerLeagueId: string): { provider: Pick<ProviderSettings, 'id' | 'code' | 'name' | 'isEnabled'>; league: Pick<ProviderLeagueSettings, 'sport' | 'isEnabled' | 'code'> } | undefined;
+  /**
+   * The same, for a request that names a provider league to sync from: one the rows held lack is
+   * looked for once more in rows read again, so a league another task just added is found (#3282).
+   */
+  findLeagueLookingAgain(providerLeagueId: string): Promise<ReturnType<SportDataProviderLookup['findLeague']>>;
   /** Whether the Provider's adapter is running here and reads its league with this code. */
   readsLeague(providerCode: ProviderCode, providerLeagueCode: string): boolean;
 }
@@ -387,7 +392,7 @@ export class SportLeagueService {
   ): Promise<void> {
     const providerLeagueId = updates.syncProviderLeagueId;
     if (providerLeagueId === undefined || providerLeagueId === null) return;
-    const found = this.deps.providers.findLeague(providerLeagueId);
+    const found = await this.deps.providers.findLeagueLookingAgain(providerLeagueId);
     if (found === undefined) {
       throw new SportCatalogError(`Provider league ${providerLeagueId} was not found.`, 'PROVIDER_LEAGUE_NOT_FOUND', 404);
     }

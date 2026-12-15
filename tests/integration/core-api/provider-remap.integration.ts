@@ -145,12 +145,14 @@ async function runRemapJob(league: { id: string; nextProviderLeagueId: string },
 async function providerLookup(): Promise<SportDataProviderLookup> {
   const provider = await balldontlie();
   const leagues = await getPrisma().providerLeague.findMany({ where: { providerId: provider.id }, select: { id: true, code: true, isEnabled: true, sport: { select: { sport: true } } } });
+  const findLeague: SportDataProviderLookup['findLeague'] = (providerLeagueId) => {
+    const league = leagues.find((row) => row.id === providerLeagueId);
+    return league && { provider: { ...balldontlieTestProvider(), id: provider.id }, league: { code: league.code, isEnabled: league.isEnabled, sport: league.sport.sport } };
+  };
   return {
     allLeagues: () => [],
-    findLeague: (providerLeagueId) => {
-      const league = leagues.find((row) => row.id === providerLeagueId);
-      return league && { provider: { ...balldontlieTestProvider(), id: provider.id }, league: { code: league.code, isEnabled: league.isEnabled, sport: league.sport.sport } };
-    },
+    findLeague,
+    findLeagueLookingAgain: (providerLeagueId) => Promise.resolve(findLeague(providerLeagueId)),
     readsLeague: () => true,
   };
 }

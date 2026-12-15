@@ -81,11 +81,31 @@ export const ProviderHealthStatusOrder = explicitOrder<ProviderHealthStatus>({
  */
 export const ProviderCode = {
   BALLDONTLIE: 'BALLDONTLIE',
+  /** Real data we curate from published sources, loaded as provider documents (#3282). */
+  POOLMASTER: 'POOLMASTER',
 } as const;
 export type ProviderCode = (typeof ProviderCode)[keyof typeof ProviderCode];
 /** Alphabetical: no provider ranks before another by its code. */
 export const ProviderCodeOrder = explicitOrder<ProviderCode>({
   [ProviderCode.BALLDONTLIE]: 0,
+  [ProviderCode.POOLMASTER]: 1,
+});
+
+/**
+ * What starts a provider's syncs (#3282): the sync tick's clock, or a loaded document. "Sync now"
+ * works for both. A property any provider can have.
+ */
+export const ProviderSyncStart = {
+  /** The sync tick queues each kind on its interval. */
+  SCHEDULED: 'SCHEDULED',
+  /** Nothing is queued on a clock: a kind syncs when a document of that kind is loaded. */
+  ON_LOAD: 'ON_LOAD',
+} as const;
+export type ProviderSyncStart = (typeof ProviderSyncStart)[keyof typeof ProviderSyncStart];
+/** On the clock first, then on load. */
+export const ProviderSyncStartOrder = explicitOrder<ProviderSyncStart>({
+  [ProviderSyncStart.SCHEDULED]: 0,
+  [ProviderSyncStart.ON_LOAD]: 1,
 });
 
 /**
