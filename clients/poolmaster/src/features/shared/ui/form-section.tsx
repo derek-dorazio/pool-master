@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { useId, type ReactNode } from "react";
 import { HelpTip } from "./help-tip";
 import { Heading } from "./heading";

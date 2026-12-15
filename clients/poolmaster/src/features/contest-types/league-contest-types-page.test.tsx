@@ -1,5 +1,5 @@
-import { sportWord } from '@poolmaster/shared/display-strings';
-import { Sport } from '@poolmaster/shared/domain';
+import { sportWord } from '@poolmaster/contract/display-strings';
+import { Sport } from '@poolmaster/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { everySportContestTypes } from '@/test/sport-play';
 import { fireEvent, render, screen, within } from '@testing-library/react';

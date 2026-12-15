@@ -1,5 +1,5 @@
 import { CalendarCheck, Grid3x3, ListOrdered, Network, ShieldCheck, Shuffle, Star, Wallet, type LucideIcon } from 'lucide-react';
-import { ContestType } from '@poolmaster/shared/domain';
+import { ContestType } from '@poolmaster/contract';
 
 /** Each way of picking's icon, wherever a contest type is shown: Create contest, the contest types pages. */
 export const CONTEST_TYPE_ICONS: Record<ContestType, LucideIcon> = {

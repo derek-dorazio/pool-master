@@ -1,4 +1,4 @@
-import { EventPageOfferState } from '@poolmaster/shared/domain';
+import { EventPageOfferState } from '@poolmaster/contract';
 import type { EventPageDto, EventPageOfferDto } from '@/lib/api';
 import { buildLeagueAdminContestCreatePath, buildLeaguePath } from '@/features/leagues/league-routing';
 

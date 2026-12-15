@@ -22,6 +22,7 @@ import { FIELD_MATCH_WHERE } from '../../../packages/core-api/src/adapters/seaso
 import { asPrismaClient } from '../../support/prisma-double';
 import { buildAdapters } from '../../../packages/core-api/src/composition/adapters';
 import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
+import { recordingDerivations } from '../../support/event-derivations';
 
 // The scoring-family conformance suite (#606): every family in the registry gets these checks.
 
@@ -79,7 +80,7 @@ describe('head to head', () => {
     const findGames = jest.fn().mockResolvedValue([]);
 
     const result = await writer.persist(
-      { ports: portsOver(asPrismaClient({ sportEventRoundMatch: { findMany }, sportEventRoundMatchGame: { findMany: findGames } })), providerId: 'balldontlie', domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED },
+      { ports: portsOver(asPrismaClient({ sportEventRoundMatch: { findMany }, sportEventRoundMatchGame: { findMany: findGames } })), providerId: 'balldontlie', domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED, derivations: recordingDerivations() },
       { id: 'event-1', fieldSource: CompetitionFieldSource.FEED },
       { category: 'GAME', games: [] },
     );
@@ -105,7 +106,7 @@ describe('finish position', () => {
     const session = { providerSessionId: '5503', sessionType: 'Race', startsAt: '2025-05-25T13:00:00.000Z', isOfficial: true, runners: [{ participantExternalId: '31', status: 'FINISHED' as const, position: 1 }] };
 
     const result = await writer.persist(
-      { ports: portsOver(asPrismaClient({ sportLeagueProviderSessionTypeMapping: { findMany: findSessionTypes } })), providerId: 'balldontlie', domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED },
+      { ports: portsOver(asPrismaClient({ sportLeagueProviderSessionTypeMapping: { findMany: findSessionTypes } })), providerId: 'balldontlie', domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED, derivations: recordingDerivations() },
       { id: 'event-1', fieldSource: CompetitionFieldSource.FEED },
       { category: 'RACE', externalEventId: 'f1-1108', sessions: [session] },
     );

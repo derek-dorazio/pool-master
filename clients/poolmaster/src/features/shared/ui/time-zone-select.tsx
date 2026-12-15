@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { useMemo } from "react";
 import { Select, type SelectProps } from "./form-field";
 import { timeZoneOptions } from "./time-zone-options";

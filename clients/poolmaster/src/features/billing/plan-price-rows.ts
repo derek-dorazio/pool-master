@@ -1,6 +1,6 @@
 import { zExpansionPrice, zExpansionPriceList, zPlanPrice } from '@poolmaster/contract/sdk/schemas';
-import { explicitOrderValues, type LeaguePlan, LeaguePlanOrder } from '@poolmaster/shared/domain';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import { explicitOrderValues, type LeaguePlan, LeaguePlanOrder } from '@poolmaster/contract';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { z } from 'zod';
 import type { BillingConfig, ExpansionPrice, PlanConfig } from '@/lib/api';
 import { formatMoneyCents, formatNumber } from '@/features/shared/ui';

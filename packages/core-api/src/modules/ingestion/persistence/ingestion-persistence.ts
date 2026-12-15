@@ -15,7 +15,7 @@ import {
   type ProviderCode,
   ParticipantType,
   SportEventStatus,
-  eventPlaysMatches,
+  areEventSeedsLocked,
   type MatchFormat,
   providerSourceIdOf,
   providerCodeOfSourceId,
@@ -507,9 +507,9 @@ function feedOfEvent(
   return { participants: detail.participants.filter((participant) => teams.has(participant.externalId)), games, fieldFromFeed: true, fromPlacedGames: true };
 }
 
-/** Whether an event's seeds are locked: a released bracket's are (#698), since the upset bonus reads them as they stood at release. */
+/** Whether an event's seeds are locked, by the one rule (`areEventSeedsLocked`). */
 function seedsLockedOn(event: { status: SportEventStatus; slots: ReadonlyArray<{ matchFormat: MatchFormat }> }): boolean {
-  return eventPlaysMatches({ slotDefinitions: event.slots.map(({ matchFormat }) => ({ matchFormat })) }) && event.status !== SportEventStatus.DRAFT;
+  return areEventSeedsLocked({ status: event.status, slotDefinitions: event.slots.map(({ matchFormat }) => ({ matchFormat })) });
 }
 
 /** The sport league an event's participants belong to (#1853), and the kind of participant it holds. */

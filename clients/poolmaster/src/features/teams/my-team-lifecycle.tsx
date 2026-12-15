@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { SquadDto } from '@/lib/api';
 import { Notice, ConfirmDialog } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';

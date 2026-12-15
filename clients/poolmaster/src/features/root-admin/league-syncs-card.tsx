@@ -1,5 +1,5 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { ProviderSyncKind } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { ProviderSyncKind } from '@poolmaster/contract';
 import {
   Button,
   QueryState,

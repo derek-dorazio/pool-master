@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { Award } from 'lucide-react';
 import type { SquadPerpetualPlateDto } from '@/lib/api';
 import { ErrorState, Icon, SectionCard, SectionRow, SectionRows } from '@/features/shared/ui';

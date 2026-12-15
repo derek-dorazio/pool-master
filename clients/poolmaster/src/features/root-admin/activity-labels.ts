@@ -1,5 +1,5 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { BackgroundJobStatus } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { BackgroundJobStatus } from '@poolmaster/contract';
 import type { StatusBadgeProps } from '@/features/shared/ui';
 import type { ActivityJobDto } from '@/lib/api';
 

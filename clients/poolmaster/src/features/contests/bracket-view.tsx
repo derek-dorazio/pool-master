@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { Button, PageTabs, Tabs, TabsContent, Text, WIDE_SCREEN_QUERY, useMediaQuery } from '@/features/shared/ui';

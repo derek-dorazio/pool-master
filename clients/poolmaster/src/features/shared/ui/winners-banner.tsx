@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { Text } from "./text";
 import { Tile } from "./tile";
 import { TrophyMark, type TrophyMetal } from "./trophy-mark";

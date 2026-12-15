@@ -2,11 +2,9 @@ import { http, HttpResponse, type HttpHandler } from 'msw';
 import { setupServer } from 'msw/node';
 import { beforeEach, vi, type Mock } from 'vitest';
 import { z } from 'zod';
-import type { ErrorEnvelope } from '@poolmaster/shared/dto';
+import type { ErrorEnvelope } from '@/lib/api';
 import type { operations } from '@poolmaster/contract/sdk';
-// A relative path, not the `@poolmaster/contract/sdk` alias: that alias resolves to
-// api-types.ts itself and so cannot serve a sibling file.
-import openapiSpecJson from '../../../../packages/contract/generated/openapi.json?raw';
+import openapiSpecJson from '@poolmaster/contract/sdk/openapi.json?raw';
 
 type HttpMethod = 'delete' | 'get' | 'patch' | 'post' | 'put';
 

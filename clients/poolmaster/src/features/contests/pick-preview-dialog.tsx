@@ -1,5 +1,6 @@
-import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
-import { ContestType, type ContestScoring, type Sport, type SportNoun } from '@poolmaster/shared/domain';
+import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
+import { ContestType, type Sport, type SportNoun } from '@poolmaster/contract';
+import { type ContestScoring } from '@poolmaster/shared/domain';
 import { useRef, useState } from 'react';
 import {
   type ContestTiebreakerDto,

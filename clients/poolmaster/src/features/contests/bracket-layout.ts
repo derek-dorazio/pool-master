@@ -5,8 +5,8 @@
  * regions meet (a Final Four, a Super Bowl), carry no region, so they read as one group after the
  * regional rounds. Everything here is derived from the game-pick read; nothing is stored.
  */
-import { PickOutcome } from '@poolmaster/shared/domain';
-import { enumLabel, roundLabels, displayString } from '@poolmaster/shared/display-strings';
+import { PickOutcome } from '@poolmaster/contract';
+import { enumLabel, roundLabels, displayString } from '@poolmaster/contract/display-strings';
 import type { StatusBadgeProps } from '@/features/shared/ui';
 import type { PickEmGame } from './pick-em-week';
 

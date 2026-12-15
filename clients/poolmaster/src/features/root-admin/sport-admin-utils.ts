@@ -1,6 +1,6 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import type { ParticipantDto, SportEventDto } from '@/lib/api';
-import { SportEventStatus, type AssertTrue } from '@poolmaster/shared/domain';
+import { SportEventStatus, type AssertTrue } from '@poolmaster/contract';
 
 /**
  * plans/124 §6.3 / §6.4 — shared, pure helpers for the golf admin hub, tournament

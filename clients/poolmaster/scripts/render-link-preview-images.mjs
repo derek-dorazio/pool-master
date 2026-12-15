@@ -10,7 +10,7 @@ import { loadAppModule } from './load-app-module.mjs';
  */
 const appRoot = path.resolve(import.meta.dirname, '..');
 const { linkPreviews, LINK_PREVIEW_IMAGE_DIR } = await loadAppModule('/src/features/event-pages/link-preview.ts');
-const { BRAND_COLORS, PRODUCT_NAME, colorWithAlpha } = await loadAppModule('@poolmaster/shared/domain');
+const { BRAND_COLORS, PRODUCT_NAME, colorWithAlpha } = await loadAppModule('@poolmaster/contract');
 const { navy, navyDeep, navyMist, navyHaze, gold, onInverse } = BRAND_COLORS;
 
 function escapeHtml(text) {

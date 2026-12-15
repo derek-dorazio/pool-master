@@ -1,11 +1,7 @@
 import { formText } from '@/features/shared/ui/form-text';
 import { zPlanConfig } from '@poolmaster/contract/sdk/schemas';
 import { z } from 'zod';
-import {
-  PlanCap,
-  type LeaguePlan,
-  type PlanFeature,
-} from '@poolmaster/shared/domain';
+import { PlanCap, type LeaguePlan, type PlanFeature } from '@poolmaster/contract';
 import type { PlanConfig } from '@/lib/api';
 
 /** One cell of the Plans page's caps grid: Unlimited, or the number typed in. */

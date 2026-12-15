@@ -9,7 +9,7 @@
  * A UK viewer sees "1,000"; a German one "1.000". Places ("1st", "T2") and counted nouns
  * read display strings, with the ordinal form chosen by the language's own ordinal rules.
  */
-import { displayString, SOURCE_LOCALE, type DisplayStringKey } from "@poolmaster/shared/display-strings";
+import { displayString, SOURCE_LOCALE, type DisplayStringKey } from "@poolmaster/contract/display-strings";
 
 export {
   formatDateDisplay,

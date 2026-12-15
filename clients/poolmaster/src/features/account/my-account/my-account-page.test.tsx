@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { AuthProvider } from '@poolmaster/shared/domain';
+import { AuthProvider } from '@poolmaster/contract';
 import { mockApi } from '@/test/msw-api';
 import { buildEmailPreferences, primeMyAccount, renderMyAccount } from '@/test/my-account-harness';
 

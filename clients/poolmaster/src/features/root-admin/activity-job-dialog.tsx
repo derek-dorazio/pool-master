@@ -1,4 +1,4 @@
-import { eventNameLabel, enumLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, enumLabel } from '@poolmaster/contract/display-strings';
 import { Button, DateDisplay, ReadOnlyDetailModal, StatusBadge } from '@/features/shared/ui';
 import type { ActivityJobDto } from '@/lib/api';
 import {

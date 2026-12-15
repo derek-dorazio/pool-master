@@ -1,4 +1,4 @@
-import type { FieldOrderBasis } from '@poolmaster/shared/domain';
+import type { FieldOrderBasis } from '@poolmaster/contract';
 import type { UseFormRegisterReturn } from 'react-hook-form';
 import { FormField, Input, Textarea } from '@/features/shared/ui';
 import { ProfileSourcesField } from './profile-sources-field';

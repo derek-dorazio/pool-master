@@ -1,5 +1,5 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { ProviderSyncFindingAction } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { ProviderSyncFindingAction } from '@poolmaster/contract';
 import type { ConsequenceContestReachDto, SlotResettleConsequenceDto } from '@/lib/api';
 import { plural } from '@/lib/plural';
 

@@ -1,4 +1,4 @@
-import { sportLeagueNounOf, type Sport, type SportNoun } from '@poolmaster/shared/domain';
+import { sportLeagueNounOf, type Sport, type SportNoun } from '@poolmaster/contract';
 import { useQuery, type QueryKey } from '@tanstack/react-query';
 import {
   getParticipantOptions,

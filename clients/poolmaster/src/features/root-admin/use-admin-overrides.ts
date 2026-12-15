@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { assertNever, ProviderSyncFindingAction } from '@poolmaster/shared/domain';
+import { assertNever, ProviderSyncFindingAction } from '@poolmaster/contract';
 import {
   acknowledgeAdminOverrideReplaced,
   getAdminOverrideOptions,

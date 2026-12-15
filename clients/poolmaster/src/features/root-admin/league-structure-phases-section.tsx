@@ -1,6 +1,6 @@
 import { createColumnHelper } from '@tanstack/react-table';
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { LeaguePhaseOrder, type LeaguePhase } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { LeaguePhaseOrder, type LeaguePhase } from '@poolmaster/contract';
 import { useState } from 'react';
 import { DataGrid, DetailEditModal, SectionCard, type Fact } from '@/features/shared/ui';
 import type { SportLeaguePhaseDefinitionDto } from '@/lib/api';

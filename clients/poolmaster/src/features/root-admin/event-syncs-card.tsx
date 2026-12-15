@@ -1,5 +1,6 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { ProviderSyncKind, SportLeagueSyncHealth, type EventSyncKind } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { ProviderSyncKind, SportLeagueSyncHealth } from '@poolmaster/contract';
+import { type EventSyncKind } from '@poolmaster/shared/domain';
 import { refreshEventParticipants, submitEventSync, type SportEventDto, type SportEventOverviewDto } from '@/lib/api';
 import {
   Button,

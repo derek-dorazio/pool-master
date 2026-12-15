@@ -5156,6 +5156,300 @@ export const zCorrectPickSettings = z.object({
 });
 
 /**
+ * The contests a root admin action reaches and the leagues they are in: counts only.
+ */
+export const zConsequenceContestReachDto = z.object({
+    contests: z.int().gte(0).lte(9007199254740991),
+    leagues: z.int().gte(0).lte(9007199254740991)
+});
+
+/**
+ * What setting a slot to `toStatus` by hand does (setEventSlotStatus), one shape per status a root admin may set.
+ */
+export const zSlotStatusMoveConsequenceDto = z.union([
+    z.object({
+        toStatus: z.enum(['IN_PROGRESS']),
+        startsNow: z.boolean(),
+        goesLive: z.object({
+            contests: z.int().gte(0).lte(9007199254740991),
+            leagues: z.int().gte(0).lte(9007199254740991)
+        }),
+        eventBecomes: z.enum([
+            'DRAFT',
+            'SCHEDULED',
+            'IN_PROGRESS',
+            'COMPLETED',
+            'CANCELLED'
+        ]).nullable(),
+        undoable: z.boolean()
+    }),
+    z.object({
+        toStatus: z.enum(['COMPLETED']),
+        resultsFinal: z.boolean(),
+        matches: z.int().gte(0).lte(9007199254740991),
+        matchesNotDecided: z.int().gte(0).lte(9007199254740991),
+        settles: z.object({
+            contests: z.int().gte(0).lte(9007199254740991),
+            leagues: z.int().gte(0).lte(9007199254740991)
+        }),
+        finishes: z.object({
+            contests: z.int().gte(0).lte(9007199254740991),
+            leagues: z.int().gte(0).lte(9007199254740991)
+        }),
+        eventBecomes: z.enum([
+            'DRAFT',
+            'SCHEDULED',
+            'IN_PROGRESS',
+            'COMPLETED',
+            'CANCELLED'
+        ]).nullable(),
+        undoable: z.boolean()
+    }),
+    z.object({
+        toStatus: z.enum(['CANCELLED']),
+        settles: z.object({
+            contests: z.int().gte(0).lte(9007199254740991),
+            leagues: z.int().gte(0).lte(9007199254740991)
+        }),
+        finishes: z.object({
+            contests: z.int().gte(0).lte(9007199254740991),
+            leagues: z.int().gte(0).lte(9007199254740991)
+        }),
+        eventBecomes: z.enum([
+            'DRAFT',
+            'SCHEDULED',
+            'IN_PROGRESS',
+            'COMPLETED',
+            'CANCELLED'
+        ]).nullable(),
+        undoable: z.boolean()
+    })
+]);
+
+/**
+ * The moves a root admin may make of one of an event's slots, each with what it will do.
+ */
+export const zSlotStatusMovesResponse = z.object({
+    seasonSlotId: z.uuid(),
+    moves: z.array(z.union([
+        z.object({
+            toStatus: z.enum(['IN_PROGRESS']),
+            startsNow: z.boolean(),
+            goesLive: z.object({
+                contests: z.int().gte(0).lte(9007199254740991),
+                leagues: z.int().gte(0).lte(9007199254740991)
+            }),
+            eventBecomes: z.enum([
+                'DRAFT',
+                'SCHEDULED',
+                'IN_PROGRESS',
+                'COMPLETED',
+                'CANCELLED'
+            ]).nullable(),
+            undoable: z.boolean()
+        }),
+        z.object({
+            toStatus: z.enum(['COMPLETED']),
+            resultsFinal: z.boolean(),
+            matches: z.int().gte(0).lte(9007199254740991),
+            matchesNotDecided: z.int().gte(0).lte(9007199254740991),
+            settles: z.object({
+                contests: z.int().gte(0).lte(9007199254740991),
+                leagues: z.int().gte(0).lte(9007199254740991)
+            }),
+            finishes: z.object({
+                contests: z.int().gte(0).lte(9007199254740991),
+                leagues: z.int().gte(0).lte(9007199254740991)
+            }),
+            eventBecomes: z.enum([
+                'DRAFT',
+                'SCHEDULED',
+                'IN_PROGRESS',
+                'COMPLETED',
+                'CANCELLED'
+            ]).nullable(),
+            undoable: z.boolean()
+        }),
+        z.object({
+            toStatus: z.enum(['CANCELLED']),
+            settles: z.object({
+                contests: z.int().gte(0).lte(9007199254740991),
+                leagues: z.int().gte(0).lte(9007199254740991)
+            }),
+            finishes: z.object({
+                contests: z.int().gte(0).lte(9007199254740991),
+                leagues: z.int().gte(0).lte(9007199254740991)
+            }),
+            eventBecomes: z.enum([
+                'DRAFT',
+                'SCHEDULED',
+                'IN_PROGRESS',
+                'COMPLETED',
+                'CANCELLED'
+            ]).nullable(),
+            undoable: z.boolean()
+        })
+    ]))
+});
+
+/**
+ * What a root admin's set of a slot's status did. The event and its slots as they stand after are read through getEvent.
+ */
+export const zSetSlotStatusResponse = z.object({
+    seasonSlotId: z.uuid(),
+    consequence: z.union([
+        z.object({
+            toStatus: z.enum(['IN_PROGRESS']),
+            startsNow: z.boolean(),
+            goesLive: z.object({
+                contests: z.int().gte(0).lte(9007199254740991),
+                leagues: z.int().gte(0).lte(9007199254740991)
+            }),
+            eventBecomes: z.enum([
+                'DRAFT',
+                'SCHEDULED',
+                'IN_PROGRESS',
+                'COMPLETED',
+                'CANCELLED'
+            ]).nullable(),
+            undoable: z.boolean()
+        }),
+        z.object({
+            toStatus: z.enum(['COMPLETED']),
+            resultsFinal: z.boolean(),
+            matches: z.int().gte(0).lte(9007199254740991),
+            matchesNotDecided: z.int().gte(0).lte(9007199254740991),
+            settles: z.object({
+                contests: z.int().gte(0).lte(9007199254740991),
+                leagues: z.int().gte(0).lte(9007199254740991)
+            }),
+            finishes: z.object({
+                contests: z.int().gte(0).lte(9007199254740991),
+                leagues: z.int().gte(0).lte(9007199254740991)
+            }),
+            eventBecomes: z.enum([
+                'DRAFT',
+                'SCHEDULED',
+                'IN_PROGRESS',
+                'COMPLETED',
+                'CANCELLED'
+            ]).nullable(),
+            undoable: z.boolean()
+        }),
+        z.object({
+            toStatus: z.enum(['CANCELLED']),
+            settles: z.object({
+                contests: z.int().gte(0).lte(9007199254740991),
+                leagues: z.int().gte(0).lte(9007199254740991)
+            }),
+            finishes: z.object({
+                contests: z.int().gte(0).lte(9007199254740991),
+                leagues: z.int().gte(0).lte(9007199254740991)
+            }),
+            eventBecomes: z.enum([
+                'DRAFT',
+                'SCHEDULED',
+                'IN_PROGRESS',
+                'COMPLETED',
+                'CANCELLED'
+            ]).nullable(),
+            undoable: z.boolean()
+        })
+    ]).nullable()
+});
+
+/**
+ * What a Re-settle of a Season slot does (resettleEventSlot), counted by the filter its job lists the contests by.
+ */
+export const zSlotResettleConsequenceDto = z.object({
+    resettles: z.object({
+        contests: z.int().gte(0).lte(9007199254740991),
+        leagues: z.int().gte(0).lte(9007199254740991)
+    }),
+    standsYearClosed: z.object({
+        contests: z.int().gte(0).lte(9007199254740991),
+        leagues: z.int().gte(0).lte(9007199254740991)
+    }),
+    undoable: z.boolean()
+});
+
+/**
+ * What a Re-settle of one of an event's slots will do, for the root admin's confirm.
+ */
+export const zSlotResettlePreviewResponse = z.object({
+    seasonSlotId: z.uuid(),
+    canResettle: z.boolean(),
+    consequence: z.object({
+        resettles: z.object({
+            contests: z.int().gte(0).lte(9007199254740991),
+            leagues: z.int().gte(0).lte(9007199254740991)
+        }),
+        standsYearClosed: z.object({
+            contests: z.int().gte(0).lte(9007199254740991),
+            leagues: z.int().gte(0).lte(9007199254740991)
+        }),
+        undoable: z.boolean()
+    })
+});
+
+/**
+ * What a root admin's Re-settle of a slot does. Its contests are settled again in background jobs.
+ */
+export const zSlotResettleResponse = z.object({
+    seasonSlotId: z.uuid(),
+    consequence: z.object({
+        resettles: z.object({
+            contests: z.int().gte(0).lte(9007199254740991),
+            leagues: z.int().gte(0).lte(9007199254740991)
+        }),
+        standsYearClosed: z.object({
+            contests: z.int().gte(0).lte(9007199254740991),
+            leagues: z.int().gte(0).lte(9007199254740991)
+        }),
+        undoable: z.boolean()
+    })
+});
+
+/**
+ * What releasing the draft event for contests does. It reaches no contest: none can be made on a draft.
+ */
+export const zEventReleaseConsequenceDto = z.object({
+    eventBecomes: z.enum([
+        'DRAFT',
+        'SCHEDULED',
+        'IN_PROGRESS',
+        'COMPLETED',
+        'CANCELLED'
+    ]),
+    slotsToStart: z.int().gte(0).lte(9007199254740991),
+    slotsStarted: z.int().gte(0).lte(9007199254740991),
+    locksTiers: z.boolean(),
+    locksSeeds: z.boolean(),
+    undoable: z.boolean()
+});
+
+/**
+ * What a root admin's release of a draft event did. The event as it stands after is read through getEvent.
+ */
+export const zReleaseEventResponse = z.object({
+    eventId: z.uuid(),
+    consequence: z.object({
+        eventBecomes: z.enum([
+            'DRAFT',
+            'SCHEDULED',
+            'IN_PROGRESS',
+            'COMPLETED',
+            'CANCELLED'
+        ]),
+        slotsToStart: z.int().gte(0).lte(9007199254740991),
+        slotsStarted: z.int().gte(0).lte(9007199254740991),
+        locksTiers: z.boolean(),
+        locksSeeds: z.boolean(),
+        undoable: z.boolean()
+    })
+});
+
+/**
  * Where a match stands. COMPLETED once its result is in; CANCELLED when it was never played; POSTPONED when it was put off before it began and is still to be played, at its scheduledDate once a new time is set.
  */
 export const zMatchStatusDto = z.enum([
@@ -9162,6 +9456,20 @@ export const zSportEventDto = z.object({
             ])
         })
     ])).nullable(),
+    releaseConsequence: z.object({
+        eventBecomes: z.enum([
+            'DRAFT',
+            'SCHEDULED',
+            'IN_PROGRESS',
+            'COMPLETED',
+            'CANCELLED'
+        ]),
+        slotsToStart: z.int().gte(0).lte(9007199254740991),
+        slotsStarted: z.int().gte(0).lte(9007199254740991),
+        locksTiers: z.boolean(),
+        locksSeeds: z.boolean(),
+        undoable: z.boolean()
+    }).nullable(),
     lastAutoReleaseCheck: z.object({
         checkedAt: z.iso.datetime(),
         outcome: z.enum(['RELEASED', 'HELD']),
@@ -9542,6 +9850,20 @@ export const zSportEventListResponse = z.object({
                 ])
             })
         ])).nullable(),
+        releaseConsequence: z.object({
+            eventBecomes: z.enum([
+                'DRAFT',
+                'SCHEDULED',
+                'IN_PROGRESS',
+                'COMPLETED',
+                'CANCELLED'
+            ]),
+            slotsToStart: z.int().gte(0).lte(9007199254740991),
+            slotsStarted: z.int().gte(0).lte(9007199254740991),
+            locksTiers: z.boolean(),
+            locksSeeds: z.boolean(),
+            undoable: z.boolean()
+        }).nullable(),
         lastAutoReleaseCheck: z.object({
             checkedAt: z.iso.datetime(),
             outcome: z.enum(['RELEASED', 'HELD']),
@@ -9894,6 +10216,20 @@ export const zSportEventResponse = z.object({
                 ])
             })
         ])).nullable(),
+        releaseConsequence: z.object({
+            eventBecomes: z.enum([
+                'DRAFT',
+                'SCHEDULED',
+                'IN_PROGRESS',
+                'COMPLETED',
+                'CANCELLED'
+            ]),
+            slotsToStart: z.int().gte(0).lte(9007199254740991),
+            slotsStarted: z.int().gte(0).lte(9007199254740991),
+            locksTiers: z.boolean(),
+            locksSeeds: z.boolean(),
+            undoable: z.boolean()
+        }).nullable(),
         lastAutoReleaseCheck: z.object({
             checkedAt: z.iso.datetime(),
             outcome: z.enum(['RELEASED', 'HELD']),
@@ -18696,261 +19032,6 @@ export const zSportEventSlotTiebreakerResponse = z.object({
     })
 });
 
-/**
- * The contests a root admin action reaches and the leagues they are in: counts only.
- */
-export const zConsequenceContestReachDto = z.object({
-    contests: z.int().gte(0).lte(9007199254740991),
-    leagues: z.int().gte(0).lte(9007199254740991)
-});
-
-/**
- * What setting a slot to `toStatus` by hand does (setEventSlotStatus), one shape per status a root admin may set.
- */
-export const zSlotStatusMoveConsequenceDto = z.union([
-    z.object({
-        toStatus: z.enum(['IN_PROGRESS']),
-        startsNow: z.boolean(),
-        goesLive: z.object({
-            contests: z.int().gte(0).lte(9007199254740991),
-            leagues: z.int().gte(0).lte(9007199254740991)
-        }),
-        eventBecomes: z.enum([
-            'DRAFT',
-            'SCHEDULED',
-            'IN_PROGRESS',
-            'COMPLETED',
-            'CANCELLED'
-        ]).nullable(),
-        undoable: z.boolean()
-    }),
-    z.object({
-        toStatus: z.enum(['COMPLETED']),
-        resultsFinal: z.boolean(),
-        matches: z.int().gte(0).lte(9007199254740991),
-        matchesNotDecided: z.int().gte(0).lte(9007199254740991),
-        settles: z.object({
-            contests: z.int().gte(0).lte(9007199254740991),
-            leagues: z.int().gte(0).lte(9007199254740991)
-        }),
-        finishes: z.object({
-            contests: z.int().gte(0).lte(9007199254740991),
-            leagues: z.int().gte(0).lte(9007199254740991)
-        }),
-        eventBecomes: z.enum([
-            'DRAFT',
-            'SCHEDULED',
-            'IN_PROGRESS',
-            'COMPLETED',
-            'CANCELLED'
-        ]).nullable(),
-        undoable: z.boolean()
-    }),
-    z.object({
-        toStatus: z.enum(['CANCELLED']),
-        settles: z.object({
-            contests: z.int().gte(0).lte(9007199254740991),
-            leagues: z.int().gte(0).lte(9007199254740991)
-        }),
-        finishes: z.object({
-            contests: z.int().gte(0).lte(9007199254740991),
-            leagues: z.int().gte(0).lte(9007199254740991)
-        }),
-        eventBecomes: z.enum([
-            'DRAFT',
-            'SCHEDULED',
-            'IN_PROGRESS',
-            'COMPLETED',
-            'CANCELLED'
-        ]).nullable(),
-        undoable: z.boolean()
-    })
-]);
-
-/**
- * The moves a root admin may make of one of an event's slots, each with what it will do.
- */
-export const zSlotStatusMovesResponse = z.object({
-    seasonSlotId: z.uuid(),
-    moves: z.array(z.union([
-        z.object({
-            toStatus: z.enum(['IN_PROGRESS']),
-            startsNow: z.boolean(),
-            goesLive: z.object({
-                contests: z.int().gte(0).lte(9007199254740991),
-                leagues: z.int().gte(0).lte(9007199254740991)
-            }),
-            eventBecomes: z.enum([
-                'DRAFT',
-                'SCHEDULED',
-                'IN_PROGRESS',
-                'COMPLETED',
-                'CANCELLED'
-            ]).nullable(),
-            undoable: z.boolean()
-        }),
-        z.object({
-            toStatus: z.enum(['COMPLETED']),
-            resultsFinal: z.boolean(),
-            matches: z.int().gte(0).lte(9007199254740991),
-            matchesNotDecided: z.int().gte(0).lte(9007199254740991),
-            settles: z.object({
-                contests: z.int().gte(0).lte(9007199254740991),
-                leagues: z.int().gte(0).lte(9007199254740991)
-            }),
-            finishes: z.object({
-                contests: z.int().gte(0).lte(9007199254740991),
-                leagues: z.int().gte(0).lte(9007199254740991)
-            }),
-            eventBecomes: z.enum([
-                'DRAFT',
-                'SCHEDULED',
-                'IN_PROGRESS',
-                'COMPLETED',
-                'CANCELLED'
-            ]).nullable(),
-            undoable: z.boolean()
-        }),
-        z.object({
-            toStatus: z.enum(['CANCELLED']),
-            settles: z.object({
-                contests: z.int().gte(0).lte(9007199254740991),
-                leagues: z.int().gte(0).lte(9007199254740991)
-            }),
-            finishes: z.object({
-                contests: z.int().gte(0).lte(9007199254740991),
-                leagues: z.int().gte(0).lte(9007199254740991)
-            }),
-            eventBecomes: z.enum([
-                'DRAFT',
-                'SCHEDULED',
-                'IN_PROGRESS',
-                'COMPLETED',
-                'CANCELLED'
-            ]).nullable(),
-            undoable: z.boolean()
-        })
-    ]))
-});
-
-/**
- * What a root admin's set of a slot's status did. The event and its slots as they stand after are read through getEvent.
- */
-export const zSetSlotStatusResponse = z.object({
-    seasonSlotId: z.uuid(),
-    consequence: z.union([
-        z.object({
-            toStatus: z.enum(['IN_PROGRESS']),
-            startsNow: z.boolean(),
-            goesLive: z.object({
-                contests: z.int().gte(0).lte(9007199254740991),
-                leagues: z.int().gte(0).lte(9007199254740991)
-            }),
-            eventBecomes: z.enum([
-                'DRAFT',
-                'SCHEDULED',
-                'IN_PROGRESS',
-                'COMPLETED',
-                'CANCELLED'
-            ]).nullable(),
-            undoable: z.boolean()
-        }),
-        z.object({
-            toStatus: z.enum(['COMPLETED']),
-            resultsFinal: z.boolean(),
-            matches: z.int().gte(0).lte(9007199254740991),
-            matchesNotDecided: z.int().gte(0).lte(9007199254740991),
-            settles: z.object({
-                contests: z.int().gte(0).lte(9007199254740991),
-                leagues: z.int().gte(0).lte(9007199254740991)
-            }),
-            finishes: z.object({
-                contests: z.int().gte(0).lte(9007199254740991),
-                leagues: z.int().gte(0).lte(9007199254740991)
-            }),
-            eventBecomes: z.enum([
-                'DRAFT',
-                'SCHEDULED',
-                'IN_PROGRESS',
-                'COMPLETED',
-                'CANCELLED'
-            ]).nullable(),
-            undoable: z.boolean()
-        }),
-        z.object({
-            toStatus: z.enum(['CANCELLED']),
-            settles: z.object({
-                contests: z.int().gte(0).lte(9007199254740991),
-                leagues: z.int().gte(0).lte(9007199254740991)
-            }),
-            finishes: z.object({
-                contests: z.int().gte(0).lte(9007199254740991),
-                leagues: z.int().gte(0).lte(9007199254740991)
-            }),
-            eventBecomes: z.enum([
-                'DRAFT',
-                'SCHEDULED',
-                'IN_PROGRESS',
-                'COMPLETED',
-                'CANCELLED'
-            ]).nullable(),
-            undoable: z.boolean()
-        })
-    ]).nullable()
-});
-
-/**
- * What a Re-settle of a Season slot does (resettleEventSlot), counted by the filter its job lists the contests by.
- */
-export const zSlotResettleConsequenceDto = z.object({
-    resettles: z.object({
-        contests: z.int().gte(0).lte(9007199254740991),
-        leagues: z.int().gte(0).lte(9007199254740991)
-    }),
-    standsYearClosed: z.object({
-        contests: z.int().gte(0).lte(9007199254740991),
-        leagues: z.int().gte(0).lte(9007199254740991)
-    }),
-    undoable: z.boolean()
-});
-
-/**
- * What a Re-settle of one of an event's slots will do, for the root admin's confirm.
- */
-export const zSlotResettlePreviewResponse = z.object({
-    seasonSlotId: z.uuid(),
-    canResettle: z.boolean(),
-    consequence: z.object({
-        resettles: z.object({
-            contests: z.int().gte(0).lte(9007199254740991),
-            leagues: z.int().gte(0).lte(9007199254740991)
-        }),
-        standsYearClosed: z.object({
-            contests: z.int().gte(0).lte(9007199254740991),
-            leagues: z.int().gte(0).lte(9007199254740991)
-        }),
-        undoable: z.boolean()
-    })
-});
-
-/**
- * What a root admin's Re-settle of a slot does. Its contests are settled again in background jobs.
- */
-export const zSlotResettleResponse = z.object({
-    seasonSlotId: z.uuid(),
-    consequence: z.object({
-        resettles: z.object({
-            contests: z.int().gte(0).lte(9007199254740991),
-            leagues: z.int().gte(0).lte(9007199254740991)
-        }),
-        standsYearClosed: z.object({
-            contests: z.int().gte(0).lte(9007199254740991),
-            leagues: z.int().gte(0).lte(9007199254740991)
-        }),
-        undoable: z.boolean()
-    })
-});
-
 export const zSeasonSeedGroupListResponse = z.object({
     groups: z.array(z.object({
         id: z.uuid(),
@@ -19021,7 +19102,11 @@ export const zSeasonSlotSeatDto = z.object({
     seed: z.int().gte(1).lte(9007199254740991).nullable(),
     matchNumber: z.int().gte(1).lte(9007199254740991).nullable(),
     startingSideNumber: z.int().gte(1).lte(2).nullable(),
-    participantId: z.uuid().nullable()
+    participantId: z.uuid().nullable(),
+    choices: z.array(z.object({
+        participantId: z.uuid(),
+        name: z.string()
+    }))
 });
 
 /**
@@ -19050,7 +19135,11 @@ export const zSeasonSlotBracketSeatsDto = z.object({
         seed: z.int().gte(1).lte(9007199254740991).nullable(),
         matchNumber: z.int().gte(1).lte(9007199254740991).nullable(),
         startingSideNumber: z.int().gte(1).lte(2).nullable(),
-        participantId: z.uuid().nullable()
+        participantId: z.uuid().nullable(),
+        choices: z.array(z.object({
+            participantId: z.uuid(),
+            name: z.string()
+        }))
     })),
     playInLinks: z.array(z.object({
         matchNumber: z.int().gte(1).lte(9007199254740991),
@@ -19086,7 +19175,11 @@ export const zSeasonSlotBracketSeatsResponse = z.object({
             seed: z.int().gte(1).lte(9007199254740991).nullable(),
             matchNumber: z.int().gte(1).lte(9007199254740991).nullable(),
             startingSideNumber: z.int().gte(1).lte(2).nullable(),
-            participantId: z.uuid().nullable()
+            participantId: z.uuid().nullable(),
+            choices: z.array(z.object({
+                participantId: z.uuid(),
+                name: z.string()
+            }))
         })),
         playInLinks: z.array(z.object({
             matchNumber: z.int().gte(1).lte(9007199254740991),

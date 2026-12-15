@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
+import { LeaguePlan, PlanFeature } from '@poolmaster/contract';
 import { apiSuccess, buildLeague, buildLeagueMembership, listLeaguesData } from '@/features/leagues/test/fixtures';
 import { bindApiMocks } from '@/test/msw-api';
 import { PublicPlansPage } from './public-plans-page';

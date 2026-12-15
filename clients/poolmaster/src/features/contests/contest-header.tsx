@@ -1,6 +1,6 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { ReactNode } from 'react';
-import type { ContestEntryStatus } from '@poolmaster/shared/domain';
+import type { ContestEntryStatus } from '@poolmaster/contract';
 import { Navigate, useLocation } from 'react-router';
 import type { ContestDto } from '@/lib/api';
 import {

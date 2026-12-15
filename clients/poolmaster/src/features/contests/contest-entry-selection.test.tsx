@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { Sport, sportVocabulary } from "@poolmaster/shared/domain";
+import { Sport, sportVocabulary } from "@poolmaster/contract";
 import { entryTiebreakerUi } from "./contest-tiebreaker";
 import {
   EditableSelectionGroup,

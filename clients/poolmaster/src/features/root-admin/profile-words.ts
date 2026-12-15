@@ -1,4 +1,4 @@
-import { profileWords, type ProfileDisplaySection, type ProfileIdentity } from '@poolmaster/shared/display-strings';
+import { profileWords, type ProfileDisplaySection, type ProfileIdentity } from '@poolmaster/contract/display-strings';
 
 /** One fact in a profile's view, as `ProfileDialog` lists them. */
 type ProfileFact = { id: string; label: string; value: string };

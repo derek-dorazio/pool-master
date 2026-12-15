@@ -2,8 +2,8 @@
  * League Home's derivations: which contests are heroes, a live hero's progress line, and the top
  * of a live leaderboard. Pure, so each rule is testable on its own.
  */
-import { ContestStatus } from '@poolmaster/shared/domain';
-import { displayString } from '@poolmaster/shared/display-strings';
+import { ContestStatus } from '@poolmaster/contract';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { BracketLeaderboardResponse, ContestDto, ContestEntryStandingDto, ContestLeaderboardResponse, ContestProgressDto, PickEmLeaderboardResponse, SurvivorLeaderboardResponse } from '@/lib/api';
 import { buildLeaderboardView } from '@/features/contests/contest-leaderboard';
 import { shownCurrentContests } from '@/features/contests/current-contests';

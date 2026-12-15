@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { ContestType } from '@poolmaster/shared/domain';
+import { ContestType } from '@poolmaster/contract';
 import { getLogger } from '@/lib/logger';
 import { FormatIllustration } from '@/features/contest-types/illustrations';
 import { FORMAT_GUIDES } from '@/features/contest-types/format-guides';

@@ -1,5 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import type { ContestStatus } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import type { ContestStatus } from '@poolmaster/contract';
 import { useId, type ReactNode } from 'react';
 import { Heading, HelpTip, PanelCard, StageTrack, Text } from '@/features/shared/ui';
 import { CONTEST_LIFECYCLE_STAGES, contestLifecycleStage } from './contest-lifecycle';

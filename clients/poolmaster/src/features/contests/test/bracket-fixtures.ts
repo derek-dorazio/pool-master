@@ -7,7 +7,7 @@ import type {
   LeagueContextResponse,
 } from '@/lib/api';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
-import { SlotKind } from '@poolmaster/shared/domain';
+import { SlotKind } from '@poolmaster/contract';
 import { neutralSides } from './game-pick-sides';
 import { TOURNAMENT_ROUND_SLOTS } from './round-slots';
 

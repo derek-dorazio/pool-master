@@ -1,4 +1,4 @@
-import { enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, slotLabel } from '@poolmaster/contract/display-strings';
 import type { ContestConfigTemplateDto } from '@/lib/api';
 
 /** What a template covers (#2010): its coverage mode, then its slots in play order as the API sends them. */

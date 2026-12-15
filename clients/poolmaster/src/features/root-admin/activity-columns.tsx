@@ -1,16 +1,6 @@
-import { eventNameLabel, enumLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, enumLabel } from '@poolmaster/contract/display-strings';
 import { createColumnHelper } from '@tanstack/react-table';
-import {
-  BackgroundJobKindOrder,
-  BackgroundJobStatusOrder,
-  BackgroundJobTypeOrder,
-  JobErrorTypeOrder,
-  JobTriggerOrder,
-  type BackgroundJobKind,
-  type BackgroundJobType,
-  type JobErrorType,
-  type JobTrigger,
-} from '@poolmaster/shared/domain';
+import { BackgroundJobKindOrder, BackgroundJobStatusOrder, BackgroundJobTypeOrder, JobErrorTypeOrder, JobTriggerOrder, type BackgroundJobKind, type BackgroundJobType, type JobErrorType, type JobTrigger } from '@poolmaster/contract';
 import { StatusBadge } from '@/features/shared/ui';
 import { ActivityStartedBy } from './activity-started-by';
 import type { ActivityJobDto } from '@/lib/api';

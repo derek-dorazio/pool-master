@@ -111,12 +111,17 @@ export function buildUnplayedRoundContext(
       highestStartedRound = Math.max(highestStartedRound, round.roundNumber);
     }
   }
-  // An event with no rounds yet scores only the rounds the field has played.
-  const scheduledRounds = event.roundCount > 0 ? event.roundCount : highestStartedRound;
+  // An event with no rounds yet scores only the rounds the field has played. A completed event
+  // scores only the rounds its field reached: a round the feed called off before anyone played it
+  // counts for nobody (#2384), however many the event scheduled.
+  const eventComplete = event.status === SportEventStatus.COMPLETED;
+  const scheduledRounds = event.roundCount === 0
+    ? highestStartedRound
+    : eventComplete ? Math.min(event.roundCount, highestStartedRound) : event.roundCount;
   return {
     scheduledRoundNumbers: Array.from({ length: scheduledRounds }, (_, index) => index + 1),
     highestStartedRound,
-    eventComplete: event.status === SportEventStatus.COMPLETED,
+    eventComplete,
     holes: holesPerRound(event),
     unplayedRoundToPar,
   };

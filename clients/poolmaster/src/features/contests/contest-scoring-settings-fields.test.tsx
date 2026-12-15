@@ -1,4 +1,5 @@
-import { Sport, sportVocabulary, type ContestScoring } from '@poolmaster/shared/domain';
+import { Sport, sportVocabulary } from '@poolmaster/contract';
+import { type ContestScoring } from '@poolmaster/shared/domain';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';

@@ -1,7 +1,7 @@
 import { CircleCheck, CircleDashed, EyeOff } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { ContestEntryStatus } from '@poolmaster/shared/domain';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import { ContestEntryStatus } from '@poolmaster/contract';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { DetailsPeek, formatDateTimeDisplay, Icon, PeekCard, useDisplayPreferences, type PeekFact } from '@/features/shared/ui';
 
 

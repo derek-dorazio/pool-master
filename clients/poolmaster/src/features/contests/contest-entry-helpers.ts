@@ -1,5 +1,5 @@
-import { ContestStatus, ContestType, formatDollars, type SportNoun } from '@poolmaster/shared/domain';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import { ContestStatus, ContestType, formatDollars, type SportNoun } from '@poolmaster/contract';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { ContestDto, SelectionStateResponse } from '@/lib/api';
 import type { StatStripItem } from '@/features/shared/ui';
 import type { SelectionGroup } from './contest-entry-selection';

@@ -1,5 +1,5 @@
-import { enumLabel, tierLabel } from '@poolmaster/shared/display-strings';
-import { SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { enumLabel, tierLabel } from '@poolmaster/contract/display-strings';
+import { SportEventParticipantStatus } from '@poolmaster/contract';
 import { createColumnHelper } from '@tanstack/react-table';
 import { DataGrid, SectionCard, StatusBadge, Text } from '@/features/shared/ui';
 import type { SportEventPlayerFieldRowDto } from '@/lib/api';

@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { Eyebrow, Heading, LinkButton, PanelCard } from '@/features/shared/ui';
 
 /** What comes next on the calendar: its name and a link to its own page. */

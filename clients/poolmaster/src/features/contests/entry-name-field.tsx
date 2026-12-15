@@ -1,6 +1,6 @@
 import { formText } from '@/features/shared/ui/form-text';
 import { zUpdateContestEntryRequest } from '@poolmaster/contract/sdk/schemas';
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { Button, FormField, Input, Notice } from '@/features/shared/ui';
 
 /** The longest entry name the API takes (#2629): its request schema's. */

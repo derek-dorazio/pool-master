@@ -13,8 +13,7 @@
  * browser's region by the same function the API uses (`englishLocaleFor`). Components read them with
  * `useDisplayPreferences`.
  */
-import { englishLocaleFor } from "@poolmaster/contract";
-import { TimeFormat } from "@poolmaster/shared/domain";
+import { englishLocaleFor, TimeFormat } from "@poolmaster/contract";
 import type { UserDto } from "@/lib/api";
 
 export type DisplayPreferences = {

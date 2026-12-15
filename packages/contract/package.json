@@ -21,6 +21,7 @@
       "types": "./generated/hey-api/@tanstack/react-query.gen.ts",
       "default": "./generated/hey-api/@tanstack/react-query.gen.ts"
     },
+    "./sdk/openapi.json": "./generated/openapi.json",
     "./sdk/schemas": {
       "types": "./generated/hey-api/zod.gen.ts",
       "default": "./generated/hey-api/zod.gen.ts"

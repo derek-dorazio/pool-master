@@ -1,5 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import type { LeaguePlan } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import type { LeaguePlan } from '@poolmaster/contract';
 import { useMemo, useState } from 'react';
 import { DataGrid, QueryState, SectionCard, useDisplayPreferences } from '@/features/shared/ui';
 import { useSettingsGroupQuery } from '@/features/root-admin/use-settings-groups';

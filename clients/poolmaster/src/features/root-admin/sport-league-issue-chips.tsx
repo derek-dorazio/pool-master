@@ -1,5 +1,5 @@
-import { eventNameLabel, enumLabel } from '@poolmaster/shared/display-strings';
-import { assertNever, SportLeagueIssueType } from '@poolmaster/shared/domain';
+import { eventNameLabel, enumLabel } from '@poolmaster/contract/display-strings';
+import { assertNever, SportLeagueIssueType } from '@poolmaster/contract';
 import {
   Button,
   Chip,

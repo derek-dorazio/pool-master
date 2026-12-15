@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 /**
  * Head to head's leaderboard (knockout brackets, #699, #1748): after the total, a Wins column, an
  * Upset column when the contest scores an upset bonus, and a Status chip saying whether the team
@@ -8,13 +8,7 @@ import { displayString } from '@poolmaster/shared/display-strings';
  * text for them. Until the bracket has a result no team has points.
  */
 
-import {
-  MatchSideOutcome,
-  ParticipantStandingStatus,
-  type Sport,
-  sportVocabulary,
-  SportEventParticipantStatus,
-} from '@poolmaster/shared/domain';
+import { MatchSideOutcome, ParticipantStandingStatus, type Sport, sportVocabulary, SportEventParticipantStatus } from '@poolmaster/contract';
 import type { ScoredContestEntryPickDto, SportEventParticipantDto } from '@/lib/api';
 import type { LeaderboardContext, LeaderboardDetailCell, LeaderboardDetailColumn, ScoringFamilyUi } from './types';
 

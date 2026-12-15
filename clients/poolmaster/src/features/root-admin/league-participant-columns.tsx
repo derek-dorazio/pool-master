@@ -1,6 +1,6 @@
-import { enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, slotLabel } from '@poolmaster/contract/display-strings';
 import { createColumnHelper } from '@tanstack/react-table';
-import { type ParticipantAddedBy, ParticipantAddedByOrder, ParticipantType } from '@poolmaster/shared/domain';
+import { type ParticipantAddedBy, ParticipantAddedByOrder, ParticipantType } from '@poolmaster/contract';
 import { Text } from '@/features/shared/ui';
 import type { SportLeagueParticipantOverviewDto } from '@/lib/api';
 import { RatingCell } from './rating-cell';

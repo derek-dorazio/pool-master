@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PlatformTierProfileLastTier, TierProfileType } from '@poolmaster/shared/domain';
+import { PlatformTierProfileLastTier, TierProfileType } from '@poolmaster/contract';
 import { NEW_TIER_PROFILE, requestOf, tierProfileResolver, type TierProfileFormValues } from './tier-profile-form';
 
 const named: TierProfileFormValues = { ...NEW_TIER_PROFILE, code: 'TOP_TENS', name: 'Top tens', description: 'Ten a tier' };

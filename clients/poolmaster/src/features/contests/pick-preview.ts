@@ -1,5 +1,6 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import { PickEmMode, ContestType, ScoringDefinition, type ContestScoring, type SportNoun } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { PickEmMode, ContestType, ScoringDefinition, type SportNoun } from '@poolmaster/contract';
+import { type ContestScoring } from '@poolmaster/shared/domain';
 import type {
   ContestTiebreakerDto,
   GamePickPreviewRequest,

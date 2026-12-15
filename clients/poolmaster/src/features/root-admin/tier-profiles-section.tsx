@@ -1,7 +1,7 @@
-import { enumLabel, profileWords } from '@poolmaster/shared/display-strings';
+import { enumLabel, profileWords } from '@poolmaster/contract/display-strings';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useState } from 'react';
-import { TierProfileType, TierProfileTypeOrder } from '@poolmaster/shared/domain';
+import { TierProfileType, TierProfileTypeOrder } from '@poolmaster/contract';
 import { deletePlatformTierProfile, type PlatformTierProfileDto } from '@/lib/api';
 import { Button, DataGrid, QueryState, RowActionsMenu, SectionCard } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';

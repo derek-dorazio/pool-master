@@ -30,7 +30,7 @@ import { ReopenVoidedEntryWeeksJobPayloadSchema, VoidUnplayedGamePicksJobPayload
 import { TellSettledEventStartJobPayloadSchema } from '../events/settled-start-job';
 import { SyncLeagueRosterJobPayloadSchema } from '../ingestion/roster/league-roster-sync-job';
 import { RefreshStatusJobPayloadSchema } from '../events/status-refresh-job-requests';
-import { RefreshSeasonCompetitionStatusJobPayloadSchema, RefreshSeasonPhaseStatusJobPayloadSchema, SeasonCompetitionRefreshOf } from '../events/season-competition-status-job-requests';
+import { RefreshSeasonCompetitionStatusJobPayloadSchema, RefreshSeasonPhaseStatusJobPayloadSchema } from '../events/season-competition-status-job-requests';
 import { SyncEventBoxScoresJobPayloadSchema } from '../ingestion/stats/event-box-score-sync-job';
 import { ScoreGamePlayersJobPayloadSchema } from '../player-scores/score-game-players-job';
 import { RateLeaguePlayersJobPayloadSchema } from '../player-ratings/rate-league-players-job';
@@ -152,7 +152,7 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.SYNC_LEAGUE_ROSTER]: ({ sportLeagueId }) => ({ sportLeagueId }),
   [BackgroundJobType.REFRESH_SLOT_STATUS]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.REFRESH_EVENT_STATUS]: ({ sportEventId }) => ({ sportEventId }),
-  [BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS]: (payload) => (payload.of === SeasonCompetitionRefreshOf.EVENT_FINALS ? { sportEventId: payload.sportEventId } : { sportLeagueId: payload.sportLeagueId }),
+  [BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS]: ({ sportLeagueId }) => ({ sportLeagueId }),
   [BackgroundJobType.REFRESH_SEASON_PHASE_STATUS]: ({ sportLeagueId }) => ({ sportLeagueId }),
   // A league's year spans its sports leagues and events, so the job names none.
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: () => ({}),

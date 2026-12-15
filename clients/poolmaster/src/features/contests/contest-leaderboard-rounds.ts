@@ -1,11 +1,11 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 /**
  * The leaderboard's rounds. Every sport's event has rounds, so these are shared by the generic
  * view and by a scoring family's own columns; how a round is named comes from the sport
  * definition, never from a word written here.
  */
 
-import type { RoundName } from '@poolmaster/shared/domain';
+import type { RoundName } from '@poolmaster/contract';
 import type { ContestLeaderboardResponse } from '@/lib/api';
 
 /**

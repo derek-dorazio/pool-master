@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router";
 import { cn, PHONE_TAP_TARGET } from "./class-names";

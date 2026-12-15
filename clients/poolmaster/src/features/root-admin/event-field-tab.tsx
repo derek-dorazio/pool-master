@@ -1,5 +1,5 @@
-import { slotLabel } from '@poolmaster/shared/display-strings';
-import { ProviderSyncKind, TierSetKind } from '@poolmaster/shared/domain';
+import { slotLabel } from '@poolmaster/contract/display-strings';
+import { ProviderSyncKind, TierSetKind } from '@poolmaster/contract';
 import { useMemo, useState } from 'react';
 import { Button, FormField, PageTabs, QueryState, refetchFailed, Select, Tabs, TabsContent } from '@/features/shared/ui';
 import type { SportEventDto } from '@/lib/api';

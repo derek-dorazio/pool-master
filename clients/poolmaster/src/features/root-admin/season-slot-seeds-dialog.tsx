@@ -1,4 +1,4 @@
-import { slotLabel } from '@poolmaster/shared/display-strings';
+import { slotLabel } from '@poolmaster/contract/display-strings';
 import { QueryState } from '@/features/shared/ui';
 import type { SportLeagueSeasonCompetitionSlotDto } from '@/lib/api';
 import { SeasonSlotSeatsDialog } from './season-slot-seats-dialog';

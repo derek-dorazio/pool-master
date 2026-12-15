@@ -1,4 +1,4 @@
-import { ContestOpening, ContestType, Sport, TierSetKind } from '@poolmaster/shared/domain';
+import { ContestOpening, ContestType, Sport, TierSetKind } from '@poolmaster/contract';
 import { sportContestTypes } from '@/test/sport-play';
 import { describe, expect, it } from 'vitest';
 import type { ContestConfigTemplateDto } from '@/lib/api';

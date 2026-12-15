@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { Navigate, useSearchParams } from 'react-router';
 import { useAuth } from '@/features/auth/auth-context';
 import { MANAGE_LANDING_PATH } from '@/features/root-admin/manage-navigation';
@@ -12,7 +12,7 @@ import {
 import { useLeaguesQuery } from './use-leagues-query';
 import { WelcomeLeaguesSection } from './welcome-leagues-section';
 import { ComingUpRow } from '@/features/event-pages/coming-up-row';
-import { PRODUCT_NAME } from '@poolmaster/shared/domain';
+import { PRODUCT_NAME } from '@poolmaster/contract';
 
 export function WelcomePage() {
   const auth = useAuth();

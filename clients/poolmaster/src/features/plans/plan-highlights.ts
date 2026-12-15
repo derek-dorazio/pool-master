@@ -1,5 +1,5 @@
-import { PlanCap, type LeaguePlan, type PlanFeature } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { PlanCap, type LeaguePlan, type PlanFeature } from '@poolmaster/contract';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import type { PlanFeatureGroupDto } from '@/lib/api';
 import type { ComparedPlan } from './plan-comparison';
 import { everyContestTypeLabel, formatPlanCapHighlight, formatPlanFeatureGroupHighlight } from './plan-labels';

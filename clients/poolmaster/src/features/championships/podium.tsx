@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { cn, formatCupPoints, Text, useDisplayPreferences } from '@/features/shared/ui';
 import { joinNames } from './cup-view';
 import type { PodiumStep } from './championship-view';

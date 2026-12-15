@@ -1,4 +1,4 @@
-import { slotLabel, displayString } from '@poolmaster/shared/display-strings';
+import { slotLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { ChampionshipCalendarResponse } from '@/lib/api';
 import { type DisplayPreferences, formatDateDisplay } from '@/features/shared/ui';
 import { joinNames } from './cup-view';
