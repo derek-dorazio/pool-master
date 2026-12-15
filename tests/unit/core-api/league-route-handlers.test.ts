@@ -75,7 +75,7 @@ describe('league list handler', () => {
   it('lists the caller\'s own leagues with their memberships beside the leagues', async () => {
     const fake = leagueService();
 
-    const reply = await callHandler(handlersOver(fake).listLeagues, stubRequest({ query: {}, authUser: me, contextLogger: false }));
+    const reply = await callHandler(handlersOver(fake).listLeagues, stubRequest({ query: {}, authUser: me }));
 
     expect(fake.listLeagues).toHaveBeenCalledWith({ userId: 'user-1' });
     expect(reply.body).toMatchObject({
@@ -123,7 +123,7 @@ describe('league create handler', () => {
     const fake = leagueService();
 
     const reply = await callHandler(handlersOver(fake).createLeague, stubRequest({
-      body: { name: 'Office', leagueCode: 'OFFICE', description: ' Pool ' }, authUser: me, contextLogger: false,
+      body: { name: 'Office', leagueCode: 'OFFICE', description: ' Pool ' }, authUser: me,
     }));
 
     expect(fake.createLeague).toHaveBeenCalledWith({ createdBy: 'user-1', name: 'Office', leagueCode: 'OFFICE', description: ' Pool ' });
@@ -173,7 +173,7 @@ describe.each([
   ['getLeagueByCode', 'getLeagueByCodeForViewer', { leagueCode: 'OFFICE' }],
 ] as const)('league context handler %s', (handler, method, params) => {
   it('answers an active member with the league, their membership, their squad and the counts', async () => {
-    const reply = await callHandler(handlersOver()[handler], stubRequest({ params, authUser: me, contextLogger: false }));
+    const reply = await callHandler(handlersOver()[handler], stubRequest({ params, authUser: me }));
 
     expect(reply).toMatchObject({
       statusCode: 200,
@@ -257,10 +257,10 @@ describe('league write handlers', () => {
     const fake = leagueService();
     const handlers = handlersOver(fake);
 
-    await callHandler(handlers.updateLeagueDetails, stubRequest({ params: { id: 'league-1' }, body: details, contextLogger: false }));
-    await callHandler(handlers.updateLeagueCupSettings, stubRequest({ params: { id: 'league-1' }, body: cupSettings, contextLogger: false }));
+    await callHandler(handlers.updateLeagueDetails, stubRequest({ params: { id: 'league-1' }, body: details }));
+    await callHandler(handlers.updateLeagueCupSettings, stubRequest({ params: { id: 'league-1' }, body: cupSettings }));
     for (const handler of ['inactivateLeague', 'activateLeague', 'deleteLeague'] as const) {
-      await callHandler(handlers[handler], stubRequest({ params: { id: 'league-1' }, body: { leagueCode: 'OFFICE' }, contextLogger: false }));
+      await callHandler(handlers[handler], stubRequest({ params: { id: 'league-1' }, body: { leagueCode: 'OFFICE' } }));
     }
 
     expect(fake.updateLeagueDetails).toHaveBeenCalledWith('league-1', details);
@@ -299,13 +299,13 @@ describe('league write handlers', () => {
 });
 
 describe('league plan handlers', () => {
-  const planChange = (user = me, contextLogger?: false) => stubRequest({ params: { id: 'league-1' }, body: { plan: 'PRO' }, authUser: user, contextLogger });
-  const renewal = (user = admin, contextLogger?: false) => stubRequest({ params: { id: 'league-1' }, body: { months: 6 }, authUser: user, contextLogger });
+  const planChange = (user = me) => stubRequest({ params: { id: 'league-1' }, body: { plan: 'PRO' }, authUser: user });
+  const renewal = (user = admin) => stubRequest({ params: { id: 'league-1' }, body: { months: 6 }, authUser: user });
 
   it('changes a league\'s plan as the caller, answering with the league', async () => {
     const plans = planService();
 
-    const asMember = await callHandler(handlersOver(leagueService(), plans).updateLeaguePlan, planChange(me, false));
+    const asMember = await callHandler(handlersOver(leagueService(), plans).updateLeaguePlan, planChange(me));
     await callHandler(handlersOver(leagueService(), plans).updateLeaguePlan, planChange(admin));
 
     expect(plans.changePlan.mock.calls).toEqual([
@@ -328,8 +328,8 @@ describe('league plan handlers', () => {
     const plans = planService();
     const handlers = handlersOver(leagueService(), plans);
 
-    const one = await callHandler(handlers.extendLeaguePlanRenewal, renewal(admin, false));
-    const all = await callHandler(handlers.extendRunningPlanRenewals, stubRequest({ body: { months: 6 }, authUser: admin, contextLogger: false }));
+    const one = await callHandler(handlers.extendLeaguePlanRenewal, renewal(admin));
+    const all = await callHandler(handlers.extendRunningPlanRenewals, stubRequest({ body: { months: 6 }, authUser: admin }));
 
     expect(plans.extendRenewal).toHaveBeenCalledWith('league-1', 6, 'admin');
     expect(plans.extendRunningRenewals).toHaveBeenCalledWith(6, 'admin');
@@ -341,7 +341,7 @@ describe('league plan handlers', () => {
     const plans = planService();
 
     const answer = await callHandler(handlersOver(leagueService(), plans).updateCustomerLeaguePlan, stubRequest({
-      params: { id: 'league-1' }, body: { plan: 'PREMIUM', extendRenewalMonths: 6 }, authUser: admin, contextLogger: false,
+      params: { id: 'league-1' }, body: { plan: 'PREMIUM', extendRenewalMonths: 6 }, authUser: admin,
     }));
 
     expect(plans.saveAsRootAdmin).toHaveBeenCalledWith('league-1', { plan: 'PREMIUM', extendRenewalMonths: 6 }, 'admin');

@@ -56,7 +56,7 @@ describe('register and login handlers', () => {
   it('registers an account with 201, its session cookies and the user without the session id', async () => {
     const fake = auth();
 
-    const reply = await callHandler(handlersOver(fake).register, stubRequest({ body: registration, contextLogger: false }));
+    const reply = await callHandler(handlersOver(fake).register, stubRequest({ body: registration }));
 
     expect(fake.register).toHaveBeenCalledWith('ada', 'Ada@Example.test', 'pw', 'Ada', 'L', { timezone: 'UTC', locale: undefined });
     expect(reply).toMatchObject({ statusCode: 201, headers: { 'set-cookie': sessionCookies }, body: { user: { id: 'user-1' }, tokens: { refreshToken: 'r' } } });
@@ -67,7 +67,7 @@ describe('register and login handlers', () => {
     const fake = auth();
     const handlers = handlersOver(fake);
 
-    const byEmail = await callHandler(handlers.login, stubRequest({ body: { identifier: 'ada@example.test', password: 'pw' }, contextLogger: false }));
+    const byEmail = await callHandler(handlers.login, stubRequest({ body: { identifier: 'ada@example.test', password: 'pw' } }));
     await callHandler(handlers.login, stubRequest({ body: { identifier: 'ada', password: '' } }));
 
     expect(byEmail).toMatchObject({ statusCode: 200, headers: { 'set-cookie': sessionCookies }, body: { user: { id: 'user-1' } } });
@@ -93,7 +93,7 @@ describe('refresh and logout handlers', () => {
     const fake = auth();
     const handlers = handlersOver(fake);
 
-    const fromBody = await callHandler(handlers.refresh, stubRequest({ body: { refreshToken: 'body-token' }, headers: { cookie }, contextLogger: false }));
+    const fromBody = await callHandler(handlers.refresh, stubRequest({ body: { refreshToken: 'body-token' }, headers: { cookie } }));
     await callHandler(handlers.refresh, stubRequest({ headers: { cookie } }));
 
     expect(fake.refresh).toHaveBeenCalledTimes(2);
@@ -124,7 +124,7 @@ describe('refresh and logout handlers', () => {
     const fake = auth();
     const handlers = handlersOver(fake);
 
-    const withToken = await callHandler(handlers.logout, stubRequest({ headers: { cookie }, contextLogger: false }));
+    const withToken = await callHandler(handlers.logout, stubRequest({ headers: { cookie } }));
     const without = await callHandler(handlers.logout, stubRequest({}));
 
     expect(fake.logout).toHaveBeenCalledTimes(1);
@@ -139,7 +139,7 @@ describe('password reset and email change undo handlers', () => {
   it('answers a reset request with 202 and how long its link works once its address is under the limit, and runs the reset for its identifier', async () => {
     const r = resets();
 
-    const reply = await callHandler(handlersOver(auth(), r).requestPasswordReset, stubRequest({ body: { identifier: 'ada@example.test' }, ip: '10.0.0.1', contextLogger: false }));
+    const reply = await callHandler(handlersOver(auth(), r).requestPasswordReset, stubRequest({ body: { identifier: 'ada@example.test' }, ip: '10.0.0.1' }));
 
     expect(r.assertRequestAllowed).toHaveBeenCalledWith('10.0.0.1');
     expect(r.requestReset).toHaveBeenCalledWith('ada@example.test');
@@ -164,7 +164,7 @@ describe('password reset and email change undo handlers', () => {
     const r = resets();
     const body = { token: 't', newPassword: 'n', confirmNewPassword: 'n' };
 
-    const reply = await callHandler(handlersOver(auth(), r).confirmPasswordReset, stubRequest({ body, contextLogger: false }));
+    const reply = await callHandler(handlersOver(auth(), r).confirmPasswordReset, stubRequest({ body }));
 
     expect(r.confirmReset).toHaveBeenCalledWith('t', 'n', 'n');
     expect(reply.body).toEqual({ success: true });
@@ -180,12 +180,12 @@ describe('password reset and email change undo handlers', () => {
   });
 
   it('undoes an email change, answers a refused one with its own status and code, and passes anything else on', async () => {
-    const request = (contextLogger?: false) => stubRequest({ body: { token: 't' }, contextLogger });
+    const request = () => stubRequest({ body: { token: 't' } });
     const u = undos();
     const refused = handlersOver(auth(), resets(), undos({ undo: () => Promise.reject(Object.assign(new Error('Taken'), { code: 'EMAIL_CHANGE_UNDO_ADDRESS_TAKEN', statusCode: 409 })) }));
     const broken = handlersOver(auth(), resets(), undos({ undo: () => Promise.reject(boom) }));
 
-    expect((await callHandler(handlersOver(auth(), resets(), u).undoEmailChange, request(false))).body).toEqual({ success: true });
+    expect((await callHandler(handlersOver(auth(), resets(), u).undoEmailChange, request())).body).toEqual({ success: true });
     expect(u.undo).toHaveBeenCalledWith('t');
     await expect(callHandler(refused.undoEmailChange, request())).rejects.toMatchObject({ statusCode: 409, code: 'EMAIL_CHANGE_UNDO_ADDRESS_TAKEN' });
     await expect(callHandler(broken.undoEmailChange, request())).rejects.toBe(boom);

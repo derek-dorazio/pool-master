@@ -151,7 +151,7 @@ describe('team-owner invitation handlers: register and accept', () => {
     const fake = invitationService();
     const auth = authOver();
 
-    const reply = await callHandler(registerOver(fake, auth.service), stubRequest({ body: registerBody, contextLogger: false }));
+    const reply = await callHandler(registerOver(fake, auth.service), stubRequest({ body: registerBody }));
 
     expect(auth.fake.register).toHaveBeenCalledWith('newbie', 'invited@example.com', 'Sup3rSecret!', 'New', 'Owner', { timezone: 'America/Phoenix', locale: 'en-US' });
     expect(fake.acceptForRegisteredInvitee).toHaveBeenCalledWith(checkedInvitation, 'user-new');

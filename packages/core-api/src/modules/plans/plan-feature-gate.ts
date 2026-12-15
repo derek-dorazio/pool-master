@@ -58,7 +58,7 @@ export function requirePlanFeatures(
   options: PlanFeatureGateOptions = {},
 ): preHandlerAsyncHookHandler {
   return async function checkPlanFeatures(request, reply): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     const leagueId = await leagueFromPath(request, reply);
     if (leagueId === null) {
       return;

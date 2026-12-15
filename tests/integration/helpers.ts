@@ -126,7 +126,7 @@ import { type SlotStatusService } from '../../packages/core-api/src/modules/even
 import { type SeasonCompetitionStatusService } from '../../packages/core-api/src/modules/events/season-competition-status-service';
 import { type LockTimeService } from '../../packages/core-api/src/modules/events/lock-time-service';
 import { NO_SETTLE_JOBS } from '../support/event-settlement';
-import { buildTestFastify } from '../support/test-fastify';
+import { bareTestFastify } from '../support/test-fastify';
 import { endOfAnswer } from '../support/job-answers';
 import type { BackgroundJobAnswer, BackgroundJobEnd } from '../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 
@@ -638,7 +638,7 @@ const TEST_APP_JOB_TYPES = [
  * Nothing is started: no scheduler, no sender timer, no runner poll.
  */
 async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
-  const testApp = buildTestFastify();
+  const testApp = bareTestFastify();
   const now = (): Date => new Date();
   const adapters = integrationAdapters(prisma);
   const parts = composeApp(testApp, adapters, {

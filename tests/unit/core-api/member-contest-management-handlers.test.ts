@@ -45,12 +45,12 @@ describe('league member handlers', () => {
   };
   const directory = stubInstance(MemberDirectoryService, { listMembers: jest.fn((..._args: unknown[]) => Promise.resolve([memberDto])) });
   const users = (found: boolean) => fakeUserRepo({ findById: () => Promise.resolve(found ? member : null) });
-  const roleRequest = (contextLogger?: false) => stubRequest({ params: { id: 'league-1', userId: 'user-2' }, body: { role: 'COMMISSIONER' }, contextLogger });
+  const roleRequest = () => stubRequest({ params: { id: 'league-1', userId: 'user-2' }, body: { role: 'COMMISSIONER' } });
 
   it('lists a league\'s members', async () => {
     const handlers = createMemberHandlers(memberService(), directory, users(true));
 
-    const reply = await callHandler(handlers.listMembers, stubRequest({ params: { id: 'league-1' }, contextLogger: false }));
+    const reply = await callHandler(handlers.listMembers, stubRequest({ params: { id: 'league-1' } }));
 
     expect(reply.body).toEqual({ members: [memberDto] });
   });
@@ -59,7 +59,7 @@ describe('league member handlers', () => {
     const service = memberService();
     const handlers = createMemberHandlers(service, directory, users(true));
 
-    const reply = await callHandler(handlers.changeRole, roleRequest(false));
+    const reply = await callHandler(handlers.changeRole, roleRequest());
 
     expect(service.changeRole).toHaveBeenCalledWith({ leagueId: 'league-1', targetUserId: 'user-2', newRole: 'COMMISSIONER' });
     expect(reply.body).toMatchObject({ membership: { userId: 'user-2', user: { id: 'user-2' } } });
@@ -100,7 +100,7 @@ describe('league member handlers', () => {
     const service = memberService();
     const handlers = createMemberHandlers(service, directory, users(true));
 
-    const left = await callHandler(handlers.leaveLeague, stubRequest({ params: { id: 'league-1' }, authUser: authUser('user-3'), contextLogger: false }));
+    const left = await callHandler(handlers.leaveLeague, stubRequest({ params: { id: 'league-1' }, authUser: authUser('user-3') }));
 
     expect(service.removeMember).toHaveBeenCalledWith('league-1', 'user-3');
     expect(left.body).toEqual({ success: true });

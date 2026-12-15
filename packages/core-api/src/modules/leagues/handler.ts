@@ -73,7 +73,7 @@ export function createLeagueHandlers(
     request: FastifyRequest,
     reply: FastifyReply,
   ): Promise<LeagueListResponse | FastifyReply> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     logger.debug({
       action: 'leagueRoute.list.enter',
       data: { userId: request.authUser?.userId ?? null },
@@ -124,7 +124,7 @@ export function createLeagueHandlers(
     }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     logger.debug({
       action: 'leagueRoute.create.enter',
       data: {
@@ -207,7 +207,7 @@ export function createLeagueHandlers(
     request: FastifyRequest<{ Params: { id: string } }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     logger.debug({
       action: 'leagueRoute.get.enter',
       data: { leagueId: request.params.id, userId: request.authUser?.userId ?? null },
@@ -223,7 +223,7 @@ export function createLeagueHandlers(
     request: FastifyRequest<{ Params: { leagueCode: string } }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     logger.debug({
       action: 'leagueRoute.getByCode.enter',
       data: { leagueCode: request.params.leagueCode, userId: request.authUser?.userId ?? null },
@@ -258,7 +258,7 @@ export function createLeagueHandlers(
       logData: Record<string, unknown>;
     },
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     const { action, load, logData } = options;
     const userId = request.authUser?.userId;
     if (!userId) {
@@ -311,7 +311,7 @@ export function createLeagueHandlers(
     request: FastifyRequest<{ Params: { id: string } }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     logger.debug({
       action: 'leagueRoute.inactivate.enter',
       data: { leagueId: request.params.id },
@@ -330,7 +330,7 @@ export function createLeagueHandlers(
     request: FastifyRequest<{ Params: { id: string } }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     logger.debug({
       action: 'leagueRoute.activate.enter',
       data: { leagueId: request.params.id },
@@ -352,7 +352,7 @@ export function createLeagueHandlers(
     }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     logger.debug({
       action: 'leagueRoute.updateDetails.enter',
       data: { leagueId: request.params.id, hasDescription: request.body.description !== undefined },
@@ -374,7 +374,7 @@ export function createLeagueHandlers(
     }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     logger.debug({
       action: 'leagueRoute.updateCupSettings.enter',
       data: { leagueId: request.params.id, platformPointsProfileId: request.body.platformPointsProfileId, hasCustomPoints: request.body.customPoints !== null },
@@ -402,7 +402,7 @@ export function createLeagueHandlers(
     }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     logger.debug({
       action: 'leagueRoute.updatePlan.enter',
       data: { leagueId: request.params.id, plan: request.body.plan },
@@ -431,7 +431,7 @@ export function createLeagueHandlers(
     }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     logger.debug({
       action: 'leagueRoute.extendPlanRenewal.enter',
       data: { leagueId: request.params.id, months: request.body.months },
@@ -457,7 +457,7 @@ export function createLeagueHandlers(
     }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     const { plan, extendRenewalMonths } = request.body;
     logger.debug({
       action: 'leagueRoute.updateCustomerPlan.enter',
@@ -482,7 +482,7 @@ export function createLeagueHandlers(
     request: FastifyRequest<{ Body: ExtendPlanRenewalRequest }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     logger.debug({
       action: 'leagueRoute.extendRunningPlanRenewals.enter',
       data: { months: request.body.months },
@@ -504,7 +504,7 @@ export function createLeagueHandlers(
     }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     logger.debug({
       action: 'leagueRoute.delete.enter',
       data: { leagueId: request.params.id, confirmationLeagueCode: request.body.leagueCode },
