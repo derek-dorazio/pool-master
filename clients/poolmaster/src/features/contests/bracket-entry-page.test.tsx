@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { isAtPlace } from '@poolmaster/shared/domain';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setDeviceWidth } from '@/test/device-color-scheme';
 import { bindApiMocks } from '@/test/msw-api';
@@ -190,13 +189,13 @@ describe('Bracket contest entry page', () => {
     const [g1, g2, ...rest] = filledBracketGames();
     primeMocks({ gamePicks: gamePicksFixture({ games: [g1, g2, ...rest] }) });
     const afterSwitch = emptyBracketGames().map((game) => {
-      if (isAtPlace(game, { roundNumber: 1, matchNumber: 1 })) {
+      if ((game.roundNumber === 1 && game.matchNumber === 1)) {
         return { ...game, pick: gamePick(TEAMS.vermont) };
       }
-      if (isAtPlace(game, { roundNumber: 1, matchNumber: 2 })) {
+      if ((game.roundNumber === 1 && game.matchNumber === 2)) {
         return { ...game, pick: gamePick(TEAMS.houston) };
       }
-      if (isAtPlace(game, { roundNumber: 2, matchNumber: 1 })) {
+      if ((game.roundNumber === 2 && game.matchNumber === 1)) {
         return bracketGame({ matchNumber: 1, roundNumber: 2, ...inRegion('East'), sides: neutralSides(null, null, { predictedOne: TEAMS.vermont, predictedTwo: TEAMS.houston }) });
       }
       return game;
@@ -310,13 +309,13 @@ describe('Bracket contest entry page', () => {
     setDeviceWidth(1280);
     const started = filledBracketGames().map((game) => ({ ...game, locked: true, revealed: true }));
     const marked = started.map((game) => {
-      if (isAtPlace(game, { roundNumber: 1, matchNumber: 1 })) {
+      if ((game.roundNumber === 1 && game.matchNumber === 1)) {
         return { ...game, status: 'COMPLETED' as const, pick: gamePick(TEAMS.duke, { outcome: 'CORRECT', points: 1 }) };
       }
-      if (isAtPlace(game, { roundNumber: 1, matchNumber: 2 })) {
+      if ((game.roundNumber === 1 && game.matchNumber === 2)) {
         return { ...game, status: 'COMPLETED' as const, pick: gamePick(TEAMS.houston, { outcome: 'BUSTED', points: 0 }) };
       }
-      if (isAtPlace(game, { roundNumber: 2, matchNumber: 1 })) {
+      if ((game.roundNumber === 2 && game.matchNumber === 1)) {
         return { ...game, sides: neutralSides(TEAMS.duke, TEAMS.texas, { predictedOne: TEAMS.duke, predictedTwo: TEAMS.houston }) };
       }
       return game;

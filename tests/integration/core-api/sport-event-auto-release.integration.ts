@@ -34,13 +34,13 @@ import {
   teardownIntegrationTests,
 } from '../helpers';
 import { expectJobQueuedAgainWritesNothing } from '../run-twice';
-import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { createEventRounds } from '../../support/slotted-events';
 import { runnableSweep } from '../../support/runnable-sweep';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const errorCode = (response: { json: () => unknown }) => ErrorEnvelopeSchema.parse(response.json()).error.code;
+const errorCode = (response: { json: () => unknown }) => zErrorEnvelope.parse(response.json()).error.code;
 const LEAGUE_PREFIX = 'Auto Release Journey';
 
 beforeAll(() => setupIntegrationTests());

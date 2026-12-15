@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
@@ -23,11 +24,11 @@ import { seasonReads } from '@/features/contests/use-sport-league-seasons';
 import { sportLeagueReads } from '@/features/contests/use-bracket-round-label';
 
 const nextSeasonSchema = z.object({
-  name: z.string().trim().min(1, 'A name is required'),
+  name: formText().min(1, 'A name is required'),
   championshipYear: z.string().regex(/^\d{4}$/, 'A four-digit year is required'),
   startsAt: z.string().min(1, 'Start is required'),
   endsAt: z.string().min(1, 'End is required'),
-  providerSeasonId: z.string().trim().min(1, 'The provider\'s id is required'),
+  providerSeasonId: formText().min(1, 'The provider\'s id is required'),
 });
 
 type NextSeasonValues = z.infer<typeof nextSeasonSchema>;

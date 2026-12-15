@@ -15,7 +15,7 @@ import {
   type PlatformPricingProfileWriteRequest,
   type PlatformTierProfileWriteRequest,
 } from '@poolmaster/shared/dto';
-import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto/errors.dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import {
   cleanupTestData,
   createTestUser,
@@ -58,7 +58,7 @@ function send(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, viewer: 
 }
 
 function errorCode(response: { json: () => unknown }): string {
-  return ErrorEnvelopeSchema.parse(response.json()).error.code;
+  return zErrorEnvelope.parse(response.json()).error.code;
 }
 
 /** The test's code for a profile it names: capital letters, digits and underscores. */

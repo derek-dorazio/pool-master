@@ -46,8 +46,5 @@
       "reason": "Checks an error code the API sent against the contract's codes."
     }
   ],
-  "buildEventPagePath": 1,
-  "DEFAULT_DISPLAY_LOCALE": 1,
-  "DEFAULT_DISPLAY_TIME_ZONE": 2,
-  "englishLocaleFor": 1
+  "buildEventPagePath": 1
 }

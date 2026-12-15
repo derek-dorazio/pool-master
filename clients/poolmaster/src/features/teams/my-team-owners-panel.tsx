@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { InvitationState, LeagueRole } from '@poolmaster/shared/domain';
 import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import type { SquadDto, TeamOwnerInvitationDto } from '@/lib/api';
@@ -64,9 +65,9 @@ export function MyTeamOwnersPanel({
           />
           <Button
             data-testid="my-team-owner-invite"
-            disabled={isInactiveLeague || isInactiveTeam || isBusy || !coOwnerEmail.trim()}
+            disabled={isInactiveLeague || isInactiveTeam || isBusy || !formText().parse(coOwnerEmail)}
             onClick={() =>
-              void createOwnerInvitationMutation.mutateAsync(coOwnerEmail.trim()).catch(() => undefined)}
+              void createOwnerInvitationMutation.mutateAsync(formText().parse(coOwnerEmail)).catch(() => undefined)}
           >
             {displayString('page.teams.ownersInvite')}
           </Button>
@@ -183,11 +184,11 @@ export function MyTeamOwnersPanel({
             />
             <Button
               data-testid="my-team-replace-submit"
-              disabled={isInactiveLeague || isInactiveTeam || isBusy || !replaceEmail.trim()}
+              disabled={isInactiveLeague || isInactiveTeam || isBusy || !formText().parse(replaceEmail)}
               onClick={() =>
                 void replaceOwnerMutation.mutateAsync({
                   userId: replaceTargetUserId,
-                  email: replaceEmail.trim(),
+                  email: formText().parse(replaceEmail),
                 }).catch(() => undefined)}
             >
               {displayString('page.teams.ownersReplace')}

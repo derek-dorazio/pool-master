@@ -24,7 +24,8 @@ import { createRoundRows, createSportEventRow } from '../../support/sport-event-
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { integrationLockTimes, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
-import { ErrorEnvelopeSchema, SportEventResponseSchema, type ReleaseEventResponse, type SetSlotStatusResponse, type SlotStatusMovesResponse } from '@poolmaster/shared/dto';
+import { SportEventResponseSchema, type ReleaseEventResponse, type SetSlotStatusResponse, type SlotStatusMovesResponse } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { contestOnEvents } from '../../support/contest-rows';
 import { recordStatements, statementCounts } from '../statement-log';
 import { expectSecondRunWritesNothing } from '../run-twice';
@@ -616,10 +617,10 @@ describe('a root admin setting a slot\'s status (#2013)', () => {
 
     const refused = await setStatus(event.id, seasonSlotId, SeasonSlotStatus.COMPLETED, admin.headers);
     expect(refused.statusCode).toBe(409);
-    expect(ErrorEnvelopeSchema.parse(refused.json()).error.code).toBe('SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED');
+    expect(zErrorEnvelope.parse(refused.json()).error.code).toBe('SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED');
     const elsewhere = await setStatus(event.id, randomUUID(), SeasonSlotStatus.COMPLETED, admin.headers);
     expect(elsewhere.statusCode).toBe(404);
-    expect(ErrorEnvelopeSchema.parse(elsewhere.json()).error.code).toBe('SEASON_SLOT_NOT_FOUND');
+    expect(zErrorEnvelope.parse(elsewhere.json()).error.code).toBe('SEASON_SLOT_NOT_FOUND');
   });
 });
 

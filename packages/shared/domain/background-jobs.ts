@@ -1,4 +1,4 @@
-import { BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, type JobErrorType, type JobTrigger } from '@poolmaster/contract';
+import { BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobTrigger, type JobErrorType } from '@poolmaster/contract';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
 
 /**
@@ -126,37 +126,37 @@ export const BACKGROUND_JOB_KINDS = {
   [BackgroundJobType.SETTLE_GAME_CONTESTS]: BackgroundJobKind.SETTLEMENT,
   [BackgroundJobType.SETTLE_GAME_CONTEST]: BackgroundJobKind.SETTLEMENT,
   [BackgroundJobType.RELEASE_SPORT_EVENT]: BackgroundJobKind.RELEASE,
-  [BackgroundJobType.REBUILD_LEADERBOARDS]: BackgroundJobKind.OTHER,
+  [BackgroundJobType.REBUILD_LEADERBOARDS]: BackgroundJobKind.LEADERBOARD,
   [BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS]: BackgroundJobKind.SYNC,
-  [BackgroundJobType.ACTIVATE_EVENT_CONTESTS]: BackgroundJobKind.OTHER,
+  [BackgroundJobType.ACTIVATE_EVENT_CONTESTS]: BackgroundJobKind.STATUS,
   [BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS]: BackgroundJobKind.SYNC,
-  [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS]: BackgroundJobKind.OTHER,
-  [BackgroundJobType.REFRESH_SEASON_SLOT_DATES]: BackgroundJobKind.OTHER,
-  [BackgroundJobType.REFRESH_EVENT_LOCKS]: BackgroundJobKind.OTHER,
+  [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS]: BackgroundJobKind.STATUS,
+  [BackgroundJobType.REFRESH_SEASON_SLOT_DATES]: BackgroundJobKind.STATUS,
+  [BackgroundJobType.REFRESH_EVENT_LOCKS]: BackgroundJobKind.STATUS,
   [BackgroundJobType.RECHECK_EVENT_REMINDERS]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.RECHECK_ALL_REMINDERS]: BackgroundJobKind.EMAIL,
-  [BackgroundJobType.REFRESH_SLOT_STATUS]: BackgroundJobKind.OTHER,
-  [BackgroundJobType.REFRESH_EVENT_STATUS]: BackgroundJobKind.OTHER,
-  [BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS]: BackgroundJobKind.OTHER,
-  [BackgroundJobType.REFRESH_SEASON_PHASE_STATUS]: BackgroundJobKind.OTHER,
-  [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: BackgroundJobKind.OTHER,
+  [BackgroundJobType.REFRESH_SLOT_STATUS]: BackgroundJobKind.STATUS,
+  [BackgroundJobType.REFRESH_EVENT_STATUS]: BackgroundJobKind.STATUS,
+  [BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS]: BackgroundJobKind.STATUS,
+  [BackgroundJobType.REFRESH_SEASON_PHASE_STATUS]: BackgroundJobKind.STATUS,
+  [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: BackgroundJobKind.CHAMPIONSHIP,
   [BackgroundJobType.YEAR_IN_REVIEW_EMAILS]: BackgroundJobKind.EMAIL,
-  [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS]: BackgroundJobKind.OTHER,
-  [BackgroundJobType.SCORE_GAME_PLAYERS]: BackgroundJobKind.OTHER,
-  [BackgroundJobType.RATE_LEAGUE_PLAYERS]: BackgroundJobKind.OTHER,
+  [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS]: BackgroundJobKind.PICKS,
+  [BackgroundJobType.SCORE_GAME_PLAYERS]: BackgroundJobKind.PLAYERS,
+  [BackgroundJobType.RATE_LEAGUE_PLAYERS]: BackgroundJobKind.PLAYERS,
   [BackgroundJobType.BACKFILL_RATING_BOX_SCORES]: BackgroundJobKind.SYNC,
-  [BackgroundJobType.BUILD_PLAYER_TIER_SETS]: BackgroundJobKind.OTHER,
-  [BackgroundJobType.CROWN_DUE_CUPS]: BackgroundJobKind.OTHER,
-  [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: BackgroundJobKind.OTHER,
+  [BackgroundJobType.BUILD_PLAYER_TIER_SETS]: BackgroundJobKind.PLAYERS,
+  [BackgroundJobType.CROWN_DUE_CUPS]: BackgroundJobKind.CHAMPIONSHIP,
+  [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: BackgroundJobKind.CHAMPIONSHIP,
   [BackgroundJobType.REMAP_PROVIDER]: BackgroundJobKind.SYNC,
-  [BackgroundJobType.DRAW_SQUARES_BOARD]: BackgroundJobKind.OTHER,
-  [BackgroundJobType.DRAW_SWEEPSTAKES]: BackgroundJobKind.OTHER,
+  [BackgroundJobType.DRAW_SQUARES_BOARD]: BackgroundJobKind.DRAW,
+  [BackgroundJobType.DRAW_SWEEPSTAKES]: BackgroundJobKind.DRAW,
   [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.CHECK_PROVIDER_FINDINGS]: BackgroundJobKind.SYNC,
   [BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS]: BackgroundJobKind.EMAIL,
-  [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: BackgroundJobKind.OTHER,
+  [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: BackgroundJobKind.PICKS,
   [BackgroundJobType.TELL_SETTLED_EVENT_START]: BackgroundJobKind.EMAIL,
-  [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: BackgroundJobKind.OTHER,
+  [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: BackgroundJobKind.CHAMPIONSHIP,
   [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: BackgroundJobKind.EMAIL,
@@ -287,3 +287,22 @@ export interface BackgroundJobActivityFilter {
  * their highest role, so a root admin using a league's commissioner tools is a COMMISSIONER.
  */
 export type PersonJobTrigger = typeof JobTrigger.ADMIN | typeof JobTrigger.COMMISSIONER;
+
+/**
+ * The jobs a root admin acts on, which Activity opens on (#3297, `ActivityView.ATTENTION`): any
+ * job that FAILED, every sync, and every job a person started. Each list widens the read: a job
+ * matching any one of them is shown.
+ */
+export interface BackgroundJobAttention {
+  statuses: readonly BackgroundJobStatus[];
+  types: readonly BackgroundJobType[];
+  triggers: readonly JobTrigger[];
+}
+
+/** The one rule for what needs a root admin's eye on Activity (#3297). */
+export const ACTIVITY_ATTENTION: BackgroundJobAttention = {
+  statuses: [BackgroundJobStatus.FAILED],
+  types: backgroundJobTypesOfKind(BackgroundJobKind.SYNC),
+  // The triggers that name a person: a root admin's or a commissioner's.
+  triggers: [JobTrigger.ADMIN, JobTrigger.COMMISSIONER] satisfies readonly PersonJobTrigger[],
+};

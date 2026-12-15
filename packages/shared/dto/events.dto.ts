@@ -318,7 +318,7 @@ export const ReplaceSportEventTierAssignmentsRequestSchema = z.object({
 }).describe('The drag-and-drop tier save.');
 export type ReplaceSportEventTierAssignmentsRequest = z.infer<typeof ReplaceSportEventTierAssignmentsRequestSchema>;
 
-export const AutoAssignSportEventPricesRequestSchema = SlotPricingSchema.describe(
+const AutoAssignSportEventPricesRequestSchema = SlotPricingSchema.describe(
   'Prices the active field on the budget curve with these values, best seed first and golfers with no seed last, and records them on the slot as its pricing (#2044). The values usually come from a Budget pricing profile, possibly changed; platformPricingProfileId names that profile (404 PLATFORM_PRICING_PROFILE_NOT_FOUND for none).',
 );
 export type AutoAssignSportEventPricesRequest = z.infer<typeof AutoAssignSportEventPricesRequestSchema>;

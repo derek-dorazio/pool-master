@@ -2,7 +2,8 @@
  * The Activity read takes an explicit queue-time window: `from` and `to` bound the jobs it lists,
  * and a window that ends before it starts is refused with 400 ACTIVITY_WINDOW_INVALID.
  */
-import { ActivityListResponseSchema, ErrorEnvelopeSchema } from '@poolmaster/shared/dto';
+import { ActivityListResponseSchema } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { createTestUser, getApp, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
 beforeAll(() => setupIntegrationTests());
@@ -28,6 +29,6 @@ describe('Activity read window', () => {
     const res = await getApp().inject({ method: 'GET', url: `/api/v1/activity/?from=${from}&to=${to}`, headers: rootAdmin.headers, remoteAddress: '10.0.1.2' });
 
     expect(res.statusCode).toBe(400);
-    expect(ErrorEnvelopeSchema.parse(res.json())).toMatchObject({ error: { code: 'ACTIVITY_WINDOW_INVALID' } });
+    expect(zErrorEnvelope.parse(res.json())).toMatchObject({ error: { code: 'ACTIVITY_WINDOW_INVALID' } });
   });
 });

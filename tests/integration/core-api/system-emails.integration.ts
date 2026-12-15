@@ -6,12 +6,12 @@
  */
 import { randomUUID } from 'crypto';
 import {
-  ErrorEnvelopeSchema,
   SystemEmailLatestSendResponseSchema,
   SystemEmailListResponseSchema,
   SystemEmailResendResponseSchema,
   type SystemEmailDto,
 } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { EmailMessageStatus, EmailSkipReason, EmailSubjectKind, type EmailSubject, type EmailTemplateKey } from '@poolmaster/shared/domain';
 import { PrismaEmailMessageRepository } from '../../../packages/core-api/src/adapters';
 import { contestOnEvents } from '../../support/contest-rows';
@@ -221,7 +221,7 @@ describe('GET a system email\'s latest send', () => {
     const response = await latestSend('LEAGUE_PLAN_PREVIEW_ENDING');
 
     expect(response.statusCode).toBe(404);
-    expect(ErrorEnvelopeSchema.parse(response.json())).toMatchObject({ error: { code: 'SYSTEM_EMAIL_NOT_SENT' } });
+    expect(zErrorEnvelope.parse(response.json())).toMatchObject({ error: { code: 'SYSTEM_EMAIL_NOT_SENT' } });
   });
 
   it('answers 400 for a template key that does not exist', async () => {
@@ -292,7 +292,7 @@ describe('POST send me a system email\'s latest send', () => {
     const response = await sendToMe('CONTEST_EXPANDED');
 
     expect(response.statusCode).toBe(404);
-    expect(ErrorEnvelopeSchema.parse(response.json())).toMatchObject({ error: { code: 'SYSTEM_EMAIL_NOT_SENT' } });
+    expect(zErrorEnvelope.parse(response.json())).toMatchObject({ error: { code: 'SYSTEM_EMAIL_NOT_SENT' } });
     expect(await getPrisma().emailMessage.count({ where: { recipientUserId: rootAdmin.user.id } })).toBe(before);
   });
 

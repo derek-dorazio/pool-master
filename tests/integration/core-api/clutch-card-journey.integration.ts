@@ -12,7 +12,8 @@ import { automaticResettlesDueNow } from '../../support/automatic-resettle';
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, ContestType, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, ScoringDefinition, SeasonSlotStatus, Sport, SportEventStatus, SportStat, TemplateCoverageMode, TierSetKind } from '@poolmaster/shared/domain';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
-import { ErrorEnvelopeSchema, type ContestResponse, type ContestEntryResponse, type LeagueContextResponse } from '@poolmaster/shared/dto';
+import { type ContestResponse, type ContestEntryResponse, type LeagueContextResponse } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
 import { createPlayerTierSetService } from '../../../packages/core-api/src/modules/events/wiring';
 import { createEventOnRoundSlots, freshEventEdition } from '../../support/event-edition';
@@ -169,7 +170,7 @@ function createContest(viewer: TestUserResult, leagueId: string, body: Record<st
   return getApp().inject({ method: 'POST', url: `/api/v1/leagues/${leagueId}/contests/`, headers: viewer.headers, payload: body });
 }
 
-const errorCode = (response: { json: () => unknown }) => ErrorEnvelopeSchema.parse(response.json()).error.code;
+const errorCode = (response: { json: () => unknown }) => zErrorEnvelope.parse(response.json()).error.code;
 
 type Playoff = Awaited<ReturnType<typeof clutchPlayoff>>;
 type PlayerRef = ReturnType<Playoff['player']>;
