@@ -6,6 +6,7 @@ import { createColumnHelper } from "@tanstack/react-table";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DataGrid } from "./data-grid";
+import { DisplayPreferencesContext } from "./display-preferences";
 import type { DataGridColumns } from "./data-grid-filters";
 
 type Row = {
@@ -38,14 +39,17 @@ const COLUMNS: DataGridColumns<Row> = [
 ];
 
 function renderGrid(columns: DataGridColumns<Row> = COLUMNS) {
+  // A member in US Eastern writing en-US, as the API answers one with no zone or locale set.
   render(
-    <DataGrid
-      columns={columns}
-      data={ROWS}
-      emptyMessage="No rows."
-      getRowId={(row) => row.id}
-      rowTestId={(row) => `row-${row.id}`}
-    />,
+    <DisplayPreferencesContext.Provider value={{ timeZone: "America/New_York", locale: "en-US", hour12: undefined }}>
+      <DataGrid
+        columns={columns}
+        data={ROWS}
+        emptyMessage="No rows."
+        getRowId={(row) => row.id}
+        rowTestId={(row) => `row-${row.id}`}
+      />
+    </DisplayPreferencesContext.Provider>,
   );
 }
 

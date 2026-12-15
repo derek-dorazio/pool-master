@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_DISPLAY_PREFERENCES } from '@/features/shared/ui';
+import type { DisplayPreferences } from '@/features/shared/ui';
 import { EVENT_PAGE_TABS } from './event-page-context';
 import { releaseCheckValueText, releaseTriesText } from './event-release-checks-text';
 import { settingsRequestBody } from './event-settings-form';
@@ -7,7 +7,7 @@ import { settingsRequestBody } from './event-settings-form';
 // The Event page's pure parts (#1890): which tabs it shows, how a ready check's value and the
 // release's timing read, and what the ⚙ dialog's Save sends.
 
-const preferences = { ...DEFAULT_DISPLAY_PREFERENCES, timeZone: 'UTC' };
+const preferences: DisplayPreferences = { timeZone: 'UTC', locale: 'en-US', hour12: undefined };
 
 describe('EVENT_PAGE_TABS', () => {
   it('lists Field, Slots, Rounds and matches, Contests and Activity, with no Tools tab on any event', () => {

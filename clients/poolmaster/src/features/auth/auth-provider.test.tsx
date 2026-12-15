@@ -62,6 +62,8 @@ function createUserBase(): AuthSessionUser {
     status: 'ACTIVE',
     name: 'Derek Dorazio',
     isRootAdmin: false,
+    displayTimeZone: 'America/New_York',
+    displayLocale: 'en-US',
     createdAt: '2026-04-22T00:00:00.000Z',
   };
 }
