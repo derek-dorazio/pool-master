@@ -286,8 +286,9 @@ mapped, and those findings offer it as their action (`WRITE_IDENTITY_MAPPINGS`) 
 provider. 422 `SPORT_LEAGUE_NOT_SYNCED` for a league that syncs from no provider, 422
 `PROVIDER_NAMES_ITS_OWN_VALUES` for a league syncing from a provider that names its own. The rows
 go through `ProviderDefinitionMappingRepository`, the one writer of those tables outside
-migrations. A seed group's row is unique per provider mapping and value, so two competitions of one
-league that share a group code get one row. Scored formats and session types are not written by
+migrations. A seed group's row is unique per provider mapping, competition and value (#3386), so two
+competitions of one league that share a group code each get their own row, and a seed load reads a
+group value within the slot's own competition. Scored formats and session types are not written by
 this action.
 
 **Setting up a league that syncs from loaded documents.** Each step is a root admin's call to the
