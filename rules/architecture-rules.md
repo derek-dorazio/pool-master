@@ -85,7 +85,7 @@ Required implications:
 ### Route Source of Truth
 
 - **The generated SDK is the route source of truth**, for frontend runtime code and for tests alike. Do not add manual path-building code when a generated operation exists.
-- `packages/shared/api-routes.ts` is **generated** from `packages/contract/generated/openapi.json` by `scripts/generate-api-routes.mjs` (#212). It is not hand-edited, and it is not "the source of truth" — it was described that way while it was hand-written, and it drifted into ten wrong paths and four dead routes. `npm run api:refresh` regenerates it; `npm run api:check` fails CI when it and the spec disagree.
+- `packages/contract/generated/api-routes.ts` (`API_ROUTES`, exported from `@poolmaster/contract/sdk`) is **generated** from `packages/contract/generated/openapi.json` by `scripts/generate-api-routes.mjs` (#212). It is not hand-edited, and it is not "the source of truth" — it was described that way while it was hand-written, and it drifted into ten wrong paths and four dead routes. `npm run api:refresh` regenerates it; `npm run api:check` fails CI when it and the spec disagree.
 - **Do not add entries to it without the repo owner's explicit approval.** An entry is for a caller that genuinely cannot use the SDK — today the client-log transport, which needs `fetch` with `keepalive` and a `sendBeacon` fallback, and integration suites building `inject()` URLs. Entries are added to the manifest in the generator, never to the generated file.
 - `clients/poolmaster/src/test/msw-api.ts` likewise derives its map from the committed spec; it is not a hand-maintained table either.
 
@@ -606,12 +606,15 @@ layer is forbidden to know.
   (`@poolmaster/contract/sdk`).
 - **The contract package.** `packages/contract` (`@poolmaster/contract`) is what the API and
   the web app both name, and nothing else (`architecture-principles.md` principle 4):
-  - It has exactly four entries: `.` (enums and their order lists, the API's error codes, the
+  - It has exactly five entries: `.` (enums and their order lists, the API's error codes, the
     brand, static image paths, and formatters that only word a code or a number the API sent),
-    `./display-strings`, `./sdk` (the generated SDK, its types and its fetch client) and
-    `./sdk/query-options` (the generated query options, apart so that a caller of the SDK
-    outside the browser never loads React's query library). It has no wildcard entry, so a
-    file inside it cannot be imported on its own.
+    `./display-strings`, `./sdk` (the generated SDK, its types, its fetch client and the
+    generated `API_ROUTES` table), `./sdk/query-options` (the generated query options, apart so
+    that a caller of the SDK outside the browser never loads React's query library) and
+    `./sdk/openapi.json` (the generated spec, read only by the web app's test set-up). It has no
+    wildcard entry, so a file inside it cannot be imported on its own. Everything under `./sdk`
+    is generated; a new entry outside `.`, `./display-strings` and `./sdk/*` needs an
+    architecture review.
   - It holds nothing that decides, limits, filters, sorts or derives: no status group, no
     default, no bound, no rule over an enum. Such a fact lives with its owner in
     `packages/shared/domain` or a service, and reaches a screen as an API field. A formatter
@@ -623,8 +626,11 @@ layer is forbidden to know.
     data could change, so it has one home here rather than a copy on each side.
   - It imports only itself and `i18next`. `packages/shared` depends on it; it never imports
     `packages/shared` or `packages/core-api`.
-  - `packages/shared/domain` and `packages/shared/display-strings` re-export it, so the API's
-    imports stay as they were. The web app imports the contract itself, never those re-exports.
+  - `packages/shared/domain`, `packages/shared/display-strings` and `packages/shared/api-routes`
+    re-export it, so the API's imports stay as they were. The web app imports the contract
+    itself, never those re-exports. A config file or script imports it by its package name, never
+    by a relative path into `packages/`; `turbo` builds it before `dev`, and the web's own
+    aliases point the app and its tests at its source.
 - Do not create parallel handwritten clients when the shared generated client can be extended with thin app-specific configuration.
 
 ### The two rules that hold the layering together
@@ -939,7 +945,7 @@ those differences were decisions — they are what happens when "who is asking" 
   `GET /leagues/{id}/squads/{squadId}` would answer a request for
   `GET /leagues/{id}/squads/owner-invitations`. Handlers are sorted most-specific-first: a
   literal segment beats a parameter at the first position two paths differ.
-- **Neither route map is hand-written.** `packages/shared/api-routes.ts` is generated from
+- **Neither route map is hand-written.** `packages/contract/generated/api-routes.ts` is generated from
   the spec and the MSW map derives from the committed spec at test-setup time. Both were
   hand-maintained once and both had drifted — ten paths missing a trailing slash, four
   pointing at deleted routes, and `/account/*` entries outliving the routes themselves. The

@@ -1,5 +1,5 @@
-import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
-import { ContestStatus, formatContestTypeName  } from '@poolmaster/shared/domain';
+import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
+import { ContestStatus, formatContestTypeName } from '@poolmaster/contract';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';

@@ -1,6 +1,6 @@
-import { LeaguePlanOrder, type LeaguePlan } from '@poolmaster/shared/domain';
+import { LeaguePlanOrder, type LeaguePlan } from '@poolmaster/contract';
 import { createColumnHelper } from '@tanstack/react-table';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { formatMoneyCents } from '@/features/shared/ui';
 import { describeEntriesIncluded, type PlanPriceRow } from './plan-price-rows';
 

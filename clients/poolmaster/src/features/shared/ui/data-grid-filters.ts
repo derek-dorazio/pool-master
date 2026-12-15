@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import {
   filterFns,
   getSortedRowModel,
@@ -9,7 +9,7 @@ import {
   type Table,
   type TableOptions,
 } from "@tanstack/react-table";
-import { compareByEnumOrder, explicitOrderValues, type EnumOrder } from "@poolmaster/shared/domain";
+import { compareByEnumOrder, explicitOrderValues, type EnumOrder } from "@poolmaster/contract";
 import {
   describeSpan,
   resolveSpan,

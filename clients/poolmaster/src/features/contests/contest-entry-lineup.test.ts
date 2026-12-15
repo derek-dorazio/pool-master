@@ -1,4 +1,4 @@
-import { ContestType } from '@poolmaster/shared/domain';
+import { ContestType } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import type { SelectionPickResponse, SelectionStateResponse } from '@/lib/api';
 

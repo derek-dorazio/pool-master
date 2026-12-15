@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { DataGrid } from '@/features/shared/ui';
 import type { SquadStandingColumn, SquadStandingRow } from './squad-standing-columns';
 

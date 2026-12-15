@@ -1,6 +1,6 @@
-import { eventNameLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel } from '@poolmaster/contract/display-strings';
 import { withCoverage } from './covered-slots';
-import { ContestOpening, ContestOpeningReason, ContestType, formatContestTypeName, Sport, TierSetKind } from '@poolmaster/shared/domain';
+import { ContestOpening, ContestOpeningReason, ContestType, formatContestTypeName, Sport, TierSetKind } from '@poolmaster/contract';
 import { sportContestTypes, sportPlay } from '@/test/sport-play';
 import { RULES_LIMITS, SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import type {

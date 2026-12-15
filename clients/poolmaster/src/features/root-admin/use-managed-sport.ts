@@ -1,4 +1,4 @@
-import type { Sport } from '@poolmaster/shared/domain';
+import type { Sport } from '@poolmaster/contract';
 import { useParams } from 'react-router';
 import { useSportsQuery } from './use-sport-catalog';
 

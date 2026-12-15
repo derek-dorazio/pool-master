@@ -5,13 +5,8 @@
  * runner has points, and a footnote says the places shown are provisional.
  */
 
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
-import {
-  GameSideStatus,
-  type Sport,
-  sportVocabulary,
-  SportEventParticipantStatus,
-} from '@poolmaster/shared/domain';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
+import { GameSideStatus, type Sport, sportVocabulary, SportEventParticipantStatus } from '@poolmaster/contract';
 import type { SportEventParticipantDto } from '@/lib/api';
 import type { ScoringFamilyUi } from './types';
 

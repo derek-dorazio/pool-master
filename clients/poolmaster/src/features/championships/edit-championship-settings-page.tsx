@@ -1,5 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import { PointsProfileKind, PlanFeature } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { PointsProfileKind, PlanFeature } from '@poolmaster/contract';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';

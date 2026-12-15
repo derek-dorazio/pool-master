@@ -1,4 +1,5 @@
-import { ContestType, ParticipantType, ScoringFamily, Sport, getSportDefinition } from '@poolmaster/shared/domain';
+import { ContestType, ParticipantType, ScoringFamily, Sport } from '@poolmaster/contract';
+import { getSportDefinition } from '@poolmaster/shared/domain';
 
 /**
  * Who competes in a sport's leagues and how they are scored, as the leagues are seeded (#2001).

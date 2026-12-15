@@ -1,5 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import type { ContestType } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import type { ContestType } from '@poolmaster/contract';
 import { FormatIllustration } from '@/features/contest-types/illustrations';
 import { SectionCard, SectionRow, SectionRows } from '@/features/shared/ui';
 

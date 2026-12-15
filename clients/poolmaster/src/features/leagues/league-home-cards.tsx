@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { ContestDto, ContestResultSummaryDto } from '@/lib/api';
 import { CurrentContestList } from '@/features/contests/current-contest-list';
 import type { MyContestEntries } from '@/features/contests/use-contest-entries';

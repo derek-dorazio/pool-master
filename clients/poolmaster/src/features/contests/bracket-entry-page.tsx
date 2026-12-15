@@ -1,6 +1,6 @@
 import { useNavigate, useParams } from 'react-router';
-import { ContestEntryStatus } from '@poolmaster/shared/domain';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import { ContestEntryStatus } from '@poolmaster/contract';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { ContestDto } from '@/lib/api';
 import {
   Notice,

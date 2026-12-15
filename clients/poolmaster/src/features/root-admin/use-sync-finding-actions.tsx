@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
-import { assertNever, ProviderSyncFindingAction } from '@poolmaster/shared/domain';
+import { enumLabel, slotLabel } from '@poolmaster/contract/display-strings';
+import { assertNever, ProviderSyncFindingAction } from '@poolmaster/contract';
 import {
   Button,
   ConfirmDialog,

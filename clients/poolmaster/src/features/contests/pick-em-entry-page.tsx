@@ -1,14 +1,7 @@
-import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import {
-  ContestEntryStatus,
-  PickEmMode,
-  type PredictionVoidReason,
-  SlotKind,
-  formatPickEmRulesName,
-  formatContestTypeName,
-} from '@poolmaster/shared/domain';
+import { ContestEntryStatus, PickEmMode, type PredictionVoidReason, SlotKind, formatPickEmRulesName, formatContestTypeName } from '@poolmaster/contract';
 import type { ContestDto, SaveGamePicksRequest } from '@/lib/api';
 import {
   Notice,

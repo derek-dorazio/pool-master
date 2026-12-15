@@ -20,7 +20,8 @@
     "./sdk/query-options": {
       "types": "./generated/hey-api/@tanstack/react-query.gen.ts",
       "default": "./generated/hey-api/@tanstack/react-query.gen.ts"
-    }
+    },
+    "./sdk/openapi.json": "./generated/openapi.json"
   },
   "scripts": {
     "build": "tsc",

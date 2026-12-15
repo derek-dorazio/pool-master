@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { Navigate, useParams } from 'react-router';
 import { useAuth } from '@/features/auth/auth-context';
 import { buildManageUserPath } from '@/features/root-admin/manage-navigation';

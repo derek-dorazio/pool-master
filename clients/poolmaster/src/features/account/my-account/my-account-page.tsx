@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
-import type { EmailSuppressionReason } from '@poolmaster/shared/domain';
-import { AuthProvider, UserStatus } from '@poolmaster/shared/domain';
-import { enumLabel, enumLine, displayString } from '@poolmaster/shared/display-strings';
+import type { EmailSuppressionReason } from '@poolmaster/contract';
+import { AuthProvider, UserStatus } from '@poolmaster/contract';
+import { enumLabel, enumLine, displayString } from '@poolmaster/contract/display-strings';
 import { useAuth } from '@/features/auth/auth-context';
 import { MyPaymentsSection } from '@/features/billing/payment-history-sections';
 import {

@@ -1,5 +1,5 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import type { ProviderSyncKind } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import type { ProviderSyncKind } from '@poolmaster/contract';
 import type { SportLeagueOverviewDto } from '@/lib/api';
 import { plural } from '@/lib/plural';
 

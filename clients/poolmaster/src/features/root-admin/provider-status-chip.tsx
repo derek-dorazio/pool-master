@@ -1,4 +1,4 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { Chip } from '@/features/shared/ui';
 import { PROVIDER_STATUS_TONES, type ProviderStatus } from './provider-facts';
 

@@ -1,4 +1,4 @@
-import { ColorScheme } from '@poolmaster/shared/domain';
+import { ColorScheme } from '@poolmaster/contract';
 import { useEffect } from 'react';
 
 /**

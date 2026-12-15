@@ -1,4 +1,4 @@
-import { ContestStatus, ContestType } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import {
   getCompletionStats,

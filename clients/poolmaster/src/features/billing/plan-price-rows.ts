@@ -1,5 +1,5 @@
-import { explicitOrderValues, type LeaguePlan, LeaguePlanOrder } from '@poolmaster/shared/domain';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import { explicitOrderValues, type LeaguePlan, LeaguePlanOrder } from '@poolmaster/contract';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { ExpansionPriceListSchema, ExpansionPriceSchema, PlanPriceSchema } from '@poolmaster/shared/dto';
 import { z } from 'zod';
 import type { BillingConfig, ExpansionPrice, PlanConfig } from '@/lib/api';

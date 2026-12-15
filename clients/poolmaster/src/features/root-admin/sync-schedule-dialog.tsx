@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { type SettingsActor } from '@/lib/api';
 import { Checkbox, DateDisplay, DetailEditModal, FormField, Input, Text } from '@/features/shared/ui';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { useIngestionScheduleSave } from './use-ingestion-schedule-save';
 import {
   SYNC_SEASON_STATES,

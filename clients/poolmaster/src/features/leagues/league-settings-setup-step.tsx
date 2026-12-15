@@ -1,5 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import { LeagueSetupStep } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { LeagueSetupStep } from '@poolmaster/contract';
 import { extractErrorMessage } from '@/lib/errors';
 import { Button, InlineError, Notice } from '@/features/shared/ui';
 import { useConfirmLeagueSetupSettings, useLeagueSetupGuideQuery } from './use-league-setup-guide';

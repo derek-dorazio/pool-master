@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useController, useForm } from 'react-hook-form';
-import { explicitOrderValues, FieldOrderBasisOrder, formatDollars } from '@poolmaster/shared/domain';
+import { explicitOrderValues, FieldOrderBasisOrder, formatDollars } from '@poolmaster/contract';
 import { PlatformPricingProfileWriteRequestSchema } from '@poolmaster/shared/dto';
 import { createPlatformPricingProfile, type PlatformPricingProfileDto, type PlatformPricingProfileWriteRequest } from '@/lib/api';
 import { FormField, Input, useMutationActionWorkflow } from '@/features/shared/ui';

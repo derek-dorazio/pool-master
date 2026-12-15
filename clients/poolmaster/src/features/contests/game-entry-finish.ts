@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { extractErrorMessage } from '@/lib/errors';
 import type { ContestTiebreakerDto } from '@/lib/api';
 import { parseTiebreakerGuess } from './contest-tiebreaker';

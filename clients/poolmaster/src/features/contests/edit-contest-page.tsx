@@ -1,5 +1,6 @@
-import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
-import { ContestFormat, ContestStatus, type ContestScoring, type ContestScoringRequest, formatContestTypeName, sportVocabulary } from '@poolmaster/shared/domain';
+import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
+import { ContestFormat, ContestStatus, formatContestTypeName, sportVocabulary } from '@poolmaster/contract';
+import { type ContestScoring, type ContestScoringRequest } from '@poolmaster/shared/domain';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Lock } from 'lucide-react';
 import { useState } from 'react';

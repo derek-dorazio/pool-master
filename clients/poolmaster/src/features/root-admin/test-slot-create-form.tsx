@@ -1,4 +1,4 @@
-import { slotLabel } from '@poolmaster/shared/display-strings';
+import { slotLabel } from '@poolmaster/contract/display-strings';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';

@@ -1,5 +1,5 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { AutoReleaseCheckOutcome, ReleaseCheckHold } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { AutoReleaseCheckOutcome, ReleaseCheckHold } from '@poolmaster/contract';
 import { Check, X } from 'lucide-react';
 import { useState } from 'react';
 import { releaseEvent, type SportEventDto, type SportEventOverviewDto } from '@/lib/api';

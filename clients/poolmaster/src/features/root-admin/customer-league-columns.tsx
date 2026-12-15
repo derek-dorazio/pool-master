@@ -1,7 +1,7 @@
 import { createColumnHelper } from '@tanstack/react-table';
 import { Text } from '@/features/shared/ui';
-import { LeaguePlanOrder, type LeaguePlan } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { LeaguePlanOrder, type LeaguePlan } from '@poolmaster/contract';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import type { CustomerLeagueDto } from '@/lib/api';
 
 const columnHelper = createColumnHelper<CustomerLeagueDto>();

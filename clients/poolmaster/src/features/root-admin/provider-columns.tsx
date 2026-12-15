@@ -1,6 +1,6 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { createColumnHelper } from '@tanstack/react-table';
-import { ProviderHealthStatusOrder, type ProviderHealthStatus } from '@poolmaster/shared/domain';
+import { ProviderHealthStatusOrder, type ProviderHealthStatus } from '@poolmaster/contract';
 import type { ProviderSummaryDto } from '@/lib/api';
 import { errorRatePercent, errorRateText, requestsPerMinuteText } from './provider-facts';
 import { ProviderStatusChip } from './provider-status-chip';

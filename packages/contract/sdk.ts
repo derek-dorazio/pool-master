@@ -9,6 +9,8 @@ export * from './generated/hey-api';
 export { createClient, createConfig, type Client, type ResolvedRequestOptions } from './generated/hey-api/client';
 export { client } from './generated/hey-api/client.gen';
 export type { components, operations, paths } from './generated/api-types';
+/** Literal API paths, for the few callers the SDK cannot serve (see the file's own comment). */
+export { API_ROUTES } from './generated/api-routes';
 
 /**
  * What a caller may pass as a call's `meta`, which the SDK hands through to the client's

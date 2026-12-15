@@ -1,4 +1,5 @@
-import { CONTEST_SCORING_BOUNDS, GamePickBasis, ScoringDefinition, type ContestScoring } from '@poolmaster/shared/domain';
+import { CONTEST_SCORING_BOUNDS, type ContestScoring } from '@poolmaster/shared/domain';
+import { GamePickBasis, ScoringDefinition } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import { EMPTY_SCORING_SETTINGS_VALUES, scoringSettingsUiFor } from './contest-scoring-settings';
 import { FinishPositionPointsFields, KnockoutRoundPointsFields } from './contest-scoring-settings-fields';

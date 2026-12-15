@@ -1,13 +1,7 @@
 import { toNestErrors } from '@hookform/resolvers';
 import type { FieldError, Resolver } from 'react-hook-form';
-import {
-  EqualGroupsLayoutSchema,
-  explicitOrderValues,
-  FieldOrderBasisOrder,
-  PlatformTierProfileLastTier,
-  TierProfileType,
-  TierRangeSchema,
-} from '@poolmaster/shared/domain';
+import { EqualGroupsLayoutSchema, TierRangeSchema } from '@poolmaster/shared/domain';
+import { explicitOrderValues, FieldOrderBasisOrder, PlatformTierProfileLastTier, TierProfileType } from '@poolmaster/contract';
 import { PlatformTierProfileWriteRequestSchema } from '@poolmaster/shared/dto';
 import type { PlatformTierProfileWriteRequest } from '@/lib/api';
 import { numberFieldErrors } from '@/lib/number-field-errors';

@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { useRef, type ReactNode } from 'react';
 import { Button, Notice, SectionCard, StickyActionBar, Text } from '@/features/shared/ui';
 import { EntryNameField } from './entry-name-field';

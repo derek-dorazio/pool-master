@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { SquaresContestRules } from '@poolmaster/shared/domain';
 import { useState } from 'react';
 import { getSquaresBoardQueryKey, updateContestConfiguration } from '@/lib/api';

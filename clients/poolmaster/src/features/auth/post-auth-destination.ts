@@ -5,7 +5,7 @@
  * (#345 Phase 0, from #167): that module exports the page component, so a plain
  * function exported alongside it broke Fast Refresh for the whole page.
  */
-import { UserStatus } from "@poolmaster/shared/domain";
+import { UserStatus } from "@poolmaster/contract";
 import type { UserDto } from "@/lib/api";
 
 type PostAuthUser = Pick<UserDto, "id" | "isRootAdmin" | "status">;

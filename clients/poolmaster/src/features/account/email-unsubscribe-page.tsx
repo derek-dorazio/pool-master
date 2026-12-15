@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLocation } from 'react-router';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { unsubscribeFromEmail } from '@/lib/api';
 import { extractErrorMessage, hasErrorCode } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';

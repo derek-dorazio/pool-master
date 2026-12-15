@@ -1,4 +1,4 @@
-import { ContestType } from '@poolmaster/shared/domain';
+import { ContestType } from '@poolmaster/contract';
 
 /**
  * Whether the web app has a screen an entry of each contest type makes its picks on. A

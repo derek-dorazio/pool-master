@@ -1,4 +1,5 @@
-import { LeaguePlan, PLAN_FEATURE_GROUP, PlanFeature, PlanFeatureGroup } from '@poolmaster/shared/domain';
+import { LeaguePlan, PlanFeature, PlanFeatureGroup } from '@poolmaster/contract';
+import { PLAN_FEATURE_GROUP } from '@poolmaster/shared/domain';
 import type { LeaguePlanListResponse, PlanEntitlementsDto, PlanFeatureGroupDto } from '@/lib/api';
 
 /** A plan as the API returns it; by default Platinum with no limit set, every feature, and not offered to commissioners. */

@@ -1,4 +1,4 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import { PageTabs, Text, type PageLinkTab } from '@/features/shared/ui';

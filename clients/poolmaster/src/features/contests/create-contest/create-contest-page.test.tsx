@@ -1,5 +1,6 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { SUPPORTED_SPORTS, ContestType, SlotKind } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { SUPPORTED_SPORTS } from '@poolmaster/shared/domain';
+import { ContestType, SlotKind } from '@poolmaster/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';

@@ -1,7 +1,7 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { TeamIconKey } from '@poolmaster/shared/domain';
+import { TeamIconKey } from '@poolmaster/contract';
 import { acceptInvitation } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-context';
 import { getLogger } from '@/lib/logger';

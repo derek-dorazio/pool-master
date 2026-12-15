@@ -1,14 +1,8 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { LucideIcon } from 'lucide-react';
 import { z } from 'zod';
-import type { ContestConfigTemplateDto, SportEventDto } from '@/lib/api';
-import type { CreateContestRequest } from '@poolmaster/shared/dto';
-import {
-  ContestType,
-  Sport,
-  type SportNoun,
-  TierSetKind,
-} from '@poolmaster/shared/domain';
+import type { ContestConfigTemplateDto, SportEventDto, CreateContestRequest } from '@/lib/api';
+import { ContestType, Sport, type SportNoun, TierSetKind } from '@poolmaster/contract';
 import { hasWebEntryScreen, type WebEnterableContestType } from '../contest-entry-screens';
 import { CONTEST_RULES_FORM_SHAPE } from '../contest-rules-form';
 import { SCORING_SETTINGS_FORM_SHAPE } from '../contest-scoring-settings';

@@ -1,4 +1,4 @@
-import { eventNameLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel } from '@poolmaster/contract/display-strings';
 import { z } from 'zod';
 import type { SportEventDto, UpdateSportEventRequest } from '@/lib/api';
 

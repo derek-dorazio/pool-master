@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery, type QueryKey } from '@tanstack/react-query';
 import type { ColumnFiltersState } from '@tanstack/react-table';
 import { useCallback, useState } from 'react';
-import { BackgroundJobStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus } from '@poolmaster/contract';
 import { listActivityOptions, listActivityQueryKey, type ActivityJobDto, type ListActivityResponse } from '@/lib/api';
 import { plural } from '@/lib/plural';
 import { activityWindow, type ActivityWindow } from './activity-window';

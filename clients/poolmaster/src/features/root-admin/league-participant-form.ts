@@ -1,4 +1,4 @@
-import { ParticipantAddedBy } from '@poolmaster/shared/domain';
+import { ParticipantAddedBy } from '@poolmaster/contract';
 import { UpdateParticipantRequestSchema } from '@poolmaster/shared/dto';
 import { z } from 'zod';
 import type { SportLeagueParticipantOverviewDto, UpdateParticipantData } from '@/lib/api';

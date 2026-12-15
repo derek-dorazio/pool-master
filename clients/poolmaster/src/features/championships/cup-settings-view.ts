@@ -1,4 +1,4 @@
-import { profileWords, displayString } from '@poolmaster/shared/display-strings';
+import { profileWords, displayString } from '@poolmaster/contract/display-strings';
 import type { ChampionshipProfileDto, ChampionshipProfilesResponse, PointsProfileDto } from '@/lib/api';
 import { formatNumberList, formatOrdinal } from '@/features/shared/ui';
 

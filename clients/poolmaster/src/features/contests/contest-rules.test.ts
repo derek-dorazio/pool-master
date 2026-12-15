@@ -1,17 +1,5 @@
-import {
-  describeSurvivorRules,
-  formatContestRules,
-  formatEntriesPerTeam,
-  formatEntriesPerTeamSentence,
-  formatContestTypeName,
-  GamePickBasis,
-  PickEmMode,
-  ScoringDefinition,
-  ContestType,
-  Sport,
-  sportVocabulary,
-  type ContestScoring,
-} from '@poolmaster/shared/domain';
+import { describeSurvivorRules, formatContestRules, formatEntriesPerTeam, formatEntriesPerTeamSentence, formatContestTypeName, GamePickBasis, PickEmMode, ScoringDefinition, ContestType, Sport, sportVocabulary } from '@poolmaster/contract';
+import { type ContestScoring } from '@poolmaster/shared/domain';
 import { describe, expect, it } from 'vitest';
 import { RULES_LIMITS, tieredChoices } from '@/test/rules-bounds';
 import { EMPTY_CONTEST_RULES, parseContestRules, toContestRulesValues, type ContestRulesBounds } from './contest-rules-form';

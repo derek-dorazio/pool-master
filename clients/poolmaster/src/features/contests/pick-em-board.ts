@@ -1,5 +1,5 @@
-import { MatchStatus } from '@poolmaster/shared/domain';
-import { displayString } from '@poolmaster/shared/display-strings';
+import { MatchStatus } from '@poolmaster/contract';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { PickEmBoardGameDto, PickEmLeaderboardResponse, SportEventParticipantDto } from '@/lib/api';
 import { formatPlace, type PeekFact } from '@/features/shared/ui';
 import { logger } from '@/lib/logger';

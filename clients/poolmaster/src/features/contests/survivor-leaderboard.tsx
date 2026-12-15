@@ -1,6 +1,6 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { Lock, X } from 'lucide-react';
-import { ContestEntryStatus, SportEventStatus, SurvivorWeekOutcome, describeSurvivorRules } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, SportEventStatus, SurvivorWeekOutcome, describeSurvivorRules } from '@poolmaster/contract';
 import type { ContestDto, GamePicksResponse } from '@/lib/api';
 import { Chip, DetailsPeek, PeekCard, Text, cn, formatDateTimeDisplay, formatNumber, useDisplayPreferences } from '@/features/shared/ui';
 import { isMySquadsEntry, totalColumn } from './leaderboard-columns';

@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { X } from 'lucide-react';
 import { Text, Tile, TrophyMark } from '@/features/shared/ui';
 import type { BracketChampion } from './bracket-view-model';

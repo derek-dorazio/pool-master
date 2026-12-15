@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { Sport, sportVocabulary } from '@poolmaster/shared/domain';
+import { Sport, sportVocabulary } from '@poolmaster/contract';
 import { LockedBudgetLineup } from './contest-entry-budget';
 import type { SelectionGroup } from './contest-entry-selection';
 

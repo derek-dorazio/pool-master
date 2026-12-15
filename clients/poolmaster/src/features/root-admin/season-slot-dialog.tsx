@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
-import { explicitOrderValues, SlotWindowStatusOrder } from '@poolmaster/shared/domain';
+import { enumLabel, slotLabel } from '@poolmaster/contract/display-strings';
+import { explicitOrderValues, SlotWindowStatusOrder } from '@poolmaster/contract';
 import { useForm } from 'react-hook-form';
 import { setSeasonSlotWindow } from '@/lib/api';
 import { DateTimeField, DetailEditModal, DisplayPreferencesContext, FormField, formatDateTimeDisplay, Select, useDisplayPreferences, type Fact } from '@/features/shared/ui';

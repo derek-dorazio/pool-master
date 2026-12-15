@@ -1,4 +1,8 @@
-import { formatDollars, type BudgetPricingValues } from '@poolmaster/shared/domain';
+import { formatDollars } from '@poolmaster/contract';
+import type { BudgetPricingProfile } from '@/lib/api';
+
+/** A profile's pricing values, without its name. */
+type BudgetPricingValues = Omit<BudgetPricingProfile, 'name'>;
 
 /**
  * A set of budget pricing values (#93) in one line, as the Settings page lists a profile and the

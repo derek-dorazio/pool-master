@@ -1,9 +1,5 @@
 import { z } from 'zod';
-import {
-  PlanCap,
-  type LeaguePlan,
-  type PlanFeature,
-} from '@poolmaster/shared/domain';
+import { PlanCap, type LeaguePlan, type PlanFeature } from '@poolmaster/contract';
 import { PlanConfigSchema } from '@poolmaster/shared/dto';
 import type { PlanConfig } from '@/lib/api';
 

@@ -1,5 +1,5 @@
 import { createColumnHelper } from '@tanstack/react-table';
-import { formatContestTypeName, ContestTypeOrder, type ContestType } from '@poolmaster/shared/domain';
+import { formatContestTypeName, ContestTypeOrder, type ContestType } from '@poolmaster/contract';
 import { useState } from 'react';
 import { Chip, DataGrid, QueryState, SectionCard, Text } from '@/features/shared/ui';
 import type { ContestConfigTemplateDto } from '@/lib/api';

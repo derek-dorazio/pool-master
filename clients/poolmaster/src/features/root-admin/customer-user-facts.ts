@@ -1,5 +1,5 @@
 import type { CustomerUserDto } from '@/lib/api';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 
 /** A user's role as Customers shows it. */
 export function customerUserRole(user: Pick<CustomerUserDto, 'isRootAdmin'>): 'Root admin' | 'Member' {

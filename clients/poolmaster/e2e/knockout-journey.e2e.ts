@@ -1,5 +1,4 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import type { MatchPlace } from '@poolmaster/shared/domain';
 import {
   adminSignIn,
   logOut,
@@ -17,6 +16,9 @@ import { registerFreshUser } from './helpers/user-session';
 import { newRunId, e2eName, e2eEmail, e2eUsername, e2eLeagueCode } from './helpers/test-marker';
 import { AWAY_SIDE, HOME_SIDE, bracketLoadMatch, teamOn, type BracketReadMatch } from './helpers/match-sides';
 import { tierSetSlotUrl } from './helpers/tier-set-slot';
+
+/** A match's place in a bracket: its round, and its order within the round. */
+type MatchPlace = { roundNumber: number; matchNumber: number };
 
 /**
  * #749 — the knockout journey, on the 2025 WNBA playoffs as they were played (their series

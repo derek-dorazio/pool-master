@@ -1,4 +1,4 @@
-import { ContestEntryStatus, ContestType, PickEmMode } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestType, PickEmMode } from '@poolmaster/contract';
 import { withCoverage } from './covered-slots';
 import type {
   ContestDto,

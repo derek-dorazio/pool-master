@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { ColorScheme } from '@poolmaster/shared/domain';
+import { ColorScheme } from '@poolmaster/contract';
 import { type AuthSessionEntry, AUTH_ME_READ } from '@/features/auth/auth-session-cache';
 import { setDeviceDark } from '@/test/device-color-scheme';
 import { mockApi } from '@/test/msw-api';

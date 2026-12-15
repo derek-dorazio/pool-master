@@ -1,5 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import { InvitationState } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { InvitationState } from '@poolmaster/contract';
 import type { InvitationPreviewResponse } from '@/lib/api';
 
 // League and team-owner previews share this generated status union.

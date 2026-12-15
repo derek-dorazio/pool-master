@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { IngestionSchedule, IngestionScheduleConfigPatch, IngestionSyncSchedule } from '@/lib/api';
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { assertNever, explicitOrderValues, ProviderSyncKind, ProviderSyncKindOrder, SyncSeasonState, SyncSeasonStateOrder } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { assertNever, explicitOrderValues, ProviderSyncKind, ProviderSyncKindOrder, SyncSeasonState, SyncSeasonStateOrder } from '@poolmaster/contract';
 
 /** The schedule's syncs, one row each on the Providers page (#1873), keyed by sync kind (#1999) in the order they run for an event. */
 const SYNC_SCHEDULE_KINDS = explicitOrderValues(ProviderSyncKindOrder);

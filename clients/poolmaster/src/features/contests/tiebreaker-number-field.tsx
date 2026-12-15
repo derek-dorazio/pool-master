@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { FormField, Input } from '@/features/shared/ui';
 import { parseTiebreakerGuess, type TiebreakerRange } from './contest-tiebreaker';
 

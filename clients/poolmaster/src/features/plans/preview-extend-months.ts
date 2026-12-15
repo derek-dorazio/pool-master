@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { ExtendPlanRenewalRequestSchema } from '@poolmaster/shared/dto';
 import { requestWholeNumbers } from '@/features/shared/ui/request-bounds';
 

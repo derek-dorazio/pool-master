@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 
 /** What a choice left to the device reads as, for the clock, the locale and the theme. */
 export function matchMyDevice(): string {

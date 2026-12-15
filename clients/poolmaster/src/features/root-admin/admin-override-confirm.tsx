@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { AdminOverrideFact, AdminOverrideStatus, assertNever, ProviderSyncFindingAction } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { AdminOverrideFact, AdminOverrideStatus, assertNever, ProviderSyncFindingAction } from '@poolmaster/contract';
 import { ConfirmDialog, DateDisplay, FormField, Notice, QueryState, StatusBadge, Text, Textarea, showToast } from '@/features/shared/ui';
 import type { AdminOverrideConsequenceDto, AdminOverrideResponse, AdminOverrideValueDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';

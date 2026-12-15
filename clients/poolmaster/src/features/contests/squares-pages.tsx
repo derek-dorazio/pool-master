@@ -1,5 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import { describeSquaresRules } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { describeSquaresRules } from '@poolmaster/contract';
 import type { ContestDto, SquaresBoardResponse } from '@/lib/api';
 import { LeaderboardFrame } from './leaderboard-kit';
 import { SquaresBoardView } from './squares-board-view';

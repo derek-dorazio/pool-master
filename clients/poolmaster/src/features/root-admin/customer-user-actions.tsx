@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { PasswordResetLinkOutcome, UserStatus } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { PasswordResetLinkOutcome, UserStatus } from '@poolmaster/contract';
 import { deleteUser, resetUserPassword, setUserStatus, type CustomerUserDto } from '@/lib/api';
 import { MY_ACCOUNT_PATH } from '@/features/account/user-routing';
 import { Button, ConfirmDialog, HelpTip, Input, LinkButton, Select, showToast, Text, type DetailAction } from '@/features/shared/ui';

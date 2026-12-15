@@ -1,4 +1,4 @@
-import { buildEventPagePath, PRODUCT_NAME, type EventPageAddress } from '@poolmaster/shared/domain';
+import { buildEventPagePath, PRODUCT_NAME, type EventPageAddress } from '@poolmaster/contract';
 import { CLUTCH_CARD_COPY } from '@/features/clutch-card/clutch-card-copy';
 import { EVENT_PAGE_COPY, type EventPageCopy } from './event-page-copy';
 
