@@ -40,7 +40,7 @@ export type DataGridOption = { value: string; label: string };
  */
 export type DataGridColumnOptions = {
   /**
-   * The shared enum's own order (`<Name>Order` from `@poolmaster/shared/domain`, #1841): an
+   * The shared enum's own order (`<Name>Order` from `@poolmaster/contract`, #1841): an
    * explicit order lists every value in its place and sorts by it; an alphabetical one sorts
    * by `label`. Preferred over `values` for a column holding a shared enum.
    */
