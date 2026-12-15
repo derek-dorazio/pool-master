@@ -329,9 +329,9 @@ export class SportLeagueService {
    * Returns the Provider row switched away from, or null for no switch.
    */
   private async assertSwitchReady(sportLeague: SportLeague, updates: Pick<SportLeagueUpdate, 'syncProviderLeagueId'>): Promise<string | null> {
-    const current = sportLeague.selectedProviderMapping?.providerLeagueId ?? null;
+    const current = sportLeague.selectedProviderMapping;
     const next = updates.syncProviderLeagueId;
-    if (next === undefined || next === null || current === null || next === current) return null;
+    if (next === undefined || next === null || current === null || next === current.providerLeagueId) return null;
     const remap = await this.deps.remapRuns.findLatestRemapStatus(sportLeague.id, next);
     if (remap !== BackgroundJobStatus.SUCCEEDED) {
       throw new SportCatalogError(
@@ -349,7 +349,7 @@ export class SportLeagueService {
       );
     }
     await this.assertRankedContestsKeepTheirPoll(sportLeague, next);
-    return this.deps.providers.findLeague(current)?.provider.id ?? null;
+    return current.providerRowId;
   }
 
   /**

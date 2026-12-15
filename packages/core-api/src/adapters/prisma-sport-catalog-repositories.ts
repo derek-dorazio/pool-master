@@ -117,6 +117,7 @@ export function toSelectedProviderMapping(mapping: SelectedMappingRow | null): S
     providerLeagueName: league.name,
     providerCode: league.provider.code,
     providerName: league.provider.name,
+    providerRowId: league.provider.id,
     providerId: providerSourceIdOf(league.provider.code),
   };
 }

@@ -57,7 +57,6 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
     return {
       ...expectMapping(toSelectedProviderMapping(row)),
       sportLeagueId: row.sportLeagueId,
-      providerRowId: row.providerLeague.provider.id,
       sportLeague: { name: row.sportLeague.name, sport: row.sportLeague.sport.sport, timeZone: row.sportLeague.timeZone },
     };
   }

@@ -444,7 +444,7 @@ describe('sport catalog mappers', () => {
     expect(dto.contestTypes).not.toBe(offered);
   });
 
-  it('sends a sport league\'s selected provider mapping as a copy with the provider\'s name, and null for a league not synced', () => {
+  it('sends a sport league\'s selected provider mapping as a copy with the provider\'s name and without its Provider row id, and null for a league not synced', () => {
     const base: SportLeagueSummary = {
       ...buildSportLeague({ id: 'sl1', sportId: 's1', name: 'NFL', createdAt: AT, updatedAt: AT }),
       sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportDisplayOrder: 1, participantCount: 0, sportEventCount: 0, contestTypes: [],
@@ -453,8 +453,10 @@ describe('sport catalog mappers', () => {
 
     const synced = mapSportLeagueToDto({ ...base, selectedProviderMapping: mapping });
 
-    expect(synced.selectedProviderMapping).toEqual(mapping);
-    expect(synced.selectedProviderMapping).not.toBe(mapping);
+    expect(synced.selectedProviderMapping).toStrictEqual({
+      id: mapping.id, providerLeagueId: mapping.providerLeagueId, providerLeagueCode: 'nfl', providerLeagueName: 'NFL',
+      providerCode: mapping.providerCode, providerName: 'BALLDONTLIE', providerId: mapping.providerId,
+    });
     expect(synced.selectedProviderMapping?.providerName).toBe('BALLDONTLIE');
     expect(mapSportLeagueToDto({ ...base, selectedProviderMapping: null }).selectedProviderMapping).toBeNull();
   });

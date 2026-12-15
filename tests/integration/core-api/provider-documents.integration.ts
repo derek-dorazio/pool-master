@@ -175,6 +175,8 @@ describe('a provider league another task added (#3366)', () => {
     const res = await getApp().inject({ method: 'GET', url: `/api/v1/sport-leagues/${sportLeagueId}`, headers: member.headers });
 
     expect(res.statusCode).toBe(200);
+    // The Provider row id stays on the server (#3380).
+    expect(res.body).not.toContain('providerRowId');
     expect(SportLeagueResponseSchema.parse(res.json()).sportLeague.selectedProviderMapping).toMatchObject({
       providerLeagueId: added.id, providerLeagueCode: code, providerLeagueName: `Documents ${code}`, providerCode: ProviderCode.POOLMASTER, providerId: POOLMASTER_SOURCE,
     });

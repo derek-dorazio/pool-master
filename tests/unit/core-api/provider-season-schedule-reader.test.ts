@@ -39,7 +39,7 @@ function leagueRow(providerLeagueCode: string | null, extra: Record<string, unkn
     selectedProviderMapping: providerLeagueCode === null ? null : {
       id: 'mapping-1',
       providerLeagueId: `provider-league-${providerLeagueCode}`, providerLeagueCode, providerLeagueName: providerLeagueCode.toUpperCase(),
-      providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerId: providerSourceIdOf(ProviderCode.BALLDONTLIE),
+      providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerId: providerSourceIdOf(ProviderCode.BALLDONTLIE),
     },
   } as SportLeagueFeedSource;
 }
@@ -342,7 +342,7 @@ describe('ProviderSeasonScheduleReader.listBoxScores', () => {
 
 describe('ProviderSeasonScheduleReader at a provider league the league will switch to (#2032)', () => {
   const league = { name: 'NFL', sport: 'FOOTBALL' as const };
-  const mapping = { id: 'mapping-2', providerLeagueId: 'provider-league-2', providerLeagueCode: 'ncaaf', providerLeagueName: 'NCAAF', providerCode: 'BALLDONTLIE' as ProviderCode, providerName: 'BALLDONTLIE', providerId: SYNCED_PROVIDER };
+  const mapping = { id: 'mapping-2', providerLeagueId: 'provider-league-2', providerLeagueCode: 'ncaaf', providerLeagueName: 'NCAAF', providerCode: 'BALLDONTLIE' as ProviderCode, providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerId: SYNCED_PROVIDER };
   const reader = (provider: SportDataProvider) => new ProviderSeasonScheduleReader(prismaOf(null), registryWith(provider));
   const GAME = { providerGameId: 'g-1', providerEventId: 'w-1', startsAt: new Date('2026-09-10T00:20:00.000Z'), teams: ['17', '12'] };
   const PLAYER = { externalId: '33', name: 'Patrick Mahomes', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' };
