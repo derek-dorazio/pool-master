@@ -28,6 +28,7 @@ import {
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   ProviderSyncKind,
+  isSeasonMissing,
   seasonsToSync,
   playsOutsideSeason,
   ProviderSyncRunOutcomeCode,
@@ -302,14 +303,13 @@ export class LeagueEventsSync {
    * migration does. Once a mapped Season runs past now again, the league's open one resolves.
    */
   private async checkSeasonMissing(sportLeague: SportLeague, providerId: string, seasons: readonly SyncableSportLeagueSeason[]): Promise<void> {
-    const lastMapped = seasons.filter((season) => season.providerSeasonId !== null).at(-1);
-    if (lastMapped !== undefined && lastMapped.endsAt >= this.now()) {
+    if (!isSeasonMissing(seasons, this.now())) {
       await this.options.findings.resolveOfLeagueOfSource(providerId, { kind: ProviderSyncFindingKind.SEASON_MISSING, sportLeagueId: sportLeague.id });
       return;
     }
     this.options.logger?.warn({
       action: 'events.leagueSync.seasonMissing',
-      data: { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, providerId, lastMappedSeasonId: lastMapped?.id ?? null },
+      data: { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, providerId, lastMappedSeasonId: seasons.filter((season) => season.providerSeasonId !== null).at(-1)?.id ?? null },
     }, 'A sport league has no Season left to sync from its provider');
     await this.options.findings.raiseOfSource(providerId, [{
       kind: ProviderSyncFindingKind.SEASON_MISSING,

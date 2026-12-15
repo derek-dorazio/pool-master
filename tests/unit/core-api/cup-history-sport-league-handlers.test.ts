@@ -237,6 +237,7 @@ describe('sport league handlers', () => {
     deleteTestSlot: jest.fn((..._args: unknown[]) => Promise.resolve()),
   } satisfies Partial<SportLeagueService>;
   const overviews = new SportLeagueOverviewService({
+    findings: { countNeedingAction: async () => ({ total: 0, sportLeagues: [] }) },
     reader: {
       readFacts: async () => ({
         leagues: [{ id: 'sl1', sport: Sport.GOLF, sportUrlSegment: 'golf', sportDisplayOrder: 4, name: 'PGA Tour', syncProviderId: 'balldontlie', syncProviderName: 'BALLDONTLIE', isActive: true }],
@@ -309,7 +310,7 @@ describe('sport league handlers', () => {
     expect(listed.body).toEqual({
       sportLeagues: [{
         id: 'sl1', sport: Sport.GOLF, sportUrlSegment: 'golf', sportDisplayOrder: 4, name: 'PGA Tour', providerId: 'balldontlie', providerName: 'BALLDONTLIE', isActive: true,
-        syncHealth: 'NOT_RUN_YET', issues: [], season: null, nextEventStartsAt: null, eventCount: 2,
+        syncHealth: 'NOT_RUN_YET', issues: [], issueCount: 0, season: null, nextEventStartsAt: null, eventCount: 2,
       }],
     });
   });

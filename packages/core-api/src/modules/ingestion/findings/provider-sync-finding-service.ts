@@ -6,7 +6,7 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
-import type { ProviderSyncFindingRepository, SlotNamePatternChoice, SlotNamePatternChoices, SlotNamePatternRepository } from '@poolmaster/shared/db';
+import type { ProviderSyncFindingLeagueCount, ProviderSyncFindingRepository, SlotNamePatternChoice, SlotNamePatternChoices, SlotNamePatternRepository } from '@poolmaster/shared/db';
 import {
   ACTION_NEEDED_SYNC_FINDING_SEVERITIES,
   compareByEnumOrder,
@@ -59,6 +59,12 @@ export interface UnmappedFeedParticipant {
   externalId: string;
   /** The feed's name for them, when it sent one. */
   name: string | null;
+}
+
+/** The findings that need an action (#3303): in all, and each sport league's that has any. */
+export interface FindingsNeedingAction {
+  total: number;
+  sportLeagues: ProviderSyncFindingLeagueCount[];
 }
 
 export interface ProviderSyncFindingServiceDeps {
@@ -762,11 +768,14 @@ export class ProviderSyncFindingService {
   }
 
   /**
-   * How many findings need a root admin's action now, across every sport league (#3308): the OPEN
-   * ones of the severities `providerSyncFindingNeedsAction` marks. The Findings menu's count. One count.
+   * How many findings need a root admin's action now (#3308, #3303): the OPEN ones of the
+   * severities `providerSyncFindingNeedsAction` marks, per sport league and in all. The Findings
+   * menu's count is the total and the Sports page's Issues each league's entry, from this one read,
+   * so the two always agree. One grouped count.
    */
-  async countNeedingAction(): Promise<number> {
-    return this.deps.repository.countOpenOfSeverities(ACTION_NEEDED_SYNC_FINDING_SEVERITIES);
+  async countNeedingAction(): Promise<FindingsNeedingAction> {
+    const sportLeagues = await this.deps.repository.countOpenOfSeveritiesByLeague(ACTION_NEEDED_SYNC_FINDING_SEVERITIES);
+    return { total: sportLeagues.reduce((total, league) => total + league.count, 0), sportLeagues };
   }
 
   /**

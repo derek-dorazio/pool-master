@@ -2859,7 +2859,7 @@ export const listProviderSyncFindings = <ThrowOnError extends boolean = true>(op
 /**
  * Count sync findings that need an action
  *
- * The Findings menu's count (#3308): how many findings need a root admin's action now across every sport league, those listProviderSyncFindings marks needsAction (OPEN, ERROR or WARNING). One count. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+ * The findings that need a root admin's action now, those listProviderSyncFindings marks needsAction (OPEN, ERROR or WARNING): the total is the Findings menu's count (#3308), and each sport league's share is its Issues number on the Sports page (#3303), so the two always agree. One read. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
  */
 export const countProviderSyncFindings = <ThrowOnError extends boolean = true>(options?: Options<CountProviderSyncFindingsData, ThrowOnError>): RequestResult<CountProviderSyncFindingsResponses, CountProviderSyncFindingsErrors, ThrowOnError> => (options?.client ?? client).get<CountProviderSyncFindingsResponses, CountProviderSyncFindingsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
