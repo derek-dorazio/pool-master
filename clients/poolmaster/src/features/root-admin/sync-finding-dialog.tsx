@@ -1,165 +1,31 @@
-import { useState, type ReactNode } from 'react';
-import { eventNameLabel, cupWords, enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
-import { assertNever, ProviderSyncFindingAction } from '@poolmaster/shared/domain';
+import { cupWords, enumLabel, eventNameLabel, slotLabel } from '@poolmaster/shared/display-strings';
 import {
-  Button,
-  ConfirmDialog,
   DateDisplay,
   DetailEditModal,
-  FormField,
-  LinkButton,
   Notice,
-  QueryState,
-  Select,
   StatusBadge,
-  Textarea,
-  showToast,
   type DetailAction,
 } from '@/features/shared/ui';
 import type { ProviderSyncFindingDto } from '@/lib/api';
-import { extractErrorMessage } from '@/lib/errors';
-import { buildSportEventSlotsPath, buildSyncFindingMapParticipantPath } from './manage-navigation';
 import { providerSeasonPlaceLabel } from './provider-season-place-label';
 import { SYNC_FINDING_SEVERITY_TONES, SYNC_FINDING_STATUS_TONES, syncFindingReason, syncFindingTitle } from './sync-finding-labels';
-import { SyncFindingResettleConfirm } from './sync-finding-resettle-confirm';
-import { useChangeSyncFindingStatus, useLinkSyncFindingSlot, useRerunSyncFindingRatings, useSyncFindingSlotChoicesQuery } from './use-sync-findings';
+import { useSyncFindingActions } from './use-sync-finding-actions';
 
 const NONE = '—';
 
 /**
  * One sync finding's dialog on Findings (#1999), opened by ⤢ on its row: its Details, then the
- * actions the API says it offers (rules/ux-rules.md §12 item 14). View only; each action is its
- * own button. Waive asks for its note, and Link to existing for its slot (#2011), in a confirm
- * dialog.
+ * actions the API says it offers (rules/ux-rules.md §12 item 14), the same ones its row offers
+ * (`useSyncFindingActions`, #3308). View only; each action is its own button.
  */
 export function SyncFindingDialog({ finding, onClose }: { finding: ProviderSyncFindingDto; onClose: () => void }) {
   const testId = 'root-admin-sync-finding-dialog';
-  const [isWaiving, setIsWaiving] = useState(false);
-  const [waiveNote, setWaiveNote] = useState('');
-  const [isLinking, setIsLinking] = useState(false);
-  const [slotDefinitionId, setSlotDefinitionId] = useState('');
-  const [isResettling, setIsResettling] = useState(false);
-  // A Re-settle kind always names its event and slot; a finding without both offers no Re-settle.
-  const resettleSubject = finding.sportEvent === null || finding.seasonSlot === null
-    ? null
-    : { eventId: finding.sportEvent.id, seasonSlotId: finding.seasonSlot.id };
-  const slotChoices = useSyncFindingSlotChoicesQuery(finding.id, isLinking);
-  const linkMutation = useLinkSyncFindingSlot(finding.id, {
-    onSuccess: (saved) => {
-      setIsLinking(false);
-      setSlotDefinitionId('');
-      showToast({ title: `${enumLabel('ProviderSyncFindingAction', ProviderSyncFindingAction.LINK_SLOT)}: ${syncFindingTitle(saved)}`, tone: 'success' });
-    },
-  });
-  const linkErrorText = linkMutation.isError
-    ? extractErrorMessage(linkMutation.error, { fallback: 'We could not link this tournament to that slot.' })
-    : null;
-  const statusMutation = useChangeSyncFindingStatus(finding.id, {
-    onSuccess: (saved) => {
-      setIsWaiving(false);
-      setWaiveNote('');
-      showToast({ title: `${enumLabel('ProviderSyncFindingStatus', saved.status)}: ${syncFindingTitle(saved)}`, tone: 'success' });
-    },
-  });
-  const rerunMutation = useRerunSyncFindingRatings(finding.id, {
-    onSuccess: (saved) => {
-      showToast({ title: `${enumLabel('ProviderSyncFindingAction', ProviderSyncFindingAction.RERUN_RATINGS)}: ${syncFindingTitle(saved)}`, tone: 'success' });
-    },
-  });
-  const errorText = statusMutation.isError
-    ? extractErrorMessage(statusMutation.error, { fallback: 'We could not change this finding.' })
-    : rerunMutation.isError
-      ? extractErrorMessage(rerunMutation.error, { fallback: 'We could not re-run the ratings.' })
-      : null;
-
-  /** Each action's button, and the page's sentence on what it does. */
-  const actionParts = (action: ProviderSyncFindingAction): { description: string; control: ReactNode } => {
-    const label = enumLabel('ProviderSyncFindingAction', action);
-    const buttonTestId = `${testId}-${action}`;
-    switch (action) {
-      case ProviderSyncFindingAction.MAP_PARTICIPANT:
-        return {
-          description: 'Choose the participant of this sport league the feed means. Their synced results land from the next sync, and the finding is resolved.',
-          control: (
-            <LinkButton data-testid={buttonTestId} size="sm" to={buildSyncFindingMapParticipantPath(finding.id)} variant="secondary">
-              {`${label} ›`}
-            </LinkButton>
-          ),
-        };
-      case ProviderSyncFindingAction.LINK_SLOT:
-        return {
-          description: 'Choose the slot this tournament plays. Its name is added to that slot, the next sync links the tournament there, and the finding is resolved.',
-          control: (
-            <Button data-testid={buttonTestId} onClick={() => setIsLinking(true)} size="sm" type="button" variant="secondary">
-              {label}
-            </Button>
-          ),
-        };
-      case ProviderSyncFindingAction.COMPLETE_SLOT:
-        // The kind always names its event; a finding without one offers no link to follow.
-        return {
-          description: 'Opens the event\'s Slots tab. Complete the slot whose game will not be played: the event completes once its other slots have. Then resolve this finding.',
-          control: finding.sportEvent === null ? NONE : (
-            <LinkButton data-testid={buttonTestId} size="sm" to={buildSportEventSlotsPath(finding.sportLeague.sportUrlSegment, finding.sportEvent.id)} variant="secondary">
-              {`${label} ›`}
-            </LinkButton>
-          ),
-        };
-      case ProviderSyncFindingAction.RERUN_RATINGS:
-        return {
-          description: 'Rates this sports league\'s players again. Once the team\'s missing games have box scores, the run resolves the finding.',
-          control: (
-            <Button data-testid={buttonTestId} disabled={rerunMutation.isPending} onClick={() => rerunMutation.mutate()} size="sm" type="button" variant="secondary">
-              {label}
-            </Button>
-          ),
-        };
-      case ProviderSyncFindingAction.RESETTLE:
-        return {
-          description: 'Settles every contest on this slot again from the results stored now, after a result changed once it completed. Lists the contests first. The finding resolves once all are done.',
-          control: resettleSubject === null ? NONE : (
-            <Button data-testid={buttonTestId} onClick={() => setIsResettling(true)} size="sm" type="button" variant="secondary">
-              {label}
-            </Button>
-          ),
-        };
-      case ProviderSyncFindingAction.WAIVE:
-        return {
-          description: 'Accepts it as it is, with a note saying why. It stays waived when the sync sees it again.',
-          control: (
-            <Button data-testid={buttonTestId} onClick={() => setIsWaiving(true)} size="sm" type="button" variant="secondary">
-              {label}
-            </Button>
-          ),
-        };
-      case ProviderSyncFindingAction.RESOLVE:
-      case ProviderSyncFindingAction.REOPEN:
-        return {
-          description: action === ProviderSyncFindingAction.RESOLVE
-            ? 'Marks it fixed. The sync opens it again if it sees it again.'
-            : 'Opens it again, so it counts on the Sports page.',
-          control: (
-            <Button
-              data-testid={buttonTestId}
-              disabled={statusMutation.isPending}
-              onClick={() => statusMutation.mutate({ action })}
-              size="sm"
-              type="button"
-              variant="secondary"
-            >
-              {label}
-            </Button>
-          ),
-        };
-      default:
-        return assertNever(action);
-    }
-  };
+  const { partsOf, dialogs, errorText } = useSyncFindingActions(finding, testId);
 
   const actions: DetailAction[] = finding.actions.map((action) => ({
     id: action,
     name: enumLabel('ProviderSyncFindingAction', action),
-    ...actionParts(action),
+    ...partsOf(action),
     testId: `${testId}-action-${action}`,
   }));
 
@@ -208,64 +74,11 @@ export function SyncFindingDialog({ finding, onClose }: { finding: ProviderSyncF
         open
         testId={testId}
         title={syncFindingTitle(finding)}
-        viewContent={errorText !== null && !isWaiving
+        viewContent={errorText !== null
           ? <Notice data-testid={`${testId}-error`} tone="danger">{errorText}</Notice>
           : undefined}
       />
-      <ConfirmDialog
-        confirmLabel={enumLabel('ProviderSyncFindingAction', ProviderSyncFindingAction.WAIVE)}
-        error={isWaiving ? errorText : null}
-        isConfirmDisabled={waiveNote.trim() === ''}
-        isPending={statusMutation.isPending}
-        onCancel={() => setIsWaiving(false)}
-        onConfirm={() => statusMutation.mutate({ action: ProviderSyncFindingAction.WAIVE, waiveNote })}
-        onOpenChange={setIsWaiving}
-        open={isWaiving}
-        pendingLabel="Waiving..."
-        testId={`${testId}-waive`}
-        title={`Waive ${syncFindingTitle(finding)}?`}
-      >
-        <FormField label="Why it is waived">
-          <Textarea data-testid={`${testId}-waive-note`} onChange={(event) => setWaiveNote(event.target.value)} rows={3} value={waiveNote} />
-        </FormField>
-      </ConfirmDialog>
-      {resettleSubject === null ? null : (
-        <SyncFindingResettleConfirm
-          onClose={() => setIsResettling(false)}
-          open={isResettling}
-          subject={resettleSubject}
-          testId={`${testId}-resettle`}
-        />
-      )}
-      <ConfirmDialog
-        confirmLabel={enumLabel('ProviderSyncFindingAction', ProviderSyncFindingAction.LINK_SLOT)}
-        error={isLinking ? linkErrorText : null}
-        isConfirmDisabled={slotDefinitionId === ''}
-        isPending={linkMutation.isPending}
-        onCancel={() => setIsLinking(false)}
-        onConfirm={() => linkMutation.mutate(slotDefinitionId)}
-        onOpenChange={setIsLinking}
-        open={isLinking}
-        pendingLabel="Linking..."
-        testId={`${testId}-link`}
-        title={`Link ${finding.providerValueName ?? finding.providerValue ?? NONE} to a slot`}
-      >
-        <QueryState
-          error={extractErrorMessage(slotChoices.error, { fallback: 'We could not load the slots.' })}
-          loading="Loading slots..."
-          query={slotChoices}
-          testId={`${testId}-link-slots`}
-        >
-          {(slots) => (
-            <FormField label="Slot">
-              <Select data-testid={`${testId}-link-slot`} onChange={(event) => setSlotDefinitionId(event.target.value)} value={slotDefinitionId}>
-                <option value="">Choose a slot</option>
-                {slots.map((slot) => <option key={slot.slotDefinitionId} value={slot.slotDefinitionId}>{slotLabel(slot)}</option>)}
-              </Select>
-            </FormField>
-          )}
-        </QueryState>
-      </ConfirmDialog>
+      {dialogs}
     </>
   );
 }

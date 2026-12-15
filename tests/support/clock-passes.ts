@@ -9,9 +9,8 @@
  */
 import type { PrismaClient } from '@prisma/client';
 import { eventDatesFromSlots, StartPrecision } from '@poolmaster/shared/domain';
-import { PrismaSportEventRepository } from '../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { BEFORE_EVERY_LOCK, refreshEventLockRows } from './lock-rows';
-import { PrismaSportLeagueSeasonRepository } from '../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
+import { adaptersOver } from './adapters-over';
 
 /**
  * Moves every Season slot of the event by the same amount so its earliest starts at `startsAt`,
@@ -30,7 +29,7 @@ export async function moveEventStart(prisma: PrismaClient, sportEventId: string,
   // sync records a rescheduled kickoff; a slot whose end is still open keeps it open.
   // An undated slot has nothing to move.
   const slotDates = slots.flatMap((slot) => (slot.startsAt === null ? [] : [{ seasonSlotId: slot.id, startsAt: new Date(slot.startsAt.getTime() + shift), endsAt: moved(slot.endsAt) }]));
-  await new PrismaSportLeagueSeasonRepository(prisma).recordSyncedSlots({
+  await adaptersOver(prisma).sportLeagueSeasons.recordSyncedSlots({
     eventSlots: [], confirmedWindows: [],
     slotDates: slotDates.flatMap(({ endsAt, ...dates }) => (endsAt === null ? [] : [{ ...dates, endsAt }])),
   });
@@ -44,7 +43,7 @@ export async function moveEventStart(prisma: PrismaClient, sportEventId: string,
   }
   const after = eventDatesFromSlots(slots.map((slot) => ({ startsAt: moved(slot.startsAt), endsAt: moved(slot.endsAt) })));
   if (after === null) throw new Error(`Sport event ${sportEventId} lost its slots' dates.`);
-  await new PrismaSportEventRepository(prisma).update(sportEventId, { startDate: after.startDate, endDate: after.endDate });
+  await adaptersOver(prisma).sportEvents.update(sportEventId, { startDate: after.startDate, endDate: after.endDate });
   // The locks move with the starts (#3078): the clock standing in for a test's, no lock has passed
   // until the dates move past it, so each follows its start as the lock-time job moves a lock ahead.
   await refreshEventLockRows(prisma, [sportEventId], BEFORE_EVERY_LOCK, 'queued');

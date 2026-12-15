@@ -14,7 +14,7 @@ import { EmailDeliveryEvents } from './email-delivery-events';
 import { EmailMessageRetention } from './email-message-retention';
 import { EmailPreferencesService } from './email-preferences-service';
 import { EmailSender } from './email-sender';
-import { EmailService } from './email-service';
+import { createEmailService, type EmailService } from './email-service';
 import { EmailTestService, type EmailTestServiceOptions } from './email-test-service';
 import { SystemEmailAdminService } from './system-email-admin-service';
 import { createMailDeliveryProvider, readApplicationBaseUrl, readMailDeliveryConfig } from './mail-delivery';
@@ -71,10 +71,7 @@ export function createEmailOutbox(options: {
     tickMs: options.senderTickMs,
   });
   const wakesSender = options.wakesSender ?? true;
-  const email = new EmailService({ now: systemClock,
-    messages,
-    suppressions,
-    optOuts,
+  const email = createEmailService(options.ports, { now: systemClock,
     unsubscribe: { tokens: unsubscribeTokens, appBaseUrl: readApplicationBaseUrl(options.env) },
     providerName: transport.providerName,
     readConfig: options.readConfig,

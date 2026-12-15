@@ -6,9 +6,9 @@
  * Test code only.
  */
 import type { PrismaClient } from '@prisma/client';
-import { PrismaSeasonCompetitionStatusRepository } from '../../packages/core-api/src/adapters/prisma-season-competition-status-repository';
-import { SeasonCompetitionStatusService } from '../../packages/core-api/src/modules/events/season-competition-status-service';
 import { testDomainEvents } from './domain-events';
+import { buildSeasonCompetitionStatusService } from '../../packages/core-api/src/composition/services';
+import { adaptersOver } from './adapters-over';
 
 /**
  * Refreshes the Season competition's status (and champion) from its slots, then its phase's from
@@ -16,8 +16,7 @@ import { testDomainEvents } from './domain-events';
  * finding is raised.
  */
 export async function refreshSeasonCompetitionAndPhase(prisma: PrismaClient, seasonCompetitionId: string): Promise<void> {
-  const service = new SeasonCompetitionStatusService({
-    statuses: new PrismaSeasonCompetitionStatusRepository(prisma),
+  const service = buildSeasonCompetitionStatusService(adaptersOver(prisma), {
     domainEvents: testDomainEvents(),
     findings: { raise: async () => undefined, resolveOfSeasonSlot: async () => 0 },
   });

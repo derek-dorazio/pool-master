@@ -4083,9 +4083,29 @@ export interface paths {
         };
         /**
          * List sync findings
-         * @description Every sync finding kept, most recently seen first, each with its sport league, event, Provider and the actions it offers now (#1999). Nothing pages it: a resolved finding is deleted 90 days after it was resolved; open and waived ones are kept. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description Every sync finding kept, errors first, then warnings, then information only, each most recently seen first (#3308), each with its sport league, event, Provider and the actions it offers now (#1999). Nothing pages it: a resolved finding is deleted 90 days after it was resolved; open and waived ones are kept. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["listProviderSyncFindings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ingestion/sync-findings/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count sync findings that need an action
+         * @description The Findings menu's count (#3308): how many findings need a root admin's action now across every sport league, those listProviderSyncFindings marks needsAction (OPEN, ERROR or WARNING). One count. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         */
+        get: operations["countProviderSyncFindings"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4223,7 +4243,7 @@ export interface paths {
         };
         /**
          * List upcoming starts
-         * @description Every Season slot of a synced league whose posted start is from 12 hours ago to 48 hours ahead, and every Game whose own kickoff is, grouped under its slot; plus every slot or Game holding an open start finding (START_TIME_MISSING, GAME_KICKOFF_MISSING, SLOT_GAMES_NOT_PLACED_AT_START) at any age (#3065). Each row carries where it stands against its posted start (watchState) and the actions it offers, both decided here. Test slots are left out. Never paged. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description Every Season slot of a synced league whose posted start is from 12 hours ago to the end of the horizon (48 hours ahead, or 7 days for horizon NEXT_7_DAYS, #3308), and every Game whose own kickoff is, grouped under its slot; plus every slot or Game holding an open start finding (START_TIME_MISSING, GAME_KICKOFF_MISSING, SLOT_GAMES_NOT_PLACED_AT_START) at any age (#3065). Each row carries where it stands against its posted start (watchState) and the actions it offers, both decided here. Test slots are left out. Never paged. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["listUpcomingStarts"];
         put?: never;
@@ -28198,6 +28218,8 @@ export interface components {
                 /** @description Their name, for display. */
                 displayName: string;
             } | null;
+            /** @description Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these. */
+            needsAction: boolean;
             /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
             actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "RESOLVE" | "WAIVE" | "REOPEN")[];
         };
@@ -28248,7 +28270,7 @@ export interface components {
              */
             slotDefinitionId: string;
         };
-        /** @description Every finding kept, most recently seen first. Nothing pages it: a resolved finding is deleted 90 days after it was resolved, and open and waived ones are kept. */
+        /** @description Every finding kept: errors first, then warnings, then information only (#3308), each most recently seen first. Nothing pages it: a resolved finding is deleted 90 days after it was resolved, and open and waived ones are kept. */
         ProviderSyncFindingListResponse: {
             findings: {
                 /** Format: uuid */
@@ -28386,6 +28408,8 @@ export interface components {
                     /** @description Their name, for display. */
                     displayName: string;
                 } | null;
+                /** @description Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these. */
+                needsAction: boolean;
                 /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
                 actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "RESOLVE" | "WAIVE" | "REOPEN")[];
             }[];
@@ -28529,9 +28553,16 @@ export interface components {
                     /** @description Their name, for display. */
                     displayName: string;
                 } | null;
+                /** @description Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these. */
+                needsAction: boolean;
                 /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
                 actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "RESOLVE" | "WAIVE" | "REOPEN")[];
             };
+        };
+        /** @description The Findings menu's count (#3308). */
+        ProviderSyncFindingCountsResponse: {
+            /** @description How many findings need a root admin's action now, across every sport league: those listProviderSyncFindings marks needsAction. */
+            needsAction: number;
         };
         /** @description A root admin resolving, waiving or reopening a finding. */
         ChangeProviderSyncFindingStatusRequest: {
@@ -28764,6 +28795,8 @@ export interface components {
                     /** @description Their name, for display. */
                     displayName: string;
                 } | null;
+                /** @description Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these. */
+                needsAction: boolean;
                 /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
                 actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "RESOLVE" | "WAIVE" | "REOPEN")[];
             }[];
@@ -28951,6 +28984,8 @@ export interface components {
                         /** @description Their name, for display. */
                         displayName: string;
                     } | null;
+                    /** @description Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these. */
+                    needsAction: boolean;
                     /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
                     actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "RESOLVE" | "WAIVE" | "REOPEN")[];
                 }[];
@@ -35207,6 +35242,14 @@ export interface components {
             /** Format: uuid */
             jobId: string;
         };
+        /** @description How far ahead Starting soon reads. */
+        UpcomingStartsQuery: {
+            /**
+             * @description How far ahead to read posted starts (#3308): NEXT_2_DAYS (48 hours, the watch's own horizon) or NEXT_7_DAYS. Omitted: NEXT_2_DAYS.
+             * @enum {string}
+             */
+            horizon?: "NEXT_2_DAYS" | "NEXT_7_DAYS";
+        };
         /** @description Every synced slot and Game starting soon or holding an open start finding. */
         UpcomingStartsResponse: {
             /**
@@ -35214,7 +35257,12 @@ export interface components {
              * @description The moment every row was judged at.
              */
             asOf: string;
-            /** @description The posted starts listed: from 12 hours before asOf to 48 hours after it. A row holding an open start finding is listed whatever its start. */
+            /**
+             * @description The horizon read: the one asked for, or NEXT_2_DAYS.
+             * @enum {string}
+             */
+            horizon: "NEXT_2_DAYS" | "NEXT_7_DAYS";
+            /** @description The posted starts listed: from 12 hours before asOf to the end of the horizon (48 hours after it, or 7 days for NEXT_7_DAYS). A row holding an open start finding is listed whatever its start. */
             window: {
                 /**
                  * Format: date-time
@@ -50494,13 +50542,60 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Every finding kept, most recently seen first. Nothing pages it: a resolved finding is deleted 90 days after it was resolved, and open and waived ones are kept. */
+            /** @description Every finding kept: errors first, then warnings, then information only (#3308), each most recently seen first. Nothing pages it: a resolved finding is deleted 90 days after it was resolved, and open and waived ones are kept. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["ProviderSyncFindingListResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    countProviderSyncFindings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Findings menu's count (#3308). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderSyncFindingCountsResponse"];
                 };
             };
             /** @description Standard API error envelope. */
@@ -50990,7 +51085,10 @@ export interface operations {
     };
     listUpcomingStarts: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description How far ahead to read posted starts (#3308): NEXT_2_DAYS (48 hours, the watch's own horizon) or NEXT_7_DAYS. Omitted: NEXT_2_DAYS. */
+                horizon?: "NEXT_2_DAYS" | "NEXT_7_DAYS";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -51004,6 +51102,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UpcomingStartsResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description Standard API error envelope. */

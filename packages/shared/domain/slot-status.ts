@@ -3,7 +3,7 @@
  * status from its slots. Pure, so the refresh jobs and their tests read the same rule.
  */
 
-import { MatchStatus, SeasonSlotStatus, SportEventStatus } from './enums';
+import { MatchStatus, SeasonSlotStatus, SlotWindowStatus, SportEventStatus } from './enums';
 import { isMatchDecided, isMatchUnplayed } from './match-status';
 import { ScoringFamily } from './sports/scoring-family';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
@@ -26,6 +26,22 @@ export const SEASON_SLOT_STATUS_MOVES = {
 /** A declared move of a Season slot's status: into `To`, or any declared move. */
 export type SeasonSlotStatusMove<To extends SeasonSlotStatus = SeasonSlotStatus> = To extends SeasonSlotStatus
   ? ([To] extends [AnyStatusMove<typeof SEASON_SLOT_STATUS_MOVES>['to']] ? StatusMove<typeof SEASON_SLOT_STATUS_MOVES, To> : never)
+  : never;
+
+/**
+ * A Season slot's date window status's declared moves (#3160): the feed or a root admin sets a
+ * window as a best guess or as the published dates, either over the other, and a sync confirms a
+ * guessed window once its games arrive. Any to any. `writeSlotWindow` and `moveSlotWindowStatus` in
+ * the core-api adapters are its writers.
+ */
+export const SLOT_WINDOW_STATUS_MOVES = {
+  [SlotWindowStatus.TENTATIVE]: [SlotWindowStatus.CONFIRMED],
+  [SlotWindowStatus.CONFIRMED]: [SlotWindowStatus.TENTATIVE],
+} as const satisfies StatusMoves<SlotWindowStatus>;
+
+/** A declared move of a Season slot's window status: into `To`, or any declared move. */
+export type SlotWindowStatusMove<To extends SlotWindowStatus = SlotWindowStatus> = To extends SlotWindowStatus
+  ? ([To] extends [AnyStatusMove<typeof SLOT_WINDOW_STATUS_MOVES>['to']] ? StatusMove<typeof SLOT_WINDOW_STATUS_MOVES, To> : never)
   : never;
 
 /** What a slot's status is computed from: where it stands, its Matches' statuses, and the feed's word that its play is over. */
