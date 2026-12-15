@@ -1,14 +1,12 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { PickEmMode, ContestType, ScoringDefinition, type SportNoun } from '@poolmaster/contract';
-import { type ContestScoring } from '@poolmaster/shared/domain';
-import type {
+import type { ContestScoringDto,
   ContestTiebreakerDto,
   GamePickPreviewRequest,
   GamePickPreviewResponse,
   RosterPickPreviewRequest,
   RosterPickPreviewResponse,
-  SportEventDto,
-} from '@/lib/api';
+  SportEventDto } from '@/lib/api';
 import type { ContestRulesDraft } from './contest-rules-form';
 import type { SelectionGroup } from './contest-entry-selection';
 import { getNextBudgetSelectedParticipantIds, getNextSelectedParticipantIds } from './contest-entry-lineup';
@@ -34,7 +32,7 @@ export type PreviewRules =
  * setup's picks count against the spread or not by its scoring's pick basis (#2018), the API's,
  * from its template or its contest; none is sent for a setup with no pick'em settings.
  */
-export function previewRulesFor(configuration: ContestRulesDraft, scoring: ContestScoring | null): PreviewRules | null {
+export function previewRulesFor(configuration: ContestRulesDraft, scoring: ContestScoringDto | null): PreviewRules | null {
   // The pick basis the API stored on a pick'em's settings; none for any other scoring, which the
   // server previews straight up.
   const pickBasis = scoring?.scoringDefinition === ScoringDefinition.CORRECT_PICK ? scoring.settings?.pickBasis : undefined;

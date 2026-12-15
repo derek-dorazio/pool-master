@@ -1,5 +1,5 @@
 import { describeSurvivorRules, formatContestRules, formatEntriesPerTeam, formatEntriesPerTeamSentence, formatContestTypeName, GamePickBasis, PickEmMode, ScoringDefinition, ContestType, Sport, sportVocabulary } from '@poolmaster/contract';
-import { type ContestScoring } from '@poolmaster/shared/domain';
+import type { ContestScoringDto } from '@/lib/api';
 import { describe, expect, it } from 'vitest';
 import { RULES_LIMITS, tieredChoices } from '@/test/rules-bounds';
 import { EMPTY_CONTEST_RULES, parseContestRules, toContestRulesValues, type ContestRulesBounds } from './contest-rules-form';
@@ -12,9 +12,9 @@ const SIX_TIERS: ContestRulesBounds = { limits: RULES_LIMITS, fixedEntryLimit: n
 const GOLFER = sportVocabulary(Sport.GOLF).participant;
 const HORSE = sportVocabulary(Sport.HORSE_RACING).participant;
 /** The scoring of a contest whose rules sentence names no scoring setting: a survivor's or a bracket's correct picks. */
-const NO_SETTINGS_SCORING: ContestScoring = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: null };
+const NO_SETTINGS_SCORING: ContestScoringDto = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: null };
 /** A straight-up pick'em's scoring, a point a correct pick. */
-const STRAIGHT_UP_SCORING: ContestScoring = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 1, pickBasis: GamePickBasis.STRAIGHT_UP } };
+const STRAIGHT_UP_SCORING: ContestScoringDto = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 1, pickBasis: GamePickBasis.STRAIGHT_UP } };
 
 describe('contest rules sentence', () => {
   it('names the picks in the event sport\'s words, so a horse racing contest reads horses, not golfers', () => {

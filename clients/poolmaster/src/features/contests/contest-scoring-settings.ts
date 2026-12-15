@@ -2,8 +2,7 @@ import { formText } from '@/features/shared/ui/form-text';
 import { zCorrectPickSettings, zFinishPositionPointsSettings, zKnockoutRoundPointsSettings } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { ScoringDefinition, describeKnockoutRoundPoints, type GamePickBasis, type SportVocabulary } from '@poolmaster/contract';
-import { type ContestScoring, type ContestScoringRequest } from '@poolmaster/shared/domain';
-import type { ParticipantScoringDefinitionId, ContestScoringBoundsDto } from '@/lib/api';
+import type { ContestScoringDto, ContestScoringRequest, ParticipantScoringDefinitionId, ContestScoringBoundsDto } from '@/lib/api';
 import type { ReactElement } from 'react';
 import { z } from 'zod';
 import { CorrectPickPointsFields, FinishPositionPointsFields, KnockoutRoundPointsFields } from './contest-scoring-settings-fields';
@@ -44,7 +43,7 @@ export const EMPTY_SCORING_SETTINGS_VALUES: ScoringSettingsValues = {
  * wrong with them.
  */
 type ScoringSettingsResult =
-  | { scoring: ContestScoringRequest | null; draft: ContestScoring; error: null }
+  | { scoring: ContestScoringRequest | null; draft: ContestScoringDto; error: null }
   | { scoring: null; draft: null; error: string };
 
 export type ScoringSettingsFieldsProps = {
@@ -65,12 +64,12 @@ interface ScoringSettingsUi {
   /** The definition's inputs, or null when it takes no settings and so shows none. */
   Fields: ((props: ScoringSettingsFieldsProps) => ReactElement) | null;
   /** The form's values for a preset's settings; the other definitions' values are kept. */
-  toValues: (scoring: ContestScoring, current: ScoringSettingsValues) => ScoringSettingsValues;
+  toValues: (scoring: ContestScoringDto, current: ScoringSettingsValues) => ScoringSettingsValues;
   /**
    * The settings to send, or the first thing wrong with them. Null `scoring` sends none, and the
    * contest takes its setup's settings (`setup`, the template's or the contest's), which `draft` then is.
    */
-  parse: (values: ScoringSettingsValues, setup: ContestScoring) => ScoringSettingsResult;
+  parse: (values: ScoringSettingsValues, setup: ContestScoringDto) => ScoringSettingsResult;
   /**
    * The sentence members read about how picks score, or null when the rules sentence says it all.
    * `byeCountsAsWin` is the API's word on whether a bye scores as a win (#2170).
@@ -230,7 +229,7 @@ function isParticipantScoringDefinition(definition: ScoringDefinition): definiti
  * offers its points for a correct pick; survivor and squares score by a definition with no
  * settings, so they offer none.
  */
-export function scoringSettingsUiFor(scoring: ContestScoring | null): ScoringSettingsUi {
+export function scoringSettingsUiFor(scoring: ContestScoringDto | null): ScoringSettingsUi {
   if (scoring === null) {
     return noSettingsUi;
   }

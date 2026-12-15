@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import type { EventSyncKind } from '@poolmaster/shared/domain';
-import { listSyncableEventsOptions, type ListSyncableEventsResponse } from '@/lib/api';
+import type { EventSyncKind, ListSyncableEventsResponse } from '@/lib/api';
+import { listSyncableEventsOptions } from '@/lib/api';
 import { readWhenKnown } from '@/lib/api-reads';
 
 /**
