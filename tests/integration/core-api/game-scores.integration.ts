@@ -9,7 +9,7 @@ import type { SportDataProvider } from '../../../packages/core-api/src/modules/i
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
-import type { AdminOverrideActionResponse, AdminOverrideResponse, GameScoreUpdate, LiveScoreResult } from '@poolmaster/shared/dto';
+import { AdminOverrideActionResponseSchema, AdminOverrideResponseSchema, type AdminOverrideResponse, type GameScoreUpdate, type LiveScoreResult } from '@poolmaster/shared/dto';
 import { PrismaContestConfigurationRepository, PrismaContestEntryRepository, PrismaContestEntryStandingRepository, PrismaContestRepository, PrismaLeagueMembershipRepository, PrismaParticipantRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundRepository, PrismaSquadMembershipRepository, PrismaSquaresRepository, PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters';
 import { SquaresService } from '../../../packages/core-api/src/modules/selections/squares-service';
 import { drawSquaresBoardJobHandler } from '../../../packages/core-api/src/modules/selections/squares-draw-job-handler';
@@ -1179,7 +1179,7 @@ describe('period scores from the feed (#2476)', () => {
         where: { status, sideResult: { game: { sportEventId: eventId }, side: { sideNumber } } }, select: { id: true }, orderBy: { enteredAt: 'asc' },
       })).map((row) => row.id);
       const onlyOverride = async (eventId: string, sideNumber: number, status: AdminOverrideStatus) => expectDefined((await overrideIds(eventId, sideNumber, status)).at(-1), 'the side\'s override');
-      const read = async (admin: { headers: Record<string, string> }, overrideId: string) => (await getApp().inject({ method: 'GET', url: `/api/v1/admin-overrides/${overrideId}`, headers: admin.headers })).json<AdminOverrideResponse>().adminOverride;
+      const read = async (admin: { headers: Record<string, string> }, overrideId: string) => AdminOverrideResponseSchema.parse((await getApp().inject({ method: 'GET', url: `/api/v1/admin-overrides/${overrideId}`, headers: admin.headers })).json()).adminOverride;
       const act = (admin: { headers: Record<string, string>; accessToken: string }, overrideId: string, action: 'removal' | 'keep' | 'put-back' | 'acknowledgement', note?: string) => getApp().inject({
         method: 'POST', url: `/api/v1/admin-overrides/${overrideId}/${action}`, ...(note === undefined ? { headers: { authorization: `Bearer ${admin.accessToken}` } } : { headers: admin.headers, payload: { note } }),
       });
@@ -1204,7 +1204,7 @@ describe('period scores from the feed (#2476)', () => {
 
         expect(before.actions).toEqual([{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: true, feedValue: null, resettles: false }]);
         expect(response.statusCode).toBe(200);
-        expect(response.json<AdminOverrideActionResponse>()).toEqual({ adminOverrideId: overrideId, sportEventId: event.id, consequence: before.actions[0] });
+        expect(AdminOverrideActionResponseSchema.parse(response.json())).toEqual({ adminOverrideId: overrideId, sportEventId: event.id, consequence: before.actions[0] });
         expect([await pointsOf(HOME_SIDE), await pointsOf(AWAY_SIDE)]).toEqual([[], [0]]);
         expect(await overrides()).toEqual([
           standing(AWAY_SIDE, 'FILL'),
@@ -1233,7 +1233,7 @@ describe('period scores from the feed (#2476)', () => {
         expect(before.periodsDifferingFromFeed).toEqual([{ kind: PeriodKind.REGULAR, periodNumber: 1 }]);
         expect(consequenceOf(before, ProviderSyncFindingAction.REMOVE_OVERRIDE)).toMatchObject({ clearsValue: false, resettles: false });
         expect(response.statusCode).toBe(200);
-        expect(response.json<AdminOverrideActionResponse>().consequence).toEqual(consequenceOf(before, ProviderSyncFindingAction.REMOVE_OVERRIDE));
+        expect(AdminOverrideActionResponseSchema.parse(response.json()).consequence).toEqual(consequenceOf(before, ProviderSyncFindingAction.REMOVE_OVERRIDE));
         // A league no provider syncs has no feed to bring the value back: the removal is refused whole.
         expect([notSynced.statusCode, notSynced.json<{ error: { code: string } }>().error.code, afterRefusal]).toEqual([409, 'EVENT_NOT_LINKED', [standing(HOME_SIDE, 'CORRECTION', [3])]]);
         expect(asked).toBe(1);
@@ -1289,7 +1289,7 @@ describe('period scores from the feed (#2476)', () => {
         ]]);
         expect(before.actions.map((each) => each.action)).toEqual([ProviderSyncFindingAction.PUT_VALUE_BACK, ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]);
         expect([putBack.statusCode, acknowledged.statusCode, again.statusCode]).toEqual([200, 200, 409]);
-        expect(putBack.json<AdminOverrideActionResponse>().consequence).toEqual(before.actions[0]);
+        expect(AdminOverrideActionResponseSchema.parse(putBack.json()).consequence).toEqual(before.actions[0]);
         expect(again.json<{ error: { code: string } }>().error.code).toBe('ADMIN_OVERRIDE_ACTION_NOT_OFFERED');
         // The feed's one quarter no longer replaces Duke's three: they are a correction now, and the feed's set is held out.
         expect([await pointsOf(HOME_SIDE), await pointsOf(AWAY_SIDE)]).toEqual([ADMIN_HOME, [0]]);
