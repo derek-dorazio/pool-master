@@ -3,6 +3,7 @@ import { TeamIconKey } from '@poolmaster/shared/domain';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { listLeagueSquadsQueryKey } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { JoinLeaguePage } from './join-league-page';
@@ -98,7 +99,7 @@ function renderJoinLeaguePage(initialEntry = '/invite/LEAGUE123') {
     },
   });
 
-  return render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <MemoryRouter initialEntries={[initialEntry]}>
@@ -111,6 +112,7 @@ function renderJoinLeaguePage(initialEntry = '/invite/LEAGUE123') {
       </AuthProvider>
     </QueryClientProvider>,
   );
+  return { ...view, queryClient };
 }
 
 describe('pool-master-rop.23: JoinLeaguePage generated DTO fixtures', () => {
@@ -357,6 +359,23 @@ describe('Joining a league from an invite link', () => {
       body: { inviteCode: 'LEAGUE123', teamIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD },
     });
     expectNoCallBesideTheJoin();
+  });
+
+  it('re-reads the joined league\'s teams after a join, and leaves another league\'s teams as they were', async () => {
+    signIn();
+    getInvitationPreviewMock.mockResolvedValue(apiSuccess(getInvitationPreviewData(buildInvitationPreview())));
+    acceptInvitationMock.mockResolvedValue(apiSuccess(acceptInvitationData(buildAcceptedLeagueMembership({ leagueId: 'league-joined' }))));
+    const { queryClient } = renderJoinLeaguePage();
+    const joinedTeams = listLeagueSquadsQueryKey({ path: { id: 'league-joined' } });
+    const otherTeams = listLeagueSquadsQueryKey({ path: { id: 'league-other' } });
+    queryClient.setQueryData(joinedTeams, { squads: [] });
+    queryClient.setQueryData(otherTeams, { squads: [] });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Join league' }));
+
+    expect(await screen.findByTestId('league-destination')).toBeInTheDocument();
+    await waitFor(() => expect(queryClient.getQueryState(joinedTeams)?.isInvalidated).toBe(true));
+    expect(queryClient.getQueryState(otherTeams)?.isInvalidated).toBe(false);
   });
 
   it('joins with no team name when the viewer leaves it blank, sending only the icon shown as chosen', async () => {

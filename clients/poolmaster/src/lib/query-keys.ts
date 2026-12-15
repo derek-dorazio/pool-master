@@ -139,24 +139,9 @@ export const QueryKeys = {
   leagueSetupGuide: {
     byLeague: (leagueId: QueryKeyId) => ['poolmaster', 'league-setup-guide', leagueId] as const,
   },
-  leagueTeams: {
-    all: ['poolmaster', 'league-teams'] as const,
-    byLeague: (leagueId: QueryKeyId) => ['poolmaster', 'league-teams', leagueId] as const,
-    /** One team (#1165). Under `byLeague`, so a write that refreshes the list refreshes it too. */
-    detail: (leagueId: QueryKeyId, squadId: QueryKeyId) => ['poolmaster', 'league-teams', leagueId, squadId] as const,
-  },
-  leagueInvitations: {
-    byLeague: (leagueId: QueryKeyId) => ['poolmaster', 'league-invitations', leagueId] as const,
-  },
-  leagueTeamOwnerInvitations: {
-    byLeague: (leagueId: QueryKeyId) =>
-      ['poolmaster', 'league-team-owner-invitations', leagueId] as const,
-  },
   invitations: {
     leaguePreview: (inviteCode: QueryKeyId) =>
       ['poolmaster', 'invitation-preview', inviteCode] as const,
-    teamOwnerPreview: (inviteCode: QueryKeyId) =>
-      ['poolmaster', 'team-owner-invitation-preview', inviteCode] as const,
   },
   rootAdmin: {
     eventSyncEvents: (sportLeagueSeasonId: QueryKeyId, kind: EventSyncKind) =>
@@ -207,6 +192,9 @@ export const QueryKeys = {
       // The Slots tab's tiebreaker games (#2048), under the event so any event write refreshes them.
       slotTiebreakers: (eventId: QueryKeyId) =>
         ['poolmaster', 'root-admin', 'manage-sport', 'event', eventId, 'slot-tiebreakers'] as const,
+      // What each status move of one slot will do (#3300), under the event so any event write refreshes it.
+      slotStatusMoves: (eventId: QueryKeyId, seasonSlotId: QueryKeyId) =>
+        ['poolmaster', 'root-admin', 'manage-sport', 'event', eventId, 'slot-status-moves', seasonSlotId] as const,
       // A Season slot's bracket seats (#2053), set before or after its event exists.
       seasonSlotBracketSeats: (seasonSlotId: QueryKeyId) =>
         ['poolmaster', 'root-admin', 'manage-sport', 'season-slot', seasonSlotId, 'bracket-seats'] as const,

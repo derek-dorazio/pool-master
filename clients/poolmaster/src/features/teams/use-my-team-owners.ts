@@ -9,6 +9,8 @@ import {
 import { QueryKeys } from '@/lib/query-keys';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { showToast } from '@/features/shared/ui';
+import { teamReads } from './use-league-squads-query';
+import { teamOwnerInvitationReads } from './use-team-owner-invitations-query';
 
 /**
  * Owner management for the My Team page: the co-owner invite and replace-owner drafts and the
@@ -33,8 +35,8 @@ export function useMyTeamOwners({
   const ownerChangeKeys = [
     QueryKeys.leagues.detail(leagueCode),
     QueryKeys.leagues.members(leagueId),
-    QueryKeys.leagueTeamOwnerInvitations.byLeague(leagueId),
-    QueryKeys.leagueTeams.byLeague(leagueId),
+    ...teamOwnerInvitationReads(leagueId),
+    ...teamReads(leagueId),
   ];
 
   const createOwnerInvitationMutation = useInvalidatingMutation({
@@ -89,7 +91,7 @@ export function useMyTeamOwners({
 
       return response.data.invitation;
     },
-    invalidates: [QueryKeys.leagueTeamOwnerInvitations.byLeague(leagueId)],
+    invalidates: teamOwnerInvitationReads(leagueId),
   });
 
   function resetOwnerForms() {
