@@ -1,17 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { ContestStatus } from '@poolmaster/shared/domain';
-import { getSquaresBoard, type ContestDto, type SquaresBoardResponse } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { getSquaresBoardOptions, type ContestDto } from '@/lib/api';
 import { CONTEST_POLL_INTERVAL_MS, shouldPollContestEntries } from './contest-status';
 
 /** The squares board read, polled while boxes are being claimed and while the game is played. */
 export function useSquaresBoardQuery(contest: Pick<ContestDto, 'id' | 'status'>) {
   return useQuery({
-    queryKey: QueryKeys.contests.squaresBoard(contest.id),
-    queryFn: async (): Promise<SquaresBoardResponse> => {
-      const response = await getSquaresBoard({ path: { contestId: contest.id } });
-      return response.data;
-    },
+    ...getSquaresBoardOptions({ path: { contestId: contest.id } }),
     retry: false,
     refetchInterval: contest.status === ContestStatus.OPEN || shouldPollContestEntries(contest.status)
       ? CONTEST_POLL_INTERVAL_MS

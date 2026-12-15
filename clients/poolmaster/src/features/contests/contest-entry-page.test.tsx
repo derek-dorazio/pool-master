@@ -8,7 +8,7 @@ import { Sport } from '@poolmaster/shared/domain';
 import { sportPlay } from '@/test/sport-play';
 import { ContestEntryPage } from './contest-entry-page';
 import { ContestEntryLeagueRedirect } from './contest-entry-league-redirect';
-import { QueryKeys } from '@/lib/query-keys';
+import { getSelectionStateQueryKey } from '@/lib/api';
 
 type SelectionGroup = {
   groupId: string;
@@ -636,11 +636,11 @@ describe('ContestEntryPage', () => {
     });
 
     await act(async () => {
-      await queryClient.refetchQueries({ queryKey: QueryKeys.selectionStates.detail('contest-1', 'entry-1') });
+      await queryClient.refetchQueries({ queryKey: getSelectionStateQueryKey({ path: { contestId: 'contest-1' }, query: { entryId: 'entry-1' } }) });
     });
 
     await waitFor(() =>
-      expect(queryClient.getQueryData(QueryKeys.selectionStates.detail('contest-1', 'entry-1'))).toMatchObject({
+      expect(queryClient.getQueryData(getSelectionStateQueryKey({ path: { contestId: 'contest-1' }, query: { entryId: 'entry-1' } }))).toMatchObject({
         selectedEntryName: 'Server Snapshot Entry',
         tiebreakerValue: -3,
       }),

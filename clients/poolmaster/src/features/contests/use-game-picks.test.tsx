@@ -4,10 +4,10 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { ContestEntryStatus, ContestStatus } from '@poolmaster/shared/domain';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
-import { QueryKeys } from '@/lib/query-keys';
 import { CONTEST_POLL_INTERVAL_MS } from './contest-status';
 import { bracketContestFixture, gamePicksFixture } from './test/bracket-fixtures';
 import { useGamePicks } from './use-game-picks';
+import { listContestEntriesQueryKey, getBracketLeaderboardQueryKey, getGamePicksQueryKey } from '@/lib/api';
 
 const getGamePicksMock = vi.fn();
 const saveGamePicksMock = vi.fn();
@@ -37,9 +37,9 @@ function renderGamePicks(contestStatus: ContestStatus = ContestStatus.OPEN) {
     entryId: ENTRY_ID,
     feature: 'test',
     contestSeasonSlotId: ENTRY_SLOT_ID,
-    submitInvalidates: [QueryKeys.contests.bracketLeaderboard(contest.id)],
+    submitInvalidates: [getBracketLeaderboardQueryKey({ path: { contestId: contest.id } })],
   }), { wrapper });
-  const picksKey = QueryKeys.gamePicks.detail(contest.id, ENTRY_ID, ENTRY_SLOT_ID);
+  const picksKey = getGamePicksQueryKey({ path: { contestId: contest.id, entryId: ENTRY_ID, contestSeasonSlotId: ENTRY_SLOT_ID } });
   const refetchInterval = () => (queryClient.getQueryCache().find({ queryKey: picksKey })?.observers[0]?.options as { refetchInterval?: unknown } | undefined)?.refetchInterval;
   return { ...view, contest, invalidated, picksKey, queryClient, refetchInterval };
 }
@@ -99,7 +99,7 @@ describe('useGamePicks', () => {
     await act(() => result.current.submitMutation.mutateAsync());
 
     expect(queryClient.getQueryData(picksKey)).toEqual(submitted);
-    expect(invalidated).toContainEqual(QueryKeys.contestEntries.byContest(contest.id));
-    expect(invalidated).toContainEqual(QueryKeys.contests.bracketLeaderboard(contest.id));
+    expect(invalidated).toContainEqual(listContestEntriesQueryKey({ path: { contestId: contest.id } }));
+    expect(invalidated).toContainEqual(getBracketLeaderboardQueryKey({ path: { contestId: contest.id } }));
   });
 });

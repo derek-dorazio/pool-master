@@ -1,17 +1,34 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ContestStatus } from '@poolmaster/shared/domain';
 import {
-  getBracketLeaderboard,
-  getContestLeaderboard,
-  getPickEmLeaderboard,
-  getSurvivorLeaderboard,
-  type BracketLeaderboardResponse,
-  type ContestLeaderboardResponse,
-  type PickEmLeaderboardResponse,
-  type SurvivorLeaderboardResponse,
+  getBracketLeaderboardOptions,
+  getBracketLeaderboardQueryKey,
+  getContestLeaderboardOptions,
+  getContestLeaderboardQueryKey,
+  getPickEmLeaderboardOptions,
+  getPickEmLeaderboardQueryKey,
+  getSquaresBoardQueryKey,
+  getSurvivorLeaderboardOptions,
+  getSurvivorLeaderboardQueryKey,
 } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { readsOf } from '@/lib/api-reads';
 import { CONTEST_POLL_INTERVAL_MS, shouldPollContestEntries } from './contest-status';
+
+/**
+ * A contest's standings reads, whichever board its type has (the roster board on every event, a
+ * bracket's, a pick'em's, a survivor's, a squares board): what a status change or a write that
+ * moves places makes stale.
+ */
+export function leaderboardReads(contestId: string) {
+  const path = { path: { contestId } };
+  return [
+    readsOf(getContestLeaderboardQueryKey, path),
+    readsOf(getBracketLeaderboardQueryKey, path),
+    readsOf(getPickEmLeaderboardQueryKey, path),
+    readsOf(getSurvivorLeaderboardQueryKey, path),
+    readsOf(getSquaresBoardQueryKey, path),
+  ];
+}
 
 /** Every leaderboard's cadence: read while enabled, polled while the contest is live, no retry. */
 function leaderboardCadence(contestId: string, status: ContestStatus | null | undefined, enabled = true) {
@@ -35,15 +52,7 @@ export function useContestLeaderboardQuery(
 ) {
   const sportEventId = options.sportEventId ?? undefined;
   return useQuery({
-    queryKey: QueryKeys.contests.leaderboard(contestId, sportEventId),
-    queryFn: async (): Promise<ContestLeaderboardResponse> => {
-      const response = await getContestLeaderboard({
-        path: { contestId },
-        query: sportEventId ? { sportEventId } : undefined,
-      });
-
-      return response.data;
-    },
+    ...getContestLeaderboardOptions({ path: { contestId }, ...(sportEventId ? { query: { sportEventId } } : {}) }),
     ...leaderboardCadence(contestId, status, options.enabled),
   });
 }
@@ -58,8 +67,7 @@ export function useBracketLeaderboardQuery(
   options: { enabled?: boolean } = {},
 ) {
   return useQuery({
-    queryKey: QueryKeys.contests.bracketLeaderboard(contestId),
-    queryFn: async (): Promise<BracketLeaderboardResponse> => (await getBracketLeaderboard({ path: { contestId } })).data,
+    ...getBracketLeaderboardOptions({ path: { contestId } }),
     ...leaderboardCadence(contestId, status, options.enabled),
   });
 }
@@ -70,8 +78,7 @@ export function useBracketLeaderboardQuery(
  */
 export function usePickEmLeaderboardQuery(contestId: string, status: ContestStatus | null | undefined, options: { enabled?: boolean } = {}) {
   return useQuery({
-    queryKey: QueryKeys.contests.pickEmLeaderboard(contestId),
-    queryFn: async (): Promise<PickEmLeaderboardResponse> => (await getPickEmLeaderboard({ path: { contestId } })).data,
+    ...getPickEmLeaderboardOptions({ path: { contestId } }),
     ...leaderboardCadence(contestId, status, options.enabled),
   });
 }
@@ -82,8 +89,7 @@ export function usePickEmLeaderboardQuery(contestId: string, status: ContestStat
  */
 export function useSurvivorLeaderboardQuery(contestId: string, status: ContestStatus | null | undefined, options: { enabled?: boolean } = {}) {
   return useQuery({
-    queryKey: QueryKeys.contests.survivorLeaderboard(contestId),
-    queryFn: async (): Promise<SurvivorLeaderboardResponse> => (await getSurvivorLeaderboard({ path: { contestId } })).data,
+    ...getSurvivorLeaderboardOptions({ path: { contestId } }),
     ...leaderboardCadence(contestId, status, options.enabled),
   });
 }
