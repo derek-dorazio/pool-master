@@ -18,7 +18,7 @@ const signedIn = { access: { roles: [AccessRole.SIGNED_IN] } } as const;
 
 const ownUnauthorized = { $ref: 'ErrorEnvelope#', description: 'its own' };
 
-async function buildApp(): Promise<{ app: FastifyInstance; responses: (url: string) => Record<string, unknown> | undefined; schemas: (url: string) => { response?: Record<string, unknown>; security?: unknown; description?: string; 'x-roles'?: unknown; 'x-no-screen'?: unknown } | undefined; shared: Record<string, unknown> }> {
+async function buildApp(): Promise<{ app: FastifyInstance; responses: (url: string) => Record<string, unknown> | undefined; schemas: (url: string) => { response?: Record<string, unknown>; security?: unknown; description?: string; 'x-roles'?: unknown; 'x-no-screen'?: unknown; 'x-changes-nothing'?: unknown } | undefined; shared: Record<string, unknown> }> {
   const app = buildTestFastify();
   const routes = new Map<string, RouteOptions>();
   app.addHook('onRoute', (route) => { if (route.method !== 'HEAD') routes.set(route.url, route); });
@@ -40,9 +40,11 @@ async function buildApp(): Promise<{ app: FastifyInstance; responses: (url: stri
   app.get('/api/v1/users/:userId', { access: { roles: [AccessRole.ROOT_ADMIN] }, schema: { description: 'Read a user.' } }, async () => ({}));
   // #3261 — a route kept on purpose with no screen declares it; one keep is permanent, one lasts until a ticket decides.
   app.get('/api/v1/kept', { ...signedIn, noScreen: { decision: '#1', why: 'It is the audit.' }, schema: { description: 'Read the audit.' } }, async () => ({}));
+  // #3274 — a POST that changes nothing declares it, and the spec says so.
+  app.post('/api/v1/preview', { ...signedIn, changesNothing: true, schema: { description: 'Preview the screen.' } }, async () => ({}));
   app.put('/api/v1/kept-for-now', { ...signedIn, noScreen: { decision: '#1', why: 'It is the only writer.', until: '#2' }, schema: { description: 'Save the set.' } }, async () => ({}));
   await app.ready();
-  const schemas = (url: string) => routes.get(url)?.schema as { response?: Record<string, unknown>; security?: unknown; description?: string; 'x-roles'?: unknown; 'x-no-screen'?: unknown } | undefined;
+  const schemas = (url: string) => routes.get(url)?.schema as { response?: Record<string, unknown>; security?: unknown; description?: string; 'x-roles'?: unknown; 'x-no-screen'?: unknown; 'x-changes-nothing'?: unknown } | undefined;
   const responses = (url: string) => schemas(url)?.response;
   return { app, responses, schemas, shared };
 }
@@ -112,6 +114,13 @@ describe('auth guard documents the session it requires', () => {
     const { app, schemas } = await buildApp();
     expect(schemas('/api/v1/kept-for-now')?.['x-no-screen']).toEqual({ decision: '#1', why: 'It is the only writer.', until: '#2' });
     expect(schemas('/api/v1/kept-for-now')?.description).toBe('Save the set. No screen calls this route. Kept on purpose (#1): It is the only writer. Until #2 decides. Who may call: SIGNED_IN.');
+    await app.close();
+  });
+
+  it('marks a POST declared to change nothing as x-changes-nothing, and a write route that declares nothing without it', async () => {
+    const { app, schemas } = await buildApp();
+    expect(schemas('/api/v1/preview')?.['x-changes-nothing']).toBe(true);
+    expect(schemas('/api/v1/leagues/:id/contests')).not.toHaveProperty('x-changes-nothing');
     await app.close();
   });
 
