@@ -13,7 +13,7 @@ import { getLeagueLoadErrorCopy, retryCannotHelpLeagueLoad } from "./league-load
  */
 type LeagueContextQuery<TData> = {
   data?: TData | null;
-  error: Error | null;
+  error: unknown;
   isError: boolean;
   isLoading: boolean;
   refetch: () => unknown;

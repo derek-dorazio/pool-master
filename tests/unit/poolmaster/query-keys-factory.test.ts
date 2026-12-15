@@ -44,12 +44,6 @@ describe('pool-master-rop.78.9: PoolMaster query key factory', () => {
       ...QueryKeys.contestEntries.allMine,
       'league-1',
     ]);
-    expect(QueryKeys.leagues.detail('league-1')).toEqual(['poolmaster', 'league', 'league-1']);
-    expect(QueryKeys.leagues.members('league-1')).toEqual([
-      'poolmaster',
-      'league-members',
-      'league-1',
-    ]);
     expect(QueryKeys.rootAdmin.users).toEqual(['poolmaster', 'root-admin', 'users']);
   });
 

@@ -87,7 +87,7 @@ export function globalErrorHandler(
 ): void {
   const statusCode = inferStatusCode(error);
   const errorCode = inferErrorCode(error, statusCode);
-  const logger = request.contextLogger ?? request.log;
+  const logger = request.contextLogger;
   const logPayload = {
     action: statusCode >= 500 ? 'http.request.failed.unexpected' : 'http.request.failed.expected',
     statusCode,

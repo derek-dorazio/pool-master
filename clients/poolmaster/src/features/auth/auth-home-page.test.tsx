@@ -6,12 +6,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { type AuthSessionEntry, AUTH_ME_READ } from './auth-session-cache';
 import { AuthHomePage } from './auth-home-page';
-import type { fetchInvitationPreview } from '@/features/leagues/invitation-preview';
 import { getUserQueryKey } from '@/lib/api';
 
 const {
   authState,
-  fetchInvitationPreviewMock,
+  getInvitationPreviewMock,
   getTeamOwnerInvitationPreviewMock,
   loginUserMock,
   mockLogger,
@@ -29,7 +28,7 @@ const {
   logger.child.mockImplementation(() => logger);
 
   return {
-    fetchInvitationPreviewMock: vi.fn<typeof fetchInvitationPreview>(),
+    getInvitationPreviewMock: vi.fn(),
     getTeamOwnerInvitationPreviewMock: vi.fn(),
     authState: {
       user: null,
@@ -54,15 +53,11 @@ bindApiMocks({
   loginUser: loginUserMock,
   registerUser: registerUserMock,
   getTeamOwnerInvitationPreview: getTeamOwnerInvitationPreviewMock,
+  getInvitationPreview: getInvitationPreviewMock,
 });
 
 vi.mock('./auth-context', () => ({
   useAuth: () => authState,
-}));
-
-vi.mock('@/features/leagues/invitation-preview', () => ({
-  fetchInvitationPreview: fetchInvitationPreviewMock,
-  getInvitationPreviewQueryKey: (inviteCode: string) => ['test', 'league-invite', inviteCode],
 }));
 
 function createUser(overrides?: Partial<ReturnType<typeof buildUser>>) {
@@ -128,7 +123,7 @@ describe('AuthHomePage', () => {
   afterEach(() => {
     loginUserMock.mockReset();
     registerUserMock.mockReset();
-    fetchInvitationPreviewMock.mockReset();
+    getInvitationPreviewMock.mockReset();
     getTeamOwnerInvitationPreviewMock.mockReset();
     mockLogger.debug.mockReset();
     mockLogger.info.mockReset();
@@ -541,7 +536,7 @@ describe('AuthHomePage', () => {
   });
 
   it('warns and keeps the invitation warning visible when invite preview lookup fails', async () => {
-    fetchInvitationPreviewMock.mockRejectedValue(new Error('Preview unavailable'));
+    getInvitationPreviewMock.mockRejectedValue(new Error('Preview unavailable'));
 
     renderAuthHomePage({
       pathname: '/',
@@ -603,11 +598,11 @@ describe('AuthHomePage', () => {
   });
 
   it('heads a league invite "Join {league}" over the league card, with no sentences, steps or way back', async () => {
-    fetchInvitationPreviewMock.mockResolvedValue({
+    getInvitationPreviewMock.mockResolvedValue({ data: { invitation: {
       inviteCode: 'LEAGUE123',
       status: 'PENDING',
       league: { id: '7c0c4b1e-0000-4000-8000-000000000001', leagueCode: 'BIGDAWGS', name: 'Big Dawgs' },
-    });
+    } } });
 
     renderAuthHomePage({ pathname: '/', state: { from: '/invite/LEAGUE123' } });
 

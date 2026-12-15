@@ -25,7 +25,7 @@ import {
   fakeSquadMembershipRepo,
   fakeSquadRepo,
 } from '../../support/repo-fakes';
-import { fakeLogger } from '../../support/fake-logger';
+import { requestLoggers } from '../../support/fake-logger';
 import { asFastifyReply, asFastifyRequest } from '../../support/fastify-doubles';
 import { buildTestFastify } from '../../support/test-fastify';
 import { type FastifyReply, type FastifyRequest, type preHandlerAsyncHookHandler } from 'fastify';
@@ -117,7 +117,7 @@ describe('league permissions', () => {
       asFastifyRequest({
         authUser: { userId: 'user-1', email: 'user-1@integration.test', isRootAdmin: false, sessionId: null },
         params: { id: 'league-1' },
-        log: fakeLogger(),
+        ...requestLoggers(),
       }),
       reply,
     );
@@ -136,7 +136,7 @@ describe('league permissions', () => {
       asFastifyRequest({
         authUser: { userId: 'outsider', email: 'outsider@integration.test', isRootAdmin: false, sessionId: null },
         params: { id: 'league-1' },
-        log: fakeLogger(),
+        ...requestLoggers(),
       }),
       reply,
     );
@@ -161,7 +161,7 @@ describe('league permissions', () => {
       asFastifyRequest({
         authUser: { userId: 'user-1', email: 'user-1@integration.test', isRootAdmin: false, sessionId: null },
         params: { id: 'league-1' },
-        log: fakeLogger(),
+        ...requestLoggers(),
       }),
       reply,
     );
@@ -178,7 +178,7 @@ describe('league permissions', () => {
       asFastifyRequest({
         headers: {},
         params: { id: 'league-1' },
-        log: fakeLogger(),
+        ...requestLoggers(),
       }),
       reply,
     );
@@ -198,7 +198,7 @@ describe('league permissions', () => {
         method: 'GET',
         url: '/no-league',
         routeOptions: { url: '/no-league' },
-        log: fakeLogger(),
+        ...requestLoggers(),
       }),
       reply,
     )).rejects.toThrow('League scope used on GET /no-league, which has no :id');
@@ -219,7 +219,7 @@ describe('league permissions', () => {
       asFastifyRequest({
         authUser: { userId: 'user-1', email: 'user-1@integration.test', isRootAdmin: false, sessionId: null },
         params: { id: 'league-1' },
-        log: fakeLogger(),
+        ...requestLoggers(),
       }),
       reply,
     );
@@ -239,7 +239,7 @@ describe('league permissions', () => {
       asFastifyRequest({
         authUser: { userId: 'user-1', email: 'user-1@integration.test', isRootAdmin: false, sessionId: null },
         params: { id: 'league-1' },
-        log: fakeLogger(),
+        ...requestLoggers(),
       }),
       reply,
     );
@@ -282,7 +282,7 @@ describe('contest-scoped league permissions (#193)', () => {
         method: 'GET',
         url: '/no-contest',
         routeOptions: { url: '/no-contest' },
-        log: fakeLogger(),
+        ...requestLoggers(),
       }),
       reply,
     );
@@ -440,7 +440,7 @@ describe('the team-in-path scope (#292)', () => {
         ? { ...authUser, email: `${authUser.userId}@integration.test`, sessionId: null }
         : undefined,
       params: { id: 'league-1', squadId: 'squad-1' },
-      log: fakeLogger(),
+      ...requestLoggers(),
     });
     await runHook(hook, request, reply);
     return { reply, request, findById, findBySquadAndUser, findByLeagueAndUser };
@@ -549,7 +549,7 @@ describe('the caller\'s-team scope and the invitation\'s-team scope (#2410)', ()
     const request = asFastifyRequest({
       authUser: { userId: 'user-1', email: 'user-1@integration.test', isRootAdmin: options.isRootAdmin ?? false, sessionId: null },
       params: { id: 'league-1', invitationId: 'invitation-1' },
-      log: fakeLogger(),
+      ...requestLoggers(),
     });
     await runHook(hook, request, reply);
     return { reply, request, findByLeagueAndUser, findSquadMembership };
@@ -627,7 +627,7 @@ describe('existingLeagueFromPath', () => {
       asFastifyRequest({
         authUser: { userId: 'user-1', email: 'user-1@integration.test', isRootAdmin: options.isRootAdmin ?? false, sessionId: null },
         params: { id: 'league-1' },
-        log: fakeLogger(),
+        ...requestLoggers(),
       }),
       reply,
     );
@@ -669,7 +669,7 @@ describe('the LEAGUE_MEMBER role with the league named by :leagueCode (#2825)', 
         authUser: { userId: 'user-1', email: 'user-1@integration.test', isRootAdmin: options.isRootAdmin ?? false, sessionId: null },
         params: { leagueCode: 'abc123' },
         routeOptions: { url: '/api/v1/leagues/code/:leagueCode' },
-        log: fakeLogger(),
+        ...requestLoggers(),
       }),
       reply,
     );
@@ -719,7 +719,7 @@ describe('requireWritableLeague with the league from the path', () => {
         ...(options.signedIn === false ? {} : { authUser: { userId: 'user-1', email: 'user-1@integration.test', isRootAdmin: false, sessionId: null } }),
         params: { id: 'league-1' },
         routeOptions: { url: '/api/v1/leagues/:id/members/me' },
-        log: fakeLogger(),
+        ...requestLoggers(),
       }),
       reply,
     );
