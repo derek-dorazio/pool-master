@@ -38,7 +38,9 @@ import {
   integrationBackgroundJobs,
   integrationSyncFindings,
   setupIntegrationTests,
-  teardownIntegrationTests, integrationAdapters, integrationPredictionService } from '../helpers';
+  teardownIntegrationTests, integrationAdapters, integrationPredictionService,
+  integrationEventDerivations,
+} from '../helpers';
 import { seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { expectSameStatementCount } from '../query-scaling';
 import { expectSecondRunWritesNothing } from '../run-twice';
@@ -156,6 +158,7 @@ function publish(sportEventId: string, games: GameScoreUpdate[]) {
       domainEvents,
       scoringFamilyForEvent: () => headToHeadScoringFamily,
       findings: integrationSyncFindings(),
+      derivations: integrationEventDerivations(),
     },
   );
 }
