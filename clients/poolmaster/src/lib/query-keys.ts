@@ -1,5 +1,5 @@
 import type { EventSyncKind } from '@poolmaster/shared/domain';
-import type { GamePickPreviewRequest, RosterPickPreviewRequest, SportEventPricePreviewQuery } from '@poolmaster/shared/dto';
+import type { SportEventPricePreviewQuery } from '@poolmaster/shared/dto';
 
 type QueryKeyId = string | null | undefined;
 
@@ -95,16 +95,6 @@ export const QueryKeys = {
     detail: (contestId: QueryKeyId, entryId: QueryKeyId, contestSeasonSlotId: QueryKeyId) =>
       ['poolmaster', 'game-picks', contestId, entryId, contestSeasonSlotId] as const,
   },
-  /**
-   * A setup's pick screen before it is saved (#1612): its rules and trial picks are the key, so
-   * each tap and each change to the form reads afresh. Nothing is written, so nothing invalidates it.
-   */
-  pickPreviews: {
-    roster: (leagueId: QueryKeyId, request: RosterPickPreviewRequest) =>
-      ['poolmaster', 'pick-preview', leagueId, 'roster', request] as const,
-    games: (leagueId: QueryKeyId, request: GamePickPreviewRequest) =>
-      ['poolmaster', 'pick-preview', leagueId, 'games', request] as const,
-  },
   /** One sport league: a bracket's own round names (#706), and its Seasons (#2003). */
   sportLeagues: {
     /** Every one sport league's reads (detail, seasons): what a write to any sport league refreshes. */
@@ -113,60 +103,6 @@ export const QueryKeys = {
     seasons: (sportLeagueId: QueryKeyId) => ['poolmaster', 'sport-league', sportLeagueId, 'seasons'] as const,
     /** Under `seasons`, so a new Season clears it with the list (#1995). */
     nextSeasonProposal: (sportLeagueId: QueryKeyId) => ['poolmaster', 'sport-league', sportLeagueId, 'seasons', 'next-proposal'] as const,
-  },
-  leagues: {
-    all: ['poolmaster', 'leagues'] as const,
-    list: ['poolmaster', 'leagues', 'list'] as const,
-    /**
-     * The league-context entry, addressed by league CODE — the key every league-scoped page
-     * uses, because `/league/<leagueCode>` is the route.
-     */
-    detail: (leagueCode: QueryKeyId) => ['poolmaster', 'league', leagueCode] as const,
-    /**
-     * The same league context, addressed by league ID (#202).
-     *
-     * A contest-rooted surface knows the league's id and not its code, so it cannot use
-     * `detail`. Both reads return `LeagueContextResponse` and `useLeagueContext` seeds
-     * whichever address it did not fetch, so one league never sits in two entries with
-     * different content.
-     */
-    contextById: (leagueId: QueryKeyId) => ['poolmaster', 'league-by-id', leagueId] as const,
-    members: (leagueId: QueryKeyId) => ['poolmaster', 'league-members', leagueId] as const,
-    /** The league's favorite sport leagues and preferred sport (#2709); commissioners only. */
-    favoriteSportLeagues: (leagueId: QueryKeyId) => ['poolmaster', 'league-favorite-sport-leagues', leagueId] as const,
-  },
-  /** A league's setup guide for its commissioners (#2705): League Home's card and League settings' step. */
-  leagueSetupGuide: {
-    byLeague: (leagueId: QueryKeyId) => ['poolmaster', 'league-setup-guide', leagueId] as const,
-  },
-  leagueTeams: {
-    all: ['poolmaster', 'league-teams'] as const,
-    byLeague: (leagueId: QueryKeyId) => ['poolmaster', 'league-teams', leagueId] as const,
-    /** One team (#1165). Under `byLeague`, so a write that refreshes the list refreshes it too. */
-    detail: (leagueId: QueryKeyId, squadId: QueryKeyId) => ['poolmaster', 'league-teams', leagueId, squadId] as const,
-  },
-  /** Every plan's caps and features: the commissioner's comparison table (#945). */
-  plans: {
-    list: ['poolmaster', 'plans'] as const,
-    sportLeaguesUsedAll: (leagueId: QueryKeyId) => ['poolmaster', 'plans', 'sport-leagues-used', leagueId] as const,
-    /** One championship year's sports leagues used, and which of the offered sports leagues are over the cap (#2021). */
-    sportLeaguesUsed: (leagueId: QueryKeyId, championshipYear: number | null, offeredSportLeagueIds: readonly string[]) =>
-      ['poolmaster', 'plans', 'sport-leagues-used', leagueId, championshipYear, [...offeredSportLeagueIds].sort().join(',')] as const,
-    /** What a league uses of its plan's caps now (#972): the commissioner Plan page. */
-    usage: (leagueId: QueryKeyId) => ['poolmaster', 'plans', 'usage', leagueId] as const,
-  },
-  leagueInvitations: {
-    byLeague: (leagueId: QueryKeyId) => ['poolmaster', 'league-invitations', leagueId] as const,
-  },
-  leagueTeamOwnerInvitations: {
-    byLeague: (leagueId: QueryKeyId) =>
-      ['poolmaster', 'league-team-owner-invitations', leagueId] as const,
-  },
-  invitations: {
-    leaguePreview: (inviteCode: QueryKeyId) =>
-      ['poolmaster', 'invitation-preview', inviteCode] as const,
-    teamOwnerPreview: (inviteCode: QueryKeyId) =>
-      ['poolmaster', 'team-owner-invitation-preview', inviteCode] as const,
   },
   rootAdmin: {
     eventSyncEvents: (sportLeagueSeasonId: QueryKeyId, kind: EventSyncKind) =>
@@ -217,6 +153,9 @@ export const QueryKeys = {
       // The Slots tab's tiebreaker games (#2048), under the event so any event write refreshes them.
       slotTiebreakers: (eventId: QueryKeyId) =>
         ['poolmaster', 'root-admin', 'manage-sport', 'event', eventId, 'slot-tiebreakers'] as const,
+      // What each status move of one slot will do (#3300), under the event so any event write refreshes it.
+      slotStatusMoves: (eventId: QueryKeyId, seasonSlotId: QueryKeyId) =>
+        ['poolmaster', 'root-admin', 'manage-sport', 'event', eventId, 'slot-status-moves', seasonSlotId] as const,
       // A Season slot's bracket seats (#2053), set before or after its event exists.
       seasonSlotBracketSeats: (seasonSlotId: QueryKeyId) =>
         ['poolmaster', 'root-admin', 'manage-sport', 'season-slot', seasonSlotId, 'bracket-seats'] as const,
@@ -272,8 +211,12 @@ export const QueryKeys = {
     // The sync findings (#1999); one finding sits under the list's prefix, so a change refreshes both.
     syncFindings: ['poolmaster', 'root-admin', 'sync-findings'] as const,
     syncFinding: (findingId: QueryKeyId) => ['poolmaster', 'root-admin', 'sync-findings', findingId] as const,
-    // Upcoming starts (#3067): every synced slot and Game starting soon, read whole each minute.
+    // The Findings menu's count (#3308), under the list's prefix, so any change to a finding refreshes it.
+    syncFindingCounts: ['poolmaster', 'root-admin', 'sync-findings', 'counts'] as const,
+    // Starting soon (#3067, #3308): every synced slot and Game starting soon, read whole each minute;
+    // the prefix of every horizon's read, so a change refreshes them all.
     upcomingStarts: ['poolmaster', 'root-admin', 'upcoming-starts'] as const,
+    upcomingStartsWithin: (horizon: QueryKeyId) => ['poolmaster', 'root-admin', 'upcoming-starts', horizon] as const,
     // The slots a tournament name finding can be linked to (#2011), under its finding.
     syncFindingSlotChoices: (findingId: QueryKeyId) => ['poolmaster', 'root-admin', 'sync-findings', findingId, 'slot-choices'] as const,
     // The contests a Re-settle of a Season slot would reach (18.B), by slot: every finding on it shares it.

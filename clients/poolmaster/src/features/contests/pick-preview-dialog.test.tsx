@@ -67,8 +67,8 @@ function rosterPreview(selected: readonly string[] = []): RosterPickPreviewRespo
   };
 }
 
-const bills = { sportEventParticipantId: 'sep-bills', participantId: 'p-bills', name: 'Bills', seedNumber: null };
-const chiefs = { sportEventParticipantId: 'sep-chiefs', participantId: 'p-chiefs', name: 'Chiefs', seedNumber: null };
+const bills = { sportEventParticipantId: 'sep-bills', participantId: 'p-bills', name: 'Bills', shortName: null, seedNumber: null };
+const chiefs = { sportEventParticipantId: 'sep-chiefs', participantId: 'p-chiefs', name: 'Chiefs', shortName: null, seedNumber: null };
 
 function gamesPreview(overrides: Partial<GamePickPreviewResponse> = {}, pickedTeam: typeof bills | null = null): GamePickPreviewResponse {
   return {
@@ -89,6 +89,7 @@ function gamesPreview(overrides: Partial<GamePickPreviewResponse> = {}, pickedTe
       slot: weekSlot(1),
       isFinal: false,
       kickoff: '2099-11-22T18:00:00.000Z',
+      kickoffScheduled: true,
       status: 'SCHEDULED',
       isNeutralSite: false,
       seedGroupId: null,

@@ -58,7 +58,7 @@ export function emailEventsModule(fastify: FastifyInstance, opts: EmailEventsMod
       },
     },
   }, async (request: FastifyRequest<{ Body: SnsMessage }>, reply: FastifyReply) => {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     const message = request.body;
     switch (message.Type) {
       case 'SubscriptionConfirmation': {
@@ -90,7 +90,7 @@ function snsDeliveryVerifier(opts: Pick<EmailEventsModuleOptions, 'topicArn' | '
       const parsed = SnsMessageSchema.safeParse(request.body);
       const message = parsed.success ? parsed.data : undefined;
       if (opts.topicArn && message?.TopicArn === opts.topicArn && await opts.verifier.verify(message)) return;
-      const logger = request.contextLogger ?? request.log;
+      const logger = request.contextLogger;
       logger.warn({
         action: 'email.deliveryEvent.unverified',
         data: { type: message?.Type ?? null, topicArn: message?.TopicArn ?? null, configured: Boolean(opts.topicArn) },

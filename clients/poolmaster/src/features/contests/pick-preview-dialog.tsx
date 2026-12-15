@@ -37,7 +37,7 @@ export type PickPreviewEvent = Pick<SportEventDto, 'id' | 'participantCount' | '
 const previewError = () => displayString('page.contests.previewFailed');
 
 /** The dialog before a preview's first answer: drawing it, or why it could not be drawn. */
-function PreviewPending({ query }: { query: { error: Error | null; isError: boolean; refetch: () => Promise<unknown> } }) {
+function PreviewPending({ query }: { query: { error: unknown; isError: boolean; refetch: () => Promise<unknown> } }) {
   return query.isError
     ? <ErrorState body={extractErrorMessage(query.error, { fallback: previewError() })} onRetry={() => void query.refetch()} testId="pick-preview-error" />
     : <LoadingState body={displayString('page.contests.previewDrawing')} testId="pick-preview-loading" />;

@@ -1,6 +1,13 @@
 import type { QueryClient } from '@tanstack/react-query';
-import type { LeagueContextResponse, LeagueDto, LeagueListResponse } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import {
+  getLeagueByCodeQueryKey,
+  getLeagueQueryKey,
+  listLeaguesQueryKey,
+  type LeagueContextResponse,
+  type LeagueDto,
+  type LeagueListResponse,
+} from '@/lib/api';
+import { readsOf } from '@/lib/api-reads';
 
 /**
  * #202 — the two league caches and their shapes.
@@ -14,10 +21,10 @@ import { QueryKeys } from '@/lib/query-keys';
  * What did change is that neither cache holds a bare league any more, because neither read
  * returns one:
  *
- * - `QueryKeys.leagues.list` holds `{ leagues, memberships, commissionerLeagueIds }` — the list
+ * - the leagues list read holds `{ leagues, memberships, commissionerLeagueIds }` — the list
  *   plus the viewer's own memberships among them and the leagues they are a commissioner of,
  *   once (A8's one set-shaped exception; the ids are the API's answer, #2962).
- * - `QueryKeys.leagues.detail(leagueCode)` holds the league-context response — the league plus
+ * - the league-context read (by code or by id) holds the league-context response — the league plus
  *   the viewer's edges in it.
  *
  * So writing a changed league into either cache replaces only its league part. The viewer's
@@ -62,7 +69,7 @@ export function removeLeague(
 /**
  * Write a league context to BOTH of its addresses (#215).
  *
- * `QueryKeys.leagues.detail(leagueCode)` and `QueryKeys.leagues.contextById(leagueId)` hold the
+ * The by-code and by-id league-context reads hold the
  * same `LeagueContextResponse`, so anything that obtains one writes both or they drift. Two
  * callers now: the context read itself, and league creation, whose 201 carries the context
  * because creating a league also creates the creator's membership in it.
@@ -71,16 +78,22 @@ export function seedLeagueContext(
   queryClient: QueryClient,
   context: LeagueContextResponse,
 ) {
-  queryClient.setQueryData(QueryKeys.leagues.detail(context.league.leagueCode), context);
-  queryClient.setQueryData(QueryKeys.leagues.contextById(context.league.id), context);
+  queryClient.setQueryData(getLeagueByCodeQueryKey({ path: { leagueCode: context.league.leagueCode } }), context);
+  queryClient.setQueryData(getLeagueQueryKey({ path: { id: context.league.id } }), context);
 }
 
 export function syncLeagueCaches(queryClient: QueryClient, league: LeagueDto) {
-  queryClient.setQueryData<LeagueListCache>(QueryKeys.leagues.list, (current) =>
-    upsertLeague(current, league),
-  );
+  queryClient.setQueryData<LeagueListCache>(listLeaguesQueryKey(), (current) => upsertLeague(current, league));
   queryClient.setQueryData<LeagueContextResponse>(
-    QueryKeys.leagues.detail(league.leagueCode),
+    getLeagueByCodeQueryKey({ path: { leagueCode: league.leagueCode } }),
     (current) => (current ? { ...current, league } : undefined),
   );
+}
+
+/**
+ * A league's context read, by its code: what a write to the league's settings, plan, members or
+ * teams makes stale (the league context carries its counts and the viewer's own role).
+ */
+export function leagueContextReads(leagueCode: string) {
+  return [readsOf(getLeagueByCodeQueryKey, { path: { leagueCode } })];
 }

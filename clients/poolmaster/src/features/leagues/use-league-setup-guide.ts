@@ -2,11 +2,17 @@ import { useQuery } from '@tanstack/react-query';
 import {
   confirmLeagueSetupSettings,
   dismissLeagueSetupGuide,
-  getLeagueSetupGuide,
+  getLeagueSetupGuideOptions,
+  getLeagueSetupGuideQueryKey,
   type LeagueSetupGuideDto,
 } from '@/lib/api';
+import { readsOf } from '@/lib/api-reads';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
+
+/** A league's setup guide read: what a write that completes one of its steps makes stale. */
+export function setupGuideReads(leagueId: string) {
+  return [readsOf(getLeagueSetupGuideQueryKey, { path: { id: leagueId } })];
+}
 
 /**
  * A league's setup guide (#2705), read only for a commissioner: the API works out every step and
@@ -14,11 +20,8 @@ import { QueryKeys } from '@/lib/query-keys';
  */
 export function useLeagueSetupGuideQuery(leagueId: string, { enabled }: { enabled: boolean }) {
   return useQuery({
-    queryKey: QueryKeys.leagueSetupGuide.byLeague(leagueId),
-    queryFn: async (): Promise<LeagueSetupGuideDto> => {
-      const response = await getLeagueSetupGuide({ path: { id: leagueId } });
-      return response.data.guide;
-    },
+    ...getLeagueSetupGuideOptions({ path: { id: leagueId } }),
+    select: (answer) => answer.guide,
     enabled: enabled && Boolean(leagueId),
     retry: false,
   });
@@ -31,7 +34,7 @@ export function useConfirmLeagueSetupSettings(leagueId: string) {
       const response = await confirmLeagueSetupSettings({ path: { id: leagueId } });
       return response.data.guide;
     },
-    invalidates: [QueryKeys.leagueSetupGuide.byLeague(leagueId)],
+    invalidates: setupGuideReads(leagueId),
   });
 }
 
@@ -42,6 +45,6 @@ export function useDismissLeagueSetupGuide(leagueId: string) {
       const response = await dismissLeagueSetupGuide({ path: { id: leagueId } });
       return response.data.guide;
     },
-    invalidates: [QueryKeys.leagueSetupGuide.byLeague(leagueId)],
+    invalidates: setupGuideReads(leagueId),
   });
 }

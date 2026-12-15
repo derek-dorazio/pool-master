@@ -63,7 +63,7 @@ export function providerWebhooksModule(fastify: FastifyInstance, opts: ProviderW
   /** Admits only a delivery signed, recently, with the provider's active endpoint secret. */
   const signedWithEndpointSecret: DeliveryVerifier = {
     async verify(request: FastifyRequest, reply: FastifyReply): Promise<void> {
-      const logger = request.contextLogger ?? request.log;
+      const logger = request.contextLogger;
       const secret = opts.webhooks.activeSecret(ProviderCode.BALLDONTLIE);
       const check = secret === undefined
         ? 'NOT_CONFIGURED'
@@ -102,7 +102,7 @@ export function providerWebhooksModule(fastify: FastifyInstance, opts: ProviderW
       },
     },
   }, async (request: FastifyRequest<{ Body: BalldontlieWebhookNotification }>, reply: FastifyReply) => {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     const deliveryId = singleHeader(request.headers['x-bdl-webhook-id']) ?? null;
     const leagues: readonly BalldontlieWebhookLeague[] = opts.providerSettings.enabledLeagues(ProviderCode.BALLDONTLIE);
     const notification = readBalldontlieNotification(request.body, leagues);

@@ -11,7 +11,8 @@ import type {
   ProviderSyncRun,
   ProviderSyncRunCounts,
   ProviderSyncRunOutcome,
-  ProviderSyncRunStatus,
+  ProviderSyncRunStatusMove,
+  SYNC_RUN_CREATED_IN,
   ProviderSyncRunWithDetails,
 } from '../domain';
 
@@ -19,13 +20,16 @@ import type {
  * A run to write. Its provider is named by its Provider code, which the write keys to the Provider
  * row (#2040); its event is `sportEventId`, whose provider id the run reads back as `eventId`.
  */
-export type ProviderSyncRunCreate = Omit<ProviderSyncRun, 'id' | 'createdAt' | 'providerId' | 'providerName' | 'eventId' | 'sport'> & {
+export type ProviderSyncRunCreate = Omit<ProviderSyncRun, 'id' | 'createdAt' | 'providerId' | 'providerName' | 'eventId' | 'sport' | 'status'> & {
   providerCode: ProviderCode;
+  /** A run starts SUBMITTED (for a job) or IN_PROGRESS (by the job that runs it); every later status is a move (#3160). */
+  status: (typeof SYNC_RUN_CREATED_IN)[number];
   createdAt?: Date;
 };
 
 export interface ProviderSyncRunUpdate extends ProviderSyncRunOutcome {
-  status: ProviderSyncRunStatus;
+  /** The declared move of the run's status (#3160): written only while the run is in one of its `from` statuses. */
+  move: ProviderSyncRunStatusMove;
   startedAt?: Date | null;
   completedAt?: Date | null;
   /** The run's detailed diagnostics; omitted, the stored ones are kept. */
@@ -45,7 +49,8 @@ export interface ProviderSyncRunRepository {
     inputs: readonly ProviderSyncRunCreate[],
     job: (runs: ProviderSyncRun[]) => BackgroundJobRequest,
   ): Promise<ProviderSyncRun[]>;
-  update(id: string, update: ProviderSyncRunUpdate): Promise<void>;
+  /** Answers whether the run moved: false when it was no longer in a status the move starts from. */
+  update(id: string, update: ProviderSyncRunUpdate): Promise<boolean>;
   /**
    * Fails each of these runs that is still unfinished (SUBMITTED or IN_PROGRESS) as INTERRUPTED
    * (#1828): its job stopped before the run finished. One conditional write, so a run whose try

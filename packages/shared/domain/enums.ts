@@ -2016,6 +2016,22 @@ export const StartWatchStateOrder = explicitOrder<StartWatchState>({
 });
 
 /**
+ * How far ahead a root admin's Starting soon list reads posted starts (#3308): the next 2 days,
+ * the watch's own horizon and the default, or the next 7 days. The API owns how long each is
+ * (`startWatchWindowOf`); a screen only names it.
+ */
+export const StartWatchHorizon = {
+  NEXT_2_DAYS: 'NEXT_2_DAYS',
+  NEXT_7_DAYS: 'NEXT_7_DAYS',
+} as const;
+export type StartWatchHorizon = (typeof StartWatchHorizon)[keyof typeof StartWatchHorizon];
+/** Nearest first: the order a screen offers them in. */
+export const StartWatchHorizonOrder = explicitOrder<StartWatchHorizon>({
+  [StartWatchHorizon.NEXT_2_DAYS]: 0,
+  [StartWatchHorizon.NEXT_7_DAYS]: 1,
+});
+
+/**
  * What a root admin can do from a row of Upcoming starts (#3063, #3065), each an existing route.
  * SYNC_SCORES: submitEventSync (SCORES) on the row's event. SYNC_SCHEDULE: syncLeagueEvents on the
  * row's sport league. SET_SLOT_WINDOW: setSeasonSlotWindow on a slot dated by window.

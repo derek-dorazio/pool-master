@@ -33,7 +33,7 @@ are covered by the `sports/` row, not one row each.
 | Regular-season calendar weeks: Week k's local Monday-to-Monday bounds from the first game | `calendar-weeks.ts` | `calendarWeek`; never a week date stored or computed elsewhere |
 | Matching a provider's games to Season slots | `slot-matching.ts` | `matchProviderSlots`, `placeSlotsByName` |
 | Which provider sessions are played as Rounds | `provider-sessions.ts` | `sessionRounds` |
-| Slot status from its matches, event status from its slots | `slot-status.ts` | `seasonSlotStatusOf`, `sportEventStatusOfSlots` |
+| Slot status from its matches, event status from its slots | `slot-status.ts` | `seasonSlotStatusOf`, `sportEventStatusStepsOfSlots` (the statuses an event moves through to follow its slots) |
 | Season competition status from its real slots, Season phase status from its competitions, a competition's champion from its FINAL | `season-competition-status.ts` | `seasonCompetitionStatusOf`, `seasonPhaseStatusOf`, `seasonChampionOf` |
 | Lock times: a slot's or Game's lock from its start and the sports league's lock profile, whether it has passed, and which of two locks stands | `lock-time.ts` | `lockTimeOf`, `isLocked`, `nextLock`, `earliestLock`, `lockStartOf`, `slotToLockNext`; written only by `LockTimeService` |
 | A slot's tiebreaker game | `slot-tiebreaker.ts` | `chooseSlotTiebreakerGame` |
@@ -41,12 +41,15 @@ are covered by the `sports/` row, not one row each.
 | A contest tiebreaker: whether a guess is taken, the actual value, the distance and tie order, the guess as words | `contest-scoring.ts` | `tiebreakerGuessIssue`, `tiebreakerActual`, `winningScoreToPar`, `tiebreakerDistance`, `rankSortedStandings`, `formatTiebreakerGuess`; the kind and range are `ContestScoringTiebreaker` rows |
 | A sport event's status moves and the status it is created in | `sport-event-status.ts` | `SPORT_EVENT_STATUS_MOVES`, `SPORT_EVENT_INITIAL_STATUS`, `SportEventStatusMove`; moved only by `EventLifecycleService` through `SportEventRepository.moveStatus` |
 | A status's declared moves as a type: the statuses a move may start from, and the one argument a repository's `moveStatus` takes | `status-moves.ts` | `StatusMoves`, `FromsInto`, `StatusMove`, `fromsInto`, `statusMoveTo`; one table per status, never a second list of statuses |
-| A Season slot's status moves | `slot-status.ts` | `SEASON_SLOT_STATUS_MOVES`, `SeasonSlotStatusMove`, `adminSlotStatusMoves` (a root admin's part of the table); written only by `moveSeasonSlotStatus`, the one writer in the core-api adapters |
+| A Season slot's status moves, and its window status's | `slot-status.ts` | `SEASON_SLOT_STATUS_MOVES`, `SeasonSlotStatusMove`, `adminSlotStatusMoves` (a root admin's part of the table; `AdminSlotStatusTarget`, `ADMIN_SLOT_STATUS_TARGETS`); written only by `moveSeasonSlotStatus`, the one writer in the core-api adapters. `SLOT_WINDOW_STATUS_MOVES` (any to any), written by `writeSlotWindow` and `moveSlotWindowStatus` |
+| What a root admin action will do, answered before the confirm | `admin-consequence.ts` | The shared parts (`ContestReach`, `ConsequenceBase`, `EventFollowsConsequence`, `SlotFinishReach`) and one union per action family: `SlotStatusMoveConsequence` (by `toStatus`), worked out only by `SlotStatusService.statusMoves` and `setSlotStatus`. Whether a slot's play is complete: `isSlotPlayComplete` (`slot-status.ts`) |
 | A Season competition's and phase's status moves (any to any: a feed correction can reopen one) | `season-competition-status.ts` | `SEASON_COMPETITION_STATUS_MOVES`, `SeasonCompetitionStatusMove`; written only by `moveSeasonCompetitionStatus` and `moveSeasonPhaseStatus` in the core-api adapters |
 | A Match's and Game's status moves (any to any: the feed's value) | `match-status.ts` | `MATCH_STATUS_MOVES`, `MatchStatusMove`, `matchStatusMoveTo`, `matchStatusMoveFrom`; written only by the `match-status.ts` adapter |
 | An account's status moves (any to any) and the status it is created in | `user-status.ts` | `USER_STATUS_MOVES`, `USER_INITIAL_STATUS`, `UserStatusMove`; who may make which move is `userStatusMoveAllowed`; written only by `moveUserStatus` and create in the user repository adapter |
 | A league membership's and a squad membership's status moves | `membership-status.ts` | `LEAGUE_MEMBERSHIP_STATUS_MOVES`, `SQUAD_MEMBERSHIP_STATUS_MOVES`, their initial statuses and move types; written only in each membership repository adapter |
 | A league invitation's and a team-owner invitation's stored status moves | `invitation-status.ts` | `LEAGUE_INVITATION_STATUS_MOVES`, `LEAGUE_INVITATION_INITIAL_STATUS`, `SQUAD_OWNER_INVITATION_STATUS_MOVES`; written only in each invitation repository adapter |
+| A championship year's and a cup's status moves and the status each is created in | `championship-year-status.ts` | `CHAMPIONSHIP_YEAR_STATUS_MOVES`, `CHAMPIONSHIP_YEAR_INITIAL_STATUS`, `CUP_STATUS_MOVES`, `CUP_INITIAL_STATUS`; written only in the championship year and cup repository adapters |
+| The status moves of what the feed or a root admin sets (any to any): a participant's roster status, a field row's place in its event, a FIELD side result's status, a standing's status | `feed-status-moves.ts` | `PARTICIPANT_STATUS_MOVES`, `SPORT_EVENT_PARTICIPANT_STATUS_MOVES`, `GAME_SIDE_STATUS_MOVES`, `PARTICIPANT_STANDING_STATUS_MOVES`; each written only in the adapter file its table names |
 | A contest's status moves, the status it is created in, and the statuses it goes live or settles from | `contest-status.ts` | `CONTEST_STATUS_MOVES`, `CONTEST_INITIAL_STATUS`, `ContestStatusMove`, `CONTEST_GOES_LIVE_FROM`, `CONTEST_SETTLES_FROM`; moved only by `ContestLifecycle` through `ContestRepository.moveStatus` |
 | An entry's status moves for a slot | `contest-entry-status.ts` | `CONTEST_ENTRY_STATUS_MOVES`, `CONTEST_ENTRY_INITIAL_STATUS`, `ContestEntryStatusMove`, `contestEntryStatusMoveTo`; written only by `moveEntrySlotStatus`, the one writer in the core-api adapters |
 | Release ready checks and the auto-release window | `release-checks.ts` | `releaseCheckHoldOf`, `isWithinAutoReleaseWindow` |
@@ -75,6 +78,7 @@ are covered by the `sports/` row, not one row each.
 | Whether a sport league offers the Clutch Card, and which templates a league offers | `clutch-card.ts` | `offersClutchCard`, `playerPickLeagueIds`, `offeredTemplates` |
 | Budget prices on the curve | `budget-pricing.ts` | `priceFieldOnBudgetCurve` |
 | A tiered contest's roster size | `tiered-roster.ts` | `getTieredRosterSize` |
+| A contest's tier count and roster size for its rules sentence | `tiered-roster.ts` | `contestTierCounts` |
 | Which contest types pick players | `player-picks.ts` | `PLAYER_PICK_CONTEST_TYPES` |
 | Whether a contest's members choose their picks (a random draw deals them) | `member-picks.ts` | `membersPick` |
 | Which contest types pick by tier (`picksPerTier`) | `contest-rules.ts` | `picksByTier`, `isPicksByTierRules` |
@@ -102,8 +106,9 @@ are covered by the `sports/` row, not one row each.
 | Provider settings ranges | `provider-settings.ts` | |
 | Sync findings and their actions | `provider-sync-findings.ts` | `providerSyncFindingActions` |
 | What the sync tick queues | `sync-due-work.ts` | `isSyncDue`, `scoresDueSince` |
-| Background job kinds | `background-jobs.ts` | `backgroundJobTypesOfKind` |
-| Email delivery outcomes and email images | `email-delivery.ts`, `email-images.ts` | `sportHeaderImagePath` |
+| Background job kinds, and a job's status moves and the status it is created in | `background-jobs.ts` | `backgroundJobTypesOfKind`; `BACKGROUND_JOB_STATUS_MOVES`, `BACKGROUND_JOB_INITIAL_STATUS`, `BackgroundJobStatusMove`, `REQUEUE_FAILED_JOB` (a root admin's retry; `canRetryBackgroundJob` reads its `from`); written only in the background job repository adapter |
+| Email delivery outcomes, an email message's status moves, and email images | `email-delivery.ts`, `email-images.ts` | `EMAIL_MESSAGE_STATUS_MOVES`, `EmailMessageStatusMove` (written only in the email message repository adapter); `sportHeaderImagePath` |
+| A provider sync run's status moves, and a sync finding's (any to any: a root admin's choice, #3022) | `sync-status-moves.ts` | `PROVIDER_SYNC_RUN_STATUS_MOVES`, `SYNC_RUN_CREATED_IN`, `ProviderSyncRunStatusMove`, `SYNC_RUN_START`, `SYNC_RUN_PROGRESS`, `SYNC_RUN_COMPLETE`, `SYNC_RUN_FAIL`, `SYNC_RUN_DEFER`; `PROVIDER_SYNC_FINDING_STATUS_MOVES`; each written only in its repository adapter |
 | What a system email is about, and who it is to, as the outbox keys it (#2418) | `email-subject.ts` | `EmailSubject` passed to `EmailService.send` as `about`; `emailRecipientKey`, never a caller's own recipient string; `NO_EMAIL_SUBJECT` only for an email never refused as a repeat |
 | Event page paths | `event-pages.ts` | `buildEventPagePath` |
 | Display time zones | `time-zones.ts` | `DEFAULT_DISPLAY_TIME_ZONE` |

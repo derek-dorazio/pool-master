@@ -38,6 +38,7 @@ import {
   readsOptionalSession,
   type RouteAccess,
 } from './route-access';
+import { REQUEST_LOGGING_CONTEXT } from './request-logging-context';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -139,12 +140,15 @@ function documentAccess(routeOptions: RouteOptions, access: RouteAccess): void {
   // A new schema object, never a write into one: modules share response maps between routes.
   const description = routeOptions.schema?.description;
   // A route kept with no screen says so in the document, from its declaration (#3261).
-  const { noScreen } = routeOptions;
+  const { noScreen, changesNothing } = routeOptions;
   const kept = noScreen === undefined ? '' : ` ${noScreenSentence(noScreen)}`;
   const schema = {
     ...routeOptions.schema,
     'x-roles': roles,
     ...(noScreen === undefined ? {} : { 'x-no-screen': noScreen }),
+    // A POST that changes nothing says so, from its declaration: the unit-of-work plugin runs it
+    // with none, so the declaration cannot outlive a write (#3274).
+    ...(changesNothing === true ? { 'x-changes-nothing': true } : {}),
     ...(typeof description === 'string' ? { description: `${description}${kept} Who may call: ${roles.join(', ')}.` } : {}),
   };
   if (admitsWithoutSession(access)) {
@@ -179,7 +183,7 @@ async function admitRootAdmin(request: FastifyRequest, reply: FastifyReply, jwtS
     actsAs(request, JobTrigger.ADMIN);
     return;
   }
-  (request.contextLogger ?? request.log).warn(
+  request.contextLogger.warn(
     { action: 'rootAdmin.route.forbidden', data: { method: request.method, route: request.routeOptions.url } },
     'Rejected a root-admin route from a caller without the claim',
   );
@@ -277,4 +281,6 @@ function authGuardPlugin(fastify: FastifyInstance): void {
 export const authGuard = fp(authGuardPlugin, {
   name: 'auth-guard',
   fastify: '5.x',
+  // Its hooks log on the request's context logger, which has no fallback (#3313).
+  dependencies: [REQUEST_LOGGING_CONTEXT],
 });

@@ -55,7 +55,7 @@ const handlersOver = (fake: ReturnType<typeof service>, settings = providerSetti
 
 describe('ingestion provider and run handlers', () => {
   it('lists the registered providers with the range the API holds each setting to', async () => {
-    const reply = await callHandler(handlersOver(service()).listProviders, stubRequest({ contextLogger: false }));
+    const reply = await callHandler(handlersOver(service()).listProviders, stubRequest({}));
 
     expect(reply.body).toMatchObject({
       providers: [{ providerId: 'feed', lastEventAt: null }],
@@ -112,7 +112,7 @@ describe('ingestion provider and run handlers', () => {
   });
 
   it('answers a run with its details, and a missing run with 404 SYNC_RUN_NOT_FOUND', async () => {
-    const found = await callHandler(handlersOver(service()).getSyncRun, stubRequest({ params: { syncRunId: 'run-1' }, contextLogger: false }));
+    const found = await callHandler(handlersOver(service()).getSyncRun, stubRequest({ params: { syncRunId: 'run-1' } }));
     const missing = await callHandler(
       handlersOver(service({ getSyncRun: () => Promise.reject(new ProviderSyncRunNotFoundError('run-9')) })).getSyncRun,
       stubRequest({ params: { syncRunId: 'run-9' } }),
@@ -137,7 +137,7 @@ describe('manual event sync handler', () => {
     const fake = service();
 
     const reply = await callHandler(handlersOver(fake).submitEventSync, stubRequest({
-      params, body: { kinds: ['SCORES'] }, authUser: admin, contextLogger: false,
+      params, body: { kinds: ['SCORES'] }, authUser: admin,
     }));
 
     expect(fake.syncSportEvent).toHaveBeenCalledWith('e1', ['SCORES'], 'admin', 'admin@example.test');

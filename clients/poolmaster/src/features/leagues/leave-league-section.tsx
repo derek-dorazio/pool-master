@@ -13,9 +13,9 @@ import {
 } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { type LeagueListCache, removeLeague } from './league-cache';
 import { buildLeaguePath } from './league-routing';
+import { listLeaguesQueryKey } from '@/lib/api';
 
 /**
  * Leave league: a member's one danger action. Confirming leaves, moves the member to their next
@@ -33,7 +33,7 @@ export function LeaveLeagueSection({ league }: { league: LeagueDto }) {
       return response.data;
     },
     onSuccess: () => {
-      const remainingLeagues = queryClient.setQueryData<LeagueListCache>(QueryKeys.leagues.list, (current) =>
+      const remainingLeagues = queryClient.setQueryData<LeagueListCache>(listLeaguesQueryKey(), (current) =>
         removeLeague(current, league.id),
       )?.leagues ?? [];
       const nextLeague = remainingLeagues.find((candidate) => candidate.isActive);

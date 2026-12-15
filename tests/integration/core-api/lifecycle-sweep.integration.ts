@@ -178,7 +178,7 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
     jobs: jobs.queue,
     appBaseUrl,
     logger,
-    releaseReadiness: createSportEventServices(integrationAdapters(prisma), logger, integrationTiers(prisma), eventLifecycleService, domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, undefined, new ProviderSeasonScheduleReader(prisma), integrationPlayerFieldRows(domainEvents, prisma), integrationEventFieldCache).sportEvents,
+    releaseReadiness: createSportEventServices(integrationAdapters(prisma), logger, integrationTiers(prisma), eventLifecycleService, domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, undefined, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), integrationPlayerFieldRows(domainEvents, prisma), integrationEventFieldCache).sportEvents,
   });
   // Each clock-driven email on its own sweep and lock, as index.ts wires them.
   const dueSchedulers = [

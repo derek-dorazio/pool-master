@@ -8,10 +8,9 @@
 import { displayString, enumLabel } from '../display-strings/display-strings';
 import type { ContestRules, PickEmContestRules, SurvivorContestRules } from './contest-rules';
 import type { ContestScoring, CorrectPickSettings, KnockoutRoundPointsSettings } from './contest-scoring';
-import { isPredictionContestType } from './contest-validity';
 import { GamePickBasis, PickEmMode, ContestType, ScoringDefinition } from './enums';
 import type { SportNoun } from './sports';
-import { getTieredRosterSize } from './tiered-roster';
+import type { ContestTierCounts } from './tiered-roster';
 
 /**
  * Money as budget contests show it (#93): whole dollars, grouped, such as "$50,000". Prices and
@@ -84,14 +83,13 @@ function formatCountedScores(countedScores: number, rosterSize: number | null, l
     : displayString('word.rulesBestScoresCount', { count: countedScores }, locale);
 }
 
-function formatTieredRules({ countedScores, picksPerTier }: TieredRules, tierCount: number, participant: SportNoun, locale: string | null | undefined) {
+function formatTieredRules({ countedScores, picksPerTier }: TieredRules, { tierCount, rosterSize }: ContestTierCounts, participant: SportNoun, locale: string | null | undefined) {
   const picks = formatParticipantCount(picksPerTier, participant, locale);
   const pick = tierCount === 0
     ? displayString('word.rulesTieredEachTier', { picks }, locale)
     : tierCount === 1
       ? displayString('word.rulesTieredOneTier', { picks }, locale)
       : displayString('word.rulesTieredTiers', { picks, tiers: tierCount }, locale);
-  const rosterSize = tierCount > 0 ? getTieredRosterSize(tierCount, picksPerTier) : null;
   return sentences([pick, formatCountedScores(countedScores, rosterSize, locale)], locale);
 }
 
@@ -99,9 +97,9 @@ function formatTieredRules({ countedScores, picksPerTier }: TieredRules, tierCou
  * A Clutch Card's rules (#2030): tiered rules over the event's player tier set, whose members are
  * players whatever the sport calls its competitors, so it words them as players.
  */
-function formatClutchCardRules({ countedScores, picksPerTier }: ClutchCardRules, tierCount: number, locale: string | null | undefined) {
+function formatClutchCardRules({ countedScores, picksPerTier }: ClutchCardRules, tiers: ContestTierCounts, locale: string | null | undefined) {
   const player = { one: displayString('word.player', { count: 1 }, locale), many: displayString('word.player', { count: 2 }, locale) };
-  return formatTieredRules({ contestType: ContestType.TIERED, countedScores, picksPerTier }, tierCount, player, locale);
+  return formatTieredRules({ contestType: ContestType.TIERED, countedScores, picksPerTier }, tiers, player, locale);
 }
 
 function formatBudgetRules({ countedScores, rosterSize }: BudgetRules, salaryCap: number | null, participant: SportNoun, locale: string | null | undefined) {
@@ -213,7 +211,8 @@ export function describeBracketRules(locale?: string | null) {
 /**
  * A contest's rules as one plain sentence, such as "Pick 1 golfer from each of 6 tiers. The best
  * 4 scores count." Keyed by contest type, so each new way of picking adds its own arm here.
- * `tierCount` is the event's; an event with no tiers yet still reads sensibly. `participant` is
+ * `tiers` are the contest's (`ContestTierCounts`, as the API answers them): an event with no tiers
+ * yet still reads sensibly, and every score counts where the scores that count fill the roster. `participant` is
  * what the event's sport calls a competitor. `salaryCap` is the event's too, named in a budget
  * sentence when it is known. `scoring` is the contest's or its setup's, as the API sends it beside
  * the rules: a pick'em's sentence says what a pick names and scores from its settings (#2018,
@@ -222,7 +221,7 @@ export function describeBracketRules(locale?: string | null) {
 export function formatContestRules(
   rules: ContestRules,
   scoring: ContestScoring,
-  tierCount: number,
+  tiers: ContestTierCounts,
   participant: SportNoun,
   salaryCap: number | null,
   locale?: string | null,
@@ -230,13 +229,13 @@ export function formatContestRules(
   const configuration = rulesToWord(rules, scoring);
   switch (configuration.contestType) {
     case ContestType.TIERED:
-      return formatTieredRules(configuration, tierCount, participant, locale);
+      return formatTieredRules(configuration, tiers, participant, locale);
     case ContestType.BUDGET_PICK:
       return formatBudgetRules(configuration, salaryCap, participant, locale);
     case ContestType.RANDOM_DRAW:
       return formatRandomDrawRules(configuration, participant, locale);
     case ContestType.CLUTCH_CARD:
-      return formatClutchCardRules(configuration, tierCount, locale);
+      return formatClutchCardRules(configuration, tiers, locale);
     case ContestType.PICK_EM:
       return describePickEmRules(configuration, locale);
     case ContestType.BRACKET:
@@ -251,10 +250,9 @@ export function formatContestRules(
 /**
  * How a knockout round-points contest scores, as members read it (#699, #2018): what a win in the
  * first round scores and how it grows each round, that a bye counts as a win (#2170) where the
- * contest scores the teams an entry holds, and the upset bonus. A bracket scores the entry's
- * picks, and a bye is never a pick, so its sentence leaves the bye out.
+ * contest scores the teams an entry holds, as the API says, and the upset bonus.
  */
-export function describeKnockoutRoundPoints(settings: KnockoutRoundPointsSettings, contestType: ContestType, locale?: string | null) {
+export function describeKnockoutRoundPoints(settings: KnockoutRoundPointsSettings, byeCountsAsWin: boolean, locale?: string | null) {
   const count = settings.pointsPerWin;
   const perRound = settings.roundMultiplier === 1
     ? displayString('word.rulesRoundWinSame', { count }, locale)
@@ -268,7 +266,7 @@ export function describeKnockoutRoundPoints(settings: KnockoutRoundPointsSetting
       : displayString('word.rulesUpsetBonusTimes', { bonus: settings.upsetBonusPerSeed }, locale);
   return sentences([
     perRound,
-    isPredictionContestType(contestType) ? '' : displayString('word.rulesByeCountsAsWin', undefined, locale),
+    byeCountsAsWin ? displayString('word.rulesByeCountsAsWin', undefined, locale) : '',
     upset,
   ], locale);
 }

@@ -62,6 +62,7 @@ function build(options: {
   const writes: RosterWrite[] = [];
   const rosters: SportLeagueRosterRepository = {
     findPositionCodes: jest.fn(async () => POSITION_CODES),
+    findPlayersOfTeams: jest.fn(async () => { throw new Error('The roster sync reads no event\'s players.'); }),
     findRosterIds: jest.fn(async () => ({
       providerId: 'provider-row',
       participantIdByTeamExternalId: new Map([['17', 'participant-kc']]),

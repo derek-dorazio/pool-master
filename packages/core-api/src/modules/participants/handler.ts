@@ -101,7 +101,7 @@ export function createParticipantHandlers(participantService: ParticipantService
     request: FastifyRequest<{ Params: { id: string } }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
 
     logger.debug(
       {
@@ -159,7 +159,7 @@ export function createParticipantHandlers(participantService: ParticipantService
     reply: FastifyReply,
   ) {
     const body = request.body;
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
 
     logger.debug(
       {
@@ -221,7 +221,7 @@ export function createParticipantHandlers(participantService: ParticipantService
     }>,
     reply: FastifyReply,
   ) {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
 
     logger.debug(
       {

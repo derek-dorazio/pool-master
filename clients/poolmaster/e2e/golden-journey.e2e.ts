@@ -185,8 +185,16 @@ test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
     await test.step('the manage pages load without an error state', async () => {
       await expect(page.getByTestId('account-menu-trigger')).toBeVisible();
       await page.goto('/manage');
-      await expect(page).toHaveURL(/\/manage\/sports(\?.*)?$/);
-      await expect(page.getByTestId('root-admin-manage-menu-sports')).toBeVisible();
+      // Manage opens on Findings (#3308), its Open tab; Starting soon is its second tab.
+      await expect(page).toHaveURL(/\/manage\/findings(\?.*)?$/);
+      await expect(page.getByTestId('root-admin-manage-menu-findings')).toBeVisible();
+      await expect(page.getByTestId('root-admin-sync-findings-table')).toBeVisible();
+      await expect(page.getByRole('alert')).toHaveCount(0);
+      await page.getByTestId('root-admin-findings-tab-starting-soon').click();
+      await expect(page).toHaveURL(/\/manage\/findings\/starting-soon(\?.*)?$/);
+      await expect(page.getByTestId('root-admin-starting-soon-table')).toBeVisible();
+      await expect(page.getByRole('alert')).toHaveCount(0);
+      await page.getByTestId('root-admin-manage-menu-sports').click();
       await expect(page.getByTestId('root-admin-sports-table')).toBeVisible();
       await expectListPageLoaded(page, '/manage/customers/leagues', 'root-admin-customer-leagues-page', 'root-admin-customer-leagues-table');
       await expectListPageLoaded(page, '/manage/customers/users', 'root-admin-customer-users-page', 'root-admin-customer-users-table');

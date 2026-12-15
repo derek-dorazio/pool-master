@@ -8,13 +8,14 @@ import { periodBody, resultBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { ContestStatus, RoundStatus, type SportEventContest, ContestType, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventParticipantStatus, type SportEvent, type SportEventOverview } from '@poolmaster/shared/domain';
+import { ContestStatus, RoundStatus, type SportEventContest, ContestType, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventParticipantStatus, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview } from '@poolmaster/shared/domain';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import type { SportEventServices } from '../../../packages/core-api/src/modules/events/wiring';
 import type { SeasonSlotSeats } from '../../../packages/core-api/src/modules/events/bracket-seat-service';
 import type { SlotResettlePlan } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
+import type { SlotStatusSetResult } from '../../../packages/core-api/src/modules/events/slot-status-service';
 import {
   IngestionService,
   type ProviderManualSyncSubmissionResult,
@@ -53,6 +54,9 @@ const RESETTLE_PLAN: SlotResettlePlan = {
 };
 const ISO = AT.toISOString();
 const EVENT_ID = '11111111-1111-4111-8111-111111111111';
+const CANCEL_CONSEQUENCE: SlotStatusMoveConsequence = {
+  toStatus: 'CANCELLED', settles: { contests: 3, leagues: 2 }, finishes: { contests: 1, leagues: 1 }, eventBecomes: null, undoable: false,
+};
 const boom = new Error('feed down');
 const admin = authUser('admin', { isRootAdmin: true, email: 'admin@example.test' });
 const member = authUser('member');
@@ -192,7 +196,7 @@ function fakes() {
   };
   const eventOverviews = { getEventOverview: fn<SportEventOverview | null>(EVENT_OVERVIEW), listEventPlayerField: fn<SportEventPlayerFieldRow[] | null>([PLAYER_ROW]) };
   const ingestion = { syncSportEvent: fn<ProviderManualSyncSubmissionResult>({ sport: Sport.GOLF, eventId: 'masters-2026', requestedKinds: ['FIELD'], submittedAt: AT, syncRuns: [] }) };
-  const slotStatuses = { setSlotStatus: fn({ changedCount: 1 }) };
+  const slotStatuses = { setSlotStatus: fn<SlotStatusSetResult>({ changedCount: 1, consequence: CANCEL_CONSEQUENCE }), statusMoves: fn<SlotStatusMoveConsequence[]>([CANCEL_CONSEQUENCE]) };
   const slotResettles = { preview: fn(RESETTLE_PLAN), resettle: fn(RESETTLE_PLAN) };
   const slotWindows = { setWindow: fn({ startsAt: new Date('2027-12-18T10:00:00.000Z'), endsAt: new Date('2027-12-21T12:00:00.000Z'), status: SlotWindowStatus.CONFIRMED }) };
   const typedServices: SportEventServices = {
@@ -233,7 +237,7 @@ describe('event reads: drafts and admin counts are a root admin\'s', () => {
   it('passes a root admin\'s list on as asked, with the admin counts', async () => {
     const { services, handlers } = fakes();
 
-    const reply = await callHandler(handlers.listEvents, stubRequest({ query: { sportLeagueId: 'pga' }, authUser: admin, contextLogger: false }));
+    const reply = await callHandler(handlers.listEvents, stubRequest({ query: { sportLeagueId: 'pga' }, authUser: admin }));
 
     expect(services.sportEvents.listEventsForAdmin).toHaveBeenCalledWith({ sportLeagueId: 'pga' });
     expect(services.sportEvents.listReleasedEvents).not.toHaveBeenCalled();
@@ -678,6 +682,19 @@ describe('a slot\'s status set by hand', () => {
     expect(slotStatuses.setSlotStatus).toHaveBeenCalledWith(expect.objectContaining({ seasonSlotId: 'slot-1', actorUserId: admin.userId }));
 
     await expect(callHandler(handlers.setEventSlotStatus, stubRequest({ params: slotParams, body: { toStatus: 'COMPLETED' } }))).rejects.toThrow('without a signed-in user');
+  });
+
+  it('answers the slot with what the move did and reads no event for it, null when the slot already had the status, and lists the moves the service offers with their consequences', async () => {
+    const { handlers, slotStatuses } = fakes();
+    const slotParams = { eventId: EVENT_ID, seasonSlotId: 'slot-1' };
+    const request = () => stubRequest({ params: slotParams, body: { toStatus: 'CANCELLED' }, authUser: admin });
+
+    await expect(callHandler(handlers.setEventSlotStatus, request())).resolves.toEqual(expect.objectContaining({ body: { seasonSlotId: 'slot-1', consequence: CANCEL_CONSEQUENCE } }));
+    slotStatuses.setSlotStatus.mockResolvedValueOnce({ changedCount: 0, consequence: null });
+    await expect(callHandler(handlers.setEventSlotStatus, request())).resolves.toEqual(expect.objectContaining({ body: { seasonSlotId: 'slot-1', consequence: null } }));
+
+    await expect(callHandler(handlers.listEventSlotStatusMoves, stubRequest({ params: slotParams }))).resolves.toEqual(expect.objectContaining({ body: { seasonSlotId: 'slot-1', moves: [CANCEL_CONSEQUENCE] } }));
+    expect(slotStatuses.statusMoves).toHaveBeenCalledWith(EVENT_ID, 'slot-1');
   });
 });
 

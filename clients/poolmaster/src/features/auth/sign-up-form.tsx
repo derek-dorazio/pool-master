@@ -10,7 +10,6 @@ import { ApiError, extractErrorMessage } from "@/lib/errors";
 import { getLogger } from "@/lib/logger";
 import { useInvalidatingMutation } from "@/lib/mutation-hooks";
 import { requestMaxLength, requestMinLength } from "@/features/shared/ui/request-bounds";
-import { QueryKeys } from "@/lib/query-keys";
 import {
   Notice,
   Button,
@@ -22,6 +21,7 @@ import {
 } from "@/features/shared/ui";
 import { setAuthSessionUser, type AuthSessionUser } from "./auth-session-cache";
 import { signUpWithDisplayPreferences } from "./signup-display-preferences";
+import { leagueListReads } from '@/features/leagues/use-leagues-query';
 
 const FIRST_NAME_MAX = requestMaxLength(RegisterRequestSchema.shape.firstName);
 const LAST_NAME_MAX = requestMaxLength(RegisterRequestSchema.shape.lastName);
@@ -146,8 +146,9 @@ export function SignUpForm({
       );
       onRegistered(user);
     },
-    // A co-owner invitation joins a league and a team in the same request.
-    invalidates: [QueryKeys.leagues.list, QueryKeys.leagueTeams.all],
+    // A co-owner invitation joins a league and a team in the same request. Nothing read before
+    // sign-up holds that league's teams (they need a session), so only the leagues list goes stale.
+    invalidates: leagueListReads(),
     onError: (error) => {
       const payload = { action: "auth.register.failed", data: { hasTeamInvitation: !asksForEmail }, err: error };
       if (error instanceof ApiError) {

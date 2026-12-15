@@ -1,12 +1,13 @@
 import {
   EMAIL_SETTINGS,
   EmailSender,
-  EmailService,
   UnsubscribeTokens,
+  createEmailService,
+  type EmailService,
   type EmailServiceOptions,
   type MailDeliveryProvider,
 } from '../../packages/core-api/src/modules/email';
-import { PlanEntitlementsService } from '../../packages/core-api/src/modules/plans/plan-entitlements-service';
+import { createPlanEntitlements } from '../../packages/core-api/src/modules/plans/wiring';
 import { PLAN_SETTINGS } from '../../packages/core-api/src/modules/plans/plan-settings';
 import {
   inMemoryEmailMessages,
@@ -27,10 +28,10 @@ export const TEST_UNSUBSCRIBE: EmailServiceOptions['unsubscribe'] = {
  * What each plan has under PLAN_CONFIG's defaults, for an EmailService in a test: only `forPlan`
  * is used, so no league is ever looked up.
  */
-export const TEST_PLAN_ENTITLEMENTS: EmailServiceOptions['planEntitlements'] = new PlanEntitlementsService({
-  leagues: { findById: () => Promise.resolve(null) },
-  readConfig: () => PLAN_SETTINGS.defaults({}),
-});
+export const TEST_PLAN_ENTITLEMENTS: EmailServiceOptions['planEntitlements'] = createPlanEntitlements(
+  { leagues: { findById: () => Promise.resolve(null) } },
+  () => PLAN_SETTINGS.defaults({}),
+);
 
 /**
  * The real EmailService and EmailSender over an in-memory outbox and a test transport, with
@@ -44,10 +45,7 @@ export function emailServiceOver(
 ): EmailService {
   const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
   const sender = new EmailSender({ now: () => new Date(), messages, transport, readConfig });
-  return new EmailService({ now: () => new Date(),
-    messages,
-    suppressions: inMemoryEmailSuppressions(),
-    optOuts: inMemoryEmailOptOuts(),
+  return createEmailService({ emailMessages: messages, emailSuppressions: inMemoryEmailSuppressions(), emailOptOuts: inMemoryEmailOptOuts() }, { now: () => new Date(),
     unsubscribe: TEST_UNSUBSCRIBE,
     providerName: transport.providerName,
     readConfig,
@@ -70,10 +68,7 @@ export async function deliverQueuedEmail(): Promise<void> {
  */
 export function emailServiceInto(messages: InMemoryEmailMessages = inMemoryEmailMessages()): EmailService {
   const config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
-  return new EmailService({ now: () => new Date(),
-    messages,
-    suppressions: inMemoryEmailSuppressions(),
-    optOuts: inMemoryEmailOptOuts(),
+  return createEmailService({ emailMessages: messages, emailSuppressions: inMemoryEmailSuppressions(), emailOptOuts: inMemoryEmailOptOuts() }, { now: () => new Date(),
     unsubscribe: TEST_UNSUBSCRIBE,
     providerName: 'smtp',
     readConfig: () => config,

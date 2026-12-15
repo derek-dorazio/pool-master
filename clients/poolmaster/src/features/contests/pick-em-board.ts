@@ -1,9 +1,9 @@
 import { MatchStatus } from '@poolmaster/shared/domain';
 import { displayString } from '@poolmaster/shared/display-strings';
-import type { PickEmLeaderboardResponse, SportEventRoundMatchDto, SportEventParticipantDto } from '@/lib/api';
+import type { PickEmBoardGameDto, PickEmLeaderboardResponse, SportEventParticipantDto } from '@/lib/api';
 import { formatPlace, type PeekFact } from '@/features/shared/ui';
 import { logger } from '@/lib/logger';
-import { billedSides, isTied, opposingSide, winningSide } from '@/lib/match-sides';
+import { billedPickSides, isTied, opposingSide, winningSide } from '@/lib/match-sides';
 
 /**
  * The pick'em season board's pieces (#1751), apart from how they are drawn: each week's cell for
@@ -69,51 +69,63 @@ export function pickEmWeekCell(week: PickEmBoardWeek, cell: PickEmBoardEntryWeek
   };
 }
 
+/** A week's game as the API sends it (#3140): the board's current week, or a week's pick screen. */
+type WeekGame = Pick<PickEmBoardGameDto, 'sportEventRoundMatchId' | 'status' | 'kickoff' | 'kickoffScheduled'> & { sides: readonly WeekGameSide[] };
+type WeekGameSide = PickEmBoardGameDto['sides'][number];
+type WeekGameTeam = NonNullable<WeekGameSide['team']>;
+
 /** One of the week's games: its id and status (for the shared Postponed chip, #1791) as the API sends them. */
-export interface PickEmBoardGame extends Pick<SportEventRoundMatchDto, 'id' | 'status'> {
+export interface PickEmBoardGame extends Pick<WeekGame, 'status'> {
+  id: string;
   /** "BUF at KC", or "BUF vs KC" at a neutral site. */
   matchup: string;
   /** The result ("KC 27–20"), "Playing now", or the kickoff. */
   progress: string;
 }
 
-/**
- * The week's games an opened entry lists, in kickoff order: each named by its teams, with its
- * result once played, else when it kicks off (a postponed game's new time, once set). A cancelled
- * game is not one of the week's games.
- */
-export function pickEmBoardGames(
-  matches: readonly SportEventRoundMatchDto[],
-  teamName: (fieldRowId: string | null) => string,
-  formatKickoff: (startsAt: string) => string,
-): PickEmBoardGame[] {
-  return [...matches]
-    .filter((match) => match.status !== MatchStatus.CANCELLED)
-    .sort((left, right) => (Date.parse(left.scheduledDate ?? '') || 0) - (Date.parse(right.scheduledDate ?? '') || 0) || left.roundNumber - right.roundNumber || left.matchNumber - right.matchNumber)
-    .map((match) => {
-      const { first, second, isNeutralSite } = billedSides(match);
-      const joiner = isNeutralSite ? displayString('word.matchupVs') : displayString('word.matchupAt');
-      const matchup = `${teamName(first?.sportEventParticipantId ?? null)} ${joiner} ${teamName(second?.sportEventParticipantId ?? null)}`;
-      return { id: match.id, matchup, progress: gameProgress(match, teamName, formatKickoff), status: match.status };
-    });
+/** A team as a game row names it: by its short name where it has one, so a game fits a phone row. */
+function teamLabel(team: Pick<WeekGameTeam, 'name' | 'shortName'>): string {
+  return team.shortName ?? team.name;
 }
 
-function gameProgress(match: SportEventRoundMatchDto, teamName: (fieldRowId: string | null) => string, formatKickoff: (startsAt: string) => string): string {
-  if (match.status === MatchStatus.COMPLETED) {
-    const winner = winningSide(match);
-    const loser = winner && opposingSide(match, winner.sideNumber);
+/** A side's team as a game row names it, or that it is still to be decided. */
+function sideLabel(side: WeekGameSide | undefined): string {
+  return side?.team ? teamLabel(side.team) : displayString('page.contests.pickEmBoardToBeDecided');
+}
+
+/**
+ * The week's games an opened entry lists, in the order the API sends them (its pick screen's: by
+ * kickoff), each named by its teams, with its result once played, else when it kicks off.
+ */
+export function pickEmBoardGames(games: readonly WeekGame[], formatKickoff: (startsAt: string) => string): PickEmBoardGame[] {
+  return games.map((game) => {
+    const { first, second, isNeutralSite } = billedPickSides(game);
+    const joiner = isNeutralSite ? displayString('word.matchupVs') : displayString('word.matchupAt');
+    return { id: game.sportEventRoundMatchId, matchup: `${sideLabel(first)} ${joiner} ${sideLabel(second)}`, progress: gameProgress(game, formatKickoff), status: game.status };
+  });
+}
+
+function gameProgress(game: WeekGame, formatKickoff: (startsAt: string) => string): string {
+  if (game.status === MatchStatus.COMPLETED) {
+    const winner = winningSide(game);
+    const loser = winner && opposingSide(game, winner.sideNumber);
     if (winner && loser && winner.score !== null && loser.score !== null) {
-      return `${teamName(winner.sportEventParticipantId)} ${String(winner.score)}${SCORE_DASH}${String(loser.score)}`;
+      return `${sideLabel(winner)} ${String(winner.score)}${SCORE_DASH}${String(loser.score)}`;
     }
-    const { first, second } = billedSides(match);
-    if (isTied(match) && first?.score != null && second?.score != null) {
+    const { first, second } = billedPickSides(game);
+    if (isTied(game) && first?.score != null && second?.score != null) {
       return displayString('page.contests.pickEmBoardTie', { score: `${String(second.score)}${SCORE_DASH}${String(first.score)}` });
     }
   }
-  if (match.status === MatchStatus.IN_PROGRESS) {
+  if (game.status === MatchStatus.IN_PROGRESS) {
     return displayString('page.contests.pickEmBoardPlayingNow');
   }
-  return match.scheduledDate === null ? displayString('page.contests.pickEmBoardTimeToBeSet') : formatKickoff(match.scheduledDate);
+  return game.kickoffScheduled ? formatKickoff(game.kickoff) : displayString('page.contests.pickEmBoardTimeToBeSet');
+}
+
+/** The week's teams by field row, as its game rows name them: what a pick, which names a field row, is shown as. */
+export function teamNamesOfGames(games: readonly WeekGame[]): ReadonlyMap<string, string> {
+  return new Map(games.flatMap((game) => game.sides.flatMap((side) => (side.team ? [[side.team.sportEventParticipantId, teamLabel(side.team)] as const] : []))));
 }
 
 /** The field's teams by field row, by short name where a team has one, so a game fits a phone row. */

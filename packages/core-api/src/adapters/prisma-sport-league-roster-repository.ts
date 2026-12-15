@@ -4,12 +4,24 @@
  */
 
 import type { PrismaClient } from '@prisma/client';
-import type { RosterIds, RosterPositionCode, RosterWrite, SportLeagueRosterRepository } from '@poolmaster/shared/db';
+import type { RosteredPlayer, RosterIds, RosterPositionCode, RosterWrite, SportLeagueRosterRepository } from '@poolmaster/shared/db';
 import { ParticipantStatus, ParticipantType, type ProviderCode } from '@poolmaster/shared/domain';
+import { createParticipants, updateParticipant } from './prisma-participant-repository';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
+import { lockSeasonRosterRowsOfPlayers } from './roster-row-lock';
 
 export class PrismaSportLeagueRosterRepository implements SportLeagueRosterRepository {
   constructor(private readonly prisma: PrismaClient) {}
+
+  async findPlayersOfTeams(input: { sportLeagueId: string; sportLeagueSeasonId: string; teamIds: readonly string[] }): Promise<RosteredPlayer[]> {
+    if (input.teamIds.length === 0) return [];
+    const rows = await this.prisma.sportLeagueSeasonParticipantTeam.findMany({
+      // The teams' players, through each team's row in the Season (#2337).
+      where: { sportLeagueId: input.sportLeagueId, sportLeagueSeasonId: input.sportLeagueSeasonId, seasonTeam: { participantId: { in: [...input.teamIds] } } },
+      select: { participantId: true, seasonTeam: { select: { participantId: true } } },
+    });
+    return rows.map((row) => ({ playerParticipantId: row.participantId, teamId: row.seasonTeam.participantId }));
+  }
 
   async findPositionCodes(sportLeagueProviderMappingId: string): Promise<RosterPositionCode[]> {
     const rows = await this.prisma.sportLeaguePositionProviderMapping.findMany({
@@ -70,15 +82,16 @@ export class PrismaSportLeagueRosterRepository implements SportLeagueRosterRepos
     // A row's team is one of its own Season's teams: the Season team key refuses any other (#2337).
     const { sportLeagueId, sportLeagueSeasonId, providerId, seenAt } = write;
     await this.prisma.$transaction([
-      this.prisma.participant.createMany({
-        data: write.newPlayers.map((player) => ({
-          id: player.participantId,
-          sportLeagueId,
-          participantType: ParticipantType.INDIVIDUAL,
-          name: player.name,
-          status: ParticipantStatus.ACTIVE,
-        })),
-      }),
+      // The rows this write moves or marks seen, locked first in id order (#3302): the rating job
+      // writes the same rows, and a writer taking them in its own order would deadlock with it.
+      lockSeasonRosterRowsOfPlayers(this.prisma, sportLeagueSeasonId, [...new Set([...write.movedRows.map((row) => row.participantId), ...write.seenPlayerIds])]),
+      createParticipants(this.prisma, write.newPlayers.map((player) => ({
+        id: player.participantId,
+        sportLeagueId,
+        participantType: ParticipantType.INDIVIDUAL,
+        name: player.name,
+        status: ParticipantStatus.ACTIVE,
+      }))),
       this.prisma.participantProviderMapping.createMany({
         data: write.newPlayers.map((player) => ({
           participantId: player.participantId,
@@ -89,8 +102,8 @@ export class PrismaSportLeagueRosterRepository implements SportLeagueRosterRepos
           lastSeenAt: seenAt,
         })),
       }),
-      // poolmaster-allow-query-in-loop: the players one roster renames, each row its own value (waits on #2835)
-      ...write.renamedPlayers.map((player) => this.prisma.participant.update({ where: { id: player.participantId }, data: { name: player.name } })),
+      // The players one roster renames, each row its own value (waits on #2835).
+      ...write.renamedPlayers.map((player) => updateParticipant(this.prisma, player.participantId, { name: player.name })),
       // A Season's first roster is every player's row at once: one statement, however many.
       this.prisma.sportLeagueSeasonParticipantTeam.createMany({
         data: write.newRows.map((row) => ({ sportLeagueId, sportLeagueSeasonId, ...row, lastSeenAt: seenAt })),

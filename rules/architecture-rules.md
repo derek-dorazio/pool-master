@@ -629,10 +629,10 @@ can see. The suites themselves are governed by `testing-rules.md` §2 *Test Laye
 | `shared/domain` | The fields an entity has; the values its enums may take | Storage (`passwordHash` is deliberately absent from `User`), transport, authorization. **No imports** | Unit tests over the vocabulary itself — that the enum a DTO validates against and the enum an adapter maps to are the same enum. Prisma surfaces enum *member names* (`TWELVE_HOUR`) while the domain holds *values* (`12H`), so this is a real check, not a tautology |
 | `shared/db/ports.ts` | One interface per aggregate, written entirely in domain terms; queries named for the question they answer | Paging (`domain-model-conventions-rules.md` §16 *No Paging In The API*), Prisma types, secrets | Nothing of their own. They are interfaces; their tests are their adapters' |
 | `core-api/src/adapters` | `where`, `select`, `orderBy`, row→domain mapping, the null/undefined boundary. The only place that knows a Prisma row, and the only place enum mapping happens | Business rules, authorization, anything spanning aggregates | Integration tests against **real Postgres, no mocks**. This is the one layer where a mock proves nothing |
-| `core-api/src/modules/<object>` | The operations: guards and their order, idempotence, what shares a transaction, which side effects follow a write, which typed error each failure raises | HTTP — a service never sees a `request`, never sets a cookie, never picks a status code. A Prisma client, a Prisma call or a job queue. There are no exceptions: a multi-table operation is one repository method, and credentials have their own small port. The calls that remain are #3004's to move, and no new one is added | Unit tests per service, with port fakes |
+| `core-api/src/modules/<object>` | The operations: guards and their order, idempotence, what shares a transaction, which side effects follow a write, which typed error each failure raises | HTTP — a service never sees a `request`, never sets a cookie, never picks a status code. A Prisma client, a Prisma call or a job queue. There are no exceptions: a multi-table operation is one repository method, and credentials have their own small port | Unit tests per service, with port fakes |
 | `core-api/src/mappers` | One projection per object: field selection and `Date → ISO string` | Anything conditional on the caller | The contract-verification suites, which parse real responses against the DTO schema — a stronger check than asserting a mapper's return against a literal |
 | `shared/dto` | Zod schemas, their inferred types, and the `registerSchema` call that publishes each as a named OpenAPI component | Viewer context (below); per-caller variants | Unit tests over the generated artifacts: that every registered component is published, and that the generator emits `| null` where the schema says nullable |
-| `<object>/routes.ts` | Path, method, schema refs and the route's declared `access`. It receives its services | Logic, and construction: a route file builds no adapter and calls no `getAppPrisma()` (the route files that still do are #3004's to move). A route declares; it does not decide or wire | Contract-verification integration (does the response still match its schema) and functional suites driven through the **generated SDK** (does the published contract and the client still agree) |
+| `<object>/routes.ts` | Path, method, schema refs and the route's declared `access`. It receives its services | Logic, and construction: a route file builds no adapter and calls no `getAppPrisma()`. A route declares; it does not decide or wire | Contract-verification integration (does the response still match its schema) and functional suites driven through the **generated SDK** (does the published contract and the client still agree) |
 | The composition root (`core-api/src/composition/`: `adapters.ts`, `services.ts`, `app.ts`, called by `index.ts`) | Building every adapter once, in `buildAdapters`, whose result `Adapters` names each one by its port; building every service, job handler and scheduler and registering every plugin and module, in `composeApp(app, adapters, edges)`, which starts nothing and takes every edge of the process (the clock, the environment, the job lock, the provider registry, the process-wide caches) as a required argument; and handing ports, the clock, the domain events and, to sweeps and the admin and webhook routes only, a job starter. The only place that knows both an interface and its implementation. The root calls a service's constructor itself, in one place per service: `composeApp`, or for a service a test also builds by itself an assembly function in `composition/services.ts` (`buildXService(adapters, deps)`, where `deps` is the service's own `Deps` type without its ports) that `composeApp` and the test both call, the test with the doubles it needs. `index.ts` builds the process's edges, calls `composeApp`, and alone starts the job runner, the schedulers and the listener; the integration suite's app (`tests/integration/helpers.ts`) calls the same `composeApp` with test edges and runs the handlers it lists from the map `composeApp` returns. Neither file constructs a service or an adapter. A read cache a route keeps is built by the root and handed in as a required option, keyed from the route's typed query. A module keeps a `wiring.ts` only where it assembles something of the module's own from ports (several services that share dependencies, or a closure over a reader); it takes the service's own `Deps` type, builds no adapter, and imports nothing from `adapters/`, `composition/` or `@prisma/client`. A module that needs another module's service receives it as an argument | Logic. `composition/adapters.ts` holds constructions only, one per adapter class, each declared as its port | The app starting: every suite that boots the real app (functional, browser, full season) fails if a service is handed the wrong thing, and the compiler refuses a missing or mistyped port |
 | `plugins/` and `core/` | Cross-cutting Fastify plugins; process-level helpers with no domain content | Domain content. Root-admin operations live in the module of what they administer — `admin` is a permission, not a place | The suites of whatever they cut across |
 
@@ -761,22 +761,20 @@ model's unique keys (read from the Prisma DMMF) with a plain value.
   holds no such relation (a row of columns, a `*Many` input); a tabled model's delegate is never
   kept in a variable, passed on or reached by a computed key outside its owner. Contest, contest
   entry slot, sport event, Season slot, Season competition and phase, Match and Game, account,
-  league and squad membership, and league and team-owner invitation status are held this way; a
-  status the feed or a root admin sets
-  gets an any-to-any table and the same one writer. The other statuses follow (#3160), and
-  until each has its table the next bullet holds it.
-- **A status column with no table yet moves only through a guarded write.** A write that sets a status (a column
-  named `status` or `…Status`) names the status it moves from in its `where` (`updateMany`, or
-  `updateManyAndReturn` to answer the row), so a request that read the row before another
-  committed matches nothing instead of overwriting it, and the method answers whether its move
-  won (null or false); the caller refuses the loser with its typed error. Where a status is not a
-  state the row moves through by request (the feed's value replacing the last one, an attribute
-  an admin sets to anything, rows already locked in the same transaction), the method's JSDoc
-  says so on a line starting `Unguarded:` with the reason, and review holds the reason. New code
-  adds no `Unguarded:` line: it gives the status a table.
-  `poolmaster/guarded-status-writes` holds this in `packages/core-api/src`. The defect it
-  prevents: an invitation revoke read PENDING, an accept committed, and the revoke's write by id
-  left the invitation REVOKED with the invitee seated (#2981).
+  league and squad membership, league and team-owner invitation, championship year, cup,
+  background job, email message and provider sync run status are held this way (a job's or an
+  email's claim takes the rows `FOR UPDATE SKIP LOCKED` and then moves them by a guarded write in
+  the same transaction). A status the feed or a root admin sets gets an any-to-any table and
+  the same one writer, whose column writers take the status with the other columns, since every
+  move is declared: a participant's roster status, a field row's place in its event, a FIELD side
+  result's status, a standing's status and a provider sync finding's status (a root admin's choice
+  can still race the sync, #3022). A Season slot's window status is any to any too, but
+  its column writers refuse it: `writeSlotWindow` sets a window with its dates, and
+  `moveSlotWindowStatus` confirms a guessed one by a guarded move. Every enum status column in the
+  schema has a table and an owner: the rule refuses to run when one has none, so a new status
+  column arrives with its table. The defect a guarded move prevents: an invitation revoke read
+  PENDING, an accept committed, and the revoke's write by id left the invitation REVOKED with the
+  invitee seated (#2981).
 - **Name what it answers.** The name says which question and for whom
   (`findNotifiedEventsOfGames`, not `findEvents(query)`), so a reader and a reviewer can tell
   what the function must and must not return without reading its body.
@@ -798,7 +796,10 @@ when it answers and roll back together when it throws, so no failure leaves half
 
 - **Where it opens.** The `unit-of-work` plugin wraps the handler of every POST, PUT, PATCH and
   DELETE route; the background job runner wraps each handler with the job's outcome; each
-  sweep's pass (`LockedSweep`) is one. GET, HEAD and OPTIONS handlers run with none. A service
+  sweep's pass (`LockedSweep`) is one. GET, HEAD and OPTIONS handlers run with none, and so does
+  a POST whose route declares `changesNothing: true` (a read whose question is a body, such as a
+  preview): a write in it throws, and the auth guard writes `x-changes-nothing` into the API
+  document from the same declaration, so the web gets query options for it. A service
   never opens or passes a transaction: repositories are built with the app's client
   (`unitOfWorkClient`), which hands each call to the open unit of work. A `$transaction(fn)`
   inside one joins it.

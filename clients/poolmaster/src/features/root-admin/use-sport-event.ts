@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { getSeasonSlotBracketSeats, getSeasonSlotGames, listEventPlayerField, listEventSlotTiebreakers } from '@/lib/api';
+import { getSeasonSlotBracketSeats, getSeasonSlotGames, listEventPlayerField, listEventSlotStatusMoves, listEventSlotTiebreakers } from '@/lib/api';
 import { sportEventRoundsQueryOptions } from '@/features/contests/use-bracket-round-label';
 import type {
   SportEventPlayerFieldRowDto,
   SeasonSlotBracketSeatsDto,
   SeasonSlotGamesDto,
+  SlotStatusMoveConsequenceDto,
   SportEventSlotTiebreakerDto,
 } from '@/lib/api';
 import { QueryKeys } from '@/lib/query-keys';
@@ -92,6 +93,24 @@ export function useSportEventSlotTiebreakersQuery(eventId: string) {
       return response.data.slots;
     },
     enabled: eventId !== '',
+    retry: false,
+  });
+}
+
+/**
+ * What each status a root admin may set the slot to now will do (#3300), read when a confirm
+ * opens and again each time one does: the counts are the API's, as of the read.
+ */
+export function useEventSlotStatusMovesQuery(eventId: string, seasonSlotId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: QueryKeys.rootAdmin.manageSport.slotStatusMoves(eventId, seasonSlotId),
+    queryFn: async (): Promise<SlotStatusMoveConsequenceDto[]> => {
+      const response = await listEventSlotStatusMoves({ path: { eventId, seasonSlotId } });
+      return response.data.moves;
+    },
+    enabled,
+    staleTime: 0,
+    gcTime: 0,
     retry: false,
   });
 }

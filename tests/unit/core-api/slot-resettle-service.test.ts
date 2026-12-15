@@ -39,7 +39,7 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
   /** The slot's Matches: on a head-to-head event, one not decided means its games no longer complete it. */
   matchStatuses?: MatchStatus[];
 } = {}) {
-  const slot: SlotStatusState = { seasonSlotId: SLOT, seasonCompetitionId: 'competition-1', sportLeagueId: 'nfl', status, isTestData: false, feedFinal: true, matchStatuses };
+  const slot: SlotStatusState = { seasonSlotId: SLOT, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'nfl', status, isTestData: false, feedFinal: true, matchStatuses };
   const jobRows = inMemoryBackgroundJobs();
   const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart });
   const enqueueAll = jest.spyOn(queue, 'enqueueAll');

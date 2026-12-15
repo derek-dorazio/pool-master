@@ -5,6 +5,16 @@
  * An entry picks from every tier of the event.
  */
 
+/**
+ * A contest's tiers as its rules sentence words them (#3162): how many tiers its pick set has (0
+ * while it has none, and for a contest that does not pick by tier) and the roster they make at its
+ * picks per tier, null when there is none to tell.
+ */
+export interface ContestTierCounts {
+  tierCount: number;
+  rosterSize: number | null;
+}
+
 /** How many golfers a full tiered entry holds. */
 export function getTieredRosterSize(tierCount: number, picksPerTier: number): number {
   return tierCount * picksPerTier;
@@ -41,4 +51,13 @@ export function tieredRosterChoices(tierSizes: readonly number[]): TieredRosterC
     rosterSize: getTieredRosterSize(tierSizes.length, index + 1),
     countedScoresDefault: getDefaultCountedScores(tierSizes.length, index + 1),
   }));
+}
+
+/**
+ * A tiered or Clutch Card contest's tier counts (#3162): its set's `tierCount` tiers and the roster
+ * they make at `picksPerTier`; no roster while the set has no tiers. The one place the API works
+ * them out for a contest's rules sentence, so no reader multiplies them itself.
+ */
+export function contestTierCounts(tierCount: number, picksPerTier: number | null): ContestTierCounts {
+  return { tierCount, rosterSize: picksPerTier === null || tierCount === 0 ? null : getTieredRosterSize(tierCount, picksPerTier) };
 }

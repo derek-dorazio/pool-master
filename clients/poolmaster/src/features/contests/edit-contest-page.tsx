@@ -33,6 +33,7 @@ import { ContestRulesFields } from './contest-rules-fields';
 import {
   CONTEST_RULES_FORM_SHAPE,
   parseContestRules,
+  tieredRosterSizeFor,
   toContestRulesValues,
   type ContestRulesBounds,
   type ContestRulesDraft,
@@ -103,9 +104,9 @@ function EditContestForm({
   const logger = getLogger().child({ feature: 'edit-contest-page' });
   const navigate = useNavigate();
   const contestPath = buildLeagueAdminContestPath(leagueCode, contest.id);
-  // Every event of a tiered contest has the same number of tiers; the server checks it.
   const firstEvent = managedContest.sportEvents.at(0);
-  const tierCount = firstEvent?.effectiveTiers.length ?? 0;
+  // The contest's tiers, as the API counts them.
+  const { tierCount } = managedContest;
   // The API's bounds on the rules (#2107): the contest's limits and its first event's tiers' choices.
   const bounds: ContestRulesBounds = { limits: managedContest.rulesLimits, fixedEntryLimit: managedContest.fixedEntryLimit, tieredRosterChoices: firstEvent?.tieredRosterChoices ?? [] };
   const { participant } = sportVocabulary(event);
@@ -178,7 +179,13 @@ function EditContestForm({
 
   const parsedPreview = parseRules(values);
   const previewRules = parsedPreview.configuration
-    ? membersWillSeeRules(parsedPreview.configuration, parsedPreview, { participant, salaryCap, tierCount })
+    ? membersWillSeeRules(parsedPreview.configuration, parsedPreview, {
+      participant,
+      salaryCap,
+      // The roster the typed picks per tier make, as the API's choices for the event say.
+      tiers: { tierCount, rosterSize: tieredRosterSizeFor(values.picksPerTier, bounds.tieredRosterChoices) },
+      byeCountsAsWin: managedContest.byeCountsAsWin,
+    })
     : null;
 
   const errorMessage = rulesError

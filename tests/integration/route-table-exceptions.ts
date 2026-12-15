@@ -42,7 +42,6 @@ const LIFECYCLE = 'A lifecycle action: a league is deleted only once inactive, a
 const REVOCATION = 'A revocation takes access away, the direction an inactive league allows: an old invite stops working.';
 const ROOT_ADMIN_ONLY = 'Root admin only: the commissioner is refused by role first; the root admin check covers the inactive league.';
 const INVITATIONS_INACTIVE = 'Invitations refuse an inactive league with their own typed code, LEAGUE_INACTIVE, which the web app shows as "reactivate it first".';
-const PREVIEW = 'A preview writes nothing: it is a POST only because it carries the unsaved setup form, so it answers an inactive league\'s commissioner as any other read does.';
 const ROOT_ADMIN_BILLING = 'A root admin\'s free grant on the league\'s plan or a contest\'s size is taken in an inactive league too, so the league comes back with it (#2694: "Reactivating soon").';
 const REPEATABLE = 'Each send is a new row by design, with no key that makes two the same: a repeat afterwards makes another too. A double tap is held off by the pending state the web shows while it waits (react-ui-rules.md *Pending UI Is Required*).';
 const ALREADY_INACTIVE = 'Inactivating an inactive league is refused as already done.';
@@ -64,8 +63,6 @@ export const ROUTE_TABLE_EXCEPTIONS: readonly RouteTableException[] = [
   ...bothCallers('inactivateLeague', ALREADY_INACTIVE, { status: 400, code: 'LEAGUE_ALREADY_INACTIVE' }),
   ...bothCallers('revokeInviteLink', REVOCATION),
   ...bothCallers('revokeSquadOwnerInvitation', REVOCATION),
-  ...bothCallers('previewRosterPicks', PREVIEW),
-  ...bothCallers('previewGamePicks', PREVIEW),
   ...bothCallers('sendLeagueInvitations', INVITATIONS_INACTIVE, { status: 400, code: 'LEAGUE_INACTIVE' }),
   ...bothCallers('resendLeagueInvitation', INVITATIONS_INACTIVE, { status: 409, code: 'LEAGUE_INACTIVE' }),
   ...bothCallers('generateInviteLink', INVITATIONS_INACTIVE, { status: 400, code: 'LEAGUE_INACTIVE' }),

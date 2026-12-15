@@ -35,7 +35,7 @@ function slug(name: string): string {
 /** Every team of the bracket, by name. */
 export const TOURNAMENT_TEAMS: ReadonlyMap<string, Team> = new Map(REGIONS.flatMap((region) => NAMES[region].map((name, index) => {
   const seedNumber = SEED_ORDER[index];
-  return [name, { sportEventParticipantId: `sep-${slug(name)}`, participantId: `participant-${slug(name)}`, name, seedNumber }] as const;
+  return [name, { sportEventParticipantId: `sep-${slug(name)}`, participantId: `participant-${slug(name)}`, name, shortName: null, seedNumber }] as const;
 })));
 
 function teamNamed(name: string): Team {
@@ -93,6 +93,7 @@ export function tournamentGames({
         slot: TOURNAMENT_ROUND_SLOTS[roundNumber - 1] ?? TOURNAMENT_ROUND_SLOTS[0],
         isFinal: roundNumber === TOURNAMENT_ROUND_SLOTS.length,
         kickoff: '2026-03-20T16:00:00.000Z',
+        kickoffScheduled: true,
         status: played ? 'COMPLETED' : 'SCHEDULED',
         isNeutralSite: true,
         ...seedGroupOf(regionSize >= 2 ? REGIONS[Math.floor(index / regionSize)] : null),

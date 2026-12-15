@@ -121,7 +121,7 @@ function lifecycleService(
     contestSettlement: settlement ?? NO_SETTLE_JOBS.contestSettlement,
     jobs: queue,
     activeJobs: jobTableOf(queue),
-    slots: { findBySportEvent: async (sportEventId) => [{ seasonSlotId: 'season-slot-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status: slotStatus, isTestData: false, feedFinal: true, matchStatuses: [] }].filter(() => sportEventId === 'sport-event-1') },
+    slots: { findBySportEvent: async (sportEventId) => [{ seasonSlotId: 'season-slot-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status: slotStatus, isTestData: false, feedFinal: true, matchStatuses: [] }].filter(() => sportEventId === 'sport-event-1') },
   }, () => clockAt ?? new Date(), logger);
   // Each job as the runner ends it: the jobs it answers are written through the queue, in one insert.
   const ended = <Payload>(answer: (payload: Payload) => Promise<BackgroundJobAnswer>) =>

@@ -59,7 +59,7 @@ describe('team route handlers: success', () => {
     const handlers = handlersOver(fake);
 
     const list = await callHandler(handlers.listSquads, operations.listSquads.request());
-    const one = await callHandler(handlers.getSquad, stubRequest({ params, authUser: admin, contextLogger: false }));
+    const one = await callHandler(handlers.getSquad, stubRequest({ params, authUser: admin }));
 
     expect(fake.listSquads).toHaveBeenCalledWith('league-1', 'user-1');
     expect(fake.getSquad).toHaveBeenCalledWith('league-1', 'squad-1', 'admin');
@@ -72,7 +72,7 @@ describe('team route handlers: success', () => {
     const handlers = handlersOver(fake);
 
     const created = await callHandler(handlers.createSquad, operations.createSquad.request());
-    await callHandler(handlers.createSquad, stubRequest({ params: { id: 'league-1' }, body: {}, authUser: me, contextLogger: false }));
+    await callHandler(handlers.createSquad, stubRequest({ params: { id: 'league-1' }, body: {}, authUser: me }));
 
     expect(created).toMatchObject({ statusCode: 201, body: { squad } });
     expect(fake.createSquad.mock.calls).toEqual([
@@ -85,9 +85,9 @@ describe('team route handlers: success', () => {
     const fake = squadService();
     const handlers = handlersOver(fake);
 
-    const updated = await callHandler(handlers.updateSquad, stubRequest({ params, body: { iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }, authUser: admin, squadActor: adminActor, contextLogger: false }));
-    const inactivated = await callHandler(handlers.inactivateSquad, stubRequest({ params, authUser: me, contextLogger: false }));
-    const deleted = await callHandler(handlers.deleteSquad, stubRequest({ params, authUser: admin, contextLogger: false }));
+    const updated = await callHandler(handlers.updateSquad, stubRequest({ params, body: { iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }, authUser: admin, squadActor: adminActor }));
+    const inactivated = await callHandler(handlers.inactivateSquad, stubRequest({ params, authUser: me }));
+    const deleted = await callHandler(handlers.deleteSquad, stubRequest({ params, authUser: admin }));
 
     expect(fake.updateSquad).toHaveBeenCalledWith('league-1', 'squad-1', adminActor, { name: undefined, iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD });
     expect(fake.inactivateSquad).toHaveBeenCalledWith('league-1', 'squad-1', 'user-1');
@@ -101,8 +101,8 @@ describe('team route handlers: success', () => {
     const fake = squadService();
     const handlers = handlersOver(fake);
 
-    const added = await callHandler(handlers.addOwner, stubRequest({ params, body: { userId: 'user-2' }, authUser: admin, squadActor: adminActor, contextLogger: false }));
-    const removed = await callHandler(handlers.removeOwner, stubRequest({ params: { ...params, userId: 'user-2' }, authUser: me, squadActor: myActor, contextLogger: false }));
+    const added = await callHandler(handlers.addOwner, stubRequest({ params, body: { userId: 'user-2' }, authUser: admin, squadActor: adminActor }));
+    const removed = await callHandler(handlers.removeOwner, stubRequest({ params: { ...params, userId: 'user-2' }, authUser: me, squadActor: myActor }));
 
     expect(fake.addOwner).toHaveBeenCalledWith('league-1', 'squad-1', adminActor, 'user-2');
     expect(fake.removeOwner).toHaveBeenCalledWith('league-1', 'squad-1', myActor, 'user-2');

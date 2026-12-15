@@ -7,6 +7,7 @@ type SlotDto = UpcomingStartsResponse['slots'][number];
 export function toUpcomingStartsResponse(starts: UpcomingStarts): UpcomingStartsResponse {
   return {
     asOf: starts.asOf.toISOString(),
+    horizon: starts.horizon,
     window: { from: starts.window.from.toISOString(), to: starts.window.to.toISOString() },
     slots: starts.slots.map(toUpcomingStartSlotDto),
   };

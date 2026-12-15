@@ -9,6 +9,7 @@ import {
   ListContestConfigTemplatesQuerySchema,
 } from '../../../packages/shared/dto';
 import { contestScoringBounds } from '@poolmaster/shared/domain';
+import { buildContestManagementDetailDto } from '../../factories';
 
 describe('contest-management dto schemas', () => {
   it('accepts a create carrying a configuration and no template', () => {
@@ -161,6 +162,7 @@ describe('contest-management dto schemas', () => {
       fixedEntryLimit: null,
       scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
       scoringBounds: contestScoringBounds(),
+      byeCountsAsWin: true,
       configuration: {
         maxEntriesPerSquad: 1,
         contestType: 'TIERED',
@@ -229,6 +231,9 @@ describe('contest-management dto schemas', () => {
         canChangeCoverage: false,
         canChangeBoxLimit: false,
         picksByTier: true,
+        tierCount: 1,
+        rosterSize: 1,
+        byeCountsAsWin: true,
         rulesLimits: { rosterSizeMax: 10, picksPerEntryMax: 5, maxSquaresPerEntryMax: 10, livesMax: 2, rankedTopNMax: null },
         fixedEntryLimit: null,
         cupWeight: 'NORMAL',
@@ -268,6 +273,26 @@ describe('contest-management dto schemas', () => {
 
     expect(parsed.contest.sportEvents[0]?.effectiveTiers).toHaveLength(1);
     expect(parsed.contest.sportEvents[0]?.effectiveTiers[0]?.assignments[0]?.participantId).toBe('golfer-1');
+  });
+
+  it('requires the contest\'s tier count and roster size, so the web words a tiered contest from the API\'s numbers', () => {
+    const contest = buildContestManagementDetailDto();
+    const withoutTierCount: Partial<typeof contest> = { ...contest };
+    delete withoutTierCount.tierCount;
+    const withoutRosterSize: Partial<typeof contest> = { ...contest };
+    delete withoutRosterSize.rosterSize;
+
+    expect(ContestManagementResponseSchema.safeParse({ contest }).success).toBe(true);
+    expect(ContestManagementResponseSchema.safeParse({ contest: withoutTierCount }).success).toBe(false);
+    expect(ContestManagementResponseSchema.safeParse({ contest: withoutRosterSize }).success).toBe(false);
+  });
+
+  it('requires whether a bye counts as a win, so the web words a knockout contest\'s byes as the API decides', () => {
+    const contest = buildContestManagementDetailDto();
+    const withoutBye: Partial<typeof contest> = { ...contest };
+    delete withoutBye.byeCountsAsWin;
+
+    expect(ContestManagementResponseSchema.safeParse({ contest: withoutBye }).success).toBe(false);
   });
 
   it('rejects a management detail response whose event carries no effectiveTiers', () => {

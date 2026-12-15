@@ -416,7 +416,7 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
     });
   });
 
-  it('[leaves-others] PrismaChampionshipYearRepository.settle settles a year once and never moves a settled year, which the check then no longer reads, leaving another open year open', async () => {
+  it('[leaves-others] PrismaChampionshipYearRepository.settle (PrismaChampionshipYearRepository.moveStatus) settles a year once and never moves a settled year, which the check then no longer reads, leaving another open year open', async () => {
     const repo = new PrismaChampionshipYearRepository(getAppPrisma());
     await footballYear(YEAR + 1);
     await footballYear(YEAR + 2);

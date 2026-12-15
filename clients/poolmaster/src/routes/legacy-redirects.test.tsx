@@ -10,7 +10,9 @@ import {
   LegacyContestTypesRedirect,
   LegacyLeagueContestsRedirect,
   LegacyManageContestsRedirect,
+  LegacyFindingsRedirect,
   LegacyManageSyncRedirect,
+  LegacyUpcomingStartsRedirect,
 } from './legacy-redirects';
 
 const { getLeagueByCodeMock } = vi.hoisted(() => ({ getLeagueByCodeMock: vi.fn() }));
@@ -171,5 +173,41 @@ describe('Links to the old sync run history page and its tools (#1887)', () => {
     renderSyncLinkAt('/manage/sync/unmapped-participants/map?provider=bdl&competitor=golfer-7');
 
     expect(screen.getByTestId('full-location')).toHaveTextContent('/manage/providers/unmapped-participants/map?provider=bdl&competitor=golfer-7');
+  });
+});
+
+describe('the old Findings and Upcoming starts links (#3308)', () => {
+  function renderAtOld(path: string) {
+    function FullLocation() {
+      const location = useLocation();
+      return <div data-testid="full-location">{`${location.pathname}${location.search}`}</div>;
+    }
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route element={<LegacyFindingsRedirect />} path="/manage/providers/findings/*" />
+          <Route element={<LegacyUpcomingStartsRedirect />} path="/manage/sports/upcoming-starts" />
+          <Route element={<FullLocation />} path="/manage/findings/*" />
+        </Routes>
+      </MemoryRouter>,
+    );
+  }
+
+  it('sends the old Findings page under Providers to Findings, keeping its filters', () => {
+    renderAtOld('/manage/providers/findings?findings=abc');
+
+    expect(screen.getByTestId('full-location')).toHaveTextContent(/^\/manage\/findings\?findings=abc$/);
+  });
+
+  it('sends an old finding\'s map page to the same page under Findings', () => {
+    renderAtOld('/manage/providers/findings/finding-1/map-participant');
+
+    expect(screen.getByTestId('full-location')).toHaveTextContent(/^\/manage\/findings\/finding-1\/map-participant$/);
+  });
+
+  it('sends the old Upcoming starts page to Findings\' Starting soon tab, keeping its filters', () => {
+    renderAtOld('/manage/sports/upcoming-starts?upcomingStarts=xyz');
+
+    expect(screen.getByTestId('full-location')).toHaveTextContent(/^\/manage\/findings\/starting-soon\?upcomingStarts=xyz$/);
   });
 });

@@ -11,7 +11,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'crypto';
 import { expect } from '@jest/globals';
 import { Sport, SportEventParticipantStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
-import { getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters } from '../helpers';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import { PrismaParticipantProviderMappingRepository, PrismaParticipantRepository } from '../../../packages/core-api/src/adapters';
 import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
@@ -66,7 +66,7 @@ async function fieldOf(overrides: Partial<ProviderParticipant> = {}) {
   return { golfer, detail, event, sportLeagueId: league.id, suffix };
 }
 
-const sync = (detail: SportEventDetail) => persistLinked(new IngestionPersistence(getAppPrisma(), testDomainEvents(), () => new Date()), detail);
+const sync = (detail: SportEventDetail) => persistLinked(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), detail);
 const mappingOf = (externalId: string, sportLeagueId: string) => getPrisma().participantProviderMapping.findUnique({
   where: { providerId_externalId_sportLeagueId_participantType: { providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId, sportLeagueId, participantType: 'INDIVIDUAL' } },
 });

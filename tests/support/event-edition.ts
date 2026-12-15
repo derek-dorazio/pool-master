@@ -21,7 +21,7 @@ import { codeOf } from './narrow';
 import { makeSeasonCurrent } from './current-season';
 import { createEventOnSlots, type SlottedEventInput } from './slotted-events';
 import { dateSyncedSlot, uniqueTestSlotLabel } from './test-slots';
-import { PrismaSportLeagueSeasonRepository } from '../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
+import { adaptersOver } from './adapters-over';
 
 export const FIXTURE_TOUR_NAME = 'Fixture Tour (plans/147 test editions)';
 
@@ -237,7 +237,7 @@ export async function seasonSlotOfDefinition(
   if (options.isTestData && options.dates !== undefined) {
     // A test slot's dates are the root admin's (`createTestSlot`).
     if (!('$transaction' in prisma)) throw new Error('A dated test slot is made on the client, not in a transaction.');
-    const created = await new PrismaSportLeagueSeasonRepository(prisma).createTestSlot({
+    const created = await adaptersOver(prisma).sportLeagueSeasons.createTestSlot({
       sportLeagueId: edition.sportLeagueId, sportLeagueSeasonId: edition.sportLeagueSeasonId, slotDefinitionId: sportLeagueCompetitionSlotId,
       label: options.label, startsAt: options.dates.startsAt, endsAt: options.dates.endsAt,
     });

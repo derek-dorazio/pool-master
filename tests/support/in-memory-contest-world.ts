@@ -509,6 +509,8 @@ export class InMemoryContestWorld {
           contest.squaresGame !== undefined && gameIds.includes(contest.squaresGame.sportEventRoundMatchGameId)
           && statuses.includes(contest.status)).sort(oldestFirst),
       findIdsCoveringSeasonSlot: unexercised('ContestRepository.findIdsCoveringSeasonSlot'),
+      countCoveringSeasonSlot: unexercised('ContestRepository.countCoveringSeasonSlot'),
+      countFinishingWithSeasonSlot: unexercised('ContestRepository.countFinishingWithSeasonSlot'),
       findBySportEvents: async (sportEventIds) =>
         [...this.contests.values()].filter((contest) => contest.sportEventIds.some((sportEventId) => sportEventIds.includes(sportEventId))).sort(oldestFirst),
       findLeagueContestsOnSportEvents: async (leagueId, sportEventIds) =>

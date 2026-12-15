@@ -3146,6 +3146,24 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "useLeaderboardEventGames",
+      "now": 0,
+      "reason": "retired by #3140"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "useEventGamesQuery",
+      "now": 0,
+      "reason": "retired by #3140"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "useEventTeamNamesQuery",
+      "now": 0,
+      "reason": "retired by #3140"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "contestCapacityCount",
       "now": 0,
       "reason": "retired by #3133"

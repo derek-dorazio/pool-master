@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { syncRunOutcome } from '../../support/sync-run-payload';
-import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
-import { ProviderCode, ProviderSyncRunStatus, Sport } from '@poolmaster/shared/domain';
+import { SCHEDULED_SCORES_RUN, seedSyncRun } from '../../support/sync-run-fixtures';
+import { ProviderCode, ProviderSyncRunStatus, Sport, SYNC_RUN_COMPLETE, SYNC_RUN_START } from '@poolmaster/shared/domain';
 import {
   PrismaProviderSyncRunRepository,
   PrismaSportEventRepository,
@@ -15,6 +15,7 @@ import {
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
+  integrationAdapters,
 } from '../helpers';
 import { createSportEventRow } from '../../support/sport-event-rows';
 import { fixtureTourId, freshEventEdition, mapEventToProvider } from '../../support/event-edition';
@@ -49,11 +50,11 @@ describe('ProviderSyncRunRepository run names', () => {
       autoLifecycleEnabled: true,
     });
     await mapEventToProvider(getPrisma(), event.id, { providerId: SYNCED_PROVIDER_ID, externalId });
-    const linked = await repo.create({
+    const linked = await seedSyncRun(repo, {
       ...SCHEDULED_SCORES_RUN, sportEventId: event.id, providerCode: ProviderCode.BALLDONTLIE, 
       status: ProviderSyncRunStatus.COMPLETED, startedAt: null, completedAt: null, ...syncRunOutcome(),
     });
-    const unlinked = await repo.create({
+    const unlinked = await seedSyncRun(repo, {
       ...SCHEDULED_SCORES_RUN, providerCode: ProviderCode.BALLDONTLIE, 
       status: ProviderSyncRunStatus.COMPLETED, startedAt: null, completedAt: null, ...syncRunOutcome(),
     });
@@ -67,7 +68,7 @@ describe('ProviderSyncRunRepository run names', () => {
 describe('ProviderSyncRunRepository.failInterrupted', () => {
   it('[leaves-others] fails the named runs still submitted or in progress as interrupted, and leaves a finished one and an unnamed one as they were', async () => {
     const repo = new PrismaProviderSyncRunRepository(getAppPrisma());
-    const run = async (status: ProviderSyncRunStatus) => (await repo.create({
+    const run = async (status: ProviderSyncRunStatus) => (await seedSyncRun(repo, {
       ...SCHEDULED_SCORES_RUN, sportLeagueId: await fixtureTourId(getPrisma(), Sport.GOLF), providerCode: ProviderCode.BALLDONTLIE,
       status, startedAt: null, completedAt: null, ...syncRunOutcome(),
     })).id;
@@ -104,8 +105,9 @@ describe('ProviderSyncRunRepository details (#1174)', () => {
 
   it('lists runs with their outcome columns and without their detailed diagnostics, and reads one run with them', async () => {
     const run = await submitted();
+    await repo().update(run.id, { move: SYNC_RUN_START, ...syncRunOutcome() });
     await repo().update(run.id, {
-      status: ProviderSyncRunStatus.COMPLETED,
+      move: SYNC_RUN_COMPLETE,
       outcomeCode: null,
       errorMessage: null,
       stats: { participantsReturned: 3 },
@@ -131,9 +133,9 @@ describe('ProviderSyncRunRepository details (#1174)', () => {
 
   it('keeps the stored details when an update leaves them out', async () => {
     const run = await submitted();
-    await repo().update(run.id, { status: ProviderSyncRunStatus.IN_PROGRESS, ...syncRunOutcome(), details });
+    await repo().update(run.id, { move: SYNC_RUN_START, ...syncRunOutcome(), details });
 
-    await repo().update(run.id, { status: ProviderSyncRunStatus.COMPLETED, ...syncRunOutcome({ changedCount: 0 }) });
+    await repo().update(run.id, { move: SYNC_RUN_COMPLETE, ...syncRunOutcome({ changedCount: 0 }) });
 
     expect((await repo().findById(run.id))?.details).toEqual(details);
   });
@@ -159,7 +161,7 @@ describe('ProviderSeasonScheduleReader tour reads', () => {
   const provider = fakeSportDataProvider({ providerId: SYNCED_PROVIDER_ID, getUpcomingEvents });
 
   function service() {
-    return new ProviderSeasonScheduleReader(getAppPrisma(), registryWith(provider));
+    return new ProviderSeasonScheduleReader(integrationAdapters(getAppPrisma()).sportLeagues, registryWith(provider));
   }
 
   async function createTourLeague(providerLeagueCode: string | null) {
