@@ -1172,6 +1172,25 @@ describe('period scores from the feed (#2476)', () => {
       expect(await overrideFindings()).toEqual([[HOME_SIDE, ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, ProviderSyncFindingStatus.RESOLVED, 1]]);
     });
 
+    it('keeps a correction standing after the league switches to another provider league that re-issues the Game\'s id, since the override is keyed to the side\'s own row and not to a provider id', async () => {
+      const { event, teamId, live, enter, pointsOf, overrides, overrideFindings } = await gameInPlay({ periodScores: quartersOf(FEED_ONE) });
+      expect((await enter(1, 7, 0)).statusCode).toBe(200);
+      await live(quartersOf(FEED_ONE));
+      const prisma = getPrisma();
+      const { sportLeagueId } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { sportLeagueId: true } });
+      const gameOne = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId: event.id, gameNumber: 1, match: { matchNumber: 1 } }, select: { id: true } });
+      const nextProviderLeague = await prisma.providerLeague.findFirstOrThrow({ where: { provider: { code: ProviderCode.BALLDONTLIE }, code: 'nba' }, select: { id: true } });
+      const next = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId, providerLeagueId: nextProviderLeague.id }, select: { id: true } });
+      await prisma.sportEventRoundMatchGameProviderMapping.create({ data: { sportEventRoundMatchGameId: gameOne.id, sportLeagueId, sportLeagueProviderMappingId: next.id, externalId: 'g1-new' } });
+      await prisma.sportLeague.update({ where: { id: sportLeagueId }, data: { selectedProviderMappingId: next.id } });
+
+      await publish('', [{ providerGameId: 'g1-new', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.IN_PROGRESS, homeScore: 24, awayScore: 17, periodScores: quartersOf(FEED_ONE) }], { sportEventId: event.id });
+
+      expect(await pointsOf(HOME_SIDE)).toEqual([7]);
+      expect(await overrides()).toEqual([standing(HOME_SIDE, 'CORRECTION', [3])]);
+      expect(await overrideFindings()).toEqual([[HOME_SIDE, ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, ProviderSyncFindingStatus.OPEN, 2]]);
+    });
+
     describe('what the admin then does with the override', () => {
       type OverrideAnswer = AdminOverrideResponse['adminOverride'];
       /** The Game's overrides of a side in a status, oldest first, as their ids. */

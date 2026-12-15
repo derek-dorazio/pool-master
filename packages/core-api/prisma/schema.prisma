@@ -5004,8 +5004,7 @@ model SportEventRoundMatch {
   /// Source: FEED (the provider's game order or bracket) | COMPUTED (`seeded-bracket.ts`, from the bracket seats). Write: ONCE.
   matchNumber               Int                   @map("match_number")
   /// On a synced event a root admin may enter it where the feed sends none or a day only (#3066), held
-  /// by a waived GAME_KICKOFF_MISSING until the feed's timed kickoff replaces it. A match whose Game the
-  /// feed has not linked yet has no hold, so a listing before its teams are known replaces an entered kickoff.
+  /// by a FILL AdminOverride of its Game 1's kickoff (#3281) until the feed's timed kickoff replaces it.
   /// A round's only match takes the kickoff the feed posts for the round's game before its teams are
   /// known (#3252, owner 12-14). A round of several matches does not: the feed does not say which
   /// match the time belongs to. Game 1's kickoff is this one.
@@ -5144,7 +5143,7 @@ model SportEventRoundMatchGame {
   /// Source: FEED (a series game's number) | SYSTEM (1 for a single game). Write: ONCE.
   gameNumber                 Int                   @map("game_number")
   /// On a synced event a root admin may enter it where the feed sends none or a day only (#3066), held
-  /// by a waived GAME_KICKOFF_MISSING until the feed's timed kickoff replaces it.
+  /// by a FILL AdminOverride of the Game's kickoff (#3281) until the feed's timed kickoff replaces it.
   /// Source: FEED (the game's scheduled start) | ADMIN (test events; an entered kickoff, #3066). Write: SYNCED.
   scheduledDate              DateTime?             @map("scheduled_date") @db.Timestamptz
   /// Whether `scheduledDate` is a day only (DATE) or a time of day (DATE_TIME) (#3068); set with it,
@@ -5385,8 +5384,8 @@ model SportEventRoundMatchGameSideResult {
 /// the kicks scored; it is never part of the Game's score (IFAB Law 10). The scores sync writes a
 /// Game's periods of play and overtime from the feed's period fields (#2476), only those the feed
 /// says are over, and at FINAL only when they fit the Game (its slot's period count, its score); a
-/// root admin enters them by hand only as one-off remediation of a feed failure (domain-model-concepts §4 *Not in the model*), behind
-/// a waived PERIOD_SCORES_DISAGREE finding.
+/// root admin's entry on a synced Game is an AdminOverride of the side's whole set of periods (#3281):
+/// a fill the feed's first periods for the side replace, or a correction the sync leaves standing.
 /// Definitive for: a side's points in one period of a Game.
 model SportEventRoundMatchGameSideResultPeriodScore {
   id                                   String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid

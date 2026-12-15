@@ -1059,9 +1059,10 @@ ticket never asks it again for one field: it reads the fact's policy, or propose
 
 1. **One writer per fact, and every write says where it came from.** A fact a feed can state is
    saved by one writer, used by the sync and by the admin route alike. Its command carries a
-   required source: the feed (provider and sync run), an admin (user and a required note) or the
+   required source: the feed (its provider), an admin (user and a required note) or the
    system (which calculation). A write with no source does not compile. The source's kind is
-   the enum `FactSource` (FEED, ADMIN, SYSTEM; it lands with #3281), and it is the one code the API sends wherever
+   the enum `FactSource` (FEED and ADMIN since #3281; SYSTEM joins with the first enterable fact
+   the system writes), and it is the one code the API sends wherever
    it says where a value came from. An admin value's kind (FILL, CORRECTION) and its override's
    status are codes of their own, never folded into the source; the screen words all three
    (`ux-rules.md` §12 *League Pages and Commissioner Tools* item 18).
@@ -1077,7 +1078,12 @@ ticket never asks it again for one field: it reads the fact's policy, or propose
    (never a provider id, so it survives a provider switch), with who, when and why. Only an
    admin's entry makes a row; a feed's changes are the sync run's change rows. A closed row is
    history and is never edited or reopened: changing or putting back an override is a new row.
-   At most one override stands per fact and subject.
+   At most one override stands per fact and subject. An open override never carries its own
+   value: the value is in the fact's column. It carries the feed value held against it
+   (`heldFeedValue`, with when the feed first sent it), written only by the fact's owner in the
+   sync's transaction; a kept one also carries the feed value the admin ruled on
+   (`keptAgainstFeedValue`). A closed one carries what it held (`closedValue`) whenever the
+   column no longer holds it: a replaced fill, a removal, an entry superseded by another.
 4. **A sync is never blocked by an override.** The writer asks one decision function what an
    automatic write may do, and the run goes on either way:
    - A **fill** gives way to the feed's value. If the feed's value differs from the fill, the
