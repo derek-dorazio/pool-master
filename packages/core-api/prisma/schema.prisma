@@ -7217,6 +7217,10 @@ model AdminOverride {
   /// A Game's overrides; the migration adds the partial unique index of its one standing row per fact.
   @@index([sportEventRoundMatchGameId, fact])
   @@index([sportEventRoundMatchGameSideResultId, fact], map: "admin_overrides_side_result_fact_idx")
+  /// Each user key has an index, so deleting a user never scans this table to clear it.
+  @@index([enteredByUserId])
+  @@index([keptByUserId])
+  @@index([closedByUserId])
   @@map("admin_overrides")
 }
 

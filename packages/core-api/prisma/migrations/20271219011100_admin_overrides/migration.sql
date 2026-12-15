@@ -91,6 +91,15 @@ CREATE INDEX "admin_overrides_sport_event_round_match_game_id_fact_idx" ON "admi
 -- CreateIndex
 CREATE INDEX "admin_overrides_side_result_fact_idx" ON "admin_overrides"("sport_event_round_match_game_side_result_id", "fact");
 
+-- CreateIndex: each user key is indexed, so deleting a user never scans this table to clear it
+CREATE INDEX "admin_overrides_entered_by_user_id_idx" ON "admin_overrides"("entered_by_user_id");
+
+-- CreateIndex
+CREATE INDEX "admin_overrides_kept_by_user_id_idx" ON "admin_overrides"("kept_by_user_id");
+
+-- CreateIndex
+CREATE INDEX "admin_overrides_closed_by_user_id_idx" ON "admin_overrides"("closed_by_user_id");
+
 -- AddForeignKey
 ALTER TABLE "admin_overrides" ADD CONSTRAINT "admin_overrides_sport_event_round_match_game_id_fkey" FOREIGN KEY ("sport_event_round_match_game_id") REFERENCES "sport_event_round_match_games"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
