@@ -103,6 +103,12 @@ export interface SportEventStatusTransitionInput {
    * another server task already has (#1159).
    */
   fromStatus?: SportEventStatus;
+  /**
+   * The event as the caller read it in this unit of work, when it holds one: the change starts
+   * from it and reads it no second time. The write is guarded by its from-status all the same, so
+   * an event moved since is found as it now stands.
+   */
+  held?: SportEvent;
 }
 
 export interface SportEventStatusTransitionResult {
@@ -174,7 +180,7 @@ export class EventLifecycleService {
   async applySportEventStatusTransition(
     input: SportEventStatusTransitionInput,
   ): Promise<SportEventStatusTransitionResult> {
-    const before = await this.sportEvents.findById(input.sportEventId);
+    const before = input.held?.id === input.sportEventId ? input.held : await this.sportEvents.findById(input.sportEventId);
     if (!before) {
       throw new EventLifecycleError(`Sport event ${input.sportEventId} not found`, 'SPORT_EVENT_NOT_FOUND', 404);
     }

@@ -283,6 +283,24 @@ describe('EventLifecycleService release guard (#431)', () => {
     expect(jobs.queued).toHaveBeenCalledTimes(2);
   });
 
+  it('starts from the event its caller holds without reading it again, and a held draft another caller released since moves nothing and answers the event as it now stands', async () => {
+    const store = new InMemorySportEvents();
+    store.addEvent({ id: 'sport-event-1', name: 'PGA Championship', startDate: new Date('2026-05-14T12:00:00.000Z'), status: SportEventStatus.DRAFT });
+    const repo = store.sportEventRepo();
+    const held = structuredClone(expectDefined(await repo.findById('sport-event-1')));
+    const findById = jest.spyOn(repo, 'findById');
+    const service = lifecycleService(contestDeps(), repo, fakeLogger());
+
+    await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.SCHEDULED, actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null }, held });
+    // The one read is of the event as the move left it.
+    expect(findById).toHaveBeenCalledTimes(1);
+
+    const moveStatus = jest.spyOn(repo, 'moveStatus');
+    const result = await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.SCHEDULED, actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null }, held });
+    expect(await moveStatus.mock.results[0]?.value).toEqual([]);
+    expect(result.sportEvent.status).toBe(SportEventStatus.SCHEDULED);
+  });
+
   it('writes no job when another caller released the event first, since that release wrote them', async () => {
     const store = new InMemorySportEvents();
     store.addEvent({ id: 'sport-event-1', name: 'PGA Championship', startDate: new Date('2026-05-14T12:00:00.000Z'), status: SportEventStatus.DRAFT });

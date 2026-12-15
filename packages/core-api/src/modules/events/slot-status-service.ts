@@ -114,10 +114,14 @@ export class SlotStatusService {
    * Matches no longer complete it stays COMPLETED and raises its own SLOT_CHANGED_AFTER_COMPLETED
    * finding, one per slot (#2347), with its event, all in one write. An event whose automatic
    * lifecycle is off holds its slots too: a root admin moves them by hand, and no
-   * SLOT_CHANGED_AFTER_COMPLETED is raised for it, since the admin is in charge of its slots.
+   * SLOT_CHANGED_AFTER_COMPLETED is raised for it, since the admin is in charge of its slots. An
+   * event the caller holds as its write left it (`held`) is not read again.
    */
-  async refreshSlots(sportEventIds: readonly string[]): Promise<SlotRefreshResult> {
-    const events = await this.deps.sportEvents.findByIds(sportEventIds);
+  async refreshSlots(sportEventIds: readonly string[], held: readonly SportEvent[] = []): Promise<SlotRefreshResult> {
+    const heldById = new Map(held.filter((event) => sportEventIds.includes(event.id)).map((event) => [event.id, event]));
+    const missing = sportEventIds.filter((sportEventId) => !heldById.has(sportEventId));
+    const read = missing.length === 0 ? [] : await this.deps.sportEvents.findByIds(missing);
+    const events = [...heldById.values(), ...read].sort((a, b) => sportEventIds.indexOf(a.id) - sportEventIds.indexOf(b.id));
     const auto = events.filter((event) => event.autoLifecycleEnabled);
     const slots = await this.deps.slots.findBySportEvents(auto.map((event) => event.id));
     const slotsOf = new Map(auto.map((event) => [event.id, slots.filter((slot) => slot.sportEventId === event.id)]));

@@ -13,8 +13,9 @@
  * 2. the events' Season slots' statuses from their Matches (`SlotStatusService.refreshSlots`);
  * 3. each event's own status from its slots, through `EventLifecycleService`, from the events and
  *    slots step 2 read (`SlotRefreshResult.followEvents`);
- * 4. the Season competitions the moved slots are in, and those whose FINAL an event plays (the
- *    champion follows a corrected final), each once, with its phase (`SeasonCompetitionStatusService`).
+ * 4. the Season competitions the moved slots are in, and, after a result, those whose FINAL an
+ *    event plays (the champion follows a corrected final), each once, with its phase
+ *    (`SeasonCompetitionStatusService`).
  *
  * Each step reads once for all the events, writes only what moved (grouped by value where one write
  * can carry many rows), and raises the same domain events as before, whose action handlers
@@ -22,6 +23,7 @@
  * its writes grow only with what moved. None calls outside the process.
  */
 import type { UnitOfWork } from '@poolmaster/shared/db';
+import type { SportEvent } from '@poolmaster/shared/domain';
 import type { LockTimeService } from './lock-time-service';
 import type { SeasonCompetitionStatusService } from './season-competition-status-service';
 import type { SeasonSlotDatesService } from './season-slot-dates-service';
@@ -59,8 +61,11 @@ type ScheduleStep = 'dates' | 'locks' | 'tiebreakers';
 const STEP_ORDER: readonly ScheduleStep[] = ['dates', 'locks', 'tiebreakers'];
 
 /**
- * The facts each change can move, besides the statuses, which every derivation runs last. One row
- * per change, each the handlers that queued its jobs before #3117.
+ * What a change can move besides the statuses of the slots, the event and the competitions its
+ * moved slots are in, which every derivation runs last: the schedule steps, and `champion`, the
+ * Season competitions whose FINAL the event plays, read for their champion though no slot moved
+ * (a result corrected in a FINAL, #3111). One row per change, each the handlers that queued its
+ * jobs before #3117; only a result can move a champion.
  */
 const STEPS_FOR = {
   GAMES_CHANGED: ['dates', 'locks', 'tiebreakers'],
@@ -68,18 +73,23 @@ const STEPS_FOR = {
   GAMES_POSTPONED_OR_MOVED: ['locks'],
   SLOT_WINDOW_SET: ['locks'],
   EVENT_CREATED: ['locks'],
-  GAME_DECIDED: ['tiebreakers'],
+  GAME_DECIDED: ['tiebreakers', 'champion'],
   // The lock rule reads one status fact: whether a Game is CANCELLED (`LockTimeService`,
   // `takesLock`). A move between any other statuses moves no lock, so it runs the statuses alone.
-  MATCH_STATUS_MOVED: [],
-  GAMES_CANCELLED: ['locks'],
+  MATCH_STATUS_MOVED: ['champion'],
+  GAMES_CANCELLED: ['locks', 'champion'],
   LIFECYCLE_RESUMED: [],
-} as const satisfies Record<EventWrite, readonly ScheduleStep[]>;
+} as const satisfies Record<EventWrite, ReadonlyArray<ScheduleStep | 'champion'>>;
 
-/** The steps a set of changes runs, each once, in plan order. */
+/** The schedule steps a set of changes runs, each once, in plan order. */
 function stepsFor(wrote: readonly EventWrite[]): ScheduleStep[] {
-  const wanted = new Set<ScheduleStep>(wrote.flatMap((kind) => STEPS_FOR[kind]));
+  const wanted = new Set<ScheduleStep | 'champion'>(wrote.flatMap((kind) => STEPS_FOR[kind]));
   return STEP_ORDER.filter((step) => wanted.has(step));
+}
+
+/** Whether a set of changes can move a champion with no slot moving. */
+function movesChampion(wrote: readonly EventWrite[]): boolean {
+  return wrote.some((kind) => (STEPS_FOR[kind] as ReadonlyArray<ScheduleStep | 'champion'>).includes('champion'));
 }
 
 /** What a write changed in one event: a writer that reaches several events (a Game moved between them) reports each. */
@@ -119,10 +129,11 @@ export class EventDerivations {
   /**
    * Derives what the writer's change can move in the events, in the writer's unit of work: the facts
    * `wrote` reaches (dates, then locks, then tiebreakers), then every status. A writer of one event
-   * passes `[sportEventId]`. Run again, it moves nothing.
+   * passes `[sportEventId]`; a writer already holding an event as its write left it passes it as
+   * `held`, so the status steps read no event of their own for it. Run again, it moves nothing.
    */
-  async afterWrite(sportEventIds: readonly string[], wrote: readonly EventWrite[]): Promise<EventDerivation> {
-    return this.derive(sportEventIds.map((sportEventId) => ({ sportEventId, wrote })));
+  async afterWrite(sportEventIds: readonly string[], wrote: readonly EventWrite[], held: readonly SportEvent[] = []): Promise<EventDerivation> {
+    return this.derive(sportEventIds.map((sportEventId) => ({ sportEventId, wrote })), held);
   }
 
   /**
@@ -145,7 +156,7 @@ export class EventDerivations {
    * whose changes reach it, and reads once for all of them, so a batch of many events costs what
    * one does. The steps keep their order; the statuses run for every event that changed.
    */
-  private async derive(changes: readonly EventChange[]): Promise<EventDerivation> {
+  private async derive(changes: readonly EventChange[], held: readonly SportEvent[] = []): Promise<EventDerivation> {
     const wroteBy = new Map<string, EventWrite[]>();
     for (const { sportEventId, wrote } of changes) wroteBy.set(sportEventId, [...(wroteBy.get(sportEventId) ?? []), ...wrote]);
     const sportEventIds = [...wroteBy.keys()];
@@ -156,9 +167,10 @@ export class EventDerivations {
         const reached = sportEventIds.filter((sportEventId) => stepsFor(wroteBy.get(sportEventId) ?? []).includes(step));
         if (reached.length > 0) ran[step] = (await this.runStep(step, reached)).changedCount;
       }
-      const slots = await this.deps.slotStatuses.refreshSlots(sportEventIds);
+      const slots = await this.deps.slotStatuses.refreshSlots(sportEventIds, held);
       const events = await slots.followEvents();
-      const competitions = await this.deps.competitions.refreshOfEvents(slots.events, slots.movedCompetitionIds);
+      const championEvents = slots.events.filter((event) => movesChampion(wroteBy.get(event.id) ?? []));
+      const competitions = await this.deps.competitions.refreshOfEvents(championEvents, slots.movedCompetitionIds);
       const moved = {
         ...ran,
         slotStatuses: slots.changedCount,

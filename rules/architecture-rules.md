@@ -296,9 +296,10 @@ these facts is `EventDerivations.afterWrite(sportEventIds, wrote)`
 in them (`EventWrite`), and runs in order: the slot dates, lock times and tiebreaker games that
 change can move (its one exhaustive `STEPS_FOR` table, each step once, in that order), then the
 slot statuses, the events' statuses (from the events and slots the slot step read), and the Season
-competitions (each with its phase) that its moved slots are in or, for an event that plays a
-FINAL, whose FINAL it plays. The statuses always run, and run last. Each step reads once for the
-whole set and writes only what moved, by its owner's guarded write.
+competitions (each with its phase) that its moved slots are in or, after a result in an event
+that plays a FINAL, whose FINAL it plays. The statuses always run, and run last. Each step reads
+once for the whole set and writes only what moved, by its owner's guarded write. A writer already
+holding an event as its write left it passes it in, and no step reads it again.
 
 - **The writer derives, and says what it wrote.** A writer names its change from its write's
   result (a Game moved into or out of CANCELLED is `GAMES_CANCELLED`, any other status move

@@ -113,6 +113,17 @@ describe('SlotStatusService.refreshSlots', () => {
     }]);
   });
 
+  it('reads no event the caller holds as its write left it, moving that event\'s slots by the held event; an event it does not hold is read', async () => {
+    const held = eventOf();
+    const other = eventOf({ id: 'event-other' });
+    const { slotStatuses, store } = service([slot('slot-started', SeasonSlotStatus.SCHEDULED, [MatchStatus.IN_PROGRESS])], null, () => new Date(), [other]);
+
+    const refreshed = await slotStatuses.refreshSlots([EVENT_ID, other.id], [held]);
+
+    expect(refreshed.events.map((event) => event.id)).toEqual([EVENT_ID, other.id]);
+    expect(store.written.map((write) => write.seasonSlotId)).toEqual(['slot-started']);
+  });
+
   it('completes a slot by its event\'s scoring family: a golf slot whose rounds are all complete waits for the feed\'s final call', async () => {
     const golf = service([slot('slot-golf', SeasonSlotStatus.IN_PROGRESS, [MatchStatus.COMPLETED, MatchStatus.COMPLETED])], eventOf({ scoringFamily: ScoringFamily.STROKE_PLAY }));
     await expect(golf.slotStatuses.refreshSlots([EVENT_ID])).resolves.toMatchObject({ changedCount: 0, movedCompetitionIds: [] });
