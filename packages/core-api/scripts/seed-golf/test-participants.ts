@@ -18,30 +18,7 @@
  */
 
 import { ContestEntryStatus, ContestStatus, LeagueMembershipStatus } from '@poolmaster/shared/domain';
-import type { Client } from '@poolmaster/shared/generated/hey-api/client';
-import type { ContestConfigTemplateListResponse, ContestListResponse, SportEventListResponse } from '@poolmaster/shared/generated/hey-api';
-import {
-  acceptInvitation,
-  createContest,
-  createLeague,
-  enterContest,
-  generateInviteLink,
-  getContest,
-  getLeagueByCode,
-  getSelectionState,
-  listContestConfigTemplates,
-  listContestEntries,
-  listContests,
-  listCustomerUsers,
-  listEvents,
-  listLeagueMembers,
-  listLeagueSquads,
-  listSportLeagues,
-  openContest,
-  registerUser,
-  selectContestPick,
-  submitContestEntry,
-} from '@poolmaster/shared/generated/hey-api';
+import { acceptInvitation, createContest, createLeague, enterContest, generateInviteLink, getContest, getLeagueByCode, getSelectionState, listContestConfigTemplates, listContestEntries, listContests, listCustomerUsers, listEvents, listLeagueMembers, listLeagueSquads, listSportLeagues, openContest, registerUser, selectContestPick, submitContestEntry, type Client, type ContestConfigTemplateListResponse, type ContestListResponse, type SportEventListResponse } from '@poolmaster/contract/sdk';
 import { LoadAction, LoadMode, LoadSubject, type LoadRow } from './load-report';
 import type { SportDataFile } from './sport-data-file';
 import { chooseContestTemplate, choosePicks, openWaitsForField, testLeagueCode, testLeagueName } from './test-participants-data';

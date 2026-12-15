@@ -6,7 +6,7 @@ import viteConfigSource from '../../vite.config.ts?raw';
 
 // pool-master-dxd.11 — Vite dev proxy must preserve the /api prefix.
 //
-// The generated hey-api SDK calls /api/v1/... (packages/shared/generated/hey-api/sdk.gen.ts)
+// The generated hey-api SDK calls /api/v1/... (packages/contract/generated/hey-api/sdk.gen.ts)
 // and the core-api backend mounts every module at /api/v1/...
 // (packages/core-api/src/index.ts:96-218). Any rewrite that strips /api breaks
 // the contract end-to-end and surfaces as "nothing loads" in dev because auth

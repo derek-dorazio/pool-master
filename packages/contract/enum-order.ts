@@ -1,5 +1,5 @@
-import { enumLabel } from '../display-strings/display-strings';
-import type { SharedEnumName, SharedEnums } from '../display-strings/display-strings-module';
+import { enumLabel } from './display-strings/display-strings';
+import type { SharedEnumName, SharedEnums } from './display-strings/display-strings-module';
 
 /**
  * The natural order of a shared enum, declared on the enum itself in `enums.ts` (#1841), so

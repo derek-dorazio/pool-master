@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { setSeasonSlotWindow } from '@poolmaster/shared/generated/hey-api';
+import { setSeasonSlotWindow } from '@poolmaster/contract/sdk';
 import { SeasonSlotWindowResponseSchema } from '@poolmaster/shared/dto';
 import { deleteTestSportLeagues } from '../support/test-slots';
 import { sportLeagueRowDefaults } from '../support/league-profiles';

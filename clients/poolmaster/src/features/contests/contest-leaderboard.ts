@@ -15,7 +15,7 @@
 
 import { type RoundName } from '@poolmaster/shared/domain';
 import { displayString } from '@poolmaster/shared/display-strings';
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 import type { ContestEntryEventResultDto, ContestEntryStandingDto, ContestLeaderboardResponse } from '@/lib/api';
 import {
   formatCurrentRoundLabel,

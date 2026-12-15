@@ -15,7 +15,7 @@ import {
 } from './member-lifecycle';
 import { revokePendingOwnerInvitations } from '../squads/owner-membership';
 import { takesRoleChange } from './league-manager';
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 
 export interface ChangeRoleInput {
   leagueId: string;

@@ -7,7 +7,7 @@
  * dates it. A FINAL slot's is its championship; a regular week's is its last kickoff.
  */
 
-import { MatchStatus } from './enums';
+import { MatchStatus } from '@poolmaster/contract';
 import { isMatchUnplayed } from './match-status';
 import { isPollOverdue } from './ranked-slate';
 

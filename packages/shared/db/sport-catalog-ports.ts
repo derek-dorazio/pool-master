@@ -4,7 +4,7 @@
  * rule A1): the catalog is reference data, narrowed by filters, never paged (§16).
  */
 
-import type { EventWeekName } from '../domain/event-name';
+import type { EventWeekName } from '@poolmaster/contract';
 import type { ProviderSyncFindingOpenCount } from './provider-sync-finding-ports';
 import type {
   ContestStatus,

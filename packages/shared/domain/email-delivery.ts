@@ -1,4 +1,4 @@
-import { EmailMessageStatus } from './enums';
+import { EmailMessageStatus, OptionalEmailCategory, type EmailCategory } from '@poolmaster/contract';
 import type { AnyStatusMove, FromsInto, StatusMove, StatusMoves } from './status-moves';
 
 /**
@@ -45,3 +45,8 @@ export const DELIVERY_OUTCOME_FROM = {
 } as const satisfies { readonly [To in DeliveryOutcomeStatus]: readonly FromsInto<typeof EMAIL_MESSAGE_STATUS_MOVES, To>[] };
 
 
+
+/** Whether a member can turn this email category off. */
+export function isOptionalEmailCategory(category: EmailCategory): category is OptionalEmailCategory {
+  return Object.values<EmailCategory>(OptionalEmailCategory).includes(category);
+}

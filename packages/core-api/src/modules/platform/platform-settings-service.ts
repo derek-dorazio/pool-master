@@ -15,7 +15,7 @@ import type { AppSettingsService, SettingsState } from './app-settings-service';
 import type { SettingsGroup } from './settings-group';
 import type { DomainEvents } from '../domain-events/domain-events';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 
 export interface SettingsActorView {
   id: string;

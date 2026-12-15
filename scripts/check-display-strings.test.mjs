@@ -28,7 +28,7 @@ describe('check-display-strings (#1956)', () => {
   it('reads the enums enums.ts declares, the enums SharedEnums lists and the API error codes', () => {
     assert.deepEqual(sharedEnumNames("export const Sport = {\n  GOLF: 'GOLF',\n} as const;\n"), ['Sport']);
     assert.deepEqual(registeredEnumNames('export type SharedEnums = {\n  Sport: Enums.Sport;\n  ContestStatus: Enums.ContestStatus;\n};'), ['Sport', 'ContestStatus']);
-    assert.deepEqual(apiErrorCodes("export const API_ERROR_CODES = [\n  'A_CODE',\n  'B_CODE',\n] as const;\nconst x = [\n  'NOT_ONE',\n];"), ['A_CODE', 'B_CODE']);
+    assert.deepEqual(apiErrorCodes("const API_ERROR_CODES = [\n  'A_CODE',\n  'B_CODE',\n] as const;\nconst x = [\n  'NOT_ONE',\n];"), ['A_CODE', 'B_CODE']);
   });
 
   it('fails an enum added to enums.ts without a SharedEnums entry, naming the enum', () => {

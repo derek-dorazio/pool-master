@@ -1,5 +1,5 @@
 import { expect, type Page, type Request, type Response } from '@playwright/test';
-import type { ContestDto, ContestManagementResponse, SelectionStateResponse, SquaresBoardResponse } from '@poolmaster/shared/generated/hey-api';
+import type { ContestDto, ContestManagementResponse, SelectionStateResponse, SquaresBoardResponse } from '@poolmaster/contract/sdk';
 
 /**
  * #2819 — the actions a contest's screens offer, and the API answer that allows each. Every

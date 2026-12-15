@@ -5,7 +5,7 @@
  * Fastify's own validation codes (`FST_ERR_*`) pass through the global error handler unlisted,
  * except the one a route sends itself.
  */
-export const API_ERROR_CODES = [
+const API_ERROR_CODES = [
   'ACCOUNT_DELETE_CONFIRMATION_MISMATCH',
   'ACCOUNT_DELETE_DEPENDENCIES_EXIST',
   'ACCOUNT_DELETE_REQUIRES_INACTIVE',

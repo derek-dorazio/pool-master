@@ -1,6 +1,6 @@
 /**
  * #1956 — every word the app shows for a code lives in one display-string module per language,
- * `packages/shared/display-strings/en-US.ts` first (rules/ux-rules.md §16 *Display Strings*).
+ * `packages/contract/display-strings/en-US.ts` first (rules/ux-rules.md §16 *Display Strings*).
  * This check fails when:
  *
  * 1. enums.ts declares an enum that `SharedEnums` (display-strings-module.ts) leaves out, so the
@@ -27,11 +27,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const ENUMS_FILE = 'packages/shared/domain/enums.ts';
-export const MODULE_TYPES_FILE = 'packages/shared/display-strings/display-strings-module.ts';
-export const ERROR_CODES_FILE = 'packages/shared/dto/api-error-codes.ts';
-export const DISPLAY_STRINGS_DIR = 'packages/shared/display-strings/';
-export const SPORT_WORD_ROLES_FILE = 'packages/shared/display-strings/sport-word-roles.ts';
+export const ENUMS_FILE = 'packages/contract/enums.ts';
+export const MODULE_TYPES_FILE = 'packages/contract/display-strings/display-strings-module.ts';
+export const ERROR_CODES_FILE = 'packages/contract/api-error-codes.ts';
+export const DISPLAY_STRINGS_DIR = 'packages/contract/display-strings/';
+export const SPORT_WORD_ROLES_FILE = 'packages/contract/display-strings/sport-word-roles.ts';
 export const SOURCE_LOCALE = 'en-US';
 const SOURCE = /^(packages|clients)\/.+\.(ts|tsx)$/;
 const EXEMPT = /(\.(test|spec|stories)\.tsx?$)|(\/generated\/)|(\/src\/test\/)/;

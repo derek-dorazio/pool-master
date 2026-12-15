@@ -41,7 +41,7 @@ import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 
 export const BASELINE_FILE = 'scripts/dead-exports.json';
-const PRODUCTION_ROOTS = ['packages/core-api/src/', 'clients/poolmaster/src/', 'packages/shared/'];
+const PRODUCTION_ROOTS = ['packages/core-api/src/', 'clients/poolmaster/src/', 'packages/shared/', 'packages/contract/'];
 const SOURCE = /\.(ts|tsx|mts|mjs|js|cjs)$/;
 const NEVER_READ = /(^|\/)(node_modules|dist|generated)\//;
 const TEST_LIKE = /(\.(test|spec|stories)\.[cm]?[jt]sx?$)|((^|\/)(__tests__|test|tests|e2e|fixtures)\/)|([/-]test-(fixtures?|context|helpers?)\.tsx?$)|([/-]fixtures?\.tsx?$)/;

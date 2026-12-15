@@ -9,7 +9,7 @@ import {
   refreshToken,
   updateUserPreferences,
   updateUserProfile,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { buildRegisteredUser } from './builders';
 import {
   cleanupFunctionalData,

@@ -1,5 +1,5 @@
-import { sportWord } from '../../display-strings/display-strings';
-import { SportEventParticipantStatus, type Sport } from '../enums';
+import { sportWord } from './display-strings/display-strings';
+import { SportEventParticipantStatus, type Sport } from './enums';
 
 /**
  * A participant status as the audience reads it: `ELIMINATED` and `WITHDRAWN` take the sport's

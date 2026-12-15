@@ -1,6 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { ClientLogBatch, ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
+import type { ClientLogBatch } from '@poolmaster/shared/dto';
 import { SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
 
 /**

@@ -1,6 +1,5 @@
 import type { SlotPricing } from '@poolmaster/shared/domain';
-import { listPlatformPricingProfiles } from '@poolmaster/shared/generated/hey-api';
-import type { Client } from '@poolmaster/shared/generated/hey-api/client';
+import { listPlatformPricingProfiles, type Client } from '@poolmaster/contract/sdk';
 import { STANDARD_PLATFORM_PRICING_PROFILE_CODE, standardSlotPricing } from '../support/budget-pricing';
 
 /** The Standard pricing profile's values, read through the API, as an Auto-assign prices request sends them. */

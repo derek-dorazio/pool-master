@@ -1,7 +1,7 @@
 import { deleteTestSportLeagues, TEST_DEFINITION_KEY } from '../support/test-slots';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { listEventParticipants, listEvents, listSportLeagues } from '@poolmaster/shared/generated/hey-api';
+import { listEventParticipants, listEvents, listSportLeagues } from '@poolmaster/contract/sdk';
 import { GameSideStatus, Sport } from '@poolmaster/shared/domain';
 import { LoadAction, LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';
 import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';

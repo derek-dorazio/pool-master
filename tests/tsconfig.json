@@ -19,6 +19,10 @@
     // The functional suites use Jest's globals; TypeScript 6 loads only listed @types.
     "types": ["node", "jest"],
     "paths": {
+      "@poolmaster/contract/sdk/query-options": ["../packages/contract/generated/hey-api/@tanstack/react-query.gen.ts"],
+      "@poolmaster/contract/sdk": ["../packages/contract/sdk.ts"],
+      "@poolmaster/contract/display-strings": ["../packages/contract/display-strings/index.ts"],
+      "@poolmaster/contract": ["../packages/contract/index.ts"],
       "@poolmaster/shared/*": ["../packages/shared/*"],
       "@poolmaster/mock-contest-feed-provider/generated/hey-api/types": [
         "../packages/mock-contest-feed-provider/generated/hey-api/types.gen.ts"
@@ -28,12 +32,13 @@
   "include": [
     "./**/*.ts",
     "../packages/*/src/**/*.ts",
-    "../packages/shared/**/*.ts"
+    "../packages/shared/**/*.ts",
+    "../packages/contract/**/*.ts"
   ],
   "exclude": [
     // Build tooling config, not test or product code. It is typed against the
     // generator's own CLI types and does not belong in the tests program;
-    // `packages/shared/tsconfig.node.json` typechecks it instead.
-    "../packages/shared/openapi-ts.config.ts"
+    // `packages/contract/tsconfig.node.json` typechecks it instead.
+    "../packages/contract/openapi-ts.config.ts"
   ]
 }

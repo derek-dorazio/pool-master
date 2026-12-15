@@ -8,7 +8,7 @@
  * The suite proves the wiring end to end; what each step decides in every case is the unit
  * suites' job (rules/testing-rules.md §2).
  */
-import { getChampionship, listChampionshipYears, listContestResults } from '@poolmaster/shared/generated/hey-api';
+import { getChampionship, listChampionshipYears, listContestResults } from '@poolmaster/contract/sdk';
 import { automaticResettleDueNow, awaitJobsIdle, awaitMail, must } from './harness';
 import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, kickOffNow, openFindings, pickSlot, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean, type Member } from './journey';
 import { SeasonRun } from './run';

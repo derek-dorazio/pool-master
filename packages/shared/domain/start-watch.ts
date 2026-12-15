@@ -12,18 +12,7 @@
  *   kickoff the feed sent with its time, until GAME_OVERDUE takes over (`gameNotStartedAtKickoffHolds`).
  *   A kickoff sent as a day only is missing its time (GAME_KICKOFF_MISSING), and never late.
  */
-import { explicitOrderValues } from './enum-order';
-import {
-  MatchStatus,
-  ProviderSyncFindingKind,
-  SeasonSlotStatus,
-  SportEventStatus,
-  StartWatchAction,
-  StartWatchActionOrder,
-  StartWatchHorizon,
-  StartPrecision,
-  StartWatchState,
-} from './enums';
+import { explicitOrderValues, MatchStatus, ProviderSyncFindingKind, SeasonSlotStatus, SportEventStatus, StartPrecision, StartWatchAction, StartWatchActionOrder, StartWatchHorizon, StartWatchState } from '@poolmaster/contract';
 import { gameOverdueExpectedEnd, OVERDUE_AFTER_MS } from './game-overdue';
 import type { StartWithPrecision } from './slot-matching';
 

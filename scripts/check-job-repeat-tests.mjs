@@ -18,7 +18,7 @@ import { pathToFileURL } from 'node:url';
 import { readTestTitlePaths } from './check-query-cases.mjs';
 import { walkFiles } from './rule-check-utils.mjs';
 
-const ENUMS_FILE = 'packages/shared/domain/enums.ts';
+const ENUMS_FILE = 'packages/contract/enums.ts';
 export const RUN_TWICE_TAG = '[run-twice]';
 
 /** The `BackgroundJobType` values declared in `enumsText`. */

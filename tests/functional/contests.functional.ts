@@ -15,7 +15,7 @@ import {
   openContest,
   updateContestEntry,
   selectContestPick,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { ContestEntryDeletionResponseSchema } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import {
@@ -1014,7 +1014,7 @@ describe('SDK Functional: Contests and Entries', () => {
       displayName: 'Negative Contest Member',
     });
 
-    const { acceptInvitation, generateInviteLink } = await import('@poolmaster/shared/generated/hey-api');
+    const { acceptInvitation, generateInviteLink } = await import('@poolmaster/contract/sdk');
 
     const inviteLinkResponse = await generateInviteLink({
       client: commissioner.client,
@@ -1159,7 +1159,7 @@ describe('SDK Functional: Contests and Entries', () => {
       displayName: 'Visibility Member',
     });
 
-    const { acceptInvitation, generateInviteLink } = await import('@poolmaster/shared/generated/hey-api');
+    const { acceptInvitation, generateInviteLink } = await import('@poolmaster/contract/sdk');
 
     const inviteLinkResponse = await generateInviteLink({
       client: commissioner.client,
@@ -1296,7 +1296,7 @@ describe('SDK Functional: Contests and Entries', () => {
       displayName: 'List Visibility Member',
     });
 
-    const { acceptInvitation, generateInviteLink, listContestEntries: listContestEntriesOp } = await import('@poolmaster/shared/generated/hey-api');
+    const { acceptInvitation, generateInviteLink, listContestEntries: listContestEntriesOp } = await import('@poolmaster/contract/sdk');
 
     const inviteLinkResponse = await generateInviteLink({
       client: commissioner.client,

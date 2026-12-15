@@ -29,7 +29,7 @@ changed code needs the reviewer to look again.
 
 Fetch main and merge it into the PR's branch locally. Then, before anything is pushed:
 
-- **Generated files** (`packages/shared/generated/`): never hand-merge them. Take either side,
+- **Generated files** (`packages/contract/generated/`): never hand-merge them. Take either side,
   run `npm run api:refresh` on the merged tree, and commit what it writes.
 - **Migrations**: every migration this branch adds must sort after main's latest, and share no
   timestamp with any other. Rename only the branch's own, unapplied migration, never one main

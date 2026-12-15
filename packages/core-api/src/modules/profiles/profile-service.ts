@@ -15,7 +15,7 @@ import {
   type PlatformPricingProfile,
   type PlatformTierProfile,
 } from '@poolmaster/shared/domain';
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 
 export class ProfileError extends Error {
   constructor(

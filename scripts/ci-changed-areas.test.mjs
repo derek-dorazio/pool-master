@@ -193,7 +193,7 @@ describe('ci-changed-areas: UI batch pull requests', () => {
 
   it('refuses shared, service, test, script and dependency changes (the web app\'s package.json too), which need the full suites', () => {
     const refused = [
-      'packages/shared/domain/brand.ts',
+      'packages/contract/brand.ts',
       'packages/core-api/src/index.ts',
       'tests/integration/helpers.ts',
       'scripts/check-text-styles.mjs',

@@ -1,4 +1,4 @@
-import type { EventWeekName } from '../domain/event-name';
+import type { EventWeekName } from '../event-name';
 import { displayString } from './display-strings';
 
 /**

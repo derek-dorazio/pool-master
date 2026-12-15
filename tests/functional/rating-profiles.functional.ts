@@ -1,4 +1,4 @@
-import { getSportLeague, listPlatformRatingProfiles, listProviderSyncFindings, rerunProviderSyncFindingRatings, updateSportLeague } from '@poolmaster/shared/generated/hey-api';
+import { getSportLeague, listPlatformRatingProfiles, listProviderSyncFindings, rerunProviderSyncFindingRatings, updateSportLeague } from '@poolmaster/contract/sdk';
 import { BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, Sport } from '@poolmaster/shared/domain';
 import { PlatformRatingProfileListResponseSchema, ProviderSyncFindingListResponseSchema, ProviderSyncFindingResponseSchema, SportLeagueResponseSchema } from '@poolmaster/shared/dto';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';

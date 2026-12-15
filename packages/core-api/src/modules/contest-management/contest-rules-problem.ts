@@ -4,7 +4,7 @@ import {
   CONTEST_DRAW_FIELD_OUT_OF_RANGE,
   CONTEST_ENTRY_LIMIT_FIXED,
 } from '@poolmaster/shared/dto';
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 
 /**
  * The error code and words for a problem with a contest's rules (#2626), the same whether a

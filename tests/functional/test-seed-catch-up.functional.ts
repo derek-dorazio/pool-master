@@ -1,4 +1,4 @@
-import { getEventBracket, listSportLeagues } from '@poolmaster/shared/generated/hey-api';
+import { getEventBracket, listSportLeagues } from '@poolmaster/contract/sdk';
 import { MatchStatus, Sport } from '@poolmaster/shared/domain';
 import { LoadAction, LoadMode, LoadSubject } from '../../packages/core-api/scripts/seed-golf/load-report';
 import { catchUpTestEvents, loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';

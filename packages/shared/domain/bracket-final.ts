@@ -1,5 +1,5 @@
 import type { SportEventRoundMatch } from './sport-catalog-types';
-import { SlotKind } from './enums';
+import { SlotKind } from '@poolmaster/contract';
 
 /** What finding an event's final reads of each of its games: its slot and where its winner goes. */
 export interface FinalCandidate {

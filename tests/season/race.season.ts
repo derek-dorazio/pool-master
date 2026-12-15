@@ -4,7 +4,7 @@
  * rosters picked, the race run through the sync and the contests settled. See `season.season.ts`
  * for what the suite proves and `README.md` for how a run is built.
  */
-import { runContestDraw } from '@poolmaster/shared/generated/hey-api';
+import { runContestDraw } from '@poolmaster/contract/sdk';
 import { must } from './harness';
 import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, settledWinners, syncAndRelease, syncScores } from './journey';
 import { SeasonRun } from './run';
