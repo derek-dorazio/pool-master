@@ -243,6 +243,7 @@ export async function writeGameScores(
   const rewritten = new Map<string, SportEventRoundMatch>();
 
   const rows: SyncWriteDetailRow[] = [];
+  let resultsRecorded = false;
   for (const final of finals) {
     const { externalId } = final;
     const match = rewritten.get(final.match.id) ?? final.match;
@@ -267,6 +268,7 @@ export async function writeGameScores(
         sides: result.sides.map(({ sideNumber, score, shootoutScore }) => ({ sideNumber, score, shootoutScore })),
       });
       for (const each of bracket) rewritten.set(each.id, each);
+      resultsRecorded = true;
       rows.push({ ...row, disposition: 'UPDATED' });
     } catch (error) {
       if (!(error instanceof SportEventError)) throw error;
@@ -314,6 +316,8 @@ export async function writeGameScores(
   return {
     updatesReturned: games.length,
     updatesPersisted: persisted,
+    // A result recorded or a live status moved moves the event's slots (#2013): the publisher derives them after the batch (#3111).
+    statusMoved: resultsRecorded || live.length > 0,
     updatesSkipped: games.length - persisted,
     writeDiagnostics: summarizeSyncWriteRows([...rows, ...periods.overrideRows]),
     gameFindings: [...placement.findings, ...periods.disagree.map((providerValue) => ({ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue }))],

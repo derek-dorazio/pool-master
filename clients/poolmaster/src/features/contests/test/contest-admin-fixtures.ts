@@ -140,6 +140,7 @@ export function buildSportEvent(overrides: Partial<SportEventDto> = {}): SportEv
     // A commissioner's read: only a root admin's carries the admin counts (#1198).
     adminCounts: null,
     releaseChecks: null,
+    releaseConsequence: null,
     lastAutoReleaseCheck: null,
     syncKinds: [],
     createdAt: '2026-04-01T00:00:00.000Z',

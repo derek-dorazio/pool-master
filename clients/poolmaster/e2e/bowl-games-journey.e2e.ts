@@ -162,8 +162,8 @@ test('act 1: the root admin releases two bowl games on the BOWLS slot, with no s
       })),
     }, 'put');
     // No tiered or budget setup covers the bowls, so release asks for no tiers or prices.
-    const released = await postJson<{ event: { status: string } }>(api, headers, `/api/v1/events/${event.id}/release`, undefined);
-    expect(released.event.status).toBe('SCHEDULED');
+    const released = await postJson<{ consequence: { eventBecomes: string } }>(api, headers, `/api/v1/events/${event.id}/release`, undefined);
+    expect(released.consequence.eventBecomes).toBe('SCHEDULED');
     // The squares picker offers each bowl's Game 1 (#2050).
     const squaresGames = await squaresGameIdsThroughApi(api, headers, event.id);
     journey.gameIds = BOWLS.map((_, index) => {

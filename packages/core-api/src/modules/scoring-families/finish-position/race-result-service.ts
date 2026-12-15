@@ -21,6 +21,7 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
+import type { EventDerivations } from '../../events/event-derivations';
 import type {
   ParticipantRepository,
   FieldGameRepository,
@@ -65,6 +66,8 @@ import { emptySyncWriteDiagnostics, summarizeSyncWriteRows, type SyncWriteDiagno
 export interface RaceSessionPersistenceResult {
   updatesReturned: number;
   updatesPersisted: number;
+  /** Whether the write moved the race's Game (#3111): the publisher derives the event when it did. */
+  statusMoved: boolean;
   updatesSkipped: number;
   writeDiagnostics: SyncWriteDiagnostics;
   /** The feed's runner ids no participant is mapped to: skipped, and raised as findings by the publisher. */
@@ -139,6 +142,11 @@ export interface RaceResultServiceDeps {
   domainEvents: Pick<DomainEvents, 'collect'>;
   /** Raises a finishing order changed in a slot that has settled, for a root admin (18.B). */
   settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled'>;
+  /**
+   * Writes the event's derived facts in the same unit of work as an admin's results (#3111). The
+   * feed's sessions derive once per batch in the score publisher instead.
+   */
+  derivations: Pick<EventDerivations, 'afterWrite'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -302,6 +310,7 @@ export class RaceResultService {
     });
     rebuild.queued();
     statusChanged.queued();
+    await this.deps.derivations.afterWrite(sportEventId);
     this.deps.logger?.info({
       sportEventId,
       rows: sides.length,
@@ -327,7 +336,7 @@ export class RaceResultService {
     const played = sessionRounds(sessions.map((session) => ({ ...session, startsAt: session.startsAt === null ? null : new Date(session.startsAt) })), playedSessionTypes);
     const updatesReturned = sessions.reduce((total, session) => total + session.runners.length, 0);
     if (played.length === 0) {
-      return { updatesReturned, updatesPersisted: 0, updatesSkipped: updatesReturned, writeDiagnostics: emptySyncWriteDiagnostics(), unmappedExternalIds: [] };
+      return { updatesReturned, updatesPersisted: 0, updatesSkipped: updatesReturned, writeDiagnostics: emptySyncWriteDiagnostics(), unmappedExternalIds: [], statusMoved: false };
     }
     const externalIds = [...new Set(played.flatMap(({ session }) => session.runners.map((runner) => runner.participantExternalId)))];
     const [eventRounds, mappings, field, stored] = await Promise.all([
@@ -407,8 +416,8 @@ export class RaceResultService {
       // A session changed in a slot that has settled leaves its contests' standings behind: raised
       // before the write (SettledSlotCorrections says why).
       await this.deps.settledSlots.raiseIfSettled(sportEventId, eventRounds.filter((round) => changedRoundNumbers.has(round.roundNumber)).map((round) => round.slot.seasonSlotId));
-      // A Game's status moved with its results, so the slot's status is refreshed in the same write
-      // and a race the feed calls final completes its slot.
+      // A Game's status moved with its results: the publisher derives the slot's status after the
+      // batch (#3111), so a race the feed calls final completes its slot.
       const rebuild = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
       const statusChanged = await this.deps.domainEvents.collect({ type: DomainEventType.MATCH_STATUS_CHANGED, sportEventId });
       await this.deps.fieldGames.applyResults(sportEventId, { games, standings, jobs: [...rebuild.jobs, ...statusChanged.jobs], writtenAt: asOf });
@@ -421,6 +430,7 @@ export class RaceResultService {
       updatesSkipped: skipped,
       writeDiagnostics: summarizeSyncWriteRows(rows),
       unmappedExternalIds: [...unmapped],
+      statusMoved: games.length > 0,
     };
   }
 

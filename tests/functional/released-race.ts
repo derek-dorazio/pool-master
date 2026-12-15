@@ -1,4 +1,4 @@
-import { addEventParticipants, autoAssignEventSlotPrices, autoAssignEventSlotTiers, createParticipant, releaseEvent, type Client } from '@poolmaster/contract/sdk';
+import { getEvent, addEventParticipants, autoAssignEventSlotPrices, autoAssignEventSlotTiers, createParticipant, releaseEvent, type Client } from '@poolmaster/contract/sdk';
 import { createTestEvent } from './builders';
 import { setFieldRows } from './field-rows';
 import { standardPricingFor } from './standard-pricing';
@@ -48,6 +48,7 @@ export async function releasedRace(client: Client, race: {
   expect((await autoAssignEventSlotTiers({ throwOnError: false, client, path: slotPath, body: { tierSize: 1 } })).response?.status).toBe(200);
   const pricing = await standardPricingFor(client);
   expect((await autoAssignEventSlotPrices({ throwOnError: false, client, path: slotPath, body: { ...pricing, ...(race.salaryCap !== undefined && { salaryCap: race.salaryCap }) } })).response?.status).toBe(200);
-  expect((await releaseEvent({ client, path: { eventId } })).data.event.status).toBe('SCHEDULED');
+  await releaseEvent({ client, path: { eventId } });
+  expect((await getEvent({ client, path: { eventId } })).data.event.status).toBe('SCHEDULED');
   return eventId;
 }
