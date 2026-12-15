@@ -285,42 +285,63 @@ is the `background_jobs` table, the transactional outbox; moving it out of proce
 delivery, not the map (`docs/BACKGROUND-JOBS.md` *Scaling out*). The bus #261 deleted had
 publishers and no subscriber; this map exists because its handlers do.
 
-### Status bubbles up through the handler map
+### Derived facts are not follow-ups
 
-A status flows up Game → Match → Season slot → event (#2013), each step a guarded write whose
-domain event queues the next step's refresh job:
+A fact derived from a write, bounded by the write's subject and needing no call outside the
+process, is written in that write's own unit of work, never by a follow-up job (#3111). A reader
+then sees a result and everything it moves together or not at all, and no chain of refresh jobs
+can leave a slot finished under an event still in progress. For a sport event the one owner of
+these facts is `EventDerivations.afterWrite(sportEventId)` (`modules/events/event-derivations.ts`),
+which runs in order: slot and event dates, lock times, tiebreaker games, slot statuses, the event's
+status, and the Season competitions (each with its phase) that its moved slots are in or whose
+FINAL it plays. Each step reads once and writes only what moved, by its owner's guarded write.
+
+- **The writer derives.** An admin result, a correction or a cancel derives in its own service
+  method, after its write. A feed batch derives once per event, in the score publisher, when its
+  writer reports `statusMoved` (any Game or Match status it wrote, a call-off or a final call
+  included); a batch that moved nothing derives nothing.
+- **Actions stay jobs.** The domain events the derivations raise (`SEASON_SLOT_STATUS_CHANGED`,
+  `SPORT_EVENT_STATUS_CHANGED`, ...) still queue their actions through the handler map: settling,
+  rating, crowning, going live, email. League-wide, cross-contest and provider work is a job too.
+- **In transition.** The dates, tiebreaker and lock jobs still queue from their domain events
+  until #3117 moves the schedule writers; the `REFRESH_SLOT_STATUS` and `REFRESH_EVENT_STATUS`
+  jobs (a release, a catch-up) run `afterWrite`; a sync that still commits each write (#3005)
+  derives in a unit of its own. #3119 drops the retired job types.
+
+### Status bubbles up in the writer's unit of work
+
+A status flows up Game → Match → Season slot → event (#2013), each step a guarded write by its
+owner, all in the writer's unit of work (*Derived facts are not follow-ups*):
 
 - **Game → Match** is the result writer's own: a Match's status is written with its Games in
   one transaction (a head-to-head result, a series rolled up from its Games, a FIELD round or
   race), because a Match result is validated as it is written. Every such write raises
   `MATCH_STATUS_CHANGED`.
-- **Match → Season slot** is `REFRESH_SLOT_STATUS`, one waiting per event. Its handler
-  (`SlotStatusService.refreshSlots`) computes each slot from its Matches with
-  `seasonSlotStatusOf`: one completion rule per scoring family (every Match decided for matches
-  and races; the feed's final call for stroke play, whose last round is not known in advance).
-  COMPLETED and CANCELLED are final; nothing reopens them on its own. A slot that moves raises
-  `SEASON_SLOT_STATUS_CHANGED`.
-- **Season slot → event** is `REFRESH_EVENT_STATUS`, one waiting per event. Its handler moves
-  the event to `sportEventStatusOfSlots` through `EventLifecycleService`, the one writer of an
-  event's status, which raises `SPORT_EVENT_STATUS_CHANGED`. A draft stays a draft; releasing one
-  (`SPORT_EVENT_STATUS_CHANGED` from `DRAFT`) queues the refresh once.
-- **Season slot → Season competition → Season phase** is `REFRESH_SEASON_COMPETITION_STATUS`,
-  one waiting per competition, then `REFRESH_SEASON_PHASE_STATUS`, one waiting per phase (#2158).
-  `SeasonCompetitionStatusService` is the one writer of both: a competition takes
-  `seasonCompetitionStatusOf` over its real Season slots (a test slot never moves it), and a phase
-  `seasonPhaseStatusOf` over its competitions that have one. Both move either way, as their slots
-  do. A COMPLETED competition's champion is its FINAL slot's winner as the feed states it
-  (`seasonChampionOf`); a `MATCH_STATUS_CHANGED` refreshes the competitions whose FINAL the event
-  plays, so a corrected final moves the champion (`CHAMPION_CHANGED`), and a FINAL naming no single
-  winner leaves it null (`CHAMPION_UNDETERMINED`). Each move raises
-  `SEASON_COMPETITION_STATUS_CHANGED` or `SEASON_PHASE_STATUS_CHANGED`; a phase completing queues
-  the championship year close.
+- **Match → Season slot** is `SlotStatusService.refreshSlots`, which computes each slot from its
+  Matches with `seasonSlotStatusOf`: one completion rule per scoring family (every Match decided
+  for matches and races; the feed's final call for stroke play, whose last round is not known in
+  advance). COMPLETED and CANCELLED are final; nothing reopens them on its own. A slot that moves
+  raises `SEASON_SLOT_STATUS_CHANGED`.
+- **Season slot → event** is `SlotStatusService.refreshEvent`, which moves the event to
+  `sportEventStatusOfSlots` through `EventLifecycleService`, the one writer of an event's status,
+  which raises `SPORT_EVENT_STATUS_CHANGED`. A draft stays a draft; releasing one queues a
+  refresh once.
+- **Season slot → Season competition → Season phase** is
+  `SeasonCompetitionStatusService.refreshOfEvent` (#2158), the one writer of both: a competition
+  takes `seasonCompetitionStatusOf` over its real Season slots (a test slot never moves it), and
+  its phase follows at once with `seasonPhaseStatusOf` over its competitions that have one. Both
+  move either way, as their slots do. A COMPLETED competition's champion is its FINAL slot's
+  winner as the feed states it (`seasonChampionOf`); a derivation refreshes the competitions whose
+  FINAL the event plays, so a corrected final moves the champion (`CHAMPION_CHANGED`), and a FINAL
+  naming no single winner leaves it null (`CHAMPION_UNDETERMINED`). A move raises
+  `SEASON_COMPETITION_STATUS_CHANGED`, which queues nothing; a championship year closes by the
+  hourly year check.
 - **`autoLifecycleEnabled` off holds the slots and the event.** The slot refresh and the event
   refresh both do nothing, so neither moves with its Games. Only a root admin's slot action
   (`setSlotStatus`, `POST /events/:eventId/slots/:seasonSlotId/status`, audited with
   `statusSetAt` and `statusSetByUserId`) moves a slot then, and the event follows that slot at
-  once, through the same lifecycle writer with the `ROOT_ADMIN` actor. Switching it back on raises
-  `SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON`, which queues both refreshes to catch up. There is no
+  once, through the same lifecycle writer with the `ROOT_ADMIN` actor, and its competition with it. Switching it back on raises
+  `SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON`, which queues a refresh to catch up. There is no
   other way to set an event's status: `/transition` is gone, and an event follows its slots.
 - **Season slot → contests**: a contest's window closes at its first covered slot's lock
   (`cutoffTiming`'s `FIRST_COVERED_GAME`: the earliest lock of the slots it covers on the event,

@@ -39,6 +39,7 @@ import { setTestProviderCatalog } from '../../support/provider-catalog';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import { buildAdapters } from '../../../packages/core-api/src/composition/adapters';
 import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
+import { recordingDerivations } from '../../support/event-derivations';
 
 type UnmappedRaise = Parameters<LiveScorePublisherDeps['findings']['raiseUnmappedParticipants']>[0];
 
@@ -77,8 +78,12 @@ function buildSportEventStub(internalId = 'evt-1') {
   };
 }
 
-/** The ports the publisher reads its event through and its writers write through, built over the client as the composition root builds them (#3004). */
-const clientDeps = (prisma: ReturnType<typeof asPrismaClient>) => ({ ports: buildAdapters(prisma, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) }) });
+/**
+ * The ports the publisher reads its event through and its writers write through, built over the
+ * client as the composition root builds them (#3004), and derivations that record the events a
+ * batch derives (#3111).
+ */
+const clientDeps = (prisma: ReturnType<typeof asPrismaClient>) => ({ ports: buildAdapters(prisma, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) }), derivations: recordingDerivations() });
 
 describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', () => {
   describe('Zod validation', () => {
@@ -244,7 +249,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
     beforeEach(() => setTestProviderCatalog(PROVIDER_LEAGUE));
 
     it('hands a correction the morning after the event completed to its scoring family, so a settled slot\'s change is stored and raised', async () => {
-      const persist = jest.fn().mockResolvedValue({ updatesPersisted: 1, updatesSkipped: 0, writeDiagnostics: emptySyncWriteDiagnostics() });
+      const persist = jest.fn().mockResolvedValue({ updatesPersisted: 1, updatesSkipped: 0, writeDiagnostics: emptySyncWriteDiagnostics(), statusMoved: false });
       const prisma = { sportEvent: { findUnique: jest.fn().mockResolvedValue(completedEnded(14)) } };
 
       await publishLiveScoreUpdate(correction, SCOPE, { findings: NO_FINDINGS, ...clientDeps(asPrismaClient(prisma)), providerId: 'balldontlie', logger: fakeLogger(),
@@ -315,7 +320,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       category: 'GAME',
       games: [{ providerGameId: 'g1', homeTeamExternalId: '1', awayTeamExternalId: '2', state: 'FINAL', homeScore: 27, awayScore: 24 }],
     };
-    const persisted = { updatesReturned: 1, updatesPersisted: 1, updatesSkipped: 0, writeDiagnostics: { summary: { total: 0, unchanged: 0, created: 0, updated: 0, deleted: 0 }, rows: [] } };
+    const persisted = { updatesReturned: 1, updatesPersisted: 1, updatesSkipped: 0, writeDiagnostics: { summary: { total: 0, unchanged: 0, created: 0, updated: 0, deleted: 0 }, rows: [] }, statusMoved: true };
     const inProgressEvent = () => ({ findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-1', status: 'IN_PROGRESS', sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: 'NFL' }, selectedProviderMapping: null } } })) });
 
     it('hands a GAME batch to the event\'s family writer when it takes game scores, with the event it resolved', async () => {
@@ -329,6 +334,20 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
 
       expect(result).toBe(persisted);
       expect(persist).toHaveBeenCalledWith(expect.objectContaining({ providerId: 'balldontlie' }), expect.objectContaining({ id: 'evt-1' }), games);
+    });
+
+    it('derives the event once after a batch that moved a status, and not after one that moved none, so a sync tick that changes nothing reads nothing more (#3111)', async () => {
+      const publishWith = async (statusMoved: boolean) => {
+        const deps = clientDeps(asPrismaClient({ sportEvent: inProgressEvent() }));
+        await publishLiveScoreUpdate(games, SCOPE, { now: () => new Date(), findings: NO_FINDINGS, ...deps,
+          domainEvents: testDomainEvents(), providerId: 'balldontlie',
+          scoringFamilyForEvent: () => ({ ...strokePlayScoringFamily, liveScores: { category: 'GAME', persist: jest.fn().mockResolvedValue({ ...persisted, statusMoved }) } }),
+        });
+        return deps.derivations.derived;
+      };
+
+      expect(await publishWith(true)).toEqual(['evt-1']);
+      expect(await publishWith(false)).toEqual([]);
     });
 
     it('tells the writer the event\'s competition takes its field from its seats when a slot\'s does, so its games link by kickoff, and from the feed otherwise (10h.2d)', async () => {
@@ -390,7 +409,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
         runners: [{ participantExternalId: '31', status: 'FINISHED', position: 1 }, { participantExternalId: '33', status: 'DID_NOT_FINISH', position: null }],
       }],
     };
-    const persisted = { updatesReturned: 2, updatesPersisted: 2, updatesSkipped: 0, writeDiagnostics: { summary: { total: 0, unchanged: 0, created: 0, updated: 0, deleted: 0 }, rows: [] } };
+    const persisted = { updatesReturned: 2, updatesPersisted: 2, updatesSkipped: 0, writeDiagnostics: { summary: { total: 0, unchanged: 0, created: 0, updated: 0, deleted: 0 }, rows: [] }, statusMoved: true };
     const inProgressRace = () => ({ findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-f1', status: 'IN_PROGRESS', sportLeagueSeason: { sportLeague: { id: 'league-f1', scoringFamily: 'FINISH_POSITION', sport: { sport: 'AUTO_RACING' }, selectedProviderMapping: null } } })) });
 
     it('hands a RACE batch to the event\'s family writer when it takes race sessions, counting each runner as an update', async () => {
@@ -427,7 +446,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       externalEventId: 'evt-ext-1',
       rounds: [{ participantExternalId: 'rory', round: 1, strokes: 70, scoreToPar: -2, status: 'FINISHED' }],
     };
-    const persisted = { updatesReturned: 1, updatesPersisted: 1, updatesSkipped: 0, writeDiagnostics: { summary: { total: 0, unchanged: 0, created: 0, updated: 0, deleted: 0 }, rows: [] } };
+    const persisted = { updatesReturned: 1, updatesPersisted: 1, updatesSkipped: 0, writeDiagnostics: { summary: { total: 0, unchanged: 0, created: 0, updated: 0, deleted: 0 }, rows: [] }, statusMoved: true };
 
     /** A cache already holding event evt-1's field, as read by a viewer moments ago. */
     async function cacheHoldingTheField() {

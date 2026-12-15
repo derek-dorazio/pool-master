@@ -11,6 +11,7 @@ import { TestSeriesGameService } from '../../../packages/core-api/src/modules/ev
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import { legacyMatch } from '../../support/match-sides';
 import { roundSlot } from '../../support/round-slots';
+import { recordingDerivations } from '../../support/event-derivations';
 
 const GAME_ONE_AT = new Date('2026-05-22T00:00:00Z');
 const DECIDED_AT = new Date('2026-05-24T02:30:00Z');
@@ -23,7 +24,7 @@ function seriesMatch(seriesGames = 7): SportEventRoundMatch {
 function harness(match: SportEventRoundMatch) {
   const writes: SportEventRoundMatchGameSync[] = [];
   const collected: DomainEvent[] = [];
-  const service = new TestSeriesGameService({
+  const service = new TestSeriesGameService({ derivations: recordingDerivations(),
     matches: { findBySportEvent: () => Promise.resolve([match]) },
     games: { applySync: (sync) => { writes.push(sync); return Promise.resolve(); } },
     domainEvents: { collect: (event) => { collected.push(event); return Promise.resolve({ jobs: [], queued: () => undefined }); } },

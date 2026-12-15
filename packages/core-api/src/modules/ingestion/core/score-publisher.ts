@@ -17,6 +17,7 @@
  * are the outcome, and callers read those.
  */
 
+import type { EventDerivations } from '../../events/event-derivations';
 import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import {
@@ -59,6 +60,8 @@ export interface LiveScorePublisherDeps {
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseUnmappedParticipants' | 'raiseOfSource' | 'waivedValuesOfSource' | 'resolveOfEventValuesOfSource'>;
   /** The clock a completed event's correction window is read against; the wall clock by default. */
   now: Clock;
+  /** The event's derived facts (#3111): run once after a batch that moved a status, never by the family's feed writers. */
+  derivations: Pick<EventDerivations, 'afterWrite'>;
 }
 
 export interface LiveScorePersistenceResult {
@@ -66,6 +69,11 @@ export interface LiveScorePersistenceResult {
   updatesPersisted: number;
   updatesSkipped: number;
   writeDiagnostics: SyncWriteDiagnostics;
+  /**
+   * Whether the write moved a Match or Game's status, or recorded the feed's final word on the
+   * event (#3111): the publisher then derives the event once (`EventDerivations`).
+   */
+  statusMoved: boolean;
   /**
    * The feed's participant ids the write skipped because no participant is mapped to them
    * (#1999). The publisher raises an UNMAPPED_PARTICIPANT finding for each.
@@ -139,6 +147,7 @@ export async function publishLiveScoreUpdate(
       updatesPersisted: 0,
       updatesSkipped: updatesReturned,
       writeDiagnostics: emptySyncWriteDiagnostics(),
+      statusMoved: false,
     };
   }
 
@@ -159,6 +168,7 @@ export async function publishLiveScoreUpdate(
       updatesPersisted: 0,
       updatesSkipped: updatesReturned,
       writeDiagnostics: emptySyncWriteDiagnostics(),
+      statusMoved: false,
     };
   }
 
@@ -190,10 +200,14 @@ export async function publishLiveScoreUpdate(
       updatesPersisted: 0,
       updatesSkipped: updatesReturned,
       writeDiagnostics: emptySyncWriteDiagnostics(),
+      statusMoved: false,
     };
   }
   try {
     const written = await write();
+    // A status the batch moved moves the event's slots, its status and its competitions in one
+    // derivation (#3111), never one per game the batch decided.
+    if (written.statusMoved) await deps.derivations.afterWrite(sportEvent.id);
     // The scores are saved: a finding that fails to raise is logged and the write's result stands,
     // so the sync run is not failed or retried for a side record. The next sync raises it again.
     try {

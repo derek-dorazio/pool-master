@@ -14,6 +14,7 @@
  *
  * Each method is here because golf already does it and a second family does it differently.
  */
+import type { EventDerivations } from '../events/event-derivations';
 import type { FastifyBaseLogger } from 'fastify';
 import type { DomainEvents } from '../domain-events';
 import type { BoardLayout, CompetitionFieldSource, ContestRoundCoverage, ContestScoringSettings, SportEvent } from '@poolmaster/shared/domain';
@@ -67,6 +68,11 @@ export interface LiveScoreWriteDeps {
    * completed (18.B); and which of a game's findings a root admin waived (#2476).
    */
   findings: Pick<ProviderSyncFindingService, 'raise' | 'waivedValuesOfSource'>;
+  /**
+   * The event's derived facts (#3111): the score publisher runs them once after a family's write.
+   * The family's writers take them only to build their result services, and run none themselves.
+   */
+  derivations: Pick<EventDerivations, 'afterWrite'>;
   logger?: FastifyBaseLogger;
 }
 

@@ -17,6 +17,7 @@ import { RescheduleNoticeGap } from './reschedule-notice-gap';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { FastifyBaseLogger } from 'fastify';
 import { StrokePlayResultService } from '../scoring-families/stroke-play/stroke-play-result-service';
+import type { EventDerivations } from './event-derivations';
 import type { GameScoreWriterDeps } from '../scoring-families/head-to-head/game-score-writer';
 import { RaceResultService } from '../scoring-families/finish-position/race-result-service';
 import { MatchResultService } from '../scoring-families/head-to-head/match-result-service';
@@ -151,6 +152,8 @@ export function createStrokePlayResultService(
   domainEvents: Pick<DomainEvents, 'collect'>,
   /** Where a round changed after its slot completed is raised (18.B). */
   findings: Pick<ProviderSyncFindingService, 'raise'>,
+  /** The event's derived facts, written with a root admin's round scores (#3111). */
+  derivations: Pick<EventDerivations, 'afterWrite'>,
   logger?: FastifyBaseLogger,
 ): StrokePlayResultService {
   return new StrokePlayResultService({
@@ -163,6 +166,7 @@ export function createStrokePlayResultService(
     fieldGames: ports.fieldGames,
     storesGolfRoundScores: eventStoresGolfRoundScores,
     domainEvents,
+    derivations,
     settledSlots: createSettledSlotCorrections(ports, findings, logger),
     logger,
   });
@@ -174,6 +178,8 @@ export function createRaceResultService(
   domainEvents: Pick<DomainEvents, 'collect'>,
   /** Where a finishing order changed after its slot completed is raised (18.B). */
   findings: Pick<ProviderSyncFindingService, 'raise'>,
+  /** The event's derived facts, written with a root admin's finishing order (#3111). */
+  derivations: Pick<EventDerivations, 'afterWrite'>,
   logger?: FastifyBaseLogger,
 ): RaceResultService {
   return new RaceResultService({
@@ -187,6 +193,7 @@ export function createRaceResultService(
     sessionTypes: ports.sportLeagueSeasons,
     storesRaceResults: eventStoresRaceResults,
     domainEvents,
+    derivations,
     settledSlots: createSettledSlotCorrections(ports, findings, logger),
     logger,
   });
@@ -244,6 +251,8 @@ export function createMatchResultService(
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>,
   /** Where a result corrected after its slot completed is raised (18.B). */
   findings: Pick<ProviderSyncFindingService, 'raise'>,
+  /** The event's derived facts, written with a root admin's result or cancel (#3111). */
+  derivations: Pick<EventDerivations, 'afterWrite'>,
   /** When a result is recorded: the system clock in the app. */
   now: Clock,
   logger?: FastifyBaseLogger,
@@ -253,6 +262,7 @@ export function createMatchResultService(
     sportEvents: ports.sportEvents,
     matches: ports.sportEventRoundMatches,
     domainEvents,
+    derivations,
     settledSlots: createSettledSlotCorrections(ports, findings, logger),
     logger,
   });
@@ -268,6 +278,8 @@ export function createGameScoreWriterDeps(
   providerId: string,
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>,
   findings: Pick<ProviderSyncFindingService, 'raise' | 'waivedValuesOfSource'>,
+  /** The event's derived facts: the score publisher runs them once after the batch, so the feed's results write none of their own. */
+  derivations: Pick<EventDerivations, 'afterWrite'>,
   logger?: FastifyBaseLogger,
 ): GameScoreWriterDeps {
   return {
@@ -277,7 +289,7 @@ export function createGameScoreWriterDeps(
     games: ports.sportEventRoundMatchGames,
     eventParticipants: ports.sportEventParticipants,
     mappings: ports.participantProviderMappings,
-    results: createMatchResultService(ports, domainEvents, findings, systemClock, logger),
+    results: createMatchResultService(ports, domainEvents, findings, derivations, systemClock, logger),
     findings,
     settledSlots: createSettledSlotCorrections(ports, findings, logger),
     domainEvents,
@@ -352,6 +364,8 @@ export function createSportEventServices(
   playerFieldRows: SportEventParticipantServiceDeps['playerFieldRows'],
   /** The app's one event field cache, built in index.ts (#1163). */
   fieldCache: EventFieldCache,
+  /** The event's derived facts, written in the unit of work of each result write (#3111). */
+  derivations: Pick<EventDerivations, 'afterWrite'>,
 ): SportEventServices {
   const sports = ports.sports;
   const sportLeagues = ports.sportLeagues;
@@ -387,7 +401,7 @@ export function createSportEventServices(
     domainEvents,
     logger,
   });
-  const matchResults = createMatchResultService(ports, domainEvents, findings, systemClock, logger);
+  const matchResults = createMatchResultService(ports, domainEvents, findings, derivations, systemClock, logger);
   return {
     rounds,
     tiers,
@@ -409,8 +423,8 @@ export function createSportEventServices(
       logger,
     }),
     seats,
-    strokePlayResults: createStrokePlayResultService(ports, domainEvents, findings, logger),
-    raceResults: createRaceResultService(ports, domainEvents, findings, logger),
+    strokePlayResults: createStrokePlayResultService(ports, domainEvents, findings, derivations, logger),
+    raceResults: createRaceResultService(ports, domainEvents, findings, derivations, logger),
     matchResults,
     periodEntries: new RootAdminPeriodEntry({
       sportEvents: events,
@@ -430,7 +444,7 @@ export function createSportEventServices(
     }),
     sportLeagues: buildSportLeagueService(ports, logger, providers),
     testBoxScores: createTestBoxScoreService(ports, domainEvents, findings),
-    testSeriesGames: new TestSeriesGameService({ now: systemClock, matches: ports.sportEventRoundMatches, games: ports.sportEventRoundMatchGames, domainEvents }),
+    testSeriesGames: new TestSeriesGameService({ now: systemClock, matches: ports.sportEventRoundMatches, games: ports.sportEventRoundMatchGames, domainEvents, derivations }),
   };
 }
 

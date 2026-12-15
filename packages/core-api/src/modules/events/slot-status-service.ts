@@ -1,9 +1,9 @@
 /**
- * Status bubbling (#2013, plan §6 step 5): the handlers of the two refresh jobs. A Match's status
- * is written by its result writer with its Games; each move raises MATCH_STATUS_CHANGED, whose
- * job recomputes the event's Season slots here. A slot that moves raises
- * SEASON_SLOT_STATUS_CHANGED, whose job recomputes the event's status from its slots and moves it
- * through `EventLifecycleService`, the one writer of an event's status.
+ * Status bubbling (#2013): a Match's status is written by its result writer with its Games, and the
+ * writer's event derivations (`EventDerivations`, #3111) recompute the event's Season slots here,
+ * then the event's status from its slots, moved through `EventLifecycleService`, the one writer of
+ * an event's status, all in the writer's own unit of work. A slot that moves still raises
+ * SEASON_SLOT_STATUS_CHANGED for the actions that follow it (settling, rating, crowning cups).
  *
  * Every write is guarded by the status it was read in, so two jobs on one event cannot both move
  * it. A COMPLETED slot is final: nothing here moves it again. A Match change that would take it out
@@ -39,6 +39,7 @@ import { SportEventError } from './errors';
 import type { EventLifecycleService, SportEventStatusTransitionActor } from './event-lifecycle-service';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type { LockTimeService } from './lock-time-service';
+import type { SeasonCompetitionStatusService } from './season-competition-status-service';
 
 export interface SlotStatusServiceDeps {
   slots: SlotStatusRepository;
@@ -51,6 +52,8 @@ export interface SlotStatusServiceDeps {
   contests: Pick<ContestRepository, 'countCoveringSeasonSlot' | 'countFinishingWithSeasonSlot'>;
   /** The one writer of lock times (#3077): a test slot started by hand locks in the same request (#3078). */
   locks: Pick<LockTimeService, 'refreshEventLocks'>;
+  /** The one writer of Season competition status (#2158): a slot a root admin moves moves its competition in the same request (#3111). */
+  competitions: Pick<SeasonCompetitionStatusService, 'refreshOfEvent'>;
   logger?: FastifyBaseLogger;
   now: Clock;
 }
@@ -58,6 +61,11 @@ export interface SlotStatusServiceDeps {
 /** What one refresh moved, for the job's record. */
 export interface StatusRefreshResult {
   changedCount: number;
+}
+
+/** What a refresh of an event's slots moved, and the Season competitions of the real slots it moved, whose status may follow. */
+export interface SlotRefreshResult extends StatusRefreshResult {
+  movedCompetitionIds: string[];
 }
 
 /** What a root admin's move of a slot did: its consequence, or null when the slot already had the status. */
@@ -95,9 +103,9 @@ export class SlotStatusService {
    * whose automatic lifecycle is off holds its slots too: a root admin moves them by hand, and
    * no SLOT_CHANGED_AFTER_COMPLETED is raised for it, since the admin is in charge of its slots.
    */
-  async refreshSlots(sportEventId: string): Promise<StatusRefreshResult> {
+  async refreshSlots(sportEventId: string): Promise<SlotRefreshResult> {
     const event = await this.deps.sportEvents.findById(sportEventId);
-    if (!event || !event.autoLifecycleEnabled) return { changedCount: 0 };
+    if (!event || !event.autoLifecycleEnabled) return { changedCount: 0, movedCompetitionIds: [] };
     const slots = await this.deps.slots.findBySportEvent(sportEventId);
     const changedAfterCompleted = slots.filter((slot) => isSlotChangedAfterCompleted(event.scoringFamily, { current: slot.status, matchStatuses: slot.matchStatuses, feedFinal: slot.feedFinal }));
     if (changedAfterCompleted.length > 0) {
@@ -117,6 +125,8 @@ export class SlotStatusService {
       })));
     }
     let changedCount = 0;
+    // A test slot is never one a competition's rule reads, so its move moves no competition.
+    const movedCompetitionIds = new Set<string>();
     const changedAt = this.deps.now();
     for (const slot of slots) {
       const to = seasonSlotStatusOf(event.scoringFamily, { current: slot.status, matchStatuses: slot.matchStatuses, feedFinal: slot.feedFinal });
@@ -142,9 +152,10 @@ export class SlotStatusService {
       }
       followUps.queued();
       changedCount += 1;
+      if (!slot.isTestData) movedCompetitionIds.add(slot.seasonCompetitionId);
       this.deps.logger?.info({ sportEventId, seasonSlotId: slot.seasonSlotId, from: slot.status, to }, 'Moved a Season slot status');
     }
-    return { changedCount };
+    return { changedCount, movedCompetitionIds: [...movedCompetitionIds] };
   }
 
   /**
@@ -203,8 +214,10 @@ export class SlotStatusService {
       { action: 'events.slotStatus.setByAdmin', userId: actorUserId, data: { sportEventId, seasonSlotId, from: slot.status, to: toStatus } },
       'A root admin set a slot\'s status',
     );
-    // The event follows the slots as this request left them, read once.
+    // The event follows the slots as this request left them, read once, and the slot's competition
+    // follows it; a test slot is never one a competition's rule reads.
     await this.followSlots(sportEventId, { type: 'ROOT_ADMIN' }, slots.map((each) => (each.seasonSlotId === seasonSlotId ? toStatus : each.status)));
+    await this.deps.competitions.refreshOfEvent(sportEventId, slot.isTestData ? [] : [slot.seasonCompetitionId]);
     return { changedCount: 1, consequence };
   }
 
@@ -294,9 +307,9 @@ export class SlotStatusService {
   }
 
   /**
-   * Moves the event to the status its slots give it, as its slots' refresh job does. A draft stays
-   * a draft (only release moves it), and an event whose automatic lifecycle is switched off keeps
-   * its status until a root admin sets one of its slots by hand.
+   * Moves the event to the status its slots give it, as `refreshSlots` left them (`EventDerivations`
+   * runs both). A draft stays a draft (only release moves it), and an event whose automatic
+   * lifecycle is switched off keeps its status until a root admin sets one of its slots by hand.
    */
   async refreshEvent(sportEventId: string): Promise<StatusRefreshResult> {
     return this.followSlots(sportEventId, { type: 'SYSTEM' });

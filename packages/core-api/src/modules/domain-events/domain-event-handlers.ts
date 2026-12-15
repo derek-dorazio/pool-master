@@ -46,8 +46,8 @@ import { refreshGamesChangedLocksHandler, refreshPostponedOrMovedLocksHandler, r
 import { recheckAllRemindersHandler, recheckRemindersOnGameDecidedHandler, recheckRemindersOnGamesChangedHandler, recheckRemindersOnLocksMovedHandler } from '../notifications/recheck-reminders-job';
 import { reopenVoidedEntryWeeksHandler, voidUnplayedGamePicksHandler } from '../selections/void-game-picks-job';
 import { tellLiveStandingsOnGameDecidedHandler, tellLiveStandingsOnResultsChangedHandler } from '../notifications/live-standings-job-requests';
-import { refreshFinalChampionHandler, refreshSeasonCompetitionStatusHandler, refreshSeasonPhaseStatusHandler, refreshUnplayedSlotCompetitionHandler } from '../events/season-competition-status-job-requests';
-import { catchUpEventStatusHandler, refreshEventStatusHandler, refreshSlotStatusHandler, releasedEventStatusHandler } from '../events/status-refresh-job-requests';
+import { refreshUnplayedSlotCompetitionHandler } from '../events/season-competition-status-job-requests';
+import { catchUpEventStatusHandler, releasedEventStatusHandler } from '../events/status-refresh-job-requests';
 import { crownContestCupsHandler, crownSlotCupsHandler, flagCrownedCupCorrectionHandler } from '../cups/cup-crowning-job-requests';
 import { scoreChangedGamePlayersHandler, scoreUnscoredRatingGamesHandler } from '../player-scores/score-game-players-job';
 import { backfillRatingBoxScoresHandler } from '../player-ratings/rating-box-score-backfill-job';
@@ -89,9 +89,9 @@ export const DOMAIN_EVENT_HANDLERS = {
   ],
   [DomainEventType.SPORT_EVENT_FIELD_SYNCED]: [syncGamesThenTierFieldHandler],
   [DomainEventType.PARTICIPANT_PROVIDER_MAPPED]: [resolveMappedParticipantFindingsHandler],
-  // Status bubbles up (#2013): a Match that moved refreshes its event's slots, and a slot that moved
-  // its event; a result written in a FINAL slot moves its competition's champion (#2158).
-  [DomainEventType.MATCH_STATUS_CHANGED]: [refreshSlotStatusHandler, refreshFinalChampionHandler, refreshStatusChangedLocksHandler],
+  // A Match's status no longer queues its slot's, event's or competition's: the result writer
+  // derives them in its own unit of work (`EventDerivations`, #3111). Its locks follow by job until #3117.
+  [DomainEventType.MATCH_STATUS_CHANGED]: [refreshStatusChangedLocksHandler],
   [DomainEventType.GAMES_POSTPONED_OR_MOVED]: [voidUnplayedGamePicksHandler, refreshPostponedOrMovedLocksHandler],
   // Each contest the void reached reopens its own weeks in a job of its own (#2916).
   [DomainEventType.GAME_PICKS_VOIDED]: [reopenVoidedEntryWeeksHandler],
@@ -99,11 +99,12 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.SLOT_TIEBREAKER_GAMES_CHANGED]: [tellTiebreakerGameChangedHandler],
   // A completed slot's Games join the rating windows (#2028). A finished slot settles the contests
   // covering it (18.A), after they go live, so each is told it went live before it is told it finished.
-  // A slot that moved refreshes its Season competition, which refreshes its phase (#2158); a
-  // A finished slot can crown the cups that cover it (#2036). A championship year closes after its
+  // Its event and its Season competition (#2158) follow in the writer's unit of work (#3111). A
+  // finished slot can crown the cups that cover it (#2036). A championship year closes after its
   // settle date, by the hourly year check (#2666), never on an event.
-  [DomainEventType.SEASON_SLOT_STATUS_CHANGED]: [refreshEventStatusHandler, settleFinishedSlotContestsHandler, refreshSeasonCompetitionStatusHandler, rateLeagueOnSlotCompletedHandler, crownSlotCupsHandler],
-  [DomainEventType.SEASON_COMPETITION_STATUS_CHANGED]: [refreshSeasonPhaseStatusHandler],
+  [DomainEventType.SEASON_SLOT_STATUS_CHANGED]: [settleFinishedSlotContestsHandler, rateLeagueOnSlotCompletedHandler, crownSlotCupsHandler],
+  // A competition's phase follows it in the same unit of work (#3111); nothing else waits on the move.
+  [DomainEventType.SEASON_COMPETITION_STATUS_CHANGED]: [],
   // A slot that moves reopens no contest: a passed lock stays (#3078). Any change of a slot's dates
   // rechecks its event's tiebreakers (#2689) and its lock, while that lock is ahead.
   [DomainEventType.SEASON_SLOTS_RESCHEDULED]: [refreshRescheduledSlotTiebreakersHandler, refreshRescheduledSlotLocksHandler],

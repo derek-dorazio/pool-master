@@ -34,6 +34,7 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
+import type { EventDerivations } from '../../events/event-derivations';
 import type {
   BracketStandingWrite,
   GameSideScoreWrite,
@@ -113,6 +114,12 @@ export interface MatchResultServiceDeps {
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;
   /** Raises a result corrected on a completed Match whose slot has settled, for a root admin (18.B). */
   settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled'>;
+  /**
+   * Writes the event's derived facts (slot dates, locks, tiebreakers, slot, event, competition and
+   * phase status) in the same unit of work as an admin's result (#3111). The feed's results derive
+   * once per batch in the score publisher instead.
+   */
+  derivations: Pick<EventDerivations, 'afterWrite'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -287,7 +294,9 @@ export class MatchResultService {
       this.deps.logger?.warn({ sportEventId, ...place }, 'Refused an entered result for a cancelled game');
       throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} was cancelled, so it has no score.`, 'MATCH_CANCELLED', 409);
     }
-    return this.writeResult(sportEvent, bracket, match, place, input);
+    const after = await this.writeResult(sportEvent, bracket, match, place, input);
+    await this.deps.derivations.afterWrite(sportEventId);
+    return after;
   }
 
   /**
@@ -297,6 +306,7 @@ export class MatchResultService {
    * score without the other, scores the winner did not win by, a tie that does not fit, a
    * shoot-out that does not fit, or an early ending that does not (`describeScoreProblem`); 409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED for
    * a new winner once the next match has a result. The feed is its only writer on a synced event (#2074).
+   * It writes no derived fact: the score publisher derives the event once after the feed's batch (#3111).
    */
   async recordResult(sportEventId: string, place: MatchPlace, input: MatchResultInput): Promise<SportEventRoundMatch[]> {
     const { sportEvent, bracket, match } = await this.loadResultMatch(sportEventId, place);
@@ -422,6 +432,7 @@ export class MatchResultService {
     const jobs = await this.decided(sportEventId, match.id, gameOne === null ? [] : [gameOne.id], this.deps.now());
     const after = await this.write(sportEventId, bracket, result, [], jobs.jobs);
     jobs.queued();
+    await this.deps.derivations.afterWrite(sportEventId);
     this.deps.logger?.info({ sportEventId, ...place }, 'Cancelled a game');
     return after;
   }

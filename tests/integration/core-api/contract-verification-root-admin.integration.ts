@@ -138,6 +138,7 @@ function emptyLiveScorePersistenceResult() {
   return {
     updatesReturned: 0,
     updatesPersisted: 0,
+    statusMoved: false,
     updatesSkipped: 0,
     writeDiagnostics: {
       summary: {

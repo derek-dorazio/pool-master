@@ -19,6 +19,7 @@ import {
   integrationSettlementWiring,
   integrationSyncFindings, integrationAdapters, integrationTiers,
   integrationEventFieldCache,
+ 
 } from '../helpers';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { recordStatements, statementParams, statementsOn, statementTarget, StatementVerb, type RecordedStatement } from '../statement-log';
@@ -34,6 +35,7 @@ import { newScoringConfigurationId, scoreContestByCorrectPick } from '../../supp
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { createEventRounds, createSlottedEvent } from '../../support/slotted-events';
 import { createStrokePlayResultService } from '../../../packages/core-api/src/modules/events/wiring';
+import { recordingDerivations } from '../../support/event-derivations';
 
 // The roster contest leaderboard's reads against real Postgres (#1162): however many events the
 // contest has, its entries come from one query and its picks from one more, and only the picks
@@ -74,8 +76,9 @@ async function createEvent(label: string, daysAgo: number, status: SportEventSta
   }
   if (scoresToPar) {
     // Entered as a root admin's round upload is, which works out each golfer's standing: the
-    // first round carries the event's score to par, the second is level.
-    const scores = createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings());
+    // first round carries the event's score to par, the second is level. The event keeps the
+    // status the test gives it, so the upload derives nothing (#3111).
+    const scores = createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), recordingDerivations());
     for (const roundNumber of [1, 2]) {
       await scores.applyRoundScores(event.id, roundNumber, field.flatMap((row, index) => {
         const scoreToPar = scoresToPar.at(index);
@@ -419,7 +422,7 @@ describe('Contest leaderboard snapshots (#1435)', () => {
   async function setScore(fieldRowId: string, scoreToPar: number) {
     // A correction of the golfer's first round, the second being level: the save works out the standing.
     const { sportEventId } = await getPrisma().sportEventParticipant.findUniqueOrThrow({ where: { id: fieldRowId }, select: { sportEventId: true } });
-    await createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings()).updateRoundScore(sportEventId, 1, fieldRowId, { strokes: 72 + scoreToPar, scoreToPar });
+    await createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), recordingDerivations()).updateRoundScore(sportEventId, 1, fieldRowId, { strokes: 72 + scoreToPar, scoreToPar });
   }
 
   async function liveContest() {

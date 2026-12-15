@@ -3,10 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, GameSideStatus, JobTrigger, SeasonSlotStatus, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
 import type { RaceSessionUpdate } from '@poolmaster/shared/dto';
 import { PrismaProviderSyncRunRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
-import { PrismaSlotStatusRepository } from '../../../packages/core-api/src/adapters/prisma-slot-status-repository';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
-import { PrismaContestRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
-import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
 import { createRaceResultService } from '../../../packages/core-api/src/modules/events/wiring';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import type { ProviderEventDetailSummary } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
@@ -18,12 +15,11 @@ import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { nameSlotDefinitionFor } from '../../support/sync-slots';
 import { vendor } from '../../support/provider-places';
-import { integrationLockTimes,
+import {
   cleanupTestData,
   getAppPrisma,
   getPrisma,
   integrationBackgroundJobs,
-  integrationEventLifecycle,
   integrationSportEventServices,
   integrationSyncFindings,
   integrationSeasonTeams,
@@ -31,6 +27,7 @@ import { integrationLockTimes,
   teardownIntegrationTests,
   endJobAnswer,
   integrationAdapters,
+  integrationEventDerivations,
 } from '../helpers';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
@@ -189,7 +186,7 @@ describe('Formula 1 race results from the feed (#2045)', () => {
     const prisma = getPrisma();
     const [norris, leclerc, piastri] = await gridOf(event.id, league.id, ['31', '32', '33']);
 
-    const outcome = await createRaceResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings()).persistSessionUpdatesForSportEvent(event.id, [
+    const outcome = await createRaceResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()).persistSessionUpdatesForSportEvent(event.id, [
       session({ providerSessionId: '5501', sessionType: 'Practice', startsAt: '2027-05-28T11:30:00.000Z', runners: [runner('33', 1), runner('31', 2)] }),
       session({ runners: [runner('31', 1), runner('32', 2), runner('33', null, GameSideStatus.DID_NOT_FINISH)] }),
     ], SYNCED_PROVIDER_ID);
@@ -207,29 +204,22 @@ describe('Formula 1 race results from the feed (#2045)', () => {
     expect(outcome).toMatchObject({ updatesReturned: 5, updatesPersisted: 3, updatesSkipped: 2, unmappedExternalIds: [] });
   });
 
-  it('queues the slot status refresh with an official race, and the refresh completes the Grand Prix\'s Season slot', async () => {
+  it('reports an official race as a status moved and queues no slot refresh; the publisher\'s derivation of the batch completes the Grand Prix\'s Season slot (#3111)', async () => {
     const { league } = await formulaOne();
     await runEventsSync(league.id, [monaco()]);
     const [event] = await eventsOf(league.id);
     const prisma = getPrisma();
     await gridOf(event.id, league.id, ['31', '32']);
 
-    await createRaceResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings()).persistSessionUpdatesForSportEvent(event.id, [
+    const outcome = await createRaceResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()).persistSessionUpdatesForSportEvent(event.id, [
       session({ runners: [runner('31', 1), runner('32', 2)] }),
     ], SYNCED_PROVIDER_ID);
 
+    expect(outcome.statusMoved).toBe(true);
     const queued = await prisma.backgroundJob.findMany({ where: { sportEventId: event.id, status: 'QUEUED' }, select: { type: true } });
-    expect(queued.map((job) => job.type)).toContain(BackgroundJobType.REFRESH_SLOT_STATUS);
-    await new SlotStatusService({
-      now: () => new Date(),
-      slots: new PrismaSlotStatusRepository(getAppPrisma()),
-      contests: new PrismaContestRepository(getAppPrisma()),
-      sportEvents: new PrismaSportEventRepository(getAppPrisma()),
-      eventLifecycle: integrationEventLifecycle(),
-      domainEvents: testDomainEvents(),
-      findings: integrationSyncFindings(),
-      locks: integrationLockTimes(),
-    }).refreshSlots(event.id);
+    expect(queued.map((job) => job.type)).not.toContain(BackgroundJobType.REFRESH_SLOT_STATUS);
+    // What the score publisher runs once the batch is written.
+    await integrationEventDerivations().afterWrite(event.id);
     const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { seasonSlot: { select: { status: true } } } });
     expect(slot.seasonSlot.status).toBe(SeasonSlotStatus.COMPLETED);
   });

@@ -9,9 +9,10 @@ import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { eventRebuildJob, eventLiveStandingsJob } from '../../support/recording-leaderboard-rebuilds';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import type { RaceSessionUpdate } from '@poolmaster/shared/dto';
-import { eventLocksRefreshJob, finalChampionRefreshJob, slotStatusRefreshJob } from '../../support/slot-tiebreaker-jobs';
+import { eventLocksRefreshJob } from '../../support/slot-tiebreaker-jobs';
 import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
 import { expectDefined } from '../../support/expect-defined';
+import { recordingDerivations } from '../../support/event-derivations';
 
 /** A test participant's id, fixed by its name, so a row names it by id as the feed does (#2114). */
 const idOf = (name: string): string => `participant-${name.toLowerCase().replace(/\s+/g, '-')}`;
@@ -38,7 +39,7 @@ async function setup(sport: Sport = Sport.HORSE_RACING, settledSlots = NO_SETTLE
   const scratchedHorse = store.addParticipant(sportRow.id, 'Drift', { id: idOf('Drift') });
   const scratched = store.addToField(event.id, scratchedHorse.id, { status: SportEventParticipantStatus.WITHDRAWN });
   const domainEvents = new RecordingDomainEvents();
-  const service = new RaceResultService({ settledSlots,
+  const service = new RaceResultService({ derivations: recordingDerivations(), settledSlots,
     events: store.sportEventRepo(),
     field: store.fieldRepo(),
     participants: store.participantRepo(), mappings: store.mappingRepo(),
@@ -278,7 +279,7 @@ describe('RaceResultService — apply', () => {
 describe('RaceResultService — clock', () => {
   it('stamps the standings an apply writes with the current time when it has no clock of its own', async () => {
     const { store, event } = await setup();
-    const service = new RaceResultService({ now: () => new Date(), ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
+    const service = new RaceResultService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
       events: store.sportEventRepo(),
       field: store.fieldRepo(),
       participants: store.participantRepo(), mappings: store.mappingRepo(),
@@ -304,7 +305,7 @@ describe('RaceResultService — leaderboard rebuild (#1466)', () => {
     await service.applyResults(event.id, { isOfficial: true, rows: FULL_ORDER });
 
     // The race's Game moved, so its slot's status is refreshed with it (#2013).
-    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), eventLiveStandingsJob(event.id), slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id), eventLocksRefreshJob(event.id)]);
+    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), eventLiveStandingsJob(event.id), eventLocksRefreshJob(event.id)]);
     expect(domainEvents.changedSportEventIds).toEqual([event.id]);
   });
 
@@ -350,12 +351,12 @@ describe('RaceResultService — the feed\'s race sessions (#2045)', () => {
     expect(outcome).toMatchObject({ updatesReturned: 5, updatesPersisted: 3, updatesSkipped: 2, unmappedExternalIds: [] });
   });
 
-  it('writes the race with its board rebuild and its slot\'s status refresh in the same write, so a race the feed calls final completes its slot', async () => {
+  it('writes the race with its board rebuild and its locks refresh in the same write, and leaves its slot\'s status to the publisher\'s one derivation of the batch', async () => {
     const { store, service, event } = await setup(Sport.AUTO_RACING);
 
     await service.persistSessionUpdatesForSportEvent(event.id, [session()], PROVIDER);
 
-    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), eventLiveStandingsJob(event.id), slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id), eventLocksRefreshJob(event.id)]);
+    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), eventLiveStandingsJob(event.id), eventLocksRefreshJob(event.id)]);
   });
 
   it('writes a race under way as in progress, with no completion time', async () => {
@@ -429,7 +430,7 @@ describe('RaceResultService — the feed\'s race sessions (#2045)', () => {
 
   it('stamps the feed\'s race with the current time when the service has no clock of its own', async () => {
     const { store, event } = await setup(Sport.AUTO_RACING);
-    const service = new RaceResultService({ now: () => new Date(), ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
+    const service = new RaceResultService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
       events: store.sportEventRepo(), field: store.fieldRepo(), participants: store.participantRepo(), mappings: store.mappingRepo(),
       fieldGames: store.fieldGameRepo(), rounds: store.roundRepo(), sessionTypes: { findEventSessionTypes: async () => ['Race'] },
       storesRaceResults: eventStoresRaceResults,
