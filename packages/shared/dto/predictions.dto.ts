@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import { ContestTiebreakerDtoSchema } from './contest-tiebreaker.dto';
 import { SportEventRoundSlotDtoSchema } from './bracket.dto';
-import { ContestEntryStatus, HomeAway, MatchStatus, PickEmMode, PickOutcome, PredictionVoidReason, ContestType, SportEventStatus, SurvivorWeekOutcome } from '../domain/enums';
+import { ContestEntryStatus, HomeAway, MatchSideOutcome, MatchStatus, PickEmMode, PickOutcome, PredictionVoidReason, ContestType, SportEventStatus, SurvivorWeekOutcome } from '../domain/enums';
 import { SURVIVOR_LIVES_MAX, SurvivorContestRulesSchema } from '../domain/contest-rules';
 
 // --- Requests ---
@@ -38,6 +38,7 @@ export const GamePickTeamDtoSchema = z.object({
   sportEventParticipantId: z.uuid().describe('The team\'s field row in the event: what a pick names.'),
   participantId: z.uuid(),
   name: z.string(),
+  shortName: z.string().nullable().describe('The team\'s short name ("KC") where it has one, for a row too narrow for its name (#3140); null where it has none.'),
   seedNumber: z.number().int().nullable().describe('The team\'s seed in the event ("1" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.'),
 }).describe('One team of a game.');
 export type GamePickTeamDto = z.infer<typeof GamePickTeamDtoSchema>;
@@ -48,10 +49,16 @@ const GamePickFedSeatDtoSchema = z.object({
   candidates: z.array(GamePickTeamDtoSchema).describe('The teams seated in the play-in games behind the seat, one of which comes through it: "16 Howard / Wagner".'),
 }).describe('A bracket seat a play-in feeds (10h.2f.2), picked as the seat: its seed and the teams that may come through it.');
 
-const GamePickSideDtoSchema = z.object({
+/** A game's side as a week's games show it (#3140): where it plays, its team, and its result. */
+const WeekGameSideDtoSchema = z.object({
   sideNumber: z.number().int().min(1).max(2).describe('The side\'s fixed place in the game: 1 or 2.'),
   homeAway: z.enum(HomeAway).describe('Where the side plays the game\'s game 1: HOME, AWAY, or NONE at a neutral site (and until the feed says).'),
   team: GamePickTeamDtoSchema.nullable().describe('The team really playing on this side; null until it is decided.'),
+  score: z.number().int().nullable().describe('The side\'s score in the game, summed by the server from its games (#3140): its game 1 score in a single game. Null until it has one.'),
+  outcome: z.enum(MatchSideOutcome).describe('How the side came out of the game (#3140): PENDING until it is decided, then WON or LOST, or TIED for both sides of a game that ended level.'),
+}).describe('One side of a game as a week\'s games show it.');
+
+const GamePickSideDtoSchema = WeekGameSideDtoSchema.extend({
   predictedTeam: GamePickTeamDtoSchema.nullable().describe('The team the entry\'s own picks put on this side, which its pick chooses between: in a bracket, the team it picked to win the game feeding this side (in a reseeded round, its picked winners paired by seed); otherwise the real team. Null until the picks that decide it are made. On another team\'s entry, the real team until the game is revealed.'),
   predictedFedSeat: GamePickFedSeatDtoSchema.nullable().describe('In a bracket, the play-in-fed seat the entry\'s own picks put on this side (10h.2f.2): on a first-round side a play-in feeds, and on a later side the entry picked that seat to reach. A pick of this side names the seat (`fedSeasonSeatId`). `predictedTeam` is the team that came through it once its play-in is final, else null. Null on every other side.'),
   spread: z.number().nullable().describe('The points spread, on side 1 only (#720): -3.5 has side 1 favoured by 3.5, +3.5 has it getting 3.5. Null until set, and always on side 2.'),
@@ -83,6 +90,7 @@ export const GamePickGameDtoSchema = z.object({
   slot: SportEventRoundSlotDtoSchema.describe('The slot the game\'s round is played in: the round\'s label.'),
   isFinal: z.boolean().describe('Whether the game is the event\'s final (#2006): the game of its FINAL slot, or in an event of one slot (a tennis Slam) the game its bracket\'s links end at. Never the last round by number.'),
   kickoff: z.iso.datetime().describe('When the game starts: its scheduled time, else its event\'s start. Its pick locks then.'),
+  kickoffScheduled: z.boolean().describe('Whether `kickoff` is the game\'s own scheduled time (#3140); false while it has none and the event\'s start stands in, so a screen can say its time is still to be set.'),
   status: z.enum(MatchStatus),
   isNeutralSite: z.boolean(),
   seedGroupId: z.uuid().nullable().describe('The seed group (bracket region, conference or draw quarter) the game is played inside, for grouping on screen; null where it is in none.'),
@@ -242,6 +250,15 @@ export const PickEmLeaderboardEntryDtoSchema = z.object({
 }).describe('One entry\'s standing in a pick\'em contest.');
 export type PickEmLeaderboardEntryDto = z.infer<typeof PickEmLeaderboardEntryDtoSchema>;
 
+const PickEmBoardGameDtoSchema = z.object({
+  sportEventRoundMatchId: z.uuid(),
+  kickoff: z.iso.datetime().describe('When the game starts: its scheduled time, else its event\'s start, as on the pick screen.'),
+  kickoffScheduled: z.boolean().describe('Whether `kickoff` is the game\'s own scheduled time; false while the event\'s start stands in.'),
+  status: z.enum(MatchStatus),
+  sides: z.array(WeekGameSideDtoSchema).describe('The game\'s two sides, side 1 then side 2. A screen bills them from `homeAway`: "away at home", or "vs" where neither side is home.'),
+}).describe('One game of a pick\'em board\'s current week (#3140), with its teams and result.');
+export type PickEmBoardGameDto = z.infer<typeof PickEmBoardGameDtoSchema>;
+
 export const PickEmLeaderboardResponseSchema = z.object({
   contestId: z.uuid(),
   currentWeekId: z.uuid().nullable().describe('The week the board opens on and whose picks each entry carries, by its `contestSeasonSlotId` (18.A0): the latest week that has started, else the first. Null for a contest with no weeks.'),
@@ -250,6 +267,7 @@ export const PickEmLeaderboardResponseSchema = z.object({
   rankedTopN: z.number().int().min(1).nullable().describe('A ranked pick\'em\'s top N (#2165): each week counts only the games with a team ranked this or better in its poll. Null: every game counts.'),
   weeks: z.array(PickEmLeaderboardWeekDtoSchema).describe('The contest\'s weeks in its week order.'),
   entries: z.array(PickEmLeaderboardEntryDtoSchema).describe('The entries that submitted at least one week, best first.'),
+  currentWeekGames: z.array(PickEmBoardGameDtoSchema).describe('The current week\'s games once it has started (#3140): its own slot\'s, cancelled ones left out, in the order its pick screen lists them (by kickoff, then round and match), which a client keeps. Empty until the week starts.'),
 }).describe('A pick\'em contest\'s season leaderboard: the season total, each week\'s points and places, and the weekly winners.');
 export type PickEmLeaderboardResponse = z.infer<typeof PickEmLeaderboardResponseSchema>;
 
@@ -323,3 +341,4 @@ registerSchema('SurvivorLeaderboardResponse', SurvivorLeaderboardResponseSchema)
 registerSchema('PickEmLeaderboardResponse', PickEmLeaderboardResponseSchema);
 registerSchema('BracketLeaderboardResponse', BracketLeaderboardResponseSchema);
 registerSchema('GamePicksResponse', GamePicksResponseSchema);
+registerSchema('PickEmBoardGameDto', PickEmBoardGameDtoSchema);

@@ -21,7 +21,7 @@ type Game = GamePicksResponse['games'][number];
 type Team = NonNullable<Game['sides'][number]['predictedTeam']>;
 
 function team(key: string, name: string, seedNumber: number): Team {
-  return { sportEventParticipantId: `sep-${key}`, participantId: `participant-${key}`, name, seedNumber };
+  return { sportEventParticipantId: `sep-${key}`, participantId: `participant-${key}`, name, shortName: null, seedNumber };
 }
 
 /** Each region seeds its four teams 1 to 4. */
@@ -65,6 +65,7 @@ export function bracketGame(overrides: Partial<Game> & Pick<Game, 'matchNumber' 
     slot: FIXTURE_ROUND_SLOTS[roundNumber],
     isFinal: FIXTURE_ROUND_SLOTS[roundNumber].slotKind === SlotKind.FINAL,
     kickoff: BRACKET_START,
+    kickoffScheduled: true,
     status: 'SCHEDULED',
     isNeutralSite: true,
     seedGroupId: null,

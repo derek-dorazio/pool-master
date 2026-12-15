@@ -8,6 +8,7 @@ import { jest } from '@jest/globals';
 import {
   ContestEntryStatus,
   HomeAway,
+  MatchSideOutcome,
   PickEmMode,
   ContestType,
   Sport,
@@ -31,7 +32,7 @@ const SUBMITTED_AT = new Date('2026-09-10T12:00:00.000Z');
 const KICKOFF = new Date('2026-09-13T17:00:00.000Z');
 
 function team(name: string): GamePickTeam {
-  return { sportEventParticipantId: `sep-${name}`, participantId: `participant-${name}`, name, seedNumber: null };
+  return { sportEventParticipantId: `sep-${name}`, participantId: `participant-${name}`, name, shortName: null, seedNumber: null };
 }
 
 /** One game of the view: `away` at `home`, the entry's pick of `picked`, unpicked when undefined. */
@@ -65,11 +66,14 @@ function game(options: {
       matchNumber: options.matchNumber ?? 1,
     }),
     kickoff: options.kickoff ?? KICKOFF,
+    kickoffScheduled: true,
     sides: [
       {
         sideNumber: AWAY_SIDE,
         homeAway: options.neutral ? HomeAway.NONE : HomeAway.AWAY,
         team: away,
+        score: null,
+        outcome: MatchSideOutcome.PENDING,
         predictedTeam: options.predictedAway === undefined ? away : team(options.predictedAway),
         predictedFedSeat: null,
         spread: options.homeSpread === undefined ? null : 0 - options.homeSpread,
@@ -79,6 +83,8 @@ function game(options: {
         sideNumber: HOME_SIDE,
         homeAway: options.neutral ? HomeAway.NONE : HomeAway.HOME,
         team: home,
+        score: null,
+        outcome: MatchSideOutcome.PENDING,
         predictedTeam: options.predictedHome === undefined ? home : team(options.predictedHome),
         predictedFedSeat: null,
         spread: null,

@@ -1,8 +1,7 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import type { ContestDto } from '@/lib/api';
 import { Text, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
-import { pickEmBoardGames, pickLabel, reportMissingTeam, teamNameIn } from './pick-em-board';
-import { useEventGamesQuery, useEventTeamNamesQuery } from './use-event-games';
+import { pickEmBoardGames, pickLabel, reportMissingTeam, teamNameIn, teamNamesOfGames } from './pick-em-board';
 import { useGamePicksQuery } from './use-game-picks';
 
 /** The game, then the pick. */
@@ -24,20 +23,16 @@ export function PickEmEntryPicks({
 }) {
   const { sportEventId } = slot;
   const displayPreferences = useDisplayPreferences();
-  const gamesQuery = useEventGamesQuery(sportEventId);
-  const namesQuery = useEventTeamNamesQuery(sportEventId);
   const picksQuery = useGamePicksQuery(contest, entryId, slot.entrySlotId);
-  const names = namesQuery.data;
-  if (!names || !gamesQuery.data || !picksQuery.data) {
+  if (!picksQuery.data) {
     return null;
   }
-  const teamName = teamNameIn(names, reportMissingTeam(sportEventId));
+  // The week's games are its picks read's, each with its teams and result, in its order (#3140).
+  const weekGames = picksQuery.data.games;
+  const teamName = teamNameIn(teamNamesOfGames(weekGames), reportMissingTeam(sportEventId));
   // A pick'em pick always names a team: only a bracket's names a play-in-fed seat.
-  const picks = new Map(picksQuery.data.games.flatMap((game) => (game.pick?.sportEventParticipantId ? [[game.sportEventRoundMatchId, game.pick.sportEventParticipantId] as const] : [])));
-  // The week's games are those its picks read lists, not every game of its event.
-  const weekGameIds = new Set(picksQuery.data.games.map((game) => game.sportEventRoundMatchId));
-  const games = pickEmBoardGames(gamesQuery.data, teamName, (startsAt) => formatDateTimeDisplay(startsAt, displayPreferences))
-    .filter((game) => weekGameIds.has(game.id));
+  const picks = new Map(weekGames.flatMap((game) => (game.pick?.sportEventParticipantId ? [[game.sportEventRoundMatchId, game.pick.sportEventParticipantId] as const] : [])));
+  const games = pickEmBoardGames(weekGames, (startsAt) => formatDateTimeDisplay(startsAt, displayPreferences));
   return (
     <div className="divide-y divide-border" data-testid={`contest-entry-picks-${entryId}`}>
       <div className="grid gap-2 px-4 py-2" style={{ gridTemplateColumns: GRID_COLUMNS }}>

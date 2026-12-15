@@ -24058,6 +24058,61 @@ export type PickEmLeaderboardResponse = {
             outcome: 'CORRECT' | 'BUSTED' | 'PUSH' | 'PENDING';
         }>;
     }>;
+    /**
+     * The current week's games once it has started (#3140): its own slot's, cancelled ones left out, in the order its pick screen lists them (by kickoff, then round and match), which a client keeps. Empty until the week starts.
+     */
+    currentWeekGames: Array<{
+        sportEventRoundMatchId: string;
+        /**
+         * When the game starts: its scheduled time, else its event's start, as on the pick screen.
+         */
+        kickoff: string;
+        /**
+         * Whether `kickoff` is the game's own scheduled time; false while the event's start stands in.
+         */
+        kickoffScheduled: boolean;
+        status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'POSTPONED';
+        /**
+         * The game's two sides, side 1 then side 2. A screen bills them from `homeAway`: "away at home", or "vs" where neither side is home.
+         */
+        sides: Array<{
+            /**
+             * The side's fixed place in the game: 1 or 2.
+             */
+            sideNumber: number;
+            /**
+             * Where the side plays the game's game 1: HOME, AWAY, or NONE at a neutral site (and until the feed says).
+             */
+            homeAway: 'HOME' | 'AWAY' | 'NONE';
+            /**
+             * The team really playing on this side; null until it is decided.
+             */
+            team: {
+                /**
+                 * The team's field row in the event: what a pick names.
+                 */
+                sportEventParticipantId: string;
+                participantId: string;
+                name: string;
+                /**
+                 * The team's short name ("KC") where it has one, for a row too narrow for its name (#3140); null where it has none.
+                 */
+                shortName: string | null;
+                /**
+                 * The team's seed in the event ("1" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.
+                 */
+                seedNumber: number | null;
+            } | null;
+            /**
+             * The side's score in the game, summed by the server from its games (#3140): its game 1 score in a single game. Null until it has one.
+             */
+            score: number | null;
+            /**
+             * How the side came out of the game (#3140): PENDING until it is decided, then WON or LOST, or TIED for both sides of a game that ended level.
+             */
+            outcome: 'PENDING' | 'WON' | 'LOST' | 'TIED';
+        }>;
+    }>;
 };
 
 /**
@@ -24335,6 +24390,10 @@ export type GamePicksResponse = {
          * When the game starts: its scheduled time, else its event's start. Its pick locks then.
          */
         kickoff: string;
+        /**
+         * Whether `kickoff` is the game's own scheduled time (#3140); false while it has none and the event's start stands in, so a screen can say its time is still to be set.
+         */
+        kickoffScheduled: boolean;
         status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'POSTPONED';
         isNeutralSite: boolean;
         /**
@@ -24368,10 +24427,22 @@ export type GamePicksResponse = {
                 participantId: string;
                 name: string;
                 /**
+                 * The team's short name ("KC") where it has one, for a row too narrow for its name (#3140); null where it has none.
+                 */
+                shortName: string | null;
+                /**
                  * The team's seed in the event ("1" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.
                  */
                 seedNumber: number | null;
             } | null;
+            /**
+             * The side's score in the game, summed by the server from its games (#3140): its game 1 score in a single game. Null until it has one.
+             */
+            score: number | null;
+            /**
+             * How the side came out of the game (#3140): PENDING until it is decided, then WON or LOST, or TIED for both sides of a game that ended level.
+             */
+            outcome: 'PENDING' | 'WON' | 'LOST' | 'TIED';
             /**
              * The team the entry's own picks put on this side, which its pick chooses between: in a bracket, the team it picked to win the game feeding this side (in a reseeded round, its picked winners paired by seed); otherwise the real team. Null until the picks that decide it are made. On another team's entry, the real team until the game is revealed.
              */
@@ -24382,6 +24453,10 @@ export type GamePicksResponse = {
                 sportEventParticipantId: string;
                 participantId: string;
                 name: string;
+                /**
+                 * The team's short name ("KC") where it has one, for a row too narrow for its name (#3140); null where it has none.
+                 */
+                shortName: string | null;
                 /**
                  * The team's seed in the event ("1" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.
                  */
@@ -24409,6 +24484,10 @@ export type GamePicksResponse = {
                     sportEventParticipantId: string;
                     participantId: string;
                     name: string;
+                    /**
+                     * The team's short name ("KC") where it has one, for a row too narrow for its name (#3140); null where it has none.
+                     */
+                    shortName: string | null;
                     /**
                      * The team's seed in the event ("1" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.
                      */
@@ -24490,6 +24569,10 @@ export type GamePicksResponse = {
             participantId: string;
             name: string;
             /**
+             * The team's short name ("KC") where it has one, for a row too narrow for its name (#3140); null where it has none.
+             */
+            shortName: string | null;
+            /**
              * The team's seed in the event ("1" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.
              */
             seedNumber: number | null;
@@ -24502,6 +24585,62 @@ export type GamePicksResponse = {
          * What the week its game was moved to is called ("Week 15"), for a GAME_MOVED pick. Null for a postponed game.
          */
         movedToSlotName: string | null;
+    }>;
+};
+
+/**
+ * One game of a pick'em board's current week (#3140), with its teams and result.
+ */
+export type PickEmBoardGameDto = {
+    sportEventRoundMatchId: string;
+    /**
+     * When the game starts: its scheduled time, else its event's start, as on the pick screen.
+     */
+    kickoff: string;
+    /**
+     * Whether `kickoff` is the game's own scheduled time; false while the event's start stands in.
+     */
+    kickoffScheduled: boolean;
+    status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'POSTPONED';
+    /**
+     * The game's two sides, side 1 then side 2. A screen bills them from `homeAway`: "away at home", or "vs" where neither side is home.
+     */
+    sides: Array<{
+        /**
+         * The side's fixed place in the game: 1 or 2.
+         */
+        sideNumber: number;
+        /**
+         * Where the side plays the game's game 1: HOME, AWAY, or NONE at a neutral site (and until the feed says).
+         */
+        homeAway: 'HOME' | 'AWAY' | 'NONE';
+        /**
+         * The team really playing on this side; null until it is decided.
+         */
+        team: {
+            /**
+             * The team's field row in the event: what a pick names.
+             */
+            sportEventParticipantId: string;
+            participantId: string;
+            name: string;
+            /**
+             * The team's short name ("KC") where it has one, for a row too narrow for its name (#3140); null where it has none.
+             */
+            shortName: string | null;
+            /**
+             * The team's seed in the event ("1" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.
+             */
+            seedNumber: number | null;
+        } | null;
+        /**
+         * The side's score in the game, summed by the server from its games (#3140): its game 1 score in a single game. Null until it has one.
+         */
+        score: number | null;
+        /**
+         * How the side came out of the game (#3140): PENDING until it is decided, then WON or LOST, or TIED for both sides of a game that ended level.
+         */
+        outcome: 'PENDING' | 'WON' | 'LOST' | 'TIED';
     }>;
 };
 
@@ -24784,6 +24923,10 @@ export type GamePickPreviewResponse = {
          * When the game starts: its scheduled time, else its event's start. Its pick locks then.
          */
         kickoff: string;
+        /**
+         * Whether `kickoff` is the game's own scheduled time (#3140); false while it has none and the event's start stands in, so a screen can say its time is still to be set.
+         */
+        kickoffScheduled: boolean;
         status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'POSTPONED';
         isNeutralSite: boolean;
         /**
@@ -24817,10 +24960,22 @@ export type GamePickPreviewResponse = {
                 participantId: string;
                 name: string;
                 /**
+                 * The team's short name ("KC") where it has one, for a row too narrow for its name (#3140); null where it has none.
+                 */
+                shortName: string | null;
+                /**
                  * The team's seed in the event ("1" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.
                  */
                 seedNumber: number | null;
             } | null;
+            /**
+             * The side's score in the game, summed by the server from its games (#3140): its game 1 score in a single game. Null until it has one.
+             */
+            score: number | null;
+            /**
+             * How the side came out of the game (#3140): PENDING until it is decided, then WON or LOST, or TIED for both sides of a game that ended level.
+             */
+            outcome: 'PENDING' | 'WON' | 'LOST' | 'TIED';
             /**
              * The team the entry's own picks put on this side, which its pick chooses between: in a bracket, the team it picked to win the game feeding this side (in a reseeded round, its picked winners paired by seed); otherwise the real team. Null until the picks that decide it are made. On another team's entry, the real team until the game is revealed.
              */
@@ -24831,6 +24986,10 @@ export type GamePickPreviewResponse = {
                 sportEventParticipantId: string;
                 participantId: string;
                 name: string;
+                /**
+                 * The team's short name ("KC") where it has one, for a row too narrow for its name (#3140); null where it has none.
+                 */
+                shortName: string | null;
                 /**
                  * The team's seed in the event ("1" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.
                  */
@@ -24858,6 +25017,10 @@ export type GamePickPreviewResponse = {
                     sportEventParticipantId: string;
                     participantId: string;
                     name: string;
+                    /**
+                     * The team's short name ("KC") where it has one, for a row too narrow for its name (#3140); null where it has none.
+                     */
+                    shortName: string | null;
                     /**
                      * The team's seed in the event ("1" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.
                      */
