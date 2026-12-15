@@ -1,6 +1,11 @@
-import { useQuery } from '@tanstack/react-query';
-import { listContestConfigTemplates, type ContestConfigTemplateDto } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { useQuery, type QueryKey } from '@tanstack/react-query';
+import { listContestConfigTemplatesOptions, listContestConfigTemplatesQueryKey, type ContestConfigTemplateListResponse } from '@/lib/api';
+
+/** Every template read, however asked: what a write to any contest template makes stale. */
+export function contestTemplateReads(): QueryKey[] {
+  // Asked with nothing, the key is a part every template read's key holds.
+  return [listContestConfigTemplatesQueryKey()];
+}
 
 /**
  * Every active contest template, of every sport and league (#803): what the contest types pages
@@ -9,11 +14,8 @@ import { QueryKeys } from '@/lib/query-keys';
  */
 export function useActiveContestTemplatesQuery({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
-    queryKey: QueryKeys.contestConfigTemplates.active,
-    queryFn: async (): Promise<ContestConfigTemplateDto[]> => {
-      const response = await listContestConfigTemplates({ query: { active: true } });
-      return response.data.templates;
-    },
+    ...listContestConfigTemplatesOptions({ query: { active: true } }),
+    select: (answer: ContestConfigTemplateListResponse) => answer.templates,
     enabled,
     retry: false,
   });

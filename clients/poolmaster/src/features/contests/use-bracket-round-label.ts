@@ -2,18 +2,26 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { roundLabels } from '@poolmaster/shared/display-strings';
 import type { RoundName } from '@poolmaster/shared/domain';
-import { getSportLeague, listEventRounds, type SportEventRoundDto, type SportLeagueDto } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import type { QueryKey } from '@tanstack/react-query';
+import {
+  getSportLeagueOptions,
+  getSportLeagueQueryKey,
+  listEventRoundsOptions,
+  type SportEventRoundListResponse,
+  type SportLeagueResponse,
+} from '@/lib/api';
+import { readsOf, readWhenKnown } from '@/lib/api-reads';
+
+/** A sport league's own read, or with no `sportLeagueId` every one's: what a write to a sport league makes stale. */
+export function sportLeagueReads(sportLeagueId?: string): QueryKey[] {
+  return [readsOf(getSportLeagueQueryKey, sportLeagueId === undefined ? {} : { path: { sportLeagueId } })];
+}
 
 /** A sport league's shared read; an empty `sportLeagueId` reads nothing. */
 export function sportLeagueQueryOptions(sportLeagueId: string) {
   return {
-    queryKey: QueryKeys.sportLeagues.detail(sportLeagueId),
-    queryFn: async (): Promise<SportLeagueDto> => {
-      const response = await getSportLeague({ path: { sportLeagueId } });
-      return response.data.sportLeague;
-    },
-    enabled: sportLeagueId !== '',
+    ...readWhenKnown(getSportLeagueOptions, sportLeagueId === '' ? null : { path: { sportLeagueId } }),
+    select: (answer: SportLeagueResponse) => answer.sportLeague,
     retry: false,
     // A league's reference data changes only when an admin edits it.
     staleTime: 5 * 60_000,
@@ -21,17 +29,13 @@ export function sportLeagueQueryOptions(sportLeagueId: string) {
 }
 
 /**
- * An event's rounds, each with the slot it is played in (#2006). One read under the event's key,
- * so the admin screens and the contest screens share it. An empty `eventId` reads nothing.
+ * An event's rounds, each with the slot it is played in (#2006). One read, among the event's
+ * shared reads, so the admin screens and the contest screens share it. An empty `eventId` reads nothing.
  */
 export function sportEventRoundsQueryOptions(eventId: string) {
   return {
-    queryKey: QueryKeys.rootAdmin.manageSport.rounds(eventId),
-    queryFn: async (): Promise<SportEventRoundDto[]> => {
-      const response = await listEventRounds({ path: { eventId } });
-      return response.data.rounds;
-    },
-    enabled: eventId !== '',
+    ...readWhenKnown(listEventRoundsOptions, eventId === '' ? null : { path: { eventId } }),
+    select: (answer: SportEventRoundListResponse) => answer.rounds,
     retry: false,
   };
 }

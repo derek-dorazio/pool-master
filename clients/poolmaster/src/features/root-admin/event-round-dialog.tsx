@@ -12,7 +12,6 @@ import {
 } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { eventWriteKeys } from './use-sport-event';
 import { type EventRoundRow } from './event-round-columns';
 import {
@@ -59,10 +58,7 @@ export function EventRoundDialog({
         body: roundScheduleRequestBody(row, values, timeZone),
       });
     },
-    invalidates: [
-      QueryKeys.rootAdmin.manageSport.rounds(event.id),
-      ...eventWriteKeys(event.id),
-    ],
+    invalidates: eventWriteKeys(event.id),
     onSuccess: () => dialog.saved(),
     onError: (error) =>
       logger.warn(

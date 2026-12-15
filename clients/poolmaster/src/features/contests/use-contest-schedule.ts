@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { getEvent, type ContestDto, type SportEventDto } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { getEventOptions, type ContestDto, type SportEventResponse } from '@/lib/api';
+import { readWhenKnown } from '@/lib/api-reads';
 import { eventOfLastSlot } from './contest-events';
 
 export type ContestSchedule = {
@@ -11,17 +11,13 @@ export type ContestSchedule = {
 type ScheduledContest = Pick<ContestDto, 'sportEvents' | 'coveredSlots' | 'startsAt' | 'endsAt'>;
 
 /**
- * One sport event, read through the event's shared key: the event is cached whole, and every
- * contest on the same event shares one read.
+ * One sport event, the shared read: the event is cached whole, and every contest on the same
+ * event shares one read. An empty `eventId` reads nothing.
  */
 export function sportEventQueryOptions(eventId: string) {
   return {
-    queryKey: QueryKeys.sportEvents.detail(eventId),
-    queryFn: async (): Promise<SportEventDto> => {
-      const response = await getEvent({ path: { eventId } });
-      return response.data.event;
-    },
-    enabled: eventId !== '',
+    ...readWhenKnown(getEventOptions, eventId === '' ? null : { path: { eventId } }),
+    select: (answer: SportEventResponse) => answer.event,
     retry: false,
     staleTime: 5 * 60_000,
   };

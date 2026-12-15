@@ -21,7 +21,7 @@ export function useSurvivorEntryPick(
 ): string | null {
   const reads = enabled && slot !== null && slot.sportEventId !== null;
   const picksQuery = useQuery({ ...gamePicksQueryOptions(contest, entryId, slot?.entrySlotId ?? ''), enabled: reads });
-  const namesQuery = useQuery({ ...eventFieldQueryOptions(slot?.sportEventId ?? ''), select: teamNamesOf, enabled: reads });
+  const fieldQuery = useQuery({ ...eventFieldQueryOptions(slot?.sportEventId ?? ''), enabled: reads });
   const picks = picksQuery.data;
   if (!reads || !picks || !isSurvivorWeek(picks)) {
     return null;
@@ -30,7 +30,7 @@ export function useSurvivorEntryPick(
   if (!team) {
     return null;
   }
-  const name = namesQuery.data?.get(team.sportEventParticipantId) ?? team.name;
+  const name = (fieldQuery.data ? teamNamesOf(fieldQuery.data) : undefined)?.get(team.sportEventParticipantId) ?? team.name;
   // The week goes by the name the API gives it (#2634): a contest from Week 5 starts at "Week 5".
   const week = shownSeasonWeek(picks);
   return week === null ? name : `${week.name}: ${name}`;
