@@ -295,6 +295,19 @@ describe('BALLDONTLIE webhook receiver', () => {
     expect(await queuedSyncs()).toHaveLength(0);
   });
 
+  it('verifies a delivery that carries no delivery id like any other: acknowledges it signed, refuses it unsigned with 403', async () => {
+    const delivery = signedBalldontlieDelivery(PAYLOADS.nflTouchdown);
+    const withoutId = (names: readonly string[]) => Object.fromEntries(Object.entries(delivery.headers)
+      .filter(([name]) => !names.includes(name)));
+
+    const signed = await post({ headers: withoutId(['x-bdl-webhook-id']), payload: delivery.payload });
+    const unsigned = await post({ headers: withoutId(['x-bdl-webhook-id', 'x-bdl-webhook-signature']), payload: delivery.payload });
+
+    expect(signed.statusCode).toBe(200);
+    expect(unsigned.statusCode).toBe(403);
+    expect(expectMatchesSchema(ErrorEnvelopeSchema, unsigned.json()).error.code).toBe('PROVIDER_WEBHOOK_UNVERIFIED');
+  });
+
   it('refuses with 403, not 400, an unsigned body that is not a notification, so its shape stays hidden', async () => {
     const unsigned = signedBalldontlieDelivery({ event_type: 'nfl.game.ended', game: { id: 'not-a-game-id' } });
     const headers = Object.fromEntries(Object.entries(unsigned.headers).filter(([name]) => name !== 'x-bdl-webhook-signature'));
