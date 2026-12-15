@@ -108146,6 +108146,43 @@
         "additionalProperties": false,
         "description": "What loading a provider document did."
       },
+      "NewestProviderDocumentQuery": {
+        "type": "object",
+        "properties": {
+          "sportLeagueId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The sport league whose sync the document was loaded for."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "EVENTS",
+              "FIELD",
+              "SCORES",
+              "ROSTER",
+              "BOX_SCORES"
+            ],
+            "description": "The sync kind."
+          },
+          "sportEventId": {
+            "description": "The event, for a kind whose documents cover one event (FIELD, SCORES, BOX_SCORES); required for those, and not read for a kind whose documents cover a Season (EVENTS, ROSTER).",
+            "type": "string",
+            "format": "uuid"
+          },
+          "sportLeagueSeasonId": {
+            "description": "The Season, for a kind whose documents cover a Season (EVENTS, ROSTER); left out, the league's current Season. Not read for an event's kind.",
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "sportLeagueId",
+          "kind"
+        ],
+        "additionalProperties": false,
+        "description": "Which of a sport league's loaded documents to answer."
+      },
       "ClientLogLevel": {
         "type": "string",
         "enum": [
@@ -129819,6 +129856,133 @@
             }
           },
           "413": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ingestion/provider-documents/newest": {
+      "get": {
+        "operationId": "getNewestProviderDocument",
+        "summary": "Get the last loaded provider document",
+        "tags": [
+          "Ingestion"
+        ],
+        "description": "Answers the last document loaded for one of a sport league's syncs (#3282), from the provider league it syncs from, exactly as `loadProviderDocument` takes it: something to edit and load back. It is the document as it was loaded, never the product's current data: a correction or fill an admin made since that load is not in it. Loading it again unchanged changes nothing. A kind whose documents cover one event (FIELD, SCORES, BOX_SCORES) is asked with the event, and answers the document its syncs read, which for a league whose events are found by their Season's slots is the Season's; a kind whose documents cover a Season (EVENTS, ROSTER) answers the one loaded for the Season asked for, the league's current Season when none is. 404 SPORT_LEAGUE_NOT_FOUND; SPORT_EVENT_NOT_FOUND or SPORT_LEAGUE_SEASON_NOT_FOUND for an event or Season that is not the league's; PROVIDER_DOCUMENT_NOT_LOADED when nothing was loaded for it yet. 422 SPORT_LEAGUE_NOT_SYNCED; PROVIDER_DOCUMENT_EVENT_REQUIRED for an event's kind asked with no event; PROVIDER_DOCUMENT_UNREADABLE for a stored document that no longer reads as its kind's current shape. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "sportLeagueId",
+            "required": true,
+            "description": "The sport league whose sync the document was loaded for."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "EVENTS",
+                "FIELD",
+                "SCORES",
+                "ROSTER",
+                "BOX_SCORES"
+              ]
+            },
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "description": "The sync kind."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "sportEventId",
+            "required": false,
+            "description": "The event, for a kind whose documents cover one event (FIELD, SCORES, BOX_SCORES); required for those, and not read for a kind whose documents cover a Season (EVENTS, ROSTER)."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "sportLeagueSeasonId",
+            "required": false,
+            "description": "The Season, for a kind whose documents cover a Season (EVENTS, ROSTER); left out, the league's current Season. Not read for an event's kind."
+          }
+        ],
+        "x-roles": [
+          "ROOT_ADMIN"
+        ],
+        "x-rate-limit": {
+          "perMinute": 600,
+          "per": "user"
+        },
+        "responses": {
+          "200": {
+            "description": "A provider document (#3282): what a provider whose reads return loaded documents answers for one sync kind and scope. Every id is the provider's own. For the POOLMASTER provider, a slot's place, a position and a conference are named by our own keys.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderDocument"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
             "description": "Standard API error envelope.",
             "content": {
               "application/json": {

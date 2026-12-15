@@ -46453,6 +46453,28 @@ export type ProviderDocumentLoadResponse = {
     syncsQueued: number;
 };
 
+/**
+ * Which of a sport league's loaded documents to answer.
+ */
+export type NewestProviderDocumentQuery = {
+    /**
+     * The sport league whose sync the document was loaded for.
+     */
+    sportLeagueId: string;
+    /**
+     * The sync kind.
+     */
+    kind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
+    /**
+     * The event, for a kind whose documents cover one event (FIELD, SCORES, BOX_SCORES); required for those, and not read for a kind whose documents cover a Season (EVENTS, ROSTER).
+     */
+    sportEventId?: string;
+    /**
+     * The Season, for a kind whose documents cover a Season (EVENTS, ROSTER); left out, the league's current Season. Not read for an event's kind.
+     */
+    sportLeagueSeasonId?: string;
+};
+
 export type ClientLogLevel = 'debug' | 'info' | 'warn' | 'error' | 'fatal';
 
 export type ClientLogEntry = {
@@ -57240,6 +57262,64 @@ export type LoadProviderDocumentResponses = {
 };
 
 export type LoadProviderDocumentResponse = LoadProviderDocumentResponses[keyof LoadProviderDocumentResponses];
+
+export type GetNewestProviderDocumentData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * The sport league whose sync the document was loaded for.
+         */
+        sportLeagueId: string;
+        /**
+         * The sync kind.
+         */
+        kind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
+        /**
+         * The event, for a kind whose documents cover one event (FIELD, SCORES, BOX_SCORES); required for those, and not read for a kind whose documents cover a Season (EVENTS, ROSTER).
+         */
+        sportEventId?: string;
+        /**
+         * The Season, for a kind whose documents cover a Season (EVENTS, ROSTER); left out, the league's current Season. Not read for an event's kind.
+         */
+        sportLeagueSeasonId?: string;
+    };
+    url: '/api/v1/ingestion/provider-documents/newest';
+};
+
+export type GetNewestProviderDocumentErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type GetNewestProviderDocumentError = GetNewestProviderDocumentErrors[keyof GetNewestProviderDocumentErrors];
+
+export type GetNewestProviderDocumentResponses = {
+    /**
+     * A provider document (#3282): what a provider whose reads return loaded documents answers for one sync kind and scope. Every id is the provider's own. For the POOLMASTER provider, a slot's place, a position and a conference are named by our own keys.
+     */
+    200: ProviderDocument;
+};
+
+export type GetNewestProviderDocumentResponse = GetNewestProviderDocumentResponses[keyof GetNewestProviderDocumentResponses];
 
 export type GetProviderSyncRunData = {
     body?: never;

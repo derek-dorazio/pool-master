@@ -52,8 +52,8 @@ function providerSettings(overrides: Partial<Record<'updateProvider' | 'updateLe
     ...overrides,
   };
 }
-const handlersOver = (fake: ReturnType<typeof service>, settings = providerSettings(), documents = { load: jest.fn() }) =>
-  createIngestionHandlers(stubInstance(IngestionService, fake), stubInstance(ProviderSettingsService, settings), documents);
+const handlersOver = (fake: ReturnType<typeof service>, settings = providerSettings(), documents = { load: jest.fn() }, newest = { read: jest.fn() }) =>
+  createIngestionHandlers(stubInstance(IngestionService, fake), stubInstance(ProviderSettingsService, settings), documents, newest);
 
 describe('ingestion provider and run handlers', () => {
   it('lists the registered providers with the range the API holds each setting to', async () => {

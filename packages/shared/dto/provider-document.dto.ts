@@ -273,6 +273,26 @@ export const PROVIDER_DOCUMENT_SHAPE_VERSIONS = {
   [ProviderSyncKind.BOX_SCORES]: 1,
 } as const satisfies Record<ProviderSyncKind, number>;
 
+/** The kinds whose documents cover one event; every other kind's documents cover a Season. */
+type EventScopedDocumentKind = typeof ProviderSyncKind.FIELD | typeof ProviderSyncKind.SCORES | typeof ProviderSyncKind.BOX_SCORES;
+
+/**
+ * Whether each kind's document covers one event (true) or a Season (false): the one statement of
+ * it outside the schemas below, which a compile-time check holds to them.
+ */
+const DOCUMENT_COVERS_ONE_EVENT = {
+  [ProviderSyncKind.EVENTS]: false,
+  [ProviderSyncKind.FIELD]: true,
+  [ProviderSyncKind.SCORES]: true,
+  [ProviderSyncKind.ROSTER]: false,
+  [ProviderSyncKind.BOX_SCORES]: true,
+} as const satisfies { [Kind in ProviderSyncKind]: Kind extends EventScopedDocumentKind ? true : false };
+
+/** Whether a document of this kind covers one event, read by its `eventReadId`, rather than a Season. */
+export function documentCoversOneEvent(kind: ProviderSyncKind): kind is EventScopedDocumentKind {
+  return DOCUMENT_COVERS_ONE_EVENT[kind];
+}
+
 const SourceShape = {
   providerCode: z.enum(ProviderCode).describe('The provider the document is loaded for.'),
   providerLeagueCode: z.string().min(1).max(50).describe('That provider\'s own code for the league (a ProviderLeague\'s code).'),
@@ -366,3 +386,13 @@ const ProviderDocumentLoadResponseSchema = z.object({
 export type ProviderDocumentLoadResponse = z.infer<typeof ProviderDocumentLoadResponseSchema>;
 
 registerSchema('ProviderDocumentLoadResponse', ProviderDocumentLoadResponseSchema);
+
+export const NewestProviderDocumentQuerySchema = z.object({
+  sportLeagueId: z.uuid().describe('The sport league whose sync the document was loaded for.'),
+  kind: z.enum(ProviderSyncKind).describe('The sync kind.'),
+  sportEventId: z.uuid().optional().describe('The event, for a kind whose documents cover one event (FIELD, SCORES, BOX_SCORES); required for those, and not read for a kind whose documents cover a Season (EVENTS, ROSTER).'),
+  sportLeagueSeasonId: z.uuid().optional().describe('The Season, for a kind whose documents cover a Season (EVENTS, ROSTER); left out, the league\'s current Season. Not read for an event\'s kind.'),
+}).describe('Which of a sport league\'s loaded documents to answer.');
+export type NewestProviderDocumentQuery = z.infer<typeof NewestProviderDocumentQuerySchema>;
+
+registerSchema('NewestProviderDocumentQuery', NewestProviderDocumentQuerySchema);

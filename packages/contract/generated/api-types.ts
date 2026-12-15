@@ -4134,6 +4134,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ingestion/provider-documents/newest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the last loaded provider document
+         * @description Answers the last document loaded for one of a sport league's syncs (#3282), from the provider league it syncs from, exactly as `loadProviderDocument` takes it: something to edit and load back. It is the document as it was loaded, never the product's current data: a correction or fill an admin made since that load is not in it. Loading it again unchanged changes nothing. A kind whose documents cover one event (FIELD, SCORES, BOX_SCORES) is asked with the event, and answers the document its syncs read, which for a league whose events are found by their Season's slots is the Season's; a kind whose documents cover a Season (EVENTS, ROSTER) answers the one loaded for the Season asked for, the league's current Season when none is. 404 SPORT_LEAGUE_NOT_FOUND; SPORT_EVENT_NOT_FOUND or SPORT_LEAGUE_SEASON_NOT_FOUND for an event or Season that is not the league's; PROVIDER_DOCUMENT_NOT_LOADED when nothing was loaded for it yet. 422 SPORT_LEAGUE_NOT_SYNCED; PROVIDER_DOCUMENT_EVENT_REQUIRED for an event's kind asked with no event; PROVIDER_DOCUMENT_UNREADABLE for a stored document that no longer reads as its kind's current shape. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         */
+        get: operations["getNewestProviderDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ingestion/sync-runs/{syncRunId}": {
         parameters: {
             query?: never;
@@ -38568,6 +38588,29 @@ export interface components {
             /** @description How many syncs of the document's kind the load queued: one for each Season or event it is for. Follow them on Activity. */
             syncsQueued: number;
         };
+        /** @description Which of a sport league's loaded documents to answer. */
+        NewestProviderDocumentQuery: {
+            /**
+             * Format: uuid
+             * @description The sport league whose sync the document was loaded for.
+             */
+            sportLeagueId: string;
+            /**
+             * @description The sync kind.
+             * @enum {string}
+             */
+            kind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
+            /**
+             * Format: uuid
+             * @description The event, for a kind whose documents cover one event (FIELD, SCORES, BOX_SCORES); required for those, and not read for a kind whose documents cover a Season (EVENTS, ROSTER).
+             */
+            sportEventId?: string;
+            /**
+             * Format: uuid
+             * @description The Season, for a kind whose documents cover a Season (EVENTS, ROSTER); left out, the league's current Season. Not read for an event's kind.
+             */
+            sportLeagueSeasonId?: string;
+        };
         /** @enum {string} */
         ClientLogLevel: "debug" | "info" | "warn" | "error" | "fatal";
         ClientLogEntry: {
@@ -53747,6 +53790,80 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getNewestProviderDocument: {
+        parameters: {
+            query: {
+                /** @description The sport league whose sync the document was loaded for. */
+                sportLeagueId: string;
+                /** @description The sync kind. */
+                kind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
+                /** @description The event, for a kind whose documents cover one event (FIELD, SCORES, BOX_SCORES); required for those, and not read for a kind whose documents cover a Season (EVENTS, ROSTER). */
+                sportEventId?: string;
+                /** @description The Season, for a kind whose documents cover a Season (EVENTS, ROSTER); left out, the league's current Season. Not read for an event's kind. */
+                sportLeagueSeasonId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A provider document (#3282): what a provider whose reads return loaded documents answers for one sync kind and scope. Every id is the provider's own. For the POOLMASTER provider, a slot's place, a position and a conference are named by our own keys. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderDocument"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

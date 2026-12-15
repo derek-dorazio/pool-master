@@ -61,6 +61,7 @@ async function buildIngestionSyncApp() {
     ingestionService: stubInstance(IngestionService, providerService),
     providerRegistry: stubInstance(ProviderRegistry, {}),
     providerDocuments: { load: jest.fn() },
+    newestProviderDocuments: { read: jest.fn() },
     leagueEventsSync: { syncNow: jest.fn() },
     providerRemap: { queue: jest.fn() },
     activity: { present: jest.fn() },

@@ -30988,6 +30988,22 @@ export const zProviderDocumentLoadResponse = z.object({
     syncsQueued: z.int().gte(1).lte(9007199254740991)
 });
 
+/**
+ * Which of a sport league's loaded documents to answer.
+ */
+export const zNewestProviderDocumentQuery = z.object({
+    sportLeagueId: z.uuid(),
+    kind: z.enum([
+        'EVENTS',
+        'FIELD',
+        'SCORES',
+        'ROSTER',
+        'BOX_SCORES'
+    ]),
+    sportEventId: z.uuid().optional(),
+    sportLeagueSeasonId: z.uuid().optional()
+});
+
 export const zClientLogLevel = z.enum([
     'debug',
     'info',
