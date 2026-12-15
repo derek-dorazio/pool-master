@@ -3,6 +3,7 @@ import {
   autoAssignEventSlotPrices,
   autoAssignEventSlotTiers,
   createParticipant,
+  getEvent,
   releaseEvent,
 } from '@poolmaster/shared/generated/hey-api';
 import type { Client } from '@poolmaster/shared/generated/hey-api/client';
@@ -55,6 +56,7 @@ export async function releasedRace(client: Client, race: {
   expect((await autoAssignEventSlotTiers({ throwOnError: false, client, path: slotPath, body: { tierSize: 1 } })).response?.status).toBe(200);
   const pricing = await standardPricingFor(client);
   expect((await autoAssignEventSlotPrices({ throwOnError: false, client, path: slotPath, body: { ...pricing, ...(race.salaryCap !== undefined && { salaryCap: race.salaryCap }) } })).response?.status).toBe(200);
-  expect((await releaseEvent({ client, path: { eventId } })).data.event.status).toBe('SCHEDULED');
+  await releaseEvent({ client, path: { eventId } });
+  expect((await getEvent({ client, path: { eventId } })).data.event.status).toBe('SCHEDULED');
   return eventId;
 }

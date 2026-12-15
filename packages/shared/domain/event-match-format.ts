@@ -1,4 +1,4 @@
-import { MatchFormat } from './enums';
+import { MatchFormat, SportEventStatus } from './enums';
 import type { SportEventSlotDefinition } from './contest-management-types';
 
 /**
@@ -11,6 +11,15 @@ import type { SportEventSlotDefinition } from './contest-management-types';
  */
 export function eventPlaysMatches(event: { slotDefinitions: readonly Pick<SportEventSlotDefinition, 'matchFormat'>[] }): boolean {
   return event.slotDefinitions.some((definition) => definition.matchFormat === MatchFormat.HEAD_TO_HEAD);
+}
+
+/**
+ * Whether an event's seeds are locked (#698): a released event that plays matches, since the upset
+ * bonus reads its seeds as they stood at release. The one rule a seed edit, the feed's field write
+ * and the release's consequence (#3300) read.
+ */
+export function areEventSeedsLocked(event: { status: SportEventStatus; slotDefinitions: readonly Pick<SportEventSlotDefinition, 'matchFormat'>[] }): boolean {
+  return eventPlaysMatches(event) && event.status !== SportEventStatus.DRAFT;
 }
 
 /**

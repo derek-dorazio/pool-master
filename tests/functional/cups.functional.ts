@@ -31,6 +31,7 @@ import {
   getSquadLatestContests,
   listSportLeagues,
   openContest,
+  getEvent,
   releaseEvent,
   submitContestEntry,
   selectContestPick,
@@ -186,7 +187,8 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       });
       await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } });
       await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) });
-      expect((await releaseEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
+      await releaseEvent({ client: a, path: { eventId } });
+      expect((await getEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
       return eventId;
     };
 

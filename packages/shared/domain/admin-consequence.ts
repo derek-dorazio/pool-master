@@ -76,3 +76,21 @@ export interface SlotCancelConsequence extends ConsequenceBase, EventFollowsCons
  * (`AdminSlotStatusTarget` in `slot-status.ts`; `SlotStatusService` fails to compile on a target with no branch).
  */
 export type SlotStatusMoveConsequence = SlotStartConsequence | SlotCompleteConsequence | SlotCancelConsequence;
+
+/**
+ * A root admin's release of a draft event for contests (#431), a family of one action: the status
+ * it lands at, the slots it serves and those already started that it does not (#2049), and what
+ * it locks for good. It reaches no contest: none can be made on a draft.
+ */
+export interface EventReleaseConsequence extends ConsequenceBase, EventFollowsConsequence {
+  /** The status it lands at: SCHEDULED, or where its slots put it once its status refresh runs. Never null: a release always moves it. */
+  eventBecomes: SportEventStatus;
+  /** Its slots still to start, which commissioners can make contests on. */
+  slotsToStart: number;
+  /** Its slots already started by the one rule (`hasSeasonSlotStarted`): a late release serves none of them. */
+  slotsStarted: number;
+  /** Whether its tiers and prices lock with it (`isTierSetEditable`): an event with a tier-set slot. */
+  locksTiers: boolean;
+  /** Whether its seeds lock with it (`areEventSeedsLocked`): an event that plays matches. */
+  locksSeeds: boolean;
+}

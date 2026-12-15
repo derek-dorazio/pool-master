@@ -65,11 +65,11 @@ import { SportEventError } from './errors';
 import type { SportEventServices } from './wiring';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { SlotStatusService } from './slot-status-service';
-import type { ChooseSlotTiebreakerGameRequest, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SeasonSlotWindowResponse, SeasonTeamListResponse, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotPlayInLinksRequest, SetSeasonSlotStatusRequest, SetSeasonSlotWindowRequest, SetSeasonTeamsRequest, SetSlotStatusResponse, SlotResettleResponse, SlotStatusMovesResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
+import type { ChooseSlotTiebreakerGameRequest, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SeasonSlotWindowResponse, SeasonTeamListResponse, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotPlayInLinksRequest, SetSeasonSlotStatusRequest, SetSeasonSlotWindowRequest, ReleaseEventResponse, SetSeasonTeamsRequest, SetSlotStatusResponse, SlotResettleResponse, SlotStatusMovesResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
 import { toSportEventSlotTiebreakerDto } from '../../mappers/slot-tiebreaker.mapper';
 import { toSeasonSeedGroupListResponse, toSeasonSlotBracketSeatsDto, toSeasonTeamListResponse } from '../../mappers/bracket-seats.mapper';
 import { toSlotResettleResponse } from '../../mappers/slot-resettle.mapper';
-import { toSlotStatusMoveConsequenceDto, toSlotStatusMovesResponse } from '../../mappers/admin-consequence.mapper';
+import { toEventReleaseConsequenceDto, toSlotStatusMoveConsequenceDto, toSlotStatusMovesResponse } from '../../mappers/admin-consequence.mapper';
 import type { SlotResettleService } from './slot-resettle-service';
 import { toSeasonSlotGamesDto } from '../../mappers/season-slot-games.mapper';
 import type { SeasonSlotGamesService } from './season-slot-games-service';
@@ -214,8 +214,9 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     },
 
     /** "Release for contests" (#431): the one way out of DRAFT, after its readiness checks. */
-    releaseEvent: async (request: FastifyRequest<EventParams>): Promise<SportEventResponse> => {
-      return { event: mapSportEventToDto(await sportEvents.releaseEvent(request.params.eventId), now()) };
+    releaseEvent: async (request: FastifyRequest<EventParams>): Promise<ReleaseEventResponse> => {
+      const { sportEventId, consequence } = await sportEvents.releaseEvent(request.params.eventId);
+      return { eventId: sportEventId, consequence: toEventReleaseConsequenceDto(consequence) };
     },
 
     /**

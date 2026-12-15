@@ -18,6 +18,7 @@ import {
   loadEventBracket,
   openContest,
   recordEventMatchResult,
+  getEvent,
   releaseEvent,
   runContestDraw,
   saveGamePicks,
@@ -153,7 +154,7 @@ async function releasedTournament(admin: RegisteredUserContext) {
   });
   expect([loaded.error, loaded.response?.status]).toEqual([undefined, 200]);
   const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
-  expect([released.error, released.data?.event.status]).toEqual([undefined, 'SCHEDULED']);
+  expect([released.error, (await getEvent({ client: a, path: { eventId } })).data.event.status]).toEqual([undefined, 'SCHEDULED']);
 
   const bracket = expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches;
   const gameId = (place: MatchPlace) => expectDefined(bracket.find((match) => isAtPlace(match, place)), JSON.stringify(place)).id;

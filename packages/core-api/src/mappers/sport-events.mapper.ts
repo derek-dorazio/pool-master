@@ -29,6 +29,7 @@ import { eventContestOpenings } from '../modules/contest-management/contest-open
 import { evaluateEventOperationalState } from '../modules/events/operational-timing';
 import type { SetTier } from '../modules/events/sport-event-tier-service';
 import type { SportEventSummary } from '../modules/events/service';
+import { toEventReleaseConsequenceDto } from './admin-consequence.mapper';
 import type { SportEventRoundView } from '../modules/events/sport-event-round-service';
 
 export function mapSportEventToDto({
@@ -40,6 +41,7 @@ export function mapSportEventToDto({
   tierSets,
   adminCounts,
   releaseChecks,
+  releaseConsequence,
   slots,
   offeredContestTypes,
 }: SportEventSummary, now: Date): SportEventDto {
@@ -100,6 +102,7 @@ export function mapSportEventToDto({
       : null,
     adminCounts,
     releaseChecks: releaseChecks?.map(mapReleaseCheckToDto) ?? null,
+    releaseConsequence: releaseConsequence == null ? null : toEventReleaseConsequenceDto(releaseConsequence),
     syncKinds: eventSyncKindsOf(event, now),
     createdAt: event.createdAt.toISOString(),
     updatedAt: event.updatedAt.toISOString(),

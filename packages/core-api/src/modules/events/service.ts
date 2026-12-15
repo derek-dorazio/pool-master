@@ -56,6 +56,7 @@ import {
   type ReleaseAttemptResult,
   ReleaseAttemptSkipReason,
   type ReleaseCheck,
+  SeasonSlotStatus,
   type ReleaseCheckKey,
   type Sport,
   type SportEvent,
@@ -80,6 +81,11 @@ import {
   TierSetKind,
   isWeekEventSlot,
   hasSportEventStarted,
+  hasSeasonSlotStarted,
+  isTierSetEditable,
+  areEventSeedsLocked,
+  sportEventStatusStepsOfSlots,
+  type EventReleaseConsequence,
   eventSyncKindsOf,
   type EventSyncKind,
 } from '@poolmaster/shared/domain';
@@ -144,6 +150,18 @@ export interface SportEventSummary {
    * reads the event again) and for a released event.
    */
   releaseChecks?: ReleaseCheck[];
+  /**
+   * What a root admin's release of the event does (#3300), beside its ready checks: null when it
+   * may not be released (not a draft, or a check that holds every release fails), and absent where
+   * the checks are.
+   */
+  releaseConsequence?: EventReleaseConsequence | null;
+}
+
+/** What a root admin's release did: the event released and its consequence, as the event read offered it. */
+export interface SportEventReleaseResult {
+  sportEventId: string;
+  consequence: EventReleaseConsequence;
 }
 
 /** An event summary with the root admin's counts filled in. */
@@ -1072,7 +1090,7 @@ export class SportEventService {
    * incomplete (#698), or inside its league's automatic release window a slot that pairs by seed
    * lacks seeds. A late release is allowed: it loses only the slots already under way.
    */
-  async releaseEvent(sportEventId: string): Promise<SportEventAdminSummary> {
+  async releaseEvent(sportEventId: string): Promise<SportEventReleaseResult> {
     const summary = await this.requireAdminSummary(sportEventId);
     const { event } = summary;
     if (event.status !== SportEventStatus.DRAFT) {
@@ -1084,8 +1102,10 @@ export class SportEventService {
       );
     }
     // The checks only the automatic release waits for, and warnings, leave the root admin's judgement alone.
-    const failed = manualReleaseBlockers(await this.releaseChecksFor(summary));
-    if (failed.length > 0) {
+    const checks = await this.releaseChecksFor(summary);
+    const consequence = this.releaseConsequenceOf(summary, checks);
+    if (consequence === null) {
+      const failed = manualReleaseBlockers(checks);
       this.deps.logger?.warn(
         { sportEventId, failedChecks: failed.map((check) => ({ key: check.key, value: check.value })) },
         'Refused to release a sport event that is not ready',
@@ -1097,11 +1117,37 @@ export class SportEventService {
       );
     }
     // The admin's judgement replaces the automatic one: no stored hold outlives the release, which
-    // clears it with the status.
-    const released = await this.release(sportEventId, { type: 'ROOT_ADMIN' }, null);
-    // A release moves only the status (its follow-ups are jobs), so the counts and slots read for
-    // its checks still hold: the answer is the released event with them, not a second read.
-    return { ...summary, event: { ...released, autoReleaseCheck: undefined } };
+    // clears it with the status. A release moves only the status (its follow-ups are jobs), so the
+    // consequence worked out from the draft as read is what the release then does.
+    await this.release(sportEventId, { type: 'ROOT_ADMIN' }, null);
+    return { sportEventId, consequence };
+  }
+
+  /**
+   * What a root admin's release of the event does (#3300), or null when it may not be released:
+   * not a draft, or a ready check that holds every release fails. The one function that decides
+   * whether the release is allowed: the event's root admin read carries its answer and the release
+   * answers it. Worked out from the summary and checks already read, so it adds no statement.
+   * The event lands at SCHEDULED, then follows its slots when its automatic lifecycle is on (the
+   * `refresh-released-event-status` job). No route takes an event back to DRAFT, so it cannot be
+   * undone.
+   */
+  private releaseConsequenceOf(summary: SportEventAdminSummary, checks: readonly ReleaseCheck[]): EventReleaseConsequence | null {
+    const { event, slots, tierSetSlot } = summary;
+    if (event.status !== SportEventStatus.DRAFT || manualReleaseBlockers(checks).length > 0) return null;
+    const now = this.now();
+    const released = { ...event, status: SportEventStatus.SCHEDULED };
+    const playable = slots.filter((slot) => slot.status !== SeasonSlotStatus.CANCELLED);
+    const slotsStarted = playable.filter((slot) => hasSeasonSlotStarted(slot, event, now)).length;
+    const followed = event.autoLifecycleEnabled ? sportEventStatusStepsOfSlots(released.status, slots.map((slot) => slot.status)).at(-1) : undefined;
+    return {
+      eventBecomes: followed ?? released.status,
+      slotsToStart: playable.length - slotsStarted,
+      slotsStarted,
+      locksTiers: tierSetSlot !== null && isTierSetEditable(event, tierSetSlot, now) && !isTierSetEditable(released, tierSetSlot, now),
+      locksSeeds: !areEventSeedsLocked(event) && areEventSeedsLocked(released),
+      undoable: false,
+    };
   }
 
   /**
@@ -1244,7 +1290,8 @@ export class SportEventService {
   /** A root admin's summary, with a DRAFT event's ready checks. */
   private async withReleaseChecks(summary: SportEventAdminSummary): Promise<SportEventAdminSummary> {
     if (summary.event.status !== SportEventStatus.DRAFT) return summary;
-    return { ...summary, releaseChecks: await this.releaseChecksFor(summary) };
+    const releaseChecks = await this.releaseChecksFor(summary);
+    return { ...summary, releaseChecks, releaseConsequence: this.releaseConsequenceOf(summary, releaseChecks) };
   }
 
   /** A released event with the counts a reader of it needs: a DRAFT is not found, as only a root admin sees drafts (#431). */

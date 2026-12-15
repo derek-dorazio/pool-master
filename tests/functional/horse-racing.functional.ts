@@ -16,6 +16,7 @@ import {
   listEventParticipants,
   openContest,
   previewEventRaceResults,
+  getEvent,
   releaseEvent,
   runContestDraw,
   updateEventParticipants,
@@ -137,7 +138,8 @@ describe('SDK Functional: Horse racing Win/Place/Show', () => {
     });
     expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: {} })).response?.status).toBe(200);
     expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
-    expect((await releaseEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
+    await releaseEvent({ client: a, path: { eventId } });
+    expect((await getEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
 
     // --- A Win/Place/Show contest from the sport's template, entered and drawn ------------------
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Race Commissioner', leagueName: `Paddock ${RUN}` });

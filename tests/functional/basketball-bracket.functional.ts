@@ -7,6 +7,7 @@ import {
   getEventBracket,
   listEventParticipants,
   loadEventBracket,
+  getEvent,
   releaseEvent,
   removeEventParticipant,
   updateEventBracketMatch,
@@ -184,7 +185,7 @@ describe('SDK Functional: Basketball bracket', () => {
 
     const release = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
     expect(release.error).toBeUndefined();
-    expect(release.data?.event.status).toBe('SCHEDULED');
+    expect((await getEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
 
     // --- Released: pairings, seeds and the bracket's teams are locked, a time is not ------------
     expectFunctionalError(

@@ -8,6 +8,7 @@ import {
   getContestOfferingAtSlot,
   listContestOfferings,
   listSportLeagues,
+  getEvent,
   releaseEvent,
 } from '@poolmaster/shared/generated/hey-api';
 import { ContestOpening, ContestType, Sport } from '@poolmaster/shared/domain';
@@ -74,7 +75,8 @@ async function race(client: Client, sportLeagueId: string, driverIds: readonly s
   expect(upload.response?.status).toBe(200);
   expect((await autoAssignEventSlotTiers({ throwOnError: false, client, path: await tierSetSlotPath(client, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
   expect((await autoAssignEventSlotPrices({ throwOnError: false, client, path: await tierSetSlotPath(client, eventId), body: await standardPricingFor(client) })).response?.status).toBe(200);
-  expect((await releaseEvent({ client, path: { eventId } })).data.event.status).toBe('SCHEDULED');
+  await releaseEvent({ client, path: { eventId } });
+  expect((await getEvent({ client, path: { eventId } })).data.event.status).toBe('SCHEDULED');
   return eventId;
 }
 

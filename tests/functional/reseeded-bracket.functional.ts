@@ -9,6 +9,7 @@ import {
   loadEventBracket,
   proposeEventRoundMatchups,
   recordEventMatchResult,
+  getEvent,
   releaseEvent,
   setEventRoundMatchups,
 } from '@poolmaster/shared/generated/hey-api';
@@ -153,7 +154,7 @@ describe('SDK Functional: Reseeded bracket', () => {
     expectFunctionalError(await proposeEventRoundMatchups({ throwOnError: false, client: a, path: { eventId, roundNumber: 2 } }), { status: 409, code: 'SPORT_EVENT_NOT_RELEASED' });
     // The Divisional round waits on its teams, and release lets it.
     const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
-    expect([released.error, released.data?.event.status]).toEqual([undefined, 'SCHEDULED']);
+    expect([released.error, (await getEvent({ client: a, path: { eventId } })).data.event.status]).toEqual([undefined, 'SCHEDULED']);
     expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
 
     // --- What reseeding refuses -----------------------------------------------------------------

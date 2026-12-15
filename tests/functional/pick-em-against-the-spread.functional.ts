@@ -16,6 +16,7 @@ import {
   loadEventBracket,
   openContest,
   recordEventMatchResult,
+  getEvent,
   releaseEvent,
   saveGamePicks,
   submitGamePicks,
@@ -173,7 +174,7 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
     });
     expect([loaded.error, loaded.response?.status]).toEqual([undefined, 200]);
     const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
-    expect([released.error, released.data?.event.status]).toEqual([undefined, 'SCHEDULED']);
+    expect([released.error, (await getEvent({ client: a, path: { eventId } })).data.event.status]).toEqual([undefined, 'SCHEDULED']);
 
     const setSpread = (matchNumber: number, homeSpread: number | null) =>
       updateEventBracketMatch({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber }, body: matchEdit({ homeSpread }) });

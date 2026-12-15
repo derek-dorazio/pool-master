@@ -18,6 +18,7 @@ import {
   loadEventBracket,
   openContest,
   recordEventMatchResult,
+  getEvent,
   releaseEvent,
   submitContestEntry,
   selectContestPick,
@@ -165,7 +166,7 @@ describe('SDK Functional: Basketball knockout scoring', () => {
       { status: 409, code: 'SPORT_EVENT_NOT_RELEASED' },
     );
     const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
-    expect([released.data?.event.status, released.error]).toEqual(['SCHEDULED', undefined]);
+    expect([(await getEvent({ client: a, path: { eventId } })).data.event.status, released.error]).toEqual(['SCHEDULED', undefined]);
 
     // --- A contest scored by knockout round points with the upset bonus ------------------------
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Bracket Commissioner', leagueName: `Madness ${RUN}` });
