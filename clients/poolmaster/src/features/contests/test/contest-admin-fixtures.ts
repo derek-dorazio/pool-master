@@ -220,6 +220,9 @@ export function buildManagedContest(
   return {
     id,
     tiebreaker: null,
+    // The six tiers below, one pick from each.
+    tierCount: 6,
+    rosterSize: 6,
     leagueId: 'league-1',
     sportEvents: [
       {
