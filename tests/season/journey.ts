@@ -43,12 +43,18 @@ export interface SyncedLeague {
  * past the API).
  */
 export async function addSyncedSeason(run: SeasonRun, urlSegment: string, providerLeagueCode: string, year: number): Promise<SyncedLeague> {
+  const providerLeagueId = run.providerLeagueIds.get(providerLeagueCode);
+  if (providerLeagueId === undefined) throw new Error(`No provider league ${providerLeagueCode}`);
+  return addSeasonSyncedFrom(run, urlSegment, { id: providerLeagueId, code: providerLeagueCode }, year);
+}
+
+/** As `addSyncedSeason`, from any provider's league: the fake vendor's or one of a provider that takes loaded documents. */
+export async function addSeasonSyncedFrom(run: SeasonRun, urlSegment: string, providerLeague: { id: string; code: string }, year: number): Promise<SyncedLeague> {
   const { sportLeagues } = await must(listSportLeagues({ client: run.admin }), 'List the sport leagues');
   const league = sportLeagues.find((each) => each.urlSegment === urlSegment);
   if (!league) throw new Error(`No sport league at ${urlSegment}`);
-  const providerLeagueId = run.providerLeagueIds.get(providerLeagueCode);
-  if (providerLeagueId === undefined) throw new Error(`No provider league ${providerLeagueCode}`);
-  await must(updateSportLeague({ client: run.admin, path: { sportLeagueId: league.id }, body: { syncProviderLeagueId: providerLeagueId } }), `Turn on ${league.name}'s sync`);
+  const providerLeagueCode = providerLeague.code;
+  await must(updateSportLeague({ client: run.admin, path: { sportLeagueId: league.id }, body: { syncProviderLeagueId: providerLeague.id } }), `Turn on ${league.name}'s sync`);
   const { sportLeagueSeasonId } = await must(createSportLeagueSeason({
     client: run.admin,
     path: { sportLeagueId: league.id },

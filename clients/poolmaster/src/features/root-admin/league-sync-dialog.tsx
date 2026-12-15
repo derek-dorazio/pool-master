@@ -153,6 +153,12 @@ export function LeagueSyncDialog({ onClose, provider, sportLeagueId, sync }: {
         { id: 'provider', label: 'Provider', value: sync.providerName ?? 'None' },
         { id: 'runs', label: 'Runs', value: syncModeText(sync) },
         { id: 'last-run', label: 'Last run', value: lastRunText(sync, preferences) },
+        {
+          id: 'runs',
+          label: 'Every run',
+          // The dialog opens on the league's Events tab: its Activity tab is the tab beside it.
+          value: <LinkButton data-testid="root-admin-league-sync-dialog-activity" to="../activity" variant="link">The league&apos;s Activity</LinkButton>,
+        },
       ]}
       onCancel={onClose}
       onOpenChange={(open) => { if (!open) onClose(); }}

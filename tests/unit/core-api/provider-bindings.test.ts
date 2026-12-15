@@ -186,6 +186,36 @@ describe('provider bindings', () => {
     });
   });
 
+  describe('no test data where it is not allowed (#3282)', () => {
+    const testData = (overrides: Partial<ProviderSettings> = {}) => poolmasterTestProvider({ id: '00000000-0000-4000-8000-00000000dd01', code: ProviderCode.TEST_DATA, name: 'Test data', ...overrides });
+    const startIn = (environment: string, rows: readonly ProviderSettings[]) =>
+      () => registerConfiguredProviders(new ProviderRegistry(), rowsOf(rows), NO_DOCUMENTS, { POOLMASTER_ENVIRONMENT: environment, BALLDONTLIE_API_KEY: 'unit-test-key' });
+
+    it.each(['staging', 'prod'])('refuses to start in %s while a test data provider row exists, switched on or off', (environment) => {
+      expect(startIn(environment, [balldontlieTestProvider(), testData()])).toThrow('A test data provider row exists in an environment that allows no test data.');
+      expect(startIn(environment, [balldontlieTestProvider(), testData({ isEnabled: false })])).toThrow('A test data provider row exists in an environment that allows no test data.');
+    });
+
+    it.each(['staging', 'prod'])('starts in %s with the provider of loaded documents and no test data row', (environment) => {
+      expect(startIn(environment, [balldontlieTestProvider(), poolmasterTestProvider()])).not.toThrow();
+    });
+
+    it.each(['development', 'test', 'ci', 'qa'])('starts in %s with a test data provider row, and runs it', (environment) => {
+      const registry = new ProviderRegistry();
+
+      registerConfiguredProviders(registry, rowsOf([balldontlieTestProvider(), testData()]), NO_DOCUMENTS, { POOLMASTER_ENVIRONMENT: environment, BALLDONTLIE_API_KEY: 'unit-test-key' });
+
+      expect(registry.all().map((provider) => provider.providerCode)).toContain(ProviderCode.TEST_DATA);
+    });
+
+    it('does not take a running task down when a test data row appears after the start', () => {
+      const { rows, change } = changingRows([balldontlieTestProvider()]);
+      registerConfiguredProviders(new ProviderRegistry(), rows, NO_DOCUMENTS, { POOLMASTER_ENVIRONMENT: 'staging', BALLDONTLIE_API_KEY: 'unit-test-key' });
+
+      expect(() => change([balldontlieTestProvider(), testData()])).not.toThrow();
+    });
+  });
+
   describe('provider rows that change while the task runs (#3282)', () => {
     it('runs a provider whose row is made after the start, with no restart', () => {
       const registry = new ProviderRegistry();

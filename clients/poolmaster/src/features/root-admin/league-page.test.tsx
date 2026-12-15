@@ -486,7 +486,7 @@ describe('League page', () => {
     expect(await screen.findByTestId('app-toast')).toHaveTextContent('Added 3 slot, 0 position, 2 conference, 0 division and 0 seed group mappings');
   });
 
-  it('opens a row of a called provider with its facts only: no expected gap, no documents and no mappings', async () => {
+  it('opens a row of a called provider with its facts and the way to the league\'s Activity only: no expected gap, no documents and no mappings', async () => {
     listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
     renderLeaguePage('/manage/sports/basketball/leagues/nba/events');
 
@@ -494,6 +494,7 @@ describe('League page', () => {
     const dialog = await screen.findByTestId('root-admin-league-sync-dialog');
     expect(dialog).toHaveTextContent('BALLDONTLIE');
     expect(dialog).toHaveTextContent('Never run');
+    expect(within(dialog).getByTestId('root-admin-league-sync-dialog-activity')).toHaveAttribute('href', '/manage/sports/basketball/leagues/nba/activity');
     expect(within(dialog).queryByTestId('root-admin-league-sync-dialog-gap')).not.toBeInTheDocument();
     expect(within(dialog).queryByTestId('root-admin-league-sync-dialog-documents')).not.toBeInTheDocument();
     expect(within(dialog).queryByTestId('root-admin-league-sync-dialog-mappings')).not.toBeInTheDocument();

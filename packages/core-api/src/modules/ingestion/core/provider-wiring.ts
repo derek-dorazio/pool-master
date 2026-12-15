@@ -7,12 +7,12 @@
  */
 import { systemClock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import { isConnectedProvider, ProviderCode, providerSourceIdOf, type ProviderLeagueSettings, type ProviderSettings } from '@poolmaster/shared/domain';
+import { isConnectedProvider, isTestDataProvider, ProviderCode, providerSourceIdOf, type ProviderLeagueSettings, type ProviderSettings } from '@poolmaster/shared/domain';
 import type { ProviderDocumentRepository } from '@poolmaster/shared/db';
 import type { SportDataProvider } from './provider-interface';
 import type { ProviderRegistry } from './provider-registry';
 import { BalldontlieAdapter, StoredDocumentProvider } from '../adapters';
-import { isDeployedEnvironment, readAppEnv } from '../../../core/config';
+import { allowsTestData, isDeployedEnvironment, readAppEnv } from '../../../core/config';
 import { readBackgroundJobMaxTasks } from '../../background-jobs/background-job-runner';
 import { errorMessage } from '../../../core/error-message';
 import type { ProviderRateLimitObserver } from './provider-call-policy';
@@ -114,6 +114,24 @@ function requireDefaultProviderConfigured(
 }
 
 /**
+ * No test data where it is not allowed (#3282): a task refuses to start in an environment that
+ * allows none while a test data provider row exists, switched on or off. The row's one writer
+ * (`createTestDataProvider`) refuses there, so a row can only have arrived another way, such as a
+ * restore from another environment, and the task says so instead of serving it. Checked as the
+ * task starts only: a row that appears later never takes a running task down, and loads for it are
+ * refused (403 `TEST_DATA_NOT_ALLOWED`). It reads the provider rows alone: test slots, events and
+ * participants are not looked at.
+ */
+function requireNoTestDataProvider(rows: readonly ProviderSettings[], env: NodeJS.ProcessEnv, logger?: FastifyBaseLogger): void {
+  if (!rows.some(isTestDataProvider)) return;
+  const environment = readAppEnv(env);
+  if (allowsTestData(environment)) return;
+  const message = 'A test data provider row exists in an environment that allows no test data.';
+  logger?.error({ action: 'ingestion.providers.testDataNotAllowed', environment }, message);
+  throw new Error(message);
+}
+
+/**
  * Keeps the registry holding exactly the adapters of the enabled Provider rows (#3282), and is the
  * only place an adapter is built: once as the task starts, then each time the rows held change (a
  * minute's read, a re-read after a miss, a save this task took). So a provider row made or switched
@@ -136,6 +154,7 @@ export function registerConfiguredProviders(
   buildProviders: SportDataProviderFactory = buildProvidersFromRows,
   rateLimits?: ProviderRateLimitObservers,
 ): void {
+  requireNoTestDataProvider(rows.all(), env, logger);
   /** The enabled rows an adapter was asked for, built or not. */
   const tried = new Set<ProviderCode>();
 
