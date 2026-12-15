@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { QueryKeys } from '@/lib/query-keys';
 import { TeamOwnerActionMenu } from './team-owner-action-menu';
+import { teamReads } from './use-league-squads-query';
 
 const changeMemberRoleMock = vi.fn();
 const removeSquadOwnerMock = vi.fn();
@@ -157,7 +158,7 @@ describe('TeamOwnerActionMenu', () => {
       expect.arrayContaining([
         QueryKeys.leagues.detail('BIGDAWGS'),
         QueryKeys.leagues.list,
-        QueryKeys.leagueTeams.byLeague('league-1'),
+        ...teamReads('league-1'),
       ]),
     );
   });
@@ -212,7 +213,7 @@ describe('TeamOwnerActionMenu', () => {
       expect.arrayContaining([
         QueryKeys.leagues.detail('BIGDAWGS'),
         QueryKeys.leagues.members('league-1'),
-        QueryKeys.leagueTeams.byLeague('league-1'),
+        ...teamReads('league-1'),
       ]),
     );
   });

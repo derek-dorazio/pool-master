@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import { useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { resendLeagueInvitation, revokeInviteLink } from '@/lib/api';
 import {
@@ -13,18 +13,17 @@ import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { refreshAfterWrite, useInvalidatingMutation } from '@/lib/mutation-hooks';
 import type { InviteRow } from './invites-page-helpers';
+import { leagueInvitationReads } from './use-league-invitations-query';
 
 /**
  * The "⋯" on an invite's row: copy its link (not once it has expired, as it no longer works),
  * resend an email invite with a new link, or cancel the invite after asking. Each ends in a toast.
  */
 export function InvitesPageRowActions({
-  invitationsKey,
   isInactiveLeague,
   leagueId,
   row,
 }: {
-  invitationsKey: QueryKey;
   isInactiveLeague: boolean;
   leagueId: string;
   row: InviteRow;
@@ -37,7 +36,7 @@ export function InvitesPageRowActions({
   // A failed resend or cancel can still mean the list is stale: a resend replaces the code before
   // sending, and a refused cancel means the invite was settled elsewhere. Reload either way.
   const queryClient = useQueryClient();
-  const reloadInvitations = () => void refreshAfterWrite(queryClient, [invitationsKey]);
+  const reloadInvitations = () => void refreshAfterWrite(queryClient, leagueInvitationReads(leagueId));
 
   const resendMutation = useInvalidatingMutation({
     mutationFn: async () => {
@@ -62,7 +61,7 @@ export function InvitesPageRowActions({
         tone: 'danger',
       });
     },
-    invalidates: [invitationsKey],
+    invalidates: leagueInvitationReads(leagueId),
   });
 
   const cancelMutation = useInvalidatingMutation({
@@ -84,7 +83,7 @@ export function InvitesPageRowActions({
         tone: 'danger',
       });
     },
-    invalidates: [invitationsKey],
+    invalidates: leagueInvitationReads(leagueId),
   });
 
   async function copyLink() {
