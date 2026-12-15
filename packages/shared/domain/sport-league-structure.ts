@@ -4,20 +4,7 @@
  * page's Structure tab reads it, and later slices hang Seasons, events and contest coverage on
  * the slot definitions.
  */
-import { compareByEnumOrder } from './enum-order';
-import {
-  LeaguePhaseOrder,
-  ProviderSeasonTypeOrder,
-  SlotKindOrder,
-  SlotProviderMatchTypeOrder,
-  type LeaguePhase,
-  type MatchFormat,
-  type PeriodUnit,
-  type SeriesFormat,
-  type SlotKind,
-  type SlotPairing,
-  type SlotProviderMatchType,
-} from './enums';
+import { compareByEnumOrder, LeaguePhaseOrder, ProviderSeasonTypeOrder, SlotKindOrder, SlotProviderMatchTypeOrder, type LeaguePhase, type MatchFormat, type PeriodUnit, type SeriesFormat, type SlotKind, type SlotPairing, type SlotProviderMatchType } from '@poolmaster/contract';
 import type { ProviderSeasonPlace } from './slot-matching';
 
 /** How one provider's games match a slot definition. */

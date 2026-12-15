@@ -13,7 +13,7 @@ import {
   openContest,
   saveGamePicks,
   submitGamePicks,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { ContestEntryStatus, ContestStatus, ContestType, Sport, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
 import { SportEventBracketResponseSchema, SurvivorLeaderboardResponseSchema } from '@poolmaster/shared/dto';
 import { LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';

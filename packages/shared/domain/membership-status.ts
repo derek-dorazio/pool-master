@@ -3,7 +3,7 @@
  * leaves or is removed (ACTIVE to INACTIVE) and joins again (INACTIVE to ACTIVE); a membership is
  * created ACTIVE. Each moves only in its repository adapter, by one of these moves.
  */
-import { LeagueMembershipStatus, SquadMembershipStatus } from './enums';
+import { LeagueMembershipStatus, SquadMembershipStatus } from '@poolmaster/contract';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
 
 export const LEAGUE_MEMBERSHIP_STATUS_MOVES = {

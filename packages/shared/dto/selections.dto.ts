@@ -3,7 +3,7 @@
  */
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
-import { ContestEntryStatus, SelectionStatus, ContestType } from '../domain/enums';
+import { ContestEntryStatus, SelectionStatus, ContestType } from '@poolmaster/contract';
 import { ContestTiebreakerDtoSchema } from './contest-tiebreaker.dto';
 
 // --- Requests ---

@@ -22,7 +22,8 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
-import type { GolfRoundUpdate, ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
+import type { GolfRoundUpdate } from '@poolmaster/shared/dto';
 import type {
   FieldGameRepository,
   FieldGameWrite,

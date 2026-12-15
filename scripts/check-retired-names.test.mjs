@@ -10,7 +10,7 @@ describe('check-retired-names', () => {
     assert.equal(isCountedSource('clients/poolmaster/src/features/contests/contest-header.tsx'), true);
     assert.equal(isCountedSource('clients/poolmaster/src/features/contests/contest-header.test.tsx'), false);
     assert.equal(isCountedSource('clients/poolmaster/src/test/fixtures.ts'), false);
-    assert.equal(isCountedSource('packages/shared/generated/hey-api/types.gen.ts'), false);
+    assert.equal(isCountedSource('packages/contract/generated/hey-api/types.gen.ts'), false);
     assert.equal(isCountedSource('tests/support/event-edition.ts'), false);
   });
 

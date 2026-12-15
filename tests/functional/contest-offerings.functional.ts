@@ -1,19 +1,6 @@
-import {
-  addEventParticipants,
-  autoAssignEventSlotPrices,
-  autoAssignEventSlotTiers,
-  createContest,
-  createParticipant,
-  getContest,
-  getContestOfferingAtSlot,
-  listContestOfferings,
-  listSportLeagues,
-  getEvent,
-  releaseEvent,
-} from '@poolmaster/shared/generated/hey-api';
+import { getEvent, addEventParticipants, autoAssignEventSlotPrices, autoAssignEventSlotTiers, createContest, createParticipant, getContest, getContestOfferingAtSlot, listContestOfferings, listSportLeagues, releaseEvent, type Client } from '@poolmaster/contract/sdk';
 import { ContestOpening, ContestType, Sport } from '@poolmaster/shared/domain';
 import { ContestOfferingAtSlotResponseSchema, ContestOfferingListResponseSchema } from '@poolmaster/shared/dto';
-import type { Client } from '@poolmaster/shared/generated/hey-api/client';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';

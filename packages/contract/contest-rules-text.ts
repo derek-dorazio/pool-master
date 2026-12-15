@@ -5,12 +5,69 @@
  * and the web app passes none, which reads the app's language.
  */
 
-import { displayString, enumLabel } from '../display-strings/display-strings';
-import type { ContestRules, PickEmContestRules, SurvivorContestRules } from './contest-rules';
-import type { ContestScoring, CorrectPickSettings, KnockoutRoundPointsSettings } from './contest-scoring';
+import { displayString, enumLabel } from './display-strings/display-strings';
 import { GamePickBasis, PickEmMode, ContestType, ScoringDefinition } from './enums';
-import type { SportNoun } from './sports';
-import type { ContestTierCounts } from './tiered-roster';
+import type { SportNoun } from './sport-vocabulary';
+
+/**
+ * The values of a contest's rules that its sentence words, by contest type. A caller hands over
+ * the contest's or its setup's rules as the API answers them (or as the API stores them, for an
+ * email): this names only what is worded, so both fit, and nothing here is a rule's definition.
+ */
+export type ContestRulesWords =
+  | { contestType: typeof ContestType.TIERED; countedScores: number; picksPerTier: number }
+  | { contestType: typeof ContestType.CLUTCH_CARD; countedScores: number; picksPerTier: number }
+  | { contestType: typeof ContestType.BUDGET_PICK; countedScores: number; rosterSize: number }
+  | { contestType: typeof ContestType.RANDOM_DRAW; countedScores: number; picksPerEntry: number }
+  | PickEmRulesWords
+  | { contestType: typeof ContestType.BRACKET }
+  | SurvivorRulesWords
+  | { contestType: typeof ContestType.SQUARES; maxSquaresPerEntry: number };
+
+/** A pick'em's rules as its sentence words them. */
+interface PickEmRulesWords {
+  contestType: typeof ContestType.PICK_EM;
+  mode: PickEmMode;
+  rankedTopN: number | null;
+}
+
+/** A survivor's rules as its sentence words them. */
+interface SurvivorRulesWords {
+  contestType: typeof ContestType.SURVIVOR;
+  lives: number;
+  reuseTeamsOnceAllUsed: boolean;
+}
+
+/** A pick'em's scoring settings as its sentence words them: what a correct pick scores and names. */
+interface CorrectPickWords {
+  pointsPerWin: number;
+  pickBasis: GamePickBasis;
+}
+
+/**
+ * A contest's scoring as its rules sentence reads it: the definition, and a pick'em's correct-pick
+ * settings. Every other definition's settings are worded elsewhere, so they are not named.
+ */
+export type ContestScoringWords =
+  | { scoringDefinition: typeof ScoringDefinition.CORRECT_PICK; settings: CorrectPickWords | null }
+  | { scoringDefinition: Exclude<ScoringDefinition, typeof ScoringDefinition.CORRECT_PICK> };
+
+/** Knockout round-points settings as their sentence words them. */
+export interface KnockoutRoundPointsWords {
+  pointsPerWin: number;
+  roundMultiplier: number;
+  upsetBonusPerSeed: number;
+}
+
+/**
+ * A contest's tiers as its rules sentence words them (#3162): how many tiers its pick set has (0
+ * while it has none, and for a contest that does not pick by tier) and the roster they make at its
+ * picks per tier, null when there is none to tell. The API answers both.
+ */
+export interface ContestTierCounts {
+  tierCount: number;
+  rosterSize: number | null;
+}
 
 /**
  * Money as budget contests show it (#93): whole dollars, grouped, such as "$50,000". Prices and
@@ -71,10 +128,10 @@ export function formatParticipantCount(count: number, participant: SportNoun, lo
   return displayString('word.rulesParticipantCount', { count, participant: count === 1 ? participant.one : participant.many }, locale);
 }
 
-type TieredRules = Extract<ContestRules, { contestType: typeof ContestType.TIERED }>;
-type BudgetRules = Extract<ContestRules, { contestType: typeof ContestType.BUDGET_PICK }>;
-type ClutchCardRules = Extract<ContestRules, { contestType: typeof ContestType.CLUTCH_CARD }>;
-type RandomDrawRules = Extract<ContestRules, { contestType: typeof ContestType.RANDOM_DRAW }>;
+type TieredRules = Extract<ContestRulesWords, { contestType: typeof ContestType.TIERED }>;
+type BudgetRules = Extract<ContestRulesWords, { contestType: typeof ContestType.BUDGET_PICK }>;
+type ClutchCardRules = Extract<ContestRulesWords, { contestType: typeof ContestType.CLUTCH_CARD }>;
+type RandomDrawRules = Extract<ContestRulesWords, { contestType: typeof ContestType.RANDOM_DRAW }>;
 
 /** "Every score counts.", "The best score counts." or "The best 4 scores count." */
 function formatCountedScores(countedScores: number, rosterSize: number | null, locale: string | null | undefined) {
@@ -138,13 +195,13 @@ function describeCorrectPickPoints(mode: PickEmMode, pointsPerWin: number, local
 }
 
 /** A pick'em's rules with the settings of its scoring (#2018, #2452): what its sentence words. */
-type PickEmRulesToWord = PickEmContestRules & CorrectPickSettings;
+type PickEmRulesToWord = PickEmRulesWords & CorrectPickWords;
 
 /**
  * The rules `formatContestRules` words: a contest's rules, a pick'em's with its scoring settings,
  * since its sentence says what a pick names and scores.
  */
-type ContestRulesToWord = Exclude<ContestRules, PickEmContestRules> | PickEmRulesToWord;
+type ContestRulesToWord = Exclude<ContestRulesWords, PickEmRulesWords> | PickEmRulesToWord;
 
 /**
  * A contest's rules paired with its scoring, as the API sends them side by side (the contest's or
@@ -152,7 +209,7 @@ type ContestRulesToWord = Exclude<ContestRules, PickEmContestRules> | PickEmRule
  * picks with settings (the contest's scoring is copied from its setup, #2018), so any other pairing
  * is an answer the model forbids and throws rather than reading as a default.
  */
-function rulesToWord(rules: ContestRules, scoring: ContestScoring): ContestRulesToWord {
+function rulesToWord(rules: ContestRulesWords, scoring: ContestScoringWords): ContestRulesToWord {
   if (rules.contestType !== ContestType.PICK_EM) return rules;
   if (scoring.scoringDefinition !== ScoringDefinition.CORRECT_PICK || scoring.settings === null) {
     throw new Error(`A pick'em's rules came with ${scoring.scoringDefinition} scoring and no correct-pick settings`);
@@ -185,7 +242,7 @@ function describePickEmRules({ mode, rankedTopN, pickBasis, pointsPerWin }: Pick
  * the second puts the entry out. Both values are the contest's own, as the API sends them (#3162):
  * this words them and decides neither.
  */
-export function describeSurvivorRules({ lives, reuseTeamsOnceAllUsed }: Pick<SurvivorContestRules, 'lives' | 'reuseTeamsOnceAllUsed'>, locale?: string | null) {
+export function describeSurvivorRules({ lives, reuseTeamsOnceAllUsed }: Pick<SurvivorRulesWords, 'lives' | 'reuseTeamsOnceAllUsed'>, locale?: string | null) {
   const pick = reuseTeamsOnceAllUsed
     ? displayString('word.rulesSurvivorPickOnceUntilAllPicked', undefined, locale)
     : displayString('word.rulesSurvivorPickOnce', undefined, locale);
@@ -219,8 +276,8 @@ export function describeBracketRules(locale?: string | null) {
  * #2452). `locale` is the reader's (#1962); none reads the app's language.
  */
 export function formatContestRules(
-  rules: ContestRules,
-  scoring: ContestScoring,
+  rules: ContestRulesWords,
+  scoring: ContestScoringWords,
   tiers: ContestTierCounts,
   participant: SportNoun,
   salaryCap: number | null,
@@ -252,7 +309,7 @@ export function formatContestRules(
  * first round scores and how it grows each round, that a bye counts as a win (#2170) where the
  * contest scores the teams an entry holds, as the API says, and the upset bonus.
  */
-export function describeKnockoutRoundPoints(settings: KnockoutRoundPointsSettings, byeCountsAsWin: boolean, locale?: string | null) {
+export function describeKnockoutRoundPoints(settings: KnockoutRoundPointsWords, byeCountsAsWin: boolean, locale?: string | null) {
   const count = settings.pointsPerWin;
   const perRound = settings.roundMultiplier === 1
     ? displayString('word.rulesRoundWinSame', { count }, locale)

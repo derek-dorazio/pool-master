@@ -9,7 +9,7 @@
  *
  * Unlike the other migrated rules, this one needs state the AST does not carry: the
  * set of names the generator currently emits. It is read from
- * `packages/shared/generated/hey-api/types.gen.ts` once per lint process and cached,
+ * `packages/contract/generated/hey-api/types.gen.ts` once per lint process and cached,
  * so a refresh that renames a type changes what the rule flags without any edit here.
  *
  * The read is lazy and failure-tolerant on purpose. A checkout that has not run
@@ -24,7 +24,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const GENERATED_TYPES_PATH = 'packages/shared/generated/hey-api/types.gen.ts';
+const GENERATED_TYPES_PATH = 'packages/contract/generated/hey-api/types.gen.ts';
 
 // Matches the exported declarations the generator emits. It emits a flat file of
 // `export type X = ...` and `export interface X {...}` with no nesting, so a line

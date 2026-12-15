@@ -9,7 +9,7 @@ import {
   listLeagueSquads,
   registerWithTeamOwnerInvitation,
   leaveLeague,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { TeamOwnerInvitationPreviewResponseSchema } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { randomUUID } from 'node:crypto';

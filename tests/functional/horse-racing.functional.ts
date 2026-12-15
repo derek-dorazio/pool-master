@@ -20,7 +20,7 @@ import {
   releaseEvent,
   runContestDraw,
   updateEventParticipants,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { ContestFormat, ContestStatus, ContestType, Sport } from '@poolmaster/shared/domain';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, placedTemplate, setEventSlotsStatus } from './builders';
 import {

@@ -1,4 +1,4 @@
-import { LEAGUE_PLANS, LeaguePlanOrder, type LeaguePlan } from './enums';
+import { LEAGUE_PLANS, LeaguePlanOrder, PlanFeature, PlanFeatureGroup, type LeaguePlan } from '@poolmaster/contract';
 
 /**
  * League plans (#943): what a plan allows is PLAN_CONFIG, and what one league may do is core-api's
@@ -51,3 +51,35 @@ export function giftEndsAt(league: { plan: LeaguePlan; planRenewsAt: Date }, gif
 export function planOnGiftExtended(plan: LeaguePlan, giftPlan: LeaguePlan): LeaguePlan | null {
   return LeaguePlanOrder.orderIndex[plan] < LeaguePlanOrder.orderIndex[giftPlan] ? giftPlan : null;
 }
+
+export const PLAN_FEATURE_GROUP: Readonly<Record<PlanFeature, PlanFeatureGroup>> = {
+  EMAIL_CONTEST_OPENED: PlanFeatureGroup.EMAILS,
+  EMAIL_CONTEST_ENTRY_COMPLETED: PlanFeatureGroup.EMAILS,
+  EMAIL_CONTEST_RESULTS: PlanFeatureGroup.EMAILS,
+  EMAIL_CONTEST_EVENT_CHANGED: PlanFeatureGroup.EMAILS,
+  EMAIL_CONTEST_STARTED_SUMMARY: PlanFeatureGroup.EMAILS,
+  EMAIL_CONTEST_ENTRY_REMINDER: PlanFeatureGroup.EMAILS,
+  EMAIL_CONTEST_STANDINGS: PlanFeatureGroup.EMAILS,
+  EMAIL_EVENT_COMING_UP: PlanFeatureGroup.EMAILS,
+  EMAIL_EVENT_READY_FOR_CONTESTS: PlanFeatureGroup.EMAILS,
+  EMAIL_CONTEST_NOT_OPEN: PlanFeatureGroup.EMAILS,
+  EMAIL_YEAR_IN_REVIEW: PlanFeatureGroup.EMAILS,
+  EMAIL_LEAGUE_MEMBER_JOINED: PlanFeatureGroup.EMAILS,
+  CUP_STANDINGS: PlanFeatureGroup.CHAMPIONSHIPS,
+  CHAMPIONSHIP: PlanFeatureGroup.CHAMPIONSHIPS,
+  TROPHY_SHELF: PlanFeatureGroup.CHAMPIONSHIPS,
+  CUP_SETTINGS: PlanFeatureGroup.CHAMPIONSHIPS,
+  PAST_YEARS: PlanFeatureGroup.HISTORY,
+  ALL_TIME_SUMMARY: PlanFeatureGroup.HISTORY,
+  RECORD_BOOK: PlanFeatureGroup.HISTORY,
+};
+
+/**
+ * The plan features each switch takes away while OFF (#2667): the championship switch its
+ * standings, the cups switch the cup standings (Clutch Cups included) and the trophy shelf. The
+ * year in review email is in neither: it holds both parts, and leaves out the section of a part
+ * that is off by reading the league's features, as the squad page does.
+ */
+export const CHAMPIONSHIP_SWITCH_FEATURES: readonly PlanFeature[] = [PlanFeature.CHAMPIONSHIP];
+
+export const CUPS_SWITCH_FEATURES: readonly PlanFeature[] = [PlanFeature.CUP_STANDINGS, PlanFeature.TROPHY_SHELF];

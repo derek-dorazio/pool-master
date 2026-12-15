@@ -4,7 +4,7 @@
  * against the real table rather than a fake.
  */
 import { syncRunOutcome } from '../../support/sync-run-payload';
-import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
+import { SCHEDULED_SCORES_RUN, seedSyncRun } from '../../support/sync-run-fixtures';
 import { randomUUID } from 'node:crypto';
 import { asPrismaClient } from '../../support/prisma-double';
 import { BackgroundJobStatus, BackgroundJobType, JobErrorType, JobTrigger, ProviderCode, ReleaseAttemptOutcome, ReleaseCheckHold, ReleaseCheckKey, Sport, type ReleaseAttemptResult, type ReleaseCheck } from '@poolmaster/shared/domain';
@@ -599,11 +599,11 @@ describe('Activity reads and job results (#1819)', () => {
   it('finds only the sync runs the named jobs ran, leaving out a run with no job, and answers none for no jobs', async () => {
     const job = await getPrisma().backgroundJob.create({ data: { type: 'SYNC_EVENT_FIELD', trigger: JobTrigger.SYSTEM, payload: {} } });
     const runs = new PrismaProviderSyncRunRepository(getAppPrisma());
-    const mine = await runs.create({
+    const mine = await seedSyncRun(runs, {
       providerCode: ProviderCode.BALLDONTLIE, ...SCHEDULED_SCORES_RUN, backgroundJobId: job.id,
       status: 'COMPLETED', startedAt: null, completedAt: null, ...syncRunOutcome(),
     });
-    await runs.create({ providerCode: ProviderCode.BALLDONTLIE, ...SCHEDULED_SCORES_RUN, status: 'COMPLETED', startedAt: null, completedAt: null, ...syncRunOutcome() });
+    await seedSyncRun(runs, { providerCode: ProviderCode.BALLDONTLIE, ...SCHEDULED_SCORES_RUN, status: 'COMPLETED', startedAt: null, completedAt: null, ...syncRunOutcome() });
 
     await expect(runs.findByBackgroundJobIds([job.id])).resolves.toEqual([expect.objectContaining({ id: mine.id, backgroundJobId: job.id })]);
     await expect(runs.findByBackgroundJobIds([])).resolves.toEqual([]);

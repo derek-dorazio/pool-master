@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { FieldOrderBasis, PlatformTierProfileLastTier, TierProfileType, TierSpread } from './enums';
+import { FieldOrderBasis, PlatformTierProfileLastTier, TierProfileType, TierSpread } from '@poolmaster/contract';
 import type { DomainEntity } from './types';
 
 /**

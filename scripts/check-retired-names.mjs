@@ -35,9 +35,9 @@ import { pathToFileURL } from 'node:url';
 export const BASELINE_FILE = 'scripts/retired-names.json';
 
 /** The production source a retired name is counted in. */
-export const COUNTED_PATHS = ['packages/core-api/src', 'packages/shared', 'clients/poolmaster/src'];
+export const COUNTED_PATHS = ['packages/core-api/src', 'packages/shared', 'packages/contract', 'clients/poolmaster/src'];
 
-const NOT_COUNTED = /(^packages\/shared\/generated\/)|(\.(test|spec)\.tsx?$)|((^|\/)(__tests__|test)\/)/;
+const NOT_COUNTED = /(^packages\/contract\/generated\/)|(\.(test|spec)\.tsx?$)|((^|\/)(__tests__|test)\/)/;
 
 /** Whether a tracked file counts: production source, not a test or a generated client. */
 export function isCountedSource(path) {

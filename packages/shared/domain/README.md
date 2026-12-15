@@ -1,8 +1,9 @@
 # Domain rules: who owns each fact
 
 Before you compute, copy or re-derive a fact, find its owner here and call it. Every rule in
-this folder is pure and computed once; the server and the web app both import it, so they
-cannot disagree (`rules/domain-model-conventions-rules.md` §17 *One computation per fact*).
+this folder is pure and computed once, by the API: the web app reads the API's answer and imports
+only the contract's vocabulary (`packages/contract`: enums, display strings, word-only formatters,
+the generated SDK), so the two cannot disagree (`rules/domain-model-conventions-rules.md` §17 *One computation per fact*).
 A stored fact's source is in its schema comment (`packages/core-api/prisma/schema.prisma`:
 `Definitive for:` on each model, `Source: ... Write: ...` on each field); a `COMPUTED`
 field's comment names its one writer, which the second table below also lists.
@@ -19,11 +20,13 @@ are covered by the `sports/` row, not one row each.
 
 | Concept | Module | Use |
 |---|---|---|
-| Enums, their order and their status groups (started, finished, offerable) | `enums.ts`, `enum-order.ts` | `isSportEventStatusFinished`, `compareByEnumOrder`; never a local list of statuses |
-| Exhaustive switches | `assert-never.ts` | `assertNever` in every `default` |
+| Enums and their order (the contract's vocabulary, which the web app imports too) | `packages/contract/enums.ts`, `packages/contract/enum-order.ts` | `compareByEnumOrder`; a status group or any other rule over an enum lives with its owner in this folder, never in the contract |
+| What an event's status says: started, finished, not over, offerable; whether a Season slot has started | `sport-event-status.ts` | `isSportEventStatusFinished`, `hasSportEventStarted`, `hasSeasonSlotStarted`, `OFFERABLE_SPORT_EVENT_STATUSES`; never a local list of statuses |
+| Exhaustive switches | `packages/contract/assert-never.ts` | `assertNever` in every `default` |
 | Domain types mirroring the schema | `types.ts`, `sport-catalog-types.ts`, `contest-management-types.ts` | |
 | Untrusted JSON read as a shape | `unvalidated.ts` | `Unvalidated<T>` |
-| Sports, their scoring family, vocabulary and league nouns | `sports/` (`sports/registry.ts` and its neighbours) | `getSportDefinition`, `sportLeagueDefinitionOf`, `sportVocabulary`, `sportLeagueNounOf` |
+| Sports and their league definitions | `sports/` (`sports/registry.ts` and its neighbours) | `getSportDefinition`, `sportLeagueDefinitionOf` |
+| A sport's scoring family, its words and league nouns, a participant status as words | `packages/contract/scoring-family.ts`, `packages/contract/sport-vocabulary.ts`, `packages/contract/league-nouns.ts`, `packages/contract/participant-status-label.ts` | `sportVocabulary`, `sportNoun`, `sportLeagueNounOf`, `formatParticipantStatusLabel`: they word a code the API sent and decide nothing |
 | Finding the row for a sport | `sport-rows.ts` | `findSportRow` |
 | URL segments | `url-segment.ts` | `URL_SEGMENT_PATTERN` |
 | An account's status: whether it is active (A9), and who may move it to which status | `user-status.ts` | `isActiveAccount`, `isSuspendedAccount`, `userStatusMoveAllowed`; never a status comparison in core-api (the web app reads `status` off the DTO) |
@@ -38,7 +41,7 @@ are covered by the `sports/` row, not one row each.
 | Lock times: a slot's or Game's lock from its start and the sports league's lock profile, whether it has passed, and which of two locks stands | `lock-time.ts` | `lockTimeOf`, `isLocked`, `nextLock`, `earliestLock`, `lockStartOf`, `slotToLockNext`; written only by `LockTimeService` |
 | A slot's tiebreaker game | `slot-tiebreaker.ts` | `chooseSlotTiebreakerGame` |
 | A ranked pick'em's slate: the week's games with a team ranked top N in the week's stored poll, and each side's rank | `ranked-slate.ts` | `rankedSlate`, `pollRankOf`, `isPollOverdue` (the poll-missing lead, read by the sync's POLL_MISSING and the tiebreaker's wait); the poll is `SportLeagueSeasonCompetitionSlotPollRank` rows, read through `PollRankReader` |
-| A contest tiebreaker: whether a guess is taken, the actual value, the distance and tie order, the guess as words | `contest-scoring.ts` | `tiebreakerGuessIssue`, `tiebreakerActual`, `winningScoreToPar`, `tiebreakerDistance`, `rankSortedStandings`, `formatTiebreakerGuess`; the kind and range are `ContestScoringTiebreaker` rows |
+| A contest tiebreaker: whether a guess is taken, the actual value, the distance and tie order, the guess as words | `contest-scoring.ts` | `tiebreakerGuessIssue`, `tiebreakerActual`, `winningScoreToPar`, `tiebreakerDistance`, `rankSortedStandings`; the guess as words is `formatTiebreakerGuess` in `packages/contract/score-text.ts`; the kind and range are `ContestScoringTiebreaker` rows |
 | A sport event's status moves and the status it is created in | `sport-event-status.ts` | `SPORT_EVENT_STATUS_MOVES`, `SPORT_EVENT_INITIAL_STATUS`, `SportEventStatusMove`; moved only by `EventLifecycleService` through `SportEventRepository.moveStatus` |
 | A status's declared moves as a type: the statuses a move may start from, and the one argument a repository's `moveStatus` takes | `status-moves.ts` | `StatusMoves`, `FromsInto`, `StatusMove`, `fromsInto`, `statusMoveTo`; one table per status, never a second list of statuses |
 | A Season slot's status moves, and its window status's | `slot-status.ts` | `SEASON_SLOT_STATUS_MOVES`, `SeasonSlotStatusMove`, `adminSlotStatusMoves` (a root admin's part of the table; `AdminSlotStatusTarget`, `ADMIN_SLOT_STATUS_TARGETS`); written only by `moveSeasonSlotStatus`, the one writer in the core-api adapters. `SLOT_WINDOW_STATUS_MOVES` (any to any), written by `writeSlotWindow` and `moveSlotWindowStatus` |
@@ -57,7 +60,7 @@ are covered by the `sports/` row, not one row each.
 | A bracket from its seats | `bracket-seats.ts` | `bracketFromSeats`; seeds come only from seats, never derived |
 | Who enters a reseeded round on a bye | `bracket-seats.ts` | `reseededByes` and `waitsOutReseed` (a seat that waits out the pairing); the event's field rows via `reseedByesOf` (`events/seeded-bracket.ts`), read by the release check, the proposal, the set round, bracket picks and contest opening |
 | A team's own seed group in a reseeded round | `events/bracket-reseed.ts` | `teamGroupsOf`: the group it was seated in (its first grouped match, else its bye seat); a groupless reseeded match takes its teams' group, never one worked out from match numbers |
-| An event's shown name: its stored name, else a week event's league and week number (#2314) | `event-name.ts` | `eventNameOf` on every read (adapters call it through `eventNamesOf`); `isWeekEventSlot` for which synced events store no name; screens and emails word it with `eventNameLabel` from the display strings, never their own "Week" string |
+| An event's shown name: its stored name, else a week event's league and week number (#2314) | `event-name.ts` | `eventNameOf` on every read (adapters call it through `eventNamesOf`); `isWeekEventSlot` for which synced events store no name; its types (`EventName`, `EventNameFields`, `EventWeekName`) are the contract's (`packages/contract/event-name.ts`); screens and emails word it with `eventNameLabel` from the display strings, never their own "Week" string |
 | A seed group's name to show (a region's name this Season) | `bracket-seats.ts` | `seedGroupNameOf`; the Season's name, else the group's; read, never copied onto a match |
 | A bracket's final rounds | `bracket-final.ts` | `finalRoundNumbers` |
 | Where a match is (round and number) | `match-place.ts` | `matchPlaceOf`, `compareMatchPlaces` |
@@ -85,7 +88,7 @@ are covered by the `sports/` row, not one row each.
 | A player's rating | `player-rating.ts` | `playerRating` |
 | The Seasons a rating window reaches (current and previous) | `player-rating.ts` | `ratingWindowSeasonIds` |
 | Contest rules per contest type, and their limits | `contest-rules.ts` | `ContestRules`, `survivorLivesOf`, `storedContestRules` (a survivor's defaults, written once on store) |
-| Contest rules in words (app and email alike) | `contest-rules-text.ts` | `formatContestRules` |
+| Contest rules in words (app and email alike) | `packages/contract/contest-rules-text.ts` | `formatContestRules`; it words resolved values and holds no default or derivation |
 | Contest scoring settings, score order and ranking | `contest-scoring.ts` | `knockoutRoundPoints`, `isParticipantScoring`, `contestScoringBounds`, `compareScores`, `rankSortedScores` |
 | Which contest formats fit a league and an event | `contest-validity.ts` | `isContestFormatValidForEvent`, `contestFormatForContestType` |
 | A template's coverage and the slots a contest covers | `template-coverage.ts` | `resolveCoveredSeasonSlots`, `templateCoverageProblem`, `firstWeekSlotIds` |
@@ -97,23 +100,25 @@ are covered by the `sports/` row, not one row each.
 | Cup and championship points: a finish's points on a points profile, a profile's preview, and whether custom points are a points table | `cup-points.ts` | `pointsOf`, `pointsProfilePreview`, `customPointsProblem`, `rankCupTallies`; the profile in force is `ChampionshipService.scoringOf` (#2035) |
 | Whether a contest counts in a cup: its setup counts in cups, the cup's definition lists its contest type and covers every slot it covers; and whether a cup was crowned in the last week | `cup-counting.ts` | `contestCountsInCup`, `isCupRecentlyCrowned` (#2036); the cups a contest counts in are `CupService.cupsCountingContest` |
 | Whether a place is shared (`tied`), on a ranked tally or on any board's rows | `cup-points.ts` | `markSharedPlaces`, over every placed row (`rankTallies` marks through it); screens and emails read `tied`, never a "T" in the display position (#2022) |
-| The league championship tally | `championship.ts` | `tallyChampionship` |
+| The league championship tally, and which records are the Hall of Lame's | `championship.ts` | `tallyChampionship`, `isHallOfLameRecord` |
 | Medals (1sts, 2nds, 3rds, top tens) over any finishes | `championship.ts` | `medalsOf`; the tally, the squad page and the year review all read it (#2022) |
 | A league's championship years | `championship-calendar.ts` | `championshipCalendar`; never the clock |
 | When a championship year settles | `championship-year-settle.ts` | `championshipYearSettlesAt`; latest real slot end + its provider league's `statCorrectionHours`, never stored |
-| League plan limits | `league-plans.ts` | `findFallingPlanLimit` |
+| League plan limits, each plan feature's group, and the features a league switch takes away | `league-plans.ts` | `findFallingPlanLimit`, `PLAN_FEATURE_GROUP`, `CHAMPIONSHIP_SWITCH_FEATURES`, `CUPS_SWITCH_FEATURES` |
 | Providers, their adapters and synced events | `providers.ts` | `isProviderSyncedEvent`, `eventSyncKindsOf` |
 | Provider settings ranges | `provider-settings.ts` | |
 | Sync findings and their actions | `provider-sync-findings.ts` | `providerSyncFindingActions` |
 | What the sync tick queues | `sync-due-work.ts` | `isSyncDue`, `scoresDueSince` |
-| Background job kinds | `background-jobs.ts` | `backgroundJobTypesOfKind` |
-| Email delivery outcomes and email images | `email-delivery.ts`, `email-images.ts` | `sportHeaderImagePath` |
+| Background job kinds, the triggers that name a person, and a job's status moves and the status it is created in | `background-jobs.ts` | `backgroundJobTypesOfKind`, `PersonJobTrigger`; `BACKGROUND_JOB_STATUS_MOVES`, `BACKGROUND_JOB_INITIAL_STATUS`, `BackgroundJobStatusMove`, `REQUEUE_FAILED_JOB` (a root admin's retry; `canRetryBackgroundJob` reads its `from`); written only in the background job repository adapter |
+| Email delivery outcomes, an email message's status moves, and whether a member can turn a category off | `email-delivery.ts` | `EMAIL_MESSAGE_STATUS_MOVES`, `EmailMessageStatusMove` (written only in the email message repository adapter); `isOptionalEmailCategory` |
+| Email and event page image paths | `packages/contract/image-paths.ts` | `sportHeaderImagePath` |
+| A provider sync run's status moves, and a sync finding's (any to any: a root admin's choice, #3022) | `sync-status-moves.ts` | `PROVIDER_SYNC_RUN_STATUS_MOVES`, `SYNC_RUN_CREATED_IN`, `ProviderSyncRunStatusMove`, `SYNC_RUN_START`, `SYNC_RUN_PROGRESS`, `SYNC_RUN_COMPLETE`, `SYNC_RUN_FAIL`, `SYNC_RUN_DEFER`; `PROVIDER_SYNC_FINDING_STATUS_MOVES`; each written only in its repository adapter |
 | What a system email is about, and who it is to, as the outbox keys it (#2418) | `email-subject.ts` | `EmailSubject` passed to `EmailService.send` as `about`; `emailRecipientKey`, never a caller's own recipient string; `NO_EMAIL_SUBJECT` only for an email never refused as a repeat |
-| Event page paths | `event-pages.ts` | `buildEventPagePath` |
+| Event pages: the row, its offers and next slot | `event-pages.ts` | the path is `buildEventPagePath` in `packages/contract/event-page-address.ts`, from the three stored segments |
 | Display time zones | `time-zones.ts` | `DEFAULT_DISPLAY_TIME_ZONE` |
 | A time zone's wall clock (date, time, offset) at an instant | `calendar-weeks.ts` | `wallClock`, `wallClockDate`, `calendarDayIn`; the API's overnight-email day and digest Monday read them (#2638). The web's date-and-time box keeps its own: the web may not import shared-domain helpers (`rules:check:web-shared-imports`) |
-| A contest the league has running (Open or Live), or not yet final | `enums.ts` | `ACTIVE_LEAGUE_CONTEST_STATUSES`, `UNFINISHED_CONTEST_STATUSES`; slot and event sets `NOT_OVER_SEASON_SLOT_STATUSES` (`slot-status.ts`); a decided Match `DECIDED_MATCH_STATUSES` (`match-status.ts`) |
-| The product's name | `brand.ts` | `PRODUCT_NAME` |
+| A contest the league has running (Open or Live), or not yet final | `contest-status.ts` | `ACTIVE_LEAGUE_CONTEST_STATUSES`, `UNFINISHED_CONTEST_STATUSES`; slot and event sets `NOT_OVER_SEASON_SLOT_STATUSES` (`slot-status.ts`); a decided Match `DECIDED_MATCH_STATUSES` (`match-status.ts`) |
+| The product's name | `packages/contract/brand.ts` | `PRODUCT_NAME` |
 | Root admin page shapes (Customers, Sports, League page) | `customers.ts`, `sport-league-overview.ts`, `sport-league-page.ts` | |
 | Participant catalog search | `platform-search.ts` | `isPlatformSearchTerm` |
 | A person's name (first and last, else username, else email) | `person-name.ts` | `formatPersonName`; the API sends it as `name`, and the web app never formats one |

@@ -23,7 +23,7 @@ import {
   runContestDraw,
   saveGamePicks,
   submitGamePicks,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { ContestEntryStatus, ContestStatus, ContestType, isAtPlace, Sport, type MatchPlace } from '@poolmaster/shared/domain';
 import { GamePicksResponseSchema, PickEmLeaderboardResponseSchema, SportEventBracketResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, createTestEvent, promoteToRootAdmin, type RegisteredUserContext, setEventSlotsStatus } from './builders';

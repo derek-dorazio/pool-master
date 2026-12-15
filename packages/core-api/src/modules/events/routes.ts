@@ -489,6 +489,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   fastify.post('/:eventId/rounds/:roundNumber/golf-scores/preview', {
     ...write,
+    changesNothing: true,
     schema: {
       tags: TAGS,
       summary: 'Preview a round of golf scores',
@@ -537,6 +538,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   fastify.post('/:eventId/race-results/preview', {
     ...write,
+    changesNothing: true,
     schema: {
       tags: TAGS,
       summary: 'Preview a race result',

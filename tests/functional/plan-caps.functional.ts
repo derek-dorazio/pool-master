@@ -16,7 +16,7 @@ import {
   releaseEvent,
   updateLeaguePlan,
   updateSettingsGroup,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { LeaguePlan, ContestType, PlanFeature, Sport } from '@poolmaster/shared/domain';
 import { LeagueMembershipResponseSchema, LeaguePlanUsageResponseSchema, SportLeaguesUsedResponseSchema } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../support/expect-matches-schema';

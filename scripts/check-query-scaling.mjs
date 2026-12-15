@@ -20,7 +20,7 @@ import { pathToFileURL } from 'node:url';
 
 import { parseRuleCheckArgs, readTextFile, reportFindings, walkFiles } from './rule-check-utils.mjs';
 
-export const OPENAPI_SPEC = 'packages/shared/generated/openapi.json';
+export const OPENAPI_SPEC = 'packages/contract/generated/openapi.json';
 export const TEST_ROOTS = ['tests'];
 
 /** Whether a schema, following `$ref`s into `components.schemas`, is or contains an array. */

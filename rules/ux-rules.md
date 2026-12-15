@@ -259,7 +259,7 @@ Form rules (#1598), for every member and signed-out form:
 
 - The product's name on screen, in the browser tab, in every email and in link previews is
   `PRODUCT_NAME` ("Primetime Commissioner"), with `PRODUCT_TAGLINE` under it, both in
-  `packages/shared/domain/brand.ts`. Copy reads them rather than typing the name, so a rename
+  `packages/contract/brand.ts`. Copy reads them rather than typing the name, so a rename
   is one edit; that covers code comments too, which say "the product". `rules:check:brand-copy`
   fails when either string is typed out in tracked source outside `brand.ts`; tests and
   markdown are exempt. A link preview image draws the name into a committed picture, so a rename
@@ -860,7 +860,7 @@ The `poolmaster/no-ad-hoc-more-info` ESLint rule fails feature code that imports
 ## 16. Display Strings
 
 Every word the app shows for a **code** comes from one display-string module per language,
-`packages/shared/display-strings/en-US.ts` first. The web app and the emails read it
+`packages/contract/display-strings/en-US.ts` first. The web app and the emails read it
 through the same two functions, so a word is written once and can be translated once. The API
 sends codes and numbers, never these words.
 

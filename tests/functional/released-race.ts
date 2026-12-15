@@ -1,12 +1,4 @@
-import {
-  addEventParticipants,
-  autoAssignEventSlotPrices,
-  autoAssignEventSlotTiers,
-  createParticipant,
-  getEvent,
-  releaseEvent,
-} from '@poolmaster/shared/generated/hey-api';
-import type { Client } from '@poolmaster/shared/generated/hey-api/client';
+import { getEvent, addEventParticipants, autoAssignEventSlotPrices, autoAssignEventSlotTiers, createParticipant, releaseEvent, type Client } from '@poolmaster/contract/sdk';
 import { createTestEvent } from './builders';
 import { setFieldRows } from './field-rows';
 import { standardPricingFor } from './standard-pricing';

@@ -68,6 +68,8 @@ const OperationSchema = z.object({
   'x-roles': z.array(z.enum(AccessRole)),
   // #3227 — the request limit the operation's route was given, as the request-limit plugin documents it.
   'x-rate-limit': z.object({ perMinute: z.number().int().positive(), per: z.enum(['user', 'address']) }),
+  // #3274 — set on a POST its route declares changes nothing: the route table counts it as a read.
+  'x-changes-nothing': z.literal(true).optional(),
 });
 export type OpenApiOperation = z.infer<typeof OperationSchema>;
 
@@ -90,7 +92,7 @@ export type OpenApiDocument = z.infer<typeof OpenApiDocumentSchema>;
 
 /** The generated document's text, for a test that compares it as written. */
 export function readOpenApiText(): string {
-  return readFileSync(join(__dirname, '../../packages/shared/generated/openapi.json'), 'utf8');
+  return readFileSync(join(__dirname, '../../packages/contract/generated/openapi.json'), 'utf8');
 }
 
 /** The generated OpenAPI document, parsed. */

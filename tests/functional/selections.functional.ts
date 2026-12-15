@@ -9,7 +9,7 @@ import {
   selectContestPick,
   submitContestEntry,
   unselectContestPick,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { ContestType } from '@poolmaster/shared/domain';
 import { attachContestEvent, buildLeagueWithCommissioner, buildRegisteredUser, seedContestFixture, contestTemplateFor } from './builders';
 import {

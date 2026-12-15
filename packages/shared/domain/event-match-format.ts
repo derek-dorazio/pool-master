@@ -1,4 +1,4 @@
-import { MatchFormat, SportEventStatus } from './enums';
+import { MatchFormat, SportEventStatus } from '@poolmaster/contract';
 import type { SportEventSlotDefinition } from './contest-management-types';
 
 /**

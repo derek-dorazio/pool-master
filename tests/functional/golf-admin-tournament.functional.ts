@@ -22,7 +22,7 @@ import {
   updateEventParticipants,
   updateSportLeague,
   updateSportLeagueParticipantRankings,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { buildRegisteredUser, promoteToRootAdmin, createTestEvent, setEventSlotsStatus } from './builders';
 import {
   disconnectFunctionalPrisma,

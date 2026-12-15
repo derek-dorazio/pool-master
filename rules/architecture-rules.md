@@ -80,12 +80,12 @@ Required implications:
 - `npm run api:check` is the CI freshness gate. It regenerates OpenAPI and
   the `hey-api` client into a temporary location and fails when committed
   generated artifacts are stale.
-- Files under `packages/shared/generated/openapi.json` and `packages/shared/generated/hey-api/` are generated artifacts. Do not hand-edit them.
+- Files under `packages/contract/generated/openapi.json` and `packages/contract/generated/hey-api/` are generated artifacts. Do not hand-edit them.
 
 ### Route Source of Truth
 
 - **The generated SDK is the route source of truth**, for frontend runtime code and for tests alike. Do not add manual path-building code when a generated operation exists.
-- `packages/shared/api-routes.ts` is **generated** from `packages/shared/generated/openapi.json` by `scripts/generate-api-routes.mjs` (#212). It is not hand-edited, and it is not "the source of truth" — it was described that way while it was hand-written, and it drifted into ten wrong paths and four dead routes. `npm run api:refresh` regenerates it; `npm run api:check` fails CI when it and the spec disagree.
+- `packages/shared/api-routes.ts` is **generated** from `packages/contract/generated/openapi.json` by `scripts/generate-api-routes.mjs` (#212). It is not hand-edited, and it is not "the source of truth" — it was described that way while it was hand-written, and it drifted into ten wrong paths and four dead routes. `npm run api:refresh` regenerates it; `npm run api:check` fails CI when it and the spec disagree.
 - **Do not add entries to it without the repo owner's explicit approval.** An entry is for a caller that genuinely cannot use the SDK — today the client-log transport, which needs `fetch` with `keepalive` and a `sendBeacon` fallback, and integration suites building `inject()` URLs. Entries are added to the manifest in the generator, never to the generated file.
 - `clients/poolmaster/src/test/msw-api.ts` likewise derives its map from the committed spec; it is not a hand-maintained table either.
 
@@ -216,10 +216,11 @@ All backend services are TypeScript services with explicit module boundaries.
   module the other module's service. Work that follows a change goes through the domain event
   handler map — see *Follow-up work is a domain event handler* below.
 - League isolation must remain explicit in request context and persistence boundaries.
-- **Dependency direction is one-way: `packages/shared` must never import from
-  `packages/core-api`.** Shared is the contract layer that both the service and the clients
-  depend on; an import in the other direction makes the contract depend on one of its
-  consumers, and the package stops being shareable. Circular dependencies between any two
+- **Dependency direction is one-way: `packages/contract` imports no other package of this
+  repository, and `packages/shared` must never import from `packages/core-api`.** The contract
+  is what the service and the web app both depend on, and shared is what the service's modules
+  share; an import in the other direction makes one depend on its own consumer, and the
+  package stops being shareable. Circular dependencies between any two
   packages are a defect, not a style preference — they break incremental builds and make
   module initialisation order load-bearing. `import-x/no-cycle` is the mechanical check for
   the circular half; the direction rule needs a reader.
@@ -600,8 +601,26 @@ layer is forbidden to know.
 ### Structural Rules
 
 - Tests remain outside production `src/` folders unless there is a deliberate package-local test convention already in use.
-- Generated API artifacts live under `packages/shared/generated/`.
-- The PoolMaster web app consumes the shared generated API package.
+- Generated API artifacts live under `packages/contract/generated/`.
+- The PoolMaster web app consumes the generated SDK through the contract package
+  (`@poolmaster/contract/sdk`).
+- **The contract package.** `packages/contract` (`@poolmaster/contract`) is what the API and
+  the web app both name, and nothing else (`architecture-principles.md` principle 4):
+  - It has exactly four entries: `.` (enums and their order lists, the API's error codes, the
+    brand, static image paths, and formatters that only word a code or a number the API sent),
+    `./display-strings`, `./sdk` (the generated SDK, its types and its fetch client) and
+    `./sdk/query-options` (the generated query options, apart so that a caller of the SDK
+    outside the browser never loads React's query library). It has no wildcard entry, so a
+    file inside it cannot be imported on its own.
+  - It holds nothing that decides, limits, filters, sorts or derives: no status group, no
+    default, no bound, no rule over an enum. Such a fact lives with its owner in
+    `packages/shared/domain` or a service, and reaches a screen as an API field. A formatter
+    here takes resolved values, typed by what it words (`ContestRulesWords`), and has no
+    default, fallback or derivation.
+  - It imports only itself and `i18next`. `packages/shared` depends on it; it never imports
+    `packages/shared` or `packages/core-api`.
+  - `packages/shared/domain` and `packages/shared/display-strings` re-export it, so the API's
+    imports stay as they were. The web app imports the contract itself, never those re-exports.
 - Do not create parallel handwritten clients when the shared generated client can be extended with thin app-specific configuration.
 
 ### The two rules that hold the layering together
@@ -761,26 +780,20 @@ model's unique keys (read from the Prisma DMMF) with a plain value.
   holds no such relation (a row of columns, a `*Many` input); a tabled model's delegate is never
   kept in a variable, passed on or reached by a computed key outside its owner. Contest, contest
   entry slot, sport event, Season slot, Season competition and phase, Match and Game, account,
-  league and squad membership, league and team-owner invitation, championship year and cup
-  status are held this way. A status the feed or a root admin sets gets an any-to-any table and
+  league and squad membership, league and team-owner invitation, championship year, cup,
+  background job, email message and provider sync run status are held this way (a job's or an
+  email's claim takes the rows `FOR UPDATE SKIP LOCKED` and then moves them by a guarded write in
+  the same transaction). A status the feed or a root admin sets gets an any-to-any table and
   the same one writer, whose column writers take the status with the other columns, since every
   move is declared: a participant's roster status, a field row's place in its event, a FIELD side
-  result's status and a standing's status. A Season slot's window status is any to any too, but
+  result's status, a standing's status and a provider sync finding's status (a root admin's choice
+  can still race the sync, #3022). A Season slot's window status is any to any too, but
   its column writers refuse it: `writeSlotWindow` sets a window with its dates, and
-  `moveSlotWindowStatus` confirms a guessed one by a guarded move. The job, email and sync
-  statuses follow (#3160), and until each has its table the next bullet holds it.
-- **A status column with no table yet moves only through a guarded write.** A write that sets a status (a column
-  named `status` or `…Status`) names the status it moves from in its `where` (`updateMany`, or
-  `updateManyAndReturn` to answer the row), so a request that read the row before another
-  committed matches nothing instead of overwriting it, and the method answers whether its move
-  won (null or false); the caller refuses the loser with its typed error. Where a status is not a
-  state the row moves through by request (the feed's value replacing the last one, an attribute
-  an admin sets to anything, rows already locked in the same transaction), the method's JSDoc
-  says so on a line starting `Unguarded:` with the reason, and review holds the reason. New code
-  adds no `Unguarded:` line: it gives the status a table.
-  `poolmaster/guarded-status-writes` holds this in `packages/core-api/src`. The defect it
-  prevents: an invitation revoke read PENDING, an accept committed, and the revoke's write by id
-  left the invitation REVOKED with the invitee seated (#2981).
+  `moveSlotWindowStatus` confirms a guessed one by a guarded move. Every enum status column in the
+  schema has a table and an owner: the rule refuses to run when one has none, so a new status
+  column arrives with its table. The defect a guarded move prevents: an invitation revoke read
+  PENDING, an accept committed, and the revoke's write by id left the invitation REVOKED with the
+  invitee seated (#2981).
 - **Name what it answers.** The name says which question and for whom
   (`findNotifiedEventsOfGames`, not `findEvents(query)`), so a reader and a reviewer can tell
   what the function must and must not return without reading its body.
@@ -802,7 +815,10 @@ when it answers and roll back together when it throws, so no failure leaves half
 
 - **Where it opens.** The `unit-of-work` plugin wraps the handler of every POST, PUT, PATCH and
   DELETE route; the background job runner wraps each handler with the job's outcome; each
-  sweep's pass (`LockedSweep`) is one. GET, HEAD and OPTIONS handlers run with none. A service
+  sweep's pass (`LockedSweep`) is one. GET, HEAD and OPTIONS handlers run with none, and so does
+  a POST whose route declares `changesNothing: true` (a read whose question is a body, such as a
+  preview): a write in it throws, and the auth guard writes `x-changes-nothing` into the API
+  document from the same declaration, so the web gets query options for it. A service
   never opens or passes a transaction: repositories are built with the app's client
   (`unitOfWorkClient`), which hands each call to the open unit of work. A `$transaction(fn)`
   inside one joins it.

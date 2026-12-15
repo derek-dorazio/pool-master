@@ -1,4 +1,4 @@
-import { loginUser, refreshToken, requestPasswordReset, undoEmailChange, updateUserProfile } from '@poolmaster/shared/generated/hey-api';
+import { loginUser, refreshToken, requestPasswordReset, undoEmailChange, updateUserProfile } from '@poolmaster/contract/sdk';
 import { SuccessResponseSchema } from '@poolmaster/shared/dto';
 import type { CapturedMail } from '../support/smtp-sink';
 import { buildRegisteredUser } from './builders';

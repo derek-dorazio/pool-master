@@ -19,7 +19,7 @@ import {
   revokeSquadOwnerInvitation,
   sendLeagueInvitations,
   updateLeagueSquad,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { SquadMembershipResponseSchema, TeamOwnerInvitationResponseSchema } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { ContestType } from '@poolmaster/shared/domain';

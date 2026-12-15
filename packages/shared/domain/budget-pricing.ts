@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { DomainEntity } from './types';
-import type { FieldOrderBasis } from './enums';
+import type { FieldOrderBasis } from '@poolmaster/contract';
 
 /**
  * Budget pricing (#93): how an event's field is priced for budget contests.

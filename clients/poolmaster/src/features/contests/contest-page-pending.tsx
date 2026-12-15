@@ -11,7 +11,7 @@ import { hasErrorCode } from '@/lib/errors';
  * see) says so and links back to the league, since reading again cannot help; any other failure
  * offers Retry.
  */
-export function ContestPagePending({ error, onRetry }: { error: Error | null; onRetry: () => void }) {
+export function ContestPagePending({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
   if (hasErrorCode(error, 'CONTEST_NOT_FOUND')) {
     return (

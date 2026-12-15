@@ -36,7 +36,7 @@ says how far to trust each row:
   NFL (navy with red).
 - **CBS Sports** runs a product called *Office Pool Manager*, close to the wording of our
   earlier tagline, "The ultimate office pool manager". The current tagline is the
-  `PRODUCT_TAGLINE` constant in `packages/shared/domain/brand.ts`.
+  `PRODUCT_TAGLINE` constant in `packages/contract/brand.ts`.
 - Splash Sports owns the two biggest office pool sites since 2023; their colors still need a
   look at the live sites.
 

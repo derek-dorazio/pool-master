@@ -1,4 +1,4 @@
-import { ContestType } from './enums';
+import { ContestType } from '@poolmaster/contract';
 
 /**
  * Whether a contest of each contest type picks players (#2025, #2026): a Clutch Card picks players

@@ -6,7 +6,7 @@
  * counts only: the web words the sentence.
  */
 import { z } from 'zod';
-import { SeasonSlotStatus, SportEventStatus } from '../domain/enums';
+import { SeasonSlotStatus, SportEventStatus } from '@poolmaster/contract';
 import { registerSchema } from './schema-registry';
 
 /** Shared part: the contests an action reaches and the leagues they are in. */

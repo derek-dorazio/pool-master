@@ -16,7 +16,7 @@ import type {
   ParticipantType
 } from '@poolmaster/shared/domain';
 import { ParticipantStatus } from '@poolmaster/shared/domain';
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 
 // --- Input DTOs ---

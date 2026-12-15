@@ -4,7 +4,7 @@
  */
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
-import { TiebreakerKind } from '../domain/enums';
+import { TiebreakerKind } from '@poolmaster/contract';
 
 export const ContestTiebreakerDtoSchema = z.object({
   kind: z.enum(TiebreakerKind).describe('What the guess is of: WINNING_SCORE_TO_PAR, the event winner\'s total against par; GAME_TOTAL_POINTS, the combined score of the slot\'s tiebreaker game.'),

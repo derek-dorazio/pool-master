@@ -12,7 +12,7 @@ import {
   removeEventParticipant,
   updateEventBracketMatch,
   updateEventParticipants,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { HomeAway, isAtPlace, MatchSideOutcome, MatchStatus, Sport } from '@poolmaster/shared/domain';
 import {
   AddSportEventParticipantsResponseSchema,

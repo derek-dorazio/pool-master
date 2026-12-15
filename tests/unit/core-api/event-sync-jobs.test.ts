@@ -124,7 +124,7 @@ function setup(options: {
 
 /** A run of the event a Sync now submitted and its job has not run yet, or an earlier try left. */
 function storedRun(runs: InMemorySyncRuns, status: ProviderSyncRunStatus, kind: ProviderSyncKind = ProviderSyncKind.SCORES) {
-  return runs.create({
+  return runs.seed({
     ...SCHEDULED_SCORES_RUN,
     kind,
     trigger: JobTrigger.ADMIN,
@@ -224,7 +224,7 @@ describe('a Sync now\'s event sync jobs (#1441)', () => {
     const update = expectDefined(runs.update.getMockImplementation());
     let refuseFailedWrite = true;
     runs.update.mockImplementation((id, change) => {
-      if (change.status === ProviderSyncRunStatus.FAILED && refuseFailedWrite) {
+      if (change.move.to === ProviderSyncRunStatus.FAILED && refuseFailedWrite) {
         refuseFailedWrite = false;
         return Promise.reject(new Error('connection reset'));
       }

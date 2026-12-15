@@ -1,5 +1,4 @@
-import { compareByEnumOrder } from './enum-order';
-import { PlayInOutcome, SlotKind, SlotKindOrder, SlotPairing } from './enums';
+import { compareByEnumOrder, PlayInOutcome, SlotKind, SlotKindOrder, SlotPairing } from '@poolmaster/contract';
 
 /**
  * A postseason's bracket from its seats (#2182): one generic rule over the competition's ordered

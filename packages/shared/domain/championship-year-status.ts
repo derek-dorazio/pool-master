@@ -3,7 +3,7 @@
  * the daily check settles it, and a cup is OPEN until its commissioner crowns it; neither is
  * reopened. Each moves only in its repository adapter.
  */
-import { ChampionshipYearStatus, CupStatus } from './enums';
+import { ChampionshipYearStatus, CupStatus } from '@poolmaster/contract';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
 
 export const CHAMPIONSHIP_YEAR_STATUS_MOVES = {

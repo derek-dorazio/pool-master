@@ -6,7 +6,7 @@
  * that both the read offering the action and the action itself call.
  */
 
-import type { SeasonSlotStatus, SportEventStatus } from './enums';
+import type { SeasonSlotStatus, SportEventStatus } from '@poolmaster/contract';
 
 /**
  * Shared part: the contests an action reaches and the leagues they are in. Counts only: the

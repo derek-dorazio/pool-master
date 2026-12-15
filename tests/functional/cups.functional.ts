@@ -1,43 +1,6 @@
 import { entrySlotPath } from '../support/entry-slots';
 import { randomUUID } from 'node:crypto';
-import {
-  acceptInvitation,
-  addEventParticipants,
-  applyEventRaceResults,
-  autoAssignEventSlotPrices,
-  autoAssignEventSlotTiers,
-  createContest,
-  createEvent,
-  createTestSlot,
-  createParticipant,
-  enterContest,
-  generateInviteLink,
-  getChampionship,
-  getCupProjection,
-  getCupSquadPoints,
-  getHistorySummary,
-  getSquadHistory,
-  getSquadRecurringContests,
-  getSquadYear,
-  listChampionshipProfiles,
-  listChampionshipYears,
-  listContestConfigTemplates,
-  listContestResults,
-  listPerpetualTrophies,
-  listRecords,
-  listCupSeasons,
-  listCups,
-  listEventParticipants,
-  getSquadLatestContests,
-  listSportLeagues,
-  openContest,
-  getEvent,
-  releaseEvent,
-  submitContestEntry,
-  selectContestPick,
-  updateLeagueCupSettings,
-} from '@poolmaster/shared/generated/hey-api';
-import type { Client } from '@poolmaster/shared/generated/hey-api/client';
+import { getEvent, acceptInvitation, addEventParticipants, applyEventRaceResults, autoAssignEventSlotPrices, autoAssignEventSlotTiers, createContest, createEvent, createParticipant, createTestSlot, enterContest, generateInviteLink, getChampionship, getCupProjection, getCupSquadPoints, getHistorySummary, getSquadHistory, getSquadLatestContests, getSquadRecurringContests, getSquadYear, listChampionshipProfiles, listChampionshipYears, listContestConfigTemplates, listContestResults, listCups, listCupSeasons, listEventParticipants, listPerpetualTrophies, listRecords, listSportLeagues, openContest, releaseEvent, selectContestPick, submitContestEntry, updateLeagueCupSettings, type Client } from '@poolmaster/contract/sdk';
 import { ContestResultCount, CupContestCount, SummaryTile, CupStatus, CupTrophy, RecordType, ContestType, SeasonSlotStatus, Sport, TrophyKind } from '@poolmaster/shared/domain';
 import {
   ChampionshipProfilesResponseSchema,

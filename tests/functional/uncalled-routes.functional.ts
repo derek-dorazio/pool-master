@@ -1,10 +1,4 @@
-import {
-  previewEventSlotPrices,
-  previewGamePicks,
-  previewRosterPicks,
-  refreshEventParticipants,
-} from '@poolmaster/shared/generated/hey-api';
-import type { Client } from '@poolmaster/shared/generated/hey-api/client';
+import { previewEventSlotPrices, previewGamePicks, previewRosterPicks, refreshEventParticipants, type Client } from '@poolmaster/contract/sdk';
 import { ContestType, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { GamePickPreviewResponseSchema, RosterPickPreviewResponseSchema } from '@poolmaster/shared/dto';
 import { addRunSportLeague, buildLeagueWithCommissioner, buildRegisteredUser, createTestEvent, promoteToRootAdmin, type RegisteredUserContext } from './builders';

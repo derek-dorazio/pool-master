@@ -14,7 +14,7 @@ import {
   listRecords,
   updateLeagueCupSettings,
   updateLeaguePlan,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../support/points-profiles';
 import { ErrorEnvelopeSchema, SquadYearResponseSchema } from '@poolmaster/shared/dto';

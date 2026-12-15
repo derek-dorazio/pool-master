@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import { isApiErrorCode } from '@poolmaster/shared/dto';
+import { isApiErrorCode } from '@poolmaster/contract';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useEffect, type ReactElement } from 'react';
 import { ErrorState, LoadingState } from '@/features/shared/ui';
@@ -13,7 +13,7 @@ import { LEADERBOARD_REFUSAL_CODES } from './contest-leaderboard';
  * tell picks-hidden from a membership refusal or a server failure.
  */
 export function useLeaderboardFallback(
-  query: Pick<UseQueryResult, 'data' | 'error' | 'isError' | 'isLoading' | 'refetch'>,
+  query: Pick<UseQueryResult<unknown, unknown>, 'data' | 'error' | 'isError' | 'isLoading' | 'refetch'>,
   { action, contestId }: { action: string; contestId: string },
 ): ReactElement | null {
   const { error, isError } = query;

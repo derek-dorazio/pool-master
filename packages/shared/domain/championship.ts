@@ -2,8 +2,7 @@
  * The league championship (#863): every counted contest of every sport, in its Season's
  * championship year (#2021). Pure, so the championship service and the pages read alike.
  */
-import { ChampionshipCounting, ChampionshipTile } from './enums';
-import { assertNever } from './assert-never';
+import { assertNever, ChampionshipCounting, ChampionshipTile, RecordType } from '@poolmaster/contract';
 import { pointsOf, rankTallies, type PointsProfile, type Ranked } from './cup-points';
 import type { ContestSquadFinish } from './types';
 
@@ -155,4 +154,17 @@ export function championshipTiles(tallies: readonly ChampionshipTally[]): Champi
       squadIds: count === 0 ? [] : tallies.filter((tally) => countOf(tally) === count).map((tally) => tally.squadId),
     };
   });
+}
+
+/** The Hall of Lame's records (#873): shown below the record book, and hidden with the league's setting. */
+const HALL_OF_LAME_RECORD_TYPES: readonly RecordType[] = [
+  RecordType.MOST_RUNNER_UPS,
+  RecordType.MOST_FOURTHS,
+  RecordType.MOST_LAST_PLACES,
+  RecordType.LONGEST_DROUGHT,
+];
+
+/** Whether a record type belongs to the Hall of Lame. */
+export function isHallOfLameRecord(type: RecordType): boolean {
+  return HALL_OF_LAME_RECORD_TYPES.includes(type);
 }

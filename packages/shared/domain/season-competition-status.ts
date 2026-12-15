@@ -7,7 +7,7 @@
  * or names its champion.
  */
 
-import { MatchSideOutcome, SeasonCompetitionStatus, SeasonSlotStatus } from './enums';
+import { MatchSideOutcome, SeasonCompetitionStatus, SeasonSlotStatus } from '@poolmaster/contract';
 import { isSlotStatusSettled } from './slot-status';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
 

@@ -38,7 +38,7 @@ interface StrippingPair {
 }
 
 const openapi: JsonSchema = z.record(z.string(), z.unknown()).parse(JSON.parse(
-  readFileSync(join(ROOT, 'packages/shared/generated/openapi.json'), 'utf8'),
+  readFileSync(join(ROOT, 'packages/contract/generated/openapi.json'), 'utf8'),
 ));
 
 function isSchema(value: unknown): value is JsonSchema {

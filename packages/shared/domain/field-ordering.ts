@@ -1,4 +1,4 @@
-import { FieldOrderBasis } from './enums';
+import { FieldOrderBasis } from '@poolmaster/contract';
 
 /**
  * The one order an event's field is put in before it is tiered or priced (#1807): auto-assigned

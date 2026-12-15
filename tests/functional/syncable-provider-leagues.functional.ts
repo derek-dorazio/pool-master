@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { listSyncableProviderLeagues } from '@poolmaster/shared/generated/hey-api';
+import { listSyncableProviderLeagues } from '@poolmaster/contract/sdk';
 import { SyncableProviderLeagueListResponseSchema } from '@poolmaster/shared/dto';
 import { ProviderCode, Sport } from '@poolmaster/shared/domain';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
