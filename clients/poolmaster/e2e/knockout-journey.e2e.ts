@@ -187,7 +187,7 @@ test('act 1: the root admin builds a knockout tournament from the 2025 WNBA play
   journey = { run };
   console.log(`[knockout journey ${runId}] tournament="${run.tournamentName}" league=${run.leagueCode}`);
 
-  await test.step('root admin signs in, and Manage opens on Sports', async () => {
+  await test.step('root admin signs in, opens Manage and goes to Sports', async () => {
     await adminSignIn(page, credentials);
     await page.goto('/manage');
     await page.getByTestId('root-admin-manage-menu-sports').click();

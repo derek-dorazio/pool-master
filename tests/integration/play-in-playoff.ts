@@ -1,9 +1,8 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../support/balldontlie-provider-rows';
 import { randomUUID } from 'node:crypto';
 import { PlayInOutcome, Sport, SportEventStatus } from '@poolmaster/shared/domain';
-import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../packages/core-api/src/adapters';
 import { createSportEventRow } from '../support/sport-event-rows';
-import { getAppPrisma, getPrisma } from './helpers';
+import { getAppPrisma, getPrisma, integrationAdapters } from './helpers';
 import { sportLeagueRowDefaults } from '../support/league-profiles';
 import { SYNCED_PROVIDER_ID, syncLeagueTo } from '../support/league-sync';
 import { sportRowKeys } from '../support/sport-rows';
@@ -36,7 +35,7 @@ export async function playInPlayoff() {
   const externalId = `play-in-${randomUUID().slice(0, 6)}`;
   const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeague.id, 2026);
   const conference = await prisma.sportLeagueConference.create({ data: { sportLeagueId: sportLeague.id, code: 'ALL', name: 'All teams', description: 'Every team of the test league.', displayOrder: 1 } });
-  const event = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+  const event = await createSportEventRow(integrationAdapters(getAppPrisma()).sportEvents, {
     sportLeagueId: sportLeague.id,
     sportLeagueSeasonId,
     providerRef: { providerId: SYNCED_PROVIDER_ID, externalId },
@@ -51,7 +50,7 @@ export async function playInPlayoff() {
     select: { id: true, seasonSlot: { select: { id: true, sportLeagueCompetitionSlotId: true, sportLeagueSeasonCompetitionId: true, isTestData: true, definition: { select: { slotKind: true, sportLeagueCompetitionId: true } } } } },
   });
   const seasonSlotOf = new Map(eventSlots.map((eventSlot) => [eventSlot.id, eventSlot.seasonSlot]));
-  await new PrismaSportEventRoundRepository(getAppPrisma()).createMany(eventSlotIds.map((eventSlotId, index) => ({
+  await integrationAdapters(getAppPrisma()).sportEventRounds.createMany(eventSlotIds.map((eventSlotId, index) => ({
     sportEventId: event.id, seasonSlotId: seasonSlotOf.get(eventSlotId)?.id ?? '', roundNumber: index + 1, scheduledDate: KICKOFF,
   })));
   const slotOf = (kind: string) => {

@@ -48,6 +48,7 @@ const finding: ProviderSyncFinding = {
 };
 
 const get = jest.fn<ReturnType<ProviderSyncFindingService['get']>, Parameters<ProviderSyncFindingService['get']>>();
+const countNeedingAction = jest.fn<ReturnType<ProviderSyncFindingService['countNeedingAction']>, Parameters<ProviderSyncFindingService['countNeedingAction']>>();
 const changeStatus = jest.fn<ReturnType<ProviderSyncFindingService['changeStatus']>, Parameters<ProviderSyncFindingService['changeStatus']>>();
 let app: FastifyInstance;
 
@@ -58,10 +59,11 @@ const headers = {
 beforeEach(async () => {
   get.mockReset();
   changeStatus.mockReset();
+  countNeedingAction.mockReset();
   app = buildTestFastify();
   app.setErrorHandler(globalErrorHandler);
   await app.register(authGuard);
-  await app.register(syncFindingsModule, { syncFindings: stubInstance(ProviderSyncFindingService, { get, changeStatus }) });
+  await app.register(syncFindingsModule, { syncFindings: stubInstance(ProviderSyncFindingService, { get, changeStatus, countNeedingAction }) });
   await app.ready();
 });
 
@@ -70,6 +72,16 @@ afterEach(async () => {
 });
 
 describe('sync findings routes', () => {
+  it('answers the count of findings that need an action as the service gives it, not reading the route as a finding id', async () => {
+    countNeedingAction.mockResolvedValue(7);
+
+    const response = await app.inject({ method: 'GET', url: '/counts', headers });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ needsAction: 7 });
+    expect(get).not.toHaveBeenCalled();
+  });
+
   it('passes no waive note to the service when a status change sends none, naming the admin who made it', async () => {
     changeStatus.mockResolvedValue(finding);
 

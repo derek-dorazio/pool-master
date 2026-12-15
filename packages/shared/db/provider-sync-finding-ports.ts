@@ -81,6 +81,8 @@ export interface ProviderSyncFindingRepository {
   findWaivedSubjects(filter: { kind: ProviderSyncFindingKind; subjects: readonly WaivedSubject[] }): Promise<WaivedSubject[]>;
   /** How many OPEN findings of this severity a sport league has (#2032): one count. */
   countOpen(filter: { sportLeagueId: string; severity: ProviderSyncFindingSeverity }): Promise<number>;
+  /** How many OPEN findings of these severities every sport league has together (#3308): one count. */
+  countOpenOfSeverities(severities: readonly ProviderSyncFindingSeverity[]): Promise<number>;
   /**
    * Resolves, as the system, a league's OPEN WARNING and INFO findings against a Provider, of any
    * kind (#2032): the switch away from it, after which nothing syncs that feed for the league.
@@ -190,7 +192,7 @@ export interface ProviderSyncFindingRepository {
    * many changed.
    */
   escalateOpenOfLeagueValues(question: OfLeagueAtProvider & { providerValues: readonly string[] }, severity: ProviderSyncFindingSeverity, seenAt: Date): Promise<number>;
-  /** Every finding kept, with its league, event, Provider and changer, most recently seen first. */
+  /** Every finding kept, with its league, event, Provider and changer: most recently seen first. */
   findAll(): Promise<ProviderSyncFinding[]>;
   /**
    * The OPEN findings of each kind in its league about one of its provider values, as `findAll`

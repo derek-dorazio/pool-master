@@ -24,6 +24,7 @@ import {
 } from '@poolmaster/shared/domain';
 import {
   ErrorEnvelopeSchema,
+  ProviderSyncFindingCountsResponseSchema,
   ProviderSyncFindingListResponseSchema,
   ProviderSyncFindingResponseSchema,
   ProviderSyncFindingSlotChoiceListResponseSchema,
@@ -417,6 +418,25 @@ describe('the sync findings table', () => {
     await expect(prisma.providerSyncFinding.create({ data: { ...data, kind: ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED, seasonSlotId: slot } })).rejects.toThrow(/provider_sync_findings_season_slot_id_fkey/);
   });
 
+  it('counts the open findings of the severities asked, across leagues, leaving out a resolved or waived one and another severity', async () => {
+    const [league, otherLeague] = [await golfLeague(), await golfLeague()];
+    const provider = await balldontlie();
+    const { ERROR, WARNING, INFO } = ProviderSyncFindingSeverity;
+    const before = { actionable: await repository().countOpenOfSeverities([ERROR, WARNING]), info: await repository().countOpenOfSeverities([INFO]) };
+    await repository().raise([
+      unmapped(league.id, provider.id, 'g-error', ERROR),
+      unmapped(otherLeague.id, provider.id, 'g-warning', WARNING),
+      unmapped(league.id, provider.id, 'g-info', INFO),
+    ], NOW);
+    const [resolved] = await repository().raise([unmapped(league.id, provider.id, 'g-resolved', ERROR)], NOW);
+    const [waived] = await repository().raise([unmapped(league.id, provider.id, 'g-waived', WARNING)], NOW);
+    await getPrisma().providerSyncFinding.update({ where: { id: resolved.id }, data: { status: ProviderSyncFindingStatus.RESOLVED } });
+    await getPrisma().providerSyncFinding.update({ where: { id: waived.id }, data: { status: ProviderSyncFindingStatus.WAIVED, waiveNote: 'expected' } });
+
+    expect(await repository().countOpenOfSeverities([ERROR, WARNING]) - before.actionable).toBe(2);
+    expect(await repository().countOpenOfSeverities([INFO]) - before.info).toBe(1);
+  });
+
   it('refuses a waived finding with no note, as its check constraint says', async () => {
     const league = await golfLeague();
     const provider = await balldontlie();
@@ -651,6 +671,43 @@ describe('the sync findings routes (contract)', () => {
     expect(ProviderSyncFindingResponseSchema.parse(oneRes.json()).finding).toEqual(listed);
     expect(missingRes.statusCode).toBe(404);
     expect(ErrorEnvelopeSchema.parse(missingRes.json()).error.code).toBe('SYNC_FINDING_NOT_FOUND');
+    expect(memberRes.statusCode).toBe(403);
+  });
+
+  it('counts the open findings that need an action across every league, an error and a warning but not an information-only, a resolved or a waived one, marks each listed finding so and lists errors first; a member is refused', async () => {
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
+    const member = await createTestUser({});
+    const league = await golfLeague();
+    const otherLeague = await golfLeague();
+    const provider = await balldontlie();
+    const repository = new PrismaProviderSyncFindingRepository(getPrisma());
+    // Raised oldest first, so most-recently-seen order alone would list the information-only one first.
+    const [error] = await repository.raise([unmapped(league.id, provider.id, 'golfer-error', ProviderSyncFindingSeverity.ERROR)], new Date(NOW.getTime() - 2 * DAY_MS));
+    const [warning] = await repository.raise([unmapped(otherLeague.id, provider.id, 'golfer-warning', ProviderSyncFindingSeverity.WARNING)], new Date(NOW.getTime() - DAY_MS));
+    const [info, resolved, waived] = await repository.raise([
+      unmapped(league.id, provider.id, 'golfer-info', ProviderSyncFindingSeverity.INFO),
+      unmapped(league.id, provider.id, 'golfer-resolved', ProviderSyncFindingSeverity.ERROR),
+      unmapped(league.id, provider.id, 'golfer-waived', ProviderSyncFindingSeverity.WARNING),
+    ], NOW);
+    await repository.setStatus(resolved.id, { status: ProviderSyncFindingStatus.RESOLVED, waiveNote: null, changedAt: NOW, changedByUserId: rootAdmin.user.id });
+    await repository.setStatus(waived.id, { status: ProviderSyncFindingStatus.WAIVED, waiveNote: 'Never scores', changedAt: NOW, changedByUserId: rootAdmin.user.id });
+
+    const countRes = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings/counts', headers: rootAdmin.headers });
+    const listRes = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings', headers: rootAdmin.headers });
+    const memberRes = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings/counts', headers: member.headers });
+
+    expect(countRes.statusCode).toBe(200);
+    expect(ProviderSyncFindingCountsResponseSchema.parse(countRes.json())).toEqual({ needsAction: 2 });
+    const listed = ProviderSyncFindingListResponseSchema.parse(listRes.json()).findings;
+    const needsAction = new Map(listed.map((finding) => [finding.id, finding.needsAction]));
+    expect(Object.fromEntries([error, warning, info, resolved, waived].map((finding) => [finding.id, needsAction.get(finding.id)]))).toEqual({
+      [error.id]: true, [warning.id]: true, [info.id]: false, [resolved.id]: false, [waived.id]: false,
+    });
+    // The menu's count and the list's flags are one rule: the count is the list's needsAction rows, whatever else the table holds.
+    expect(listed.filter((finding) => finding.needsAction)).toHaveLength(ProviderSyncFindingCountsResponseSchema.parse(countRes.json()).needsAction);
+    expect(listed.filter((finding) => [error.id, warning.id, info.id].includes(finding.id)).map((finding) => finding.severity)).toEqual([
+      ProviderSyncFindingSeverity.ERROR, ProviderSyncFindingSeverity.WARNING, ProviderSyncFindingSeverity.INFO,
+    ]);
     expect(memberRes.statusCode).toBe(403);
   });
 

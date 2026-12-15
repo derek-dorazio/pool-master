@@ -4,9 +4,12 @@
 
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { CupContest, CupContestFinish, CupKey, CupRepository, CupSeasonSlot, LeagueCupContest } from '@poolmaster/shared/db';
-import { ContestStatus, CupCoverage, CupStatus, type Cup, type CupDefinition, type CupStanding } from '@poolmaster/shared/domain';
+import { ContestStatus, CUP_INITIAL_STATUS, CupCoverage, CupStatus, type Cup, type CupDefinition, type CupStanding, type CupStatusMove } from '@poolmaster/shared/domain';
 import { COVERED_SLOT_ORDER } from './prisma-contest-repository';
 import { eventNameIn, eventNamesOf } from './event-names';
+
+/** A commissioner's crowning: an OPEN cup is crowned. */
+const CROWN: CupStatusMove<typeof CupStatus.CROWNED> = { from: [CupStatus.OPEN], to: CupStatus.CROWNED };
 
 const CUP_SELECT = {
   id: true,
@@ -92,7 +95,7 @@ export class PrismaCupRepository implements CupRepository {
     });
     return toCup(await this.prisma.cup.upsert({
       where: { leagueId_sportLeagueSeasonId_cupDefinitionId: { leagueId: key.leagueId, sportLeagueSeasonId: season.id, cupDefinitionId: key.cupDefinitionId } },
-      create: { leagueId: key.leagueId, sportLeagueId: key.sportLeagueId, sportLeagueSeasonId: season.id, cupDefinitionId: key.cupDefinitionId },
+      create: { leagueId: key.leagueId, sportLeagueId: key.sportLeagueId, sportLeagueSeasonId: season.id, cupDefinitionId: key.cupDefinitionId, status: CUP_INITIAL_STATUS },
       update: {},
       select: CUP_SELECT,
     }));
@@ -281,19 +284,26 @@ export class PrismaCupRepository implements CupRepository {
   ): Promise<Cup | null> {
     return this.prisma.$transaction(async (tx) => {
       // Guarded on OPEN, so of two crownings racing only one writes.
-      const { count } = await tx.cup.updateMany({
-        where: { id: cupId, status: CupStatus.OPEN },
-        data: {
-          status: CupStatus.CROWNED,
-          crownedAt: crowning.crownedAt,
-          crownedPointsProfileId: crowning.pointsProfileId,
-        },
-      });
-      if (count === 0) {
+      const moved = await moveCupStatus(tx, cupId, CROWN, { crownedAt: crowning.crownedAt, crownedPointsProfileId: crowning.pointsProfileId });
+      if (!moved) {
         return null;
       }
       await tx.cupStanding.createMany({ data: crowning.standings.map((standing) => ({ ...standing, cupId })) });
       return toCup(await tx.cup.findUniqueOrThrow({ where: { id: cupId }, select: CUP_SELECT }));
     });
   }
+}
+
+/**
+ * The one writer of `Cup.status` besides the create (#3160): a declared move, while the cup still
+ * has a status the move starts from, with the columns that go with it. Answers whether it moved.
+ */
+async function moveCupStatus(
+  tx: Prisma.TransactionClient,
+  cupId: string,
+  move: CupStatusMove,
+  riders: { crownedAt: Date; crownedPointsProfileId: string },
+): Promise<boolean> {
+  const { count } = await tx.cup.updateMany({ where: { id: cupId, status: { in: [...move.from] } }, data: { status: move.to, ...riders } });
+  return count === 1;
 }

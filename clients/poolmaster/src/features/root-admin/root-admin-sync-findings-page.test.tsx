@@ -9,12 +9,14 @@ import { RootAdminSyncFindingsPage } from './root-admin-sync-findings-page';
 import { participantFixture } from './sport-test-fixtures';
 import { buildLeagueOpenFindingsPath, SYNC_FINDINGS_GRID_KEY } from './sync-findings-links';
 
-// /manage/providers/findings (#1999): every sync finding in one grid, open ones first by default,
-// each opening its dialog with Details and the actions the API says it offers; an unmapped
-// participant's Map participant opens its own page, which maps and resolves it.
+// /manage/findings (#1999, #3308): Findings' Open tab, the root admin's start page. Every sync
+// finding in one grid, open ones that need an action by default (as the API marks them), each
+// row carrying the actions the API offers and opening its dialog with Details and the same
+// actions; an unmapped participant's Map participant opens its own page, which maps and resolves it.
 
 const mocks = vi.hoisted(() => ({
   listProviderSyncFindings: vi.fn(),
+  countProviderSyncFindings: vi.fn(),
   getProviderSyncFinding: vi.fn(),
   changeProviderSyncFindingStatus: vi.fn(),
   mapProviderSyncFindingParticipant: vi.fn(),
@@ -29,7 +31,9 @@ const mocks = vi.hoisted(() => ({
 bindApiMocks(mocks);
 
 const DIALOG = 'root-admin-sync-finding-dialog';
-const MAP_PATH = '/manage/providers/findings/finding-1/map-participant';
+const MAP_PATH = '/manage/findings/finding-1/map-participant';
+/** The Open tab showing everything, the information-only findings too. */
+const SHOW_ALL = '/manage/findings?show=all';
 
 function finding(overrides: Partial<ProviderSyncFindingDto> = {}): ProviderSyncFindingDto {
   return {
@@ -55,6 +59,7 @@ function finding(overrides: Partial<ProviderSyncFindingDto> = {}): ProviderSyncF
     seenCount: 4,
     statusChangedAt: '2026-11-20T12:00:00.000Z',
     statusChangedBy: null,
+    needsAction: true,
     actions: ['MAP_PARTICIPANT', 'RESOLVE', 'WAIVE'],
     ...overrides,
   };
@@ -69,7 +74,7 @@ const NAMESAKE = finding({
   providerValue: null, providerValueName: null, actions: ['RESOLVE', 'WAIVE'],
 });
 const UNMATCHED_NAME = finding({
-  id: 'finding-5', kind: 'SLOT_NAME_UNMATCHED', severity: 'INFO', providerValue: 'the new open', providerValueName: 'The 2027 New Open',
+  id: 'finding-5', kind: 'SLOT_NAME_UNMATCHED', severity: 'INFO', needsAction: false, providerValue: 'the new open', providerValueName: 'The 2027 New Open',
   actions: ['LINK_SLOT', 'RESOLVE', 'WAIVE'],
 });
 const SLOT_CHOICES = [
@@ -93,7 +98,7 @@ function resettleContest(contestId: string, overrides: { contestName?: string; y
   };
 }
 const WAIVED = finding({
-  id: 'finding-3', status: 'WAIVED', providerValue: 'golfer-88', providerValueName: 'An Amateur', waiveNote: 'Plays once a year',
+  id: 'finding-3', status: 'WAIVED', needsAction: false, providerValue: 'golfer-88', providerValueName: 'An Amateur', waiveNote: 'Plays once a year',
   statusChangedBy: { id: 'admin-1', displayName: 'Root Admin' }, actions: ['REOPEN'],
 });
 
@@ -102,14 +107,14 @@ function LocationProbe() {
   return <div data-testid="location">{`${location.pathname}${location.search}`}</div>;
 }
 
-function renderPage(entry = '/manage/providers/findings') {
+function renderPage(entry = '/manage/findings') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[entry]}>
         <Routes>
-          <Route element={<><RootAdminSyncFindingsPage /><LocationProbe /></>} path="/manage/providers/findings" />
-          <Route element={<><RootAdminMapFindingParticipantPage /><LocationProbe /></>} path="/manage/providers/findings/:findingId/map-participant" />
+          <Route element={<><RootAdminSyncFindingsPage /><LocationProbe /></>} path="/manage/findings" />
+          <Route element={<><RootAdminMapFindingParticipantPage /><LocationProbe /></>} path="/manage/findings/:findingId/map-participant" />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -124,6 +129,7 @@ async function openFinding(id: string) {
 beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset();
   mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [finding(), WEBHOOK, WAIVED, UNMATCHED_NAME] } });
+  mocks.countProviderSyncFindings.mockResolvedValue({ data: { needsAction: 2 } });
   mocks.listProviderSyncFindingSlotChoices.mockResolvedValue({ data: { slots: SLOT_CHOICES } });
   mocks.getProviderSyncFinding.mockResolvedValue({ data: { finding: finding() } });
   mocks.listSportLeagueParticipants.mockResolvedValue({
@@ -137,23 +143,104 @@ beforeEach(() => {
 });
 
 describe('RootAdminSyncFindingsPage', () => {
-  it('lists open findings by default with their severity, kind, league and what they are about, and hides the waived one', async () => {
+  it('lists the findings that need an action by default with their severity, kind, league and what they are about, hiding the waived and the information-only ones', async () => {
     renderPage();
 
     const row = await screen.findByTestId('root-admin-sync-finding-finding-1');
     expect(row).toHaveTextContent('Warning');
+    expect(row).toHaveTextContent('Unmapped participant');
     expect(row).toHaveTextContent('PGA TOUR');
     expect(row).toHaveTextContent('Ludvig Aberg (golfer-77)');
-    expect(row).toHaveTextContent('BALLDONTLIE');
     expect(screen.getByTestId('root-admin-sync-finding-finding-2')).toHaveTextContent('Error');
     expect(screen.queryByTestId('root-admin-sync-finding-finding-3')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-sync-finding-finding-5')).not.toBeInTheDocument();
   });
 
-  it('says the sync has found nothing when there are no findings', async () => {
-    mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [] } });
+  it('lists the rows in the API\'s order, errors first, without sorting them itself', async () => {
+    mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [WEBHOOK, finding()] } });
     renderPage();
 
+    await screen.findByTestId('root-admin-sync-finding-finding-2');
+    const order = within(screen.getByTestId('root-admin-sync-findings-table')).getAllByRole('row')
+      .map((tableRow) => tableRow.getAttribute('data-row-id')).filter((id) => id !== null);
+    expect(order).toEqual(['finding-2', 'finding-1']);
+  });
+
+  it('shows the API\'s count on Needs action and on the Open tab, and shows the information-only finding once everything is shown, keeping it in the link', async () => {
+    renderPage();
+
+    await waitFor(() => expect(screen.getByTestId('root-admin-sync-findings-view-needs-action')).toHaveTextContent('2'));
+    expect(screen.getByTestId('root-admin-findings-tab-open')).toHaveTextContent('2');
+    expect(screen.getByTestId('root-admin-findings-tab-open')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('root-admin-findings-tab-starting-soon')).toHaveAttribute('href', '/manage/findings/starting-soon');
+    fireEvent.click(screen.getByTestId('root-admin-sync-findings-view-all'));
+
+    expect(await screen.findByTestId('root-admin-sync-finding-finding-5')).toHaveTextContent('Info');
+    expect(screen.getByTestId('location')).toHaveTextContent('show=all');
+  });
+
+  it('says nothing needs an action when every finding is information only, and the sync has found nothing when shown everything with none', async () => {
+    mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [UNMATCHED_NAME] } });
+    renderPage();
+
+    expect(await screen.findByText('Nothing needs an action now.')).toBeInTheDocument();
+  });
+
+  it('says the sync has found nothing when there are no findings and everything is shown', async () => {
+    mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [] } });
+    renderPage(SHOW_ALL);
+
     expect(await screen.findByText('The sync has found nothing that needs a look.')).toBeInTheDocument();
+  });
+
+  it('carries the actions the API offers in each row, in its order, Map participant linking to its page', async () => {
+    renderPage();
+
+    const row = within(await screen.findByTestId('root-admin-sync-finding-finding-1'));
+    expect(row.getByTestId('root-admin-sync-finding-finding-1-action-MAP_PARTICIPANT')).toHaveAttribute('href', MAP_PATH);
+    expect(row.getAllByRole('button').map((button) => button.textContent.trim()).filter((name) => name !== '')).toEqual(['Resolve', 'Waive']);
+    expect(within(screen.getByTestId('root-admin-sync-finding-finding-2')).queryByTestId('root-admin-sync-finding-finding-2-action-MAP_PARTICIPANT')).not.toBeInTheDocument();
+  });
+
+  it('resolves a finding from its row with one click, and reads the findings and the count again', async () => {
+    mocks.changeProviderSyncFindingStatus.mockResolvedValue({ data: { finding: finding({ status: 'RESOLVED', needsAction: false, actions: ['REOPEN'] }) } });
+    renderPage();
+
+    fireEvent.click(await screen.findByTestId('root-admin-sync-finding-finding-1-action-RESOLVE'));
+
+    await waitFor(() => expect(mocks.changeProviderSyncFindingStatus).toHaveBeenCalledWith(expect.objectContaining({
+      path: { findingId: 'finding-1' }, body: { action: 'RESOLVE' },
+    })));
+    await waitFor(() => expect(mocks.listProviderSyncFindings).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mocks.countProviderSyncFindings.mock.calls.length).toBeGreaterThanOrEqual(2));
+    expect(screen.queryByTestId(DIALOG)).not.toBeInTheDocument();
+  });
+
+  it('waives a finding from its row through the same note confirm its dialog uses', async () => {
+    mocks.changeProviderSyncFindingStatus.mockResolvedValue({ data: { finding: finding({ status: 'WAIVED', waiveNote: 'An amateur', needsAction: false, actions: ['REOPEN'] }) } });
+    renderPage();
+
+    fireEvent.click(await screen.findByTestId('root-admin-sync-finding-finding-1-action-WAIVE'));
+    const confirm = await screen.findByTestId('root-admin-sync-finding-finding-1-action-waive-confirm');
+    expect(confirm).toBeDisabled();
+    fireEvent.change(screen.getByTestId('root-admin-sync-finding-finding-1-action-waive-note'), { target: { value: 'An amateur' } });
+    fireEvent.click(confirm);
+
+    await waitFor(() => expect(mocks.changeProviderSyncFindingStatus).toHaveBeenCalledWith(expect.objectContaining({
+      path: { findingId: 'finding-1' }, body: { action: 'WAIVE', waiveNote: 'An amateur' },
+    })));
+  });
+
+  it('shows in the row why a resolve from the row was refused', async () => {
+    mocks.changeProviderSyncFindingStatus.mockResolvedValue({
+      error: { error: { code: 'SYNC_FINDING_ACTION_NOT_OFFERED', message: 'A RESOLVED finding does not offer RESOLVE.' } },
+      response: { status: 409 },
+    });
+    renderPage();
+
+    fireEvent.click(await screen.findByTestId('root-admin-sync-finding-finding-1-action-RESOLVE'));
+
+    expect(await screen.findByTestId('root-admin-sync-finding-finding-1-action-error')).toHaveTextContent('That can’t be done to this finding now.');
   });
 
   it('opens a finding in view mode with its Details and the actions the API offers, Map participant linking to its page', async () => {
@@ -444,7 +531,7 @@ describe('RootAdminSyncFindingsPage', () => {
 describe('Link to existing on a tournament name finding', () => {
   it('reads the slots only once it is opened, sends the chosen slot, and closes when the finding is resolved', async () => {
     mocks.linkProviderSyncFindingSlot.mockResolvedValue({ data: { finding: { ...UNMATCHED_NAME, status: 'RESOLVED', actions: ['REOPEN'] } } });
-    renderPage();
+    renderPage(SHOW_ALL);
 
     const dialog = within(await openFinding('finding-5'));
     expect(dialog.getByTestId(`${DIALOG}-value`)).toHaveTextContent('the new open');
@@ -472,7 +559,7 @@ describe('Link to existing on a tournament name finding', () => {
       error: { error: { code: 'SLOT_NAME_PATTERN_TAKEN', message: '"the new open" already places a tournament on a slot of PGA TOUR.' } },
       response: { status: 409 },
     });
-    renderPage();
+    renderPage(SHOW_ALL);
 
     fireEvent.click(within(await openFinding('finding-5')).getByTestId(`${DIALOG}-LINK_SLOT`));
     const picker = await screen.findByTestId(`${DIALOG}-link-slot`);
@@ -489,7 +576,7 @@ describe('Link to existing on a tournament name finding', () => {
       error: { error: { code: 'SYNC_FINDING_ACTION_NOT_OFFERED', message: 'A RESOLVED SLOT_NAME_UNMATCHED finding does not offer LINK_SLOT.' } },
       response: { status: 409 },
     });
-    renderPage();
+    renderPage(SHOW_ALL);
 
     fireEvent.click(within(await openFinding('finding-5')).getByTestId(`${DIALOG}-LINK_SLOT`));
 
@@ -502,7 +589,8 @@ describe('Link to existing on a tournament name finding', () => {
 describe('buildLeagueOpenFindingsPath', () => {
   it('opens Findings filtered to one league\'s OPEN findings of one severity, by the league\'s id, so another league of the same name stays out', async () => {
     const path = buildLeagueOpenFindingsPath('nfl', 'ERROR');
-    expect(path.startsWith('/manage/providers/findings?')).toBe(true);
+    expect(path.startsWith('/manage/findings?')).toBe(true);
+    expect(new URLSearchParams(path.split('?')[1]).get('show')).toBe('all');
     expect(new URLSearchParams(path.split('?')[1]).get(SYNC_FINDINGS_GRID_KEY)).not.toBeNull();
 
     mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [finding(), WEBHOOK, NAMESAKE, WAIVED] } });
@@ -535,7 +623,7 @@ describe('RootAdminMapFindingParticipantPage', () => {
     await waitFor(() => expect(mocks.mapProviderSyncFindingParticipant).toHaveBeenCalledWith(expect.objectContaining({
       path: { findingId: 'finding-1' }, body: { participantId: 'participant-1' },
     })));
-    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/manage\/providers\/findings$/));
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/manage\/findings$/));
   });
 
   it('keeps the page open with the server\'s reason when the mapping is refused', async () => {

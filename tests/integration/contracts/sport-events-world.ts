@@ -25,22 +25,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { ParticipantType, ProviderCode, type SeasonSlotStatus, Sport, type SportEventParticipantStatus, SportEventStatus, providerSourceIdOf } from '@poolmaster/shared/domain';
 import {
-  PrismaFieldGameRepository,
-  PrismaParticipantProviderMappingRepository,
-  PrismaParticipantRepository,
-  PrismaPlatformPricingProfileRepository,
-  PrismaPlatformTierProfileRepository,
-  PrismaSportEventParticipantRepository,
-  PrismaSportEventRepository,
-  PrismaSportEventRoundMatchGameRepository,
-  PrismaSportEventRoundMatchRepository,
-  PrismaSportEventRoundRepository,
-  PrismaSportEventSlotParticipantValuationRepository,
-  PrismaSportEventSlotTierRepository,
-  PrismaSportLeagueRepository,
-  PrismaSportRepository,
-} from '../../../packages/core-api/src/adapters';
-import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
+  } from '../../../packages/core-api/src/adapters';
 import { BALLDONTLIE_TEST_PROVIDER_ID, TEST_PROVIDER_ROWS } from '../../support/balldontlie-provider-rows';
 import { fixtureSeasonId, mapEventToProvider } from '../../support/event-edition';
 import { type InMemorySportEvents, providerMappingOf } from '../../support/in-memory-sport-events';
@@ -49,7 +34,7 @@ import { createEventOnSlots, createEventRounds } from '../../support/slotted-eve
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { deleteTestSportLeagues, testSlotIdIn } from '../../support/test-slots';
-import { cleanupTestData, getAppPrisma, getPrisma } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationAdapters } from '../helpers';
 import { seedContest, seedLeague } from './postgres-rows';
 
 export const YEAR = 2031;
@@ -130,7 +115,7 @@ const sportLeagueIds: string[] = [];
 export async function afterSportEventsWorlds(): Promise<void> {
   await cleanupTestData();
   const prisma = getPrisma();
-  const events = new PrismaSportEventRepository(prisma);
+  const events = integrationAdapters(prisma).sportEvents;
   for (const { id } of await prisma.sportEvent.findMany({ where: { sportLeagueId: { in: sportLeagueIds } }, select: { id: true } })) await events.delete(id);
   await prisma.participant.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });
   await prisma.sportLeague.updateMany({ where: { id: { in: sportLeagueIds } }, data: { selectedProviderMappingId: null } });
@@ -148,23 +133,23 @@ async function fieldRowOf(field: SportEventParticipantRepository, sportEventId: 
 export async function postgresSportEvents(): Promise<SportEventsWorld> {
   const prisma = getPrisma();
   const app = getAppPrisma();
-  const field = new PrismaSportEventParticipantRepository(app);
+  const field = integrationAdapters(app).sportEventParticipants;
   return {
-    sports: new PrismaSportRepository(app),
-    sportLeagues: new PrismaSportLeagueRepository(app),
-    participants: new PrismaParticipantRepository(app),
-    mappings: new PrismaParticipantProviderMappingRepository(app),
-    events: new PrismaSportEventRepository(app),
+    sports: integrationAdapters(app).sports,
+    sportLeagues: integrationAdapters(app).sportLeagues,
+    participants: integrationAdapters(app).participants,
+    mappings: integrationAdapters(app).participantProviderMappings,
+    events: integrationAdapters(app).sportEvents,
     field,
-    rounds: new PrismaSportEventRoundRepository(app),
-    matches: new PrismaSportEventRoundMatchRepository(app),
-    games: new PrismaSportEventRoundMatchGameRepository(app),
-    fieldGames: new PrismaFieldGameRepository(app),
-    seasonSlots: new PrismaSportLeagueSeasonRepository(app),
-    tiers: new PrismaSportEventSlotTierRepository(app),
-    valuations: new PrismaSportEventSlotParticipantValuationRepository(app),
-    tierProfiles: new PrismaPlatformTierProfileRepository(app),
-    pricingProfiles: new PrismaPlatformPricingProfileRepository(app),
+    rounds: integrationAdapters(app).sportEventRounds,
+    matches: integrationAdapters(app).sportEventRoundMatches,
+    games: integrationAdapters(app).sportEventRoundMatchGames,
+    fieldGames: integrationAdapters(app).fieldGames,
+    seasonSlots: integrationAdapters(app).sportLeagueSeasons,
+    tiers: integrationAdapters(app).sportEventSlotTiers,
+    valuations: integrationAdapters(app).sportEventSlotParticipantValuations,
+    tierProfiles: integrationAdapters(app).platformTierProfiles,
+    pricingProfiles: integrationAdapters(app).platformPricingProfiles,
     sportLeague: async ({ sport: sportCode = Sport.GOLF, isActive = true, autoReleaseDays } = {}) => {
       const sport = await prisma.sport.upsert({ where: { sport: sportCode }, create: { sport: sportCode, ...sportRowKeys(sportCode) }, update: {} });
       const league = await prisma.sportLeague.create({
