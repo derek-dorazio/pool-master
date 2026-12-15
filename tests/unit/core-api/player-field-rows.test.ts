@@ -1,49 +1,50 @@
-import { SportEventParticipantStatus } from '@prisma/client';
-import { writePlayerFieldRows } from '../../../packages/core-api/src/modules/ingestion/persistence/player-field-rows';
-import { asPrismaClient } from '../../support/prisma-double';
+import { ContestType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import type { FieldRowLink, PlayerRowsWrite } from '@poolmaster/shared/db';
+import { writePlayerFieldRows, type PlayerFieldRowPorts } from '../../../packages/core-api/src/modules/ingestion/persistence/player-field-rows';
 import { testDomainEvents } from '../../support/domain-events';
 
 const EVENT = { sportEventId: 'event-1', sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' };
 const { ACTIVE, WITHDRAWN } = SportEventParticipantStatus;
 
-interface Row { id: string; participantId: string; status: SportEventParticipantStatus; teamSportEventParticipantId: string | null }
-
-/** The field sync's Prisma for one event: its rows, the Season's roster rows, and whether the league offers a Clutch Card. */
-function fieldPrisma(options: { offersClutchCard?: boolean; rows: Row[]; roster: { participantId: string; teamId: string }[] }) {
+/** The field sync's ports for one event: its rows, the Season's roster, and whether the league offers a Clutch Card. */
+function fieldPorts(options: { offersClutchCard?: boolean; rows: FieldRowLink[]; roster: { participantId: string; teamId: string }[] }) {
   return {
-    contestConfigTemplate: { findFirst: jest.fn().mockResolvedValue(options.offersClutchCard === false ? null : { id: 'template-1' }) },
-    sportEventParticipant: {
-      findMany: jest.fn().mockResolvedValue(options.rows),
-      createMany: jest.fn((input: unknown) => ({ createMany: input })),
-      updateMany: jest.fn((input: unknown) => ({ updateMany: input })),
+    contestConfigTemplates: {
+      findOfferedContestTypes: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, options.offersClutchCard === false ? [ContestType.BRACKET] : [ContestType.CLUTCH_CARD]]))),
     },
-    sportLeagueSeasonParticipantTeam: { findMany: jest.fn().mockResolvedValue(options.roster.map((row) => ({ participantId: row.participantId, seasonTeam: { participantId: row.teamId } }))) },
-    backgroundJob: { createMany: jest.fn((input: unknown) => ({ jobs: input })) },
-    $transaction: jest.fn(async (operations: unknown[]) => operations),
-  };
+    sportEventParticipants: {
+      findRowLinks: jest.fn(async (_sportEventId: string) => options.rows),
+      writePlayerRows: jest.fn(async (_write: PlayerRowsWrite, _jobs: readonly unknown[]) => undefined),
+    },
+    sportLeagueRosters: {
+      findPlayersOfTeams: jest.fn(async (input: { teamIds: readonly string[] }) => options.roster
+        .filter((row) => input.teamIds.includes(row.teamId))
+        .map((row) => ({ playerParticipantId: row.participantId, teamId: row.teamId }))),
+    },
+  } satisfies PlayerFieldRowPorts;
 }
 
-const team = (participantId: string, status: SportEventParticipantStatus = ACTIVE): Row => ({ id: `row-${participantId}`, participantId, status, teamSportEventParticipantId: null });
-const player = (participantId: string, teamRowId: string, status: SportEventParticipantStatus = ACTIVE): Row => ({ id: `row-${participantId}`, participantId, status, teamSportEventParticipantId: teamRowId });
+const team = (participantId: string, status: SportEventParticipantStatus = ACTIVE): FieldRowLink => ({ id: `row-${participantId}`, participantId, status, teamSportEventParticipantId: null });
+const player = (participantId: string, teamRowId: string, status: SportEventParticipantStatus = ACTIVE): FieldRowLink => ({ id: `row-${participantId}`, participantId, status, teamSportEventParticipantId: teamRowId });
 
 describe('writing a draft event\'s player field rows', () => {
-  it('reads no rows and writes nothing in a league that offers no Clutch Card', async () => {
-    const prisma = fieldPrisma({ offersClutchCard: false, rows: [team('chiefs')], roster: [{ participantId: 'mahomes', teamId: 'chiefs' }] });
+  it('reads no rows and writes nothing in a league that offers no contest picking players', async () => {
+    const ports = fieldPorts({ offersClutchCard: false, rows: [team('chiefs')], roster: [{ participantId: 'mahomes', teamId: 'chiefs' }] });
 
-    await expect(writePlayerFieldRows(asPrismaClient(prisma), EVENT, testDomainEvents())).resolves.toEqual({ created: 0, moved: 0, withdrawn: 0 });
-    expect(prisma.sportEventParticipant.findMany).not.toHaveBeenCalled();
+    await expect(writePlayerFieldRows(ports, EVENT, testDomainEvents())).resolves.toEqual({ created: 0, moved: 0, withdrawn: 0 });
+    expect(ports.sportEventParticipants.findRowLinks).not.toHaveBeenCalled();
   });
 
-  it('reads no roster for a field with no team still in it, and withdraws every player row left', async () => {
-    const prisma = fieldPrisma({ rows: [team('chiefs', WITHDRAWN), player('mahomes', 'row-chiefs')], roster: [] });
+  it('asks the roster for no team when no team is still in the field, and withdraws every player row left', async () => {
+    const ports = fieldPorts({ rows: [team('chiefs', WITHDRAWN), player('mahomes', 'row-chiefs')], roster: [] });
 
-    await expect(writePlayerFieldRows(asPrismaClient(prisma), EVENT, testDomainEvents())).resolves.toEqual({ created: 0, moved: 0, withdrawn: 1 });
-    expect(prisma.sportLeagueSeasonParticipantTeam.findMany).not.toHaveBeenCalled();
-    expect(prisma.sportEventParticipant.updateMany).toHaveBeenCalledWith({ where: { id: { in: ['row-mahomes'] } }, data: { status: WITHDRAWN } });
+    await expect(writePlayerFieldRows(ports, EVENT, testDomainEvents())).resolves.toEqual({ created: 0, moved: 0, withdrawn: 1 });
+    expect(ports.sportLeagueRosters.findPlayersOfTeams).toHaveBeenCalledWith({ sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', teamIds: [] });
+    expect(ports.sportEventParticipants.writePlayerRows).toHaveBeenCalledWith({ sportEventId: 'event-1', created: [], moved: [], withdrawn: ['row-mahomes'] }, expect.anything());
   });
 
-  it('creates a rostered player\'s row, moves a traded player, brings back a withdrawn one and withdraws a dropped one, with a re-rating of the league, in one transaction', async () => {
-    const prisma = fieldPrisma({
+  it('creates a rostered player\'s row, moves a traded player, brings back a withdrawn one and withdraws a dropped one, with a re-rating of the league, in one write', async () => {
+    const ports = fieldPorts({
       rows: [team('chiefs'), team('bills'), player('kelce', 'row-chiefs'), player('diggs', 'row-bills'), player('hopkins', 'row-chiefs', WITHDRAWN), player('dropped', 'row-bills'), player('gone', 'row-bills', WITHDRAWN)],
       roster: [
         { participantId: 'mahomes', teamId: 'chiefs' },
@@ -53,23 +54,20 @@ describe('writing a draft event\'s player field rows', () => {
       ],
     });
 
-    await expect(writePlayerFieldRows(asPrismaClient(prisma), EVENT, testDomainEvents())).resolves.toEqual({ created: 1, moved: 2, withdrawn: 1 });
-    expect(prisma.sportEventParticipant.createMany).toHaveBeenCalledWith({ data: [{ sportEventId: 'event-1', participantId: 'mahomes', teamSportEventParticipantId: 'row-chiefs' }] });
-    expect(prisma.sportEventParticipant.updateMany.mock.calls).toEqual([
-      [{ where: { id: { in: ['row-diggs', 'row-hopkins'] } }, data: { teamSportEventParticipantId: 'row-chiefs', status: ACTIVE } }],
-      [{ where: { id: { in: ['row-dropped'] } }, data: { status: WITHDRAWN } }],
-    ]);
-    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-    expect(prisma.backgroundJob.createMany).toHaveBeenCalledWith(expect.objectContaining({
-      data: [expect.objectContaining({ type: 'RATE_LEAGUE_PLAYERS', payload: { sportLeagueId: 'league-1' } })],
-    }));
+    await expect(writePlayerFieldRows(ports, EVENT, testDomainEvents())).resolves.toEqual({ created: 1, moved: 2, withdrawn: 1 });
+    expect(ports.sportEventParticipants.writePlayerRows).toHaveBeenCalledTimes(1);
+    expect(ports.sportEventParticipants.writePlayerRows).toHaveBeenCalledWith({
+      sportEventId: 'event-1',
+      created: [{ participantId: 'mahomes', teamSportEventParticipantId: 'row-chiefs' }],
+      moved: [{ teamSportEventParticipantId: 'row-chiefs', ids: ['row-diggs', 'row-hopkins'] }],
+      withdrawn: ['row-dropped'],
+    }, [expect.objectContaining({ type: 'RATE_LEAGUE_PLAYERS', payload: { sportLeagueId: 'league-1' } })]);
   });
 
   it('writes nothing when every rostered player already has an active row on their team', async () => {
-    const prisma = fieldPrisma({ rows: [team('chiefs'), player('kelce', 'row-chiefs')], roster: [{ participantId: 'kelce', teamId: 'chiefs' }] });
+    const ports = fieldPorts({ rows: [team('chiefs'), player('kelce', 'row-chiefs')], roster: [{ participantId: 'kelce', teamId: 'chiefs' }] });
 
-    await expect(writePlayerFieldRows(asPrismaClient(prisma), EVENT, testDomainEvents())).resolves.toEqual({ created: 0, moved: 0, withdrawn: 0 });
-    expect(prisma.$transaction).not.toHaveBeenCalled();
-    expect(prisma.backgroundJob.createMany).not.toHaveBeenCalled();
+    await expect(writePlayerFieldRows(ports, EVENT, testDomainEvents())).resolves.toEqual({ created: 0, moved: 0, withdrawn: 0 });
+    expect(ports.sportEventParticipants.writePlayerRows).not.toHaveBeenCalled();
   });
 });

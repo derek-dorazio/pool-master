@@ -6,11 +6,12 @@
  * of a set of Season slots, by their feed ids; and a root admin's write of a Season's teams.
  */
 
+import { randomUUID } from 'node:crypto';
 import { PrismaParticipantType, PrismaPredictionVoidReason, type Prisma, type PrismaClient } from '@prisma/client';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { updateMatch, updateMatchesWhere } from './match-status';
-import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketSeats, PlayInMatchAdvances, PlayInSeatPickVoids, SeasonSeatGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView } from '@poolmaster/shared/db';
-import { CompetitionFieldSource, PlayInLinkTargetKind, ProviderPlayoffSeeds, SlotKind, SportEventStatus, type BracketSeat, type PlayInLink } from '@poolmaster/shared/domain';
+import type { BracketMatchHolder, BracketSeatRepository, ConferenceCodes, BracketSeatTeam, EventBracketSeats, PlayInMatchAdvances, PlayInSeatPickVoids, SeasonSeatGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView } from '@poolmaster/shared/db';
+import { CompetitionFieldSource, PlayInLinkTargetKind, ProviderPlayoffSeeds, SlotKind, SportEventStatus, type BracketSeat, type PlayInLink, type ProviderCode } from '@poolmaster/shared/domain';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 
 /** A Season seat as the bracket reads it: its team read through the Season team it holds. */
@@ -350,6 +351,37 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
       select: { participantId: true, conferenceId: true, divisionId: true, team: { select: { name: true } } },
     });
     return teams.map((team) => ({ participantId: team.participantId, name: team.team.name, conferenceId: team.conferenceId, divisionId: team.divisionId }));
+  }
+
+  async findConferenceCodesAt(sportLeagueId: string, providerCode: ProviderCode): Promise<ConferenceCodes[]> {
+    const atProvider = { sportLeagueProviderMapping: { providerLeague: { provider: { code: providerCode } } } };
+    const codes = { where: atProvider, select: { providerCode: true, sportLeagueProviderMappingId: true } };
+    return this.prisma.sportLeagueConference.findMany({
+      where: { sportLeagueId },
+      select: { id: true, name: true, providerCodes: codes, divisions: { select: { id: true, providerCodes: codes } } },
+    });
+  }
+
+  async hasSeasonTeams(sportLeagueSeasonId: string): Promise<boolean> {
+    return (await this.prisma.sportLeagueSeasonTeam.findFirst({ where: { sportLeagueSeasonId }, select: { id: true } })) !== null;
+  }
+
+  async addSeasonTeams(target: { sportLeagueId: string; sportLeagueSeasonId: string }, rows: readonly SeasonTeamRow[]): Promise<number> {
+    if (rows.length === 0) return 0;
+    const { sportLeagueId, sportLeagueSeasonId } = target;
+    const existing = new Set((await this.prisma.sportLeagueSeasonTeam.findMany({
+      where: { sportLeagueSeasonId, participantId: { in: rows.map((row) => row.participantId) } },
+      select: { participantId: true },
+    })).map((row) => row.participantId));
+    const created = rows.filter((row) => !existing.has(row.participantId));
+    // A concurrent sync of the same Season may have written a row since the read: its first write stands too.
+    if (created.length > 0) {
+      await this.prisma.sportLeagueSeasonTeam.createMany({
+        data: created.map((row) => ({ id: randomUUID(), sportLeagueId, sportLeagueSeasonId, participantId: row.participantId, conferenceId: row.conferenceId, divisionId: row.divisionId })),
+        skipDuplicates: true,
+      });
+    }
+    return created.length;
   }
 
   async setSeasonSeedGroupNames(target: { sportLeagueSeasonCompetitionId: string; sportLeagueCompetitionId: string }, names: readonly SeasonSeedGroupName[]): Promise<void> {

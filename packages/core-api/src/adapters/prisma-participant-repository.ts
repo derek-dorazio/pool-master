@@ -4,6 +4,8 @@
 
 import { Prisma, type PrismaClient } from '@prisma/client';
 import type {
+  FedParticipantsAdd,
+  FedParticipantsRefresh,
   ParticipantEdit,
   ParticipantFeedId,
   ParticipantRanking,
@@ -11,7 +13,7 @@ import type {
   ParticipantSearchFilters,
 } from '@poolmaster/shared/db';
 import { ParticipantType, type BackgroundJobRequest, type Participant, type ParticipantStatus } from '@poolmaster/shared/domain';
-import { backgroundJobsInsert } from './prisma-background-job-repository';
+import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 
 export class PrismaParticipantRepository implements ParticipantRepository {
@@ -192,6 +194,44 @@ export class PrismaParticipantRepository implements ParticipantRepository {
       await tx.participant.delete({ where: { id } });
       return 0;
     });
+  }
+
+  async refreshFedParticipants(refresh: FedParticipantsRefresh): Promise<void> {
+    for (const { participantId, values } of refresh.changed) {
+      // poolmaster-allow-query-in-loop: the changed participants of one provider feed, each row its own value (waits on #2835)
+      await this.prisma.participant.update({ where: { id: participantId }, data: values });
+    }
+    // Every mapped participant the feed listed was seen now (#1865), in one statement for the whole field.
+    if (refresh.seenMappingIds.length > 0) {
+      await this.prisma.participantProviderMapping.updateMany({
+        where: { id: { in: [...refresh.seenMappingIds] } },
+        data: { lastSeenAt: refresh.seenAt },
+      });
+    }
+  }
+
+  async addFedParticipants(add: FedParticipantsAdd, jobs: readonly BackgroundJobRequest[]): Promise<void> {
+    if (add.participants.length === 0) return;
+    const { sportLeague, seenAt } = add;
+    await this.prisma.participant.createMany({
+      data: add.participants.map(({ participantId, values }) => ({
+        id: participantId,
+        sportLeagueId: sportLeague.id,
+        participantType: sportLeague.participantType,
+        ...values,
+      })),
+    });
+    await this.prisma.participantProviderMapping.createMany({
+      data: add.participants.map(({ participantId, providerRowId, externalId }) => ({
+        participantId,
+        sportLeagueId: sportLeague.id,
+        participantType: sportLeague.participantType,
+        providerId: providerRowId,
+        externalId,
+        lastSeenAt: seenAt,
+      })),
+    });
+    await insertBackgroundJobs(this.prisma, jobs);
   }
 }
 
