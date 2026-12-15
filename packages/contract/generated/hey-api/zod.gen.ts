@@ -14975,10 +14975,6 @@ export const zSelectionStateResponse = z.object({
         'TIERED',
         'BUDGET_PICK',
         'RANDOM_DRAW',
-        'PICK_EM',
-        'BRACKET',
-        'SURVIVOR',
-        'SQUARES',
         'CLUTCH_CARD'
     ]),
     drawnAt: z.iso.datetime().nullable(),

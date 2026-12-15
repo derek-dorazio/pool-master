@@ -98,7 +98,7 @@ export function toSelectionStateResponse(view: SelectionView): SelectionStateRes
     contestName: view.contest.name,
     sportEventId: view.sportEventId,
     acceptsPicks: view.acceptsPicks,
-    contestType: view.contest.contestType,
+    contestType: view.contestType,
     drawnAt: view.contest.drawnAt?.toISOString() ?? null,
     drawOpen: view.drawOpen,
     rosterSize: view.rosterSize,

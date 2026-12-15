@@ -22827,8 +22827,11 @@ export interface components {
             sportEventId: string;
             /** @description Whether this event's picks can still change: the contest is open or live, it has not been drawn, and the event has not started. */
             acceptsPicks: boolean;
-            /** @enum {string} */
-            contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
+            /**
+             * @description The contest's type, always a roster type: the room serves roster contests only (#716, #3370).
+             * @enum {string}
+             */
+            contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "CLUTCH_CARD";
             /**
              * Format: date-time
              * @description When a random-draw contest's draw dealt its picks, closing its entries and revealing every entry's picks. Null until then, and always for other contest types.

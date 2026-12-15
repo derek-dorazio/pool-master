@@ -154,6 +154,8 @@ export interface SelectionGroup {
  */
 export interface SelectionView {
   contest: Contest;
+  /** The contest's type: the room serves roster contests only (#716). */
+  contestType: RosterContestType;
   /** The event the room shows (#713). */
   sportEventId: string;
   /** Whether the event's picks can still change. */

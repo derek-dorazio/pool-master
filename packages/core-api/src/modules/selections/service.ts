@@ -325,7 +325,7 @@ export class SelectionService {
       decide: (picks) => {
         if (picks.some((pick) => pick.sportEventParticipantId === sportEventParticipantId)) return null;
         if (!selectionParticipant.isAvailable) {
-          throw selectionErrors.participantUnavailable(sportEventParticipantId, selectionParticipant.status ?? null);
+          throw selectionErrors.participantUnavailable(sportEventParticipantId, selectionParticipant.status);
         }
         const outcome = engine.evaluate({
           participant: selectionParticipant,
@@ -1000,6 +1000,7 @@ export class SelectionService {
 
     return {
       contest,
+      contestType: context.contestType,
       sportEventId: context.sportEvent.id,
       acceptsPicks: context.acceptsPicks,
       drawOpen: randomDrawRefusal(context) === null,
