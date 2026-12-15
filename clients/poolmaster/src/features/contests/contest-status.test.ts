@@ -48,22 +48,20 @@ describe('contest status helpers', () => {
     expect(contestRefetchInterval(undefined)).toBe(false);
   });
 
-  it('refreshes the dependent query only when a read changes the cached status', () => {
+  it('refreshes the dependent reads only when a read changes the status it had', () => {
     const queryClient = new QueryClient();
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined);
-    const contestKey = ['contests', 'contest-1'];
-    const dependentKey = ['contests', 'contest-1', 'leaderboard'];
+    const dependentReads = [['contests', 'contest-1', 'leaderboard']];
 
     // The first read has nothing to compare with.
-    refreshOnContestStatusChange(queryClient, contestKey, 'ACTIVE', dependentKey);
+    refreshOnContestStatusChange(queryClient, undefined, 'ACTIVE', dependentReads);
     expect(invalidate).not.toHaveBeenCalled();
 
-    queryClient.setQueryData(contestKey, { status: 'ACTIVE' });
-    refreshOnContestStatusChange(queryClient, contestKey, 'ACTIVE', dependentKey);
+    refreshOnContestStatusChange(queryClient, 'ACTIVE', 'ACTIVE', dependentReads);
     expect(invalidate).not.toHaveBeenCalled();
 
-    refreshOnContestStatusChange(queryClient, contestKey, 'COMPLETED', dependentKey);
+    refreshOnContestStatusChange(queryClient, 'ACTIVE', 'COMPLETED', dependentReads);
     expect(invalidate).toHaveBeenCalledTimes(1);
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: dependentKey });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: dependentReads[0] });
   });
 });

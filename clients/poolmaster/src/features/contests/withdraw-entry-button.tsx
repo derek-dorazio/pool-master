@@ -1,10 +1,10 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { useState } from 'react';
-import { withdrawContestEntry } from '@/lib/api';
+import { withdrawContestEntry, type ContestDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { Button, ConfirmDialog, showToast } from '@/features/shared/ui';
-import { entryWriteKeys } from './use-contest-entries';
+import { entryWriteReads } from './use-contest-entries';
 
 /**
  * Withdraw (#2673): removes one of the viewer's team's entries, named on its row and in the
@@ -12,18 +12,18 @@ import { entryWriteKeys } from './use-contest-entries';
  * read's `canWithdraw` says so, which is until the entry cutoff; a refusal shows inside the
  * dialog and keeps it open.
  */
-export function WithdrawEntryButton({ contestId, entryId, entryName }: { contestId: string; entryId: string; entryName: string }) {
+export function WithdrawEntryButton({ contest, entryId, entryName }: { contest: Pick<ContestDto, 'id' | 'leagueId'>; entryId: string; entryName: string }) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const withdraw = useInvalidatingMutation({
     mutationFn: async () => {
-      const response = await withdrawContestEntry({ path: { contestId, entryId } });
+      const response = await withdrawContestEntry({ path: { contestId: contest.id, entryId } });
       return response.data;
     },
     onSuccess: () => {
       setIsDialogOpen(false);
       showToast({ title: displayString('page.contests.withdrawEntryDone', { name: entryName }), tone: 'success' });
     },
-    invalidates: entryWriteKeys(contestId),
+    invalidates: entryWriteReads(contest),
   });
 
   return (

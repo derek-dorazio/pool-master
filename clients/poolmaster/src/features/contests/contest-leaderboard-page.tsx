@@ -1,5 +1,4 @@
 import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
-import { contestBoardOf } from '@/features/contests/contest-board';
 import { Trophy } from 'lucide-react';
 import { useState } from 'react';
 import { useParams } from 'react-router';
@@ -22,7 +21,6 @@ import {
   formatDateTimeDisplay,
   useDisplayPreferences,
 } from '@/features/shared/ui';
-import { QueryKeys } from '@/lib/query-keys';
 import {
   buildLeaderboardView,
   type LeaderboardEntryRow,
@@ -34,7 +32,7 @@ import { BracketLeaderboard } from './bracket-leaderboard';
 import { PickEmLeaderboard } from './pick-em-leaderboard';
 import { SquaresLeaderboard } from './squares-pages';
 import { SurvivorLeaderboard } from './survivor-leaderboard';
-import { useContestLeaderboardQuery } from './use-contest-leaderboard';
+import { leaderboardReads, useContestLeaderboardQuery } from './use-contest-leaderboard';
 import { useContestLeague } from './use-contest-league';
 import { useLiveContestQuery } from './use-contest-query';
 import { isMySquadsEntry } from './leaderboard-columns';
@@ -68,22 +66,6 @@ import { useEventRoundNames } from './use-bracket-round-label';
  * #718), a survivor contest's (`SurvivorLeaderboard`, #719) and a squares contest's grid
  * (`SquaresLeaderboard`, #711): an entry there is its picks of games or its boxes, not a lineup.
  */
-
-/** The leaderboard read a contest's board shows: a bracket's, a pick'em's and a survivor's are their own. */
-function leaderboardKeyFor(contestId: string, contestType: ContestType) {
-  switch (contestBoardOf(contestType)) {
-    case 'bracket':
-      return QueryKeys.contests.bracketLeaderboard(contestId);
-    case 'pickEm':
-      return QueryKeys.contests.pickEmLeaderboard(contestId);
-    case 'survivor':
-      return QueryKeys.contests.survivorLeaderboard(contestId);
-    case 'squares':
-      return QueryKeys.contests.squaresBoard(contestId);
-    case 'lineup':
-      return QueryKeys.contests.leaderboard(contestId);
-  }
-}
 
 /** An unscored cell. A participant with nothing posted is not a zero. */
 const NO_SCORE = '—';
@@ -334,7 +316,7 @@ export function ContestLeaderboardPage() {
   // Which event's picks the board shows (#713); null is the server's choice, its latest revealed.
   const [requestedEventId, setRequestedEventId] = useState<string | null>(null);
 
-  const contestQuery = useLiveContestQuery(contestId, (contest) => leaderboardKeyFor(contestId, contest.contestType));
+  const contestQuery = useLiveContestQuery(contestId, () => leaderboardReads(contestId));
 
   // #112 — the same cadence the contest board polls entries on, driven by the same predicate.
   // The contest read above refreshes until settlement (#362), so this starts when play starts and

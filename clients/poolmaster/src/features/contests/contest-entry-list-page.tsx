@@ -18,7 +18,6 @@ import {
 import { buildHowToPlayFormatPath } from '@/features/event-pages/event-page-paths';
 import { formatPlanLimit } from '@/features/plans/plan-labels';
 import { getLogger } from '@/lib/logger';
-import { QueryKeys } from '@/lib/query-keys';
 import {
   Button,
   Countdown,
@@ -55,7 +54,7 @@ import { firstEntryAction } from './start-entry-action';
 import { StartEntryButton } from './start-entry-button';
 import { WithdrawEntryButton } from './withdraw-entry-button';
 import { contestSchedule } from './use-contest-schedule';
-import { useContestEntriesQuery } from './use-contest-entries';
+import { contestEntryReads, useContestEntriesQuery } from './use-contest-entries';
 import { useContestLeague } from './use-contest-league';
 import { useLiveContestQuery } from './use-contest-query';
 import { PickEmEntryPicks } from './pick-em-entry-picks';
@@ -180,7 +179,7 @@ function EntryRow({
         ) : null}
       </span>
       <span className="flex shrink-0 items-center gap-1">
-        {isMine && canWithdraw ? <WithdrawEntryButton contestId={contest.id} entryId={entry.id} entryName={entry.name} /> : null}
+        {isMine && canWithdraw ? <WithdrawEntryButton contest={contest} entryId={entry.id} entryName={entry.name} /> : null}
         {isMine && canEdit && !editsFromIcon ? (
           <Button
             aria-label={displayString('page.contests.listEditEntryOf', { name: entry.name })}
@@ -239,7 +238,7 @@ function EntryRow({
 function NoEntriesYet({
   canCreateEntry,
   closesAt,
-  contestId,
+  contest,
   leagueCode,
   membersPick,
 }: {
@@ -248,7 +247,7 @@ function NoEntriesYet({
   membersPick: boolean;
   /** When entries close; null once they have, or for a contest with no start yet. */
   closesAt: string | null;
-  contestId: string;
+  contest: Pick<ContestDto, 'id' | 'leagueId'>;
   leagueCode: string;
 }) {
   const now = useMinuteClock();
@@ -261,7 +260,7 @@ function NoEntriesYet({
             <Text tone="muted" variant="caption">{displayString('page.contests.listUntilEntriesClose')}</Text>
           </div>
           {canCreateEntry ? (
-            <StartEntryButton action={firstEntryAction(membersPick)} contestId={contestId} label={membersPick ? displayString('page.contests.listMakeYourPicks') : displayString('page.contests.listJoinTheDraw')} leagueCode={leagueCode} testId="contest-board-empty-make-picks" />
+            <StartEntryButton action={firstEntryAction(membersPick)} contest={contest} label={membersPick ? displayString('page.contests.listMakeYourPicks') : displayString('page.contests.listJoinTheDraw')} leagueCode={leagueCode} testId="contest-board-empty-make-picks" />
           ) : null}
         </div>
       ) : undefined}
@@ -285,7 +284,7 @@ export function ContestEntryListPage() {
   const { contestId = '' } = useParams<{ contestId: string }>();
   const { locale } = useDisplayPreferences();
 
-  const contestQuery = useLiveContestQuery(contestId, () => QueryKeys.contestEntries.byContest(contestId));
+  const contestQuery = useLiveContestQuery(contestId, () => contestEntryReads(contestId));
   const contestEntriesQuery = useContestEntriesQuery(contestId, contestQuery.data?.status);
   const { leagueCode, viewer } = useContestLeague(contestQuery.data?.leagueId || undefined);
   const myTeamId = viewer.mySquadId;
@@ -354,7 +353,7 @@ export function ContestEntryListPage() {
       ) : canCreateEntry ? (
         <StartEntryButton
           action={hasMine ? 'add-entry' : firstEntryAction(contest.membersPick)}
-          contestId={contest.id}
+          contest={contest}
           label={hasMine ? displayString('page.contests.listCreateAnotherEntry') : contest.membersPick ? displayString('page.contests.listMakeYourPicks') : displayString('page.contests.listJoinTheDraw')}
           leagueCode={leagueCode}
           testId="contest-board-create-entry"
@@ -428,7 +427,7 @@ export function ContestEntryListPage() {
           {canWithdraw && hasMine ? (
             <div className="flex flex-wrap justify-end gap-2" data-testid="squares-own-entries">
               {entries.filter((entry) => myEntryIds.includes(entry.id)).map((entry) => (
-                <WithdrawEntryButton contestId={contest.id} entryId={entry.id} entryName={entry.name} key={entry.id} />
+                <WithdrawEntryButton contest={contest} entryId={entry.id} entryName={entry.name} key={entry.id} />
               ))}
             </div>
           ) : null}
@@ -461,7 +460,7 @@ export function ContestEntryListPage() {
             <NoEntriesYet
               canCreateEntry={canCreateEntry}
               closesAt={entriesOpen && schedule ? schedule.startsAt : null}
-              contestId={contest.id}
+              contest={contest}
               leagueCode={leagueCode}
               membersPick={contest.membersPick}
             />

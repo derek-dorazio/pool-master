@@ -1,7 +1,8 @@
 import { useQueries, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
-  getGamePicks,
+  getGamePicksOptions,
+  getGamePicksQueryKey,
   saveGamePicks,
   submitGamePicks,
   type ContestDto,
@@ -11,9 +12,8 @@ import {
 import { ApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { CONTEST_POLL_INTERVAL_MS, shouldPollContestEntries } from './contest-status';
-import { entryWriteKeys } from './use-contest-entries';
+import { contestEntryReads, entryWriteReads } from './use-contest-entries';
 
 /** What each page's picks are called in its log and error lines, by its log actions' prefix. */
 const PICKS_NAMES = {
@@ -30,11 +30,7 @@ const PICKS_NAMES = {
 export function gamePicksQueryOptions(contest: Pick<ContestDto, 'id' | 'status'>, entryId: string, contestSeasonSlotId: string) {
   const contestId = contest.id;
   return {
-    queryKey: QueryKeys.gamePicks.detail(contestId, entryId, contestSeasonSlotId),
-    queryFn: async (): Promise<GamePicksResponse> => {
-      const response = await getGamePicks({ path: { contestId, entryId, contestSeasonSlotId } });
-      return response.data;
-    },
+    ...getGamePicksOptions({ path: { contestId, entryId, contestSeasonSlotId } }),
     enabled: Boolean(entryId && contestSeasonSlotId),
     retry: false,
     refetchInterval: shouldPollContestEntries(contest.status) ? CONTEST_POLL_INTERVAL_MS : false,
@@ -73,7 +69,7 @@ export function useGamePicks({
   const picksName = PICKS_NAMES[action];
   const queryClient = useQueryClient();
   const contestId = contest.id;
-  const gamePicksKey = QueryKeys.gamePicks.detail(contestId, entryId, contestSeasonSlotId);
+  const gamePicksKey = getGamePicksQueryKey({ path: { contestId, entryId, contestSeasonSlotId } });
   // Null until the member types: the field shows the saved tiebreaker until then, so a refetch
   // never overwrites what is being typed (rules/react-ui-rules.md §5 Server Data Form-State Hazard).
   const [tiebreakerDraft, setTiebreakerDraft] = useState<string | null>(null);
@@ -98,7 +94,7 @@ export function useGamePicks({
       queryClient.setQueryData<GamePicksResponse>(gamePicksKey, saved);
       setTiebreakerDraft(null);
     },
-    invalidates: [QueryKeys.contestEntries.byContest(contestId)],
+    invalidates: contestEntryReads(contestId),
     onError: (error) => {
       logRefusal(`${action}.save.failed`, error);
       void queryClient.invalidateQueries({ queryKey: gamePicksKey });
@@ -114,7 +110,7 @@ export function useGamePicks({
       logger.info({ action: `${action}.submit.succeeded`, data: { contestId, entryId, contestSeasonSlotId } }, `Submitted ${picksName.toLowerCase()} picks`);
       queryClient.setQueryData<GamePicksResponse>(gamePicksKey, submitted);
     },
-    invalidates: [...entryWriteKeys(contestId), ...submitInvalidates],
+    invalidates: [...entryWriteReads(contest), ...submitInvalidates],
     onError: (error) => logRefusal(`${action}.submit.failed`, error),
   });
 

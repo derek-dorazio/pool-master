@@ -4,9 +4,10 @@ import { openContest } from '@/lib/api';
 import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { Button, ConfirmDialog, showToast } from '@/features/shared/ui';
-import { entryWriteKeys } from './use-contest-entries';
+import { entryWriteReads } from './use-contest-entries';
+import { leagueContestReads } from './use-league-contests-query';
+import { managedContestReads } from './use-managed-contest-query';
 
 /**
  * "Open to league" (#117): the commissioner's one-way release of a draft contest. Members can
@@ -89,9 +90,9 @@ export function OpenContestDialog({
       showToast({ title: displayString('page.contests.openToast', { contest: contestName }), tone: 'success' });
     },
     invalidates: [
-      QueryKeys.contests.byLeague(leagueId),
-      QueryKeys.managedContests.all,
-      ...entryWriteKeys(contestId),
+      ...leagueContestReads(leagueId),
+      ...managedContestReads(contestId),
+      ...entryWriteReads({ id: contestId, leagueId }),
     ],
     onError: (error) => {
       const payload = { action: 'contest.open.failed', data: { leagueId, contestId }, err: error };
