@@ -19,6 +19,9 @@ export const PROVIDER_SYNC_RUN_STATUS_MOVES = {
   [ProviderSyncRunStatus.CANCELLED]: [],
 } as const satisfies StatusMoves<ProviderSyncRunStatus>;
 
+/** The statuses a run is created in: SUBMITTED for a job to run, IN_PROGRESS by the job that runs it. */
+export const SYNC_RUN_CREATED_IN = [ProviderSyncRunStatus.SUBMITTED, ProviderSyncRunStatus.IN_PROGRESS] as const;
+
 /** A declared move of a sync run's status: into `To`, or any declared move. */
 export type ProviderSyncRunStatusMove<To extends ProviderSyncRunStatus = ProviderSyncRunStatus> = To extends ProviderSyncRunStatus
   ? ([To] extends [AnyStatusMove<typeof PROVIDER_SYNC_RUN_STATUS_MOVES>['to']] ? StatusMove<typeof PROVIDER_SYNC_RUN_STATUS_MOVES, To> : never)

@@ -124,7 +124,7 @@ function setup(options: {
 
 /** A run of the event a Sync now submitted and its job has not run yet, or an earlier try left. */
 function storedRun(runs: InMemorySyncRuns, status: ProviderSyncRunStatus, kind: ProviderSyncKind = ProviderSyncKind.SCORES) {
-  return runs.create({
+  return runs.seed({
     ...SCHEDULED_SCORES_RUN,
     kind,
     trigger: JobTrigger.ADMIN,

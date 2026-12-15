@@ -12,6 +12,7 @@ import type {
   ProviderSyncRunCounts,
   ProviderSyncRunOutcome,
   ProviderSyncRunStatusMove,
+  SYNC_RUN_CREATED_IN,
   ProviderSyncRunWithDetails,
 } from '../domain';
 
@@ -19,8 +20,10 @@ import type {
  * A run to write. Its provider is named by its Provider code, which the write keys to the Provider
  * row (#2040); its event is `sportEventId`, whose provider id the run reads back as `eventId`.
  */
-export type ProviderSyncRunCreate = Omit<ProviderSyncRun, 'id' | 'createdAt' | 'providerId' | 'providerName' | 'eventId' | 'sport'> & {
+export type ProviderSyncRunCreate = Omit<ProviderSyncRun, 'id' | 'createdAt' | 'providerId' | 'providerName' | 'eventId' | 'sport' | 'status'> & {
   providerCode: ProviderCode;
+  /** A run starts SUBMITTED (for a job) or IN_PROGRESS (by the job that runs it); every later status is a move (#3160). */
+  status: (typeof SYNC_RUN_CREATED_IN)[number];
   createdAt?: Date;
 };
 

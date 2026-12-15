@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { syncRunOutcome } from '../../support/sync-run-payload';
-import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
+import { SCHEDULED_SCORES_RUN, seedSyncRun } from '../../support/sync-run-fixtures';
 import { ProviderCode, ProviderSyncRunStatus, Sport, SYNC_RUN_COMPLETE, SYNC_RUN_START } from '@poolmaster/shared/domain';
 import {
   PrismaProviderSyncRunRepository,
@@ -50,11 +50,11 @@ describe('ProviderSyncRunRepository run names', () => {
       autoLifecycleEnabled: true,
     });
     await mapEventToProvider(getPrisma(), event.id, { providerId: SYNCED_PROVIDER_ID, externalId });
-    const linked = await repo.create({
+    const linked = await seedSyncRun(repo, {
       ...SCHEDULED_SCORES_RUN, sportEventId: event.id, providerCode: ProviderCode.BALLDONTLIE, 
       status: ProviderSyncRunStatus.COMPLETED, startedAt: null, completedAt: null, ...syncRunOutcome(),
     });
-    const unlinked = await repo.create({
+    const unlinked = await seedSyncRun(repo, {
       ...SCHEDULED_SCORES_RUN, providerCode: ProviderCode.BALLDONTLIE, 
       status: ProviderSyncRunStatus.COMPLETED, startedAt: null, completedAt: null, ...syncRunOutcome(),
     });
@@ -68,7 +68,7 @@ describe('ProviderSyncRunRepository run names', () => {
 describe('ProviderSyncRunRepository.failInterrupted', () => {
   it('[leaves-others] fails the named runs still submitted or in progress as interrupted, and leaves a finished one and an unnamed one as they were', async () => {
     const repo = new PrismaProviderSyncRunRepository(getAppPrisma());
-    const run = async (status: ProviderSyncRunStatus) => (await repo.create({
+    const run = async (status: ProviderSyncRunStatus) => (await seedSyncRun(repo, {
       ...SCHEDULED_SCORES_RUN, sportLeagueId: await fixtureTourId(getPrisma(), Sport.GOLF), providerCode: ProviderCode.BALLDONTLIE,
       status, startedAt: null, completedAt: null, ...syncRunOutcome(),
     })).id;

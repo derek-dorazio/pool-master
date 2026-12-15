@@ -11,19 +11,22 @@ import { ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, type ProviderSyncRun
 import { mockFn } from './mock-fn';
 import { inMemoryBackgroundJobs, type InMemoryBackgroundJobs } from './in-memory-background-jobs';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
+import type { SeededSyncRun } from './sync-run-fixtures';
 
 export type InMemorySyncRuns = jest.Mocked<ProviderSyncRunRepository> & {
   /** Every run, in the order written. */
   rows: ProviderSyncRun[];
   /** The job table `createWithJob` writes to. */
   jobs: InMemoryBackgroundJobs;
+  /** Writes a run in any status, as a test's setup, without going through `create` or `update`. */
+  seed(input: SeededSyncRun): Promise<ProviderSyncRun>;
 };
 
 export function inMemorySyncRuns(jobs: InMemoryBackgroundJobs = inMemoryBackgroundJobs()): InMemorySyncRuns {
   const rows: ProviderSyncRun[] = [];
   // A run is keyed to its Provider row by code (#2040); with no event or league table its eventId
   // and sport (read through its sport league, #2042) stay null.
-  const toRun = ({ providerCode, ...input }: Parameters<ProviderSyncRunRepository['create']>[0]): ProviderSyncRun => ({
+  const toRun = ({ providerCode, ...input }: SeededSyncRun): ProviderSyncRun => ({
     id: randomUUID(),
     ...input,
     providerId: TEST_PROVIDER_ROWS[providerCode].id,
@@ -35,6 +38,11 @@ export function inMemorySyncRuns(jobs: InMemoryBackgroundJobs = inMemoryBackgrou
   return {
     rows,
     jobs,
+    seed: (input) => {
+      const run = toRun(input);
+      rows.push(run);
+      return Promise.resolve({ ...run });
+    },
     create: mockFn<ProviderSyncRunRepository['create']>((input) => {
       const run = toRun(input);
       rows.push(run);
