@@ -4,7 +4,7 @@
  * and edited on the Providers page. Each environment's database holds its own values; the API key
  * and webhook secret stay in Secrets Manager.
  */
-import type { ProviderCode, ProviderWebhookEventSet, Sport } from '@poolmaster/contract';
+import type { ProviderCode, ProviderSyncStart, ProviderWebhookEventSet, Sport } from '@poolmaster/contract';
 
 /** The ranges each provider setting is held to, in the API and the database alike. */
 export const PROVIDER_REQUESTS_PER_MINUTE_RANGE = { min: 1, max: 6000 } as const;
@@ -32,27 +32,54 @@ export interface ProviderLeagueSettings {
 }
 
 /** One data provider, with its leagues by code. */
-export interface ProviderSettings {
-  id: string;
-  code: ProviderCode;
-  name: string;
+/**
+ * A provider's connection (#3282): what the API calls it with. One group, present for a provider
+ * the API calls over the network and absent for one it never calls, whose reads return loaded
+ * documents.
+ */
+export interface ProviderConnection {
   baseUrl: string;
   /** The provider plan's request limit a minute. */
   requestsPerMinute: number;
-  /** Whether its webhooks are taken: only while its signing secret is set too. */
-  webhooksEnabled: boolean;
   /** A notified event's safety-net poll while in play, in minutes. */
   webhookPollMinutes: number;
   /** A notified event played in rounds, polled this often while a round is under way, in minutes. */
   webhookRoundPollMinutes: number;
+}
+
+export interface ProviderSettings {
+  id: string;
+  code: ProviderCode;
+  name: string;
+  /** What starts its syncs: the tick's clock, or a loaded document. */
+  syncStart: ProviderSyncStart;
+  /** Null for a provider the API never calls. A SCHEDULED provider always has one. */
+  connection: ProviderConnection | null;
+  /** Whether its webhooks are taken: only while its signing secret is set too, and only with a connection. */
+  webhooksEnabled: boolean;
   hasPlayerStats: boolean;
   isEnabled: boolean;
   leagues: ProviderLeagueSettings[];
 }
 
-/** What a root admin may change on a provider. */
-export type ProviderSettingsUpdate = Partial<Pick<ProviderSettings,
-  'baseUrl' | 'requestsPerMinute' | 'webhooksEnabled' | 'webhookPollMinutes' | 'webhookRoundPollMinutes' | 'hasPlayerStats' | 'isEnabled'>>;
+/** A provider the API calls: its settings with the connection present. */
+export type ConnectedProviderSettings = ProviderSettings & { connection: ProviderConnection };
+
+/** Whether the API calls this provider over the network. */
+export function isConnectedProvider(provider: ProviderSettings): provider is ConnectedProviderSettings {
+  return provider.connection !== null;
+}
+
+/**
+ * What a root admin may change on a provider. `connection` changes fields of a connection the
+ * provider has; a provider with none has none to change.
+ */
+export type ProviderSettingsUpdate = Partial<Pick<ProviderSettings, 'webhooksEnabled' | 'hasPlayerStats' | 'isEnabled'>> & {
+  connection?: Partial<ProviderConnection>;
+};
 
 /** What a root admin may change on one of a provider's leagues. */
+/** A league a root admin adds to a provider whose leagues are not its feed's (#3282). */
+export type ProviderLeagueSettingsCreate = Pick<ProviderLeagueSettings, 'code' | 'name' | 'sport' | 'quietAfterMinutes' | 'typicalGameMinutes' | 'statCorrectionHours'>;
+
 export type ProviderLeagueSettingsUpdate = Partial<Pick<ProviderLeagueSettings, 'quietAfterMinutes' | 'typicalGameMinutes' | 'statCorrectionHours' | 'isEnabled'>>;

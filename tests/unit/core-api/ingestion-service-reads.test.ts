@@ -142,7 +142,7 @@ describe('IngestionService.listProviders', () => {
     const providers = await service({
       registry,
       sportLeagues: { findEventSynced },
-      providerSettings: settingsOf(balldontlieTestProvider({ requestsPerMinute: 600 })),
+      providerSettings: settingsOf(balldontlieTestProvider({}, { requestsPerMinute: 600 })),
       webhooks: { isOn: () => true, isSecretSet: () => true },
     }).listProviders();
 
@@ -165,13 +165,13 @@ describe('IngestionService.listProviders', () => {
   it('lists a provider that has a row but is not running here, as when its key is not set, with no status and its row\'s settings', async () => {
     const [summary] = await service({
       registry: registryWith(null),
-      providerSettings: settingsOf(balldontlieTestProvider({ requestsPerMinute: 5 })),
+      providerSettings: settingsOf(balldontlieTestProvider({}, { requestsPerMinute: 5 })),
       webhooks: { isOn: () => false, isSecretSet: () => false },
     }).listProviders();
 
     expect(summary).toMatchObject({
       providerId: 'balldontlie', providerName: 'BALLDONTLIE', status: null, requestsPerMinute: 5, webhooksEnabled: false,
-      settings: { code: 'BALLDONTLIE', requestsPerMinute: 5, webhooksEnabled: true, webhookSecretSet: false },
+      settings: { code: 'BALLDONTLIE', connection: { requestsPerMinute: 5 }, webhooksEnabled: true, webhookSecretSet: false },
     });
   });
 

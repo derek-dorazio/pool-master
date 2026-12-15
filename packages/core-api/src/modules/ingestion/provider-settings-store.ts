@@ -14,6 +14,8 @@ export const PROVIDER_SETTINGS_REFRESH_MS = 60_000;
 export class ProviderSettingsStore {
   private providers: readonly ProviderSettings[] = [];
   private timer: NodeJS.Timeout | undefined;
+  /** The one re-read a missed lookup started, while it runs. */
+  private rereadingAfterMiss: Promise<void> | undefined;
 
   constructor(
     private readonly repository: Pick<ProviderSettingsRepository, 'findAll'>,
@@ -63,6 +65,39 @@ export class ProviderSettingsStore {
       if (league !== undefined) return { provider, league };
     }
     return undefined;
+  }
+
+  /**
+   * Looks among the rows held, and on a miss reads the rows once more and looks again (#3282): a
+   * provider league another task added seconds ago is found by a request that names it, without
+   * waiting for the next minute's read. One extra read per miss, and no more.
+   */
+  async lookingAgain<Found>(look: () => Found | undefined): Promise<Found | undefined> {
+    const held = look();
+    if (held !== undefined) return held;
+    await this.load();
+    return look();
+  }
+
+  /**
+   * Starts reading the rows again after a synchronous lookup missed a provider league (#3282,
+   * `catalogProviderLeague`), without being waited for: a league another task added seconds ago is
+   * held once the read settles. Misses while one such read runs start no second one, and a failed
+   * read keeps the last rows and is logged.
+   */
+  rereadAfterMiss(providerLeagueId: string): void {
+    this.logger?.warn(
+      { action: 'ingestion.providerSettings.leagueMissed', providerLeagueId, rereading: this.rereadingAfterMiss === undefined },
+      'A provider league is not among the provider rows this task holds; reading the rows again',
+    );
+    if (this.rereadingAfterMiss !== undefined) return;
+    this.rereadingAfterMiss = this.load()
+      .catch((error: unknown) => {
+        this.logger?.error({ action: 'ingestion.providerSettings.refreshFailed', providerLeagueId, error: errorMessage(error) }, 'Could not read the provider settings again after a missed provider league; keeping the last ones');
+      })
+      .finally(() => {
+        this.rereadingAfterMiss = undefined;
+      });
   }
 
   /** Takes a provider as just saved, so the saving task need not wait for the next read. */

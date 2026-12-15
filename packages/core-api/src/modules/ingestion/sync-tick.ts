@@ -110,6 +110,12 @@ export interface SyncTickOptions {
   statCorrectionHours: (providerLeagueId: string) => number | undefined;
   /** Whether a provider's plan includes player stats: its Provider row's `hasPlayerStats`, read each tick (#2026). */
   providerHasPlayerStats: (providerCode: ProviderCode) => boolean;
+  /**
+   * Whether the clock starts a provider's syncs: its Provider row's `syncStart` is SCHEDULED, read
+   * each tick (#3282). A provider whose syncs start when a document is loaded is queued nothing
+   * here but its findings check; Sync now and a load start its syncs.
+   */
+  providerSyncsOnSchedule: (providerCode: ProviderCode) => boolean;
   /** Makes its sweep: `lockedSweeps` in the app. */
   sweeps: SweepFactory;
   jobLock: JobLock;
@@ -171,7 +177,9 @@ export class SyncTick {
     const config = await this.options.schedule.getConfig();
     const synced = this.syncedLeagues(await this.options.sportLeagues.findEventSynced());
     if (synced.length === 0) return 0;
-    const leagues = await this.withSeasonStates(synced, now, config.seasonLeadDays);
+    const everyLeague = await this.withSeasonStates(synced, now, config.seasonLeadDays);
+    // Only a provider the clock starts has syncs due by it (#3282); every synced league's findings are still checked.
+    const leagues = everyLeague.filter((league) => this.options.providerSyncsOnSchedule(league.providerCode));
     const [events, field, scores, rosters, boxScores] = await Promise.all([
       config.EVENTS.enabled ? this.eventsJobs(leagues, intervalFor(config.EVENTS), now) : [],
       this.fieldJobs(leagues, intervalFor(config.FIELD), now),
@@ -179,7 +187,7 @@ export class SyncTick {
       this.rosterJobs(leagues, intervalFor(config.ROSTER), now),
       config.BOX_SCORES.enabled ? this.boxScoreJobs(leagues, intervalFor(config.BOX_SCORES), now) : [],
     ]);
-    const findings = this.findingsJobs(leagues);
+    const findings = this.findingsJobs(everyLeague);
     // poolmaster-allow-direct-job: the sync tick queues every due provider sync and each provider's findings check
     const queued = await this.options.jobs.enqueueAll([...events, ...field, ...scores, ...rosters, ...boxScores, ...findings]);
     this.options.logger?.info({

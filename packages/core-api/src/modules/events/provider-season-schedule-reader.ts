@@ -136,15 +136,15 @@ export class ProviderSeasonScheduleReader {
 
   /**
    * The league's teams (#2182, 10h.2c.3), for its Season team list: the provider league its selected
-   * mapping names, read whole, with each team's conference and division codes. None for a league
+   * mapping names, read whole for the Season the provider's id names, with each team's conference and division codes. None for a league
    * whose participants are not teams, or whose provider reads no team list. Errors as `listSeasonEvents`.
    */
-  async listLeagueTeams(sportLeagueId: string): Promise<ProviderParticipant[]> {
+  async listLeagueTeams(sportLeagueId: string, providerSeasonId: string): Promise<ProviderParticipant[]> {
     const sportLeague = await this.feedSourceOf(sportLeagueId);
     if (sportLeague.participantType !== ParticipantType.TEAM) return [];
     const { provider, mapping } = this.providerFor(sportLeague);
     if (provider.getLeagueParticipants === undefined) return [];
-    return provider.getLeagueParticipants(sportLeague.sport, { providerLeagueCode: mapping.providerLeagueCode }).catch(asScheduleError);
+    return provider.getLeagueParticipants(sportLeague.sport, { providerLeagueCode: mapping.providerLeagueCode, providerSeasonId }).catch(asScheduleError);
   }
 
   /**
@@ -161,13 +161,14 @@ export class ProviderSeasonScheduleReader {
 
   /**
    * The league's box scores for some of its games (#2026), from the provider league its selected
-   * mapping names, asked for by the provider's own ids for the games. Errors as `listSeasonEvents`.
+   * mapping names, asked for by the provider's own ids for the games and the id their event is read
+   * by (`feedEventIdOf`). Errors as `listSeasonEvents`.
    */
-  async listBoxScores(sportLeagueId: string, providerGameIds: readonly string[]): Promise<ProviderPlayerGameStats[]> {
+  async listBoxScores(sportLeagueId: string, eventReadId: string, providerGameIds: readonly string[]): Promise<ProviderPlayerGameStats[]> {
     const sportLeague = await this.feedSourceOf(sportLeagueId);
     const { provider, mapping } = this.providerFor(sportLeague);
     if (provider.getBoxScores === undefined) return [];
-    return provider.getBoxScores(sportLeague.sport, { providerLeagueCode: mapping.providerLeagueCode, providerGameIds }).catch(asScheduleError);
+    return provider.getBoxScores(sportLeague.sport, { providerLeagueCode: mapping.providerLeagueCode, eventReadId, providerGameIds }).catch(asScheduleError);
   }
 
   /** The league as a sync reads its provider; 404 SPORT_LEAGUE_NOT_FOUND when there is none. */

@@ -45,6 +45,7 @@ export * from './upcoming-starts.dto';
 export * from './customers.dto';
 export * from './profiles.dto';
 export * from './live-score.dto';
+export * from './provider-document.dto';
 export * from './client-logs.dto';
 export * from './version.dto';
 export * from './errors.dto';

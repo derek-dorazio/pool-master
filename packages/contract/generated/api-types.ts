@@ -3989,7 +3989,7 @@ export interface paths {
         head?: never;
         /**
          * Change a provider's settings
-         * @description The Providers page's edit (#1997); omitted fields are left alone. The base URL, rate and poll intervals are taken by every task within a minute; enabling and the leagues read take effect when the server tasks next start. 404 PROVIDER_NOT_FOUND when there is no such Provider row. 422 PROVIDER_WEBHOOK_SECRET_MISSING when webhooksEnabled is true while the provider's signing secret is not set in this environment. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description The Providers page's edit (#1997); omitted fields are left alone. The base URL, rate and poll intervals are taken by every task within a minute; enabling and the leagues read take effect when the server tasks next start. 404 PROVIDER_NOT_FOUND when there is no such Provider row. 422 PROVIDER_WEBHOOK_SECRET_MISSING when webhooksEnabled is true while the provider's signing secret is not set in this environment. 422 PROVIDER_NOT_CALLED when connection is given, or webhooksEnabled is true, for a provider with no connection. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         patch: operations["updateProviderSettings"];
         trace?: never;
@@ -4012,6 +4012,46 @@ export interface paths {
          * @description The Providers page's league edit (#1997); omitted fields are left alone. The quiet window and typical game length are taken by every task within a minute; enabling a league takes effect when the server tasks next start. 404 PROVIDER_LEAGUE_NOT_FOUND when the provider has no such league. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         patch: operations["updateProviderLeague"];
+        trace?: never;
+    };
+    "/api/v1/ingestion/provider-settings/{providerId}/leagues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a league to a provider whose reads return loaded documents
+         * @description Adds one of the provider's own leagues (#3282), enabled, which a sport league can then be mapped to and synced from; the task that takes the request serves it at once, and another task reads the provider rows again the first time a request or a sync names a league it does not hold. 404 PROVIDER_NOT_FOUND. 409 PROVIDER_LEAGUE_CODE_TAKEN when the provider already has a league with the code. 422 PROVIDER_LEAGUES_NOT_ADDABLE for a provider the API calls over the network (connection is not null), whose leagues are the ones its feed reads. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         */
+        post: operations["createProviderLeague"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ingestion/provider-documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Load a provider document
+         * @description Loads one document for a provider whose reads return loaded documents (#3282): what that provider states for one sync kind and scope. The document is stored as the newest of its scope, and the sync of its kind is queued for each Season or event it is for, the same jobs "Sync now" queues; both are written together or not at all, and the answer comes at once (202). Follow the syncs on Activity. Loading a document again replaces what the provider states for that scope: a sync of an unchanged document changes nothing. A document states its whole scope, so an event or participant left out of it is one the provider no longer states. A body over 5 MB answers 413. 400 FST_ERR_VALIDATION naming each field that does not fit the kind's shape. 404 PROVIDER_NOT_FOUND, or PROVIDER_LEAGUE_NOT_FOUND naming the league code. 422 PROVIDER_DOCUMENT_SHAPE_VERSION for a shapeVersion that is not the kind's current one; PROVIDER_TAKES_NO_DOCUMENTS for a provider the API calls over the network; PROVIDER_LEAGUE_DISABLED for a provider league that is switched off; PROVIDER_DOCUMENT_SCOPE_UNKNOWN when nothing synced from the provider league has the Season id, event read id or game ids the document names (the message names it); PROVIDER_DOCUMENT_FIELD_NOT_LOADED for game scores under an event read id with no FIELD document loaded, which names the games each event takes; PROVIDER_DOCUMENT_NOTHING_TO_SYNC when the events it is for take no sync of the kind now. A refused load stores nothing. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         */
+        post: operations["loadProviderDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/ingestion/sync-runs/{syncRunId}": {
@@ -8665,6 +8705,61 @@ export interface components {
                 max: number;
             };
         };
+        /** @description A contest's scoring definition with its settings: a participant-scored contest's, or a pick'em's. The definition must be the one the contest's setup scores by; omitted, the contest takes its setup's settings. */
+        ContestScoringRequest: {
+            /** @enum {string} */
+            scoringDefinition: "STROKES_TO_PAR_TOTAL";
+            /** @description To-par total settings: what an unplayed round scores against par. */
+            settings: {
+                /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                unplayedRoundToPar: number;
+            };
+        } | {
+            /** @enum {string} */
+            scoringDefinition: "FINISH_POSITION_POINTS";
+            /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+            settings: {
+                /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                places: {
+                    /** @description The finishing place, 1 the winner. */
+                    place: number;
+                    /** @description What that place scores. */
+                    points: number;
+                }[];
+                /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                didNotFinishPoints: number;
+            };
+        } | {
+            /** @enum {string} */
+            scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+            /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+            settings: {
+                /** @description What a win in the contest's first covered round scores. */
+                pointsPerWin: number;
+                /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                roundMultiplier: number;
+                /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                upsetBonusPerSeed: number;
+            };
+        } | {
+            /** @enum {string} */
+            scoringDefinition: "COMPOSITE_TOTAL";
+            /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+            settings: Record<string, never>;
+        } | {
+            /** @enum {string} */
+            scoringDefinition: "CORRECT_PICK";
+            /** @description Pick'em settings: what a correct pick scores and what it names. */
+            settings: {
+                /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
+                pointsPerWin: number;
+                /**
+                 * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 * @enum {string}
+                 */
+                pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
+            };
+        };
         /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
         FinishPositionPointsSettings: {
             /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
@@ -10612,7 +10707,7 @@ export interface components {
              * @description The provider.
              * @enum {string}
              */
-            providerCode: "BALLDONTLIE";
+            providerCode: "BALLDONTLIE" | "POOLMASTER";
             /** @description The provider's name, e.g. "BALLDONTLIE". */
             providerName: string;
             /** @description The id the provider's events carry as their providerId (SportEventDto.providerId). */
@@ -10676,7 +10771,7 @@ export interface components {
                  * @description The provider.
                  * @enum {string}
                  */
-                providerCode: "BALLDONTLIE";
+                providerCode: "BALLDONTLIE" | "POOLMASTER";
                 /** @description The provider's name, e.g. "BALLDONTLIE". */
                 providerName: string;
                 /** @description The id the provider's events carry as their providerId (SportEventDto.providerId). */
@@ -10816,7 +10911,7 @@ export interface components {
                      * @description The provider.
                      * @enum {string}
                      */
-                    providerCode: "BALLDONTLIE";
+                    providerCode: "BALLDONTLIE" | "POOLMASTER";
                     /** @description The provider's name, e.g. "BALLDONTLIE". */
                     providerName: string;
                     /** @description The id the provider's events carry as their providerId (SportEventDto.providerId). */
@@ -10961,7 +11056,7 @@ export interface components {
                      * @description The provider.
                      * @enum {string}
                      */
-                    providerCode: "BALLDONTLIE";
+                    providerCode: "BALLDONTLIE" | "POOLMASTER";
                     /** @description The provider's name, e.g. "BALLDONTLIE". */
                     providerName: string;
                     /** @description The id the provider's events carry as their providerId (SportEventDto.providerId). */
@@ -12389,7 +12484,7 @@ export interface components {
              * @description The provider whose code it is.
              * @enum {string}
              */
-            provider: "BALLDONTLIE";
+            provider: "BALLDONTLIE" | "POOLMASTER";
             /** @description The provider's own code for the league the code is from. */
             providerLeagueCode: string;
             /** @description The provider's own name for that league. */
@@ -12413,7 +12508,7 @@ export interface components {
                  * @description The provider whose code it is.
                  * @enum {string}
                  */
-                provider: "BALLDONTLIE";
+                provider: "BALLDONTLIE" | "POOLMASTER";
                 /** @description The provider's own code for the league the code is from. */
                 providerLeagueCode: string;
                 /** @description The provider's own name for that league. */
@@ -12440,7 +12535,7 @@ export interface components {
                      * @description The provider whose code it is.
                      * @enum {string}
                      */
-                    provider: "BALLDONTLIE";
+                    provider: "BALLDONTLIE" | "POOLMASTER";
                     /** @description The provider's own code for the league the code is from. */
                     providerLeagueCode: string;
                     /** @description The provider's own name for that league. */
@@ -12456,7 +12551,7 @@ export interface components {
              * @description The provider whose code it is.
              * @enum {string}
              */
-            provider: "BALLDONTLIE";
+            provider: "BALLDONTLIE" | "POOLMASTER";
             /** @description The provider's own code for the league the code is from. */
             providerLeagueCode: string;
             /** @description The provider's own name for that league. */
@@ -12482,7 +12577,7 @@ export interface components {
                  * @description The provider whose code it is.
                  * @enum {string}
                  */
-                provider: "BALLDONTLIE";
+                provider: "BALLDONTLIE" | "POOLMASTER";
                 /** @description The provider's own code for the league the code is from. */
                 providerLeagueCode: string;
                 /** @description The provider's own name for that league. */
@@ -12509,7 +12604,7 @@ export interface components {
                  * @description The provider whose code it is.
                  * @enum {string}
                  */
-                provider: "BALLDONTLIE";
+                provider: "BALLDONTLIE" | "POOLMASTER";
                 /** @description The provider's own code for the league the code is from. */
                 providerLeagueCode: string;
                 /** @description The provider's own name for that league. */
@@ -12535,7 +12630,7 @@ export interface components {
                      * @description The provider whose code it is.
                      * @enum {string}
                      */
-                    provider: "BALLDONTLIE";
+                    provider: "BALLDONTLIE" | "POOLMASTER";
                     /** @description The provider's own code for the league the code is from. */
                     providerLeagueCode: string;
                     /** @description The provider's own name for that league. */
@@ -12565,7 +12660,7 @@ export interface components {
                      * @description The provider whose code it is.
                      * @enum {string}
                      */
-                    provider: "BALLDONTLIE";
+                    provider: "BALLDONTLIE" | "POOLMASTER";
                     /** @description The provider's own code for the league the code is from. */
                     providerLeagueCode: string;
                     /** @description The provider's own name for that league. */
@@ -12591,7 +12686,7 @@ export interface components {
                          * @description The provider whose code it is.
                          * @enum {string}
                          */
-                        provider: "BALLDONTLIE";
+                        provider: "BALLDONTLIE" | "POOLMASTER";
                         /** @description The provider's own code for the league the code is from. */
                         providerLeagueCode: string;
                         /** @description The provider's own name for that league. */
@@ -14118,7 +14213,7 @@ export interface components {
              * @description The provider that has this id for the event.
              * @enum {string}
              */
-            providerCode: "BALLDONTLIE";
+            providerCode: "BALLDONTLIE" | "POOLMASTER";
             /** @description That provider's name. */
             providerName: string;
             /** @description The provider's own id for the event, as it sends it. */
@@ -14226,7 +14321,7 @@ export interface components {
                  * @description The provider that has this id for the event.
                  * @enum {string}
                  */
-                providerCode: "BALLDONTLIE";
+                providerCode: "BALLDONTLIE" | "POOLMASTER";
                 /** @description That provider's name. */
                 providerName: string;
                 /** @description The provider's own id for the event, as it sends it. */
@@ -14795,7 +14890,7 @@ export interface components {
                      * @description The provider that has this id for the event.
                      * @enum {string}
                      */
-                    providerCode: "BALLDONTLIE";
+                    providerCode: "BALLDONTLIE" | "POOLMASTER";
                     /** @description That provider's name. */
                     providerName: string;
                     /** @description The provider's own id for the event, as it sends it. */
@@ -15334,7 +15429,7 @@ export interface components {
                      * @description The provider that has this id for the event.
                      * @enum {string}
                      */
-                    providerCode: "BALLDONTLIE";
+                    providerCode: "BALLDONTLIE" | "POOLMASTER";
                     /** @description That provider's name. */
                     providerName: string;
                     /** @description The provider's own id for the event, as it sends it. */
@@ -34909,24 +35004,32 @@ export interface components {
              * @description Which provider the row is; it picks the adapter.
              * @enum {string}
              */
-            code: "BALLDONTLIE";
+            code: "BALLDONTLIE" | "POOLMASTER";
             /** @description The provider's display name. */
             name: string;
             /**
-             * Format: uri
-             * @description Where the adapter calls the provider. Taken by each task within a minute.
+             * @description What starts the provider's syncs: SCHEDULED, the sync tick queues each kind on its interval; ON_LOAD, a kind syncs when a document of that kind is loaded. "Sync now" works for both. Read only.
+             * @enum {string}
              */
-            baseUrl: string;
-            /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
-            requestsPerMinute: number;
+            syncStart: "SCHEDULED" | "ON_LOAD";
+            /** @description What the API calls the provider with; null for a provider the API never calls, whose reads return loaded documents. A SCHEDULED provider always has one. */
+            connection: {
+                /**
+                 * Format: uri
+                 * @description Where the adapter calls the provider. Taken by each task within a minute.
+                 */
+                baseUrl: string;
+                /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
+                requestsPerMinute: number;
+                /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
+                webhookPollMinutes: number;
+                /** @description How often a notified event played in rounds is polled while a round is under way, in minutes. */
+                webhookRoundPollMinutes: number;
+            } | null;
             /** @description Whether the provider's webhook notifications are taken. They are only while its signing secret is set too (webhookSecretSet). */
             webhooksEnabled: boolean;
             /** @description Whether the provider's webhook signing secret is set in this environment (Secrets Manager). Read only. */
             webhookSecretSet: boolean;
-            /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
-            webhookPollMinutes: number;
-            /** @description How often a notified event played in rounds is polled while a round is under way, in minutes. */
-            webhookRoundPollMinutes: number;
             /** @description Whether the provider plan includes player box scores. */
             hasPlayerStats: boolean;
             /** @description Whether the provider is used at all. A change takes effect when the server tasks next start. */
@@ -35001,24 +35104,32 @@ export interface components {
                  * @description Which provider the row is; it picks the adapter.
                  * @enum {string}
                  */
-                code: "BALLDONTLIE";
+                code: "BALLDONTLIE" | "POOLMASTER";
                 /** @description The provider's display name. */
                 name: string;
                 /**
-                 * Format: uri
-                 * @description Where the adapter calls the provider. Taken by each task within a minute.
+                 * @description What starts the provider's syncs: SCHEDULED, the sync tick queues each kind on its interval; ON_LOAD, a kind syncs when a document of that kind is loaded. "Sync now" works for both. Read only.
+                 * @enum {string}
                  */
-                baseUrl: string;
-                /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
-                requestsPerMinute: number;
+                syncStart: "SCHEDULED" | "ON_LOAD";
+                /** @description What the API calls the provider with; null for a provider the API never calls, whose reads return loaded documents. A SCHEDULED provider always has one. */
+                connection: {
+                    /**
+                     * Format: uri
+                     * @description Where the adapter calls the provider. Taken by each task within a minute.
+                     */
+                    baseUrl: string;
+                    /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
+                    requestsPerMinute: number;
+                    /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
+                    webhookPollMinutes: number;
+                    /** @description How often a notified event played in rounds is polled while a round is under way, in minutes. */
+                    webhookRoundPollMinutes: number;
+                } | null;
                 /** @description Whether the provider's webhook notifications are taken. They are only while its signing secret is set too (webhookSecretSet). */
                 webhooksEnabled: boolean;
                 /** @description Whether the provider's webhook signing secret is set in this environment (Secrets Manager). Read only. */
                 webhookSecretSet: boolean;
-                /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
-                webhookPollMinutes: number;
-                /** @description How often a notified event played in rounds is polled while a round is under way, in minutes. */
-                webhookRoundPollMinutes: number;
                 /** @description Whether the provider plan includes player box scores. */
                 hasPlayerStats: boolean;
                 /** @description Whether the provider is used at all. A change takes effect when the server tasks next start. */
@@ -35057,16 +35168,19 @@ export interface components {
         };
         /** @description Changes to a provider's settings; omitted fields are left alone. */
         UpdateProviderRequest: {
-            /**
-             * Format: uri
-             * @description An https URL.
-             */
-            baseUrl?: string;
-            requestsPerMinute?: number;
-            /** @description true is refused with 422 PROVIDER_WEBHOOK_SECRET_MISSING while the provider's signing secret is not set in this environment. */
+            /** @description Changes to the provider's connection. Refused with 422 PROVIDER_NOT_CALLED for a provider that has none (its connection is null). */
+            connection?: {
+                /**
+                 * Format: uri
+                 * @description An https URL.
+                 */
+                baseUrl?: string;
+                requestsPerMinute?: number;
+                webhookPollMinutes?: number;
+                webhookRoundPollMinutes?: number;
+            };
+            /** @description true is refused with 422 PROVIDER_WEBHOOK_SECRET_MISSING while the provider's signing secret is not set in this environment, and with 422 PROVIDER_NOT_CALLED for a provider with no connection. */
             webhooksEnabled?: boolean;
-            webhookPollMinutes?: number;
-            webhookRoundPollMinutes?: number;
             hasPlayerStats?: boolean;
             isEnabled?: boolean;
         };
@@ -35083,24 +35197,32 @@ export interface components {
                  * @description Which provider the row is; it picks the adapter.
                  * @enum {string}
                  */
-                code: "BALLDONTLIE";
+                code: "BALLDONTLIE" | "POOLMASTER";
                 /** @description The provider's display name. */
                 name: string;
                 /**
-                 * Format: uri
-                 * @description Where the adapter calls the provider. Taken by each task within a minute.
+                 * @description What starts the provider's syncs: SCHEDULED, the sync tick queues each kind on its interval; ON_LOAD, a kind syncs when a document of that kind is loaded. "Sync now" works for both. Read only.
+                 * @enum {string}
                  */
-                baseUrl: string;
-                /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
-                requestsPerMinute: number;
+                syncStart: "SCHEDULED" | "ON_LOAD";
+                /** @description What the API calls the provider with; null for a provider the API never calls, whose reads return loaded documents. A SCHEDULED provider always has one. */
+                connection: {
+                    /**
+                     * Format: uri
+                     * @description Where the adapter calls the provider. Taken by each task within a minute.
+                     */
+                    baseUrl: string;
+                    /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
+                    requestsPerMinute: number;
+                    /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
+                    webhookPollMinutes: number;
+                    /** @description How often a notified event played in rounds is polled while a round is under way, in minutes. */
+                    webhookRoundPollMinutes: number;
+                } | null;
                 /** @description Whether the provider's webhook notifications are taken. They are only while its signing secret is set too (webhookSecretSet). */
                 webhooksEnabled: boolean;
                 /** @description Whether the provider's webhook signing secret is set in this environment (Secrets Manager). Read only. */
                 webhookSecretSet: boolean;
-                /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
-                webhookPollMinutes: number;
-                /** @description How often a notified event played in rounds is polled while a round is under way, in minutes. */
-                webhookRoundPollMinutes: number;
                 /** @description Whether the provider plan includes player box scores. */
                 hasPlayerStats: boolean;
                 /** @description Whether the provider is used at all. A change takes effect when the server tasks next start. */
@@ -35143,6 +35265,21 @@ export interface components {
             typicalGameMinutes?: number;
             statCorrectionHours?: number;
             isEnabled?: boolean;
+        };
+        /** @description A league to add to a provider whose reads return loaded documents (#3282). It starts enabled, with no webhook events. */
+        CreateProviderLeagueRequest: {
+            /** @description The provider's own code for the league, unique among the provider's leagues. A loaded document names the league by it. */
+            code: string;
+            /** @description The provider's own name for the league. */
+            name: string;
+            /**
+             * @description The sport the league plays.
+             * @enum {string}
+             */
+            sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
+            quietAfterMinutes: number;
+            typicalGameMinutes: number;
+            statCorrectionHours: number;
         };
         /** @description A provider league as saved. */
         ProviderLeagueResponse: {
@@ -35248,24 +35385,32 @@ export interface components {
                      * @description Which provider the row is; it picks the adapter.
                      * @enum {string}
                      */
-                    code: "BALLDONTLIE";
+                    code: "BALLDONTLIE" | "POOLMASTER";
                     /** @description The provider's display name. */
                     name: string;
                     /**
-                     * Format: uri
-                     * @description Where the adapter calls the provider. Taken by each task within a minute.
+                     * @description What starts the provider's syncs: SCHEDULED, the sync tick queues each kind on its interval; ON_LOAD, a kind syncs when a document of that kind is loaded. "Sync now" works for both. Read only.
+                     * @enum {string}
                      */
-                    baseUrl: string;
-                    /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
-                    requestsPerMinute: number;
+                    syncStart: "SCHEDULED" | "ON_LOAD";
+                    /** @description What the API calls the provider with; null for a provider the API never calls, whose reads return loaded documents. A SCHEDULED provider always has one. */
+                    connection: {
+                        /**
+                         * Format: uri
+                         * @description Where the adapter calls the provider. Taken by each task within a minute.
+                         */
+                        baseUrl: string;
+                        /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
+                        requestsPerMinute: number;
+                        /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
+                        webhookPollMinutes: number;
+                        /** @description How often a notified event played in rounds is polled while a round is under way, in minutes. */
+                        webhookRoundPollMinutes: number;
+                    } | null;
                     /** @description Whether the provider's webhook notifications are taken. They are only while its signing secret is set too (webhookSecretSet). */
                     webhooksEnabled: boolean;
                     /** @description Whether the provider's webhook signing secret is set in this environment (Secrets Manager). Read only. */
                     webhookSecretSet: boolean;
-                    /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
-                    webhookPollMinutes: number;
-                    /** @description How often a notified event played in rounds is polled while a round is under way, in minutes. */
-                    webhookRoundPollMinutes: number;
                     /** @description Whether the provider plan includes player box scores. */
                     hasPlayerStats: boolean;
                     /** @description Whether the provider is used at all. A change takes effect when the server tasks next start. */
@@ -37340,6 +37485,756 @@ export interface components {
                  */
                 lastSignInAt: string | null;
             }[];
+        };
+        /** @description A provider document (#3282): what a provider whose reads return loaded documents answers for one sync kind and scope. Every id is the provider's own. For the POOLMASTER provider, a slot's place, a position and a conference are named by our own keys. */
+        ProviderDocument: {
+            /** @enum {string} */
+            kind: "EVENTS";
+            /**
+             * @description The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
+             * @enum {number}
+             */
+            shapeVersion: 1;
+            /**
+             * @description The provider the document is loaded for.
+             * @enum {string}
+             */
+            providerCode: "BALLDONTLIE" | "POOLMASTER";
+            /** @description That provider's own code for the league (a ProviderLeague's code). */
+            providerLeagueCode: string;
+            /** @description The provider's own id for the Season the document covers (a Season's provider id). */
+            providerSeasonId: string;
+            /** @description Every event of the Season, as the provider states them. An event left out is one the provider no longer states. */
+            events: ({
+                /** @description The provider's own id for the event. */
+                externalId: string;
+                venue?: string;
+                location?: string;
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 datetime string.
+                 */
+                startDate: string;
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 datetime string.
+                 */
+                endDate?: string;
+                rounds?: number;
+                /** @description The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place. */
+                providerSlots: {
+                    /** @description Null for a game the provider names no place for. */
+                    place: ({
+                        /** @enum {string} */
+                        matchType: "SEASON_PLACE";
+                        /** @enum {string} */
+                        seasonType: "REGULAR_SEASON" | "PLAY_IN" | "POSTSEASON" | "WHOLE_SEASON";
+                        /** @description The provider's own week or round within the season type; null where it names none. */
+                        place: number | null;
+                    } | null) | ({
+                        /** @enum {string} */
+                        matchType: "PROVIDER_CODE";
+                        /** @description The provider's own code for the place, such as a tournament id. */
+                        code: string;
+                    } | null);
+                    /**
+                     * Format: date-time
+                     * @description ISO 8601 datetime string.
+                     */
+                    startsAt: string;
+                    /**
+                     * Format: date-time
+                     * @description ISO 8601 datetime string.
+                     */
+                    endsAt: string;
+                    /** @description For a game with no place: the provider's ids of the teams playing it. */
+                    readonly teams?: string[];
+                    /** @description The provider's ids for the play's games, where it names them. */
+                    readonly gameIds?: string[];
+                }[];
+                /** @description The provider's ids of the teams the event's games name, each once. Left out where the event has no games with teams (a golf tournament, a race). */
+                readonly teams?: string[];
+                /** @description The event's sessions, where the provider lists them. Left out where it lists none. */
+                sessions?: {
+                    /** @description The provider's own id for the session. */
+                    providerSessionId: string;
+                    /** @description The session's type exactly as the provider names it; the league's session type mappings name it. */
+                    sessionType: string;
+                    /**
+                     * Format: date-time
+                     * @description When the session starts; null while it is not scheduled.
+                     */
+                    startsAt: string | null;
+                }[];
+                /**
+                 * @description How the event is decided, where the provider names it.
+                 * @enum {string}
+                 */
+                format?: "INDIVIDUAL_SCORE" | "INDIVIDUAL_MATCH" | "TEAM_SCORE" | "TEAM_MATCH" | "OTHER";
+                /**
+                 * @description The id names one of our events.
+                 * @enum {string}
+                 */
+                idKind: "EVENT";
+                /** @description The provider's own name for the event. */
+                name: string;
+            } | {
+                /** @description The provider's own id for the event. */
+                externalId: string;
+                venue?: string;
+                location?: string;
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 datetime string.
+                 */
+                startDate: string;
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 datetime string.
+                 */
+                endDate?: string;
+                rounds?: number;
+                /** @description The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place. */
+                providerSlots: {
+                    /** @description Null for a game the provider names no place for. */
+                    place: ({
+                        /** @enum {string} */
+                        matchType: "SEASON_PLACE";
+                        /** @enum {string} */
+                        seasonType: "REGULAR_SEASON" | "PLAY_IN" | "POSTSEASON" | "WHOLE_SEASON";
+                        /** @description The provider's own week or round within the season type; null where it names none. */
+                        place: number | null;
+                    } | null) | ({
+                        /** @enum {string} */
+                        matchType: "PROVIDER_CODE";
+                        /** @description The provider's own code for the place, such as a tournament id. */
+                        code: string;
+                    } | null);
+                    /**
+                     * Format: date-time
+                     * @description ISO 8601 datetime string.
+                     */
+                    startsAt: string;
+                    /**
+                     * Format: date-time
+                     * @description ISO 8601 datetime string.
+                     */
+                    endsAt: string;
+                    /** @description For a game with no place: the provider's ids of the teams playing it. */
+                    readonly teams?: string[];
+                    /** @description The provider's ids for the play's games, where it names them. */
+                    readonly gameIds?: string[];
+                }[];
+                /** @description The provider's ids of the teams the event's games name, each once. Left out where the event has no games with teams (a golf tournament, a race). */
+                readonly teams?: string[];
+                /** @description The event's sessions, where the provider lists them. Left out where it lists none. */
+                sessions?: {
+                    /** @description The provider's own id for the session. */
+                    providerSessionId: string;
+                    /** @description The session's type exactly as the provider names it; the league's session type mappings name it. */
+                    sessionType: string;
+                    /**
+                     * Format: date-time
+                     * @description When the session starts; null while it is not scheduled.
+                     */
+                    startsAt: string | null;
+                }[];
+                /**
+                 * @description How the event is decided, where the provider names it.
+                 * @enum {string}
+                 */
+                format?: "INDIVIDUAL_SCORE" | "INDIVIDUAL_MATCH" | "TEAM_SCORE" | "TEAM_MATCH" | "OTHER";
+                /**
+                 * @description The id names a Season's slate of games; its events are named by their competitions.
+                 * @enum {string}
+                 */
+                idKind: "SEASON_SLATE";
+                name?: unknown;
+            })[];
+            /** @description The league's teams, each with its conference and division codes, for a league whose participants are teams. Left out, the sync adds no Season team from a list. */
+            leagueParticipants?: {
+                /** @description The provider's own id for the participant. */
+                externalId: string;
+                name: string;
+                firstName?: string;
+                lastName?: string;
+                nationality?: string;
+                /** @description A team's abbreviation as the provider states it; none for a player. */
+                abbreviation?: string;
+                /**
+                 * @description The participant's status as the provider states it: ACTIVE, or how it went out. Left out, the stored status is kept and a new row starts ACTIVE.
+                 * @enum {string}
+                 */
+                status?: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                /** @description The participant's ranking as the provider's field reports it. Left out, the stored ranking is kept. */
+                ranking?: number;
+                /** @description The participant's seed in the event, where the provider seeds the field. */
+                seed?: number;
+                /** @description A participant's odds to win, valid only for the event they were quoted for. */
+                odds?: {
+                    toWin: number;
+                    /** @description The provider's id of the event the odds were quoted for. */
+                    eventExternalId: string;
+                };
+                /** @description A team's conference and division; left out where the provider names none. */
+                conference?: {
+                    /** @description The provider's own code for the conference, read through the league's conference provider mappings. */
+                    providerCode: string;
+                    /** @description The provider's own code for the division, read within the conference. */
+                    divisionProviderCode?: string;
+                };
+            }[];
+            /** @description The Season's regular-season games, for a league whose slots are placed by calendar week. Left out, none is read. */
+            regularSeasonGames?: {
+                providerGameId: string;
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 datetime string.
+                 */
+                startsAt: string;
+                completed: boolean;
+                /** @description The two teams by the provider's ids, home first. */
+                readonly teams: (string)[];
+            }[];
+        } | {
+            /** @enum {string} */
+            kind: "FIELD";
+            /**
+             * @description The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
+             * @enum {number}
+             */
+            shapeVersion: 1;
+            /**
+             * @description The provider the document is loaded for.
+             * @enum {string}
+             */
+            providerCode: "BALLDONTLIE" | "POOLMASTER";
+            /** @description That provider's own code for the league (a ProviderLeague's code). */
+            providerLeagueCode: string;
+            /** @description The id the event's syncs read it by: the provider's own id for the event, or, for a league whose events are found by their Season's slots, the provider's id for the Season. A document keyed by a Season's id holds the Season's games, and each event takes the games its slots place. */
+            eventReadId: string;
+            /** @description One event with its field and, where the provider lists them, its games. */
+            event: {
+                /** @description The provider's own id for the event. */
+                externalId: string;
+                venue?: string;
+                location?: string;
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 datetime string.
+                 */
+                startDate: string;
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 datetime string.
+                 */
+                endDate?: string;
+                rounds?: number;
+                /** @description The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place. */
+                providerSlots: {
+                    /** @description Null for a game the provider names no place for. */
+                    place: ({
+                        /** @enum {string} */
+                        matchType: "SEASON_PLACE";
+                        /** @enum {string} */
+                        seasonType: "REGULAR_SEASON" | "PLAY_IN" | "POSTSEASON" | "WHOLE_SEASON";
+                        /** @description The provider's own week or round within the season type; null where it names none. */
+                        place: number | null;
+                    } | null) | ({
+                        /** @enum {string} */
+                        matchType: "PROVIDER_CODE";
+                        /** @description The provider's own code for the place, such as a tournament id. */
+                        code: string;
+                    } | null);
+                    /**
+                     * Format: date-time
+                     * @description ISO 8601 datetime string.
+                     */
+                    startsAt: string;
+                    /**
+                     * Format: date-time
+                     * @description ISO 8601 datetime string.
+                     */
+                    endsAt: string;
+                    /** @description For a game with no place: the provider's ids of the teams playing it. */
+                    readonly teams?: string[];
+                    /** @description The provider's ids for the play's games, where it names them. */
+                    readonly gameIds?: string[];
+                }[];
+                /** @description The provider's ids of the teams the event's games name, each once. Left out where the event has no games with teams (a golf tournament, a race). */
+                readonly teams?: string[];
+                /** @description The event's sessions, where the provider lists them. Left out where it lists none. */
+                sessions?: {
+                    /** @description The provider's own id for the session. */
+                    providerSessionId: string;
+                    /** @description The session's type exactly as the provider names it; the league's session type mappings name it. */
+                    sessionType: string;
+                    /**
+                     * Format: date-time
+                     * @description When the session starts; null while it is not scheduled.
+                     */
+                    startsAt: string | null;
+                }[];
+                /**
+                 * @description How the event is decided, where the provider names it.
+                 * @enum {string}
+                 */
+                format?: "INDIVIDUAL_SCORE" | "INDIVIDUAL_MATCH" | "TEAM_SCORE" | "TEAM_MATCH" | "OTHER";
+                /**
+                 * @description The id names one of our events.
+                 * @enum {string}
+                 */
+                idKind: "EVENT";
+                /** @description The provider's own name for the event. */
+                name: string;
+                /** @description The event's field. */
+                participants: {
+                    /** @description The provider's own id for the participant. */
+                    externalId: string;
+                    name: string;
+                    firstName?: string;
+                    lastName?: string;
+                    nationality?: string;
+                    /** @description A team's abbreviation as the provider states it; none for a player. */
+                    abbreviation?: string;
+                    /**
+                     * @description The participant's status as the provider states it: ACTIVE, or how it went out. Left out, the stored status is kept and a new row starts ACTIVE.
+                     * @enum {string}
+                     */
+                    status?: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                    /** @description The participant's ranking as the provider's field reports it. Left out, the stored ranking is kept. */
+                    ranking?: number;
+                    /** @description The participant's seed in the event, where the provider seeds the field. */
+                    seed?: number;
+                    /** @description A participant's odds to win, valid only for the event they were quoted for. */
+                    odds?: {
+                        toWin: number;
+                        /** @description The provider's id of the event the odds were quoted for. */
+                        eventExternalId: string;
+                    };
+                    /** @description A team's conference and division; left out where the provider names none. */
+                    conference?: {
+                        /** @description The provider's own code for the conference, read through the league's conference provider mappings. */
+                        providerCode: string;
+                        /** @description The provider's own code for the division, read within the conference. */
+                        divisionProviderCode?: string;
+                    };
+                }[];
+                /** @description The event's games as the provider schedules them, for an event whose games it lists up front. Left out where it does not. */
+                games?: {
+                    /** @description The provider's games of the match: one for a single game, a series' games scheduled so far, Game 1 first. */
+                    games: {
+                        providerGameId: string;
+                        /** @description 1 for a single game and a series' first; a series' games in the order they are played. */
+                        gameNumber: number;
+                        /** @description A series' later game's own scheduled start. Left out for Game 1, whose start is its match's scheduledAt, and for a later game with no start. */
+                        startsAt?: {
+                            /**
+                             * Format: date-time
+                             * @description ISO 8601 datetime string.
+                             */
+                            at: string;
+                            /**
+                             * @description DATE when the source states a day only; DATE_TIME when it states a time of day.
+                             * @enum {string}
+                             */
+                            precision: "DATE" | "DATE_TIME";
+                        };
+                    }[];
+                    /** @description The place the provider puts the game in, where it names one: the match is in the event's round whose Season slot that place maps to. Left out where it names none. */
+                    slotPlace?: {
+                        /** @enum {string} */
+                        matchType: "SEASON_PLACE";
+                        /** @enum {string} */
+                        seasonType: "REGULAR_SEASON" | "PLAY_IN" | "POSTSEASON" | "WHOLE_SEASON";
+                        /** @description The provider's own week or round within the season type; null where it names none. */
+                        place: number | null;
+                    } | {
+                        /** @enum {string} */
+                        matchType: "PROVIDER_CODE";
+                        /** @description The provider's own code for the place, such as a tournament id. */
+                        code: string;
+                    };
+                    /** @description Both teams, or null while the game is listed with its teams still to come. Never one without the other. */
+                    teams: {
+                        homeExternalId: string;
+                        awayExternalId: string;
+                    } | null;
+                    /** @description Game 1's kickoff and how precisely it is stated; null when none is. */
+                    scheduledAt: {
+                        /**
+                         * Format: date-time
+                         * @description ISO 8601 datetime string.
+                         */
+                        at: string;
+                        /**
+                         * @description DATE when the source states a day only; DATE_TIME when it states a time of day.
+                         * @enum {string}
+                         */
+                        precision: "DATE" | "DATE_TIME";
+                    } | null;
+                }[];
+            } | {
+                /** @description The provider's own id for the event. */
+                externalId: string;
+                venue?: string;
+                location?: string;
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 datetime string.
+                 */
+                startDate: string;
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 datetime string.
+                 */
+                endDate?: string;
+                rounds?: number;
+                /** @description The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place. */
+                providerSlots: {
+                    /** @description Null for a game the provider names no place for. */
+                    place: ({
+                        /** @enum {string} */
+                        matchType: "SEASON_PLACE";
+                        /** @enum {string} */
+                        seasonType: "REGULAR_SEASON" | "PLAY_IN" | "POSTSEASON" | "WHOLE_SEASON";
+                        /** @description The provider's own week or round within the season type; null where it names none. */
+                        place: number | null;
+                    } | null) | ({
+                        /** @enum {string} */
+                        matchType: "PROVIDER_CODE";
+                        /** @description The provider's own code for the place, such as a tournament id. */
+                        code: string;
+                    } | null);
+                    /**
+                     * Format: date-time
+                     * @description ISO 8601 datetime string.
+                     */
+                    startsAt: string;
+                    /**
+                     * Format: date-time
+                     * @description ISO 8601 datetime string.
+                     */
+                    endsAt: string;
+                    /** @description For a game with no place: the provider's ids of the teams playing it. */
+                    readonly teams?: string[];
+                    /** @description The provider's ids for the play's games, where it names them. */
+                    readonly gameIds?: string[];
+                }[];
+                /** @description The provider's ids of the teams the event's games name, each once. Left out where the event has no games with teams (a golf tournament, a race). */
+                readonly teams?: string[];
+                /** @description The event's sessions, where the provider lists them. Left out where it lists none. */
+                sessions?: {
+                    /** @description The provider's own id for the session. */
+                    providerSessionId: string;
+                    /** @description The session's type exactly as the provider names it; the league's session type mappings name it. */
+                    sessionType: string;
+                    /**
+                     * Format: date-time
+                     * @description When the session starts; null while it is not scheduled.
+                     */
+                    startsAt: string | null;
+                }[];
+                /**
+                 * @description How the event is decided, where the provider names it.
+                 * @enum {string}
+                 */
+                format?: "INDIVIDUAL_SCORE" | "INDIVIDUAL_MATCH" | "TEAM_SCORE" | "TEAM_MATCH" | "OTHER";
+                /**
+                 * @description The id names a Season's slate of games; its events are named by their competitions.
+                 * @enum {string}
+                 */
+                idKind: "SEASON_SLATE";
+                name?: unknown;
+                /** @description The event's field. */
+                participants: {
+                    /** @description The provider's own id for the participant. */
+                    externalId: string;
+                    name: string;
+                    firstName?: string;
+                    lastName?: string;
+                    nationality?: string;
+                    /** @description A team's abbreviation as the provider states it; none for a player. */
+                    abbreviation?: string;
+                    /**
+                     * @description The participant's status as the provider states it: ACTIVE, or how it went out. Left out, the stored status is kept and a new row starts ACTIVE.
+                     * @enum {string}
+                     */
+                    status?: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                    /** @description The participant's ranking as the provider's field reports it. Left out, the stored ranking is kept. */
+                    ranking?: number;
+                    /** @description The participant's seed in the event, where the provider seeds the field. */
+                    seed?: number;
+                    /** @description A participant's odds to win, valid only for the event they were quoted for. */
+                    odds?: {
+                        toWin: number;
+                        /** @description The provider's id of the event the odds were quoted for. */
+                        eventExternalId: string;
+                    };
+                    /** @description A team's conference and division; left out where the provider names none. */
+                    conference?: {
+                        /** @description The provider's own code for the conference, read through the league's conference provider mappings. */
+                        providerCode: string;
+                        /** @description The provider's own code for the division, read within the conference. */
+                        divisionProviderCode?: string;
+                    };
+                }[];
+                /** @description The event's games as the provider schedules them, for an event whose games it lists up front. Left out where it does not. */
+                games?: {
+                    /** @description The provider's games of the match: one for a single game, a series' games scheduled so far, Game 1 first. */
+                    games: {
+                        providerGameId: string;
+                        /** @description 1 for a single game and a series' first; a series' games in the order they are played. */
+                        gameNumber: number;
+                        /** @description A series' later game's own scheduled start. Left out for Game 1, whose start is its match's scheduledAt, and for a later game with no start. */
+                        startsAt?: {
+                            /**
+                             * Format: date-time
+                             * @description ISO 8601 datetime string.
+                             */
+                            at: string;
+                            /**
+                             * @description DATE when the source states a day only; DATE_TIME when it states a time of day.
+                             * @enum {string}
+                             */
+                            precision: "DATE" | "DATE_TIME";
+                        };
+                    }[];
+                    /** @description The place the provider puts the game in, where it names one: the match is in the event's round whose Season slot that place maps to. Left out where it names none. */
+                    slotPlace?: {
+                        /** @enum {string} */
+                        matchType: "SEASON_PLACE";
+                        /** @enum {string} */
+                        seasonType: "REGULAR_SEASON" | "PLAY_IN" | "POSTSEASON" | "WHOLE_SEASON";
+                        /** @description The provider's own week or round within the season type; null where it names none. */
+                        place: number | null;
+                    } | {
+                        /** @enum {string} */
+                        matchType: "PROVIDER_CODE";
+                        /** @description The provider's own code for the place, such as a tournament id. */
+                        code: string;
+                    };
+                    /** @description Both teams, or null while the game is listed with its teams still to come. Never one without the other. */
+                    teams: {
+                        homeExternalId: string;
+                        awayExternalId: string;
+                    } | null;
+                    /** @description Game 1's kickoff and how precisely it is stated; null when none is. */
+                    scheduledAt: {
+                        /**
+                         * Format: date-time
+                         * @description ISO 8601 datetime string.
+                         */
+                        at: string;
+                        /**
+                         * @description DATE when the source states a day only; DATE_TIME when it states a time of day.
+                         * @enum {string}
+                         */
+                        precision: "DATE" | "DATE_TIME";
+                    } | null;
+                }[];
+            };
+        } | {
+            /** @enum {string} */
+            kind: "SCORES";
+            /**
+             * @description The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
+             * @enum {number}
+             */
+            shapeVersion: 1;
+            /**
+             * @description The provider the document is loaded for.
+             * @enum {string}
+             */
+            providerCode: "BALLDONTLIE" | "POOLMASTER";
+            /** @description That provider's own code for the league (a ProviderLeague's code). */
+            providerLeagueCode: string;
+            /** @description The id the event's syncs read it by: the provider's own id for the event, or, for a league whose events are found by their Season's slots, the provider's id for the Season. A document keyed by a Season's id holds the Season's games, and each event takes the games its slots place. */
+            eventReadId: string;
+            scores: {
+                /** @enum {string} */
+                category: "GOLF";
+                /** @description Provider-side SportEvent identifier; resolved to internal SportEvent.id before persistence, so persistence is filtered by event. */
+                externalEventId: string;
+                rounds: {
+                    /** @description Provider-side participant identifier; resolved to SportEventParticipant.id before persistence. */
+                    participantExternalId: string;
+                    round: number;
+                    /** @description Per-round strokes. Null when the provider only exposes cumulative scoreToPar without per-round detail. Persistence skips rounds with null strokes. */
+                    strokes: number | null;
+                    scoreToPar: number;
+                    /** @description Number of completed holes in this round when the provider reports an in-progress round. Playoff holes are not part of any round (#118). */
+                    thru?: number;
+                    /**
+                     * @description How the golfer's round ended, as its FIELD Game side records it; null while they are still playing it. A withdrawal is DID_NOT_FINISH, a disqualification DISQUALIFIED.
+                     * @enum {string|null}
+                     */
+                    status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
+                    /** @description True on the last round of a golfer the cut eliminated: that round is FINISHED, and the cut is their standing's (ELIMINATED). Left out otherwise. */
+                    missedCut?: boolean;
+                    /** Format: date-time */
+                    completedAt?: string;
+                    /** @description The golfer's place on the leaderboard where the feed states one (#2352); the same on each of the golfer's rounds. Left out when the feed states none (a golfer out at the cut, or no place yet): the place is then worked out from to-par. */
+                    place?: {
+                        /** @description The golfer's place on the event's leaderboard, as the feed states it. */
+                        position: number;
+                        /** @description True when the feed shows the place as shared ("T4"). */
+                        tied: boolean;
+                    };
+                }[];
+                /** @description The feed calls the tournament final (#2013): its slot completes on it. Absent or false while it is played. */
+                final?: boolean;
+                /** @description The feed called the tournament off, cancelled or abandoned (18.A): its FIELD Games not yet completed are cancelled, so a slot none of whose rounds was completed is CANCELLED. Absent or false otherwise. */
+                cancelled?: boolean;
+            } | {
+                /** @enum {string} */
+                category: "GAME";
+                games: {
+                    /** @description Provider-side game identifier; the Game mapped to it takes its score (#2007). */
+                    providerGameId: string;
+                    /** @description The game's number in its best-of series, in the order the provider plays them (#2007); left out for a single game, which is its match's Game 1. */
+                    gameNumber?: number;
+                    /** @description Provider-side identifier of the team the provider lists at home. */
+                    homeTeamExternalId: string;
+                    /** @description Provider-side identifier of the team the provider lists away. */
+                    awayTeamExternalId: string;
+                    /**
+                     * Format: date-time
+                     * @description When the game kicks off, where the feed says (10h.2d). A competition whose field comes from its seats links a game to its match only if it kicks off after both sides were set, so a game without it is not linked there.
+                     */
+                    scheduledAt?: string;
+                    /** @enum {string} */
+                    state: "SCHEDULED" | "IN_PROGRESS" | "FINAL" | "POSTPONED" | "CANCELLED";
+                    /** @description The home team's score; null before the game starts. */
+                    homeScore: number | null;
+                    /** @description The away team's score; null before the game starts. */
+                    awayScore: number | null;
+                    /** @description The home team's shoot-out score, for a game level after extra time and settled by a shoot-out (#1532); left out or null otherwise. */
+                    homeShootoutScore?: number | null;
+                    /** @description The away team's shoot-out score, beside `homeShootoutScore`. */
+                    awayShootoutScore?: number | null;
+                    /** @description Each period the feed says is over, with both teams' points in it (#2476), and the one in play only once the game is FINAL; left out where the feed sends no period scores. A FINAL game's periods are checked against its slot's period count and its total before they are written. */
+                    periodScores?: {
+                        /** @enum {string} */
+                        kind: "REGULAR" | "OVERTIME";
+                        /** @description The period's number within its kind: the first quarter is REGULAR 1, the first overtime OVERTIME 1. */
+                        periodNumber: number;
+                        /** @description The points the team the provider lists at home scored in the period. */
+                        home: number;
+                        /** @description The points the team the provider lists away scored in the period. */
+                        away: number;
+                    }[];
+                }[];
+            } | {
+                /** @enum {string} */
+                category: "RACE";
+                /** @description Provider-side SportEvent identifier; resolved to internal SportEvent.id before persistence, so persistence is filtered by event. */
+                externalEventId: string;
+                sessions: {
+                    providerSessionId: string;
+                    /** @description The session's type, exactly as the provider sends it ("Race"). */
+                    sessionType: string;
+                    /** Format: date-time */
+                    startsAt: string | null;
+                    /** @description Whether the provider marks the session final: its results are official. */
+                    isOfficial: boolean;
+                    runners: {
+                        /** @description Provider-side runner identifier; resolved to the event's field before persistence. */
+                        participantExternalId: string;
+                        /**
+                         * @description How the runner's session ended: FINISHED with a place, or how they went out.
+                         * @enum {string}
+                         */
+                        status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START";
+                        /** @description The runner's finishing place; null unless FINISHED. */
+                        position: number | null;
+                    }[];
+                }[];
+            };
+        } | {
+            /** @enum {string} */
+            kind: "ROSTER";
+            /**
+             * @description The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
+             * @enum {number}
+             */
+            shapeVersion: 1;
+            /**
+             * @description The provider the document is loaded for.
+             * @enum {string}
+             */
+            providerCode: "BALLDONTLIE" | "POOLMASTER";
+            /** @description That provider's own code for the league (a ProviderLeague's code). */
+            providerLeagueCode: string;
+            /** @description The provider's own id for the Season the document covers (a Season's provider id). */
+            providerSeasonId: string;
+            /** @description Every player of the league's roster for the Season. */
+            players: {
+                /** @description The provider's own id for the player. */
+                externalId: string;
+                name: string;
+                /** @description The provider's id for the player's team; null when they are on no team, or on several with none stated (teamsUnstated). */
+                teamExternalId: string | null;
+                /**
+                 * @description True when the provider lists the player on several teams and does not say which is theirs now. Left out otherwise.
+                 * @enum {boolean}
+                 */
+                teamsUnstated?: true;
+                /** @description The team's name as the provider states it with the player; null when it states none. */
+                teamName: string | null;
+                /** @description The provider's code for the player's position, mapped by the league's position provider mappings; null when it states none. */
+                positionCode: string | null;
+                /** @description The player's ids at other providers, where this provider states them. Left out where it states none. */
+                readonly crossReferenceIds?: {
+                    /** @enum {string} */
+                    providerCode: "BALLDONTLIE" | "POOLMASTER";
+                    externalId: string;
+                }[];
+            }[];
+        } | {
+            /** @enum {string} */
+            kind: "BOX_SCORES";
+            /**
+             * @description The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
+             * @enum {number}
+             */
+            shapeVersion: 1;
+            /**
+             * @description The provider the document is loaded for.
+             * @enum {string}
+             */
+            providerCode: "BALLDONTLIE" | "POOLMASTER";
+            /** @description That provider's own code for the league (a ProviderLeague's code). */
+            providerLeagueCode: string;
+            /** @description The id the event's syncs read it by: the provider's own id for the event, or, for a league whose events are found by their Season's slots, the provider's id for the Season. A document keyed by a Season's id holds the Season's games, and each event takes the games its slots place. */
+            eventReadId: string;
+            /** @description Every player's line in each of the event's games the provider has a box score for. */
+            lines: {
+                /** @description The provider's own id for the game. */
+                providerGameId: string;
+                /** @description The provider's own id for the player. */
+                playerExternalId: string;
+                /** @description The player's name as the provider states it with the line; null where it states none. */
+                playerName: string | null;
+                /** @description The provider's id for the team the player played for in this game; null where it names none. */
+                teamExternalId: string | null;
+                /** @description Each stat the provider states a value for; a stat it leaves out is not here. */
+                readonly stats: {
+                    /** @enum {string} */
+                    stat: "PASSING_TOUCHDOWNS" | "RUSHING_TOUCHDOWNS" | "RECEIVING_TOUCHDOWNS" | "RECEPTIONS" | "PASSING_YARDS" | "RUSHING_YARDS" | "RECEIVING_YARDS" | "POINTS" | "REBOUNDS" | "ASSISTS" | "GOALS" | "SHOTS_ON_GOAL" | "SHOTS_ON_TARGET" | "TOTAL_BASES" | "RUNS" | "RUNS_BATTED_IN" | "WALKS" | "STOLEN_BASES";
+                    value: number;
+                }[];
+            }[];
+        };
+        /** @description What loading a provider document did. */
+        ProviderDocumentLoadResponse: {
+            /**
+             * Format: uuid
+             * @description The stored document.
+             */
+            providerDocumentId: string;
+            /** @description How many syncs of the document's kind the load queued: one for each Season or event it is for. Follow them on Activity. */
+            syncsQueued: number;
         };
         /** @enum {string} */
         ClientLogLevel: "debug" | "info" | "warn" | "error" | "fatal";
@@ -52089,6 +52984,183 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    createProviderLeague: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The Provider row (ProviderSettingsDto.id). */
+                providerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProviderLeagueRequest"];
+            };
+        };
+        responses: {
+            /** @description A provider league as saved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderLeagueResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    loadProviderDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProviderDocument"];
+            };
+        };
+        responses: {
+            /** @description What loading a provider document did. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderDocumentLoadResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

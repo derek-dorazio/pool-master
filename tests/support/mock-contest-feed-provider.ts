@@ -153,23 +153,6 @@ export class MockContestFeedAdapter implements SportDataProvider, ProviderPayloa
     };
   }
 
-  async getParticipants(sport: Sport): Promise<ProviderParticipant[]> {
-    const eventParticipants = await this.mapScenarioEventDetails(sport, undefined, (_scenarioId, detail) =>
-      resolveParticipants(detail).map((contestant) =>
-        toProviderParticipant(this.providerId, detail.sport, contestant),
-      ),
-    );
-    const seen = new Map<string, ProviderParticipant>();
-
-    for (const participants of eventParticipants) {
-      for (const participant of participants) {
-        seen.set(participant.externalId, participant);
-      }
-    }
-
-    return Array.from(seen.values());
-  }
-
   // Thin mapper only — no branching on `options.mockEventState`, no score
   // math, no fallback for a missing/malformed field. The mock provider (see
   // `GolfLiveState` in scenario-store.ts) owns all deterministic scenario
@@ -395,13 +378,6 @@ function toProviderParticipant(
     ranking: contestant.ranking,
     seed: contestant.seed,
     odds: typeof contestant.odds === 'number' && eventExternalId !== undefined ? { toWin: contestant.odds, eventExternalId } : undefined,
-    metadata: {
-      participantStatus: contestant.participantStatus,
-      ranking: contestant.ranking,
-      score: contestant.score,
-      result: contestant.result,
-      note: contestant.note,
-    },
   };
 }
 

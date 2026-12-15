@@ -169,7 +169,7 @@ describe('RootAdminProvidersPage', () => {
 
   it('saves only the provider settings changed on Edit, then shows the view again', async () => {
     seed();
-    mocks.updateProviderSettings.mockResolvedValue({ data: { provider: providerSettingsFixture({ requestsPerMinute: 600 }) } });
+    mocks.updateProviderSettings.mockResolvedValue({ data: { provider: providerSettingsFixture({ connection: { baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600, webhookPollMinutes: 15, webhookRoundPollMinutes: 2 } }) } });
     renderPage();
 
     await userEvent.click(await screen.findByTestId('root-admin-provider-balldontlie'));
@@ -181,7 +181,7 @@ describe('RootAdminProvidersPage', () => {
 
     await waitFor(() => expect(mocks.updateProviderSettings).toHaveBeenCalledWith(expect.objectContaining({
       path: { providerId: providerSettingsFixture().id },
-      body: { requestsPerMinute: 600 },
+      body: { connection: { requestsPerMinute: 600 } },
     })));
     expect(await screen.findByTestId('root-admin-provider-dialog-edit')).toBeInTheDocument();
   });

@@ -136,11 +136,11 @@ describe('BalldontlieAdapter (NHL)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const teams = await harness.adapter.getParticipants(Sport.HOCKEY);
+    const teams = await harness.adapter.getLeagueParticipants(Sport.HOCKEY, { providerLeagueCode: 'nhl', providerSeasonId: '2025' });
 
     expect(teams).toHaveLength(17);
     expect(teams.map((team) => team.externalId)).toContain('45');
-    expect(teams[0]).toMatchObject({ externalId: '1', name: 'Washington Capitals', sport: Sport.HOCKEY, metadata: {} });
+    expect(teams[0]).toMatchObject({ externalId: '1', name: 'Washington Capitals', sport: Sport.HOCKEY });
     expect(requestLine(harness.api)).toEqual(['/nhl/v1/teams?per_page=100']);
   });
 

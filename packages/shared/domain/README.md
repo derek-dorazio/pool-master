@@ -154,6 +154,7 @@ A fact the database stores is written by one service; every other caller goes th
 | Player tier sets (a slot's PLAYER set: the players of the teams still in, by rating, laid out by the league's `playerPlatformTierProfileId`) | `PlayerTierSetService` (`events/player-tier-set-service.ts`), run by the BUILD_PLAYER_TIER_SETS job; written only through `PrismaPlayerTierSetRepository` |
 | Tiers and prices of a field | `SportEventTierService` (`events/sport-event-tier-service.ts`) (called by the field sync through `SyncedFieldValuationService`, `events/synced-field-valuation.ts`) |
 | Sync findings | `ProviderSyncFindingService` (`ingestion/findings/provider-sync-finding-service.ts`) |
+| Loaded provider documents: storing one and starting its syncs (#3282) | `ProviderDocumentService` (`ingestion/provider-document-service.ts`); a document's shape per kind is its schema, `ProviderDocumentSchema` in the shared DTOs |
 | Contest standings and settlement | `ContestSettlementService` (`contests/contest-settlement-service.ts`) |
 | Cups and the championship | `CupService` (`cups/service.ts`: whether a cup is shown, over or due, `crowningOf`, and what holds a finished cup, `crowningHoldOf`), `contestCountsInCup` (`cup-counting.ts`: whether a contest counts in a cup), `CupCrowningService` (`cups/cup-crowning-service.ts`: crowning), `ChampionshipService` (`championship/service.ts`), `ChampionshipYearCloseService` (`championship/year-close-service.ts`) |
 | What a league's plan allows | `PlanEntitlementsService` (`plans/plan-entitlements-service.ts`) |

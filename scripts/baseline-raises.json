@@ -3299,6 +3299,18 @@
       "key": "isLineupComplete",
       "now": 0,
       "reason": "retired by #3162"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "getParticipants",
+      "now": 0,
+      "reason": "retired by #3282"
+    },
+    {
+      "file": "scripts/schema-shapes.json",
+      "key": "json:ProviderDocument.document",
+      "now": 1,
+      "reason": "new column of #3282: a loaded provider document kept whole as its kind's wire form, one zod schema per kind, allowed by the architecture verdict of 2026-12-15 on #3282"
     }
   ]
 }

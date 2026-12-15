@@ -67,7 +67,6 @@ describe('NCAA men\'s basketball teams', () => {
       name: 'Duke Blue Devils',
       abbreviation: 'DUKE',
       conference: { providerCode: '7' },
-      metadata: {},
     });
   });
 
@@ -160,7 +159,7 @@ describe('the NCAA women\'s tournament, whose bracket numbers the First Four rou
 
   it('lists a women\'s team under the feed\'s raw id with the women\'s tour, apart from the men\'s team of the same school', () => {
     const [, duke] = ncaaTeamListSchema.parse(readBalldontlieFixture('ncaaw', 'teams.json')).data;
-    expect(toNcaaTeamParticipant(NCAA_WOMEN, Sport.BASKETBALL, duke)).toMatchObject({ externalId: '150', name: 'Duke Blue Devils', abbreviation: 'DUKE', metadata: {} });
+    expect(toNcaaTeamParticipant(NCAA_WOMEN, Sport.BASKETBALL, duke)).toMatchObject({ externalId: '150', name: 'Duke Blue Devils', abbreviation: 'DUKE' });
   });
 
   it('lists the round 0 First Four\'s teams in the field with every round 1 team, each with its seed', () => {

@@ -185,15 +185,15 @@ export class LeagueEventsSync {
     try {
       // The league's teams as the provider lists them today, with no Season of their own: the
       // current Season's team list alone, never a past or next Season's.
-      const readsCurrent = seasons.some((season) => season.id === sportLeague.currentSeasonId);
-      const teams = readsCurrent ? await this.options.seasonSchedule.listLeagueTeams(sportLeague.id) : [];
+      const current = seasons.find((season) => season.id === sportLeague.currentSeasonId);
+      const teams = current === undefined ? [] : await this.options.seasonSchedule.listLeagueTeams(sportLeague.id, current.providerSeasonId);
       // Each calendar-week competition's first game, once it is played: the slot read below dates
       // its weeks from it (#2142).
       await this.options.firstGames.readFirstGames(sportLeague.id, selected.id);
       // The weeks a short rating window still needs Games from (#2030, 26.4), newest first: the
       // newest with no event has it made now, one a run, and the next run names the next week while
       // a window is still short.
-      const ratingWeeks = readsCurrent ? await this.options.ratingWindow.windowSlotsNeeded(sportLeague.id) : [];
+      const ratingWeeks = current !== undefined ? await this.options.ratingWindow.windowSlotsNeeded(sportLeague.id) : [];
       const ratingWeek = ratingWeeks.find((week) => week.event === null);
       for (const [index, season] of seasons.entries()) {
         // A Season's reads can wait on the provider's rate limit, so each later Season starts on a

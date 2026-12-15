@@ -44,6 +44,7 @@ import {
   buildLockTimeService,
   buildParticipantService,
   buildPredictionService,
+  buildProviderDocumentService,
   buildProviderSettingsService,
   buildProviderSyncFindingService,
   buildProviderSyncRunLedger,
@@ -527,6 +528,7 @@ export async function integrationProviderSettings(prisma: PrismaClient, registry
     webhookProviderIds: () => webhooks.onProviderIds(),
     providers: providerLookupOf(store, registry),
     settingsService: buildProviderSettingsService(adapters, { store, webhooks }),
+    documentService: buildProviderDocumentService(adapters, { providers: store, jobs: integrationBackgroundJobs(prisma).queue, now: () => new Date() }),
   };
 }
 

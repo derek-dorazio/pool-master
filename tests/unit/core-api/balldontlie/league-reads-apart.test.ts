@@ -3,10 +3,8 @@ import { z } from 'zod';
 import { Sport } from '../../../../packages/shared/domain';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { ProviderLeagueRefusedError, ProviderLeagueUnknownError } from '../../../../packages/core-api/src/modules/ingestion/core/provider-interface';
-import { ProviderRateLimitedError } from '../../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { createFakeBalldontlie, pagedRoute, type FakeBalldontlie, type FakeRoute } from '../../../support/balldontlie-fake-api';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
-import { fakeLogger } from '../../../support/fake-logger';
 import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
 import { reg, mappedSeasonTypes } from '../../../support/provider-places';
@@ -26,15 +24,12 @@ const NOW = Date.UTC(2026, 10, 10);
 
 const refused: FakeRoute = () => ({ status: 401, body: { error: 'Unauthorized' } });
 const failing: FakeRoute = () => ({ status: 400, body: { error: 'Bad request' } });
-/** A 429 asking for a minute, longer than one call waits, so the call ends rate limited at once. */
-const rateLimited: FakeRoute = () => ({ status: 429, body: { error: 'Too many requests' }, headers: { 'retry-after': '60' } });
 
 const nflRoutes: Record<string, FakeRoute> = {
   '/nfl/v1/games': pagedRoute(z.object({ data: z.array(z.looseObject({ id: z.number() })) }).parse(readBalldontlieFixture('nfl', 'games-2026-week-12.json')).data),
   '/nfl/v1/standings': () => ({ body: { data: [] } }),
   '/nfl/v1/teams': () => ({ body: readBalldontlieFixture('nfl', 'teams.json') }),
 };
-const nflTeamCount = z.object({ data: z.array(z.unknown()) }).parse(readBalldontlieFixture('nfl', 'teams.json')).data.length;
 const freePlan: Record<string, FakeRoute> = { ...nflRoutes, '/ncaaf/v1/games': refused, '/ncaaf/v1/teams': refused };
 
 function setup(routes: Record<string, FakeRoute>, logger?: FastifyBaseLogger, league: string[] = ['nfl', 'ncaaf'], enabled?: readonly string[]): { adapter: BalldontlieAdapter; api: FakeBalldontlie; restore: () => void } {
@@ -65,45 +60,6 @@ const pathsRead = (api: FakeBalldontlie) => [...new Set(api.requests.map((reques
 describe('BalldontlieAdapter reads each league of a sport on its own', () => {
   let restore: (() => void) | undefined;
   afterEach(() => restore?.());
-
-  it('still lists the NFL\'s teams when the plan refuses college football\'s, and warns naming the refused league by its row\'s name and code', async () => {
-    const logger = fakeLogger();
-    const harness = setup(freePlan, logger);
-    restore = harness.restore;
-
-    const teams = await harness.adapter.getParticipants(Sport.FOOTBALL);
-
-    expect(teams).toHaveLength(nflTeamCount);
-    expect(logger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'balldontlie.league.unavailable', sport: Sport.FOOTBALL, league: 'College Football', providerLeagueCode: 'ncaaf', read: 'participants', refused: true, status: 401, path: expect.stringContaining('/ncaaf/v1/teams') as unknown }),
-      expect.any(String),
-    );
-  });
-
-  it('leaves out a league whose teams read fails for any other reason too, marked as not refused', async () => {
-    const logger = fakeLogger();
-    const harness = setup({ ...nflRoutes, '/ncaaf/v1/teams': failing }, logger);
-    restore = harness.restore;
-
-    await expect(harness.adapter.getParticipants(Sport.FOOTBALL)).resolves.toHaveLength(nflTeamCount);
-    expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ providerLeagueCode: 'ncaaf', refused: false, status: 400 }), expect.any(String));
-  });
-
-  it('fails the sport\'s teams as rate limited when one league\'s read is rate limited, rather than syncing a partial list', async () => {
-    const logger = fakeLogger();
-    const harness = setup({ ...nflRoutes, '/ncaaf/v1/teams': rateLimited }, logger);
-    restore = harness.restore;
-
-    await expect(harness.adapter.getParticipants(Sport.FOOTBALL)).rejects.toBeInstanceOf(ProviderRateLimitedError);
-    expect(logger.warn).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'balldontlie.league.unavailable' }), expect.any(String));
-  });
-
-  it('fails the sport\'s teams as before when every one of its leagues is refused', async () => {
-    const harness = setup({ '/nfl/v1/teams': refused, '/ncaaf/v1/teams': refused });
-    restore = harness.restore;
-
-    await expect(harness.adapter.getParticipants(Sport.FOOTBALL)).rejects.toThrow('/nfl/v1/teams');
-  });
 
   it('reads only the league with the code asked for, so the NFL year import never asks for college football', async () => {
     const harness = setup(freePlan);

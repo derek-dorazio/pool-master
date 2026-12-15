@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import { ScoringDefinition } from '@poolmaster/contract';
 import {
+  ContestScoringRequestSchema,
   ContestScoringSettingsSchema,
   CorrectPickSettingsSchema,
   FinishPositionPointsSettingsSchema,
@@ -39,6 +40,8 @@ export type ContestScoringBoundsDto = z.infer<typeof ContestScoringBoundsDtoSche
 
 registerSchema('ContestScoringDto', ContestScoringDtoSchema);
 registerSchema('ContestScoringBoundsDto', ContestScoringBoundsDtoSchema);
+// The scoring a commissioner sends, named so the web types its draft with the SDK's own (#3162 D3).
+registerSchema('ContestScoringRequest', ContestScoringRequestSchema);
 
 // The scoring settings a form edits, named so it reads their bounds from the generated schemas (#3162 D3).
 registerSchema('FinishPositionPointsSettings', FinishPositionPointsSettingsSchema);

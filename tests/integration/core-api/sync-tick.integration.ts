@@ -3,6 +3,7 @@
  * plays next, the linked events whose Games are due or in play, each subject's latest job, and the
  * tick's one write, at a fixed few statements however many leagues and events there are. No mocks.
  */
+import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { SyncedLeagueRef } from '@poolmaster/shared/db';
@@ -380,6 +381,7 @@ describe('one sync tick', () => {
       leagueSendsNotifications: () => true,
       statCorrectionHours: () => undefined,
       providerHasPlayerStats: () => true,
+      providerSyncsOnSchedule: () => true,
       jobLock: heldHere(),
       now: () => NOW,
     }));
@@ -516,7 +518,7 @@ describe('the Games that may be overdue (#2013)', () => {
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(getAppPrisma()),
-      providers: { all: () => [{ ...provider, leagues: [] }] },
+      providers: { all: () => [balldontlieTestProvider({ id: provider.id, leagues: [] })] },
       participants: new ParticipantService(new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), new PrismaParticipantProviderMappingRepository(getAppPrisma()), testDomainEvents(), () => new Date()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(getAppPrisma()),
       now: () => now,
@@ -535,6 +537,7 @@ describe('the Games that may be overdue (#2013)', () => {
       leagueSendsNotifications: () => true,
       statCorrectionHours: () => undefined,
       providerHasPlayerStats: () => true,
+      providerSyncsOnSchedule: () => true,
       jobLock: heldHere(),
       now: () => now,
     }));

@@ -101,7 +101,6 @@ export function toNcaafTeamParticipant(sport: Sport, team: NcaafTeam, path: stri
     name: required(team.full_name, path, `team ${String(id)}`, 'full_name'),
     ...(team.abbreviation ? { abbreviation: team.abbreviation } : {}),
     ...teamConference(team.conference),
-    metadata: {},
   };
 }
 

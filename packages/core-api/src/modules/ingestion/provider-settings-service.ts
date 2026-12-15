@@ -4,11 +4,13 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { ProviderSettingsRepository } from '@poolmaster/shared/db';
-import type {
-  ProviderLeagueSettings,
-  ProviderLeagueSettingsUpdate,
-  ProviderSettings,
-  ProviderSettingsUpdate,
+import {
+  isConnectedProvider,
+  type ProviderLeagueSettings,
+  type ProviderLeagueSettingsCreate,
+  type ProviderLeagueSettingsUpdate,
+  type ProviderSettings,
+  type ProviderSettingsUpdate,
 } from '@poolmaster/shared/domain';
 import type { ProviderSettingsStore } from './provider-settings-store';
 import type { ProviderWebhookSwitch } from './provider-webhook-switch';
@@ -16,11 +18,17 @@ import type { ProviderWebhookSwitch } from './provider-webhook-switch';
 export type ProviderSettingsErrorCode =
   | 'PROVIDER_NOT_FOUND'
   | 'PROVIDER_LEAGUE_NOT_FOUND'
+  | 'PROVIDER_LEAGUES_NOT_ADDABLE'
+  | 'PROVIDER_LEAGUE_CODE_TAKEN'
+  | 'PROVIDER_NOT_CALLED'
   | 'PROVIDER_WEBHOOK_SECRET_MISSING';
 
 const STATUS_BY_CODE: Record<ProviderSettingsErrorCode, number> = {
   PROVIDER_NOT_FOUND: 404,
   PROVIDER_LEAGUE_NOT_FOUND: 404,
+  PROVIDER_LEAGUES_NOT_ADDABLE: 422,
+  PROVIDER_LEAGUE_CODE_TAKEN: 409,
+  PROVIDER_NOT_CALLED: 422,
   PROVIDER_WEBHOOK_SECRET_MISSING: 422,
 };
 
@@ -35,7 +43,7 @@ class ProviderSettingsError extends Error {
 }
 
 export interface ProviderSettingsServiceDeps {
-  repository: Pick<ProviderSettingsRepository, 'findById' | 'update' | 'updateLeague'>;
+  repository: Pick<ProviderSettingsRepository, 'findById' | 'update' | 'updateLeague' | 'createLeague'>;
   store: Pick<ProviderSettingsStore, 'replace'>;
   webhooks: Pick<ProviderWebhookSwitch, 'isSecretSet'>;
   logger?: FastifyBaseLogger;
@@ -48,13 +56,20 @@ export class ProviderSettingsService {
   /**
    * Saves a provider's settings, with whether its secret is set. 404 PROVIDER_NOT_FOUND; 422
    * PROVIDER_WEBHOOK_SECRET_MISSING when its webhooks would be
-   * switched on while its signing secret is not set here.
+   * switched on while its signing secret is not set here; 422 PROVIDER_NOT_CALLED when a provider
+   * with no connection would have one changed or its webhooks switched on.
    */
   async updateProvider(providerId: string, updates: ProviderSettingsUpdate): Promise<{ provider: ProviderSettings; webhookSecretSet: boolean }> {
-    if (updates.webhooksEnabled === true) {
+    if (updates.webhooksEnabled === true || updates.connection !== undefined) {
       const current = await this.deps.repository.findById(providerId);
       if (current === null) throw notFound(providerId);
-      if (!this.deps.webhooks.isSecretSet(current.code)) {
+      if (!isConnectedProvider(current)) {
+        throw new ProviderSettingsError(
+          `${current.name} is not called over the network, so it has no connection to change and takes no webhooks.`,
+          'PROVIDER_NOT_CALLED',
+        );
+      }
+      if (updates.webhooksEnabled === true && !this.deps.webhooks.isSecretSet(current.code)) {
         this.deps.logger?.warn(
           { action: 'ingestion.providerSettings.webhookSecretMissing', providerId, providerCode: current.code },
           'Refused to switch a provider\'s webhooks on while its signing secret is not set',
@@ -73,6 +88,30 @@ export class ProviderSettingsService {
       'Updated a provider\'s settings',
     );
     return { provider: saved, webhookSecretSet: this.deps.webhooks.isSecretSet(saved.code) };
+  }
+
+  /**
+   * Adds a league to a provider whose reads return loaded documents (#3282), which this task
+   * serves from its next read of the rows on. 404 PROVIDER_NOT_FOUND; 422
+   * PROVIDER_LEAGUES_NOT_ADDABLE for a provider the API calls over the network, whose leagues are
+   * the ones its adapter reads; 409 PROVIDER_LEAGUE_CODE_TAKEN.
+   */
+  async createLeague(providerId: string, league: ProviderLeagueSettingsCreate): Promise<ProviderLeagueSettings> {
+    const provider = await this.deps.repository.findById(providerId);
+    if (provider === null) throw notFound(providerId);
+    if (isConnectedProvider(provider)) {
+      throw new ProviderSettingsError(`${provider.name}'s leagues are the ones its feed reads, so none can be added.`, 'PROVIDER_LEAGUES_NOT_ADDABLE');
+    }
+    const saved = await this.deps.repository.createLeague(providerId, league);
+    if (saved === 'CODE_TAKEN') {
+      throw new ProviderSettingsError(`${provider.name} already has a league with the code "${league.code}".`, 'PROVIDER_LEAGUE_CODE_TAKEN');
+    }
+    this.deps.store.replace({ ...provider, leagues: [...provider.leagues, saved] });
+    this.deps.logger?.info(
+      { action: 'ingestion.providerSettings.leagueCreated', providerId, providerLeagueId: saved.id, providerLeagueCode: saved.code },
+      'Added a league to a provider',
+    );
+    return saved;
   }
 
   /** Saves one of a provider's leagues. 404 PROVIDER_LEAGUE_NOT_FOUND when the provider has no such league. */

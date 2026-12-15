@@ -46,6 +46,7 @@ import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, in
 import { createSlottedEvent } from '../../support/slotted-events';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+import { eventsReadBy } from '../../support/event-read-id';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -387,7 +388,7 @@ async function backfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>>) {
     jobHistory: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())),
     providerIdOf: () => provider.id,
     boxScores: {
-      syncGames: async (_sportLeagueId, gameIds) => {
+      syncGames: async (_sportLeagueId, _sportEventId, gameIds) => {
         asked.push([...gameIds]);
         const week = fixture.weeks.findIndex((candidate) => candidate.games.some((game) => gameIds.includes(game.id))) + 1;
         await fixture.boxScore(week, () => 6);
@@ -481,7 +482,8 @@ async function chainedBackfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>
     now: () => new Date(),
     sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     providers: { all: () => [balldontlieTestProvider({ hasPlayerStats: true })] },
-    boxScoreSource: { listBoxScores: async (_sportLeagueId, providerGameIds) => lines(providerGameIds) },
+    sportEvents: eventsReadBy('2026'),
+    boxScoreSource: { listBoxScores: async (_sportLeagueId, _eventReadId, providerGameIds) => lines(providerGameIds) },
     stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     findings: integrationSyncFindings(),
     domainEvents: testDomainEvents(),
