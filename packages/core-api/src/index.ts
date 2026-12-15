@@ -110,7 +110,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     logger: app.log,
   });
   // Each Provider code's adapter is built here, once, from the code and this task's secrets (#3383): no row is read for it.
-  if (!isOpenApiExport) registerProviderAdapters(registry, adapters.providerDocuments, process.env, app.log, options.buildSportDataProviders, (code) => providerRateLimits.observerFor(code));
+  registerProviderAdapters(registry, adapters.providerDocuments, process.env, app.log, options.buildSportDataProviders, (code) => providerRateLimits.observerFor(code));
   if (role.runsBackgroundWork) backgroundJobs.wakes(backgroundJobRunner);
   const {
     syncTick, eventLifecycleScheduler, squaresAutoDrawScheduler, sweepstakesAutoDrawScheduler,
