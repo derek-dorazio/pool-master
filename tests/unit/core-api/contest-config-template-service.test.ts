@@ -4,7 +4,7 @@
  */
 import type { ContestConfigTemplateRepository } from '@poolmaster/shared/db';
 import type { ContestConfigTemplate, ContestTemplateSlot } from '@poolmaster/shared/domain';
-import { LeaguePhase, MatchFormat, ContestType, PickEmMode, SlotKind, ScoringDefinition, TemplateCoverageMode } from '@poolmaster/shared/domain';
+import { GamePickBasis, LeaguePhase, MatchFormat, ContestType, PickEmMode, SlotKind, ScoringDefinition, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import {
   ContestConfigTemplateCoverageError,
   ContestConfigTemplateNotFoundError,
@@ -418,6 +418,21 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
         await service.updateTemplate('draw', { configuration: { ...rules, maxEntriesPerSquad: null, countedScores: 1 } });
 
         expect(store.get('draw')?.scoring).toEqual(draw().scoring);
+      });
+
+      it('refuses pick\'em settings on a survivor template, whose correct picks take no settings (422 CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH), and keeps its scoring settings-free', async () => {
+        const survivorRules = { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true } as const;
+        const survivor = () => template({
+          id: 'survivor', sportLeagueId: 'nfl', contestType: ContestType.SURVIVOR, coverageMode: TemplateCoverageMode.ALL_LISTED, slots: [nfl[2], nfl[3]],
+          rules: survivorRules,
+          scoring: { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: null },
+        });
+        const { store, service } = templateStore([survivor()], { nfl });
+        const pickEmSettings = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 1, pickBasis: GamePickBasis.STRAIGHT_UP } };
+
+        await expect(service.updateTemplate('survivor', { configuration: { ...survivorRules, maxEntriesPerSquad: null, scoring: pickEmSettings } }))
+          .rejects.toBeInstanceOf(ContestConfigTemplateScoringMismatchError);
+        expect(store.get('survivor')?.scoring).toEqual(survivor().scoring);
       });
     });
   });
