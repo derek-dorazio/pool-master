@@ -97,11 +97,45 @@ describe('Importing a provider\'s Season of events (#1253, #2003)', () => {
     }
 
     // One read of the Season's slots with their mappings and template coverage, the events and
-    // their slots in one insert each, and the slot links and dates in one transaction. Each slot
-    // whose games moved is one update with its own dates: every slot on a Season's first sync, then
-    // only those the provider reschedules.
+    // their slots in one insert each, and the slot links and dates in one transaction; then one
+    // derivation of every event created (#3117), each step reading once for all of them. Each slot
+    // whose games moved is one update with its own dates, and one with its own lock, as a lock is
+    // written once per distinct value (#2834): every slot on a Season's first sync, then only those
+    // the provider reschedules. Nothing else grows with the slate.
     const slotUpdates = (count: ReadonlyArray<readonly [string, number]>) => count.find(([statement]) => statement === 'UPDATE sport_league_season_competition_slots')?.[1];
-    expect([slotUpdates(counts[0]), slotUpdates(counts[1])]).toEqual([2, 6]);
+    expect([slotUpdates(counts[0]), slotUpdates(counts[1])]).toEqual([4, 12]);
+    const others = (count: ReadonlyArray<readonly [string, number]>) => count.filter(([statement]) => statement !== 'UPDATE sport_league_season_competition_slots');
+    expect(others(counts[1])).toEqual(others(counts[0]));
+  });
+
+  it('re-dates any number of imported events in the same number of queries: the moved slots, then one derivation of all of them (#3117)', async () => {
+    const tour = await golfTour();
+    const counts = [];
+    for (const [year, size] of [[2089, 2], [2090, 6]] as const) {
+      const { sportEvents } = integrationSportEventServices();
+      const sportLeagueSeasonId = await fixtureSeasonId(getPrisma(), tour.id, year);
+      const slate = providerSlate(size, year);
+      await slotsFor(tour, sportLeagueSeasonId, slate);
+      const season = { sportLeagueId: tour.id, sportLeagueSeasonId, providerId: PROVIDER_ID, sportLeagueProviderMappingId: tour.sportLeagueProviderMappingId };
+      await sportEvents.importProviderSeason({ ...season, providerEvents: slate });
+      // The provider moves every tournament a day later.
+      const later = (at: Date) => new Date(at.getTime() + DAY);
+      const moved = slate.map((event) => ({
+        ...event,
+        startDate: later(event.startDate),
+        endDate: later(event.endDate),
+        providerSlots: event.providerSlots.map((play) => ({ ...play, startsAt: later(play.startsAt), endsAt: later(play.endsAt) })),
+      }));
+      const { result: { created, skipped }, statements } = await recordStatements(() => sportEvents.importProviderSeason({ ...season, providerEvents: moved }));
+      expect([created.length, skipped.length]).toEqual([0, size]);
+      counts.push(statementCounts(statements));
+    }
+
+    // Each moved slot is one update with its new dates and one with its new lock, as a lock is
+    // written once per distinct value (#2834); the derivation of the re-dated events reads once
+    // for all of them, so nothing else grows with the slate.
+    const slotUpdates = (count: ReadonlyArray<readonly [string, number]>) => count.find(([statement]) => statement === 'UPDATE sport_league_season_competition_slots')?.[1];
+    expect([slotUpdates(counts[0]), slotUpdates(counts[1])]).toEqual([4, 12]);
     const others = (count: ReadonlyArray<readonly [string, number]>) => count.filter(([statement]) => statement !== 'UPDATE sport_league_season_competition_slots');
     expect(others(counts[1])).toEqual(others(counts[0]));
   });

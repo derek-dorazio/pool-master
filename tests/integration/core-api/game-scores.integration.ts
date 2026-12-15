@@ -556,8 +556,10 @@ describe('game scores from a provider', () => {
     const game = (id: string, home: string, away: string, homeScore: number, awayScore: number): GameScoreUpdate =>
       ({ providerGameId: id, homeTeamExternalId: teamId(home), awayTeamExternalId: teamId(away), state: ProviderGameState.FINAL, homeScore, awayScore });
     await publish(externalId, [game('s1', 'Duke', 'Houston', 70, 67), game('s2', 'Auburn', 'Florida', 80, 75)]);
-    const failing = integrationEventDerivations();
-    failing.afterWrite = () => Promise.reject(new Error('the derivation lost a deadlock'));
+    // The derivation's last step, the event's own move, loses a deadlock after its slot moved.
+    const eventLifecycle = integrationEventLifecycle();
+    eventLifecycle.applySportEventStatusTransition = () => Promise.reject(new Error('the derivation lost a deadlock'));
+    const failing = integrationEventDerivations(getAppPrisma(), { eventLifecycle });
     const final = [game('c1', 'Duke', 'Auburn', 72, 70)];
 
     await expect(publish(externalId, final, undefined, failing)).rejects.toThrow('the derivation lost a deadlock');
