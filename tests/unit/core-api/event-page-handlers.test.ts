@@ -154,6 +154,17 @@ describe('event page routes (#1181)', () => {
     await app.close();
   });
 
+  it('answers two Coming up requests that differ only in parameter order, or in a parameter the query does not name, from one kept read (#3244)', async () => {
+    const { app, computed } = await appClosingAt([inSeconds(7200)]);
+
+    await app.inject({ method: 'GET', url: '/api/v1/event-pages?sport=FOOTBALL&contestType=TIERED' });
+    await app.inject({ method: 'GET', url: '/api/v1/event-pages?contestType=TIERED&sport=FOOTBALL' });
+    await app.inject({ method: 'GET', url: '/api/v1/event-pages?sport=FOOTBALL&contestType=TIERED&ref=email' });
+
+    expect(computed()).toBe(1);
+    await app.close();
+  });
+
   it('answers a page with its next up, and keeps it no longer than the next up\'s offers show as they do (#3140)', async () => {
     const app = await appWithNextUp({ page: inSeconds(7200), superBowl: inSeconds(600) });
 

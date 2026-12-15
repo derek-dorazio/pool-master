@@ -803,6 +803,21 @@ posted start, so the same check watches the starts themselves, under the same ru
   after a kickoff the feed sent with its time (`findGamesPastKickoff`, kickoffs from 12 hours ago),
   until `GAME_OVERDUE` holds it by its league's typical length (`gameNotStartedAtKickoffHolds`). A
   day-only kickoff never raises it: its time is missing, not late. Named by the provider's game id.
+- `SLOT_NOT_SETTLED` (#3301, WARNING): a covered Season slot (an open or live contest counts it,
+  never a test slot) whose play is over by its scoring family's own rule (`isSlotPlayedNotSettled`,
+  the same `seasonSlotStatusOf` the slot status reads) and that is still not COMPLETED or CANCELLED
+  one typical game length (`typicalGameMinutes`) after play ended (`slotSettleDueSince`: the later
+  of the last Match kickoff plus a typical game and the feed's final mark, else the slot's
+  `endsAt`). One per slot, raised only by this clock-driven check (`findCoveredSlotsAwaitingSettle`).
+  Its action is the slot's own Complete move (`COMPLETE_SLOT`, `setEventSlotStatus`). Every settling
+  move resolves it in its own transaction (`moveSeasonSlotStatus`), so a rolled-back settle leaves it
+  open; a later run also resolves it once nothing holds it.
+- `NEXT_SEASON_MISSING` (#3303, WARNING, league-level): every Season of the league that has not ended
+  ends within `nextSeasonLeadDays` (one platform setting in the ingestion schedule, default 60;
+  Manage › Providers › Sync schedules) and no later Season exists (`isNextSeasonNeeded`, read from
+  `findSeasonSpans`). A league with no Season left to end is SEASON_MISSING's alone. It reads nothing from a feed, so a pushed league is held to it the same way.
+  Adding the next Season resolves it inside `createNextSeason`'s transaction; a later run also
+  resolves it once nothing holds it.
 
 **How precise a start is (#3068).** Each fed Match and Game start carries `scheduledDatePrecision`:
 `DATE_TIME` when the adapter read a time of day, `DATE` when the feed sent the day alone (the NBA's

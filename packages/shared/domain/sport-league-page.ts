@@ -16,6 +16,7 @@ import type {
   SportEventStatus,
   SportLeagueSyncHealth,
   SportLeagueSyncMode,
+  SportLeagueSyncOffReason,
 } from './enums';
 import type { AutoReleaseCheck, SportLeagueIssue } from './sport-league-overview';
 import type { EventNameFields } from './event-name';
@@ -41,6 +42,8 @@ export interface SportLeagueSync {
   kind: ProviderSyncKind;
   health: SportLeagueSyncHealth;
   mode: SportLeagueSyncMode;
+  /** Why it is off, whenever its health is OFF; null otherwise. */
+  offReason: SportLeagueSyncOffReason | null;
   lastRun: SportLeagueSyncLastRun | null;
 }
 

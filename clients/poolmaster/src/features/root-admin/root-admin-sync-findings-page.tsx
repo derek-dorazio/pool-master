@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { DataGrid, HelpTip, PageHeader, QueryState, SectionCard } from '@/features/shared/ui';
+import { DataGrid, QueryState, SectionCard } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { FindingsPageTabs } from './findings-page-tabs';
 import { syncFindingColumns, syncFindingLeagueOptions } from './sync-finding-columns';
@@ -8,6 +8,7 @@ import { SyncFindingDialog } from './sync-finding-dialog';
 import { SyncFindingRowActions } from './sync-finding-row-actions';
 import { FINDINGS_SHOW_ALL, FINDINGS_SHOW_PARAM, SYNC_FINDINGS_GRID_KEY } from './sync-findings-links';
 import { useSyncFindingCountsQuery, useSyncFindingsQuery } from './use-sync-findings';
+import { ManagePageHeader } from './manage-page-header';
 
 const NEEDS_ACTION_VIEW = 'needs-action';
 
@@ -38,19 +39,20 @@ export function RootAdminSyncFindingsPage() {
 
   return (
     <section className="space-y-6" data-testid="root-admin-sync-findings-page">
-      <PageHeader
+      <ManagePageHeader
         tabs={<FindingsPageTabs active="open" />}
         testId="root-admin-sync-findings-header"
         title="Findings"
-        titleAside={(
-          <HelpTip label="About findings" testId="root-admin-sync-findings-help">
+        help={(
+          <>
             What needs you, errors first: a participant the feed sent that nothing maps, a sync that
             failed, a provider set up wrongly. Each one is raised once and updated each time the
             sync sees it. Close it in its row with the action it offers, or open it for its
             details. Information-only findings are hidden until you show everything. Resolved
             findings are cleared after a while; open and waived ones are kept.
-          </HelpTip>
+          </>
         )}
+        helpLabel="About findings"
       />
       <SectionCard padded testId="root-admin-sync-findings" title="Open">
         <QueryState

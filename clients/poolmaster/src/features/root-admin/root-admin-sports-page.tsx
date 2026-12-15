@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { DataGrid, PageHeader, QueryState } from '@/features/shared/ui';
+import { DataGrid, QueryState } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { buildSportLeaguePath } from './manage-navigation';
 import { sportLeagueOverviewColumns } from './sport-league-overview-columns';
@@ -9,6 +9,7 @@ import { SportLeagueSettingsDialog } from './sport-league-settings-dialog';
 import { SportsPageTabs } from './sports-page-tabs';
 import { SyncRunByIdDialog } from './sync-run-by-id-dialog';
 import { useSportLeagueOverviewsQuery } from './use-sport-league-overviews';
+import { ManagePageHeader } from './manage-page-header';
 
 /**
  * /manage/sports, the root admin's landing page (#1848): one grid of every sport league, grouped
@@ -30,7 +31,9 @@ export function RootAdminSportsPage() {
 
   return (
     <section className="space-y-6" data-testid="root-admin-sports-page">
-      <PageHeader
+      <ManagePageHeader
+        help="Every sport league, its provider, sync health and what needs a root admin. › opens a league's page; Issues says what to look at first."
+        helpLabel="About sports"
         meta={overviews ? <span data-testid="root-admin-sports-counts">{sportsCountLine(overviews)}</span> : undefined}
         tabs={<SportsPageTabs active="leagues" />}
         testId="root-admin-sports-header"

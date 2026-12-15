@@ -38,6 +38,7 @@ const SCHEDULE: IngestionScheduleConfig = {
   ROSTER: { intervals: DAILY },
   BOX_SCORES: { enabled: true, intervals: LIVE },
   seasonLeadDays: 14,
+  nextSeasonLeadDays: 60,
 };
 
 // The schedule as the API reads it (#2086): whether each sync runs and has a switch is the API's word.
@@ -48,6 +49,7 @@ const SCHEDULE_READ: IngestionSchedule = {
   ROSTER: { intervals: DAILY, runs: true, switchable: false },
   BOX_SCORES: { enabled: true, intervals: LIVE, runs: true, switchable: true },
   seasonLeadDays: 14,
+  nextSeasonLeadDays: 60,
 };
 const EVENTS_OFF: IngestionSchedule = { ...SCHEDULE_READ, EVENTS: { enabled: false, intervals: HOURLY, runs: false, switchable: true } };
 
@@ -153,7 +155,7 @@ describe('RootAdminProvidersPage', () => {
     expect(dialog.getByTestId('root-admin-provider-dialog-base-url')).toHaveTextContent('https://api.balldontlie.io');
     expect(dialog.getByTestId('root-admin-provider-dialog-poll')).toHaveTextContent('15 minutes');
     expect(dialog.queryByTestId('root-admin-provider-dialog-priority')).not.toBeInTheDocument();
-    expect(dialog.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Change provider settings' })).toBeInTheDocument();
     await userEvent.click(dialog.getByTestId('root-admin-provider-dialog-help'));
     expect(await screen.findByText(/stay in Secrets Manager/)).toBeInTheDocument();
     expect(mocks.listProviders).toHaveBeenCalledTimes(1);
@@ -234,7 +236,7 @@ describe('RootAdminProvidersPage', () => {
 
     await userEvent.click(await screen.findByTestId('root-admin-provider-mock'));
     const dialog = within(await screen.findByTestId('root-admin-provider-dialog'));
-    expect(dialog.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(dialog.queryByRole('button', { name: 'Change provider settings' })).not.toBeInTheDocument();
     expect(dialog.getByRole('button', { name: 'Check now' })).toBeInTheDocument();
   });
 
@@ -344,6 +346,23 @@ describe('RootAdminProvidersPage', () => {
     await userEvent.click(screen.getByTestId('root-admin-season-lead-dialog-save'));
 
     await waitFor(() => expect(mocks.updateIngestionSchedule).toHaveBeenCalledWith(expect.objectContaining({ body: { seasonLeadDays: 21 } })));
+  });
+
+  it('says how long before a Season ends Findings asks for the next Season, and Next-Season lead saves only the new lead', async () => {
+    seed();
+    mocks.updateIngestionSchedule.mockResolvedValue({ data: { ...SCHEDULE_READ, nextSeasonLeadDays: 90 } });
+    renderPage();
+
+    expect(await screen.findByTestId('root-admin-next-season-lead')).toHaveTextContent("Findings asks for a league's next Season 60 days before its Season ends.");
+    await userEvent.click(screen.getByTestId('root-admin-next-season-lead-open'));
+    expect(await screen.findByTestId('root-admin-next-season-lead-dialog-lead')).toHaveTextContent('60 days before a Season ends');
+    await userEvent.click(screen.getByTestId('root-admin-next-season-lead-dialog-edit'));
+    const days = screen.getByTestId('root-admin-next-season-lead-dialog-days');
+    await userEvent.clear(days);
+    await userEvent.type(days, '90');
+    await userEvent.click(screen.getByTestId('root-admin-next-season-lead-dialog-save'));
+
+    await waitFor(() => expect(mocks.updateIngestionSchedule).toHaveBeenCalledWith(expect.objectContaining({ body: { nextSeasonLeadDays: 90 } })));
   });
 
   it('keeps Season lead\'s Save off for a lead that is not a whole number of 0 or more', async () => {

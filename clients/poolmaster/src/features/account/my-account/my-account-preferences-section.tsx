@@ -7,7 +7,7 @@ import { ColorScheme, TimeFormat } from '@poolmaster/shared/domain';
 import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import { updateUserPreferences, type UserDto } from '@/lib/api';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { AUTH_ME_QUERY_KEY, setAuthSessionUser } from '@/features/auth/auth-session-cache';
+import { authMeReads, setAuthSessionUser } from '@/features/auth/auth-session-cache';
 import {
   DEFAULT_DISPLAY_PREFERENCES,
   FormField,
@@ -69,7 +69,7 @@ export function MyAccountPreferencesSection({ user }: { user: UserDto }) {
       dialog.close();
       showToast({ title: displayString('page.account.preferencesPreferencesSaved'), tone: 'success' });
     },
-    invalidates: [AUTH_ME_QUERY_KEY],
+    invalidates: authMeReads(),
   });
 
   const dialog = useSectionDialog({ form, mutation, valuesNow: () => valuesOf(user) });

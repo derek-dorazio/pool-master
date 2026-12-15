@@ -16,8 +16,8 @@ import '@poolmaster/shared/dto/sport-catalog.dto';
 import '@poolmaster/shared/dto/participants.dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import type { CdnInvalidator } from '../../core/cdn-invalidator';
-import { PublicReadPath, readPublicReadCacheTtlMs } from '../../core/public-cache';
-import { ReadCache } from '../../core/read-cache';
+import { PublicReadPath } from '../../core/public-cache';
+import type { ReadCache } from '../../core/read-cache';
 import type { EventFieldCache } from '../events/event-field-cache';
 import type { SportLeagueOverviewService } from '../sport-catalog/sport-league-overview';
 import { buildSportLeagueHandlers } from './handler';
@@ -49,6 +49,8 @@ export interface SportLeaguesModuleOptions {
   cdn: CdnInvalidator;
   /** The app's one event field cache (#1163): a write here forgets what it changed. */
   eventFieldCache: EventFieldCache;
+  /** The public list this container read lately, by its filters (#1181), built by the composition root (#3244). */
+  sportLeagueListCache: ReadCache<SportLeagueListResponse>;
   /** The app's one sport league, overview, page and Season admin services (#3004). */
   sportLeagueService: SportLeagueService;
   sportLeagueOverviewService: SportLeagueOverviewService;
@@ -58,7 +60,7 @@ export interface SportLeaguesModuleOptions {
 
 export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
-  const lists = new ReadCache<SportLeagueListResponse>(readPublicReadCacheTtlMs(process.env));
+  const lists = opts.sportLeagueListCache;
   const handler = buildSportLeagueHandlers(opts.sportLeagueService, lists, opts.sportLeagueOverviewService, opts.sportLeaguePageService, opts.seasonAdminService, systemClock);
   const write: { readonly access: RouteAccess } = { access: { roles: [AccessRole.ROOT_ADMIN] } };
 

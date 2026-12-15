@@ -642,7 +642,17 @@ administration area (root admin included), reusing the same shared components.
     page reads the same for every sport. A settings dialog in Manage opens in view
     mode, its settings as facts with Close and Edit, and Edit swaps in the form
     with Cancel and Save (`DetailEditModal`). Every Manage dialog does this,
-    not only settings: a participant, a contest template, a profile. What the
+    not only settings: a participant, a contest template, a profile. The Edit
+    button is named for what its form changes ("Change tiebreaker game",
+    "Correct seed and rank"), never a bare "Edit": `DetailEditModal` requires
+    `editLabel`. Every Manage page explains itself the same way, with the (?)
+    after its title: every Manage page uses `ManagePageHeader`, which requires
+    `help`, never a plain `PageHeader` with a hand-placed `HelpTip`. The type
+    holds the (?) once a page uses it; review holds that every page does. Grid columns
+    keep their (i), and a page title names its own tab, never its parent
+    menu's. On a grid with an Issues column, Issues comes straight after the
+    name, and the name column is pinned so the reference columns are the ones
+    that scroll at 1280 wide. What the
     thing itself can do, such as an email's Preview and Send me this email, sits
     between Close and Edit (`viewActions`), never in the form. A thing with
     nothing to change has no Edit. A dialog whose actions each need a line of

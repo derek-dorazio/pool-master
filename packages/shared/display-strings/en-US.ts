@@ -452,6 +452,8 @@ export const enUS = {
       START_TIME_MISSING: 'Slot has no start time',
       GAME_KICKOFF_MISSING: 'Game has no start time',
       GAME_NOT_STARTED_AT_KICKOFF: 'Game not started at kickoff',
+      SLOT_NOT_SETTLED: 'Slot finished, not settled',
+      NEXT_SEASON_MISSING: 'Next Season needed',
       SLOT_GAMES_NOT_PLACED_AT_START: 'Slot started with no games placed',
       PERIOD_SCORES_DISAGREE: 'Period scores do not fit the game',
       CUP_CHANGED_AFTER_CROWNING: 'Crowned cup\'s contest corrected',
@@ -518,6 +520,10 @@ export const enUS = {
     SportLeagueSyncMode: {
       SCHEDULE: 'Schedule',
       WEBHOOK: 'Webhook',
+    },
+    SportLeagueSyncOffReason: {
+      LEAGUE_OFF: 'Off: the sport league is off',
+      NO_PROVIDER: 'Off: no provider',
     },
     SportLeagueIssueTargetType: {
       SYNC_RUN: 'Sync run',
@@ -2552,6 +2558,7 @@ export const enUS = {
       paymentsLoadTheLatest: 'Load the latest settings',
       paymentsAnUnknownAdmin: 'an unknown admin',
       paymentsPaymentsEdit: 'Payments · Edit',
+      paymentsTurnOnOrOff: 'Turn payments on or off',
       paymentsOffCommissionersExpand: 'Off: commissioners expand contests free and nothing is charged. On: expanding needs checkout, which is not built yet, so expansions are refused until it is.',
       paymentsAboutPayments: 'About payments',
       planPriceSubscription: 'Subscription',
@@ -2572,6 +2579,7 @@ export const enUS = {
       expansionFullAt_other: 'This contest is full at {{n}} entries.',
       paymentsUpdatedByOn: '{{name}} on',
       priceDialogEditTitle: '{{label}} · Edit',
+      priceDialogChangePrice: 'Change price',
       priceDialogEntriesIncluded: 'Entries included: {{entries}} (set in Plans)',
       priceDialogRemoveBand: 'Remove band {{number}}',
       priceDialogSaveFailed: "We could not save {{label}}'s prices.",

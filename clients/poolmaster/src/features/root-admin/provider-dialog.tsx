@@ -140,6 +140,7 @@ export function ProviderDialog({
 
   return (
     <DetailEditModal
+      editLabel="Change provider settings"
       canSave={form.formState.isValid && form.formState.isDirty}
       error={updateMutation.error}
       errorFallback="We could not save these settings."

@@ -133,10 +133,10 @@ afterEach(() => {
 });
 
 describe('RootAdminStartingSoonPage', () => {
-  it('sits on Findings as its Starting soon tab, beside Open with the API\'s count of findings that need an action', async () => {
+  it('sits on Findings as its Starting soon tab, titled for it, beside Open with the API\'s count of findings that need an action', async () => {
     renderPage();
 
-    expect(await screen.findByTestId('root-admin-starting-soon-header')).toHaveTextContent('Findings');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Starting soon' })).toBeInTheDocument();
     expect(screen.getByTestId('root-admin-findings-tab-starting-soon')).toHaveAttribute('aria-current', 'page');
     await waitFor(() => expect(screen.getByTestId('root-admin-findings-tab-open')).toHaveTextContent('4'));
   });
@@ -156,6 +156,16 @@ describe('RootAdminStartingSoonPage', () => {
 
     await waitFor(() => expect(mocks.listUpcomingStarts).toHaveBeenCalledWith(expect.objectContaining({ query: { horizon: 'NEXT_7_DAYS' } })));
     expect(mocks.listUpcomingStarts).not.toHaveBeenCalledWith(expect.objectContaining({ query: { horizon: 'NEXT_2_DAYS' } }));
+  });
+
+  it('leads its grid with the line pinned, then its watch and findings', async () => {
+    renderPage();
+
+    await screen.findByTestId('root-admin-upcoming-start-slot-late');
+    const headers = within(screen.getByTestId('root-admin-starting-soon-table')).getAllByRole('columnheader')
+      .map((header) => header.textContent);
+    expect(headers.slice(0, 3).map((text) => text.split(/\s/)[0])).toEqual(['Event', 'Watch', 'Findings']);
+    expect(screen.getAllByRole('columnheader')[0]).toHaveClass('sticky', 'left-0');
   });
 
   it('pins the slots holding a red line to the top with their Games under them, then the rest in the API order', async () => {

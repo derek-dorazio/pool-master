@@ -46,16 +46,6 @@ export const QueryKeys = {
     /** A squares contest's board (#711): its boxes, numbers and winners. */
     squaresBoard: (contestId: QueryKeyId) => ['poolmaster', 'contest', contestId, 'squares-board'] as const,
   },
-  /** A contest's entry cap and the expansions its commissioners can choose (#987). */
-  contestExpansions: {
-    detail: (leagueId: QueryKeyId, contestId: QueryKeyId) => ['poolmaster', 'contest-expansion', leagueId, contestId] as const,
-  },
-  /** Payment history lines (#987): a league's, for its commissioners, and the signed-in user's own. */
-  payments: {
-    all: ['poolmaster', 'payments'] as const,
-    league: (leagueId: QueryKeyId) => ['poolmaster', 'payments', 'league', leagueId] as const,
-    mine: ['poolmaster', 'payments', 'mine'] as const,
-  },
   managedContests: {
     all: ['poolmaster', 'managed-contest'] as const,
     byLeagueAndContest: (leagueId: QueryKeyId, contestId: QueryKeyId) =>
@@ -123,14 +113,6 @@ export const QueryKeys = {
     seasons: (sportLeagueId: QueryKeyId) => ['poolmaster', 'sport-league', sportLeagueId, 'seasons'] as const,
     /** Under `seasons`, so a new Season clears it with the list (#1995). */
     nextSeasonProposal: (sportLeagueId: QueryKeyId) => ['poolmaster', 'sport-league', sportLeagueId, 'seasons', 'next-proposal'] as const,
-    list: () => ['poolmaster', 'sport-leagues'] as const,
-  },
-  /** The public event pages (#1007): one by its address, and the active ones of a sport or all. */
-  eventPages: {
-    detail: (sportUrlSegment: string, sportLeagueUrlSegment: string, urlSegment: string) => ['poolmaster', 'event-pages', sportUrlSegment, sportLeagueUrlSegment, urlSegment] as const,
-    atSportAddress: (sportUrlSegment: string, urlSegment: string) => ['poolmaster', 'event-pages', 'at-sport-address', sportUrlSegment, urlSegment] as const,
-    /** The active pages with a slot coming, of one sport or every sport, of one contest type or every type. */
-    upcoming: (sport: string | null, contestType: string | null) => ['poolmaster', 'event-pages', 'upcoming', sport, contestType] as const,
   },
   leagues: {
     all: ['poolmaster', 'leagues'] as const,
@@ -185,13 +167,6 @@ export const QueryKeys = {
       ['poolmaster', 'invitation-preview', inviteCode] as const,
     teamOwnerPreview: (inviteCode: QueryKeyId) =>
       ['poolmaster', 'team-owner-invitation-preview', inviteCode] as const,
-  },
-  auth: {
-    me: ['poolmaster', 'auth', 'me'] as const,
-    refresh: ['poolmaster', 'auth', 'refresh'] as const,
-  },
-  emailPreferences: {
-    detail: (userId: QueryKeyId) => ['poolmaster', 'email-preferences', userId] as const,
   },
   rootAdmin: {
     eventSyncEvents: (sportLeagueSeasonId: QueryKeyId, kind: EventSyncKind) =>

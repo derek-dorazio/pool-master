@@ -152,6 +152,8 @@ const PINNED_TRANSITION_COUNTS: Array<[string, number]> = [
   ['SELECT sport_league_seasons', 2],
   ['SELECT sport_leagues', 2],
   ['SELECT sports', 2],
+  // The settle resolves the slot's own SLOT_NOT_SETTLED finding in its transaction (#3301): one guarded write, none open here.
+  ['UPDATE provider_sync_findings', 1],
   ['UPDATE sport_events', 1],
   ['UPDATE sport_league_season_competition_slots', 1], // the slot a root admin set, guarded by the status it was read in
 ];
@@ -844,6 +846,8 @@ const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
   ['SELECT sport_league_seasons', 4], // a sport is read through its event's Season and league (#2042, #2004), kept as the game result's pin says (#2089)
   ['SELECT sport_leagues', 4],
   ['SELECT sports', 4],
+  // The settle resolves the slot's own SLOT_NOT_SETTLED finding in its transaction (#3301): one guarded write, none open here.
+  ['UPDATE provider_sync_findings', 1],
   ['UPDATE sport_events', 1],
   ['UPDATE sport_league_season_competition_slots', 1], // the slot a root admin set, guarded by the status it was read in
 ];

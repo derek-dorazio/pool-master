@@ -5,8 +5,6 @@ import { assertNever, explicitOrderValues, StartWatchAction, StartWatchHorizon, 
 import {
   Chip,
   DataGrid,
-  HelpTip,
-  PageHeader,
   QueryState,
   RowActionsMenu,
   SectionCard,
@@ -31,6 +29,7 @@ import {
   type UpcomingStartRow,
 } from './upcoming-starts-rows';
 import { useSyncEventScores, useSyncLeagueSchedule, useUpcomingStartsQuery } from './use-upcoming-starts';
+import { ManagePageHeader } from './manage-page-header';
 
 /** The dialog open over the grid, for one line. */
 type OpenDialog = { kind: 'kickoff' | 'waive' | 'window' | 'games'; row: UpcomingStartRow };
@@ -101,20 +100,21 @@ export function RootAdminStartingSoonPage() {
 
   return (
     <section className="space-y-6" data-testid="root-admin-starting-soon-page">
-      <PageHeader
+      <ManagePageHeader
         tabs={<FindingsPageTabs active="starting-soon" />}
         testId="root-admin-starting-soon-header"
-        title="Findings"
-        titleAside={(
-          <HelpTip label="About starting soon" testId="root-admin-starting-soon-help">
+        title="Starting soon"
+        help={(
+          <>
             Every synced Season slot and Game posted to start in the next 2 days, or the next 7, or
             started lately, and anything
             holding an open start finding whatever its start. Red lines, pinned to
             the top, need a look now: no start time posted, or a start passed with the feed still
             saying scheduled. Each line&apos;s ⋯ holds what can be done about it. The page reads it again
             every minute.
-          </HelpTip>
+          </>
         )}
+        helpLabel="About starting soon"
       />
       <SectionCard
         padded

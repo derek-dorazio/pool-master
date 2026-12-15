@@ -57,7 +57,7 @@ beforeEach(() => {
 });
 
 describe('A Season slot opened from the Season slots', () => {
-  it('reads in full, says a date-window slot\'s window is not set yet, and offers Edit', async () => {
+  it('reads in full, says a date-window slot\'s window is not set yet, and offers Change window', async () => {
     renderSection([slot('first')]);
 
     const dialog = await openSlot('first');
@@ -66,24 +66,24 @@ describe('A Season slot opened from the Season slots', () => {
     expect(within(dialog).getByTestId(`${DIALOG}-season`)).toHaveTextContent('2028');
     expect(within(dialog).getByTestId(`${DIALOG}-competition`)).toHaveTextContent('CFP');
     expect(within(dialog).getByTestId(`${DIALOG}-window`)).toHaveTextContent('Not set yet');
-    expect(within(dialog).getByRole('button', { name: /edit/i })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Change window' })).toBeInTheDocument();
   });
 
-  it('shows a slot not placed by date window with no window and no Edit', async () => {
+  it('shows a slot not placed by date window with no window and no Change window', async () => {
     renderSection([slot('bowl', { name: 'Rose Bowl', placedByWindow: false, placedByConfirmedGames: true, needsDates: false })]);
 
     const dialog = await openSlot('bowl');
 
     expect(within(dialog).getByTestId(`${DIALOG}-window`)).toHaveTextContent('None: not placed by date window');
-    expect(within(dialog).queryByRole('button', { name: /edit/i })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Change window' })).not.toBeInTheDocument();
   });
 
-  it('shows a set window with its status and starts Edit from it', async () => {
+  it('shows a set window with its status and starts Change window from it', async () => {
     renderSection([slot('final', { name: 'Final', window: { startsAt: '2028-01-19T00:00:00.000Z', endsAt: '2028-01-21T00:00:00.000Z', status: 'TENTATIVE' } })]);
 
     const dialog = await openSlot('final');
     expect(within(dialog).getByTestId(`${DIALOG}-window`)).toHaveTextContent('Tentative');
-    await userEvent.click(within(dialog).getByRole('button', { name: /edit/i }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Change window' }));
 
     expect(within(dialog).getByTestId(`${DIALOG}-window-status`)).toHaveValue('TENTATIVE');
     expect(dateTimeLocalValueToIso(within(dialog).getByTestId<HTMLInputElement>(`${DIALOG}-window-starts`).value, ZONE)).toBe('2028-01-19T00:00:00.000Z');
@@ -96,7 +96,7 @@ describe('A Season slot opened from the Season slots', () => {
     renderSection([slot('first')]);
 
     const dialog = await openSlot('first');
-    await userEvent.click(within(dialog).getByRole('button', { name: /edit/i }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Change window' }));
     fireEvent.change(within(dialog).getByTestId(`${DIALOG}-window-starts`), { target: { value: '2027-12-18T10:00' } });
     fireEvent.change(within(dialog).getByTestId(`${DIALOG}-window-ends`), { target: { value: '2027-12-21T10:00' } });
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Save window' })).toBeEnabled());
@@ -110,12 +110,12 @@ describe('A Season slot opened from the Season slots', () => {
     await waitFor(() => expect(within(dialog).queryByRole('button', { name: 'Save window' })).not.toBeInTheDocument());
   });
 
-  it('shows the API\'s refusal of a window that does not end after it starts, and stays in Edit', async () => {
+  it('shows the API\'s refusal of a window that does not end after it starts, and stays in the form', async () => {
     setWindowMock.mockImplementation(() => ({ error: { error: { code: 'SEASON_SLOT_WINDOW_INVALID', message: 'A slot\'s window must end after it starts.' } }, response: { status: 422 } }));
     renderSection([slot('first')]);
 
     const dialog = await openSlot('first');
-    await userEvent.click(within(dialog).getByRole('button', { name: /edit/i }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Change window' }));
     fireEvent.change(within(dialog).getByTestId(`${DIALOG}-window-starts`), { target: { value: '2027-12-21T10:00' } });
     fireEvent.change(within(dialog).getByTestId(`${DIALOG}-window-ends`), { target: { value: '2027-12-18T10:00' } });
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Save window' })).toBeEnabled());
@@ -129,7 +129,7 @@ describe('A Season slot opened from the Season slots', () => {
     renderSection([slot('first')]);
 
     const dialog = await openSlot('first');
-    await userEvent.click(within(dialog).getByRole('button', { name: /edit/i }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Change window' }));
     fireEvent.change(within(dialog).getByTestId(`${DIALOG}-window-starts`), { target: { value: '2027-12-18T10:00' } });
 
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Save window' })).toBeDisabled());

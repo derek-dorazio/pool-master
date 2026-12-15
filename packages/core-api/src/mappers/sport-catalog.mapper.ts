@@ -145,6 +145,7 @@ export function mapSportLeagueSyncToDto(sync: SportLeagueSync): SportLeagueSyncD
     kind: sync.kind,
     health: sync.health,
     mode: sync.mode,
+    offReason: sync.offReason,
     lastRun: sync.lastRun === null
       ? null
       : {

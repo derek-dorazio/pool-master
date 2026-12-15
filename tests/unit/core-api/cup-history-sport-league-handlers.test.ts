@@ -323,6 +323,14 @@ describe('sport league handlers', () => {
     expect(filtered.body).toMatchObject({ sportLeagues: [{ id: 'sl1' }] });
   });
 
+  it('answers a list request that adds a field the query does not name from the same kept read as the one without it (#3244)', async () => {
+    await callHandler(handlers.listSportLeagues, stubRequest({ query: { sport: Sport.GOLF } }));
+    const readsAfterFirst = service.listSportLeagues.mock.calls.length;
+    await callHandler(handlers.listSportLeagues, stubRequest({ query: { sport: Sport.GOLF, page: '2' } }));
+
+    expect(service.listSportLeagues.mock.calls.length).toBe(readsAfterFirst);
+  });
+
   it('answers a sport league, and one that does not exist with 404 SPORT_LEAGUE_NOT_FOUND', async () => {
     const found = await callHandler(handlers.getSportLeague, stubRequest({ params }));
     const missing = await callHandler(handlers.getSportLeague, stubRequest({ params: { sportLeagueId: 'nope' } }));

@@ -15,8 +15,8 @@ import '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import type { CdnInvalidator } from '../../core/cdn-invalidator';
-import { PublicReadPath, readPublicReadCacheTtlMs } from '../../core/public-cache';
-import { ReadCache } from '../../core/read-cache';
+import { PublicReadPath } from '../../core/public-cache';
+import type { ReadCache } from '../../core/read-cache';
 import { createContestConfigTemplateHandlers } from './handler';
 import type { ContestConfigTemplateService } from './service';
 import { AccessRole, PublicReason } from '../../plugins/route-access';
@@ -24,12 +24,14 @@ import { AccessRole, PublicReason } from '../../plugins/route-access';
 export interface ContestConfigTemplatesModuleOptions {
   cdn: CdnInvalidator;
   contestConfigTemplateService: ContestConfigTemplateService;
+  /** The public list this container read lately, by its filters (#1181), built by the composition root (#3244). */
+  contestConfigTemplateListCache: ReadCache<ContestConfigTemplateDto[]>;
 }
 
 export function contestConfigTemplatesModule(fastify: FastifyInstance, opts: ContestConfigTemplatesModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const handlers = createContestConfigTemplateHandlers(opts.contestConfigTemplateService, new ReadCache<ContestConfigTemplateDto[]>(readPublicReadCacheTtlMs(process.env)), systemClock);
+  const handlers = createContestConfigTemplateHandlers(opts.contestConfigTemplateService, opts.contestConfigTemplateListCache, systemClock);
 
   // A template update that lands changes How to Play and the event pages that offer it (#1181).
   fastify.addHook('onSend', async (request, reply, payload) => {

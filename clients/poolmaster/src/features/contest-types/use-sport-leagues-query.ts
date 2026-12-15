@@ -1,26 +1,21 @@
 import { useQuery } from '@tanstack/react-query';
-import { listSportLeagues, type SportLeagueListResponse } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { listSportLeaguesOptions, listSportLeaguesQueryKey } from '@/lib/api';
 
-/** Every sport league, and each sport's offered contest types: one read, shared by both hooks below. */
-function sportLeagueListQuery<Selected>(select: (response: SportLeagueListResponse) => Selected) {
-  return {
-    queryKey: QueryKeys.sportLeagues.list(),
-    queryFn: async (): Promise<SportLeagueListResponse> => {
-      const response = await listSportLeagues();
-      return response.data;
-    },
-    select,
-    retry: false,
-  };
+/** The list of every sport league: what a write to any sport league makes stale. It is asked with nothing, so its key is its one read. */
+export function sportLeagueListReads() {
+  return [listSportLeaguesQueryKey()];
 }
 
 /**
  * Every sport league, of every sport: how the contest types pages name the NFL or the PGA TOUR.
- * Anyone may read them, signed in or not, as the contest templates.
+ * Anyone may read them, signed in or not, as the contest templates. One read with the hook below.
  */
 export function useSportLeaguesQuery() {
-  return useQuery(sportLeagueListQuery((response) => response.sportLeagues));
+  return useQuery({
+    ...listSportLeaguesOptions(),
+    select: (answer) => answer.sportLeagues,
+    retry: false,
+  });
 }
 
 /**
@@ -28,5 +23,9 @@ export function useSportLeaguesQuery() {
  * them (#2020): the API's answer, from the same read as the sport leagues.
  */
 export function useSportContestTypesQuery() {
-  return useQuery(sportLeagueListQuery((response) => response.sports));
+  return useQuery({
+    ...listSportLeaguesOptions(),
+    select: (answer) => answer.sports,
+    retry: false,
+  });
 }

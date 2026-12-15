@@ -259,6 +259,7 @@ describe("pool-master-3ew: shared modal templates", () => {
       const handlers = { onCancel: vi.fn(), onCancelEdit: vi.fn(), onEdit: vi.fn(), onSave: vi.fn() };
       render(
         <DetailEditModal
+          editLabel="Change settings"
           canSave={overrides.canSave}
           error={overrides.error}
           errorFallback="We could not save these settings."
@@ -301,14 +302,14 @@ describe("pool-master-3ew: shared modal templates", () => {
 
     it("shows its extra view content under the facts in view mode only", () => {
       const { rerender } = render(
-        <DetailEditModal facts={facts} mode="view" onCancel={vi.fn()} onCancelEdit={vi.fn()} onEdit={vi.fn()} onOpenChange={vi.fn()} onSave={vi.fn()} open saveLabel="Save" title="Standard" viewContent={<p>Used by PGA Tour</p>}>
+        <DetailEditModal editLabel="Change settings" facts={facts} mode="view" onCancel={vi.fn()} onCancelEdit={vi.fn()} onEdit={vi.fn()} onOpenChange={vi.fn()} onSave={vi.fn()} open saveLabel="Save" title="Standard" viewContent={<p>Used by PGA Tour</p>}>
           <input aria-label="Name" />
         </DetailEditModal>,
       );
       expect(screen.getByText("Used by PGA Tour")).toBeInTheDocument();
 
       rerender(
-        <DetailEditModal facts={facts} mode="edit" onCancel={vi.fn()} onCancelEdit={vi.fn()} onEdit={vi.fn()} onOpenChange={vi.fn()} onSave={vi.fn()} open saveLabel="Save" title="Standard" viewContent={<p>Used by PGA Tour</p>}>
+        <DetailEditModal editLabel="Change settings" facts={facts} mode="edit" onCancel={vi.fn()} onCancelEdit={vi.fn()} onEdit={vi.fn()} onOpenChange={vi.fn()} onSave={vi.fn()} open saveLabel="Save" title="Standard" viewContent={<p>Used by PGA Tour</p>}>
           <input aria-label="Name" />
         </DetailEditModal>,
       );
@@ -325,7 +326,7 @@ describe("pool-master-3ew: shared modal templates", () => {
         testId: "action-reset",
       }];
       const { rerender } = render(
-        <DetailEditModal actions={actions} facts={facts} mode="view" onCancel={vi.fn()} onCancelEdit={vi.fn()} onEdit={vi.fn()} onOpenChange={vi.fn()} onSave={vi.fn()} open saveLabel="Save" testId="user" title="Ana Ruiz" viewContent={<p>Office Hoops</p>}>
+        <DetailEditModal actions={actions} editLabel="Change settings" facts={facts} mode="view" onCancel={vi.fn()} onCancelEdit={vi.fn()} onEdit={vi.fn()} onOpenChange={vi.fn()} onSave={vi.fn()} open saveLabel="Save" testId="user" title="Ana Ruiz" viewContent={<p>Office Hoops</p>}>
           <input aria-label="Name" />
         </DetailEditModal>,
       );
@@ -339,7 +340,7 @@ describe("pool-master-3ew: shared modal templates", () => {
       expect(onReset).toHaveBeenCalledTimes(1);
 
       rerender(
-        <DetailEditModal actions={actions} facts={facts} mode="edit" onCancel={vi.fn()} onCancelEdit={vi.fn()} onEdit={vi.fn()} onOpenChange={vi.fn()} onSave={vi.fn()} open saveLabel="Save" testId="user" title="Ana Ruiz">
+        <DetailEditModal actions={actions} editLabel="Change settings" facts={facts} mode="edit" onCancel={vi.fn()} onCancelEdit={vi.fn()} onEdit={vi.fn()} onOpenChange={vi.fn()} onSave={vi.fn()} open saveLabel="Save" testId="user" title="Ana Ruiz">
           <input aria-label="Name" />
         </DetailEditModal>,
       );
@@ -349,14 +350,14 @@ describe("pool-master-3ew: shared modal templates", () => {
 
     it("titles the facts as a section in view mode when given a facts title, and not in edit mode", () => {
       const { rerender } = render(
-        <DetailEditModal facts={facts} factsTitle="Subscription" mode="view" onCancel={vi.fn()} onCancelEdit={vi.fn()} onEdit={vi.fn()} onOpenChange={vi.fn()} onSave={vi.fn()} open saveLabel="Save" title="Pro">
+        <DetailEditModal editLabel="Change settings" facts={facts} factsTitle="Subscription" mode="view" onCancel={vi.fn()} onCancelEdit={vi.fn()} onEdit={vi.fn()} onOpenChange={vi.fn()} onSave={vi.fn()} open saveLabel="Save" title="Pro">
           <input aria-label="Yearly" />
         </DetailEditModal>,
       );
       expect(screen.getByText("Subscription")).toBeInTheDocument();
 
       rerender(
-        <DetailEditModal facts={facts} factsTitle="Subscription" mode="edit" onCancel={vi.fn()} onCancelEdit={vi.fn()} onEdit={vi.fn()} onOpenChange={vi.fn()} onSave={vi.fn()} open saveLabel="Save" title="Pro">
+        <DetailEditModal editLabel="Change settings" facts={facts} factsTitle="Subscription" mode="edit" onCancel={vi.fn()} onCancelEdit={vi.fn()} onEdit={vi.fn()} onOpenChange={vi.fn()} onSave={vi.fn()} open saveLabel="Save" title="Pro">
           <input aria-label="Yearly" />
         </DetailEditModal>,
       );

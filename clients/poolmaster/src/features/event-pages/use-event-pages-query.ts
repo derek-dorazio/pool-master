@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ContestType, Sport } from '@poolmaster/shared/domain';
-import { getEventPage, getEventPageAtSportAddress, listEventPages, type EventPageDto, type EventPageResponse } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { getEventPageAtSportAddressOptions, getEventPageOptions, listEventPagesOptions, type EventPageDto } from '@/lib/api';
+import { readWhenKnown } from '@/lib/api-reads';
 
 /** An event page's address as its web address spells it (#2466): sport, sport league, page. */
 export type EventPageSegments = Pick<EventPageDto, 'sportUrlSegment' | 'sportLeagueUrlSegment' | 'urlSegment'>;
@@ -13,12 +13,9 @@ export type EventPageSegments = Pick<EventPageDto, 'sportUrlSegment' | 'sportLea
  */
 export function useEventPageQuery(segments: EventPageSegments | undefined) {
   return useQuery({
-    queryKey: QueryKeys.eventPages.detail(segments?.sportUrlSegment ?? '', segments?.sportLeagueUrlSegment ?? '', segments?.urlSegment ?? ''),
-    queryFn: async (): Promise<EventPageResponse> => {
-      const response = await getEventPage({ path: segments ?? { sportUrlSegment: '', sportLeagueUrlSegment: '', urlSegment: '' } });
-      return response.data;
-    },
-    enabled: segments !== undefined,
+    ...readWhenKnown(getEventPageOptions, segments ? {
+      path: { sportUrlSegment: segments.sportUrlSegment, sportLeagueUrlSegment: segments.sportLeagueUrlSegment, urlSegment: segments.urlSegment },
+    } : null),
     retry: false,
   });
 }
@@ -44,12 +41,7 @@ export function useEventPageAtAnyAddressQuery(address: EventPageAnyAddress | und
  */
 export function useEventPageAtSportAddressQuery(sportUrlSegment: string | undefined, urlSegment: string | undefined) {
   return useQuery({
-    queryKey: QueryKeys.eventPages.atSportAddress(sportUrlSegment ?? '', urlSegment ?? ''),
-    queryFn: async (): Promise<EventPageResponse> => {
-      const response = await getEventPageAtSportAddress({ path: { sportUrlSegment: sportUrlSegment ?? '', urlSegment: urlSegment ?? '' } });
-      return response.data;
-    },
-    enabled: sportUrlSegment !== undefined && urlSegment !== undefined,
+    ...readWhenKnown(getEventPageAtSportAddressOptions, sportUrlSegment !== undefined && urlSegment !== undefined ? { path: { sportUrlSegment, urlSegment } } : null),
     retry: false,
   });
 }
@@ -61,11 +53,8 @@ export function useEventPageAtSportAddressQuery(sportUrlSegment: string | undefi
  */
 export function useUpcomingEventPagesQuery(sport: Sport | null, contestType: ContestType | null = null) {
   return useQuery({
-    queryKey: QueryKeys.eventPages.upcoming(sport, contestType),
-    queryFn: async (): Promise<EventPageDto[]> => {
-      const response = await listEventPages({ query: { ...(sport ? { sport } : {}), ...(contestType ? { contestType } : {}) } });
-      return response.data.eventPages;
-    },
+    ...listEventPagesOptions({ query: { ...(sport ? { sport } : {}), ...(contestType ? { contestType } : {}) } }),
+    select: (answer) => answer.eventPages,
     retry: false,
   });
 }

@@ -40,7 +40,7 @@ export function eventMatchColumns() {
       meta: { info: 'Home first, then away; in a series, games won. Blank until either side scores.', type: { kind: 'text' } },
     }),
     columnHelper.accessor('completedAt', {
-      header: 'Settled',
+      header: 'Last result',
       meta: { info: 'When its result was last recorded, a correction included. Blank until it is final.', type: { kind: 'datetime', direction: 'past' } },
     }),
   ];

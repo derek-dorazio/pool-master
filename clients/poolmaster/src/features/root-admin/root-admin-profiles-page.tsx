@@ -1,4 +1,3 @@
-import { PageHeader } from '@/features/shared/ui';
 import { PlatformChampionshipProfilesSection } from './championship-profiles-section';
 import { PlatformPointsProfilesSection } from './points-profiles-section';
 import { PlatformPricingProfilesSection } from './pricing-profiles-section';
@@ -6,6 +5,7 @@ import { PlatformRatingProfilesSection } from './rating-profiles-section';
 import { PlatformScoringProfilesSection } from './scoring-profiles-section';
 import { SportsPageTabs } from './sports-page-tabs';
 import { PlatformTierProfilesSection } from './tier-profiles-section';
+import { ManagePageHeader } from './manage-page-header';
 
 /**
  * /manage/sports/profiles (#1849): the platform's tier and pricing profiles, each defined once;
@@ -18,7 +18,13 @@ import { PlatformTierProfilesSection } from './tier-profiles-section';
 export function RootAdminProfilesPage() {
   return (
     <section className="space-y-6" data-testid="root-admin-profiles-page">
-      <PageHeader tabs={<SportsPageTabs active="profiles" />} testId="root-admin-profiles-header" title="Sports" />
+      <ManagePageHeader
+        help="Platform profiles: each settings family is defined once here, and every sport league picks one. A change to a profile reaches every league that names it."
+        helpLabel="About profiles"
+        tabs={<SportsPageTabs active="profiles" />}
+        testId="root-admin-profiles-header"
+        title="Profiles"
+      />
       <PlatformTierProfilesSection />
       <PlatformPricingProfilesSection />
       <PlatformScoringProfilesSection />
