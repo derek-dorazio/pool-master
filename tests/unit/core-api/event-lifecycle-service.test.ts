@@ -266,7 +266,7 @@ describe('EventLifecycleService release guard (#431)', () => {
     expect(start.release).toBeUndefined();
   });
 
-  it('writes each status change\'s jobs with the change itself: the release rebuilds the event\'s boards, catches it up with its slots and builds its league\'s due player sets, the start also takes its contests live', async () => {
+  it('writes each status change\'s jobs with the change itself: the release rebuilds the event\'s boards and builds its league\'s due player sets, the start also takes its contests live; the release queues no status catch-up, which its caller derives (#3117)', async () => {
     const store = new InMemorySportEvents();
     const event = store.addEvent({ id: 'sport-event-1', name: 'PGA Championship', startDate: new Date('2026-05-14T12:00:00.000Z'), status: SportEventStatus.DRAFT, sportLeagueSeasonId: 'season-2026' });
     const jobs = startedJobs();
@@ -277,7 +277,6 @@ describe('EventLifecycleService release guard (#431)', () => {
 
     expect(store.backgroundJobs.map((job) => [job.type, job.payload])).toEqual([
       [BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'EVENT', id: 'sport-event-1' }],
-      [BackgroundJobType.REFRESH_EVENT_STATUS, { sportEventId: 'sport-event-1' }],
       [BackgroundJobType.BUILD_PLAYER_TIER_SETS, { of: 'FIRST_SLOTS' as const, sportLeagueId: event.sportLeagueId }],
       [BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'EVENT', id: 'sport-event-1' }],
     ]);

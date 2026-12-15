@@ -264,14 +264,15 @@ describe('SlotStatusService.setSlotStatus', () => {
     expect(draft.transitions).toEqual([]);
   });
 
-  it.each([SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED])('starts a scheduled test slot at the moment a root admin sets it %s: its starts move to then in the status write, with the lock refresh job, and its locks are worked out again in the same request (which re-times go-live)', async (toStatus) => {
+  it.each([SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED])('starts a scheduled test slot at the moment a root admin sets it %s: its starts move to then in the status write, and its locks (which re-time go-live) and tiebreaker games are worked out again in the same unit of work', async (toStatus) => {
     const test = service([{ ...slot('slot-1', SeasonSlotStatus.SCHEDULED, []), isTestData: true }], undefined, () => SET_AT);
 
     await set(test.slotStatuses, 'slot-1', toStatus);
 
     expect(test.store.written[0].startsNow).toEqual(SET_AT);
-    expect(test.store.written[0].jobs.map((job) => job.type)).toEqual(expect.arrayContaining([BackgroundJobType.REFRESH_EVENT_LOCKS]));
+    expect(test.store.written[0].jobs.map((job) => job.type)).not.toContain(BackgroundJobType.REFRESH_EVENT_LOCKS);
     expect(test.locks.refreshEventLocks).toHaveBeenCalledWith(EVENT_ID);
+    expect(test.tiebreakers.refresh).toHaveBeenCalledWith(EVENT_ID);
   });
 
   it('never moves a real slot\'s starts or locks when a root admin starts it, nor a test slot\'s when it is cancelled or completed after it started: the feed\'s starts lock a real slot', async () => {
@@ -391,13 +392,14 @@ describe('SlotStatusService.statusMoves: what each move of a slot by hand will d
 });
 
 describe('SlotStatusService.cancelUnplayedWeek', () => {
-  it('cancels a slot no event plays and no contest covers, with its Season competition\'s refresh in the same write', async () => {
-    const { slotStatuses, store } = service([]);
+  it('cancels a slot no event plays and no contest covers, and moves its Season competition\'s status in the same unit of work, with no refresh job', async () => {
+    const { slotStatuses, store, competitions } = service([]);
     store.unplayed.set('week-26', { seasonSlotId: 'week-26', sportLeagueId: 'league-1', seasonCompetitionId: 'competition-1' });
 
     await expect(slotStatuses.cancelUnplayedWeek('week-26')).resolves.toBe(true);
 
-    expect(store.cancelled.map((each) => [each.seasonSlotId, each.jobs.map((job) => job.type)])).toEqual([['week-26', [BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS]]]);
+    expect(store.cancelled.map((each) => [each.seasonSlotId, each.jobs.map((job) => job.type)])).toEqual([['week-26', []]]);
+    expect(competitions.refreshCompetition).toHaveBeenCalledWith('competition-1');
   });
 
   it('cancels nothing for a slot an event plays, a contest covers or that is no longer scheduled, nor when it moved while this ran', async () => {

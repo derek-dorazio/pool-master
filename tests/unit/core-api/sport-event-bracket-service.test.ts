@@ -1,3 +1,4 @@
+import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { recordingDerivations } from '../../support/event-derivations';
 import { bracketInput, editInput, homeAwayOf, MatchSide, sideNumberOfMatchSide, type HomeAwayBracketInput, withHomeAway } from '../../support/match-sides';
 import { TEST_DATA_SOURCE } from '../../support/fed-facts';
@@ -13,7 +14,7 @@ import {
 import { expectDefined } from '../../support/expect-defined';
 import { InMemorySportEvents, NO_BRACKET_SEATS, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { eventLiveStandingsJob, eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
-import { eventLocksRefreshJob, remindersRecheckJob, slotDatesRefreshJob, slotTiebreakersRefreshJob } from '../../support/slot-tiebreaker-jobs';
+import { remindersRecheckJob } from '../../support/slot-tiebreaker-jobs';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 
 // A bracket's rules against an in-memory store: what loading refuses, what a match edit may
@@ -49,7 +50,8 @@ function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.DRAFT, pick
   let sequence = 0;
   const reminderRechecks = jest.fn<ContestRepository['recheckReminders']>().mockResolvedValue(undefined);
   const domainEvents = new RecordingDomainEvents();
-  const service = new SportEventBracketService({ ...NO_BRACKET_SEATS, derivations: recordingDerivations(),
+  const derivations = recordingDerivations();
+  const service = new SportEventBracketService({ ...NO_BRACKET_SEATS, derivations,
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
@@ -63,7 +65,7 @@ function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.DRAFT, pick
       return `match-${sequence}`;
     },
   });
-  return { store, service, event, sportRow, sportLeague, duke, vermont, houston, texas, reminderRechecks, domainEvents };
+  return { store, service, event, sportRow, sportLeague, duke, vermont, houston, texas, reminderRechecks, domainEvents, derivations };
 }
 
 /** A bracket written home and away, on its sides as the service takes it: away on side 1, home on side 2. */
@@ -644,24 +646,24 @@ describe('SportEventBracketService round matchups (reseeded bracket)', () => {
 
 describe('SportEventBracketService — leaderboard rebuild (#1466)', () => {
   /** What the store kept and the rebuilds woke for, from `from` on: one action's writes. */
-  function since(context: ReturnType<typeof setup>, from: { jobs: number; woken: number }) {
-    return { jobs: context.store.backgroundJobs.slice(from.jobs), woken: context.domainEvents.changedSportEventIds.slice(from.woken) };
+  function since(context: ReturnType<typeof setup>, from: { jobs: number; woken: number; derived: number }) {
+    return { jobs: context.store.backgroundJobs.slice(from.jobs), woken: context.domainEvents.changedSportEventIds.slice(from.woken), derived: context.derivations.calls.slice(from.derived) };
   }
-  const mark = (context: ReturnType<typeof setup>) => ({ jobs: context.store.backgroundJobs.length, woken: context.domainEvents.changedSportEventIds.length });
-  /** A write of the event's games also runs its slots' tiebreaker rule again (#2048) and dates its slots from their Games (#2689). */
-  const gamesWritten = (sportEventId: string) => ({ jobs: [eventRebuildJob(sportEventId), eventLiveStandingsJob(sportEventId), slotTiebreakersRefreshJob(sportEventId), remindersRecheckJob(sportEventId), slotDatesRefreshJob(sportEventId), eventLocksRefreshJob(sportEventId)], woken: [sportEventId] });
+  const mark = (context: ReturnType<typeof setup>) => ({ jobs: context.store.backgroundJobs.length, woken: context.domainEvents.changedSportEventIds.length, derived: context.derivations.calls.length });
+  /** A write of the event's games carries its rebuild, live standings and reminder recheck, and derives the event as games changed: its slots' dates, locks, tiebreaker games and statuses (#3117). */
+  const gamesWritten = (sportEventId: string) => ({ jobs: [eventRebuildJob(sportEventId), eventLiveStandingsJob(sportEventId), remindersRecheckJob(sportEventId)], woken: [sportEventId], derived: [{ sportEventId, wrote: [EventWrite.GAMES_CHANGED] }] });
 
-  it('writes the event\'s rebuild and tiebreaker jobs with a loaded bracket and with a match edit, waking the runner after each', async () => {
+  it('writes the event\'s rebuild job with a loaded bracket and with a match edit, waking the runner after each, and derives the event as games changed', async () => {
     const context = setup();
     await context.service.loadBracket(context.event.id, onSides(bracketOf(context)));
-    expect(since(context, { jobs: 0, woken: 0 })).toEqual(gamesWritten(context.event.id));
+    expect(since(context, { jobs: 0, woken: 0, derived: 0 })).toEqual(gamesWritten(context.event.id));
 
     const before = mark(context);
     await context.service.updateMatch(context.event.id, { roundNumber: 1, matchNumber: 1 }, editInput({ isNeutralSite: false }));
     expect(since(context, before)).toEqual(gamesWritten(context.event.id));
   });
 
-  it('writes the rebuild and tiebreaker jobs with a reseeded round\'s matchups', async () => {
+  it('writes the rebuild job with a reseeded round\'s matchups and derives the event as games changed', async () => {
     const context = setup({ pairing: SlotPairing.RESEEDED });
     await context.service.loadBracket(context.event.id, onSides(bracketOf(context).map((match) => ({ ...match, advancesTo: null }))));
     context.event.status = SportEventStatus.SCHEDULED;

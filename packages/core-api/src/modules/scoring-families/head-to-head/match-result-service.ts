@@ -482,6 +482,8 @@ export class MatchResultService {
       ? decidedEvents(sportEventId, match.id, [write.gameId], now)
       : [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
     await this.deps.matches.saveGamePeriodScores({ ...write, source }, jobs.jobs);
+    // A decided Game's periods count as its deciding again: its slots choose their tiebreaker games again (#3117).
+    if (match.status === MatchStatus.COMPLETED) await this.deps.derivations.afterWrite(sportEventId, [EventWrite.GAME_DECIDED]);
     jobs.queued();
     this.deps.logger?.info({ sportEventId, ...place, periodNumber }, 'Saved a period score');
     return this.deps.matches.findBySportEvent(sportEventId);
@@ -504,6 +506,7 @@ export class MatchResultService {
       ? decidedEvents(sportEventId, match.id, [gameId], this.deps.now())
       : [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
     await this.deps.matches.saveGamePeriodScores({ sportEventRoundMatchId: match.id, gameId, sides: [{ sideNumber, periodScores }], source }, jobs.jobs);
+    if (match.status === MatchStatus.COMPLETED) await this.deps.derivations.afterWrite(sportEventId, [EventWrite.GAME_DECIDED]);
     jobs.queued();
     this.deps.logger?.info({ sportEventId, gameId, sideNumber, periods: periodScores.length }, 'Saved one side\'s period scores');
   }

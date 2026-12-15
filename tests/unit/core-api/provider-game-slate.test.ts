@@ -1,3 +1,4 @@
+import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { recordingDerivations } from '../../support/event-derivations';
 import { standingOverrideOn } from '../../support/standing-overrides';
 import { FED_FACTS } from '../../support/fed-facts';
@@ -83,8 +84,9 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
   const logger = fakeLogger();
   const games = store.gameRepo();
   const holds = kickoffHolds(entered, () => games.findBySportEvent(event.id, 'BALLDONTLIE'));
+  const derivations = recordingDerivations();
   const service = new ProviderGameSlateService({
-    derivations: recordingDerivations(),
+    derivations,
     sportEvents: store.sportEventRepo(),
     matches: store.matchRepo(),
     games,
@@ -101,7 +103,7 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
   });
   const matchesNow = async () => (await store.matchRepo().findBySportEvent(event.id))
     .map((match) => [match.matchNumber, homeAwayOf(match).homeSportEventParticipantId, homeAwayOf(match).awaySportEventParticipantId, match.scheduledDate?.toISOString() ?? null]);
-  return { store, event, field, bracket, service, logger, matchesNow, games, released: holds.released, flagged: holds.flagged };
+  return { store, event, field, bracket, service, logger, matchesNow, games, derivations, released: holds.released, flagged: holds.flagged };
 }
 
 /**
@@ -256,16 +258,18 @@ describe('ProviderGameSlateService', () => {
       expect(await kickoffs(store, event.id)).toEqual([[2, twoAt.toISOString()], [3, threeAt.toISOString()]]);
     });
 
-    it('moves a later Game to the start the feed moves its game to, and queues its slots\' dating again with the write', async () => {
-      const { service, event, store, games } = setup({ seriesGames: 3 });
+    it('moves a later Game to the start the feed moves its game to, and derives its event as games changed with the write so its slots are dated again', async () => {
+      const { service, event, store, games, derivations } = setup({ seriesGames: 3 });
       await service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: [series(new Date(KICKOFF.getTime() + 2 * DAY), new Date(KICKOFF.getTime() + 4 * DAY))] });
       const applySync = jest.spyOn(games, 'applySync');
       const movedTo = new Date(KICKOFF.getTime() + 5 * DAY);
+      const before = derivations.calls.length;
 
       await service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: [series(new Date(KICKOFF.getTime() + 2 * DAY), movedTo)] });
 
       expect(await kickoffs(store, event.id)).toEqual([[2, new Date(KICKOFF.getTime() + 2 * DAY).toISOString()], [3, movedTo.toISOString()]]);
-      expect(applySync.mock.calls.flatMap(([, jobs]) => (jobs ?? []).map((job) => job.type))).toContain('REFRESH_SEASON_SLOT_DATES');
+      expect(applySync.mock.calls.flatMap(([, jobs]) => (jobs ?? []).map((job) => job.type))).not.toContain('REFRESH_SEASON_SLOT_DATES');
+      expect(derivations.calls.slice(before)).toEqual([{ sportEventId: event.id, wrote: [EventWrite.GAMES_CHANGED] }]);
     });
 
     it('leaves a later Game whose play moved to another Game at its own kickoff', async () => {

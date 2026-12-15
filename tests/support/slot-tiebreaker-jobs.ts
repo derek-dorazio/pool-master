@@ -1,18 +1,6 @@
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { TEST_JOB_START } from './in-memory-background-jobs';
 
-/** The job a write of an event's games, or a decided game, carries to run its slots' tiebreaker rule again (#2048). */
-export function slotTiebreakersRefreshJob(sportEventId: string): BackgroundJobRequest {
-  return {
-    type: BackgroundJobType.REFRESH_SLOT_TIEBREAKERS,
-    payload: { sportEventId },
-    sportEventId,
-    runAt: undefined,
-    start: TEST_JOB_START,
-    dedupeKey: `${BackgroundJobType.REFRESH_SLOT_TIEBREAKERS}:${sportEventId}`,
-  };
-}
-
 /** The job voiding the picks on the event's games postponed or moved away (#2016), as a write carries it. */
 export function voidUnplayedGamePicksJob(sportEventId: string): BackgroundJobRequest {
   return {
@@ -34,30 +22,6 @@ export function remindersRecheckJob(sportEventId: string): BackgroundJobRequest 
     runAt: undefined,
     start: TEST_JOB_START,
     dedupeKey: `${BackgroundJobType.RECHECK_EVENT_REMINDERS}:${sportEventId}`,
-  };
-}
-
-/** The job a write of an event's games carries to date its Season slots from their Games (#2689). */
-export function slotDatesRefreshJob(sportEventId: string): BackgroundJobRequest {
-  return {
-    type: BackgroundJobType.REFRESH_SEASON_SLOT_DATES,
-    payload: { sportEventId },
-    sportEventId,
-    runAt: undefined,
-    start: TEST_JOB_START,
-    dedupeKey: `${BackgroundJobType.REFRESH_SEASON_SLOT_DATES}:${sportEventId}`,
-  };
-}
-
-/** The job a write of an event's games carries to work out its slots' and Games' lock times again (#3077). */
-export function eventLocksRefreshJob(sportEventId: string): BackgroundJobRequest {
-  return {
-    type: BackgroundJobType.REFRESH_EVENT_LOCKS,
-    payload: { sportEventId },
-    sportEventId,
-    runAt: undefined,
-    start: TEST_JOB_START,
-    dedupeKey: `${BackgroundJobType.REFRESH_EVENT_LOCKS}:${sportEventId}`,
   };
 }
 

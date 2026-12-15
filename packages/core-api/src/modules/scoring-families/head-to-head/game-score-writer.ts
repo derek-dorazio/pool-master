@@ -325,12 +325,11 @@ export async function writeGameScores(
       ...[...placement.movedFromEventIds].map((movedFromEventId) => ({ sportEventId: movedFromEventId, wrote: [EventWrite.GAMES_POSTPONED_OR_MOVED] })),
       {
         sportEventId,
-        wrote: [
-          ...(periods.decided.length > 0 ? [EventWrite.GAME_DECIDED] : []),
-          ...(resultsRecorded ? [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED] : []),
-          ...(live.length > 0 ? [EventWrite.MATCH_STATUS_MOVED] : []),
+        wrote: [...new Set([
+          ...(resultsRecorded || live.length > 0 ? [EventWrite.MATCH_STATUS_MOVED] : []),
+          ...(resultsRecorded || periods.decided.length > 0 ? [EventWrite.GAME_DECIDED] : []),
           ...(live.some((write) => write.status === MatchStatus.POSTPONED) ? [EventWrite.GAMES_POSTPONED_OR_MOVED] : []),
-        ],
+        ])],
       },
     ],
     updatesSkipped: games.length - persisted,
