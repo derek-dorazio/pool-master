@@ -6,7 +6,8 @@ import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { buildLeagueContestEntryPath } from '@/features/leagues/league-routing';
 import { Button, Notice } from '@/features/shared/ui';
 import type { StartEntryAction } from './start-entry-action';
-import { entryWriteKeys } from './use-contest-entries';
+import { entryWriteReads } from './use-contest-entries';
+import type { ContestDto } from '@/lib/api';
 
 function refusal(error: Error | null) {
   return extractErrorMessage(error, { fallback: displayString('page.contests.startEntryFailed') });
@@ -19,7 +20,7 @@ function refusal(error: Error | null) {
  */
 export function StartEntryButton({
   action,
-  contestId,
+  contest,
   label,
   leagueCode,
   size,
@@ -27,7 +28,8 @@ export function StartEntryButton({
   variant,
 }: {
   action: StartEntryAction;
-  contestId: string;
+  /** The contest the entry is started in, and its league (whose My entries it changes). */
+  contest: Pick<ContestDto, 'id' | 'leagueId'>;
   label: string;
   leagueCode: string;
   size?: 'sm';
@@ -38,13 +40,13 @@ export function StartEntryButton({
   const navigate = useNavigate();
   const startEntry = useInvalidatingMutation({
     mutationFn: async () => {
-      const response = await enterContest({ path: { contestId } });
+      const response = await enterContest({ path: { contestId: contest.id } });
       return response.data.entry;
     },
     onSuccess: (entry) => {
-      void navigate(buildLeagueContestEntryPath(leagueCode, contestId, entry.id));
+      void navigate(buildLeagueContestEntryPath(leagueCode, contest.id, entry.id));
     },
-    invalidates: entryWriteKeys(contestId),
+    invalidates: entryWriteReads(contest),
   });
 
   return (

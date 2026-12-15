@@ -16,7 +16,6 @@ import {
 import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { buildLeagueAdminContestPath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import {
@@ -41,8 +40,8 @@ import {
   type ContestRulesValues,
 } from './contest-rules-form';
 import { useContestEventQuery } from './use-contest-schedule';
-import { useContestQuery } from './use-contest-query';
-import { useManagedContestQuery } from './use-managed-contest-query';
+import { useContestQuery, contestReads } from './use-contest-query';
+import { useManagedContestQuery, managedContestReads } from './use-managed-contest-query';
 import { MemberPreview } from './member-preview';
 import { PickPreviewAction } from './pick-preview-dialog';
 import { membersWillSeeRules } from './members-will-see';
@@ -53,6 +52,7 @@ import {
   scoringSettingsUiFor,
   type ScoringSettingsValues,
 } from './contest-scoring-settings';
+import { leagueContestReads } from './use-league-contests-query';
 
 const editContestFormSchema = z.object({
   ...CONTEST_RULES_FORM_SHAPE,
@@ -165,9 +165,9 @@ function EditContestForm({
       void navigate(contestPath);
     },
     invalidates: [
-      QueryKeys.contests.byLeague(leagueId),
-      QueryKeys.contests.detail(contest.id),
-      QueryKeys.managedContests.all,
+      ...leagueContestReads(leagueId),
+      ...contestReads(contest.id),
+      ...managedContestReads(contest.id),
     ],
     onError: (error) => {
       const payload = { action: 'contest.save.failed', data: { leagueCode, contestId: contest.id }, err: error };

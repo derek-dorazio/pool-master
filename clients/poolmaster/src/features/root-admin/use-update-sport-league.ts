@@ -3,19 +3,22 @@ import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { sportLeagueListReads } from '@/features/contest-types/use-sport-leagues-query';
+import { seasonReads } from '@/features/contests/use-sport-league-seasons';
+import { sportLeagueReads } from '@/features/contests/use-bracket-round-label';
 
 const logger = getLogger().child({ feature: 'root-admin-sport-league' });
 
 /**
- * What a sport league write makes stale: the sport's league lists, every one league's read (the
- * contest pages and the settings dialog share it), the list of every sport league the Profiles
- * dialogs read, and each profile's "Used by" count, which a league naming
- * another profile changes (#1849).
+ * What a write to one sport league makes stale: the sport's league lists, that league's own read
+ * (the contest pages and the settings dialog share it) and its Seasons (a new current year moves
+ * the next Season proposed), the list of every sport league the Profiles dialogs read, and each
+ * profile's "Used by" count, which a league naming another profile changes (#1849).
  */
-export function sportLeagueWriteInvalidates() {
+export function sportLeagueWriteReads(sportLeagueId: string) {
   return [
     QueryKeys.rootAdmin.manageSport.leagues,
-    QueryKeys.sportLeagues.all,
+    ...sportLeagueReads(sportLeagueId),
+    ...seasonReads(sportLeagueId),
     ...sportLeagueListReads(),
     QueryKeys.rootAdmin.platformTierProfiles,
     QueryKeys.rootAdmin.platformPricingProfiles,
@@ -45,7 +48,7 @@ export function useUpdateSportLeague<Variables = void>({
       const response = await updateSportLeague({ path: { sportLeagueId }, body: toBody(variables) });
       return response.data.sportLeague;
     },
-    invalidates: sportLeagueWriteInvalidates(),
+    invalidates: sportLeagueWriteReads(sportLeagueId),
     onSuccess,
     onError: (error) => {
       logger.warn({ action: failedAction, data: { sportLeagueId }, err: error }, refusedMessage);

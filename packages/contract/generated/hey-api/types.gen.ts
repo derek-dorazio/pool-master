@@ -8334,6 +8334,10 @@ export type SportLeagueOverviewDto = {
         }>;
     }>;
     /**
+     * Its open sync findings that need an action (ERROR and WARNING; an INFO finding needs none), a failed sync and a failing setup check among them: the Sports page's Issues number. The same read answers countProviderSyncFindings (its sportLeagues entry for this league, its total the Findings menu's count), so they always agree. 0 when none.
+     */
+    issueCount: number;
+    /**
      * The first to last event of its event year under way now; between seasons, of the next one to start; with no next one known, of the latest one. Cancelled events are left out. Null while it has no events.
      */
     season: {
@@ -8499,6 +8503,10 @@ export type SportLeagueOverviewListResponse = {
                 failedChecks: Array<'ROUNDS_SCHEDULED' | 'FIELD_LOADED' | 'TIERS_ASSIGNED' | 'TIERS_FILLED' | 'PRICES_ASSIGNED' | 'BRACKET_COMPLETE' | 'SEEDS_PRESENT' | 'SEATS_FILLED' | 'CONTEST_SETUPS_ON' | 'FORMAT_SCORED'>;
             }>;
         }>;
+        /**
+         * Its open sync findings that need an action (ERROR and WARNING; an INFO finding needs none), a failed sync and a failing setup check among them: the Sports page's Issues number. The same read answers countProviderSyncFindings (its sportLeagues entry for this league, its total the Findings menu's count), so they always agree. 0 when none.
+         */
+        issueCount: number;
         /**
          * The first to last event of its event year under way now; between seasons, of the next one to start; with no next one known, of the latest one. Cancelled events are left out. Null while it has no events.
          */
@@ -33489,13 +33497,23 @@ export type ProviderSyncFindingResponse = {
 };
 
 /**
- * The Findings menu's count (#3308).
+ * The Findings menu's count (#3308), and each sport league's share of it (#3303), from one read.
  */
 export type ProviderSyncFindingCountsResponse = {
     /**
      * How many findings need a root admin's action now, across every sport league: those listProviderSyncFindings marks needsAction.
      */
     needsAction: number;
+    /**
+     * Each sport league with at least one, by id; one with none is left out. Their counts add up to needsAction (#3303).
+     */
+    sportLeagues: Array<{
+        sportLeagueId: string;
+        /**
+         * Its findings that need an action: the same number as its SportLeagueOverviewDto.issueCount.
+         */
+        count: number;
+    }>;
 };
 
 /**
@@ -53340,7 +53358,7 @@ export type CountProviderSyncFindingsError = CountProviderSyncFindingsErrors[key
 
 export type CountProviderSyncFindingsResponses = {
     /**
-     * The Findings menu's count (#3308).
+     * The Findings menu's count (#3308), and each sport league's share of it (#3303), from one read.
      */
     200: ProviderSyncFindingCountsResponse;
 };

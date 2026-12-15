@@ -1,6 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
-import { getSelectionState, type SelectionStateResponse } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { getSelectionStateOptions, getSelectionStateQueryKey } from '@/lib/api';
+import { readsOf } from '@/lib/api-reads';
+
+/** Every entry's room in one contest: what a draw, a pick or a contest change makes stale. */
+export function selectionStateReads(contestId: string) {
+  return [readsOf(getSelectionStateQueryKey, { path: { contestId } })];
+}
+
+/** What the selection room read is asked with: the hook's options, and the key a write to the room updates. */
+export function selectionStateAsked(contestId: string, entryId: string | null, sportEventId?: string) {
+  return {
+    path: { contestId },
+    ...(entryId === null ? {} : { query: sportEventId === undefined ? { entryId } : { entryId, sportEventId } }),
+  };
+}
 
 /**
  * The contest's selection room: the one read of it (#3136). With an entry, that entry's room on
@@ -9,14 +22,7 @@ import { QueryKeys } from '@/lib/query-keys';
  */
 export function useSelectionStateQuery(contestId: string, entryId: string | null, sportEventId?: string) {
   return useQuery({
-    queryKey: QueryKeys.selectionStates.detail(contestId, entryId, sportEventId),
-    queryFn: async (): Promise<SelectionStateResponse> => {
-      const response = await getSelectionState({
-        path: { contestId },
-        ...(entryId === null ? {} : { query: sportEventId === undefined ? { entryId } : { entryId, sportEventId } }),
-      });
-      return response.data;
-    },
+    ...getSelectionStateOptions(selectionStateAsked(contestId, entryId, sportEventId)),
     enabled: Boolean(contestId) && entryId !== '',
     retry: false,
   });

@@ -48,7 +48,7 @@ export function BracketEntryPage({ contest }: { contest: ContestDto }) {
   const entryQuery = useContestEntryQuery(contestId, entryId);
   const leagueCode = useContestLeagueCode();
   const navigate = useNavigate();
-  const name = useEntryName({ contestId, entryId, savedName: gamePicksQuery.data?.entryName ?? '' });
+  const name = useEntryName({ contest, entryId, savedName: gamePicksQuery.data?.entryName ?? '' });
 
   if (gamePicksQuery.isLoading || entryQuery.isLoading) {
     return <LoadingState body={displayString('page.contests.bracketLoading')} />;

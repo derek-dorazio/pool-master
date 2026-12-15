@@ -1,6 +1,22 @@
-import { skipToken, useQuery } from '@tanstack/react-query';
-import { listContestFinishedYears, listContests, type ContestDto } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { useQuery } from '@tanstack/react-query';
+import {
+  listContestFinishedYearsOptions,
+  listContestFinishedYearsQueryKey,
+  listContestsOptions,
+  listContestsQueryKey,
+} from '@/lib/api';
+import { readsOf, readWhenKnown } from '@/lib/api-reads';
+
+/**
+ * A league's contest list reads: its current contests, every finished year's and the finished
+ * years. What a write that makes, changes, opens or deletes a contest in the league makes stale.
+ */
+export function leagueContestReads(leagueId: string) {
+  return [
+    readsOf(listContestsQueryKey, { path: { id: leagueId } }),
+    readsOf(listContestFinishedYearsQueryKey, { path: { id: leagueId } }),
+  ];
+}
 
 /**
  * A league's current contests (#1161): in setup, open and live. One query and one cache entry for
@@ -8,12 +24,8 @@ import { QueryKeys } from '@/lib/query-keys';
  */
 export function useLeagueContestsQuery(leagueId: string) {
   return useQuery({
-    queryKey: QueryKeys.contests.byLeague(leagueId),
-    queryFn: async (): Promise<ContestDto[]> => {
-      const response = await listContests({ path: { id: leagueId } });
-
-      return response.data.contests;
-    },
+    ...listContestsOptions({ path: { id: leagueId } }),
+    select: (answer) => answer.contests,
     enabled: Boolean(leagueId),
     retry: false,
   });
@@ -22,11 +34,8 @@ export function useLeagueContestsQuery(leagueId: string) {
 /** The contests that went final in one championship year (#1161). Asks for nothing until a year is chosen. */
 export function useLeagueFinishedContestsQuery(leagueId: string, year: number | null) {
   return useQuery({
-    queryKey: QueryKeys.contests.finished(leagueId, year),
-    queryFn: year === null ? skipToken : async (): Promise<ContestDto[]> => {
-      const response = await listContests({ path: { id: leagueId }, query: { finishedYear: year } });
-      return response.data.contests;
-    },
+    ...readWhenKnown(listContestsOptions, year === null ? null : { path: { id: leagueId }, query: { finishedYear: year } }),
+    select: (answer) => answer.contests,
     enabled: Boolean(leagueId),
     retry: false,
   });
@@ -35,12 +44,8 @@ export function useLeagueFinishedContestsQuery(leagueId: string, year: number | 
 /** The championship years a league has finished contests in, newest first (#1161). */
 export function useContestFinishedYearsQuery(leagueId: string) {
   return useQuery({
-    queryKey: QueryKeys.contests.finishedYears(leagueId),
-    queryFn: async (): Promise<number[]> => {
-      const response = await listContestFinishedYears({ path: { id: leagueId } });
-
-      return response.data.years;
-    },
+    ...listContestFinishedYearsOptions({ path: { id: leagueId } }),
+    select: (answer) => answer.years,
     enabled: Boolean(leagueId),
     retry: false,
   });

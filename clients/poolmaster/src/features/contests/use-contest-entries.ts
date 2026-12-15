@@ -1,24 +1,33 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ContestStatus } from '@poolmaster/shared/domain';
 import {
-  getContestEntry,
-  listContestEntries,
-  listMyContestEntries,
-  type ContestEntryDetailResponse,
+  getContestEntryOptions,
+  getContestEntryQueryKey,
+  listContestEntriesOptions,
+  listContestEntriesQueryKey,
+  listMyContestEntriesOptions,
+  listMyContestEntriesQueryKey,
+  type ContestDto,
   type ContestEntryDto,
-  type ContestEntryListResponse,
   type ContestEntryPlaceDto,
   type MyContestEntriesResponse,
 } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { readsOf } from '@/lib/api-reads';
 import { CONTEST_POLL_INTERVAL_MS, shouldPollContestEntries } from './contest-status';
+import { contestReads } from './use-contest-query';
 import type { MyEntriesState } from './my-contest-entry';
 
-/** One contest's entries, read through the key every page shares for them. */
-async function fetchContestEntries(contestId: string): Promise<ContestEntryListResponse> {
-  const response = await listContestEntries({ path: { contestId } });
+/** One contest's entry reads: its entry list and every one-entry read in it. */
+export function contestEntryReads(contestId: string) {
+  return [
+    readsOf(listContestEntriesQueryKey, { path: { contestId } }),
+    readsOf(getContestEntryQueryKey, { path: { contestId } }),
+  ];
+}
 
-  return response.data;
+/** The viewer's entries across one league's current contests. */
+function myEntryReads(leagueId: string) {
+  return [readsOf(listMyContestEntriesQueryKey, { path: { id: leagueId } })];
 }
 
 /**
@@ -27,8 +36,7 @@ async function fetchContestEntries(contestId: string): Promise<ContestEntryListR
  */
 export function useContestEntriesQuery(contestId: string, contestStatus: ContestStatus | undefined) {
   return useQuery({
-    queryKey: QueryKeys.contestEntries.byContest(contestId),
-    queryFn: () => fetchContestEntries(contestId),
+    ...listContestEntriesOptions({ path: { contestId } }),
     enabled: Boolean(contestId),
     retry: false,
     refetchInterval: shouldPollContestEntries(contestStatus) ? CONTEST_POLL_INTERVAL_MS : false,
@@ -37,24 +45,16 @@ export function useContestEntriesQuery(contestId: string, contestStatus: Contest
 
 /**
  * What an entry write can change (#1197): the contest's entries, the contest's entry counts and
- * the viewer's entry ids on the contest read, and the viewer's entries across their league.
+ * the viewer's entry ids on the contest read, and the viewer's entries across the contest's league.
  */
-export function entryWriteKeys(contestId: string) {
-  return [
-    QueryKeys.contestEntries.byContest(contestId),
-    QueryKeys.contests.detail(contestId),
-    QueryKeys.contestEntries.allMine,
-  ];
+export function entryWriteReads(contest: Pick<ContestDto, 'id' | 'leagueId'>) {
+  return [...contestEntryReads(contest.id), ...contestReads(contest.id), ...myEntryReads(contest.leagueId)];
 }
 
 /** One entry with its picks, as its viewer may see them, and whether the contest's picks are revealed. */
 export function useContestEntryQuery(contestId: string, entryId: string) {
   return useQuery({
-    queryKey: QueryKeys.contestEntries.detail(contestId, entryId),
-    queryFn: async (): Promise<ContestEntryDetailResponse> => {
-      const response = await getContestEntry({ path: { contestId, entryId } });
-      return response.data;
-    },
+    ...getContestEntryOptions({ path: { contestId, entryId } }),
     enabled: Boolean(contestId && entryId),
     retry: false,
   });
@@ -81,13 +81,10 @@ export type MyContestEntries = {
  */
 export function useMyContestEntries(leagueId: string, enabled: boolean): MyContestEntries {
   const query = useQuery({
-    queryKey: QueryKeys.contestEntries.mine(leagueId),
-    queryFn: async (): Promise<MyContestEntriesResponse> => {
-      const response = await listMyContestEntries({ path: { id: leagueId } });
-      return response.data;
-    },
+    ...listMyContestEntriesOptions({ path: { id: leagueId } }),
     enabled: enabled && Boolean(leagueId),
     retry: false,
+    // The web groups the answer by contest until the API answers by contest (#3317).
     select: groupByContest,
   });
   return {

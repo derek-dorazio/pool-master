@@ -3,8 +3,9 @@ import { deleteContest } from '@/lib/api';
 import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { ConfirmDialog, showToast } from '@/features/shared/ui';
+import { leagueContestReads } from './use-league-contests-query';
+import { managedContestReads } from './use-managed-contest-query';
 
 /**
  * "Delete this contest?": removes a contest that was never opened to the league, for good, once
@@ -40,7 +41,7 @@ export function DeleteContestDialog({
       showToast({ title: displayString('page.contests.deleteToast', { contest: contestName }), tone: 'success' });
       onDeleted?.();
     },
-    invalidates: [QueryKeys.contests.byLeague(leagueId), QueryKeys.managedContests.all],
+    invalidates: [...leagueContestReads(leagueId), ...managedContestReads(contestId)],
     onError: (error) => {
       const payload = { action: 'contest.delete.failed', data: { leagueCode, contestId }, err: error };
       if (error instanceof ApiError) {

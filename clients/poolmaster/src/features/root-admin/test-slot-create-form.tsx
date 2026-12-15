@@ -19,7 +19,7 @@ import {
 import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
+import { seasonReads } from '@/features/contests/use-sport-league-seasons';
 import { useSportLeagueStructureQuery } from './use-sport-league-page';
 
 const testSlotSchema = z.object({
@@ -60,7 +60,7 @@ export function TestSlotCreateForm({ onCreated, sportLeagueId }: { onCreated: (s
       });
       return response.data.slot;
     },
-    invalidates: [QueryKeys.sportLeagues.seasons(sportLeagueId)],
+    invalidates: seasonReads(sportLeagueId),
     onSuccess: (slot) => {
       showToast({ title: `Added test slot ${slot.label ?? ''}`, tone: 'success' });
       form.reset();

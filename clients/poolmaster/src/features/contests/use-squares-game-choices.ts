@@ -1,22 +1,11 @@
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { refetchFailed } from '@/features/shared/ui';
-import { listEventSquaresGames, type SportEventDto, type SquaresGameChoicesResponse } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { listEventSquaresGamesOptions, type SportEventDto } from '@/lib/api';
+import { readWhenKnown } from '@/lib/api-reads';
 import { teamNamesById } from './squares-board';
 import { eventFieldQueryOptions } from './use-event-games';
 
-/** The Games of one event a squares contest can be played on, as the API decides them (#2050). */
-function squaresGamesQueryOptions(eventId: string) {
-  return {
-    queryKey: QueryKeys.sportEvents.squaresGames(eventId),
-    queryFn: async (): Promise<SquaresGameChoicesResponse> => {
-      const response = await listEventSquaresGames({ path: { eventId } });
-      return response.data;
-    },
-    enabled: eventId !== '',
-    retry: false,
-  };
-}
 
 /**
  * The Games a squares contest can be played on, for the chosen event (#711, #2050): the API's
@@ -24,12 +13,17 @@ function squaresGamesQueryOptions(eventId: string) {
  */
 export function useSquaresGameChoices(event: SportEventDto | null) {
   const eventId = event?.id ?? '';
-  const choicesQuery = useQuery(squaresGamesQueryOptions(eventId));
-  const fieldQuery = useQuery({ ...eventFieldQueryOptions(eventId), select: teamNamesById });
+  // The Games of the event a squares contest can be played on, as the API decides them (#2050).
+  const choicesQuery = useQuery({
+    ...readWhenKnown(listEventSquaresGamesOptions, eventId === '' ? null : { path: { eventId } }),
+    retry: false,
+  });
+  const fieldQuery = useQuery(eventFieldQueryOptions(eventId));
+  const namesById = useMemo(() => (fieldQuery.data ? teamNamesById(fieldQuery.data) : new Map<string, string>()), [fieldQuery.data]);
   return {
     games: choicesQuery.data?.games ?? [],
     defaultGameId: choicesQuery.data?.defaultSportEventRoundMatchGameId ?? null,
-    namesById: fieldQuery.data ?? new Map<string, string>(),
+    namesById,
     isLoading: choicesQuery.isLoading || fieldQuery.isLoading,
     isError: choicesQuery.isError || fieldQuery.isError,
     /** Reads again whichever of the two failed. */

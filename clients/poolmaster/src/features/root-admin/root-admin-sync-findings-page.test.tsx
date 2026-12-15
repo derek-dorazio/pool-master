@@ -129,7 +129,7 @@ async function openFinding(id: string) {
 beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset();
   mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [finding(), WEBHOOK, WAIVED, UNMATCHED_NAME] } });
-  mocks.countProviderSyncFindings.mockResolvedValue({ data: { needsAction: 2 } });
+  mocks.countProviderSyncFindings.mockResolvedValue({ data: { needsAction: 2, sportLeagues: [] } });
   mocks.listProviderSyncFindingSlotChoices.mockResolvedValue({ data: { slots: SLOT_CHOICES } });
   mocks.getProviderSyncFinding.mockResolvedValue({ data: { finding: finding() } });
   mocks.listSportLeagueParticipants.mockResolvedValue({
