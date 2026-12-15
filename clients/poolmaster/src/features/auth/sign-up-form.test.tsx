@@ -1,8 +1,8 @@
+import { zRegisterRequest } from '@poolmaster/contract/sdk/schemas';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
-import { RegisterRequestSchema } from '@poolmaster/shared/dto';
 import { buildCurrentUser } from '@/features/leagues/test/fixtures';
 import { requestMaxLength } from '@/features/shared/ui/request-bounds';
 import { AUTH_ME_READ } from './auth-session-cache';
@@ -87,7 +87,7 @@ describe('SignUpForm', () => {
   });
 
   it("sends first and last names as long as the API's sign-up takes, and refuses one character more", async () => {
-    const longest = requestMaxLength(RegisterRequestSchema.shape.firstName);
+    const longest = requestMaxLength(zRegisterRequest.shape.firstName);
     const user = buildCurrentUser({ id: 'user-long-name' });
     registerUserMock.mockResolvedValue({ data: { user } });
     const { onRegistered } = renderForm();

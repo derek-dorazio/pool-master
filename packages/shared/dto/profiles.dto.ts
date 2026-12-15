@@ -16,6 +16,7 @@ import {
   RATING_PROFILE_GAMES_COUNTED_RANGE,
   RATING_PROFILE_LOWEST_DROPPED_RANGE,
   SportStat,
+  TierRangeSchema,
 } from '@poolmaster/shared/domain';
 import { PointsProfilePlaceDtoSchema } from './championship.dto';
 import { DateTimeSchema } from './common.dto';
@@ -176,3 +177,7 @@ registerSchema('PlatformPointsProfileDto', PlatformPointsProfileDtoSchema);
 registerSchema('PlatformPointsProfileListResponse', PlatformPointsProfileListResponseSchema);
 registerSchema('PlatformChampionshipProfileDto', PlatformChampionshipProfileDtoSchema);
 registerSchema('PlatformChampionshipProfileListResponse', PlatformChampionshipProfileListResponseSchema);
+
+// A tier profile's layouts, named so its form reads their bounds from the generated schemas (#3162 D3).
+registerSchema('TierRange', TierRangeSchema);
+registerSchema('EqualGroupsLayout', EqualGroupsLayoutSchema);

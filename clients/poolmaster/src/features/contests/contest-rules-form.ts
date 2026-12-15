@@ -1,15 +1,8 @@
+import { zBudgetContestRules, zClutchCardContestRules, zMaxEntriesPerSquad, zPickEmContestRules, zRandomDrawContestRules, zSquaresContestRules, zSurvivorContestRules, zTieredContestRules } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/shared/display-strings';
 import {
-  BudgetContestRulesSchema,
-  ClutchCardContestRulesSchema,
   ContestType,
-  MaxEntriesPerSquadSchema,
-  PickEmContestRulesSchema,
   PickEmMode,
-  RandomDrawContestRulesSchema,
-  SquaresContestRulesSchema,
-  SurvivorContestRulesSchema,
-  TieredContestRulesSchema,
   formatParticipantCount,
   type SportNoun,
 } from '@poolmaster/shared/domain';
@@ -26,21 +19,21 @@ type NumberRange = { min: number; max: number };
  * API's limit for the template or event, when it sends one.
  */
 const RULE_RANGES = {
-  maxEntriesPerSquad: requestNumberRange(MaxEntriesPerSquadSchema.unwrap()),
+  maxEntriesPerSquad: requestNumberRange(zMaxEntriesPerSquad.unwrap()),
   [ContestType.TIERED]: {
-    picksPerTier: requestNumberRange(TieredContestRulesSchema.shape.picksPerTier),
-    countedScores: requestNumberRange(TieredContestRulesSchema.shape.countedScores),
+    picksPerTier: requestNumberRange(zTieredContestRules.shape.picksPerTier),
+    countedScores: requestNumberRange(zTieredContestRules.shape.countedScores),
   },
   [ContestType.CLUTCH_CARD]: {
-    picksPerTier: requestNumberRange(ClutchCardContestRulesSchema.shape.picksPerTier),
-    countedScores: requestNumberRange(ClutchCardContestRulesSchema.shape.countedScores),
+    picksPerTier: requestNumberRange(zClutchCardContestRules.shape.picksPerTier),
+    countedScores: requestNumberRange(zClutchCardContestRules.shape.countedScores),
   },
-  rosterSize: requestNumberRange(BudgetContestRulesSchema.shape.rosterSize),
-  budgetCountedScores: requestNumberRange(BudgetContestRulesSchema.shape.countedScores),
-  picksPerEntry: requestNumberRange(RandomDrawContestRulesSchema.shape.picksPerEntry),
-  drawCountedScores: requestNumberRange(RandomDrawContestRulesSchema.shape.countedScores),
-  rankedTopN: requestNumberRange(PickEmContestRulesSchema.shape.rankedTopN.unwrap()),
-  maxSquaresPerEntry: requestNumberRange(SquaresContestRulesSchema.shape.maxSquaresPerEntry),
+  rosterSize: requestNumberRange(zBudgetContestRules.shape.rosterSize),
+  budgetCountedScores: requestNumberRange(zBudgetContestRules.shape.countedScores),
+  picksPerEntry: requestNumberRange(zRandomDrawContestRules.shape.picksPerEntry),
+  drawCountedScores: requestNumberRange(zRandomDrawContestRules.shape.countedScores),
+  rankedTopN: requestNumberRange(zPickEmContestRules.shape.rankedTopN.unwrap()),
+  maxSquaresPerEntry: requestNumberRange(zSquaresContestRules.shape.maxSquaresPerEntry),
 } as const;
 
 /** A range narrowed to the API's limit for the template or event, when it sends one. */
@@ -113,7 +106,7 @@ export const CONTEST_RULES_FORM_SHAPE = {
   picksPerEntry: z.string(),
   picksPerTier: z.string(),
   rosterSize: z.string(),
-  survivorLives: SurvivorContestRulesSchema.shape.lives.nullable(),
+  survivorLives: zSurvivorContestRules.shape.lives.nullable(),
   survivorReuseTeams: z.boolean(),
   unlimitedEntries: z.boolean(),
 } satisfies { [Field in keyof ContestRulesValues]: z.ZodType<ContestRulesValues[Field]> };

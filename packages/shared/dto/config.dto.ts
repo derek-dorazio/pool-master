@@ -331,6 +331,8 @@ registerSchema('EmailConfig', EmailConfigSchema);
 registerSchema('PlanCapRow', PlanCapRowSchema);
 registerSchema('PlanConfig', PlanConfigSchema);
 registerSchema('ExpansionPrice', ExpansionPriceSchema);
+registerSchema('ExpansionPriceList', ExpansionPriceListSchema);
+registerSchema('EmailRecipientPattern', EmailRecipientPatternSchema);
 registerSchema('PlanPrice', PlanPriceSchema);
 registerSchema('BillingConfig', BillingConfigSchema);
 registerSchema('IngestionScheduleConfigPatch', IngestionScheduleConfigPatchSchema);

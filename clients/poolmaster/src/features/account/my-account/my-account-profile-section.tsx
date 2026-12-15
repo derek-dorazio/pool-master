@@ -1,9 +1,9 @@
+import { zUserProfileUpdateRequest } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/shared/display-strings';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
 import { type z } from 'zod';
-import { UserProfileUpdateRequestSchema } from '@poolmaster/shared/dto';
 import { updateUserProfile, type UserDto } from '@/lib/api';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { authMeReads, setAuthSessionUser } from '@/features/auth/auth-session-cache';
@@ -12,8 +12,8 @@ import { useSectionDialog } from './use-section-dialog';
 import { ownEmailPreferenceReads } from '../email-preferences';
 import { SELF_USER_ID } from '../user-routing';
 
-const ProfileFormSchema = UserProfileUpdateRequestSchema.pick({ email: true, firstName: true, lastName: true }).extend({
-  username: UserProfileUpdateRequestSchema.shape.username.unwrap(),
+const ProfileFormSchema = zUserProfileUpdateRequest.pick({ email: true, firstName: true, lastName: true }).extend({
+  username: zUserProfileUpdateRequest.shape.username.unwrap(),
 });
 type ProfileFormValues = z.infer<typeof ProfileFormSchema>;
 

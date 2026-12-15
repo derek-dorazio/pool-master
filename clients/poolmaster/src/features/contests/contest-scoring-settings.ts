@@ -1,8 +1,6 @@
+import { zCorrectPickSettings, zFinishPositionPointsSettings, zKnockoutRoundPointsSettings } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/shared/display-strings';
 import {
-  CorrectPickSettingsSchema,
-  FinishPositionPointsSettingsSchema,
-  KnockoutRoundPointsSettingsSchema,
   ScoringDefinition,
   describeKnockoutRoundPoints,
   type ContestScoring,
@@ -116,7 +114,7 @@ const finishPositionPointsUi: ScoringSettingsUi = {
       return { scoring: null, draft: null, error: displayString('page.contests.scoringPlacesFormat') };
     }
     // The shared schema is the server's own check: its message is the one the form shows.
-    const parsed = FinishPositionPointsSettingsSchema.safeParse({
+    const parsed = zFinishPositionPointsSettings.safeParse({
       places: points.map((each, index) => ({ place: index + 1, points: each })),
       didNotFinishPoints: parseNumber(values.didNotFinishPoints),
     });
@@ -157,7 +155,7 @@ const knockoutRoundPointsUi: ScoringSettingsUi = {
     : current),
   parse: (values) => {
     // The shared schema is the server's own check, with the API's bounds.
-    const parsed = KnockoutRoundPointsSettingsSchema.safeParse({
+    const parsed = zKnockoutRoundPointsSettings.safeParse({
       pointsPerWin: parseNumber(values.pointsPerWin),
       roundMultiplier: parseNumber(values.roundMultiplier),
       upsetBonusPerSeed: parseNumber(values.upsetBonusPerSeed),
@@ -191,7 +189,7 @@ function correctPickUi(pickBasis: GamePickBasis): ScoringSettingsUi {
       : current),
     parse: (values) => {
       // The shared schema is the server's own check, with the API's bounds.
-      const parsed = CorrectPickSettingsSchema.safeParse({ pointsPerWin: parseNumber(values.pointsPerWin), pickBasis });
+      const parsed = zCorrectPickSettings.safeParse({ pointsPerWin: parseNumber(values.pointsPerWin), pickBasis });
       if (!parsed.success) {
         return { scoring: null, draft: null, error: displayString('page.contests.scoringCorrectPickRange') };
       }

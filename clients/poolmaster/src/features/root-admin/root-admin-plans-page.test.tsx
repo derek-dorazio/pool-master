@@ -1,3 +1,4 @@
+import { zPlanConfig } from '@poolmaster/contract/sdk/schemas';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -10,7 +11,6 @@ import { buildPlanEntitlements, buildPlanListResponse } from '@/features/plans/t
 import { planGroupFixture } from './sport-test-fixtures';
 import { RootAdminPlansPage } from './root-admin-plans-page';
 import { z } from 'zod';
-import { PlanConfigSchema } from '@poolmaster/shared/dto';
 
 const { getSettingsGroupMock, listLeaguePlansMock, listSettingsGroupsMock, updateSettingsGroupMock } = vi.hoisted(() => ({
   getSettingsGroupMock: vi.fn(),
@@ -48,7 +48,7 @@ function savedGroup(value: PlanConfig): SettingsGroup {
 }
 
 function savedRequest(call = 0) {
-  return z.object({ path: z.object({ key: z.string() }), body: z.object({ value: PlanConfigSchema, expectedUpdatedAt: z.string().nullable() }) }).parse(updateSettingsGroupMock.mock.calls[call]?.[0]);
+  return z.object({ path: z.object({ key: z.string() }), body: z.object({ value: zPlanConfig, expectedUpdatedAt: z.string().nullable() }) }).parse(updateSettingsGroupMock.mock.calls[call]?.[0]);
 }
 
 /** The server's 400 for a cap that falls as the plan rises: a Zod issue on that cell. */

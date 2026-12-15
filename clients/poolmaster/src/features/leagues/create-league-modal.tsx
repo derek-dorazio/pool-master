@@ -1,10 +1,10 @@
+import { zCreateLeagueRequest } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/shared/display-strings';
 import { useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { CreateLeagueRequestSchema } from "@poolmaster/shared/dto";
 import { requestMaxLength } from '@/features/shared/ui/request-bounds';
 import { createLeague } from "@/lib/api";
 import { getLogger } from "@/lib/logger";
@@ -24,8 +24,8 @@ import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 const LEAGUE_CODE_PATTERN = /^[A-Z0-9]{3,16}$/;
 
 // The lengths the API takes (#2629): its request schema's, never the form's own.
-const LEAGUE_NAME_MAX = requestMaxLength(CreateLeagueRequestSchema.shape.name);
-const LEAGUE_DESCRIPTION_MAX = requestMaxLength(CreateLeagueRequestSchema.shape.description.unwrap());
+const LEAGUE_NAME_MAX = requestMaxLength(zCreateLeagueRequest.shape.name);
+const LEAGUE_DESCRIPTION_MAX = requestMaxLength(zCreateLeagueRequest.shape.description.unwrap());
 
 const createLeagueFormSchema = z.object({
   name: z

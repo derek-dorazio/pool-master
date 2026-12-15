@@ -28,6 +28,7 @@ import {
   TemplateCoverageMode,
   ClutchCardContestRulesSchema,
   TieredContestRulesSchema,
+  MaxEntriesPerSquadSchema,
 } from '@poolmaster/shared/domain';
 
 const contestTypeValues = Object.values(ContestType) as [ContestType, ...ContestType[]];
@@ -466,3 +467,14 @@ registerSchema('ListContestConfigTemplatesQuery', ListContestConfigTemplatesQuer
 registerSchema('ContestConfigTemplateListResponse', ContestConfigTemplateListResponseSchema);
 registerSchema('UpdateContestConfigTemplateRequest', UpdateContestConfigTemplateRequestSchema);
 registerSchema('ContestConfigTemplateResponse', ContestConfigTemplateResponseSchema);
+
+// Each contest type's rules and the entries cap, named so a form reads their bounds from the
+// generated schemas (#3162 D3): the shapes are the ones every request and answer inlines.
+registerSchema('TieredContestRules', TieredContestRulesSchema);
+registerSchema('ClutchCardContestRules', ClutchCardContestRulesSchema);
+registerSchema('BudgetContestRules', BudgetContestRulesSchema);
+registerSchema('RandomDrawContestRules', RandomDrawContestRulesSchema);
+registerSchema('PickEmContestRules', PickEmContestRulesSchema);
+registerSchema('SurvivorContestRules', SurvivorContestRulesSchema);
+registerSchema('SquaresContestRules', SquaresContestRulesSchema);
+registerSchema('MaxEntriesPerSquad', MaxEntriesPerSquadSchema);

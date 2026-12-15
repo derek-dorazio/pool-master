@@ -1,8 +1,8 @@
+import { zUserPreferencesUpdateRequest } from '@poolmaster/contract/sdk/schemas';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { Controller, type RefCallBack, useForm } from 'react-hook-form';
 import { type z } from 'zod';
-import { UserPreferencesUpdateRequestSchema } from '@poolmaster/shared/dto';
 import { ColorScheme, TimeFormat } from '@poolmaster/shared/domain';
 import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import { updateUserPreferences, type UserDto } from '@/lib/api';
@@ -27,7 +27,7 @@ import { SELF_USER_ID } from '../user-routing';
 import { matchMyDevice } from './my-account-helpers';
 import { useSectionDialog } from './use-section-dialog';
 
-type PreferencesFormValues = z.infer<typeof UserPreferencesUpdateRequestSchema>;
+type PreferencesFormValues = z.infer<typeof zUserPreferencesUpdateRequest>;
 
 function valuesOf(user: UserDto): PreferencesFormValues {
   return {
@@ -44,7 +44,7 @@ export function MyAccountPreferencesSection({ user }: { user: UserDto }) {
   const queryClient = useQueryClient();
   const displayPreferences = useDisplayPreferences();
   const form = useForm<PreferencesFormValues>({
-    resolver: zodResolver(UserPreferencesUpdateRequestSchema),
+    resolver: zodResolver(zUserPreferencesUpdateRequest),
     mode: 'onSubmit',
     defaultValues: valuesOf(user),
   });

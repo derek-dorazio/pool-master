@@ -1,12 +1,12 @@
+import { zUpdateParticipantRequest } from '@poolmaster/contract/sdk/schemas';
 import { ParticipantAddedBy } from '@poolmaster/shared/domain';
-import { UpdateParticipantRequestSchema } from '@poolmaster/shared/dto';
 import { z } from 'zod';
 import type { SportLeagueParticipantOverviewDto, UpdateParticipantData } from '@/lib/api';
 import { requestMaxLength } from '@/features/shared/ui/request-bounds';
 
-const NAME_MAX = requestMaxLength(UpdateParticipantRequestSchema.shape.name.unwrap());
-const SHORT_NAME_MAX = requestMaxLength(UpdateParticipantRequestSchema.shape.shortName.unwrap());
-const NATIONALITY_MAX = requestMaxLength(UpdateParticipantRequestSchema.shape.nationality.unwrap());
+const NAME_MAX = requestMaxLength(zUpdateParticipantRequest.shape.name.unwrap());
+const SHORT_NAME_MAX = requestMaxLength(zUpdateParticipantRequest.shape.shortName.unwrap());
+const NATIONALITY_MAX = requestMaxLength(zUpdateParticipantRequest.shape.nationality.unwrap());
 
 /** What the participant dialog's form accepts. Its bounds are the participant write's own. */
 export const participantSchema = z.object({
