@@ -1,3 +1,4 @@
+import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { testDomainEvents } from '../../support/domain-events';
 import { ADMIN_SOURCE, TEST_DATA_SOURCE } from '../../support/fed-facts';
 import { expect, jest } from '@jest/globals';
@@ -8,7 +9,7 @@ import { bracketInput, homeAwayOf, homeAwayPeriod, homeAwayResult, legacyMatch, 
 import { InMemorySportEvents, NO_BRACKET_SEATS, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { expectDefined } from '../../support/expect-defined';
 import { eventRebuildJob, eventLiveStandingsJob } from '../../support/recording-leaderboard-rebuilds';
-import { eventContestsActivationJob, eventLocksRefreshJob, remindersRecheckJob, slotTiebreakersRefreshJob } from '../../support/slot-tiebreaker-jobs';
+import { eventContestsActivationJob, remindersRecheckJob } from '../../support/slot-tiebreaker-jobs';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
@@ -201,7 +202,7 @@ describe('MatchResultService.recordResult', () => {
       domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF,
       settledSlots: new SettledSlotCorrections({
         contests: { findSquaresOnGames: () => Promise.resolve([]) },
-        slots: { findBySportEvent: () => Promise.resolve([{ seasonSlotId: first.slot.seasonSlotId, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: event.sportLeagueId, status: SeasonSlotStatus.COMPLETED, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }]) },
+        slots: { findBySportEvents: () => Promise.resolve([{ sportEventId: event.id, seasonSlotId: first.slot.seasonSlotId, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: event.sportLeagueId, status: SeasonSlotStatus.COMPLETED, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }]) },
         findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
       }),
     });
@@ -232,7 +233,7 @@ describe('MatchResultService.recordResult', () => {
       domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF,
       settledSlots: new SettledSlotCorrections({
         contests: { findSquaresOnGames: () => Promise.resolve([]) },
-        slots: { findBySportEvent: () => Promise.resolve([{ seasonSlotId: first.slot.seasonSlotId, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: event.sportLeagueId, status: slotStatus, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }]) },
+        slots: { findBySportEvents: () => Promise.resolve([{ sportEventId: event.id, seasonSlotId: first.slot.seasonSlotId, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: event.sportLeagueId, status: slotStatus, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }]) },
         findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
       }),
     });
@@ -331,7 +332,7 @@ describe('MatchResultService.recordResult', () => {
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
 
     expect(settlement.decided(event.id, 'match-1')).toHaveLength(1);
-    expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ jobs: [eventRebuildJob(event.id), slotTiebreakersRefreshJob(event.id), remindersRecheckJob(event.id), eventLiveStandingsJob(event.id), settleGameJob(event.id, 'match-1'), eventLocksRefreshJob(event.id)] }));
+    expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ jobs: [eventRebuildJob(event.id), remindersRecheckJob(event.id), eventLiveStandingsJob(event.id), settleGameJob(event.id, 'match-1')] }));
     expect(settlement.queued).toHaveBeenCalledTimes(1);
     expect(applyResult.mock.invocationCallOrder[0]).toBeLessThan(expectDefined(settlement.queued.mock.invocationCallOrder[0]));
   });
@@ -751,7 +752,7 @@ describe('MatchResultService.cancelMatch', () => {
     await service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 1 });
 
     expect(settlement.decided(event.id, 'game-1')).toHaveLength(1);
-    expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ result: expect.objectContaining({ status: MatchStatus.CANCELLED }), jobs: [eventRebuildJob(event.id), slotTiebreakersRefreshJob(event.id), remindersRecheckJob(event.id), eventLiveStandingsJob(event.id), settleGameJob(event.id, 'game-1'), eventLocksRefreshJob(event.id)] }));
+    expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ result: expect.objectContaining({ status: MatchStatus.CANCELLED }), jobs: [eventRebuildJob(event.id), remindersRecheckJob(event.id), eventLiveStandingsJob(event.id), settleGameJob(event.id, 'game-1')] }));
     expect(settlement.queued).toHaveBeenCalledTimes(1);
   });
 
@@ -834,8 +835,25 @@ describe('MatchResultService period scores', () => {
     // Decided twice: by its result, then by the quarter entered after it.
     expect(settlement.decided(event.id, 'game-1')).toHaveLength(2);
     // Each side's own points per quarter: the third's are its running score less the first's.
-    expect(saveGamePeriodScores).toHaveBeenLastCalledWith({ ...gamePeriods([[1, 7, 0], [3, 10, 3]]), source: TEST_DATA_SOURCE }, [eventRebuildJob(event.id), slotTiebreakersRefreshJob(event.id), remindersRecheckJob(event.id), eventLiveStandingsJob(event.id), settleGameJob(event.id, 'game-1')]);
+    expect(saveGamePeriodScores).toHaveBeenLastCalledWith({ ...gamePeriods([[1, 7, 0], [3, 10, 3]]), source: TEST_DATA_SOURCE }, [eventRebuildJob(event.id), remindersRecheckJob(event.id), eventLiveStandingsJob(event.id), settleGameJob(event.id, 'game-1')]);
     expect(settlement.queued).toHaveBeenCalledTimes(1);
+  });
+
+  it('derives the event with what each write changed: a result and a cancellation move a match status and decide a game, the cancellation also cancels a Game, which locks read, a quarter after the result decides it again, a quarter before it derives nothing (#3117)', async () => {
+    const { store, event } = await week();
+    const derivations = recordingDerivations();
+    const service = new HomeAwayResults({ sportEvents: store.sportEventRepo(), matches: store.matchRepo(), domainEvents: testDomainEvents(), now: () => AS_OF, derivations });
+    const derivedBy = async (write: () => Promise<unknown>) => {
+      const before = derivations.calls.length;
+      await write();
+      return derivations.calls.slice(before).map((call) => call.wrote);
+    };
+
+    expect(await derivedBy(() => service.recordPeriodScore(event.id, { roundNumber: 1, matchNumber: 1 }, 1, { homeScore: 7, awayScore: 0 }))).toEqual([]);
+    expect(await derivedBy(() => service.enterResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 10 })))
+      .toEqual([[EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED]]);
+    expect(await derivedBy(() => service.recordPeriodScore(event.id, { roundNumber: 1, matchNumber: 1 }, 3, { homeScore: 17, awayScore: 3 }))).toEqual([[EventWrite.GAME_DECIDED]]);
+    expect(await derivedBy(() => service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 2 }))).toEqual([[EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.GAMES_CANCELLED]]);
   });
 
   it('refuses (422 MATCH_PERIOD_SCORE_INVALID) a score below an earlier quarter\'s or above a later quarter\'s or the final score', async () => {
@@ -1157,7 +1175,7 @@ describe('MatchResultService — leaderboard rebuild (#1466)', () => {
 
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
 
-    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), slotTiebreakersRefreshJob(event.id), remindersRecheckJob(event.id), eventLiveStandingsJob(event.id), settleGameJob(event.id, 'match-1'), eventLocksRefreshJob(event.id)]);
+    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), remindersRecheckJob(event.id), eventLiveStandingsJob(event.id), settleGameJob(event.id, 'match-1')]);
     expect(domainEvents.changedSportEventIds).toEqual([event.id]);
   });
 
@@ -1170,9 +1188,9 @@ describe('MatchResultService — leaderboard rebuild (#1466)', () => {
     await weekly.service.cancelMatch(games.event.id, { roundNumber: 1, matchNumber: 1 });
 
     // The result and the cancellation decide their games, so each also settles the game's squares contests.
-    expect(context.store.backgroundJobs).toEqual([eventRebuildJob(context.event.id), slotTiebreakersRefreshJob(context.event.id), remindersRecheckJob(context.event.id), eventLiveStandingsJob(context.event.id), settleGameJob(context.event.id, 'match-1'), eventLocksRefreshJob(context.event.id)]);
+    expect(context.store.backgroundJobs).toEqual([eventRebuildJob(context.event.id), remindersRecheckJob(context.event.id), eventLiveStandingsJob(context.event.id), settleGameJob(context.event.id, 'match-1')]);
     expect(domainEvents.changedSportEventIds).toEqual([context.event.id]);
-    expect(games.store.backgroundJobs).toEqual([eventRebuildJob(games.event.id), slotTiebreakersRefreshJob(games.event.id), remindersRecheckJob(games.event.id), eventLiveStandingsJob(games.event.id), settleGameJob(games.event.id, 'game-1'), eventLocksRefreshJob(games.event.id)]);
+    expect(games.store.backgroundJobs).toEqual([eventRebuildJob(games.event.id), remindersRecheckJob(games.event.id), eventLiveStandingsJob(games.event.id), settleGameJob(games.event.id, 'game-1')]);
     expect(weekly.domainEvents.changedSportEventIds).toEqual([games.event.id]);
   });
 
@@ -1296,7 +1314,7 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
         },
         settledOf: (...args) => {
           asked.push(args);
-          return Promise.resolve(settled ? [{ seasonSlotId: 'season-slot-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status: SeasonSlotStatus.COMPLETED, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }] : []);
+          return Promise.resolve(settled ? [{ sportEventId: 'event-1', seasonSlotId: 'season-slot-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status: SeasonSlotStatus.COMPLETED, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }] : []);
         },
       },
     });

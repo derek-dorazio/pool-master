@@ -71,9 +71,10 @@ export class PrismaSeasonCompetitionStatusRepository implements SeasonCompetitio
     };
   }
 
-  async findCompetitionIdsOfEventFinals(sportEventId: string): Promise<string[]> {
+  async findCompetitionIdsOfEventFinals(sportEventIds: readonly string[]): Promise<string[]> {
+    if (sportEventIds.length === 0) return [];
     const slots = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
-      where: { ...REAL_SLOT, eventSlot: { sportEventId }, definition: { slotKind: SlotKind.FINAL } },
+      where: { ...REAL_SLOT, eventSlot: { sportEventId: { in: [...sportEventIds] } }, definition: { slotKind: SlotKind.FINAL } },
       select: { sportLeagueSeasonCompetitionId: true },
       distinct: ['sportLeagueSeasonCompetitionId'],
       orderBy: { sportLeagueSeasonCompetitionId: 'asc' },

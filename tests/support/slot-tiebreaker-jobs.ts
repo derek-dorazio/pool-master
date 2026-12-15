@@ -1,7 +1,7 @@
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { TEST_JOB_START } from './in-memory-background-jobs';
 
-/** The job a write of an event's games, or a decided game, carries to run its slots' tiebreaker rule again (#2048). */
+/** The job a bracket write carries to run its slots' tiebreaker rule again (#2048). */
 export function slotTiebreakersRefreshJob(sportEventId: string): BackgroundJobRequest {
   return {
     type: BackgroundJobType.REFRESH_SLOT_TIEBREAKERS,
@@ -37,7 +37,7 @@ export function remindersRecheckJob(sportEventId: string): BackgroundJobRequest 
   };
 }
 
-/** The job a write of an event's games carries to date its Season slots from their Games (#2689). */
+/** The job a bracket write carries to date its Season slots from their Games (#2689). */
 export function slotDatesRefreshJob(sportEventId: string): BackgroundJobRequest {
   return {
     type: BackgroundJobType.REFRESH_SEASON_SLOT_DATES,
@@ -49,7 +49,7 @@ export function slotDatesRefreshJob(sportEventId: string): BackgroundJobRequest 
   };
 }
 
-/** The job a write of an event's games carries to work out its slots' and Games' lock times again (#3077). */
+/** The job a bracket write carries to work out its slots' and Games' lock times again (#3077). */
 export function eventLocksRefreshJob(sportEventId: string): BackgroundJobRequest {
   return {
     type: BackgroundJobType.REFRESH_EVENT_LOCKS,

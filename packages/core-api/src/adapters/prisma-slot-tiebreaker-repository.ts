@@ -12,12 +12,15 @@ import type { RepositoryClient } from '../core/repository-client';
 export class PrismaSlotTiebreakerRepository implements SlotTiebreakerRepository {
   constructor(private readonly prisma: RepositoryClient) {}
 
-  async findBySportEvent(sportEventId: string): Promise<SlotTiebreakerState[]> {
+  async findBySportEvents(sportEventIds: readonly string[]): Promise<SlotTiebreakerState[]> {
+    if (sportEventIds.length === 0) return [];
+    const sportEventId = { in: [...sportEventIds] };
     const [slots, games] = await Promise.all([
       this.prisma.sportEventSlot.findMany({
         where: { sportEventId },
         select: {
           id: true,
+          sportEventId: true,
           sportLeagueSeasonCompetitionSlotId: true,
           tiebreakerGameId: true,
           tiebreakerGameChosenAt: true,
@@ -70,6 +73,7 @@ export class PrismaSlotTiebreakerRepository implements SlotTiebreakerRepository 
       else gamesBySlot.set(sportEventSlotId, [candidate]);
     }
     return slots.map((slot) => ({
+      sportEventId: slot.sportEventId,
       sportEventSlotId: slot.id,
       seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId,
       sportLeagueId: slot.seasonSlot.sportLeagueId,

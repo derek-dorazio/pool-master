@@ -34,7 +34,7 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
-import type { EventDerivations } from '../../events/event-derivations';
+import { EventWrite, type EventDerivations } from '../../events/event-derivations';
 import type {
   BracketStandingWrite,
   GameSideScoreWrite,
@@ -206,6 +206,21 @@ function withSideScores(game: SportEventRoundMatchGame, scores: readonly GameSid
 const linksOn = (match: SportEventRoundMatch): boolean => match.advancesToMatchId !== null;
 
 /**
+ * What a result or a cancellation wrote: every one moves its match's status and decides its game
+ * (`decided`); one that cancels the match, or writes a result on a cancelled one, also moves a Game
+ * into or out of CANCELLED, which its slot's lock reads.
+ */
+function resultWrote(from: MatchStatus, to: MatchStatus): EventWrite[] {
+  const cancelMoved = (from === MatchStatus.CANCELLED) !== (to === MatchStatus.CANCELLED);
+  return [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, ...(cancelMoved ? [EventWrite.GAMES_CANCELLED] : [])];
+}
+
+/** The status the write left the match in, from the bracket it answers; its status before when the bracket leaves it out. */
+function statusAt(bracket: readonly SportEventRoundMatch[], match: SportEventRoundMatch): MatchStatus {
+  return bracket.find((each) => each.id === match.id)?.status ?? match.status;
+}
+
+/**
  * Every team's standing in a week of games that forms no bracket, one row per team: no place, since
  * a week has no winner of its own, and COMPLETE once every game the team plays in the week is played
  * or cancelled, ACTIVE until then (#3265: a team may play several games of a week).
@@ -296,7 +311,7 @@ export class MatchResultService {
       throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} was cancelled, so it has no score.`, 'MATCH_CANCELLED', 409);
     }
     const after = await this.writeResult(sportEvent, bracket, match, place, input);
-    await this.deps.derivations.afterWrite(sportEventId);
+    await this.deps.derivations.afterWrite([sportEventId], resultWrote(match.status, statusAt(after, match)));
     return after;
   }
 
@@ -433,7 +448,7 @@ export class MatchResultService {
     const jobs = await this.decided(sportEventId, match.id, gameOne === null ? [] : [gameOne.id], this.deps.now());
     const after = await this.write(sportEventId, bracket, result, [], jobs.jobs);
     jobs.queued();
-    await this.deps.derivations.afterWrite(sportEventId);
+    await this.deps.derivations.afterWrite([sportEventId], resultWrote(match.status, result.status));
     this.deps.logger?.info({ sportEventId, ...place }, 'Cancelled a game');
     return after;
   }
@@ -479,6 +494,8 @@ export class MatchResultService {
       ? decidedEvents(sportEventId, match.id, [write.gameId], now)
       : [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
     await this.deps.matches.saveGamePeriodScores({ ...write, source }, jobs.jobs);
+    // A decided Game's periods count as its deciding again: its slots choose their tiebreaker games again (#3117).
+    if (match.status === MatchStatus.COMPLETED) await this.deps.derivations.afterWrite([sportEventId], [EventWrite.GAME_DECIDED]);
     jobs.queued();
     this.deps.logger?.info({ sportEventId, ...place, periodNumber }, 'Saved a period score');
     return this.deps.matches.findBySportEvent(sportEventId);
@@ -501,6 +518,7 @@ export class MatchResultService {
       ? decidedEvents(sportEventId, match.id, [gameId], this.deps.now())
       : [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
     await this.deps.matches.saveGamePeriodScores({ sportEventRoundMatchId: match.id, gameId, sides: [{ sideNumber, periodScores }], source }, jobs.jobs);
+    if (match.status === MatchStatus.COMPLETED) await this.deps.derivations.afterWrite([sportEventId], [EventWrite.GAME_DECIDED]);
     jobs.queued();
     this.deps.logger?.info({ sportEventId, gameId, sideNumber, periods: periodScores.length }, 'Saved one side\'s period scores');
   }

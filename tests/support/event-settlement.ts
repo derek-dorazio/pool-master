@@ -28,7 +28,7 @@ export const NO_SETTLE_JOBS: EventSettlementDeps = {
     },
   },
   slots: {
-    findBySportEvent: async () => {
+    findBySportEvents: async () => {
       throw new Error('This test runs no settle job, but a settle job read the slot\'s status: pass the slots it watches');
     },
   },

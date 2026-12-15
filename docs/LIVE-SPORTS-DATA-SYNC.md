@@ -307,12 +307,15 @@ for a sync kind (`ProviderLeagueDto.loadExpectations`, 1 minute to 30 days,
 `settingRanges.loadGapMinutes`), saved with the league's other settings as one set that replaces
 the last (`updateProviderLeague`; 422 `PROVIDER_TAKES_NO_DOCUMENTS` for a called provider's
 league). The provider's findings check (`ProviderFindingsCheck.checkOverdueLoads`) raises a
-`PROVIDER_LOAD_OVERDUE` warning for a league and sync kind when the league has a Game in play and
-no document of that kind has been loaded for the gap, counted from when play got under way or from
-the last load when that is later. A load of the kind resolves the finding in the same write, and
-the check resolves it when the league is no longer in play or the gap is removed. A league with no
-expected gap is never overdue. Play is under way from its Games' start times, so a Game with no
-start time does not count, as for the quiet live scores finding.
+`PROVIDER_LOAD_OVERDUE` warning for a league and sync kind when a Season slot of the league is in
+progress and no document of that kind has been loaded for the gap, counted from when the earliest
+of those slots started or from the last load when that is later. A load of the kind resolves the
+finding in the same write, and the check resolves it when no slot of the league is in progress or
+the gap is removed. A league with no expected gap is never overdue. "In progress" is the slot's own
+dates (`seasonSlotInProgressWhere`, #3385): its posted start passed, its play not over, its posted
+end not passed. It is never judged by the slot's Games, so a league whose Games carry no start time
+(a golf tournament's) is judged the same as any other. A slot with no posted start is not in
+progress; where a contest covers it, it raises `START_TIME_MISSING` instead.
 
 **The test data provider.** `ProviderCode.TEST_DATA` is a second provider of loaded documents, for
 made-up data: the same adapter, started on load, naming our keys. No migration seeds it. A root

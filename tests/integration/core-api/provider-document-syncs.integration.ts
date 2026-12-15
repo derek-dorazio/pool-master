@@ -272,7 +272,7 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     expect(await findingsOf(league.sportLeagueId)).toEqual({ [`SLOT_VALUE_UNMAPPED ${slot.key}`]: ProviderSyncFindingStatus.RESOLVED });
   });
 
-  it('are found overdue by the provider\'s findings check once a league has been in play its expected gap with no load of the kind, and the next load of that kind resolves the finding', async () => {
+  it('are found overdue by the provider\'s findings check once a Season slot of the league has been in progress its expected gap with no load of the kind, though its Games carry no start time, and the next load of that kind resolves the finding', async () => {
     const prisma = getPrisma();
     const admin = await createTestUser({ isRootAdmin: true });
     const providerLeague = await documentLeague(admin.headers);
@@ -298,18 +298,26 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     const inPlay: ProviderDocumentWire = { ...documents.scores, scores: { ...scores, rounds: scores.rounds.map((round) => ({ ...round, thru: 9, status: null })) } };
     const overdue = async () => (await findingsOf(league.sportLeagueId))['PROVIDER_LOAD_OVERDUE SCORES'];
 
-    // The tournament has not started: nothing is in play, so nothing is overdue.
+    // The tournament's slot has not started: no slot is in progress, so nothing is overdue.
     await check();
     expect(await overdue()).toBeUndefined();
 
-    // Play is under way and scores were loaded a moment ago: still nothing is overdue.
-    await load(inPlay, admin.headers);
-    await check();
-    expect(await overdue()).toBeUndefined();
-
-    // Two hours on, as the rows would read then: play under way that long, and the last scores load that old.
+    // The feed re-dates the tournament to have started two hours ago, and scores were loaded a
+    // moment ago: its slot is in progress, but nothing is overdue yet.
     const twoHoursAgo = new Date(Date.now() - 2 * HOUR);
-    await prisma.sportEventRoundMatchGame.updateMany({ where: { match: { sportEvent: { sportLeagueId: league.sportLeagueId } } }, data: { scheduledDate: twoHoursAgo, scheduledDatePrecision: 'DATE_TIME' } });
+    const started = { ...documents.events, events: documents.events.events.map((event) => ({
+      ...event,
+      startDate: twoHoursAgo.toISOString(),
+      providerSlots: event.providerSlots.map((slot) => ({ ...slot, startsAt: twoHoursAgo.toISOString() })),
+    })) };
+    await load(started, admin.headers);
+    await load(inPlay, admin.headers);
+    // The loaded tournament's Games carry no start time: the slot's own dates decide it.
+    expect(await prisma.sportEventRoundMatchGame.count({ where: { match: { sportEvent: { sportLeagueId: league.sportLeagueId } }, scheduledDate: { not: null } } })).toBe(0);
+    await check();
+    expect(await overdue()).toBeUndefined();
+
+    // Two hours on, as the rows would read then: the last scores load that old.
     await prisma.providerDocument.updateMany({ where: { providerLeagueId: providerLeague.id, syncKind: 'SCORES' }, data: { loadedAt: twoHoursAgo } });
     await check();
     expect(await overdue()).toBe(ProviderSyncFindingStatus.OPEN);

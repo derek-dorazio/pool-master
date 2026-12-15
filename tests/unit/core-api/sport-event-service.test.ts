@@ -1,3 +1,5 @@
+import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
+import { recordingDerivations } from '../../support/event-derivations';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { endOfAnswer, jobsOfAnswer } from '../../support/job-answers';
 import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
@@ -84,7 +86,9 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     NO_SETTLE_JOBS,
     () => new Date(),
   );
+  const derivations = recordingDerivations();
   const service = new SportEventService({
+    derivations,
     sportEvents,
     sportLeagues: store.sportLeagueRepo(),
     sports: store.sportRepo(),
@@ -109,7 +113,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     logger,
     now: () => NOW,
   });
-  return { store, service, sportLeague, lifecycle, sportEvents, reminderRechecks, toldRecently, lastToldStarts };
+  return { store, service, sportLeague, lifecycle, sportEvents, reminderRechecks, toldRecently, lastToldStarts, derivations };
 }
 
 const MANUAL_INPUT = {
@@ -164,12 +168,13 @@ describe('SportEventService.createEvent', () => {
     expect(created.tierCount).toBe(6);
   });
 
-  it('writes the new event\'s lock-time job with it, so its slot locks once the job runs (#3078)', async () => {
-    const { store, service, sportLeague } = setup();
+  it('derives the new event as created with it, so its slot\'s locks are worked out in the same write, and queues no lock job (#3078, #3117)', async () => {
+    const { store, service, sportLeague, derivations } = setup();
 
     const created = await service.createEvent({ seasonSlotIds: [store.addTestSlot(sportLeague, MANUAL_INPUT.startDate)], name: MANUAL_INPUT.name });
 
-    expect(store.backgroundJobs.filter((job) => job.type === BackgroundJobType.REFRESH_EVENT_LOCKS).map((job) => job.payload)).toEqual([{ sportEventId: created.event.id }]);
+    expect(derivations.calls).toEqual([{ sportEventId: created.event.id, wrote: [EventWrite.EVENT_CREATED] }]);
+    expect(store.backgroundJobs.filter((job) => job.type === BackgroundJobType.REFRESH_EVENT_LOCKS)).toEqual([]);
   });
 
   it('puts each event in its sport league\'s current Season, the league\'s own, so a year later the same event goes in the new Season', async () => {
@@ -460,28 +465,29 @@ describe('SportEventService.importProviderSeason', () => {
     expect(created[0].event).toEqual(expect.objectContaining({ startDate: slate[0].startDate, endDate: slate[0].endDate }));
   });
 
-  it('writes a new event\'s lock-time job with its slot\'s first dates, so a lock job that ran before the dates were written works the lock out again and entries open', async () => {
-    // The created event's own lock job is written with the event, before its slot's dates: a worker
-    // may run it in between, find no start, and write no lock. The dates' write must queue it again.
-    const datedWrites: Array<{ slotIds: string[]; lockJobs: unknown[] }> = [];
-    const { store, service, sportLeague } = setup(Sport.GOLF, undefined, undefined, undefined, (inMemory) => {
+  it('derives a new event as created only once its slot\'s first dates are written, in the same write, so its lock is worked out from them and entries open', async () => {
+    // The created event's locks need its slot's dates: the import writes the events and their
+    // slots' dates, then derives each event it created (#3117).
+    const datedWrites: Array<{ slotIds: string[]; derivedBefore: number }> = [];
+    let derivedSoFar = () => 0;
+    const { store, service, sportLeague, derivations } = setup(Sport.GOLF, undefined, undefined, undefined, (inMemory) => {
       const seasons = inMemory.seasonRepo();
       return {
         ...seasons,
         recordSyncedSlots: async (record) => {
-          datedWrites.push({
-            slotIds: record.slotDates.map((dated) => dated.seasonSlotId),
-            lockJobs: (record.jobs ?? []).filter((job) => job.type === BackgroundJobType.REFRESH_EVENT_LOCKS).map((job) => job.payload),
-          });
+          datedWrites.push({ slotIds: record.slotDates.map((dated) => dated.seasonSlotId), derivedBefore: derivedSoFar() });
           return seasons.recordSyncedSlots(record);
         },
       };
     });
+    derivedSoFar = () => derivations.calls.length;
     const [slotId] = slotsFor(store, sportLeague, [slate[0]]);
 
     const { created } = await service.importProviderSeason(importOf(sportLeague, [slate[0]]));
 
-    expect(datedWrites).toEqual([{ slotIds: [slotId], lockJobs: [{ sportEventId: created[0].event.id }] }]);
+    expect(datedWrites).toEqual([{ slotIds: [slotId], derivedBefore: 0 }]);
+    // Created, and its slot's dates written by the same sync: one derivation of both.
+    expect(derivations.calls).toEqual([{ sportEventId: created[0].event.id, wrote: [EventWrite.EVENT_CREATED, EventWrite.SLOTS_RESCHEDULED] }]);
   });
 
   it('takes an event\'s dates from the slots its games matched, leaving out games whose code no mapping includes', async () => {
@@ -1345,8 +1351,8 @@ describe('SportEventService.releaseEvent (#431)', () => {
     return event;
   }
 
-  it('releases a draft with a loaded, fully tiered field before its start: DRAFT becomes SCHEDULED', async () => {
-    const { store, service } = setup();
+  it('releases a draft with a loaded, fully tiered field before its start: DRAFT becomes SCHEDULED, and its statuses are derived with the release so it catches up with its slots', async () => {
+    const { store, service, derivations } = setup();
     const event = await draftWithField(store, 3, 3);
 
     const offered = (await service.requireAdminSummaryWithReleaseChecks(event.id)).releaseConsequence;
@@ -1356,6 +1362,7 @@ describe('SportEventService.releaseEvent (#431)', () => {
     expect(released).toEqual({ sportEventId: event.id, consequence: offered });
     expect(released.consequence).toMatchObject({ eventBecomes: SportEventStatus.SCHEDULED, locksTiers: true, locksSeeds: false, undoable: false });
     expect(store.events[0].status).toBe(SportEventStatus.SCHEDULED);
+    expect(derivations.calls).toEqual([{ sportEventId: event.id, wrote: [EventWrite.LIFECYCLE_RESUMED] }]);
   });
 
   it('offers no release consequence on the read exactly when the release is refused, and none once released', async () => {
@@ -1631,17 +1638,17 @@ describe('SportEventService — read, update, delete', () => {
     expect(updated.event).toMatchObject({ name: 'Renamed', venue: undefined });
   });
 
-  it('queues a refresh of an event\'s status with the edit that switches its automatic lifecycle back on, so it catches up with its slots, and none while it stays on or goes off', async () => {
-    const { store, service } = setup();
+  it('derives an event\'s statuses with the edit that switches its automatic lifecycle back on, so it catches up with its slots, and not while it stays on or goes off', async () => {
+    const { store, service, derivations } = setup();
     const off = store.addEvent({ autoLifecycleEnabled: false });
-    const refreshes = () => store.backgroundJobs.filter((job) => job.type === BackgroundJobType.REFRESH_EVENT_STATUS);
 
     await service.updateEvent(off.id, { autoLifecycleEnabled: true });
-    expect(refreshes()).toEqual([expect.objectContaining({ payload: { sportEventId: off.id } })]);
+    expect(derivations.calls).toEqual([{ sportEventId: off.id, wrote: [EventWrite.LIFECYCLE_RESUMED] }]);
 
     await service.updateEvent(off.id, { autoLifecycleEnabled: true });
     await service.updateEvent(off.id, { autoLifecycleEnabled: false });
-    expect(refreshes()).toHaveLength(1);
+    expect(derivations.calls).toHaveLength(1);
+    expect(store.backgroundJobs.filter((job) => job.type === BackgroundJobType.REFRESH_EVENT_STATUS)).toEqual([]);
   });
 
   it('edits an event the provider has an id for, and 404s an unknown one', async () => {

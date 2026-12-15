@@ -46,19 +46,20 @@ export class SeasonCompetitionStatusService {
   constructor(private readonly deps: SeasonCompetitionStatusServiceDeps) {}
 
   /**
-   * Moves the Season competitions an event's derivation reaches (#3111): those `movedCompetitionIds`
-   * names (its real slots that moved), and those whose FINAL slot the event plays, since a result
-   * corrected in a FINAL moves the champion with no slot moving. Each moves its phase with it. The
-   * event as its writer read it says whether it plays a FINAL at all, so one that plays none reads
-   * nothing more.
+   * Moves the Season competitions a derivation of these events reaches (#3111): those
+   * `movedCompetitionIds` names (their real slots that moved), and those whose FINAL slot one of the
+   * events plays, since a result corrected in a FINAL moves the champion with no slot moving. Each
+   * moves its phase with it. The events as their writer read them say whether any plays a FINAL at
+   * all, so a set that plays none reads nothing more; the finals of all of them are one read.
    */
-  async refreshOfEvent(event: Pick<SportEvent, 'id' | 'slotDefinitions'>, movedCompetitionIds: readonly string[]): Promise<StatusRefreshResult> {
-    const playsFinal = event.slotDefinitions.some((definition) => definition.slotKind === SlotKind.FINAL);
-    const finals = playsFinal ? await this.deps.statuses.findCompetitionIdsOfEventFinals(event.id) : [];
+  async refreshOfEvents(events: ReadonlyArray<Pick<SportEvent, 'id' | 'slotDefinitions'>>, movedCompetitionIds: readonly string[]): Promise<StatusRefreshResult> {
+    const playingFinals = events.filter((event) => event.slotDefinitions.some((definition) => definition.slotKind === SlotKind.FINAL)).map((event) => event.id);
+    const finals = await this.deps.statuses.findCompetitionIdsOfEventFinals(playingFinals);
     const ids = new Set([...movedCompetitionIds, ...finals]);
     let changedCount = 0;
     for (const id of ids) {
-      // The competitions one event's slots are in: a few at most, each bounded by its own slots.
+      // Each distinct competition the events reach once, each bounded by its own slots: a
+      // derivation of many events in one competition reads it once.
       changedCount += (await this.refreshCompetition(id)).changedCount;
     }
     return { changedCount };

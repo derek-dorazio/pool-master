@@ -16,6 +16,8 @@ export interface SlotTiebreakerGame extends SlotTiebreakerCandidate {
 
 /** One slot of an event with its tiebreaker game and every Game played in it. */
 export interface SlotTiebreakerState {
+  /** The event playing the slot. */
+  sportEventId: string;
   /** The event slot row (`sport_event_slots.id`). */
   sportEventSlotId: string;
   /** The Season slot it is, as the event DTO's slots name it. */
@@ -43,8 +45,11 @@ export interface SlotTiebreakerWrite {
 }
 
 export interface SlotTiebreakerRepository {
-  /** Every slot of the event with its Games; empty for an event that covers no slot. */
-  findBySportEvent(sportEventId: string): Promise<SlotTiebreakerState[]>;
+  /**
+   * Every slot of the events with its Games, by event slot id; none for an event that covers no
+   * slot. A fixed number of statements however many events (#3117).
+   */
+  findBySportEvents(sportEventIds: readonly string[]): Promise<SlotTiebreakerState[]>;
   /** Writes each slot's tiebreaker game, with the jobs that follow it, all or none. */
   saveTiebreakerGames(writes: readonly SlotTiebreakerWrite[], jobs: readonly BackgroundJobRequest[]): Promise<void>;
 }
