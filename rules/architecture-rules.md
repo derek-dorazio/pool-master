@@ -317,9 +317,12 @@ holding an event as its write left it passes it in, and no step reads it again.
   rating, crowning, going live, email. League-wide, cross-contest and provider work is a job too.
 - **In transition.** A root admin's bracket write (`SportEventBracketService`) still dates its
   slots and works out its locks and tiebreaker games by job (`SPORT_EVENT_BRACKET_WRITTEN`), until
-  #3376 writes them with the bracket's rows. The `REFRESH_SLOT_STATUS` job (a release) runs
-  `afterWrite`; a sync that still commits each write (#3005) derives in a unit of its own. #3119
-  drops the retired job types.
+  #3376 writes them with the bracket's rows. A root admin's slot status move
+  (`SlotStatusService.setSlotStatus`) calls the lock, tiebreaker and competition owners itself,
+  not through `afterWrite`, whose slot step would move the admin's slot back, until #3389. A
+  `REFRESH_SLOT_STATUS` or `REFRESH_EVENT_STATUS` job queued before #3117 still runs `afterWrite`;
+  a sync that still commits each write (#3005) derives in a unit of its own. #3119 drops the
+  retired job types.
 
 ### Status bubbles up in the writer's unit of work
 
@@ -340,7 +343,7 @@ owner, all in the writer's unit of work (*Derived facts are not follow-ups*):
   which raises `SPORT_EVENT_STATUS_CHANGED`. A draft stays a draft; releasing one queues a
   refresh once.
 - **Season slot → Season competition → Season phase** is
-  `SeasonCompetitionStatusService.refreshOfEvent` (#2158), the one writer of both: a competition
+  `SeasonCompetitionStatusService.refreshOfEvents` (#2158), the one writer of both: a competition
   takes `seasonCompetitionStatusOf` over its real Season slots (a test slot never moves it), and
   its phase follows at once with `seasonPhaseStatusOf` over its competitions that have one. Both
   move either way, as their slots do. A COMPLETED competition's champion is its FINAL slot's
