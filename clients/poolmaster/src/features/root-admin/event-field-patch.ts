@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import type { SportEventParticipantDto, UpdateSportEventParticipantsRequest } from '@/lib/api';
 
 // #236: a field row is the shared SportEventParticipant; its price sits on the valuation.
@@ -11,11 +12,11 @@ export type EventFieldNumericKey = 'ranking' | 'seedNumber' | 'price';
 const MAX_INT32 = 2147483647;
 
 function isPositiveInt(raw: string): boolean {
-  return /^\d+$/.test(raw.trim()) && Number(raw) > 0 && Number(raw) <= MAX_INT32;
+  return /^\d+$/.test(formText().parse(raw)) && Number(raw) > 0 && Number(raw) <= MAX_INT32;
 }
 
 function isNonNegativeInt(raw: string): boolean {
-  return /^\d+$/.test(raw.trim());
+  return /^\d+$/.test(formText().parse(raw));
 }
 
 /** Whether a typed value can be stored in that column. Blank is checked by the caller: it clears. */

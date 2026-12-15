@@ -1,5 +1,5 @@
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
-import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { getFunctionalBaseUrl } from './setup';
 
 describe('client log ingestion functional API', () => {
@@ -63,6 +63,6 @@ describe('client log ingestion functional API', () => {
     });
 
     expect(response.status).toBe(413);
-    expect(ErrorEnvelopeSchema.safeParse(await response.json()).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(await response.json()).success).toBe(true);
   });
 });

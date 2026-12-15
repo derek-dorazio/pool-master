@@ -2,10 +2,13 @@ import { render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
+import { DisplayPreferencesContext } from '@/features/shared/ui';
 import { ContestRow } from './contest-row';
 
 function drawRow(props: Partial<ComponentProps<typeof ContestRow>> = {}) {
+  // A member in US Eastern writing en-US, as the API answers one with no zone or locale set.
   render(
+    <DisplayPreferencesContext.Provider value={{ timeZone: 'America/New_York', locale: 'en-US', hour12: undefined }}>
     <MemoryRouter>
       <ul>
         <ContestRow
@@ -17,7 +20,8 @@ function drawRow(props: Partial<ComponentProps<typeof ContestRow>> = {}) {
         {...props}
         />
       </ul>
-    </MemoryRouter>,
+    </MemoryRouter>
+    </DisplayPreferencesContext.Provider>,
   );
   return screen.getByTestId('row');
 }

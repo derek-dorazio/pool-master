@@ -6,6 +6,7 @@ import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { callsLogging, fakeLogger } from '../../support/fake-logger';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
+import { recordingDerivations } from '../../support/event-derivations';
 
 /** A test participant's id, fixed by its name, so a row names it by id as the feed does (#2114). */
 const idOf = (name: string): string => `participant-${name.toLowerCase().replace(/\s+/g, '-')}`;
@@ -35,7 +36,7 @@ async function setup() {
     await store.mappingRepo().bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId, participantId, sportLeagueId: store.leagueOf(participantId), participantType: 'INDIVIDUAL', mappedAt });
   }
   const logger = fakeLogger();
-  const service = new StrokePlayResultService({ now: () => new Date(), ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
+  const service = new StrokePlayResultService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
     events: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
@@ -68,7 +69,7 @@ const roundsOf = (store: InMemorySportEvents, sportEventParticipantId: string) =
   .sort((left, right) => left.roundNumber - right.roundNumber);
 
 describe('golf provider sync — what is skipped', () => {
-  it('writes nothing and reports zero for an empty payload', async () => {
+  it('writes nothing, reports zero and moves no status for an empty payload', async () => {
     const { store, service, event } = await setup();
 
     await expect(service.persistRoundUpdatesForSportEvent(event.id, [], 'balldontlie')).resolves.toEqual({
@@ -76,6 +77,7 @@ describe('golf provider sync — what is skipped', () => {
       updatesPersisted: 0,
       updatesSkipped: 0,
       writeDiagnostics: { summary: { total: 0, unchanged: 0, created: 0, updated: 0, deleted: 0 }, rows: [] },
+      statusMoved: false,
     });
     expect(store.fieldSideRows).toEqual([]);
   });

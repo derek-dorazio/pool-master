@@ -18,8 +18,10 @@ import type {
 } from '@poolmaster/shared/db';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import {
+  ACTIVITY_ATTENTION,
   canRetryBackgroundJob,
   type BackgroundJob,
+  type BackgroundJobActivityFilter,
   type EventNameFields,
 } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
@@ -92,7 +94,7 @@ export interface ActivityJob {
 /** The one read of background jobs for the Activity grid; every filtered view goes through it. */
 export class ActivityService {
   constructor(private readonly deps: {
-    jobs: Pick<BackgroundJobRepository, 'findActivity'>;
+    jobs: Pick<BackgroundJobRepository, 'findActivity' | 'findAttentionActivity'>;
     /** Requeues a FAILED job and wakes the runner (#2432). */
     retries: Pick<BackgroundJobQueue, 'requeueFailed'>;
     syncRuns: Pick<ProviderSyncRunRepository, 'findByBackgroundJobIds'>;
@@ -101,19 +103,27 @@ export class ActivityService {
     now: Clock;
   }) {}
 
+  /** Every job in the window and scope: Activity's "Every job" view. */
   async list(filters: ActivityFilters): Promise<ActivityJob[]> {
+    return this.present(await this.deps.jobs.findActivity(this.window(filters)));
+  }
+
+  /**
+   * The jobs a root admin acts on (#3297), Activity's default view: those `ACTIVITY_ATTENTION`
+   * names (failed, syncs, started by a person) in the same window and scope.
+   */
+  async listAttention(filters: ActivityFilters): Promise<ActivityJob[]> {
+    return this.present(await this.deps.jobs.findAttentionActivity(this.window(filters), ACTIVITY_ATTENTION));
+  }
+
+  /** The read's window and scope: 24 hours unnarrowed, every job kept for a league or an event; refused when it ends before it starts. */
+  private window(filters: ActivityFilters): BackgroundJobActivityFilter {
     const createdTo = filters.to ?? this.deps.now();
     const narrowed = filters.sportLeagueId !== undefined || filters.sportEventId !== undefined;
     const windowHours = narrowed ? FINISHED_BACKGROUND_JOBS_KEPT_DAYS * 24 : ACTIVITY_DEFAULT_WINDOW_HOURS;
     const createdFrom = filters.from ?? new Date(createdTo.getTime() - windowHours * HOUR_MS);
     if (createdFrom > createdTo) throw new ActivityWindowError();
-    const jobs = await this.deps.jobs.findActivity({
-      sportLeagueId: filters.sportLeagueId,
-      sportEventId: filters.sportEventId,
-      createdFrom,
-      createdTo,
-    });
-    return this.present(jobs);
+    return { sportLeagueId: filters.sportLeagueId, sportEventId: filters.sportEventId, createdFrom, createdTo };
   }
 
   /**

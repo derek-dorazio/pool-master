@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { useState, type ReactNode } from 'react';
 import { enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
 import { assertNever, ProviderSyncFindingAction } from '@poolmaster/shared/domain';
@@ -185,7 +186,7 @@ export function useSyncFindingActions(finding: ProviderSyncFindingDto, testId: s
       <ConfirmDialog
         confirmLabel={enumLabel('ProviderSyncFindingAction', ProviderSyncFindingAction.WAIVE)}
         error={isWaiving ? errorText : null}
-        isConfirmDisabled={waiveNote.trim() === ''}
+        isConfirmDisabled={formText().parse(waiveNote) === ''}
         isPending={statusMutation.isPending}
         onCancel={() => setIsWaiving(false)}
         onConfirm={() => statusMutation.mutate({ action: ProviderSyncFindingAction.WAIVE, waiveNote })}

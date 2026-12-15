@@ -4,6 +4,7 @@ import type {
   SportEventOverviewDto,
   ParticipantDto,
   PlatformPricingProfileDto,
+  EventReleaseConsequenceDto,
   ReleaseCheckDto,
   SettingsGroup,
   SportDto,
@@ -90,15 +91,21 @@ export function sportEventFixture(overrides: Partial<SportEventDto> = {}): Sport
     slots: [seasonSlotFixture()],
     autoLifecycleEnabled: true,
     tierCount: 6,
-    tieredRosterChoices: tieredChoices([5, 5, 5, 5, 5, 5]),
+    tieredRosterChoices: tieredChoices(6, 5),
     adminCounts: { untieredParticipantCount: 0, unpricedParticipantCount: 0, emptyTierNumbers: [], contestCount: 0 },
     releaseChecks: passingReleaseChecks(),
+    releaseConsequence: releaseConsequenceFixture(),
     lastAutoReleaseCheck: null,
     syncKinds: [],
     createdAt: '2026-04-01T10:00:00.000Z',
     updatedAt: '2026-04-01T11:00:00.000Z',
     ...overrides,
   };
+}
+
+/** What releasing a draft does as the server answers it (#3300): a test event of one slot still to start, its tiers locking. */
+export function releaseConsequenceFixture(overrides: Partial<EventReleaseConsequenceDto> = {}): EventReleaseConsequenceDto {
+  return { eventBecomes: 'SCHEDULED', slotsToStart: 1, slotsStarted: 0, locksTiers: true, locksSeeds: false, undoable: false, ...overrides };
 }
 
 /**

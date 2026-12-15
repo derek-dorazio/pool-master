@@ -15,6 +15,7 @@ import {
   listEventParticipants,
   listSportLeagues,
   openContest,
+  getEvent,
   releaseEvent,
   submitContestEntry,
   selectContestPick,
@@ -121,7 +122,8 @@ describe('SDK Functional: Running World Marathon Majors Top 10 points', () => {
     expect(upload.response?.status).toBe(200);
     expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
     expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
-    expect((await releaseEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
+    await releaseEvent({ client: a, path: { eventId } });
+    expect((await getEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
 
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
     const runnerOf = (fieldRowId: string) => expectDefined(field.find((row) => row.id === fieldRowId)).participant.name.replace(` ${RUN}`, '');

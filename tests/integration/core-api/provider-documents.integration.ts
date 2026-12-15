@@ -2,7 +2,7 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { JobTrigger, ProviderCode, providerSourceIdOf, ProviderSyncKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { ProviderLeagueResponseSchema, ProviderListResponseSchema, type ProviderDocumentLoadResponse } from '@poolmaster/shared/dto';
-import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto/errors.dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
 import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { syncLeagueEventsJob, SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
@@ -137,8 +137,8 @@ describe('createProviderLeague (#3282)', () => {
     ];
 
     expect(refusals.map((res) => res.statusCode)).toEqual([409, 422, 404, 400, 403]);
-    expect(refusals.slice(0, 3).map((res) => ErrorEnvelopeSchema.parse(res.json()).error.code)).toEqual(['PROVIDER_LEAGUE_CODE_TAKEN', 'PROVIDER_LEAGUES_NOT_ADDABLE', 'PROVIDER_NOT_FOUND']);
-    for (const res of refusals) expect(ErrorEnvelopeSchema.safeParse(res.json()).success).toBe(true);
+    expect(refusals.slice(0, 3).map((res) => zErrorEnvelope.parse(res.json()).error.code)).toEqual(['PROVIDER_LEAGUE_CODE_TAKEN', 'PROVIDER_LEAGUES_NOT_ADDABLE', 'PROVIDER_NOT_FOUND']);
+    for (const res of refusals) expect(zErrorEnvelope.safeParse(res.json()).success).toBe(true);
     expect(await getPrisma().providerLeague.count()).toBe(before);
   });
 
@@ -150,7 +150,7 @@ describe('createProviderLeague (#3282)', () => {
     const refusals = [await patch({ connection: { requestsPerMinute: 10 } }), await patch({ webhooksEnabled: true })];
 
     expect(refusals.map((res) => res.statusCode)).toEqual([422, 422]);
-    expect(refusals.map((res) => ErrorEnvelopeSchema.parse(res.json()).error.code)).toEqual(['PROVIDER_NOT_CALLED', 'PROVIDER_NOT_CALLED']);
+    expect(refusals.map((res) => zErrorEnvelope.parse(res.json()).error.code)).toEqual(['PROVIDER_NOT_CALLED', 'PROVIDER_NOT_CALLED']);
     expect(await poolmaster()).toEqual(provider);
   });
 });
@@ -195,7 +195,7 @@ describe('loadProviderDocument (#3282)', () => {
     ]);
 
     expect(refusals.map((res) => res.statusCode)).toEqual([400, 422, 404, 422, 422, 403]);
-    const errors = refusals.map((res) => ErrorEnvelopeSchema.parse(res.json()).error);
+    const errors = refusals.map((res) => zErrorEnvelope.parse(res.json()).error);
     expect(errors.slice(1, 5).map((error) => error.code)).toEqual(['PROVIDER_DOCUMENT_SHAPE_VERSION', 'PROVIDER_LEAGUE_NOT_FOUND', 'PROVIDER_TAKES_NO_DOCUMENTS', 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN']);
     expect(JSON.stringify(errors[0])).toContain('events');
     expect(errors[2].message).toContain(missingLeagueCode);
@@ -212,7 +212,7 @@ describe('loadProviderDocument (#3282)', () => {
     const res = await load(fieldDocumentWire({ providerLeagueCode: providerLeague.code, eventReadId: 'open-9' }), admin.headers);
 
     expect(res.statusCode).toBe(422);
-    expect(ErrorEnvelopeSchema.parse(res.json()).error).toMatchObject({ code: 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN', message: expect.stringContaining('open-9') });
+    expect(zErrorEnvelope.parse(res.json()).error).toMatchObject({ code: 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN', message: expect.stringContaining('open-9') });
     expect(await documentsOf(providerLeague.id)).toEqual([]);
   });
 
@@ -225,7 +225,7 @@ describe('loadProviderDocument (#3282)', () => {
     const res = await load(scoresDocumentWire({ providerLeagueCode: providerLeague.code, eventReadId: 'week-1' }), admin.headers);
 
     expect(res.statusCode).toBe(422);
-    expect(ErrorEnvelopeSchema.parse(res.json()).error).toMatchObject({ code: 'PROVIDER_DOCUMENT_FIELD_NOT_LOADED', message: expect.stringContaining('week-1') });
+    expect(zErrorEnvelope.parse(res.json()).error).toMatchObject({ code: 'PROVIDER_DOCUMENT_FIELD_NOT_LOADED', message: expect.stringContaining('week-1') });
     expect(await documentsOf(providerLeague.id)).toEqual([]);
   });
 
@@ -239,7 +239,7 @@ describe('loadProviderDocument (#3282)', () => {
     const res = await load({ ...document, events: [{ ...first, name: 'x'.repeat(5 * 1024 * 1024) }] }, admin.headers);
 
     expect(res.statusCode).toBe(413);
-    expect(ErrorEnvelopeSchema.safeParse(res.json()).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(res.json()).success).toBe(true);
     expect(await documentsOf(providerLeague.id)).toEqual([]);
   });
 

@@ -3,7 +3,6 @@ import { displayString } from '@poolmaster/shared/display-strings';
  * The time zones a member picks from (#1041): the US zones first, by their everyday names, then
  * every other zone the browser knows.
  */
-import { DEFAULT_DISPLAY_TIME_ZONE } from "@poolmaster/shared/domain";
 
 export type TimeZoneOption = { value: string; label: string };
 
@@ -36,9 +35,9 @@ export function timeZoneLabel(zone: string): string {
   return US_TIME_ZONES.find((option) => option.value === zone)?.label ?? zone.replaceAll("_", " ");
 }
 
-/** The zone this browser is set to, for a signup form to start from; US Eastern if it reports none. */
+/** The zone this browser is set to, for a signup form to start from. */
 export function browserTimeZone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || DEFAULT_DISPLAY_TIME_ZONE;
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
 /** The locale this browser formats in, e.g. "en-US", sent at signup. */

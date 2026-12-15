@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
 import { ContestFormat, ContestStatus, type ContestScoring, type ContestScoringRequest, formatContestTypeName, sportVocabulary } from '@poolmaster/shared/domain';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -47,6 +48,7 @@ import { membersWillSeeRules } from './members-will-see';
 import {
   EMPTY_SCORING_SETTINGS_VALUES,
   SCORING_SETTINGS_FORM_SHAPE,
+  scoringRefusal,
   scoringSettingsUiFor,
   type ScoringSettingsValues,
 } from './contest-scoring-settings';
@@ -55,7 +57,7 @@ import { leagueContestReads } from './use-league-contests-query';
 const editContestFormSchema = z.object({
   ...CONTEST_RULES_FORM_SHAPE,
   ...SCORING_SETTINGS_FORM_SHAPE,
-  contestName: z.string().trim().min(1, { error: () => displayString('page.contests.editNameRequired') }),
+  contestName: formText().min(1, { error: () => displayString('page.contests.editNameRequired') }),
 });
 
 type EditContestFormValues = z.infer<typeof editContestFormSchema>;
@@ -155,7 +157,7 @@ function EditContestForm({
       // One write (#2626): the rules and the name land together or not at all.
       await updateContestConfiguration({
         path: { id: leagueId, contestId: contest.id },
-        body: { ...parsed.configuration, name: submitted.contestName.trim() },
+        body: { ...parsed.configuration, name: formText().parse(submitted.contestName) },
       });
     },
     onSuccess: () => {
@@ -191,7 +193,7 @@ function EditContestForm({
   const errorMessage = rulesError
     ?? form.formState.errors.contestName?.message
     ?? (saveMutation.isError
-      ? extractErrorMessage(saveMutation.error, {
+      ? scoringRefusal(saveMutation.error) ?? extractErrorMessage(saveMutation.error, {
         context: 'contestSetup',
         fallback: displayString('page.contests.editSaveFailed'),
       })

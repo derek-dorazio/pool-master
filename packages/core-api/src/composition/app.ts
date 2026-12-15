@@ -65,6 +65,7 @@ import { contestConfigTemplatesModule } from '../modules/contest-config-template
 import { eventsModule } from '../modules/events/routes';
 import { SeasonSlotDatesService } from '../modules/events/season-slot-dates-service';
 import { SlotTiebreakerService } from '../modules/events/slot-tiebreaker-service';
+import { EventDerivations } from '../modules/events/event-derivations';
 import { ChampionshipYearCloseService } from '../modules/championship/year-close-service';
 import { ChampionshipYearSettleScheduler } from '../modules/championship/year-settle-service';
 import { ChampionshipYearCheck } from '../modules/championship/year-check-service';
@@ -375,20 +376,27 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     findings: syncFindings,
     goLiveJobs: backgroundJobs,
   });
-  // Status bubbles up from Matches to slots to the event (#2013), on the refresh jobs' handlers.
+  // Season competition and phase status, and the champion (#2158): the slots' status bubbles on up.
+  const seasonCompetitionStatuses = buildSeasonCompetitionStatusService(adapters, {
+    domainEvents,
+    findings: syncFindings,
+    logger: app.log,
+  });
+  // Status bubbles up from Matches to slots to the event (#2013) and its competitions.
   const slotStatuses = buildSlotStatusService(adapters, {
     now,
     eventLifecycle: eventLifecycleService,
     domainEvents,
     findings: syncFindings,
     locks: lockTimes,
+    competitions: seasonCompetitionStatuses,
     logger: app.log,
   });
-  // Season competition and phase status, and the champion (#2158): the slots' status bubbles on up.
-  const seasonCompetitionStatuses = buildSeasonCompetitionStatusService(adapters, {
-    domainEvents,
-    findings: syncFindings,
-    logger: app.log,
+  // An event's derived statuses, written in the unit of work of the write they follow (#3111).
+  const eventDerivations = new EventDerivations({
+    slotStatuses,
+    competitions: seasonCompetitionStatuses,
+    unitOfWork: jobUnitOfWork,
   });
   // A root admin's Re-settle of a slot (18.B): its route and its two jobs, through the one settlement.
   const slotResettles = buildSlotResettleService(adapters, {
@@ -458,7 +466,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     logger: app.log,
   });
   // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
-  const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventFieldCache);
+  const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventFieldCache, eventDerivations);
   const memberJoined = createMemberJoinedNotices(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
   // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
   const { cdn } = edges;
@@ -714,6 +722,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
         logger: app.log,
         scoringFamilyForEvent,
         fieldCache: eventFieldCache,
+        derivations: eventDerivations,
       });
     },
   };
@@ -933,9 +942,10 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     SYNC_LEAGUE_ROSTER: (payload, context) => leagueRosterSync.run(payload, context),
     SYNC_EVENT_BOX_SCORES: (payload, context) => eventBoxScoreSync.run(payload, context),
     CHECK_PROVIDER_FINDINGS: (payload) => providerFindingsCheck.run(payload),
-    REFRESH_SLOT_STATUS: (payload) => slotStatuses.refreshSlots(payload.sportEventId),
+    // Both catch an event up where its writer did not derive it (switch-on, release; #3117 retires them).
+    REFRESH_SLOT_STATUS: (payload) => eventDerivations.afterWrite(payload.sportEventId),
     REFRESH_EVENT_STATUS: (payload) => slotStatuses.refreshEvent(payload.sportEventId),
-    REFRESH_SEASON_COMPETITION_STATUS: (payload) => seasonCompetitionStatuses.refreshCompetitions(payload),
+    REFRESH_SEASON_COMPETITION_STATUS: (payload) => seasonCompetitionStatuses.refreshCompetition(payload.seasonCompetitionId),
     REFRESH_SEASON_PHASE_STATUS: (payload) => seasonCompetitionStatuses.refreshPhase(payload.seasonPhaseId),
     CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeJobYear(payload),
     CHECK_CHAMPIONSHIP_YEAR: (payload) => championshipYearCheck.checkJobYear(payload),

@@ -19,7 +19,7 @@ import {
   teardownIntegrationTests,
   withoutJsonBodyHeaders,
 } from '../helpers';
-import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { createSlottedEvent } from '../../support/slotted-events';
 
 beforeAll(() => setupIntegrationTests());
@@ -29,7 +29,7 @@ afterAll(async () => {
 });
 beforeEach(() => cleanupTestData());
 
-const errorOf = (response: { statusCode: number; json: () => unknown }) => [response.statusCode, ErrorEnvelopeSchema.safeParse(response.json()).data?.error.code ?? response.statusCode];
+const errorOf = (response: { statusCode: number; json: () => unknown }) => [response.statusCode, zErrorEnvelope.safeParse(response.json()).data?.error.code ?? response.statusCode];
 const KICKOFF = new Date('2099-09-12T17:00:00.000Z');
 
 /**

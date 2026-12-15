@@ -68,50 +68,62 @@ const TIER_KEYS = ['A', 'B', 'C', 'D', 'E', 'F'];
 /**
  * What saving a game's result sends on an event under way (#1460): the game and its standings, the
  * contests on the event a result may start, and in one insert written with the game the job that
- * settles its squares contests and the one that rebuilds the event's leaderboards (#1463, #1466).
- * No contest is settled and no board is rebuilt, so the count is the same however many contests
- * the game holds.
+ * settles its squares contests and the one that rebuilds the event's leaderboards (#1463, #1466);
+ * then the event's one derivation (#3111): its slot status, its own status and its competitions, in
+ * the same unit of work. No contest is settled and no board is
+ * rebuilt, so the count is the same however many contests the game holds.
  */
 const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   // A result clears the Game's shoot-out scores before it writes its own (#2046).
   ['DELETE sport_event_round_match_game_side_result_period_scores', 1],
-  ['INSERT background_jobs', 1],
+  // The result's jobs with it; then, in the derivation, the moved slot's follow-ups and the event's.
+  ['INSERT background_jobs', 3],
   ['INSERT sport_event_participant_standings', 1],
   // No contest is read: the contests past cutoff go live in the job the result queues (#2914).
   ['SELECT sport_event_participant_standings', 1],
-  ['SELECT sport_event_provider_mappings', 1],
+  // The result's read of its sides' feed ids, and the derivation's event read (#3111).
+  ['SELECT sport_event_provider_mappings', 2],
   // The match is read with its sides, Games, side results and their periods (#2046); the writer
   // reads the sides and side results it writes once more, and the outcome its sides again.
   ['SELECT sport_event_round_match_game_side_result_period_scores', 1],
   ['SELECT sport_event_round_match_game_side_results', 2],
   ['SELECT sport_event_round_match_games', 1],
   ['SELECT sport_event_round_match_sides', 3],
-  ['SELECT sport_event_round_matches', 1],
-  ['SELECT sport_event_rounds', 2], // the result's own round read, and the event read counting its Round rows (#2008)
-  // The slot definitions the event plays, read with it (#2010), and the slot the game's round is
-  // played in, read with the games (#2006).
-  ['SELECT sport_event_slots', 2],
-  ['SELECT sport_events', 1],
+  // The result's own read, and the derivation's read of the event's slots with their Matches' statuses.
+  ['SELECT sport_event_round_matches', 2],
+  // The result's own round read, the event read counting its Round rows (#2008), and the
+  // derivation's event and slot reads.
+  ['SELECT sport_event_rounds', 4],
+  // The slot definitions the event plays, read with it (#2010), the slot the game's round is
+  // played in, read with the games (#2006), and the derivation's event and slot reads (#3111).
+  ['SELECT sport_event_slots', 4],
+  // The result's event read, and the derivation's, which the event step then follows from (#3111).
+  ['SELECT sport_events', 2],
   // The event covers a test slot, as every event an admin scores does (#2074): its slot, the slot's
   // definition, the definition's competition and that competition's phase are read once each
   // (#2153: the competition is one more nested read). The games' round slot and its definition
-  // are one more read each (#2006).
-  ['SELECT sport_league_competition_slots', 2],
-  ['SELECT sport_league_competitions', 1],
-  ['SELECT sport_league_phases', 1],
-  ['SELECT sport_league_season_competition_slots', 2],
+  // are one more read each (#2006). The derivation's event read reads them once more.
+  ['SELECT sport_league_competition_slots', 3],
+  ['SELECT sport_league_competitions', 2],
+  ['SELECT sport_league_phases', 2],
+  ['SELECT sport_league_season_competition_slots', 4],
   // The event's sport (#2042): an event keeps no copy, so its read reaches it through the event's
   // Season and league, one statement per level without relation joins. Constant, and kept (#2089):
   // a copy on the event would undo #2042, and a process-wide copy of the sports would be a second
-  // source.
-  ['SELECT sport_league_seasons', 1],
-  ['SELECT sport_leagues', 1],
-  ['SELECT sports', 1],
+  // source. Once for the result, once for the derivation.
+  ['SELECT sport_league_seasons', 2],
+  ['SELECT sport_leagues', 2],
+  ['SELECT sports', 2],
   // The match, its Game 1, each side's outcome and each side's score (#2046).
   ['UPDATE sport_event_round_match_game_side_results', 2],
   ['UPDATE sport_event_round_match_games', 1],
   ['UPDATE sport_event_round_match_sides', 2],
   ['UPDATE sport_event_round_matches', 1],
+  // The event following its slot, in the request (#3111): no refresh job waits.
+  ['UPDATE sport_events', 1],
+  // The slot the result completes, in the request (#3111). A test slot moves no competition, and
+  // the event plays no FINAL, so no competition is read.
+  ['UPDATE sport_league_season_competition_slots', 1],
 ];
 
 /**
@@ -129,19 +141,24 @@ const PINNED_TRANSITION_COUNTS: Array<[string, number]> = [
   // and the leagues of each, four bounded counts whatever the slot covers.
   ['SELECT contests', 2],
   ['SELECT leagues', 2],
+  ['SELECT sport_event_participants', 1],
   ['SELECT sport_event_provider_mappings', 2],
+  ['SELECT sport_event_round_match_sides', 1],
   // The event's slots read once with their Matches' statuses, which the slot route checks the slot against (#2013).
-  ['SELECT sport_event_round_matches', 1],
-  ['SELECT sport_event_rounds', 3], // each read of the event counts its Round rows (#2008)
+  ['SELECT sport_event_round_matches', 2],
+  ['SELECT sport_event_rounds', 4], // each read of the event counts its Round rows (#2008)
   // The slot definitions the event plays, read with it (#2010).
-  ['SELECT sport_event_slots', 3],
+  ['SELECT sport_event_slots', 4],
   ['SELECT sport_events', 2],
   // The event's round is played in its slot (#2006), so its event reads take the slot's definition
   // and its place in play.
-  ['SELECT sport_league_competition_slots', 2],
+  ['SELECT sport_league_competition_slots', 3],
   ['SELECT sport_league_competitions', 2],
   ['SELECT sport_league_phases', 2],
-  ['SELECT sport_league_season_competition_slots', 3], // the event reads' (#2006)
+  ['SELECT sport_league_season_competition_slots', 4], // the event reads' (#2006); the event plays no FINAL, so none is looked for (#3111)
+  // The slot's competition, read once by the competition step and once by its phase's read of its competitions (#3111).
+  ['SELECT sport_league_season_competitions', 2],
+  ['SELECT sport_league_season_phases', 2],
   // The event's sport through its Season and league, once for the slot's event and once for the
   // event following it (#2042): one statement per level, constant, and kept for the reason the game
   // result's pin gives (#2089).
@@ -152,6 +169,10 @@ const PINNED_TRANSITION_COUNTS: Array<[string, number]> = [
   ['UPDATE provider_sync_findings', 1],
   ['UPDATE sport_events', 1],
   ['UPDATE sport_league_season_competition_slots', 1], // the slot a root admin set, guarded by the status it was read in
+  // The completed slot completes its competition in the request (#3111) ...
+  ['UPDATE sport_league_season_competitions', 1],
+  // ... and the competition its phase, with no refresh job.
+  ['UPDATE sport_league_season_phases', 1],
 ];
 
 /**
@@ -560,12 +581,11 @@ describe('Settling a squares contest with its game (#1355, #1460)', () => {
       { type: 'REBUILD_LEADERBOARDS', payload: { subject: 'EVENT', id: eventId } },
       // A decided game runs its event's slots' tiebreaker rule again (#2048).
       { type: 'REFRESH_SLOT_TIEBREAKERS', payload: { sportEventId: eventId } },
-      // A decided game moves its Match, and its slot's status is refreshed (#2013).
-      { type: 'REFRESH_SLOT_STATUS', payload: { sportEventId: eventId } },
+      // A decided game moves its Match, and the request's derivation completes its slot (#2013,
+      // #3111), which settles its contests in a job of its own (18.A); no slot refresh waits.
+      { type: 'SETTLE_SLOT_CONTESTS', payload: { seasonSlotId: expect.any(String), sportEventId: eventId, settleAt: expect.any(String) } },
       // A decided game can fill a later slot's matchups, so its contests' reminders are looked at again (18.C).
       { type: 'RECHECK_EVENT_REMINDERS', payload: { sportEventId: eventId } },
-      // A moved Match can be its competition's FINAL, so the champion follows its result (#2158).
-      { type: 'REFRESH_SEASON_COMPETITION_STATUS', payload: { of: 'EVENT_FINALS', sportEventId: eventId } },
       // A decided game tells its event's live contests their standings, in a job, not in the request (#2849).
       { type: 'SPORT_EVENT_LIVE_STANDINGS', payload: { sportEventId: eventId } },
       // A Match whose status moved refreshes its event's locks: a cancelled Game takes none (#3078).
@@ -576,8 +596,9 @@ describe('Settling a squares contest with its game (#1355, #1460)', () => {
 
     expect((await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId } })).status).toBe(ContestStatus.COMPLETED);
     // The game's job reads the decided game once to find its contests, the contest's own job (#2691)
-    // once to settle it, and the event's lock-time job (#3078) once for its Games' kickoffs.
-    expect(statementsOn(jobStatements, StatementVerb.SELECT, 'sport_event_round_matches')).toHaveLength(3);
+    // once to settle it, the event's lock-time job (#3078) once for its Games' kickoffs, and the
+    // slot's settle job (18.A), queued by the slot the request completed (#3111), once for its Matches.
+    expect(statementsOn(jobStatements, StatementVerb.SELECT, 'sport_event_round_matches')).toHaveLength(4);
     // Once by settlement for its championship finishes, and once by the results email job it queued.
     expect(finalPlaceReads(jobStatements, contestId)).toBe(2);
     await expect(contestEmails(contestId)).resolves.toEqual([{ templateKey: 'CONTEST_RESULTS', recipientUserId: commissionerId }]);
@@ -652,20 +673,24 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
     const { response, statements } = await measureRequest(await slotStatusRequest(admin.headers, eventId, 'COMPLETED'));
 
     expect(response.statusCode).toBe(200);
-    // The request only moves the slot and the event, and writes the jobs that follow them.
+    // The request moves the slot, the event, the slot's Season competition and its phase (#3111),
+    // and writes the jobs that follow them; it settles nothing.
     expect((await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId } })).status).toBe(ContestStatus.ACTIVE);
+    const { sportLeagueSeasonCompetitionSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: eventId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+    const { seasonCompetition } = await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({
+      where: { id: sportLeagueSeasonCompetitionSlotId },
+      select: { seasonCompetition: { select: { status: true, seasonPhase: { select: { status: true } } } } },
+    });
+    expect(seasonCompetition).toEqual({ status: 'COMPLETED', seasonPhase: { status: 'COMPLETED' } });
     expect(requestCounts(statements)).toEqual(PINNED_TRANSITION_COUNTS);
     await expect(getPrisma().backgroundJob.findMany({ select: { type: true, payload: true }, orderBy: { type: 'asc' } })).resolves.toEqual([
       // Ordered as the job types are declared: the event's, then the slot's, which is settled
       // (18.A). Its contests went live at their lock, never at a status (#3078).
       { type: 'REBUILD_LEADERBOARDS', payload: { subject: 'EVENT', id: eventId } },
-      { type: 'REFRESH_EVENT_STATUS', payload: { sportEventId: eventId } },
       // The completed slot asks for its league's player ratings again (#2028).
       { type: 'RATE_LEAGUE_PLAYERS', payload: { sportLeagueId: expect.any(String) } },
       // The completed slot settles its contests in a job of its own (18.A).
       { type: 'SETTLE_SLOT_CONTESTS', payload: { seasonSlotId: expect.any(String), sportEventId: eventId, settleAt: expect.any(String) } },
-      // The completed slot moves its Season competition, whose phase can close the year (#2158).
-      { type: 'REFRESH_SEASON_COMPETITION_STATUS', payload: { of: 'COMPETITION', sportLeagueId: expect.any(String), seasonCompetitionId: expect.any(String) } },
       // The completed slot can be the last one a cup waits on (#2036).
       { type: 'CROWN_DUE_CUPS', payload: { of: 'SEASON_SLOT', sportLeagueId: expect.any(String), seasonSlotId: expect.any(String) } },
     ]);
@@ -684,16 +709,11 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
       { type: 'REBUILD_LEADERBOARDS', status: 'SUCCEEDED' },
       { type: 'REBUILD_LEADERBOARDS', status: 'SUCCEEDED' },
       { type: 'REBUILD_LEADERBOARDS', status: 'SUCCEEDED' },
-      // The event already stands where its slots put it, and this app runs no status refresh, so that job waits.
-      { type: 'REFRESH_EVENT_STATUS', status: 'QUEUED' },
       // This app runs no rating either, so the completed slot's rating of its league waits.
       { type: 'RATE_LEAGUE_PLAYERS', status: 'QUEUED' },
       // The slot's settle job, and the one settle job it queued for its one contest (18.A).
       { type: 'SETTLE_SLOT_CONTESTS', status: 'SUCCEEDED' },
       { type: 'SETTLE_CONTEST', status: 'SUCCEEDED' },
-      // The slot completes its Season competition, which completes its phase (#2158).
-      { type: 'REFRESH_SEASON_COMPETITION_STATUS', status: 'SUCCEEDED' },
-      { type: 'REFRESH_SEASON_PHASE_STATUS', status: 'SUCCEEDED' },
       // The completed slot and the contest gone final each look for a cup due to crown (#2036). No
       // open cup covers the slot, so its run queues no cup's run and leaves no row (#2915).
       { type: 'CROWN_DUE_CUPS', status: 'SUCCEEDED' },
@@ -823,16 +843,19 @@ const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
   // statuses in one read (#2013, #2371), which the slot route checks the slot against. The
   // contests' covered slots are put in play order by their definitions' places, read with the
   // phases below, not by their rounds (#2287).
-  ['SELECT sport_event_rounds', 4],
+  ['SELECT sport_event_rounds', 5],
   // The slot definitions the events play, read with them (#2010), and the slots its contests cover (#2014).
-  ['SELECT sport_event_slots', 5],
+  ['SELECT sport_event_slots', 6],
   ['SELECT sport_events', 3],
   // Each event's slot takes its definition and its place in play (#2006), and the contests' covered
   // slots take theirs, read together for every contest (#2014 part B).
-  ['SELECT sport_league_competition_slots', 4],
+  ['SELECT sport_league_competition_slots', 5],
   ['SELECT sport_league_competitions', 4],
   ['SELECT sport_league_phases', 4], // one more: the contests' covered slots' phases, their place in play (#2287)
-  ['SELECT sport_league_season_competition_slots', 5], // the event reads' and the contests' Season slots
+  ['SELECT sport_league_season_competition_slots', 6], // the event reads' and the contests' Season slots
+  // The cancelled slot's competition and its phase, read in the request (#3111); neither moves here.
+  ['SELECT sport_league_season_competitions', 1],
+  ['SELECT sport_league_season_phases', 1],
   ['SELECT sport_league_seasons', 4], // a sport is read through its event's Season and league (#2042, #2004), kept as the game result's pin says (#2089)
   ['SELECT sport_leagues', 4],
   ['SELECT sports', 4],

@@ -15,6 +15,7 @@ import {
   listEventParticipants,
   listSportLeagues,
   openContest,
+  getEvent,
   releaseEvent,
   replaceEventSlotTiers,
   submitContestEntry,
@@ -119,7 +120,8 @@ describe('SDK Functional: Auto racing NASCAR Cup Series points', () => {
     expect(upload.response?.status).toBe(200);
     expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
     expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
-    expect((await releaseEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
+    await releaseEvent({ client: a, path: { eventId } });
+    expect((await getEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
 
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
     const driverOf = (fieldRowId: string) => expectDefined(field.find((row) => row.id === fieldRowId)).participant.name.replace(` ${RUN}`, '');
@@ -265,7 +267,8 @@ describe('SDK Functional: Auto racing Formula 1 points', () => {
     expect(expectDefined(fourTiers.data).tiers).toHaveLength(4);
     expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 2 } })).response?.status).toBe(200);
     expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
-    expect((await releaseEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
+    await releaseEvent({ client: a, path: { eventId } });
+    expect((await getEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
 
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
     const fieldRowOf = (driver: string) => expectDefined(field.find((row) => row.participant.name === `${driver} ${RUN}`));

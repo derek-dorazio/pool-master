@@ -28,6 +28,7 @@ import {
   TemplateCoverageMode,
   ClutchCardContestRulesSchema,
   TieredContestRulesSchema,
+  MaxEntriesPerSquadSchema,
 } from '@poolmaster/shared/domain';
 
 const contestTypeValues = Object.values(ContestType) as [ContestType, ...ContestType[]];
@@ -85,7 +86,7 @@ export type ContestConfigurationRequest = z.infer<
  * A Set up contest's edit (#2626): its rules and, when sent, its new name, written in one request
  * under the one status check, so a rename can never land without the rules or the other way round.
  */
-const UpdateContestConfigurationRequestSchema = ContestRulesEditRequestSchema.describe('Contest rules, entries-per-team limit and, optionally, a new contest name, one shape per contest type. `contestType` must match the contest\'s.');
+export const UpdateContestConfigurationRequestSchema = ContestRulesEditRequestSchema.describe('Contest rules, entries-per-team limit and, optionally, a new contest name, one shape per contest type. `contestType` must match the contest\'s.');
 export type UpdateContestConfigurationRequest = z.infer<typeof UpdateContestConfigurationRequestSchema>;
 
 /** Error code for budget rules on an event whose field was never priced (#93). */
@@ -466,3 +467,14 @@ registerSchema('ListContestConfigTemplatesQuery', ListContestConfigTemplatesQuer
 registerSchema('ContestConfigTemplateListResponse', ContestConfigTemplateListResponseSchema);
 registerSchema('UpdateContestConfigTemplateRequest', UpdateContestConfigTemplateRequestSchema);
 registerSchema('ContestConfigTemplateResponse', ContestConfigTemplateResponseSchema);
+
+// Each contest type's rules and the entries cap, named so a form reads their bounds from the
+// generated schemas (#3162 D3): the shapes are the ones every request and answer inlines.
+registerSchema('TieredContestRules', TieredContestRulesSchema);
+registerSchema('ClutchCardContestRules', ClutchCardContestRulesSchema);
+registerSchema('BudgetContestRules', BudgetContestRulesSchema);
+registerSchema('RandomDrawContestRules', RandomDrawContestRulesSchema);
+registerSchema('PickEmContestRules', PickEmContestRulesSchema);
+registerSchema('SurvivorContestRules', SurvivorContestRulesSchema);
+registerSchema('SquaresContestRules', SquaresContestRulesSchema);
+registerSchema('MaxEntriesPerSquad', MaxEntriesPerSquadSchema);

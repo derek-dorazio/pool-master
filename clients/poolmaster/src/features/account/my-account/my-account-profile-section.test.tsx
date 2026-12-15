@@ -33,7 +33,7 @@ describe('My account › Profile', () => {
     expect(screen.getByTestId('my-account-username')).toHaveValue('ddorazio');
   });
 
-  it('saves a changed name and email, trimmed and lower-cased, without touching the username, then closes and toasts', async () => {
+  it('saves a changed name and email, trimmed and in the case typed (the API lower-cases the email), without touching the username, then closes and toasts', async () => {
     const updated = buildCurrentUser({ email: 'updated@example.com', firstName: 'Updated', lastName: 'Person' });
     primeMyAccountThenRefetches(updated);
     mockApi.updateUserProfile.mockResolvedValue({ data: { user: updated } });
@@ -49,7 +49,7 @@ describe('My account › Profile', () => {
     await waitFor(() =>
       expect(mockApi.updateUserProfile).toHaveBeenCalledWith(expect.objectContaining({
         path: { userId: 'me' },
-        body: { email: 'updated@example.com', firstName: 'Updated', lastName: 'Person' },
+        body: { email: 'Updated@Example.com', firstName: 'Updated', lastName: 'Person' },
       })),
     );
     expect(await screen.findByText('Profile saved')).toBeVisible();
@@ -58,7 +58,7 @@ describe('My account › Profile', () => {
     expect(queryClient.getQueryData<AuthSessionEntry>(getUserQueryKey(AUTH_ME_READ))?.user).toMatchObject({ email: 'updated@example.com' });
   });
 
-  it('saves a changed username, lower-cased, with the unchanged name and email in the one profile request, and shows it on the page', async () => {
+  it('saves a changed username, trimmed and in the case typed, with the unchanged name and email in the one profile request, and shows the API\'s lower-cased answer on the page', async () => {
     const updated = buildCurrentUser({ username: 'derekd' });
     const user = primeMyAccountThenRefetches(updated);
     mockApi.updateUserProfile.mockResolvedValue({ data: { user: updated } });
@@ -72,7 +72,7 @@ describe('My account › Profile', () => {
     await waitFor(() =>
       expect(mockApi.updateUserProfile).toHaveBeenCalledWith(expect.objectContaining({
         path: { userId: 'me' },
-        body: { email: user.email, firstName: user.firstName, lastName: user.lastName, username: 'derekd' },
+        body: { email: user.email, firstName: user.firstName, lastName: user.lastName, username: 'DerekD' },
       })),
     );
     expect(await screen.findByText('Profile saved')).toBeVisible();

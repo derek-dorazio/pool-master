@@ -1,9 +1,10 @@
+import { formText } from '@/features/shared/ui/form-text';
+import { zUpdateContestEntryRequest } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/shared/display-strings';
-import { UpdateContestEntryRequestSchema } from '@poolmaster/shared/dto';
 import { Button, FormField, Input, Notice } from '@/features/shared/ui';
 
 /** The longest entry name the API takes (#2629): its request schema's. */
-const ENTRY_NAME_MAX_LENGTH = UpdateContestEntryRequestSchema.shape.name.unwrap().maxLength ?? undefined;
+const ENTRY_NAME_MAX_LENGTH = zUpdateContestEntryRequest.shape.name.unwrap().maxLength ?? undefined;
 
 /**
  * The one rename-entry form (#1579): the name field on an entry's pick screen, where an entry's
@@ -49,9 +50,9 @@ export function EntryNameField({
         <div className="flex flex-wrap gap-3">
           <Button
             data-testid={save.saveTestId}
-            disabled={!value.trim() || isSaving}
+            disabled={!formText().parse(value) || isSaving}
             isLoading={isSaving}
-            onClick={() => save.onSave(value.trim())}
+            onClick={() => save.onSave(formText().parse(value))}
           >
             {isSaving ? displayString('page.contests.nameSaving') : displayString('page.contests.nameSave')}
           </Button>

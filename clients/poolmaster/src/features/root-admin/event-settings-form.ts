@@ -1,12 +1,13 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import { z } from 'zod';
 import type { SportEventDto, UpdateSportEventRequest } from '@/lib/api';
 
 /** The details form's checks. An event's rounds are its slots' and its feed's (#2008), so the form has none. */
 export const settingsSchema = z.object({
-  name: z.string().trim().min(1, 'Name is required'),
-  venue: z.string().trim(),
-  location: z.string().trim(),
+  name: formText().min(1, 'Name is required'),
+  venue: formText(),
+  location: formText(),
 });
 
 export type SettingsValues = z.infer<typeof settingsSchema>;

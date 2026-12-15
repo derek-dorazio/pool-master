@@ -20,11 +20,10 @@ import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/i
 import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/head-to-head';
 import { expectDefined } from '../../support/expect-defined';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
-import { integrationLockTimes, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, getProviderRegistry, holdingBackgroundJobs, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, leagueMembershipCache } from '../helpers';
-import { PrismaSlotStatusRepository } from '../../../packages/core-api/src/adapters/prisma-slot-status-repository';
-import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
+import { integrationLockTimes, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, getProviderRegistry, holdingBackgroundJobs, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, leagueMembershipCache, integrationEventDerivations } from '../helpers';
 import { expectFixedQueries } from '../query-scaling';
 import { recordStatements, statementCounts } from '../statement-log';
+import type { EventDerivations } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { expectJobQueuedAgainWritesNothing, expectSecondRunWritesNothing, SYNC_RUN_PER_TRY } from '../run-twice';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -237,8 +236,8 @@ async function squaresContestOn(sportEventId: string, sportEventRoundMatchId: st
  * Publishes a provider's games as the app does: through the app's handler map onto the job table,
  * and the app's event lifecycle, which queues a contest's "Contest is live" job as it goes live.
  */
-async function publish(externalId: string, games: GameScoreUpdate[], scope?: { sportEventId: string }) {
-  return publishResult({ category: 'GAME', games }, scope ?? await feedScopeOf(getPrisma(), { providerId: PROVIDER, externalId }));
+async function publish(externalId: string, games: GameScoreUpdate[], scope?: { sportEventId: string }, derivations: EventDerivations = integrationEventDerivations()) {
+  return publishResult({ category: 'GAME', games }, scope ?? await feedScopeOf(getPrisma(), { providerId: PROVIDER, externalId }), derivations);
 }
 
 /** A scores job queued by the system for the event, as the scores sweep queues one. */
@@ -247,7 +246,7 @@ function queuedScoresJob(sportEventId: string) {
 }
 
 /** A provider's live scores written as the app writes them, for the event a scores job is about. */
-async function publishResult(result: LiveScoreResult, scope: { sportEventId: string }) {
+async function publishResult(result: LiveScoreResult, scope: { sportEventId: string }, derivations: EventDerivations = integrationEventDerivations()) {
   const { queue } = integrationBackgroundJobs();
   const domainEvents = testDomainEvents({ queue });
   return publishLiveScoreUpdate(
@@ -260,24 +259,13 @@ async function publishResult(result: LiveScoreResult, scope: { sportEventId: str
       domainEvents,
       scoringFamilyForEvent: () => headToHeadScoringFamily,
       findings: integrationSyncFindings(),
+      derivations,
     },
   );
 }
 
-/** Moves the event's slots from their Matches, then the event from its slots, as the refresh jobs do, and answers the event's status. */
-async function refreshStatus(sportEventId: string) {
-  const slots = new SlotStatusService({
-    now: () => new Date(),
-    slots: new PrismaSlotStatusRepository(getAppPrisma()),
-    contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-    sportEvents: new PrismaSportEventRepository(getAppPrisma()),
-    eventLifecycle: integrationEventLifecycle(),
-    domainEvents: testDomainEvents(),
-    findings: integrationSyncFindings(),
-    locks: integrationLockTimes(),
-  });
-  await slots.refreshSlots(sportEventId);
-  await slots.refreshEvent(sportEventId);
+/** The event's status as the publish left it: its slots and the event move in the publish's own write (#3111), with no refresh job run. */
+async function eventStatus(sportEventId: string) {
   return (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { status: true } })).status;
 }
 
@@ -533,7 +521,7 @@ describe('game scores from a provider', () => {
     const { event, externalId, teamId } = await linkedBracket(Sport.BASKETBALL, 'NBA', [{ slotKind: 'SEMIFINAL' }, { slotKind: 'FINAL' }]);
     await unmapGames(event.id);
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { autoLifecycleEnabled: true } });
-    const refresh = () => refreshStatus(event.id);
+    const refresh = () => eventStatus(event.id);
     const sweep = (prefix: string, home: string, away: string): GameScoreUpdate[] => [1, 2, 3, 4].map((gameNumber) =>
       ({ providerGameId: `${prefix}${String(gameNumber)}`, gameNumber, homeTeamExternalId: teamId(home), awayTeamExternalId: teamId(away), state: ProviderGameState.FINAL, homeScore: 100, awayScore: 90 }));
     // Both semifinals swept, and a final game between the two knocked-out teams that no Match holds.
@@ -550,7 +538,7 @@ describe('game scores from a provider', () => {
     const { event, externalId, teamId } = await linkedBracket();
     await unmapGames(event.id);
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { autoLifecycleEnabled: true } });
-    const refresh = () => refreshStatus(event.id);
+    const refresh = () => eventStatus(event.id);
     const game = (id: string, home: string, away: string, state: ProviderGameState, homeScore: number | null, awayScore: number | null): GameScoreUpdate =>
       ({ providerGameId: id, homeTeamExternalId: teamId(home), awayTeamExternalId: teamId(away), state, homeScore, awayScore });
 
@@ -560,6 +548,26 @@ describe('game scores from a provider', () => {
 
     await publish(externalId, [game('c1', 'Duke', 'Auburn', ProviderGameState.FINAL, 72, 70)]);
     expect(await refresh()).toBe(SportEventStatus.COMPLETED);
+  });
+
+  it('takes a batch back with its derivation when the derivation fails, so the next tick writes the final again and completes the event (#3111)', async () => {
+    const { event, externalId, teamId } = await linkedBracket();
+    await unmapGames(event.id);
+    await getPrisma().sportEvent.update({ where: { id: event.id }, data: { autoLifecycleEnabled: true } });
+    const game = (id: string, home: string, away: string, homeScore: number, awayScore: number): GameScoreUpdate =>
+      ({ providerGameId: id, homeTeamExternalId: teamId(home), awayTeamExternalId: teamId(away), state: ProviderGameState.FINAL, homeScore, awayScore });
+    await publish(externalId, [game('s1', 'Duke', 'Houston', 70, 67), game('s2', 'Auburn', 'Florida', 80, 75)]);
+    const failing = integrationEventDerivations();
+    failing.afterWrite = () => Promise.reject(new Error('the derivation lost a deadlock'));
+    const final = [game('c1', 'Duke', 'Auburn', 72, 70)];
+
+    await expect(publish(externalId, final, undefined, failing)).rejects.toThrow('the derivation lost a deadlock');
+    expect((await gamesOf(event.id)).find((each) => each.providerGameId === 'c1')).toBeUndefined();
+    expect(await eventStatus(event.id)).toBe(SportEventStatus.IN_PROGRESS);
+
+    await publish(externalId, final);
+    expect((await gamesOf(event.id)).find((each) => each.providerGameId === 'c1')).toMatchObject({ status: MatchStatus.COMPLETED });
+    expect(await eventStatus(event.id)).toBe(SportEventStatus.COMPLETED);
   });
 
   it('moves a re-issued game id to the Game its teams and game number place it at, scores that Game, and raises a GAME_ID_REISSUED finding', async () => {
@@ -642,17 +650,21 @@ describe('game scores from a provider', () => {
     await publish(externalId, [{ ...live('g1', 'Duke', 'Houston', 0, 0), state: ProviderGameState.POSTPONED, homeScore: null, awayScore: null }]);
 
     // Pinned: the event's own reads, then one read of the matches, one of the sides, one of the
-    // team mappings, and one update per live game and per side's score, with no result path and no rebuild.
+    // team mappings, and one update per live game and per side's score, with no result path and no
+    // rebuild; then, since matches went live, the event's one derivation (#3111), which reads the
+    // event once more and stops there: this event's automatic lifecycle is off, so its slot and
+    // its status hold. A tick that moves no status derives nothing.
     expect(statementCounts(statements)).toEqual([
       // The batch's shoot-outs taken off its side results (#2046), in one statement.
       ['DELETE sport_event_round_match_game_side_result_period_scores', 1],
-      // The matches going live carry their slot's status refresh (#2013), in one insert.
+      // The matches going live carry their locks' refresh, which stays a job until #3117.
       ['INSERT background_jobs', 1],
       ['SELECT participant_provider_mappings', 1],
-      // The mappings' Provider rows, for their names (#2040): one read for the batch.
-      ['SELECT providers', 1],
+      // The mappings' Provider rows, for their names (#2040): one read for the batch; and each of
+      // the derivation's reads of the event names its provider ids' providers (#2004).
+      ['SELECT providers', 2],
       ['SELECT sport_event_participants', 1],
-      // The event's provider ids and its Season, the event's path to its league (#2004).
+      ['SELECT sport_event_provider_mappings', 1],
       // The event's Games with their provider ids (#2007), read once for the batch.
       ['SELECT sport_event_round_match_game_provider_mappings', 1],
       // Each Game's side results with their periods (#2046): the matches' and the Games' reads,
@@ -662,20 +674,21 @@ describe('game scores from a provider', () => {
       ['SELECT sport_event_round_match_games', 2],
       ['SELECT sport_event_round_match_sides', 4],
       ['SELECT sport_event_round_matches', 1],
-      ['SELECT sport_event_rounds', 1],
-      // The rounds' slots (#2006): each round reads its slot's definition and Season slot.
-      ['SELECT sport_event_slots', 2],
-      ['SELECT sport_events', 1],
-      ['SELECT sport_league_competition_slots', 2],
+      ['SELECT sport_event_rounds', 2],
+      // The rounds' slots (#2006), and the derivation's read of the event's slot definitions.
+      ['SELECT sport_event_slots', 3],
+      ['SELECT sport_events', 2],
+      ['SELECT sport_league_competition_slots', 3],
       // The event's competition, whose field source says whether its games link by kickoff (10h.2d).
-      ['SELECT sport_league_competitions', 1],
+      ['SELECT sport_league_competitions', 2],
+      ['SELECT sport_league_phases', 1],
       // The field read looks for the event's Season seats, whose seeds a seated field reads (10h.2c.5); it has none.
       ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
-      ['SELECT sport_league_season_competition_slots', 2],
-      ['SELECT sport_league_seasons', 1],
-      ['SELECT sport_leagues', 1],
+      ['SELECT sport_league_season_competition_slots', 3],
+      ['SELECT sport_league_seasons', 2],
+      ['SELECT sport_leagues', 2],
       // The event's sport, read through its league (#2042), to pick its scoring family's writer.
-      ['SELECT sports', 1],
+      ['SELECT sports', 2],
       // Each side's own score in its Game (#2046), one row each.
       ['UPDATE sport_event_round_match_game_side_results', 4],
       // Each game's own status on its Game (#2007), one row each, as for its match.
@@ -784,7 +797,7 @@ describe('game scores from a provider', () => {
     expect((await viewsOf(matches, event.id))[0].status).toBe(MatchStatus.POSTPONED);
   });
 
-  it('reads the event\'s matches, sides and team mappings once for a batch of finals, and pays only the result path for each', async () => {
+  it('reads the event\'s matches, sides and team mappings once for a batch of finals, pays only the result path for each, and derives the event once for the batch', async () => {
     // A league of its own, so its test slot keeps no periods: a seeded slot that takes squares would hold a final with none (#2476).
     const { event, externalId, teamId } = await linkedBracket(Sport.BASKETBALL, `Batch League ${randomUUID().slice(0, 8)}`);
 
@@ -794,21 +807,23 @@ describe('game scores from a provider', () => {
     ], { sportEventId: event.id }));
 
     // Pinned: a new statement here is a new cost on every sync of a live bracket. Each final writes
-    // its follow-up jobs (the game's settling, the boards' rebuild) in one insert with its result.
+    // its follow-up jobs (the game's settling, the boards' rebuild) in one insert with its result;
+    // the batch then derives the event once (#3111), not once per final.
     expect(statementCounts(statements)).toEqual([
       ['DELETE sport_event_participant_standings', 1],
       // Each final's Game 1 shoot-out taken off (#2046): one statement per result.
       ['DELETE sport_event_round_match_game_side_result_period_scores', 2],
+      // Each final's jobs with its result.
       ['INSERT background_jobs', 2],
       ['INSERT sport_event_participant_standings', 2],
       // No contest is read: contests past cutoff go live in the job each result queues (#2914).
       ['SELECT participant_provider_mappings', 1],
       // The mappings' Provider rows, for their names (#2040), in one read for the batch; and each
       // read of the event names its provider ids' providers (#2004), one more each.
-      ['SELECT providers', 3],
+      ['SELECT providers', 4],
       ['SELECT sport_event_participant_standings', 2],
       ['SELECT sport_event_participants', 1],
-      ['SELECT sport_event_provider_mappings', 2],
+      ['SELECT sport_event_provider_mappings', 3],
       // The event's Games with their provider ids (#2007), read once for the batch.
       ['SELECT sport_event_round_match_game_provider_mappings', 1],
       // Each read of the matches reads their sides and their Games' side results (#2046), and each
@@ -820,20 +835,20 @@ describe('game scores from a provider', () => {
       ['SELECT sport_event_round_matches', 3],
       // The batch's round reads, and each full read of the event counting its Round rows by event
       // id (#2008): a fixed cost per read, not per round.
-      ['SELECT sport_event_rounds', 5],
+      ['SELECT sport_event_rounds', 6],
       // Each full read of the event names its slot definitions (#2010), where templates are offered,
       // and each read of the rounds reads their slots (#2006): a fixed cost per read, not per round.
-      ['SELECT sport_event_slots', 6],
-      ['SELECT sport_events', 3],
-      ['SELECT sport_league_competition_slots', 6],
-      ['SELECT sport_league_competitions', 3],
-      ['SELECT sport_league_phases', 2],
+      ['SELECT sport_event_slots', 7],
+      ['SELECT sport_events', 4],
+      ['SELECT sport_league_competition_slots', 7],
+      ['SELECT sport_league_competitions', 4],
+      ['SELECT sport_league_phases', 3],
       // The field read looks for the event's Season seats, whose seeds a seated field reads (10h.2c.5); it has none.
       ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
-      ['SELECT sport_league_season_competition_slots', 6],
-      ['SELECT sport_league_seasons', 3],
-      ['SELECT sport_leagues', 3],
-      ['SELECT sports', 3],
+      ['SELECT sport_league_season_competition_slots', 7],
+      ['SELECT sport_league_seasons', 4],
+      ['SELECT sport_leagues', 4],
+      ['SELECT sports', 4],
       // Each final's two side scores on its Game 1 (#2046), and the Game's status, one row each.
       ['UPDATE sport_event_round_match_game_side_results', 4],
       ['UPDATE sport_event_round_match_games', 2],

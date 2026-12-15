@@ -1,10 +1,11 @@
+import { formText } from '@/features/shared/ui/form-text';
+import { zCreateLeagueRequest } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/shared/display-strings';
 import { useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { CreateLeagueRequestSchema } from "@poolmaster/shared/dto";
 import { requestMaxLength } from '@/features/shared/ui/request-bounds';
 import { createLeague } from "@/lib/api";
 import { getLogger } from "@/lib/logger";
@@ -24,25 +25,19 @@ import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 const LEAGUE_CODE_PATTERN = /^[A-Z0-9]{3,16}$/;
 
 // The lengths the API takes (#2629): its request schema's, never the form's own.
-const LEAGUE_NAME_MAX = requestMaxLength(CreateLeagueRequestSchema.shape.name);
-const LEAGUE_DESCRIPTION_MAX = requestMaxLength(CreateLeagueRequestSchema.shape.description.unwrap());
+const LEAGUE_NAME_MAX = requestMaxLength(zCreateLeagueRequest.shape.name);
+const LEAGUE_DESCRIPTION_MAX = requestMaxLength(zCreateLeagueRequest.shape.description.unwrap());
 
 const createLeagueFormSchema = z.object({
-  name: z
-    .string()
-    .trim()
+  name: formText()
     .min(1, displayString('page.leagues.nameRequired'))
     .max(LEAGUE_NAME_MAX, displayString('page.leagues.nameTooLong', { max: LEAGUE_NAME_MAX })),
-  leagueCode: z
-    .string()
-    .trim()
+  leagueCode: formText()
     .regex(
       LEAGUE_CODE_PATTERN,
       "Use 3 to 16 letters or numbers.",
     ),
-  description: z
-    .string()
-    .trim()
+  description: formText()
     .max(LEAGUE_DESCRIPTION_MAX, displayString('page.leagues.descriptionTooLong', { max: LEAGUE_DESCRIPTION_MAX }))
     .optional(),
 });
@@ -107,9 +102,7 @@ export function CreateLeagueModal({
         body: {
           name: values.name,
           leagueCode: values.leagueCode,
-          ...(values.description?.trim()
-            ? { description: values.description.trim() }
-            : {}),
+          ...(values.description ? { description: values.description } : {}),
         },
       });
 
@@ -124,7 +117,7 @@ export function CreateLeagueModal({
           action: "league.create.started",
           data: {
             leagueCode: values.leagueCode,
-            hasDescription: Boolean(values.description?.trim()),
+            hasDescription: Boolean(values.description),
           },
         },
         "Starting league creation flow",
@@ -155,7 +148,7 @@ export function CreateLeagueModal({
         action: "league.create.failed",
         data: {
           leagueCode: values.leagueCode,
-          hasDescription: Boolean(values.description?.trim()),
+          hasDescription: Boolean(values.description),
         },
         err: error,
       };

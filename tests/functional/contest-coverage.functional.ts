@@ -1,4 +1,4 @@
-import { addEventParticipants, autoAssignEventSlotPrices, autoAssignEventSlotTiers, createContest, createParticipant, getContest, listContestConfigTemplates, listSportLeagues, openContest, releaseEvent, setContestCoverage, type Client } from '@poolmaster/contract/sdk';
+import { getEvent, addEventParticipants, autoAssignEventSlotPrices, autoAssignEventSlotTiers, createContest, createParticipant, getContest, listContestConfigTemplates, listSportLeagues, openContest, releaseEvent, setContestCoverage, type Client } from '@poolmaster/contract/sdk';
 import { ContestFormat, ContestStatus, ContestType, Sport } from '@poolmaster/shared/domain';
 import { CONTEST_EVENTS_LOCKED } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent } from './builders';
@@ -61,7 +61,8 @@ async function releasedRace(client: Client, sportLeagueId: string, driverIds: re
   expect(upload.response?.status).toBe(200);
   expect((await autoAssignEventSlotTiers({ throwOnError: false, client, path: await tierSetSlotPath(client, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
   expect((await autoAssignEventSlotPrices({ throwOnError: false, client, path: await tierSetSlotPath(client, eventId), body: await standardPricingFor(client) })).response?.status).toBe(200);
-  expect((await releaseEvent({ client, path: { eventId } })).data.event.status).toBe('SCHEDULED');
+  await releaseEvent({ client, path: { eventId } });
+  expect((await getEvent({ client, path: { eventId } })).data.event.status).toBe('SCHEDULED');
   return eventId;
 }
 

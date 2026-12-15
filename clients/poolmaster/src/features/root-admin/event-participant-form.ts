@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { z } from 'zod';
 import type { SportEventTierDto } from '@/lib/api';
 import {
@@ -15,7 +16,7 @@ const NUMERIC_MESSAGES: Record<EventFieldNumericKey, string> = {
 };
 
 function numeric(key: EventFieldNumericKey) {
-  return z.string().trim().refine((raw) => raw === '' || EVENT_FIELD_NUMERIC_VALIDATORS[key](raw), NUMERIC_MESSAGES[key]);
+  return formText().refine((raw) => raw === '' || EVENT_FIELD_NUMERIC_VALIDATORS[key](raw), NUMERIC_MESSAGES[key]);
 }
 
 /** The field participant dialog's Edit form: every value as typed, blank for none. */

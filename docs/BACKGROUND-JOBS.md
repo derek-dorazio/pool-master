@@ -97,19 +97,15 @@ so on purpose.
 | `CONTEST_STATUS_CHANGED` | `time-opened-contest-go-live` | `ACTIVATE_EVENT_CONTESTS` |
 | `SPORT_EVENT_FIELD_SYNCED` | `sync-games-then-tier-field` | `SYNC_EVENT_GAMES_AND_TIERS` |
 | `PARTICIPANT_PROVIDER_MAPPED` | `resolve-mapped-participant-findings` | `RESOLVE_MAPPED_PARTICIPANT_FINDINGS` |
-| `MATCH_STATUS_CHANGED` | `refresh-slot-status` | `REFRESH_SLOT_STATUS` |
-| `MATCH_STATUS_CHANGED` | `refresh-final-champion` | `REFRESH_SEASON_COMPETITION_STATUS` |
 | `MATCH_STATUS_CHANGED` | `refresh-status-changed-locks` | `REFRESH_EVENT_LOCKS` |
 | `GAMES_POSTPONED_OR_MOVED` | `void-unplayed-game-picks` | `VOID_UNPLAYED_GAME_PICKS` |
 | `GAMES_POSTPONED_OR_MOVED` | `refresh-postponed-or-moved-locks` | `REFRESH_EVENT_LOCKS` |
 | `GAME_PICKS_VOIDED` | `reopen-voided-entry-weeks` | `REOPEN_VOIDED_ENTRY_WEEKS` |
 | `SLOT_TIEBREAKER_GAMES_CHANGED` | `tell-tiebreaker-game-changed` | `CONTEST_EVENT_CHANGED_EMAILS` |
-| `SEASON_SLOT_STATUS_CHANGED` | `refresh-event-status` | `REFRESH_EVENT_STATUS` |
 | `SEASON_SLOT_STATUS_CHANGED` | `settle-finished-slot-contests` | `SETTLE_SLOT_CONTESTS` |
-| `SEASON_SLOT_STATUS_CHANGED` | `refresh-season-competition-status` | `REFRESH_SEASON_COMPETITION_STATUS` |
 | `SEASON_SLOT_STATUS_CHANGED` | `rate-league-on-slot-completed` | `RATE_LEAGUE_PLAYERS` |
 | `SEASON_SLOT_STATUS_CHANGED` | `crown-slot-cups` | `CROWN_DUE_CUPS` |
-| `SEASON_COMPETITION_STATUS_CHANGED` | `refresh-season-phase-status` | `REFRESH_SEASON_PHASE_STATUS` |
+| `SEASON_COMPETITION_STATUS_CHANGED` | none | none |
 | `SEASON_SLOTS_RESCHEDULED` | `refresh-slot-tiebreakers-for-rescheduled-slots` | `REFRESH_SLOT_TIEBREAKERS` |
 | `SEASON_SLOTS_RESCHEDULED` | `refresh-rescheduled-slot-locks` | `REFRESH_EVENT_LOCKS` |
 | `SEASON_SLOT_WINDOW_SET` | `refresh-window-set-locks` | `REFRESH_EVENT_LOCKS` |
@@ -152,7 +148,9 @@ handler is idempotent.
 
 ## Kind, scope and result (#1819)
 
-- **Kind** (`SYNC`, `EMAIL`, `SETTLEMENT`, `RELEASE`, `OTHER`) groups the types for Activity. It
+- **Kind** (`SYNC`, `EMAIL`, `SETTLEMENT`, `RELEASE`, `LEADERBOARD`, `STATUS`, `CHAMPIONSHIP`,
+  `PLAYERS`, `DRAW`, `PICKS`) groups the types for Activity, each a name a root admin can read
+  (no catch-all "Other", #3297). It
   is derived from the type (`BACKGROUND_JOB_KINDS`) and never stored, so moving a type to
   another kind needs no migration.
 - **Scope**: the queue fills `sport_league_id` and `sport_event_id` from the payload
@@ -188,7 +186,10 @@ handler is idempotent.
 ## Activity
 
 `GET /api/v1/activity` (root admin) lists jobs newest first, narrowed to a league or an event
-(the grid filters by kind and status itself), each with the ids of the sync runs it recorded, its trigger and starter (`startedBy`, with
+(the grid filters by kind and status itself). Its `view` (`ActivityView`, #3297) says which jobs:
+`ATTENTION`, the default, is every failed job, every sync and every job a person started
+(`ACTIVITY_ATTENTION` in `domain/background-jobs.ts`, read by `findAttentionActivity`); `ALL` is
+every job. The answer names the view it read. Each job comes with the ids of the sync runs it recorded, its trigger and starter (`startedBy`, with
 a display name, read in one batched query), changed count, error type and duration, and the names
 of the sport league and event it is about (`sportLeague`, `sportEvent`; a job on an event takes
 its event's league), read in one batched query each (#1887). Sync now's 202 answers its job the
@@ -211,7 +212,8 @@ The retry is logged (`activity.job.retried`, with the root admin), not stored. O
 
 The web shows it in one shared grid, `ActivityGrid` (`clients/poolmaster/src/features/root-admin`,
 #1887): the root admin Activity page (`/manage/activity`) unscoped, and a sport league's and an
-event's Activity tabs scoped to theirs. It opens on Started over the past day and asks the server
+event's Activity tabs scoped to theirs. It opens on the API's default view, with a "Jobs shown"
+picker for every job, and on Started over the past day and asks the server
 for the window its Started filter covers, so widening the filter reads further back; with the
 filter cleared it reads all 30 days. Each code (kind, type, status, trigger, error type) reads as
 words mapped in `activity-labels.ts`, never derived from the enum's name. The old sync run history

@@ -7,7 +7,7 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { Sport, SportStat } from '@poolmaster/shared/domain';
 import { PlatformScoringProfileListResponseSchema, SportLeagueResponseSchema, type ErrorEnvelope } from '@poolmaster/shared/dto';
-import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto/errors.dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import {
   cleanupTestData,
   createTestUser,
@@ -38,7 +38,7 @@ function patch(url: string, viewer: TestUserResult, payload: object) {
 }
 
 function errorCode(response: { json: () => unknown }): string {
-  return ErrorEnvelopeSchema.parse(response.json()).error.code;
+  return zErrorEnvelope.parse(response.json()).error.code;
 }
 
 /** A test profile weighing three stats, which the seeded reference data test leaves out by its TEST_ code. */
