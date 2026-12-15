@@ -8,6 +8,7 @@ import {
   IngestionJobStatus,
   JobTrigger,
   PROVIDER_LEAGUE_MINUTES_RANGE,
+  PROVIDER_LOAD_GAP_MINUTES_RANGE,
   PROVIDER_STAT_CORRECTION_HOURS_RANGE,
   PROVIDER_POLL_MINUTES_RANGE,
   PROVIDER_REQUESTS_PER_MINUTE_RANGE,
@@ -41,6 +42,15 @@ const PollMinutesSchema = z.number().int().min(PROVIDER_POLL_MINUTES_RANGE.min).
 const LeagueMinutesSchema = z.number().int().min(PROVIDER_LEAGUE_MINUTES_RANGE.min).max(PROVIDER_LEAGUE_MINUTES_RANGE.max);
 const StatCorrectionHoursSchema = z.number().int().min(PROVIDER_STAT_CORRECTION_HOURS_RANGE.min).max(PROVIDER_STAT_CORRECTION_HOURS_RANGE.max);
 
+const ProviderLoadExpectationDtoSchema = z.object({
+  syncKind: z.enum(ProviderSyncKind).describe('The sync kind whose loads are expected.'),
+  expectedGapMinutes: z.number().int().min(PROVIDER_LOAD_GAP_MINUTES_RANGE.min).max(PROVIDER_LOAD_GAP_MINUTES_RANGE.max)
+    .describe('The longest the league may go between two loads of the kind while an event of a league syncing from it is in play, in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it.'),
+}).describe('The expected gap between a provider league\'s loads of one sync kind (#3282).');
+
+const ProviderLoadExpectationsSchema = z.array(ProviderLoadExpectationDtoSchema).max(Object.values(ProviderSyncKind).length)
+  .refine((expectations) => new Set(expectations.map((expectation) => expectation.syncKind)).size === expectations.length, { error: 'A sync kind may have one expected gap.' });
+
 export const ProviderLeagueDtoSchema = z.object({
   id: z.uuid().describe('The provider league.'),
   code: z.string().describe('The provider\'s own code for the league, as its API names it, e.g. "nfl".'),
@@ -50,6 +60,7 @@ export const ProviderLeagueDtoSchema = z.object({
   quietAfterMinutes: LeagueMinutesSchema.describe('How long a game may go between two of its notifications in normal play, in minutes; past it the live-score sweep warns that the webhook may have stopped.'),
   typicalGameMinutes: LeagueMinutesSchema.describe('How long one of its games usually takes from its scheduled start, in minutes: a Game\'s start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE).'),
   statCorrectionHours: StatCorrectionHoursSchema.describe('How long after a contest that picks players settles its Games\' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT.'),
+  loadExpectations: z.array(ProviderLoadExpectationDtoSchema).describe('The expected gap between the league\'s loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue.'),
   isEnabled: z.boolean().describe('Whether the provider\'s adapter reads the league. A change takes effect when the server tasks next start.'),
 }).describe('One of a provider\'s own leagues (#1997).');
 export type ProviderLeagueDto = z.infer<typeof ProviderLeagueDtoSchema>;
@@ -70,6 +81,7 @@ export const ProviderSettingsDtoSchema = z.object({
   webhooksEnabled: z.boolean().describe('Whether the provider\'s webhook notifications are taken. They are only while its signing secret is set too (webhookSecretSet).'),
   webhookSecretSet: z.boolean().describe('Whether the provider\'s webhook signing secret is set in this environment (Secrets Manager). Read only.'),
   hasPlayerStats: z.boolean().describe('Whether the provider plan includes player box scores.'),
+  namesOurKeys: z.boolean().describe('Whether the provider names a league\'s slots, positions, conferences, divisions and seed groups by our own keys and codes, so a league syncing from it can have its mapping rows written from its own definitions.'),
   isEnabled: z.boolean().describe('Whether the provider is used at all. A change takes effect when the server tasks next start.'),
   leagues: z.array(ProviderLeagueDtoSchema).describe('The provider\'s own leagues, by code.'),
 }).describe('A data provider\'s settings (#1997): its Provider row and its leagues. The API key and webhook secret are not here: they stay in Secrets Manager.');
@@ -117,6 +129,7 @@ export const UpdateProviderLeagueRequestSchema = z.object({
   quietAfterMinutes: LeagueMinutesSchema.optional(),
   typicalGameMinutes: LeagueMinutesSchema.optional(),
   statCorrectionHours: StatCorrectionHoursSchema.optional(),
+  loadExpectations: ProviderLoadExpectationsSchema.optional().describe('The league\'s expected gaps between loads, replacing the ones it has as one set; an empty list removes them all. 422 PROVIDER_TAKES_NO_DOCUMENTS for a league of a provider the API calls over the network.'),
   isEnabled: z.boolean().optional(),
 }).refine((value) => Object.keys(value).length > 0, { error: 'At least one league setting must be given.' })
   .describe('Changes to one of a provider\'s leagues; omitted fields are left alone.');
@@ -137,6 +150,11 @@ export const ProviderLeagueResponseSchema = z.object({
 }).describe('A provider league as saved.');
 export type ProviderLeagueResponse = z.infer<typeof ProviderLeagueResponseSchema>;
 
+export const ProviderCreatedResponseSchema = z.object({
+  providerId: z.uuid().describe('The Provider row (ProviderSettingsDto.id).'),
+}).describe('The provider row a create answered: the one made, or the one that was already there.');
+export type ProviderCreatedResponse = z.infer<typeof ProviderCreatedResponseSchema>;
+
 const SettingRangeDtoSchema = z.object({
   min: z.number().int().describe('The smallest value the API takes.'),
   max: z.number().int().describe('The largest value the API takes.'),
@@ -147,6 +165,7 @@ export const ProviderSettingRangesDtoSchema = z.object({
   pollMinutes: SettingRangeDtoSchema.describe('A provider\'s webhookPollMinutes and webhookRoundPollMinutes.'),
   leagueMinutes: SettingRangeDtoSchema.describe('A provider league\'s quietAfterMinutes and typicalGameMinutes.'),
   statCorrectionHours: SettingRangeDtoSchema.describe('A provider league\'s statCorrectionHours.'),
+  loadGapMinutes: SettingRangeDtoSchema.describe('A provider league\'s expected gap between loads (ProviderLeagueDto.loadExpectations[].expectedGapMinutes).'),
 }).describe('The ranges the API and the database hold each provider setting to (#1997), so the Providers page checks a value before it saves without holding the ranges itself.');
 export type ProviderSettingRangesDto = z.infer<typeof ProviderSettingRangesDtoSchema>;
 
@@ -301,6 +320,7 @@ registerSchema('ProviderSettingsResponse', ProviderSettingsResponseSchema);
 registerSchema('UpdateProviderLeagueRequest', UpdateProviderLeagueRequestSchema);
 registerSchema('CreateProviderLeagueRequest', CreateProviderLeagueRequestSchema);
 registerSchema('ProviderLeagueResponse', ProviderLeagueResponseSchema);
+registerSchema('ProviderCreatedResponse', ProviderCreatedResponseSchema);
 registerSchema('ProviderSettingRangesDto', ProviderSettingRangesDtoSchema);
 registerSchema('ProviderListResponse', ProviderListResponseSchema);
 registerSchema('ProviderSyncRunDto', ProviderSyncRunDtoSchema);

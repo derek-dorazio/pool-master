@@ -1,4 +1,4 @@
-import type { ProviderCode, ProviderLeagueSettings, ProviderLeagueSettingsCreate, ProviderLeagueSettingsUpdate, ProviderSettings, ProviderSettingsUpdate } from '../domain';
+import type { ProviderCode, ProviderLeagueSettings, ProviderLeagueSettingsCreate, ProviderLeagueSettingsUpdate, ProviderSettings, ProviderSettingsCreate, ProviderSettingsUpdate } from '../domain';
 
 /** The Provider and ProviderLeague tables (#1997). */
 export interface ProviderSettingsRepository {
@@ -6,6 +6,12 @@ export interface ProviderSettingsRepository {
   findAll(): Promise<ProviderSettings[]>;
   /** One provider with its leagues; null when there is none. */
   findById(id: string): Promise<ProviderSettings | null>;
+  /**
+   * The provider with the code, made when there is none (#3282): enabled, with no connection, no
+   * webhooks and no league. A code that already has a row answers that row as it stands, changing
+   * nothing, so calling it again is safe.
+   */
+  createIfMissing(provider: ProviderSettingsCreate): Promise<ProviderSettings>;
   /** Changes a provider's settings; 'NOT_FOUND' when there is none. */
   update(id: string, updates: ProviderSettingsUpdate): Promise<ProviderSettings | 'NOT_FOUND'>;
   /** Changes one of a provider's leagues; null when the provider has no such league. */

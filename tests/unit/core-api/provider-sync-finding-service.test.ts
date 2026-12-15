@@ -57,7 +57,7 @@ function finding(overrides: Partial<ProviderSyncFinding> = {}): ProviderSyncFind
     status: ProviderSyncFindingStatus.OPEN,
     sportLeague: LEAGUE,
     sportEvent: null,
-    provider: { id: PROVIDER.id, name: PROVIDER.name },
+    provider: { id: PROVIDER.id, name: PROVIDER.name, namesOurKeys: false },
     providerValue: 'golfer-9',
     providerSeasonPlace: null,
     providerValueName: 'Avery Hart',
@@ -121,6 +121,8 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
     resolveOpenOfEventValues: resolve('resolveOpenOfEventValues'),
     resolveOpenOfSyncRun: resolve('resolveOpenOfSyncRun'),
     resolveOpenOfProviders: resolve('resolveOpenOfProviders'),
+    resolveOpenOfLeaguesAtSyncKind: resolve('resolveOpenOfLeaguesAtSyncKind'),
+    resolveOpenOfProviderExceptLeagueSyncKinds: resolve('resolveOpenOfProviderExceptLeagueSyncKinds'),
     resolveOpenOfProviderExceptValues: resolve('resolveOpenOfProviderExceptValues'),
     resolveOpenOfProviderExceptSlots: resolve('resolveOpenOfProviderExceptSlots'),
     resolveOpenOfSeasonSlots: resolve('resolveOpenOfSeasonSlots'),
@@ -216,40 +218,65 @@ describe('ProviderSyncFindingService.countNeedingAction', () => {
 
 describe('providerSyncFindingActions', () => {
   it('offers an OPEN unmapped participant its map action, then resolve and waive', () => {
-    expect(providerSyncFindingActions({ kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, status: ProviderSyncFindingStatus.OPEN }))
+    expect(providerSyncFindingActions({ kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, status: ProviderSyncFindingStatus.OPEN, provider: null }))
       .toEqual([ProviderSyncFindingAction.MAP_PARTICIPANT, ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE]);
   });
 
   it('offers an OPEN missing webhook secret only resolve and waive, since its fix is outside the app', () => {
-    expect(providerSyncFindingActions({ kind: ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING, status: ProviderSyncFindingStatus.OPEN }))
+    expect(providerSyncFindingActions({ kind: ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING, status: ProviderSyncFindingStatus.OPEN, provider: null }))
       .toEqual([ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE]);
   });
 
   it('offers an OPEN postponed game with no new date its complete-slot action first, then resolve and waive', () => {
-    expect(providerSyncFindingActions({ kind: ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE, status: ProviderSyncFindingStatus.OPEN }))
+    expect(providerSyncFindingActions({ kind: ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE, status: ProviderSyncFindingStatus.OPEN, provider: null }))
       .toEqual([ProviderSyncFindingAction.COMPLETE_SLOT, ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE]);
   });
 
   it('offers every OPEN Re-settle kind Re-settle first, then resolve and waive, and offers it on no other kind', () => {
     for (const kind of RESETTLE_FINDING_KINDS) {
-      expect(providerSyncFindingActions({ kind, status: ProviderSyncFindingStatus.OPEN }))
+      expect(providerSyncFindingActions({ kind, status: ProviderSyncFindingStatus.OPEN, provider: null }))
         .toEqual([ProviderSyncFindingAction.RESETTLE, ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE]);
     }
     const offering = Object.values(ProviderSyncFindingKind)
-      .filter((kind) => providerSyncFindingActions({ kind, status: ProviderSyncFindingStatus.OPEN }).includes(ProviderSyncFindingAction.RESETTLE));
+      .filter((kind) => providerSyncFindingActions({ kind, status: ProviderSyncFindingStatus.OPEN, provider: null }).includes(ProviderSyncFindingAction.RESETTLE));
     expect(offering.sort()).toEqual([...RESETTLE_FINDING_KINDS].sort());
   });
 
   it('offers a resolved or waived finding only reopen', () => {
     for (const status of [ProviderSyncFindingStatus.RESOLVED, ProviderSyncFindingStatus.WAIVED]) {
-      expect(providerSyncFindingActions({ kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, status })).toEqual([ProviderSyncFindingAction.REOPEN]);
+      expect(providerSyncFindingActions({ kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, status, provider: null })).toEqual([ProviderSyncFindingAction.REOPEN]);
+    }
+  });
+});
+
+describe('providerSyncFindingActions for an unmapped value of a provider that names our keys (#3282)', () => {
+  const UNMAPPED_VALUE_KINDS = [
+    ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED,
+    ProviderSyncFindingKind.CONFERENCE_UNMAPPED,
+    ProviderSyncFindingKind.DIVISION_UNMAPPED,
+    ProviderSyncFindingKind.SEED_GROUP_UNMAPPED,
+  ];
+  const provider = (namesOurKeys: boolean) => ({ id: 'provider-1', name: 'A provider', namesOurKeys });
+
+  it('offers writing the league\'s identity mappings first on an OPEN unmapped slot value, conference, division or seed group, and on no other kind', () => {
+    const offering = Object.values(ProviderSyncFindingKind)
+      .filter((kind) => providerSyncFindingActions({ kind, status: ProviderSyncFindingStatus.OPEN, provider: provider(true) })[0] === ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS);
+
+    expect(offering.sort()).toEqual([...UNMAPPED_VALUE_KINDS].sort());
+  });
+
+  it('does not offer it for a provider whose values are its own, for a finding about no provider, or once the finding is closed', () => {
+    for (const kind of UNMAPPED_VALUE_KINDS) {
+      expect(providerSyncFindingActions({ kind, status: ProviderSyncFindingStatus.OPEN, provider: provider(false) })).not.toContain(ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS);
+      expect(providerSyncFindingActions({ kind, status: ProviderSyncFindingStatus.OPEN, provider: null })).not.toContain(ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS);
+      expect(providerSyncFindingActions({ kind, status: ProviderSyncFindingStatus.RESOLVED, provider: provider(true) })).toEqual([ProviderSyncFindingAction.REOPEN]);
     }
   });
 });
 
 describe('providerSyncFindingActions for missing rating history', () => {
   it('offers an OPEN rating history finding its re-run action first, then resolve and waive', () => {
-    expect(providerSyncFindingActions({ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, status: ProviderSyncFindingStatus.OPEN }))
+    expect(providerSyncFindingActions({ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, status: ProviderSyncFindingStatus.OPEN, provider: null }))
       .toEqual([ProviderSyncFindingAction.RERUN_RATINGS, ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE]);
   });
 });
@@ -491,6 +518,21 @@ describe('ProviderSyncFindingService findings a sync raises and resolves by its 
     await findings.raiseOfSource(SOURCE, []);
 
     expect(table.raised).toEqual([[{ ...raise, providerId: PROVIDER.id }]]);
+  });
+
+  it('resolves the Provider\'s load overdue findings no longer held but for the leagues and sync kinds still overdue, and those a load of a kind is for, asking nothing for a source with no Provider row or a load for no league', async () => {
+    const { findings, table } = service();
+    const held = [{ sportLeagueId: LEAGUE.id, syncKind: ProviderSyncKind.SCORES }];
+
+    await findings.resolveLoadOverdueNoLongerHeld(SOURCE, held);
+    await findings.resolveLoadOverdueNoLongerHeld('mock-contest-feed', held);
+    await findings.resolveLoadOverdueOfLoad(PROVIDER.id, { sportLeagueIds: [LEAGUE.id], syncKind: ProviderSyncKind.FIELD });
+    await findings.resolveLoadOverdueOfLoad(PROVIDER.id, { sportLeagueIds: [], syncKind: ProviderSyncKind.FIELD });
+
+    expect(table.resolved).toEqual([
+      { resolveOpenOfProviderExceptLeagueSyncKinds: { kind: ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE, providerId: PROVIDER.id, except: held } },
+      { resolveOpenOfLeaguesAtSyncKind: { kind: ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE, providerId: PROVIDER.id, sportLeagueIds: [LEAGUE.id], syncKind: ProviderSyncKind.FIELD } },
+    ]);
   });
 
   it('resolves the Provider\'s open Game findings and league findings no longer held, and the subjects a finding moved from, asking nothing for a source with no Provider row', async () => {
@@ -1106,7 +1148,7 @@ describe('ProviderSyncFindingService.rerunRatings', () => {
     const saved = await findings.rerunRatings('finding-1', { userId: 'admin-1' });
     await findings.rerunRatings('finding-1', { userId: 'admin-1' });
 
-    expect(saved).toMatchObject({ status: ProviderSyncFindingStatus.OPEN });
+    expect(saved).toMatchObject({ status: ProviderSyncFindingStatus.OPEN, provider: null });
     expect(jobs.rows.map((row) => [row.type, row.payload, row.dedupeKey])).toEqual([
       [BackgroundJobType.RATE_LEAGUE_PLAYERS, { sportLeagueId: LEAGUE.id }, `RATE_LEAGUE_PLAYERS:${LEAGUE.id}`],
     ]);

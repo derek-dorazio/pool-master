@@ -223,11 +223,11 @@ describe('periodsThatDiffer', () => {
 });
 
 describe('syncFindingActionsOf', () => {
-  const replacedFill = (fact: AdminOverrideFact) => ({ kind: ProviderSyncFindingKind.ADMIN_FILL_REPLACED, status: ProviderSyncFindingStatus.OPEN, adminOverride: { id: 'override-1', fact } });
+  const replacedFill = (fact: AdminOverrideFact) => ({ kind: ProviderSyncFindingKind.ADMIN_FILL_REPLACED, status: ProviderSyncFindingStatus.OPEN, provider: null, adminOverride: { id: 'override-1', fact } });
 
   it('offers putting a replaced fill\'s value back only for a fact an admin may correct, and leaves every other finding\'s actions as its kind gives them', () => {
     expect(syncFindingActionsOf(replacedFill(AdminOverrideFact.GAME_PERIOD_SCORES))).toEqual([ProviderSyncFindingAction.PUT_VALUE_BACK, ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]);
     expect(syncFindingActionsOf(replacedFill(AdminOverrideFact.GAME_KICKOFF))).toEqual([ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]);
-    expect(syncFindingActionsOf({ kind: ProviderSyncFindingKind.SEASON_MISSING, status: ProviderSyncFindingStatus.OPEN, adminOverride: null })).toEqual([ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE]);
+    expect(syncFindingActionsOf({ kind: ProviderSyncFindingKind.SEASON_MISSING, status: ProviderSyncFindingStatus.OPEN, provider: null, adminOverride: null })).toEqual([ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE]);
   });
 });

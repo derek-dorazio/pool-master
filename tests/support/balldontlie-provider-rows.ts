@@ -18,15 +18,19 @@ const PROVIDER_ID = BALLDONTLIE_TEST_PROVIDER_ID;
 /** POOLMASTER's Provider row id as the migration seeds it. */
 export const POOLMASTER_TEST_PROVIDER_ID = '8c2d4b60-5e1f-4a37-b9c8-2f6a1d3e7b90';
 
+/** The id tests give the test data provider's row, which no migration seeds (#3282). */
+export const TEST_DATA_TEST_PROVIDER_ID = '3a9e5c17-2d48-4f6b-8a01-7c5e9b2d4f63';
+
 /** Each Provider row's id and name by its code, for fakes that key mappings and runs to a Provider row (#2040). */
 export const TEST_PROVIDER_ROWS: Readonly<Record<ProviderCode, { id: string; name: string }>> = {
   [ProviderCode.BALLDONTLIE]: { id: BALLDONTLIE_TEST_PROVIDER_ID, name: 'BALLDONTLIE' },
   [ProviderCode.POOLMASTER]: { id: POOLMASTER_TEST_PROVIDER_ID, name: 'PoolMaster' },
+  [ProviderCode.TEST_DATA]: { id: TEST_DATA_TEST_PROVIDER_ID, name: 'Test data' },
 };
 
 function league(code: string, name: string, sport: Sport, webhookEventSet: ProviderWebhookEventSet, quietAfterMinutes: number, typicalGameMinutes: number): ProviderLeagueSettings {
   // Each league's own id, from its code's bytes, so no two leagues share one.
-  return { id: `00000000-0000-4000-8000-${Buffer.from(code).toString('hex').padStart(12, '0').slice(-12)}`, providerId: PROVIDER_ID, code, name, sport, webhookEventSet, quietAfterMinutes, typicalGameMinutes, statCorrectionHours: 120, isEnabled: true };
+  return { id: `00000000-0000-4000-8000-${Buffer.from(code).toString('hex').padStart(12, '0').slice(-12)}`, providerId: PROVIDER_ID, code, name, sport, webhookEventSet, quietAfterMinutes, typicalGameMinutes, statCorrectionHours: 120, loadExpectations: [], isEnabled: true };
 }
 
 /** Every BALLDONTLIE league, enabled. */
@@ -55,6 +59,7 @@ export function balldontlieTestProvider(overrides: Partial<ProviderSettings> = {
     connection: { baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600, webhookPollMinutes: 15, webhookRoundPollMinutes: 2, ...connection },
     webhooksEnabled: true,
     hasPlayerStats: false,
+    namesOurKeys: false,
     isEnabled: true,
     leagues: [...BALLDONTLIE_TEST_LEAGUES],
     ...overrides,
@@ -71,6 +76,7 @@ export function poolmasterTestProvider(overrides: Partial<ProviderSettings> = {}
     connection: null,
     webhooksEnabled: false,
     hasPlayerStats: false,
+    namesOurKeys: true,
     isEnabled: true,
     leagues: [],
     ...overrides,

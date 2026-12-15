@@ -10,7 +10,7 @@ import {
   toProviderSyncRunDetailDto,
 } from '../../../packages/core-api/src/mappers/ingestion.mapper';
 import type { ProviderManualSyncSubmissionResult } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
-import { ProviderCode, ProviderSyncRunStatus, ProviderSyncStart, ProviderWebhookEventSet, Sport, type ProviderLeagueSettings, type ProviderSettings, type ProviderSyncRun } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSyncKind, ProviderSyncRunStatus, ProviderSyncStart, ProviderWebhookEventSet, Sport, type ProviderLeagueSettings, type ProviderSettings, type ProviderSyncRun } from '@poolmaster/shared/domain';
 
 function buildRun(overrides: Partial<ProviderSyncRun> = {}): ProviderSyncRun {
   return {
@@ -110,14 +110,14 @@ describe('the provider, unmapped participant and provider event mappers', () => 
   });
 
   it('sends a provider\'s stored settings and leagues with whether its webhook secret is set, and none for a provider with no row', () => {
-    const league: ProviderLeagueSettings = { id: 'pl-1', providerId: 'prov-1', code: 'nfl', name: 'NFL', sport: Sport.FOOTBALL, webhookEventSet: ProviderWebhookEventSet.GAME_PERIODS, quietAfterMinutes: 30, typicalGameMinutes: 200, statCorrectionHours: 72, isEnabled: true };
+    const league: ProviderLeagueSettings = { id: 'pl-1', providerId: 'prov-1', code: 'nfl', name: 'NFL', sport: Sport.FOOTBALL, webhookEventSet: ProviderWebhookEventSet.GAME_PERIODS, quietAfterMinutes: 30, typicalGameMinutes: 200, statCorrectionHours: 72, loadExpectations: [{ syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 15 }], isEnabled: true };
     const settings: ProviderSettings & { webhookSecretSet: boolean } = {
       id: 'prov-1', code: ProviderCode.BALLDONTLIE, name: 'BALLDONTLIE', syncStart: ProviderSyncStart.SCHEDULED,
       connection: { baseUrl: 'https://api.example.test', requestsPerMinute: 5, webhookPollMinutes: 10, webhookRoundPollMinutes: 5 }, webhooksEnabled: true,
-      hasPlayerStats: true, isEnabled: true, leagues: [league], webhookSecretSet: false,
+      hasPlayerStats: true, namesOurKeys: false, isEnabled: true, leagues: [league], webhookSecretSet: false,
     };
     const dto = toProviderSummaryDto({ ...provider, settings });
-    expect(dto.settings).toEqual({ ...settings, leagues: [{ id: 'pl-1', code: 'nfl', name: 'NFL', sport: Sport.FOOTBALL, webhookEventSet: 'GAME_PERIODS', quietAfterMinutes: 30, typicalGameMinutes: 200, statCorrectionHours: 72, isEnabled: true }] });
+    expect(dto.settings).toEqual({ ...settings, leagues: [{ id: 'pl-1', code: 'nfl', name: 'NFL', sport: Sport.FOOTBALL, webhookEventSet: 'GAME_PERIODS', quietAfterMinutes: 30, typicalGameMinutes: 200, statCorrectionHours: 72, loadExpectations: [{ syncKind: 'SCORES', expectedGapMinutes: 15 }], isEnabled: true }] });
     expect(toProviderSummaryDto(provider).settings).toBeNull();
   });
 

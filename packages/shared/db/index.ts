@@ -343,6 +343,7 @@ export type {
   EventDocumentKind,
   ProviderDocumentEventTarget,
   ProviderDocumentGameTarget,
+  ProviderDocumentLoadTime,
   ProviderDocumentRepository,
   ProviderDocumentScope,
   ProviderDocumentSeasonTarget,
@@ -350,3 +351,9 @@ export type {
   SeasonDocumentKind,
   StoredProviderDocument,
 } from './provider-document-ports';
+export type {
+  LeagueMappingDefinitions,
+  ProviderDefinitionMappingCounts,
+  ProviderDefinitionMappingRepository,
+  ProviderDefinitionMappingRows,
+} from './provider-definition-mapping-ports';

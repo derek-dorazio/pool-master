@@ -42,7 +42,7 @@ import { LiveStandings } from '../../../packages/core-api/src/modules/notificati
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
 import { contestLiveStandingsJobHandler, sportEventLiveStandingsJobHandler } from '../../../packages/core-api/src/modules/notifications/live-standings-job-handler';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
-import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, type InMemoryBackgroundJobs } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, type InMemoryBackgroundJobs, providerRowsAlwaysHeld } from '../../support/in-memory-background-jobs';
 import { lastFinishedMatchRound } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/finished-rounds';
 import { lastFinishedRound } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/finished-rounds';
 import { fakeLogger, loggedEntries } from '../../support/fake-logger';
@@ -1468,7 +1468,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     boards.set(contest.id, [row('e1', ana.squad, 1, -6)]);
     const { service } = standings();
     let now = after(ROUND_1_DONE, 1);
-    const run = () => new BackgroundJobRunner({
+    const run = () => new BackgroundJobRunner({ providerRowsHeld: providerRowsAlwaysHeld,
       unitOfWork: passThroughUnitOfWork,
       jobs: jobRows,
       handlers: jobHandlers({
@@ -1499,7 +1499,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     fields.set(masters.id, [golfer('g1', [done(1, finishedAt)]), golfer('g2', [done(1, after(finishedAt, -20))])]);
     const { service } = standings();
     let now = new Date(finishedAt.getTime() + 5_000);
-    const run = () => new BackgroundJobRunner({
+    const run = () => new BackgroundJobRunner({ providerRowsHeld: providerRowsAlwaysHeld,
       unitOfWork: passThroughUnitOfWork,
       jobs: jobRows,
       handlers: jobHandlers({

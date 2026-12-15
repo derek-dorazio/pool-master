@@ -109,8 +109,23 @@ describe('ingestion provider and run handlers', () => {
 
     await expect(callHandler(
       handlersOver(service(), failing).updateProviderLeague,
-      stubRequest({ params: { providerId: 'p1', providerLeagueId: 'l1' }, body: {} }),
+      stubRequest({ params: { providerId: 'p1', providerLeagueId: 'l1' }, body: { isEnabled: false } }),
     )).rejects.toBe(boom);
+  });
+
+  it('answers 400 and saves nothing for a provider league save naming no setting, or one sync kind\'s expected gap twice', async () => {
+    const settings = providerSettings();
+    const gap = { syncKind: 'SCORES', expectedGapMinutes: 30 };
+    const send = (body: Record<string, unknown>) => callHandler(handlersOver(service(), settings).updateProviderLeague, stubRequest({ params: { providerId: 'p1', providerLeagueId: 'l1' }, body }));
+
+    const refusals = [await send({}), await send({ loadExpectations: [gap, gap] })];
+
+    expect(refusals.map((res) => res.statusCode)).toEqual([400, 400]);
+    expect(refusals.map((res) => res.body)).toEqual([
+      { error: { code: 'FST_ERR_VALIDATION', message: ': At least one league setting must be given.' } },
+      { error: { code: 'FST_ERR_VALIDATION', message: 'loadExpectations: A sync kind may have one expected gap.' } },
+    ]);
+    expect(settings.updateLeague).not.toHaveBeenCalled();
   });
 
   it('adds a provider league and answers it with 201, and passes a refusal to add one on unchanged', async () => {

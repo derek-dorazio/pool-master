@@ -23,7 +23,7 @@ import {
 } from '../../../packages/core-api/src/adapters/prisma-background-job-repository';
 import { PrismaProviderSyncRunRepository } from '../../../packages/core-api/src/adapters';
 import { LeaderboardRebuildSubject } from '../../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
-import { jobHandlers, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { jobHandlers, TEST_JOB_START, testCurrentJobStart, providerRowsAlwaysHeld } from '../../support/in-memory-background-jobs';
 import { expectDefined } from '../../support/expect-defined';
 import {
   BackgroundJobQueue,
@@ -80,7 +80,7 @@ describe('background job table (#1440)', () => {
       await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(eventId));
     }
     const ran: string[] = [];
-    const runner = () => new BackgroundJobRunner({ now: () => new Date(),
+    const runner = () => new BackgroundJobRunner({ providerRowsHeld: providerRowsAlwaysHeld, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       jobs: repository(),
       handlers: jobHandlers({
@@ -308,7 +308,7 @@ describe('background job table (#1440)', () => {
     const heldEventId = randomUUID();
     const jobs = repository();
     const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
-    const runner = new BackgroundJobRunner({ now: () => new Date(),
+    const runner = new BackgroundJobRunner({ providerRowsHeld: providerRowsAlwaysHeld, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       jobs,
       handlers: jobHandlers({ RELEASE_SPORT_EVENT: releaseSportEventJobHandler({ autoReleaseEvent: async () => expectDefined(attempts.shift()) }) }),

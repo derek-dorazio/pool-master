@@ -24,6 +24,7 @@ import { buildSportLeagueHandlers } from './handler';
 import type { SportLeagueService } from '../sport-catalog/sport-league-service';
 import type { SportLeaguePageService } from '../sport-catalog/sport-league-page';
 import type { SeasonAdminService } from '../sport-catalog/season-admin-service';
+import type { ProviderIdentityMappingService } from '../ingestion/provider-identity-mapping-service';
 import { AccessRole, PublicReason, type RouteAccess } from '../../plugins/route-access';
 
 const TAGS = ['Sport leagues'];
@@ -56,12 +57,13 @@ export interface SportLeaguesModuleOptions {
   sportLeagueOverviewService: SportLeagueOverviewService;
   sportLeaguePageService: SportLeaguePageService;
   seasonAdminService: SeasonAdminService;
+  providerIdentityMappingService: ProviderIdentityMappingService;
 }
 
 export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
   const lists = opts.sportLeagueListCache;
-  const handler = buildSportLeagueHandlers(opts.sportLeagueService, lists, opts.sportLeagueOverviewService, opts.sportLeaguePageService, opts.seasonAdminService, systemClock);
+  const handler = buildSportLeagueHandlers(opts.sportLeagueService, lists, opts.sportLeagueOverviewService, opts.sportLeaguePageService, opts.seasonAdminService, opts.providerIdentityMappingService, systemClock);
   const write: { readonly access: RouteAccess } = { access: { roles: [AccessRole.ROOT_ADMIN] } };
 
   // A ranking write changes the participants every event of the sport league shows on its field
@@ -310,6 +312,23 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       response: { 201: schemaRef('CreatedSportLeagueSeasonResponse'), ...errors(400, 401, 403, 404, 409, 422) },
     },
     handler: handler.createSeason,
+  });
+
+  fastify.post('/:sportLeagueId/provider-identity-mappings', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Write a league\'s identity mapping rows',
+      description: 'For a league that syncs from a provider naming our own keys (ProviderSettingsDto.namesOurKeys, #3282): writes the provider mapping row of each of the league\'s slot definitions, positions, conferences, divisions and seed groups '
+        + 'that has none at the provider league it syncs from. Each row\'s provider value is the definition\'s own key or code, which is how that provider\'s documents name it. '
+        + 'Run it once the league syncs from such a provider, and again whenever a definition is added: only missing rows are written, so a second call answers zeros. '
+        + 'The same write resolves the open SLOT_VALUE_UNMAPPED, CONFERENCE_UNMAPPED, DIVISION_UNMAPPED and SEED_GROUP_UNMAPPED findings about the values now mapped; those findings offer this call as WRITE_IDENTITY_MAPPINGS. '
+        + '404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED for a league that syncs from no provider, PROVIDER_NAMES_ITS_OWN_VALUES for a league syncing from a provider whose values are its own. A refusal writes nothing. Root admin only.',
+      operationId: 'writeSportLeagueProviderIdentityMappings',
+      params: SPORT_LEAGUE_PARAMS,
+      response: { 200: schemaRef('ProviderIdentityMappingsResponse'), ...errors(401, 403, 404, 422) },
+    },
+    handler: handler.writeProviderIdentityMappings,
   });
 
   fastify.post('/:sportLeagueId/seasons/:sportLeagueSeasonId/provider-ids', {

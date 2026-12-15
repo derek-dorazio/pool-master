@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { ProviderCode, Sport } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSyncKind, ProviderSyncStart, Sport } from '@poolmaster/shared/domain';
 import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
@@ -84,6 +84,74 @@ describe('PrismaProviderSettingsRepository', () => {
       expect(again).toBe('CODE_TAKEN');
       expect(await getPrisma().providerLeague.findMany({ where: { providerId: provider.id, code }, select: { name: true } })).toEqual([{ name: 'Repository League' }]);
       expect((await repository().findById(provider.id))?.leagues.map((each) => each.code)).toContain(code);
+    } finally {
+      await getPrisma().providerLeague.deleteMany({ where: { providerId: provider.id, code } });
+    }
+  });
+
+  it('createIfMissing makes the provider row where its code has none (enabled, never called, no league), and answers that same row unchanged when called again', async () => {
+    const testData = { code: ProviderCode.TEST_DATA, name: 'Test data', syncStart: ProviderSyncStart.ON_LOAD, namesOurKeys: true };
+
+    try {
+      const made = await repository().createIfMissing(testData);
+      const again = await repository().createIfMissing({ ...testData, name: 'Another name' });
+
+      expect(made).toMatchObject({ ...testData, connection: null, webhooksEnabled: false, isEnabled: true, leagues: [] });
+      expect(again).toEqual(made);
+      expect(await getPrisma().provider.count({ where: { code: ProviderCode.TEST_DATA } })).toBe(1);
+    } finally {
+      await getPrisma().provider.deleteMany({ where: { code: ProviderCode.TEST_DATA } });
+    }
+  });
+
+  it('createIfMissing answers a seeded provider as it stands, changing none of its settings', async () => {
+    const before = await repository().findById((await seededProvider()).id);
+
+    const answered = await repository().createIfMissing({ code: ProviderCode.BALLDONTLIE, name: 'Renamed', syncStart: ProviderSyncStart.ON_LOAD, namesOurKeys: true });
+
+    expect(answered).toEqual(before);
+    expect(await repository().findById(answered.id)).toEqual(before);
+  });
+
+  it('[leaves-others] PrismaProviderSettingsRepository.updateLeague replaces a league\'s expected gaps between loads as one set, by sync kind, leaving another league\'s and the league\'s other settings', async () => {
+    const provider = await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.POOLMASTER } });
+    const columns = { name: 'Gap League', sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 };
+    const codes = [`gap-a-${randomUUID().slice(0, 8)}`, `gap-b-${randomUUID().slice(0, 8)}`];
+
+    try {
+      const [first, second] = [await repository().createLeague(provider.id, { ...columns, code: codes[0] }), await repository().createLeague(provider.id, { ...columns, code: codes[1] })];
+      if (first === 'CODE_TAKEN' || second === 'CODE_TAKEN') throw new Error('The test leagues were not made');
+      const others = [{ syncKind: ProviderSyncKind.ROSTER, expectedGapMinutes: 1440 }];
+      await repository().updateLeague(provider.id, second.id, { loadExpectations: others });
+
+      const set = await repository().updateLeague(provider.id, first.id, { loadExpectations: [{ syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 15 }, { syncKind: ProviderSyncKind.FIELD, expectedGapMinutes: 60 }] });
+      const replaced = await repository().updateLeague(provider.id, first.id, { loadExpectations: [{ syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 30 }] });
+      const untouched = await repository().updateLeague(provider.id, first.id, { typicalGameMinutes: 301 });
+
+      expect(set?.loadExpectations).toEqual([{ syncKind: 'FIELD', expectedGapMinutes: 60 }, { syncKind: 'SCORES', expectedGapMinutes: 15 }]);
+      expect(replaced).toMatchObject({ typicalGameMinutes: 300, loadExpectations: [{ syncKind: 'SCORES', expectedGapMinutes: 30 }] });
+      expect(untouched).toMatchObject({ typicalGameMinutes: 301, loadExpectations: [{ syncKind: 'SCORES', expectedGapMinutes: 30 }] });
+      const held = (await repository().findAll()).find((each) => each.id === provider.id)?.leagues ?? [];
+      expect(held.find((league) => league.id === second.id)?.loadExpectations).toEqual(others);
+      expect((await repository().updateLeague(provider.id, first.id, { loadExpectations: [] }))?.loadExpectations).toEqual([]);
+    } finally {
+      await getPrisma().providerLeague.deleteMany({ where: { providerId: provider.id, code: { in: codes } } });
+    }
+  });
+
+  it('refuses at the database an expected gap outside a minute to thirty days, and a second gap for one sync kind, saving neither', async () => {
+    const provider = await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.POOLMASTER } });
+    const code = `gap-c-${randomUUID().slice(0, 8)}`;
+
+    try {
+      const league = await repository().createLeague(provider.id, { code, name: 'Gap League', sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 });
+      if (league === 'CODE_TAKEN') throw new Error('The test league was not made');
+
+      await expect(getPrisma().providerLeagueSyncExpectation.create({ data: { providerLeagueId: league.id, syncKind: 'SCORES', expectedGapMinutes: 0 } })).rejects.toThrow();
+      await expect(getPrisma().providerLeagueSyncExpectation.create({ data: { providerLeagueId: league.id, syncKind: 'SCORES', expectedGapMinutes: 43_201 } })).rejects.toThrow();
+      await getPrisma().providerLeagueSyncExpectation.create({ data: { providerLeagueId: league.id, syncKind: 'SCORES', expectedGapMinutes: 43_200 } });
+      await expect(getPrisma().providerLeagueSyncExpectation.create({ data: { providerLeagueId: league.id, syncKind: 'SCORES', expectedGapMinutes: 5 } })).rejects.toThrow();
+      expect((await repository().findById(provider.id))?.leagues.find((each) => each.id === league.id)?.loadExpectations).toEqual([{ syncKind: 'SCORES', expectedGapMinutes: 43_200 }]);
     } finally {
       await getPrisma().providerLeague.deleteMany({ where: { providerId: provider.id, code } });
     }

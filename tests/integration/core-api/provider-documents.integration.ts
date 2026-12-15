@@ -1,10 +1,13 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { JobTrigger, ProviderCode, providerSourceIdOf, ProviderSyncKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
-import { ProviderLeagueResponseSchema, ProviderListResponseSchema, SportLeagueResponseSchema, type ProviderDocumentLoadResponse } from '@poolmaster/shared/dto';
+import {
+  JobTrigger, ProviderCode, providerSourceIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, Sport, SportEventStatus,
+} from '@poolmaster/shared/domain';
+import { ProviderCreatedResponseSchema, ProviderLeagueResponseSchema, ProviderListResponseSchema, SportLeagueResponseSchema, type ProviderDocumentLoadResponse, type ProviderIdentityMappingsResponse } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
 import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { syncLeagueEventsJob, SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { expectDefined } from '../../support/expect-defined';
 import { syncLeagueTo } from '../../support/league-sync';
@@ -308,6 +311,166 @@ describe('loadProviderDocument (#3282)', () => {
   });
 });
 
+/** Raises an open finding of the PoolMaster provider in the league, as its sync or check would. */
+async function raisedFinding(sportLeagueId: string, subject: { kind: ProviderSyncFindingKind; providerValue?: string; syncKind?: ProviderSyncKind }) {
+  const provider = await poolmaster();
+  await new PrismaProviderSyncFindingRepository(getPrisma()).raise([{
+    severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId, sportEventId: null, providerId: provider.id, providerValue: null, providerValueName: null, ...subject,
+  }], new Date('2026-07-01T00:00:00.000Z'));
+}
+
+async function findingStatuses(sportLeagueId: string): Promise<Record<string, ProviderSyncFindingStatus>> {
+  const rows = await getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId }, select: { kind: true, providerValue: true, syncKind: true, status: true } });
+  return Object.fromEntries(rows.map((row) => [`${row.kind} ${row.providerValue ?? row.syncKind ?? ''}`, row.status]));
+}
+
+describe('writeSportLeagueProviderIdentityMappings (#3282)', () => {
+  const write = (sportLeagueId: string, accessToken: string) => getApp().inject({ method: 'POST', url: `/api/v1/sport-leagues/${sportLeagueId}/provider-identity-mappings`, headers: { authorization: `Bearer ${accessToken}` } });
+  const position = (sportLeagueId: string, code: string) => getPrisma().sportLeaguePosition.create({ data: { sportLeagueId, code, displayOrder: code.length, isFieldEligible: true }, select: { id: true } });
+  const positionCodes = async (sportLeagueId: string) => (await getPrisma().sportLeaguePositionProviderMapping.findMany({ where: { sportLeagueId }, select: { providerCode: true }, orderBy: { providerCode: 'asc' } })).map((row) => row.providerCode);
+
+  it('writes a row for each of the league\'s definitions by its own key or code and resolves the open findings about those values in the same request; a second call adds none, and a call after a definition is added writes only that one', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const league = await mappedLeague(await addedProviderLeague(admin.headers));
+    await position(league.sportLeagueId, 'QB');
+    await getPrisma().sportLeagueConference.create({ data: { sportLeagueId: league.sportLeagueId, code: 'EAST', name: 'East', description: 'The eastern teams.', displayOrder: 1 } });
+    await raisedFinding(league.sportLeagueId, { kind: ProviderSyncFindingKind.CONFERENCE_UNMAPPED, providerValue: 'EAST' });
+    await raisedFinding(league.sportLeagueId, { kind: ProviderSyncFindingKind.CONFERENCE_UNMAPPED, providerValue: 'NORTH' });
+    const slots = await getPrisma().sportLeagueCompetitionSlot.count({ where: { sportLeagueId: league.sportLeagueId } });
+
+    const first = await write(league.sportLeagueId, admin.accessToken);
+    const second = await write(league.sportLeagueId, admin.accessToken);
+    await position(league.sportLeagueId, 'RB');
+    const afterAdded = await write(league.sportLeagueId, admin.accessToken);
+
+    expect([first.statusCode, second.statusCode, afterAdded.statusCode]).toEqual([200, 200, 200]);
+    expect(first.json<ProviderIdentityMappingsResponse>()).toEqual({ added: { slots, positions: 1, conferences: 1, divisions: 0, seedGroups: 0 } });
+    expect(second.json<ProviderIdentityMappingsResponse>()).toEqual({ added: { slots: 0, positions: 0, conferences: 0, divisions: 0, seedGroups: 0 } });
+    expect(afterAdded.json<ProviderIdentityMappingsResponse>()).toEqual({ added: { slots: 0, positions: 1, conferences: 0, divisions: 0, seedGroups: 0 } });
+    expect(await positionCodes(league.sportLeagueId)).toEqual(['QB', 'RB']);
+    expect(await findingStatuses(league.sportLeagueId)).toEqual({ 'CONFERENCE_UNMAPPED EAST': ProviderSyncFindingStatus.RESOLVED, 'CONFERENCE_UNMAPPED NORTH': ProviderSyncFindingStatus.OPEN });
+  });
+
+  it('refuses a league syncing from a provider that names its own values (422), a league that syncs from none (422), an unknown league (404) and a member (403), writing no row', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const member = await createTestUser();
+    const licensed = await insertTestSportLeague(getPrisma(), { sport: Sport.GOLF, name: `Documents ${randomUUID()}` });
+    const unsynced = await insertTestSportLeague(getPrisma(), { sport: Sport.GOLF, name: `Documents ${randomUUID()}` });
+    sportLeagueIds.push(licensed.id, unsynced.id);
+    await syncLeagueTo(getPrisma(), licensed.id, 'pga');
+    await position(licensed.id, 'QB');
+    await position(unsynced.id, 'QB');
+
+    const refusals = [await write(licensed.id, admin.accessToken), await write(unsynced.id, admin.accessToken), await write(randomUUID(), admin.accessToken), await write(licensed.id, member.accessToken)];
+
+    expect(refusals.map((res) => res.statusCode)).toEqual([422, 422, 404, 403]);
+    expect(refusals.slice(0, 3).map((res) => zErrorEnvelope.parse(res.json()).error.code)).toEqual(['PROVIDER_NAMES_ITS_OWN_VALUES', 'SPORT_LEAGUE_NOT_SYNCED', 'SPORT_LEAGUE_NOT_FOUND']);
+    expect(await positionCodes(licensed.id)).toEqual([]);
+    expect(await positionCodes(unsynced.id)).toEqual([]);
+  });
+});
+
+describe('a provider league\'s expected gaps between loads (#3282)', () => {
+  const patch = (providerId: string, providerLeagueId: string, payload: Record<string, unknown>, headers: Record<string, string>) =>
+    getApp().inject({ method: 'PATCH', url: `/api/v1/ingestion/provider-settings/${providerId}/leagues/${providerLeagueId}`, headers, payload });
+  const savedGaps = async (providerLeagueId: string) => (await getPrisma().providerLeagueSyncExpectation.findMany({ where: { providerLeagueId }, select: { syncKind: true, expectedGapMinutes: true }, orderBy: { syncKind: 'asc' } }));
+
+  it('updateProviderLeague saves the gaps given as the league\'s whole set and answers them, replaces the set on the next save, and leaves it alone when a save names none', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const provider = await poolmaster();
+    const league = await addedProviderLeague(admin.headers);
+    const scores = { syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 30 };
+    const field = { syncKind: ProviderSyncKind.FIELD, expectedGapMinutes: 1440 };
+
+    const saved = await patch(provider.id, league.id, { loadExpectations: [scores, field] }, admin.headers);
+    const other = await patch(provider.id, league.id, { quietAfterMinutes: 200 }, admin.headers);
+    const afterOther = await savedGaps(league.id);
+    const replaced = await patch(provider.id, league.id, { loadExpectations: [{ ...scores, expectedGapMinutes: 45 }] }, admin.headers);
+
+    expect([saved.statusCode, other.statusCode, replaced.statusCode]).toEqual([200, 200, 200]);
+    expect(ProviderLeagueResponseSchema.parse(saved.json()).league.loadExpectations).toEqual([field, scores]);
+    expect(afterOther).toEqual([field, scores]);
+    expect(ProviderLeagueResponseSchema.parse(replaced.json()).league.loadExpectations).toEqual([{ ...scores, expectedGapMinutes: 45 }]);
+    expect(await savedGaps(league.id)).toEqual([{ ...scores, expectedGapMinutes: 45 }]);
+  });
+
+  it('updateProviderLeague refuses a gap for a league of a provider that takes no documents (422), a gap outside the range (400) and one sync kind named twice (400), saving none', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const provider = await poolmaster();
+    const league = await addedProviderLeague(admin.headers);
+    const called = await getPrisma().providerLeague.findFirstOrThrow({ where: { code: 'pga', provider: { code: ProviderCode.BALLDONTLIE } }, select: { id: true, providerId: true } });
+    const scores = { syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 30 };
+
+    const refusals = [
+      await patch(called.providerId, called.id, { loadExpectations: [scores] }, admin.headers),
+      await patch(provider.id, league.id, { loadExpectations: [{ ...scores, expectedGapMinutes: 0 }] }, admin.headers),
+      await patch(provider.id, league.id, { loadExpectations: [scores, scores] }, admin.headers),
+    ];
+
+    expect(refusals.map((res) => res.statusCode)).toEqual([422, 400, 400]);
+    expect(zErrorEnvelope.parse(refusals[0].json()).error.code).toBe('PROVIDER_TAKES_NO_DOCUMENTS');
+    expect(await savedGaps(league.id)).toEqual([]);
+    expect(await savedGaps(called.id)).toEqual([]);
+  });
+
+  it('loadProviderDocument resolves the open overdue finding about the kind loaded in the leagues it is for, leaving another kind\'s open', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const providerLeague = await addedProviderLeague(admin.headers);
+    const league = await mappedLeague(providerLeague);
+    await raisedFinding(league.sportLeagueId, { kind: ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE, syncKind: ProviderSyncKind.EVENTS });
+    await raisedFinding(league.sportLeagueId, { kind: ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE, syncKind: ProviderSyncKind.ROSTER });
+
+    const res = await holdingBackgroundJobs(() => post('/api/v1/ingestion/provider-documents', eventsDocumentWire({ providerLeagueCode: providerLeague.code, providerSeasonId: SEASON_ID }), admin.headers));
+
+    expect(res.statusCode).toBe(202);
+    expect(await findingStatuses(league.sportLeagueId)).toEqual({ 'PROVIDER_LOAD_OVERDUE EVENTS': ProviderSyncFindingStatus.RESOLVED, 'PROVIDER_LOAD_OVERDUE ROSTER': ProviderSyncFindingStatus.OPEN });
+  });
+});
+
+describe('createTestDataProvider (#3282)', () => {
+  const create = (accessToken: string) => getApp().inject({ method: 'POST', url: '/api/v1/ingestion/provider-settings/test-data', headers: { authorization: `Bearer ${accessToken}` } });
+
+  it('makes the test data provider once however often it is called, answers its id, lets a league be added and a document loaded for it, and refuses a member (403)', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const member = await createTestUser();
+    const prisma = getPrisma();
+    try {
+      const refused = await create(member.accessToken);
+      const [first, second] = [await create(admin.accessToken), await create(admin.accessToken)];
+
+      expect([refused.statusCode, first.statusCode, second.statusCode]).toEqual([403, 200, 200]);
+      const { providerId } = ProviderCreatedResponseSchema.parse(first.json());
+      expect(ProviderCreatedResponseSchema.parse(second.json())).toEqual({ providerId });
+      expect(await prisma.provider.findMany({ where: { code: ProviderCode.TEST_DATA }, select: { id: true, syncStart: true, namesOurKeys: true, isEnabled: true, baseUrl: true } }))
+        .toEqual([{ id: providerId, syncStart: ProviderSyncStart.ON_LOAD, namesOurKeys: true, isEnabled: true, baseUrl: null }]);
+
+      const added = await post(`/api/v1/ingestion/provider-settings/${providerId}/leagues`, leagueBody(newCode()), admin.headers);
+      expect(added.statusCode).toBe(201);
+      const { league: providerLeague } = ProviderLeagueResponseSchema.parse(added.json());
+      const league = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Documents ${randomUUID()}` });
+      sportLeagueIds.push(league.id);
+      const sportLeagueProviderMappingId = await syncLeagueTo(prisma, league.id, providerLeague.code, ProviderCode.TEST_DATA);
+      const { currentSeasonId } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { currentSeasonId: true } });
+      await prisma.sportLeagueSeasonProviderMapping.create({
+        data: { sportLeagueId: league.id, sportLeagueSeasonId: expectDefined(currentSeasonId ?? undefined, 'the league\'s current Season'), sportLeagueProviderMappingId, providerSeasonId: SEASON_ID },
+      });
+      const document = { ...eventsDocumentWire({ providerLeagueCode: providerLeague.code, providerSeasonId: SEASON_ID }), providerCode: ProviderCode.TEST_DATA };
+
+      const loaded = await holdingBackgroundJobs(() => post('/api/v1/ingestion/provider-documents', document, admin.headers));
+
+      expect(loaded.statusCode).toBe(202);
+      expect(await prisma.providerDocument.count({ where: { providerLeagueId: providerLeague.id } })).toBe(1);
+    } finally {
+      // A provider row is reference data to every other test: this one's goes with its leagues.
+      await prisma.backgroundJob.deleteMany();
+      await deleteTestSportLeagues(prisma, sportLeagueIds.splice(0));
+      await prisma.providerDocument.deleteMany({ where: { providerLeague: { provider: { code: ProviderCode.TEST_DATA } } } });
+      await prisma.providerLeague.deleteMany({ where: { provider: { code: ProviderCode.TEST_DATA } } });
+      await prisma.provider.deleteMany({ where: { code: ProviderCode.TEST_DATA } });
+    }
+  });
+});
+
 describe('PrismaProviderDocumentRepository', () => {
   const eventsScope = { syncKind: ProviderSyncKind.EVENTS, providerSeasonId: SEASON_ID } as const;
   const write = (providerLeagueId: string, loadedByUserId: string, loadedAt: Date, marker: string, scope: Parameters<PrismaProviderDocumentRepository['findNewest']>[1] = eventsScope) => ({
@@ -351,6 +514,27 @@ describe('PrismaProviderDocumentRepository', () => {
       await expect(repository().findNewest([league.id], { syncKind: ProviderSyncKind.FIELD, eventReadId: 'open-1' })).resolves.toMatchObject({ document: { marker: 'another event' } });
       await expect(repository().findNewest([league.id], { syncKind: ProviderSyncKind.SCORES, eventReadId: SEASON_ID })).resolves.toBeNull();
     });
+  });
+
+  it('findNewestLoadTimes answers when each sync kind was last loaded at each provider league named, whatever its scope, and nothing for a league with no document or one not named', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const [league, second, empty, unnamed] = [await addedProviderLeague(admin.headers), await addedProviderLeague(admin.headers), await addedProviderLeague(admin.headers), await addedProviderLeague(admin.headers)];
+    const early = new Date('2026-07-01T00:00:00.000Z');
+    const late = new Date('2026-07-02T00:00:00.000Z');
+    await store(league.id, admin.user.id, early, 'events early');
+    await store(league.id, admin.user.id, late, 'events late', { syncKind: ProviderSyncKind.EVENTS, providerSeasonId: '2027' });
+    await store(league.id, admin.user.id, early, 'scores', { syncKind: ProviderSyncKind.SCORES, eventReadId: 'open-1' });
+    await store(second.id, admin.user.id, early, 'second league');
+    await store(unnamed.id, admin.user.id, late, 'not asked');
+
+    const times = await repository().findNewestLoadTimes([league.id, second.id, empty.id]);
+
+    expect([...times].sort((a, b) => `${a.providerLeagueId} ${a.syncKind}`.localeCompare(`${b.providerLeagueId} ${b.syncKind}`))).toEqual([
+      { providerLeagueId: league.id, syncKind: ProviderSyncKind.EVENTS, loadedAt: late },
+      { providerLeagueId: league.id, syncKind: ProviderSyncKind.SCORES, loadedAt: early },
+      { providerLeagueId: second.id, syncKind: ProviderSyncKind.EVENTS, loadedAt: early },
+    ].sort((a, b) => `${a.providerLeagueId} ${a.syncKind}`.localeCompare(`${b.providerLeagueId} ${b.syncKind}`)));
+    await expect(repository().findNewestLoadTimes([])).resolves.toEqual([]);
   });
 
   it('store writes the document with the jobs handed to it, and neither when a job cannot be written', async () => {

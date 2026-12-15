@@ -11,7 +11,7 @@ import type { BackgroundJobHandlers } from '../../packages/core-api/src/modules/
 
 export interface InMemoryBackgroundJobs extends BackgroundJobRepository {
   /** Every job, in the order queued, with the starter's id as queued (the adapter reads the person). */
-  rows: (BackgroundJob & { dedupeKey?: string; startedByUserId?: string; providerId?: string })[];
+  rows: (BackgroundJob & { dedupeKey?: string; startedByUserId?: string })[];
   /** The `limit` of every claim, in order. */
   claimLimits: number[];
 }
@@ -161,3 +161,6 @@ export function testCurrentJobStart(): JobStart {
     throw error;
   }
 }
+
+/** For a runner in a test whose provider rows never change: every job's provider row is held already. */
+export const providerRowsAlwaysHeld = (): Promise<void> => Promise.resolve();

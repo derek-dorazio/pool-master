@@ -7,7 +7,7 @@
  * deployment actually sets, so a comparison that is silently false shows up here.
  */
 
-import { AppEnvironment, readAppEnv, readListenPort } from '../../../packages/core-api/src/core/config';
+import { allowsTestData, AppEnvironment, readAppEnv, readListenPort } from '../../../packages/core-api/src/core/config';
 
 describe('readAppEnv', () => {
   it.each(Object.values(AppEnvironment))('returns %s when POOLMASTER_ENVIRONMENT names it', (value) => {
@@ -42,6 +42,20 @@ describe('readAppEnv', () => {
     } finally {
       process.env.POOLMASTER_ENVIRONMENT = original;
     }
+  });
+});
+
+describe('allowsTestData', () => {
+  it('allows made-up test data in development, test, ci and qa, and in no other environment: staging and prod refuse it', () => {
+    const allowed = Object.values(AppEnvironment).filter((environment) => allowsTestData(environment));
+
+    expect(allowed).toEqual([AppEnvironment.DEVELOPMENT, AppEnvironment.TEST, AppEnvironment.CI, AppEnvironment.QA]);
+  });
+
+  it('is never asked for a deployment that names no environment: reading the environment throws first, so nothing falls back to one that allows it', () => {
+    const deployedWithoutName: NodeJS.ProcessEnv = { NODE_ENV: 'production' };
+
+    expect(() => allowsTestData(readAppEnv(deployedWithoutName))).toThrow(/POOLMASTER_ENVIRONMENT/);
   });
 });
 

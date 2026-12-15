@@ -373,6 +373,8 @@ export function createSportEventServices(
   fieldCache: EventFieldCache,
   /** The event's derived facts, written in the unit of work of each write that moves them (#3111). */
   derivations: Pick<EventDerivations, 'afterWrite' | 'writeAndDerive'>,
+  /** Whether this environment allows made-up test data (`allowsTestData`, #3282): a test slot is made only where it does. */
+  allowsTestData: boolean,
 ): SportEventServices {
   const sports = ports.sports;
   const sportLeagues = ports.sportLeagues;
@@ -460,7 +462,7 @@ export function createSportEventServices(
       now: systemClock,
       logger,
     }),
-    sportLeagues: buildSportLeagueService(ports, logger, providers),
+    sportLeagues: buildSportLeagueService(ports, logger, providers, allowsTestData),
     testBoxScores: createTestBoxScoreService(ports, domainEvents, findings),
     testSeriesGames: new TestSeriesGameService({ now: systemClock, matches: ports.sportEventRoundMatches, games: ports.sportEventRoundMatchGames, domainEvents, derivations }),
   };
@@ -482,8 +484,10 @@ function buildSportLeagueService(
   logger: FastifyBaseLogger | undefined,
   /** The provider leagues a sport league's event sync may name (domain-model-concepts §1 *The sync owns events*, #1997). */
   providers: SportDataProviderLookup,
+  allowsTestData: boolean,
 ): SportLeagueService {
   return new SportLeagueService({ now: systemClock,
+    allowsTestData,
     sports: ports.sports,
     sportLeagues: ports.sportLeagues,
     sportEvents: ports.sportEvents,

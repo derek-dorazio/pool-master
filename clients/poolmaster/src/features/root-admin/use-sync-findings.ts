@@ -11,11 +11,13 @@ import {
   previewEventSlotResettleQueryKey,
   rerunProviderSyncFindingRatings,
   resettleEventSlot,
+  writeSportLeagueProviderIdentityMappings,
   type ChangeProviderSyncFindingStatusRequest,
   type CountProviderSyncFindingsResponse,
   type GetProviderSyncFindingResponse,
   type ListProviderSyncFindingSlotChoicesResponse,
   type ListProviderSyncFindingsResponse,
+  type ProviderIdentityMappingsResponse,
   type ProviderSyncFindingDto,
   type SlotResettleResponse,
 } from '@/lib/api';
@@ -121,6 +123,22 @@ export function useRerunSyncFindingRatings(findingId: string, options: { onSucce
     mutationFn: async (): Promise<ProviderSyncFindingDto> => {
       const response = await rerunProviderSyncFindingRatings({ path: { findingId } });
       return response.data.finding;
+    },
+    invalidates: findingChangeReads(),
+    onSuccess: options.onSuccess,
+  });
+}
+
+/**
+ * Map the league's definitions from an unmapped-value finding of a provider that names our own
+ * keys (#3282): writes the league's missing mapping rows, which resolves the findings about the
+ * values now mapped, so the list is read again.
+ */
+export function useWriteSyncFindingIdentityMappings(sportLeagueId: string, options: { onSuccess?: (answer: ProviderIdentityMappingsResponse) => void } = {}) {
+  return useInvalidatingMutation({
+    mutationFn: async (): Promise<ProviderIdentityMappingsResponse> => {
+      const response = await writeSportLeagueProviderIdentityMappings({ path: { sportLeagueId } });
+      return response.data;
     },
     invalidates: findingChangeReads(),
     onSuccess: options.onSuccess,

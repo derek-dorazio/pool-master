@@ -97,7 +97,8 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
       tags: ['Ingestion'],
       summary: 'Change one of a provider\'s leagues',
       description: 'The Providers page\'s league edit (#1997); omitted fields are left alone. The quiet window and typical game length are taken by every task within a minute; enabling a league takes effect when the server tasks next start. '
-        + '404 PROVIDER_LEAGUE_NOT_FOUND when the provider has no such league. Root admin only.',
+        + 'loadExpectations, when given, replaces the league\'s expected gaps between loads as one set (#3282): while an event of a league syncing from it is in play and a kind\'s newest load is older than its gap, the findings check raises PROVIDER_LOAD_OVERDUE, and the next load of the kind resolves it. '
+        + '404 PROVIDER_LEAGUE_NOT_FOUND when the provider has no such league. 422 PROVIDER_TAKES_NO_DOCUMENTS for expected gaps given to a league of a provider the API calls over the network. Root admin only.',
       operationId: 'updateProviderLeague',
       params: {
         type: 'object',
@@ -108,9 +109,24 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
         },
       },
       body: schemaRef('UpdateProviderLeagueRequest'),
-      response: { 200: schemaRef('ProviderLeagueResponse'), ...errors(400, 404) },
+      response: { 200: schemaRef('ProviderLeagueResponse'), ...errors(400, 404, 422) },
     },
     handler: handler.updateProviderLeague,
+  });
+
+  fastify.post('/provider-settings/test-data', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
+    schema: {
+      tags: ['Ingestion'],
+      summary: 'Make the test data provider',
+      description: 'Makes the provider of made-up test documents where it has no row yet (#3282), and answers its id; calling it again answers the same row and changes nothing. '
+        + 'The provider is never called over the network, syncs when a document is loaded, and names a league\'s slots, positions, conferences, divisions and seed groups by our own keys and codes. '
+        + 'The task that takes the request serves it at once, and every other task within a minute. Its leagues are added with createProviderLeague. '
+        + '403 TEST_DATA_NOT_ALLOWED in an environment that allows no test data (staging and production), where nothing is written. Root admin only.',
+      operationId: 'createTestDataProvider',
+      response: { 200: schemaRef('ProviderCreatedResponse'), ...errors() },
+    },
+    handler: handler.createTestDataProvider,
   });
 
   fastify.post('/provider-settings/:providerId/leagues', {
