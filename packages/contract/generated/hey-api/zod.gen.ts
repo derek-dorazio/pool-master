@@ -28622,7 +28622,12 @@ export const zActivityJobDto = z.object({
         'EMAIL',
         'SETTLEMENT',
         'RELEASE',
-        'OTHER'
+        'LEADERBOARD',
+        'STATUS',
+        'CHAMPIONSHIP',
+        'PLAYERS',
+        'DRAW',
+        'PICKS'
     ]),
     status: z.enum([
         'QUEUED',
@@ -28683,13 +28688,15 @@ export const zActivityListQuery = z.object({
     sportLeagueId: z.uuid().optional(),
     sportEventId: z.uuid().optional(),
     from: z.iso.datetime().optional(),
-    to: z.iso.datetime().optional()
+    to: z.iso.datetime().optional(),
+    view: z.enum(['ATTENTION', 'ALL']).optional()
 });
 
 /**
  * The jobs queued inside the window that match the filters, newest first.
  */
 export const zActivityListResponse = z.object({
+    view: z.enum(['ATTENTION', 'ALL']),
     jobs: z.array(z.object({
         id: z.uuid(),
         type: z.enum([
@@ -28754,7 +28761,12 @@ export const zActivityListResponse = z.object({
             'EMAIL',
             'SETTLEMENT',
             'RELEASE',
-            'OTHER'
+            'LEADERBOARD',
+            'STATUS',
+            'CHAMPIONSHIP',
+            'PLAYERS',
+            'DRAW',
+            'PICKS'
         ]),
         status: z.enum([
             'QUEUED',
@@ -28877,7 +28889,12 @@ export const zActivityJobResponse = z.object({
             'EMAIL',
             'SETTLEMENT',
             'RELEASE',
-            'OTHER'
+            'LEADERBOARD',
+            'STATUS',
+            'CHAMPIONSHIP',
+            'PLAYERS',
+            'DRAW',
+            'PICKS'
         ]),
         status: z.enum([
             'QUEUED',
