@@ -105,25 +105,14 @@ export class ProviderSettingsStore {
   }
 
   /**
-   * Starts reading the rows again after a synchronous lookup missed a provider league (#3282,
-   * `catalogProviderLeague`), without being waited for: a league another task added seconds ago is
-   * held once the read settles. Misses while one such read runs start no second one, and a failed
-   * read keeps the last rows and is logged.
-   */
-  rereadAfterMiss(providerLeagueId: string): void {
-    this.rereadAfter({ action: 'ingestion.providerSettings.leagueMissed', providerLeagueId }, 'A provider league is not among the provider rows this task holds; reading the rows again');
-  }
-
-  /**
-   * The same for a provider no row held names (#3282, the provider registry's miss): a provider
-   * another task made seconds ago is held, and its adapter registered, once the read settles.
+   * Starts reading the rows again after the provider registry missed a provider no row held names
+   * (#3282), without being waited for: a provider another task made seconds ago is held, and its
+   * adapter registered, once the read settles. Misses while one such read runs start no second
+   * one, and a failed read keeps the last rows and is logged.
    */
   rereadAfterMissedProvider(providerCode: ProviderCode): void {
-    this.rereadAfter({ action: 'ingestion.providerSettings.providerMissed', providerCode }, 'A provider is not among the provider rows this task holds; reading the rows again');
-  }
-
-  private rereadAfter(missed: { action: string; providerLeagueId?: string; providerCode?: ProviderCode }, message: string): void {
-    this.logger?.warn({ ...missed, rereading: this.rereadingAfterMiss === undefined }, message);
+    const missed = { action: 'ingestion.providerSettings.providerMissed', providerCode };
+    this.logger?.warn({ ...missed, rereading: this.rereadingAfterMiss === undefined }, 'A provider is not among the provider rows this task holds; reading the rows again');
     if (this.rereadingAfterMiss !== undefined) return;
     this.rereadingAfterMiss = this.load()
       .catch((error: unknown) => {

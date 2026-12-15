@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import {
   JobTrigger, ProviderCode, providerSourceIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, Sport, SportEventStatus,
 } from '@poolmaster/shared/domain';
-import { ProviderCreatedResponseSchema, ProviderLeagueResponseSchema, ProviderListResponseSchema, type ProviderDocumentLoadResponse, type ProviderIdentityMappingsResponse } from '@poolmaster/shared/dto';
+import { ProviderCreatedResponseSchema, ProviderLeagueResponseSchema, ProviderListResponseSchema, SportLeagueResponseSchema, type ProviderDocumentLoadResponse, type ProviderIdentityMappingsResponse } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
 import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
@@ -155,6 +155,29 @@ describe('createProviderLeague (#3282)', () => {
     expect(refusals.map((res) => res.statusCode)).toEqual([422, 422]);
     expect(refusals.map((res) => zErrorEnvelope.parse(res.json()).error.code)).toEqual(['PROVIDER_NOT_CALLED', 'PROVIDER_NOT_CALLED']);
     expect(await poolmaster()).toEqual(provider);
+  });
+});
+
+describe('a provider league another task added (#3366)', () => {
+  it('getSportLeague names the sync provider league of a sport league mapped to a provider league written after this app read its provider rows', async () => {
+    const member = await createTestUser();
+    const code = newCode();
+    // Written to the database directly, as another task's createProviderLeague would: this app's provider rows never took it.
+    const added = await getPrisma().providerLeague.create({
+      data: {
+        provider: { connect: { id: (await poolmaster()).id } }, code, name: `Documents ${code}`, sport: { connect: { sport: Sport.GOLF } },
+        webhookEventSet: 'NONE', playoffSeeds: 'NOT_SENT', quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120,
+      },
+    });
+    providerLeagueIds.push(added.id);
+    const { sportLeagueId } = await mappedLeague(added);
+
+    const res = await getApp().inject({ method: 'GET', url: `/api/v1/sport-leagues/${sportLeagueId}`, headers: member.headers });
+
+    expect(res.statusCode).toBe(200);
+    expect(SportLeagueResponseSchema.parse(res.json()).sportLeague.selectedProviderMapping).toMatchObject({
+      providerLeagueId: added.id, providerLeagueCode: code, providerLeagueName: `Documents ${code}`, providerCode: ProviderCode.POOLMASTER, providerId: POOLMASTER_SOURCE,
+    });
   });
 });
 

@@ -8,7 +8,7 @@ import { ProviderCode, ProviderSyncFindingReason, Sport } from '@poolmaster/shar
 import { PrismaProviderRemapRepository } from '../../../packages/core-api/src/adapters/prisma-provider-remap-repository';
 import type { RemapProviderMapping } from '@poolmaster/shared/db';
 import { asPrismaClient } from '../../support/prisma-double';
-import { setTestProviderCatalog } from '../../support/provider-catalog';
+import { selectedMappingRow } from '../../support/selected-mapping';
 
 function mapping(id: string, providerRowId: string): RemapProviderMapping {
   return {
@@ -221,11 +221,10 @@ describe('PrismaProviderRemapRepository confirmed slot games to re-map', () => {
 describe('PrismaProviderRemapRepository mapping reads', () => {
   it('reads a mapping with its Provider row and sport league, and none for an unknown one', async () => {
     const row = {
-      id: 'to', sportLeagueId: 'league-1',
+      sportLeagueId: 'league-1',
       sportLeague: { name: 'Football', timeZone: 'America/New_York', sport: { sport: Sport.FOOTBALL } },
-      providerLeagueId: 'to-league',
+      ...selectedMappingRow({ provider: { id: 'provider-b', code: ProviderCode.BALLDONTLIE, name: 'BALLDONTLIE' }, league: { id: 'to-league', code: 'ncaaf', name: 'NCAAF', statCorrectionHours: 120 } }, 'to'),
     };
-    setTestProviderCatalog({ provider: { id: 'provider-b', code: ProviderCode.BALLDONTLIE, name: 'BALLDONTLIE' }, league: { id: 'to-league', code: 'ncaaf', name: 'NCAAF', statCorrectionHours: 120 } });
     const findFirst = jest.fn().mockResolvedValueOnce(row).mockResolvedValueOnce(null);
     const repository = new PrismaProviderRemapRepository(asPrismaClient({ sportLeagueProviderMapping: { findFirst } }));
 

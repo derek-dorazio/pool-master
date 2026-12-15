@@ -990,9 +990,9 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
       { id: later.id, nextSlotStart: later.startDate, syncProviderId: 'balldontlie', autoReleaseDaysBeforeStart: 5 },
     ]));
     // The events (test events left out in the same read), then their slots and those slots' timing
-    // (#2049), Seasons, leagues and selected mappings in one read each, however many events there
-    // are; the provider leagues and providers come from the rows the task holds (#2063).
-    expect(statements).toHaveLength(6);
+    // (#2049), Seasons, leagues, selected mappings, their provider leagues and providers in one read
+    // each, however many events there are (#3366).
+    expect(statements).toHaveLength(8);
     await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'findAutoReleaseCandidates' })))).resolves.toEqual([]);
   });
 

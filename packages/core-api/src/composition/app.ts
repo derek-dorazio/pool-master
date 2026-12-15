@@ -97,7 +97,6 @@ import { notifiedProviderCadenceOf, providerLeagueLoadExpectations, providerLeag
 import { ProviderSettingsStore } from '../modules/ingestion/provider-settings-store';
 import { ProviderWebhookSwitch, type ProviderWebhookSecrets } from '../modules/ingestion/provider-webhook-switch';
 import { providerLookupOf } from '../modules/ingestion/provider-lookup';
-import { setProviderCatalog } from '../adapters/provider-catalog';
 import { IngestionService } from '../modules/ingestion/ingestion-service';
 import { plansModule } from '../modules/plans/routes';
 import { createPlanEntitlements } from '../modules/plans/wiring';
@@ -272,8 +271,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   // The providers come from their rows (#1997): read, and their adapters registered, when the app is ready.
   const registry = edges.providerRegistry;
   const providerSettings = new ProviderSettingsStore(adapters.providerSettings, app.log);
-  // Sport league and event reads name their sync provider from these rows (#2063).
-  setProviderCatalog(providerSettings);
   const providerWebhooks = new ProviderWebhookSwitch(providerSettings, edges.providerWebhookSecrets);
   const providers = providerLookupOf(providerSettings, registry);
   // Whether this environment allows made-up test data (#3282): read once, as the environment is.

@@ -8,7 +8,7 @@ import { nbaGames, nbaPlayInGames, nbaRoutes } from '../../../support/balldontli
 import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
 import { playIn, mappedSeasonTypes, post } from '../../../support/provider-places';
-import { setTestProviderCatalog } from '../../../support/provider-catalog';
+import { selectedMappingRow } from '../../../support/selected-mapping';
 
 /**
  * The adapter's NBA playoffs reads against a fake BALLDONTLIE that checks every request it
@@ -275,10 +275,9 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
   it('imports into a sport league synced to the BALLDONTLIE nba league only the playoffs of the provider season it is asked for', async () => {
     const harness = setup();
     restore = harness.restore;
-    setTestProviderCatalog({ provider: { id: 'provider-bdl', code: 'BALLDONTLIE', name: 'BALLDONTLIE' }, league: { id: 'provider-league', code: 'nba', name: 'NBA', statCorrectionHours: 120 } });
     const league = {
       name: 'NBA Playoffs', sport: Sport.BASKETBALL, participantType: ParticipantType.TEAM,
-      selectedProviderMapping: toSelectedProviderMapping({ id: 'mapping', providerLeagueId: 'provider-league' }),
+      selectedProviderMapping: toSelectedProviderMapping(selectedMappingRow({ provider: { id: 'provider-bdl', code: 'BALLDONTLIE', name: 'BALLDONTLIE' }, league: { id: 'provider-league', code: 'nba', name: 'NBA', statCorrectionHours: 120 } }, 'mapping')),
     };
     // The league's slot mappings name the play-in and the postseason, so those are what is read (#2442);
     // no slot of the league is placed by a date window (#2155).

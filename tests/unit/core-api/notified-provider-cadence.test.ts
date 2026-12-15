@@ -1,5 +1,5 @@
-import { ProviderCode, type ProviderSettings } from '@poolmaster/shared/domain';
-import { notifiedProviderCadenceOf, providerLeagueQuietAfterMs, providerLeagueSendsNotifications, providerLeagueStatCorrectionHours } from '../../../packages/core-api/src/modules/ingestion/notified-provider-cadence';
+import { ProviderCode, ProviderSyncKind, type ProviderSettings } from '@poolmaster/shared/domain';
+import { notifiedProviderCadenceOf, providerLeagueLoadExpectations, providerLeagueQuietAfterMs, providerLeagueSendsNotifications, providerLeagueStatCorrectionHours, providerLeagueTypicalGameMinutes } from '../../../packages/core-api/src/modules/ingestion/notified-provider-cadence';
 import { ProviderSettingsStore } from '../../../packages/core-api/src/modules/ingestion/provider-settings-store';
 import { ProviderWebhookSwitch } from '../../../packages/core-api/src/modules/ingestion/provider-webhook-switch';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
@@ -91,5 +91,34 @@ describe('each provider league\'s stat correction window (#2026)', () => {
 
     expect(hoursOf(nfl?.id ?? '')).toBe(72);
     expect(hoursOf('no-such-league')).toBeUndefined();
+  });
+});
+
+describe('how long one game of each provider league usually takes (#2013)', () => {
+  it('reads the minutes from the league\'s row, so an edit on the Providers page changes it, and none for a league no row has', async () => {
+    const provider = balldontlieTestProvider();
+    const nfl = provider.leagues.find((league) => league.code === 'nfl');
+    const edited = { ...provider, leagues: provider.leagues.map((league) => (league.id === nfl?.id ? { ...league, typicalGameMinutes: 205 } : league)) };
+    const store = new ProviderSettingsStore({ findAll: () => Promise.resolve([edited]) });
+    await store.load();
+    const minutesOf = providerLeagueTypicalGameMinutes(store);
+
+    expect(minutesOf(nfl?.id ?? '')).toBe(205);
+    expect(minutesOf('no-such-league')).toBeUndefined();
+  });
+});
+
+describe('the expected gaps between each provider league\'s loads (#3282)', () => {
+  it('reads the gaps from the league\'s row, so a save on the provider league changes them, and none for a league no row has', async () => {
+    const provider = balldontlieTestProvider();
+    const nfl = provider.leagues.find((league) => league.code === 'nfl');
+    const gaps = [{ syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 30 }];
+    const edited = { ...provider, leagues: provider.leagues.map((league) => (league.id === nfl?.id ? { ...league, loadExpectations: gaps } : league)) };
+    const store = new ProviderSettingsStore({ findAll: () => Promise.resolve([edited]) });
+    await store.load();
+    const gapsOf = providerLeagueLoadExpectations(store);
+
+    expect(gapsOf(nfl?.id ?? '')).toEqual(gaps);
+    expect(gapsOf('no-such-league')).toEqual([]);
   });
 });
