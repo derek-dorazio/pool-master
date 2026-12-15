@@ -11,6 +11,11 @@ import {
   type BackgroundJobRequest,
   type ProviderSyncRun,
   requireProviderCodeOfSourceId,
+  SYNC_RUN_COMPLETE,
+  SYNC_RUN_DEFER,
+  SYNC_RUN_FAIL,
+  SYNC_RUN_PROGRESS,
+  SYNC_RUN_START,
 } from '@poolmaster/shared/domain';
 import type { IngestionJobRecord } from '../core/event-feed-sync';
 import type { NormalizedSyncRequest } from '../core/sync-orchestrator';
@@ -83,7 +88,7 @@ export class ProviderSyncRunLedger {
     const startedAt = job.startedAt ?? this.now();
     const deferred = await this.submittedRunOfJob(job.jobId, start.kind);
     if (deferred !== undefined) {
-      await this.syncRuns.update(deferred.id, { status: ProviderSyncRunStatus.IN_PROGRESS, startedAt, completedAt: null, ...progress });
+      await this.syncRuns.update(deferred.id, { move: SYNC_RUN_START, startedAt, completedAt: null, ...progress });
       return { run: { ...deferred, status: ProviderSyncRunStatus.IN_PROGRESS, startedAt }, startedAt };
     }
     const run = await this.syncRuns.create({
@@ -105,12 +110,12 @@ export class ProviderSyncRunLedger {
 
   /** A run's counts while it is still in progress. */
   async recordProgress(run: ProviderSyncRun, progress: ProviderSyncRunOutcome): Promise<void> {
-    await this.syncRuns.update(run.id, { status: ProviderSyncRunStatus.IN_PROGRESS, ...progress });
+    await this.syncRuns.update(run.id, { move: SYNC_RUN_PROGRESS, ...progress });
   }
 
   /** A run that finished: COMPLETED with its outcome, which resolves its SYNC_FAILED finding. */
   async completeRun(run: ProviderSyncRun, startedAt: Date, outcome: ProviderSyncRunOutcome & { details?: Record<string, unknown> }): Promise<void> {
-    await this.syncRuns.update(run.id, { status: ProviderSyncRunStatus.COMPLETED, startedAt, completedAt: this.now(), ...outcome });
+    await this.syncRuns.update(run.id, { move: SYNC_RUN_COMPLETE, startedAt, completedAt: this.now(), ...outcome });
     await this.findings?.checkRunOutcome(run, ProviderSyncRunStatus.COMPLETED);
   }
 
@@ -131,7 +136,7 @@ export class ProviderSyncRunLedger {
     }
     try {
       await this.syncRuns.update(run.id, {
-        status: ProviderSyncRunStatus.FAILED,
+        move: SYNC_RUN_FAIL,
         startedAt,
         completedAt: this.now(),
         outcomeCode: null,
@@ -156,7 +161,7 @@ export class ProviderSyncRunLedger {
 
   /** Puts a run the provider turned away back to SUBMITTED, as it was before the try began. */
   private async deferRun(run: ProviderSyncRun, error: unknown): Promise<void> {
-    await this.syncRuns.update(run.id, { status: ProviderSyncRunStatus.SUBMITTED, startedAt: null, completedAt: null, ...NO_OUTCOME });
+    await this.syncRuns.update(run.id, { move: SYNC_RUN_DEFER, startedAt: null, completedAt: null, ...NO_OUTCOME });
     this.logger?.info(
       { action: 'ingestion.syncRun.deferred', data: { syncRunId: run.id, providerId: run.providerId, kind: run.kind, deferUntil: jobDeferredUntilOf(error)?.toISOString() ?? null } },
       'The provider turned a sync run away for now; it waits for its job\'s next try',
@@ -194,7 +199,7 @@ export class ProviderSyncRunLedger {
     const startedDetails = { providerPayload: uncapturedProviderPayload(syncRun.kind) };
 
     await this.syncRuns.update(syncRun.id, {
-      status: ProviderSyncRunStatus.IN_PROGRESS,
+      move: SYNC_RUN_START,
       startedAt,
       completedAt: null,
       outcomeCode: null,
@@ -333,7 +338,7 @@ export class ProviderSyncRunLedger {
 function completedOutcome(job: IngestionJobRecord): ProviderSyncRunUpdate {
   const failed = job.status === IngestionJobStatus.FAILED;
   return {
-    status: failed ? ProviderSyncRunStatus.FAILED : ProviderSyncRunStatus.COMPLETED,
+    move: failed ? SYNC_RUN_FAIL : SYNC_RUN_COMPLETE,
     outcomeCode: null,
     errorMessage: failed ? job.errorLog[0]?.error ?? 'Unknown ingestion failure' : null,
     stats: job.stats ?? {},

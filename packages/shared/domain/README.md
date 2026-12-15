@@ -105,8 +105,9 @@ are covered by the `sports/` row, not one row each.
 | Provider settings ranges | `provider-settings.ts` | |
 | Sync findings and their actions | `provider-sync-findings.ts` | `providerSyncFindingActions` |
 | What the sync tick queues | `sync-due-work.ts` | `isSyncDue`, `scoresDueSince` |
-| Background job kinds | `background-jobs.ts` | `backgroundJobTypesOfKind` |
-| Email delivery outcomes and email images | `email-delivery.ts`, `email-images.ts` | `sportHeaderImagePath` |
+| Background job kinds, and a job's status moves and the status it is created in | `background-jobs.ts` | `backgroundJobTypesOfKind`; `BACKGROUND_JOB_STATUS_MOVES`, `BACKGROUND_JOB_INITIAL_STATUS`, `BackgroundJobStatusMove`, `REQUEUE_FAILED_JOB` (a root admin's retry; `canRetryBackgroundJob` reads its `from`); written only in the background job repository adapter |
+| Email delivery outcomes, an email message's status moves, and email images | `email-delivery.ts`, `email-images.ts` | `EMAIL_MESSAGE_STATUS_MOVES`, `EmailMessageStatusMove` (written only in the email message repository adapter); `sportHeaderImagePath` |
+| A provider sync run's status moves, and a sync finding's (any to any: a root admin's choice, #3022) | `sync-status-moves.ts` | `PROVIDER_SYNC_RUN_STATUS_MOVES`, `ProviderSyncRunStatusMove`, `SYNC_RUN_START`, `SYNC_RUN_PROGRESS`, `SYNC_RUN_COMPLETE`, `SYNC_RUN_FAIL`, `SYNC_RUN_DEFER`; `PROVIDER_SYNC_FINDING_STATUS_MOVES`; each written only in its repository adapter |
 | What a system email is about, and who it is to, as the outbox keys it (#2418) | `email-subject.ts` | `EmailSubject` passed to `EmailService.send` as `about`; `emailRecipientKey`, never a caller's own recipient string; `NO_EMAIL_SUBJECT` only for an email never refused as a repeat |
 | Event page paths | `event-pages.ts` | `buildEventPagePath` |
 | Display time zones | `time-zones.ts` | `DEFAULT_DISPLAY_TIME_ZONE` |

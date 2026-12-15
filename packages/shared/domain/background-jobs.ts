@@ -1,4 +1,5 @@
 import { BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, type JobErrorType, type JobTrigger, type PersonJobTrigger } from './enums';
+import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
 
 /**
  * One background job (#1439): durable work a request handed off, run by whichever server task
@@ -229,16 +230,39 @@ export const BACKGROUND_JOB_RECORDS_SYNC_RUNS = {
 } as const satisfies Record<BackgroundJobType, boolean>;
 
 /**
- * The statuses a root admin may run a job again from (#2432): FAILED, which the runner will not try
- * again. Every job type may: the runner already re-runs a failed try up to three times, so each
- * handler is written to be run again with the same payload. The requeue's fence and
- * `canRetryBackgroundJob` both read this list.
+ * A job's declared status moves (#3160). A runner claims a QUEUED job, or a RUNNING one whose lease
+ * ran out, into RUNNING; a try ends it SUCCEEDED or FAILED, or puts it back QUEUED for a later try;
+ * a root admin requeues a FAILED one. SUCCEEDED is final. Written only in the background job
+ * repository adapter.
  */
-export const RETRYABLE_JOB_STATUSES: readonly BackgroundJobStatus[] = [BackgroundJobStatus.FAILED];
+export const BACKGROUND_JOB_STATUS_MOVES = {
+  [BackgroundJobStatus.QUEUED]: [BackgroundJobStatus.RUNNING],
+  [BackgroundJobStatus.RUNNING]: [BackgroundJobStatus.RUNNING, BackgroundJobStatus.QUEUED, BackgroundJobStatus.SUCCEEDED, BackgroundJobStatus.FAILED],
+  [BackgroundJobStatus.SUCCEEDED]: [],
+  [BackgroundJobStatus.FAILED]: [BackgroundJobStatus.QUEUED],
+} as const satisfies StatusMoves<BackgroundJobStatus>;
 
-/** Whether a root admin may run a job of this status again from Activity: one in `RETRYABLE_JOB_STATUSES`. */
+/** The status a job is queued in. */
+export const BACKGROUND_JOB_INITIAL_STATUS = BackgroundJobStatus.QUEUED;
+
+/** A declared move of a job's status: into `To`, or any declared move. */
+export type BackgroundJobStatusMove<To extends BackgroundJobStatus = BackgroundJobStatus> = To extends BackgroundJobStatus
+  ? ([To] extends [AnyStatusMove<typeof BACKGROUND_JOB_STATUS_MOVES>['to']] ? StatusMove<typeof BACKGROUND_JOB_STATUS_MOVES, To> : never)
+  : never;
+
+/**
+ * A root admin's run of a job again (#2432): from FAILED, which the runner will not try again. Every
+ * job type may: the runner already re-runs a failed try up to three times, so each handler is
+ * written to be run again with the same payload.
+ */
+export const REQUEUE_FAILED_JOB: BackgroundJobStatusMove<typeof BackgroundJobStatus.QUEUED> = {
+  from: [BackgroundJobStatus.FAILED],
+  to: BackgroundJobStatus.QUEUED,
+};
+
+/** Whether a root admin may run a job of this status again from Activity: one `REQUEUE_FAILED_JOB` moves from. */
 export function canRetryBackgroundJob(status: BackgroundJobStatus): boolean {
-  return RETRYABLE_JOB_STATUSES.includes(status);
+  return (REQUEUE_FAILED_JOB.from as readonly BackgroundJobStatus[]).includes(status);
 }
 
 /** The job types of one Activity kind. */

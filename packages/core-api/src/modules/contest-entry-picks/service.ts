@@ -131,8 +131,8 @@ export class ContestEntryPickService {
    * Answers with the draw's time, the contest's `drawnAt` and every entry's submit time, so the
    * caller can show the dealt room without reading the contest and its entries again (#1196).
    *
-   * Unguarded: under the contest's row lock, which every entry write takes, the draw submits every
-   * dealt entry, whatever its status.
+   * Under the contest's row lock, which every entry write takes, the draw submits every dealt
+   * entry by the entry owner's declared move.
    */
   async recordDraw(input: ContestDrawRecordInput): Promise<{ drawnAt: Date }> {
     const { contestId } = input;

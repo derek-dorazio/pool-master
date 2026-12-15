@@ -11,7 +11,7 @@ import type {
   ProviderSyncRun,
   ProviderSyncRunCounts,
   ProviderSyncRunOutcome,
-  ProviderSyncRunStatus,
+  ProviderSyncRunStatusMove,
   ProviderSyncRunWithDetails,
 } from '../domain';
 
@@ -25,7 +25,8 @@ export type ProviderSyncRunCreate = Omit<ProviderSyncRun, 'id' | 'createdAt' | '
 };
 
 export interface ProviderSyncRunUpdate extends ProviderSyncRunOutcome {
-  status: ProviderSyncRunStatus;
+  /** The declared move of the run's status (#3160): written only while the run is in one of its `from` statuses. */
+  move: ProviderSyncRunStatusMove;
   startedAt?: Date | null;
   completedAt?: Date | null;
   /** The run's detailed diagnostics; omitted, the stored ones are kept. */
@@ -45,7 +46,8 @@ export interface ProviderSyncRunRepository {
     inputs: readonly ProviderSyncRunCreate[],
     job: (runs: ProviderSyncRun[]) => BackgroundJobRequest,
   ): Promise<ProviderSyncRun[]>;
-  update(id: string, update: ProviderSyncRunUpdate): Promise<void>;
+  /** Answers whether the run moved: false when it was no longer in a status the move starts from. */
+  update(id: string, update: ProviderSyncRunUpdate): Promise<boolean>;
   /**
    * Fails each of these runs that is still unfinished (SUBMITTED or IN_PROGRESS) as INTERRUPTED
    * (#1828): its job stopped before the run finished. One conditional write, so a run whose try

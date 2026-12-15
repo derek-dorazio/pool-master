@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { syncRunOutcome } from '../../support/sync-run-payload';
 import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
-import { ProviderCode, ProviderSyncRunStatus, Sport } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSyncRunStatus, Sport, SYNC_RUN_COMPLETE, SYNC_RUN_START } from '@poolmaster/shared/domain';
 import {
   PrismaProviderSyncRunRepository,
   PrismaSportEventRepository,
@@ -105,8 +105,9 @@ describe('ProviderSyncRunRepository details (#1174)', () => {
 
   it('lists runs with their outcome columns and without their detailed diagnostics, and reads one run with them', async () => {
     const run = await submitted();
+    await repo().update(run.id, { move: SYNC_RUN_START, ...syncRunOutcome() });
     await repo().update(run.id, {
-      status: ProviderSyncRunStatus.COMPLETED,
+      move: SYNC_RUN_COMPLETE,
       outcomeCode: null,
       errorMessage: null,
       stats: { participantsReturned: 3 },
@@ -132,9 +133,9 @@ describe('ProviderSyncRunRepository details (#1174)', () => {
 
   it('keeps the stored details when an update leaves them out', async () => {
     const run = await submitted();
-    await repo().update(run.id, { status: ProviderSyncRunStatus.IN_PROGRESS, ...syncRunOutcome(), details });
+    await repo().update(run.id, { move: SYNC_RUN_START, ...syncRunOutcome(), details });
 
-    await repo().update(run.id, { status: ProviderSyncRunStatus.COMPLETED, ...syncRunOutcome({ changedCount: 0 }) });
+    await repo().update(run.id, { move: SYNC_RUN_COMPLETE, ...syncRunOutcome({ changedCount: 0 }) });
 
     expect((await repo().findById(run.id))?.details).toEqual(details);
   });

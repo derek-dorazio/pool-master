@@ -1,7 +1,7 @@
 /**
- * Every write of a model with a status transition table sits in that model's owner adapter file,
- * and any other status column moves only through a guarded write (#3160, #3223, #2982;
- * rules/architecture-rules.md §5 *One function per question*).
+ * Every status column has a transition table, and every write of a model with one sits in that
+ * model's owner adapter file (#3160, #3223, #2982; rules/architecture-rules.md §5 *One function
+ * per question*).
  *
  * **A model with a transition table.** A lifecycle status has one table in
  * `packages/shared/domain` (`export const X_STATUS_MOVES = { ... } as const satisfies
@@ -33,15 +33,11 @@
  * Prisma's nested writes are.
  *
  * The owners are this rule's `owners` option, keyed by the table's name. The rule reads the
- * tables from shared domain and the relations from the Prisma schema itself. It refuses to run
- * when a table has no owner, or when one model's tables name two different files.
- *
- * **A status with no table yet** (in transition: #3160 gives every status its table, then deletes
- * this half): an `update`, `updateMany`, `updateManyAndReturn` or an `upsert`'s `update` that sets
- * a status column (a key named `status` or ending in `Status`) says in its `where` which status it
- * moves from (the invitation revoke that overwrote an accept, #2981), or the enclosing function's
- * JSDoc says why not on a line starting `Unguarded:`. New code adds no `Unguarded:` line; it
- * gives the status a table.
+ * tables from shared domain and the relations and status columns from the Prisma schema itself.
+ * It refuses to run when a table has no owner, when one model's tables name two different files,
+ * or when a status column of the schema (a column named `status` or ending in `Status`, of an
+ * enum) has no owner: a new status gets its table and its owner before any code writes it. There
+ * is no status written outside a table, and no `Unguarded:` exception (#3160 deleted that half).
  *
  * Rule: rules/architecture-rules.md §5 *One function per question*
  * Why lint: which file may write a model is not a type. A narrowed Prisma client type that leaves
@@ -91,8 +87,19 @@ function sharedDomainTables() {
   return tableNames;
 }
 
-const WRITES = new Set(['update', 'updateMany', 'updateManyAndReturn', 'upsert']);
-const STATUS_KEY = /^(status|[a-z]\w*Status)$/;
+let statusColumnsOfSchema = null;
+/** Every enum status column of the schema, as `delegate.column` (`user.status`, `sportLeagueSeasonCompetitionSlot.windowStatus`). */
+function schemaStatusColumns() {
+  if (statusColumnsOfSchema !== null) return statusColumnsOfSchema;
+  const text = fs.readFileSync(SCHEMA, 'utf8');
+  const enums = new Set([...text.matchAll(/^enum (\w+) \{/gm)].map((match) => match[1]));
+  const delegate = (name) => name.charAt(0).toLowerCase() + name.slice(1);
+  statusColumnsOfSchema = [...text.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)].flatMap(([, name, body]) => body.split('\n').flatMap((line) => {
+    const field = /^\s+(status|[a-z]\w*Status)\s+(\w+)\??(?:\s|$)/.exec(line);
+    return field && enums.has(field[2]) ? [`${delegate(name)}.${field[1]}`] : [];
+  }));
+  return statusColumnsOfSchema;
+}
 
 function keyName(property) {
   if (property.type !== 'Property' || property.computed) return null;
@@ -113,33 +120,10 @@ function spreadObjects(argument) {
   return [];
 }
 
-function statusKeys(object) {
-  return object.properties.flatMap((property) => {
-    if (property.type === 'SpreadElement') return spreadObjects(property.argument).flatMap(statusKeys);
-    const name = keyName(property);
-    return name !== null && STATUS_KEY.test(name) ? [name] : [];
-  });
-}
-
-/** The function or method the call sits in, the outermost node its JSDoc is attached to. */
-function documentedNode(node) {
-  for (let current = node.parent; current; current = current.parent) {
-    if (current.type === 'FunctionDeclaration' || current.type === 'FunctionExpression' || current.type === 'ArrowFunctionExpression') {
-      const owner = current.parent;
-      if (owner?.type === 'MethodDefinition' || owner?.type === 'Property') return owner;
-      if (owner?.type === 'VariableDeclarator') return owner.parent?.parent?.type === 'ExportNamedDeclaration' ? owner.parent.parent : owner.parent;
-      if (current.type === 'FunctionDeclaration' && owner?.type === 'ExportNamedDeclaration') return owner;
-      if (current.type === 'FunctionDeclaration') return current;
-      // A callback (a transaction's work, say): keep climbing to the method or function that owns it.
-    }
-  }
-  return null;
-}
-
 export default {
   meta: {
     type: 'problem',
-    docs: { description: 'A status column with a transition table is written only in its owner\'s adapter file; any other status write says in its where which status it moves from, or its JSDoc says why not.' },
+    docs: { description: 'Every status column has a transition table, and its model is written only in its owner\'s adapter file.' },
     schema: [{
       type: 'object',
       properties: {
@@ -158,6 +142,7 @@ export default {
           },
         },
         tables: { type: 'array', items: { type: 'string' } },
+        statusColumns: { type: 'array', items: { type: 'string' } },
       },
       required: ['owners'],
       additionalProperties: false,
@@ -175,16 +160,18 @@ export default {
         '{{model}} has a status transition table ({{table}}), so outside {{file}} its delegate is only called directly to read or delete (`tx.{{model}}.findMany(...)`), never kept in a variable, passed on or reached by a computed key (rules/architecture-rules.md §5).',
       computedDelegate:
         'A Prisma client reached by a key the rule cannot read (`tx[key]`, `const { [key]: d } = tx`, `...rest`) may name a model with a status transition table, which only its owner\'s file writes. Name the delegate directly (rules/architecture-rules.md §5).',
-      unguarded:
-        'This {{method}} sets {{keys}} without the status it moves from in its where, so a request that read the row before another committed overwrites it. Add the current status to the where and answer whether the move won, or, where the status is not a state the row moves through, say why on an "Unguarded: <reason>" line in the method\'s JSDoc (rules/architecture-rules.md §5).',
-      emptyReason: 'An "Unguarded:" line needs its reason.',
     },
   },
   create(context) {
-    const { owners, tables = sharedDomainTables() } = context.options[0] ?? { owners: {} };
+    const { owners, tables = sharedDomainTables(), statusColumns = schemaStatusColumns() } = context.options[0] ?? { owners: {} };
     const unowned = tables.filter((table) => !(table in owners));
     if (unowned.length > 0) {
       throw new Error(`poolmaster/guarded-status-writes: ${unowned.join(', ')} in packages/shared/domain has no owner. Name its Prisma model, status column and the one adapter file that writes it in the rule's "owners" option (eslint.config.js).`);
+    }
+    const owned = new Set(Object.values(owners).flatMap((owner) => [owner.model].flat().map((model) => `${model}.${owner.column}`)));
+    const untabled = statusColumns.filter((column) => !owned.has(column));
+    if (untabled.length > 0) {
+      throw new Error(`poolmaster/guarded-status-writes: ${untabled.join(', ')} in the Prisma schema has no transition table. Give the status its table in packages/shared/domain and name its owner in the rule's "owners" option (eslint.config.js) before any code writes it.`);
     }
     /** Each tabled model's owner: its table, its status column and the one file that writes it. */
     const ownerOfModel = new Map();
@@ -357,17 +344,6 @@ export default {
       }
     }
 
-    function unguardedReason(node) {
-      const owner = documentedNode(node);
-      if (!owner) return null;
-      for (const comment of context.sourceCode.getCommentsBefore(owner)) {
-        if (comment.type !== 'Block' || !comment.value.startsWith('*')) continue;
-        const match = /^\s*\*?\s*Unguarded:(.*)$/m.exec(comment.value);
-        if (match) return { comment, reason: match[1].trim() };
-      }
-      return null;
-    }
-
     const services = context.sourceCode.parserServices;
     const checker = services?.program && services.esTreeNodeToTSNodeMap ? services.program.getTypeChecker() : null;
 
@@ -461,19 +437,6 @@ export default {
           return;
         }
         checkNested(model, writtenObjects(argument, method));
-        if (owner !== undefined || argument?.type !== 'ObjectExpression' || !WRITES.has(method)) return;
-        const data = propertyOf(argument, method === 'upsert' ? 'update' : 'data');
-        if (data?.value.type !== 'ObjectExpression') return;
-        const keys = statusKeys(data.value);
-        if (keys.length === 0) return;
-        const where = propertyOf(argument, 'where');
-        if (where?.value.type === 'ObjectExpression' && statusKeys(where.value).length > 0) return;
-        const unguarded = unguardedReason(node);
-        if (unguarded) {
-          if (unguarded.reason === '') context.report({ loc: unguarded.comment.loc, messageId: 'emptyReason' });
-          return;
-        }
-        context.report({ node, messageId: 'unguarded', data: { method, keys: keys.join(', ') } });
       },
     };
   },

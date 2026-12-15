@@ -50,8 +50,10 @@ export function inMemorySyncRuns(jobs: InMemoryBackgroundJobs = inMemoryBackgrou
     update: mockFn<ProviderSyncRunRepository['update']>((id, update) => {
       const row = rows.find((candidate) => candidate.id === id);
       if (!row) return Promise.reject(new Error(`No sync run ${id}`));
+      // Guarded as the adapter is: a run no longer in a status the move starts from is left alone.
+      if (!(update.move.from as readonly string[]).includes(row.status)) return Promise.resolve(false);
       Object.assign(row, {
-        status: update.status,
+        status: update.move.to,
         outcomeCode: update.outcomeCode,
         errorMessage: update.errorMessage,
         stats: update.stats,
@@ -61,7 +63,7 @@ export function inMemorySyncRuns(jobs: InMemoryBackgroundJobs = inMemoryBackgrou
         ...(update.completedAt !== undefined && { completedAt: update.completedAt }),
         ...(update.backgroundJobId !== undefined && { backgroundJobId: update.backgroundJobId }),
       });
-      return Promise.resolve();
+      return Promise.resolve(true);
     }),
     failInterrupted: mockFn<ProviderSyncRunRepository['failInterrupted']>((ids, failure) => {
       const failed = rows.filter((row) => ids.includes(row.id) && (row.status === ProviderSyncRunStatus.SUBMITTED || row.status === ProviderSyncRunStatus.IN_PROGRESS));

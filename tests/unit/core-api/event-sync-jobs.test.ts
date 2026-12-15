@@ -224,7 +224,7 @@ describe('a Sync now\'s event sync jobs (#1441)', () => {
     const update = expectDefined(runs.update.getMockImplementation());
     let refuseFailedWrite = true;
     runs.update.mockImplementation((id, change) => {
-      if (change.status === ProviderSyncRunStatus.FAILED && refuseFailedWrite) {
+      if (change.move.to === ProviderSyncRunStatus.FAILED && refuseFailedWrite) {
         refuseFailedWrite = false;
         return Promise.reject(new Error('connection reset'));
       }
