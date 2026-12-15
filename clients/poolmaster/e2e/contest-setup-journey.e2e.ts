@@ -382,6 +382,9 @@ async function completeEntry(page: Page, contestId: string, entryId: string): Pr
   if (screen === 'draw') return;
 
   if (screen === 'squares') {
+    // The board can show before the member's read names their new entry; a box is a button to
+    // claim only once it does.
+    await expect(page.getByTestId('squares-box-0-0')).toHaveRole('button');
     await clickAndWrite(page, page.getByTestId('squares-box-0-0'), 'PUT', `${selections}/squares/`);
     await expect(page.getByTestId('squares-box-0-0')).toHaveAttribute('data-mine', 'true');
     return;
