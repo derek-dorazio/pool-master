@@ -145,6 +145,30 @@ describe('PrismaProviderDefinitionMappingRepository', () => {
         .toEqual([{ sportLeaguePositionId: other.id, providerCode: 'QB' }]);
     });
 
+    it('adds a seed group\'s row in each competition whose group has the same code, each row its own competition\'s group', async () => {
+      const prisma = getPrisma();
+      const made = await leagueWithDefinitions();
+      const own = await prisma.sportLeagueCompetition.findUniqueOrThrow({ where: { id: made.seedGroup.sportLeagueCompetitionId }, select: { sportLeaguePhaseId: true, leaguePhase: true } });
+      const other = await prisma.sportLeagueCompetition.create({
+        data: { sportLeagueId: made.league.id, sportLeaguePhaseId: own.sportLeaguePhaseId, leaguePhase: own.leaguePhase, eventGrouping: 'ONE_EVENT', fieldSource: 'FEED', code: 'OTHER_CUP', orderIndex: 99 },
+        select: { id: true },
+      });
+      const otherGroup = await prisma.sportLeagueCompetitionSeedGroup.create({
+        data: { sportLeagueId: made.league.id, sportLeagueCompetitionId: other.id, code: made.seedGroup.code, name: 'East', description: 'The other cup\'s eastern bracket.', orderIndex: 1, namedPerSeason: false },
+        select: { id: true },
+      });
+      const rows = ownKeyRows(made);
+
+      const added = await repository().addMissing(targetOf(made), { ...rows, seedGroups: [...rows.seedGroups, { sportLeagueCompetitionId: other.id, seedGroupId: otherGroup.id, providerValue: made.seedGroup.code }] });
+
+      expect(added.seedGroups).toBe(2);
+      expect(await prisma.sportLeagueCompetitionSeedGroupProviderMapping.findMany({ where: { sportLeagueProviderMappingId: made.sportLeagueProviderMappingId }, select: { sportLeagueCompetitionId: true, seedGroupId: true, providerValue: true }, orderBy: { seedGroupId: 'asc' } }))
+        .toEqual([
+          { sportLeagueCompetitionId: made.seedGroup.sportLeagueCompetitionId, seedGroupId: made.seedGroup.id, providerValue: 'EAST' },
+          { sportLeagueCompetitionId: other.id, seedGroupId: otherGroup.id, providerValue: 'EAST' },
+        ].sort((left, right) => left.seedGroupId.localeCompare(right.seedGroupId)));
+    });
+
     it('adds a slot\'s row by the season type and place the provider puts its games in, and adds none for the same place again', async () => {
       const prisma = getPrisma();
       const made = await leagueWithDefinitions();

@@ -1,7 +1,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import {
-  JobTrigger, ProviderCode, providerSourceIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, Sport, SportEventStatus,
+  JobTrigger, LeaguePhase, ProviderCode, providerSourceIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, Sport, SportEventStatus,
 } from '@poolmaster/shared/domain';
 import { ProviderCreatedResponseSchema, ProviderLeagueResponseSchema, ProviderListResponseSchema, SportLeagueResponseSchema, type ProviderDocumentLoadResponse, type ProviderIdentityMappingsResponse } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
@@ -349,6 +349,38 @@ describe('writeSportLeagueProviderIdentityMappings (#3282)', () => {
     expect(afterAdded.json<ProviderIdentityMappingsResponse>()).toEqual({ added: { slots: 0, positions: 1, conferences: 0, divisions: 0, seedGroups: 0 } });
     expect(await positionCodes(league.sportLeagueId)).toEqual(['QB', 'RB']);
     expect(await findingStatuses(league.sportLeagueId)).toEqual({ 'CONFERENCE_UNMAPPED EAST': ProviderSyncFindingStatus.RESOLVED, 'CONFERENCE_UNMAPPED NORTH': ProviderSyncFindingStatus.OPEN });
+  });
+
+  it('writes a seed group\'s row in each competition of the league whose group has the same code, so each competition\'s group reads as its own, and resolves the open finding about that code', async () => {
+    const prisma = getPrisma();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const league = await mappedLeague(await addedProviderLeague(admin.headers));
+    const phase = await prisma.sportLeaguePhase.upsert({ where: { sportLeagueId_phase: { sportLeagueId: league.sportLeagueId, phase: LeaguePhase.POSTSEASON } }, create: { sportLeagueId: league.sportLeagueId, phase: LeaguePhase.POSTSEASON, isSynced: true }, update: {}, select: { id: true, phase: true } });
+    const competition = (code: string, orderIndex: number) => prisma.sportLeagueCompetition.create({
+      data: { sportLeagueId: league.sportLeagueId, sportLeaguePhaseId: phase.id, leaguePhase: phase.phase, eventGrouping: 'ONE_EVENT', fieldSource: 'FEED', code, orderIndex },
+      select: { id: true },
+    });
+    const first = await competition('EAST_CUP', 101);
+    const second = await competition('WEST_CUP', 102);
+    const groupOf = (sportLeagueCompetitionId: string) => prisma.sportLeagueCompetitionSeedGroup.create({
+      data: { sportLeagueId: league.sportLeagueId, sportLeagueCompetitionId, code: 'A', name: 'Group A', description: 'The first group.', orderIndex: 1, namedPerSeason: false },
+      select: { id: true },
+    });
+    const firstGroup = await groupOf(first.id);
+    const secondGroup = await groupOf(second.id);
+    await raisedFinding(league.sportLeagueId, { kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, providerValue: 'A' });
+
+    const res = await write(league.sportLeagueId, admin.accessToken);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json<ProviderIdentityMappingsResponse>().added.seedGroups).toBe(2);
+    const rows = await prisma.sportLeagueCompetitionSeedGroupProviderMapping.findMany({ where: { sportLeagueId: league.sportLeagueId }, select: { sportLeagueCompetitionId: true, seedGroupId: true, providerValue: true } });
+    expect(new Map(rows.map((row) => [row.sportLeagueCompetitionId, row]))).toEqual(new Map([
+      [first.id, { sportLeagueCompetitionId: first.id, seedGroupId: firstGroup.id, providerValue: 'A' }],
+      [second.id, { sportLeagueCompetitionId: second.id, seedGroupId: secondGroup.id, providerValue: 'A' }],
+    ]));
+    expect(rows).toHaveLength(2);
+    expect((await findingStatuses(league.sportLeagueId))['SEED_GROUP_UNMAPPED A']).toBe(ProviderSyncFindingStatus.RESOLVED);
   });
 
   it('refuses a league syncing from a provider that names its own values (422), a league that syncs from none (422), an unknown league (404) and a member (403), writing no row', async () => {

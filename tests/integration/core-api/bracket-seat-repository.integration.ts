@@ -456,6 +456,29 @@ describe('PrismaBracketSeatRepository', () => {
       await expect(repository.findForSeasonSlot(notSent.semifinalId)).resolves.toMatchObject({ providerSeeds: ProviderPlayoffSeeds.NOT_SENT, providerSeasonId: null });
     });
 
+    it('reads the selected provider\'s group value as the slot\'s own competition\'s group, though another competition of the league has a group with the same value there', async () => {
+      const prisma = getPrisma();
+      const playoff = await seatedPlayoff(1);
+      const sportLeagueProviderMappingId = await syncLeagueTo(prisma, playoff.sportLeagueId, 'wnba');
+      const own = await prisma.sportLeagueCompetitionSeedGroup.findUniqueOrThrow({ where: { id: playoff.groupId }, select: { sportLeagueCompetitionId: true, code: true, competition: { select: { sportLeaguePhaseId: true, leaguePhase: true } } } });
+      const other = await prisma.sportLeagueCompetition.create({
+        data: { sportLeagueId: playoff.sportLeagueId, sportLeaguePhaseId: own.competition.sportLeaguePhaseId, leaguePhase: own.competition.leaguePhase, eventGrouping: 'ONE_EVENT', fieldSource: 'FEED', code: 'OTHER_CUP', orderIndex: 99 },
+        select: { id: true },
+      });
+      const otherGroup = await prisma.sportLeagueCompetitionSeedGroup.create({
+        data: { sportLeagueId: playoff.sportLeagueId, sportLeagueCompetitionId: other.id, code: own.code, name: 'Other cup', description: 'The other cup, seeded as one.', orderIndex: 1, namedPerSeason: false },
+        select: { id: true },
+      });
+      await prisma.sportLeagueCompetitionSeedGroupProviderMapping.createMany({ data: [
+        { sportLeagueId: playoff.sportLeagueId, sportLeagueProviderMappingId, sportLeagueCompetitionId: other.id, seedGroupId: otherGroup.id, providerValue: 'GROUP_1' },
+        { sportLeagueId: playoff.sportLeagueId, sportLeagueProviderMappingId, sportLeagueCompetitionId: own.sportLeagueCompetitionId, seedGroupId: playoff.groupId, providerValue: 'GROUP_1' },
+      ] });
+
+      const read = await new PrismaBracketSeatRepository(prisma).findForSeasonSlot(playoff.semifinalId);
+
+      expect(read?.providerGroupValues).toEqual(new Map([['GROUP_1', playoff.groupId]]));
+    });
+
     it('reads a slot no event plays with no event, a released event as not a draft, and nothing for a slot that does not exist', async () => {
       const prisma = getPrisma();
       const repository = new PrismaBracketSeatRepository(prisma);
