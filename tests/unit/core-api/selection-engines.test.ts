@@ -1,5 +1,5 @@
 import { TEST_SCORING } from '../../support/scoring-fixtures';
-import { ContestType, isRosterContestType, membersPick } from '@poolmaster/shared/domain';
+import { ContestType, isRosterContestType, membersPick, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { ContestConfiguration } from '@poolmaster/shared/domain';
 import { budgetPickSelectionEngine } from '../../../packages/core-api/src/modules/selections/selection-engines/budget-pick';
 import { randomDrawSelectionEngine } from '../../../packages/core-api/src/modules/selections/selection-engines/random-draw';
@@ -53,6 +53,7 @@ function participant(participantId: string, tierNumber: number | null): Selectio
     sportEventParticipantId: `sep-${participantId}`,
     participantId,
     participantName: `Golfer ${participantId}`,
+    status: SportEventParticipantStatus.ACTIVE,
     tierNumber,
     seedNumber: null,
     isAvailable: true,

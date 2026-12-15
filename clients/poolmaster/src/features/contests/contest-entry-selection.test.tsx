@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { Sport, sportVocabulary } from "@poolmaster/contract";
+import { Sport, sportVocabulary, SportEventParticipantStatus } from "@poolmaster/contract";
 import { entryTiebreakerUi } from "./contest-tiebreaker";
 import {
   EditableSelectionGroup,
@@ -20,7 +20,7 @@ function buildParticipant(
     sportEventParticipantId: id,
     participantId: `participant-${id}`,
     participantName: name,
-    status: "ACTIVE",
+    status: SportEventParticipantStatus.ACTIVE,
     price: undefined,
     ranking: orderIndex,
     seedNumber: null,
@@ -197,7 +197,7 @@ describe("contest entry selection: withdrawn golfers and card details", () => {
         participant.sportEventParticipantId === "sep-2"
           ? {
               ...participant,
-              status: "WITHDRAWN",
+              status: SportEventParticipantStatus.WITHDRAWN,
               isAvailable: false,
             }
           : participant,

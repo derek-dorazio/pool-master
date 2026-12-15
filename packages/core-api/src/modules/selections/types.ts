@@ -14,6 +14,7 @@ import type {
   ContestType,
   SportEvent,
   SquadMembership,
+  SportEventParticipantStatus,
 } from '@poolmaster/shared/domain';
 import type { ContestEntryWithSquad } from '@poolmaster/shared/db';
 import type { ParticipantValuationView } from '../events/sport-event-tier-service';
@@ -35,7 +36,7 @@ export interface SelectionParticipant {
   sportEventParticipantId: string;
   participantId: string;
   participantName: string;
-  status?: string | null;
+  status: SportEventParticipantStatus;
   price?: number;
   ranking?: number;
   /** The bracket seed (#701): 1 is the best; null where the event seeds nobody. */

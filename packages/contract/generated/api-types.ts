@@ -22901,7 +22901,11 @@ export interface components {
                     sportEventParticipantId: string;
                     participantId: string;
                     participantName: string;
-                    status?: string | null;
+                    /**
+                     * @description The field row's status in the event: ACTIVE, or WITHDRAWN, ELIMINATED or DISQUALIFIED once it is out.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
                     price?: number | null;
                     ranking?: number | null;
                     /** @description The bracket seed, 1 the best, shown in the selection room for a knockout event; null where the event seeds nobody. */
@@ -23759,7 +23763,11 @@ export interface components {
                     sportEventParticipantId: string;
                     participantId: string;
                     participantName: string;
-                    status?: string | null;
+                    /**
+                     * @description The field row's status in the event: ACTIVE, or WITHDRAWN, ELIMINATED or DISQUALIFIED once it is out.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
                     price?: number | null;
                     ranking?: number | null;
                     /** @description The bracket seed, 1 the best, shown in the selection room for a knockout event; null where the event seeds nobody. */

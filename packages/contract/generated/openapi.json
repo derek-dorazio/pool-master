@@ -56285,10 +56285,14 @@
                         "type": "string"
                       },
                       "status": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
+                        "type": "string",
+                        "enum": [
+                          "ACTIVE",
+                          "WITHDRAWN",
+                          "ELIMINATED",
+                          "DISQUALIFIED"
+                        ],
+                        "description": "The field row's status in the event: ACTIVE, or WITHDRAWN, ELIMINATED or DISQUALIFIED once it is out."
                       },
                       "price": {
                         "type": [
@@ -56329,6 +56333,7 @@
                       "sportEventParticipantId",
                       "participantId",
                       "participantName",
+                      "status",
                       "seedNumber",
                       "isAvailable"
                     ],
@@ -58888,10 +58893,14 @@
                         "type": "string"
                       },
                       "status": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
+                        "type": "string",
+                        "enum": [
+                          "ACTIVE",
+                          "WITHDRAWN",
+                          "ELIMINATED",
+                          "DISQUALIFIED"
+                        ],
+                        "description": "The field row's status in the event: ACTIVE, or WITHDRAWN, ELIMINATED or DISQUALIFIED once it is out."
                       },
                       "price": {
                         "type": [
@@ -58932,6 +58941,7 @@
                       "sportEventParticipantId",
                       "participantId",
                       "participantName",
+                      "status",
                       "seedNumber",
                       "isAvailable"
                     ],

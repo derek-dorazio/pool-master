@@ -24677,7 +24677,10 @@ export type SelectionStateResponse = {
             sportEventParticipantId: string;
             participantId: string;
             participantName: string;
-            status?: string | null;
+            /**
+             * The field row's status in the event: ACTIVE, or WITHDRAWN, ELIMINATED or DISQUALIFIED once it is out.
+             */
+            status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
             price?: number | null;
             ranking?: number | null;
             /**
@@ -25813,7 +25816,10 @@ export type RosterPickPreviewResponse = {
             sportEventParticipantId: string;
             participantId: string;
             participantName: string;
-            status?: string | null;
+            /**
+             * The field row's status in the event: ACTIVE, or WITHDRAWN, ELIMINATED or DISQUALIFIED once it is out.
+             */
+            status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
             price?: number | null;
             ranking?: number | null;
             /**

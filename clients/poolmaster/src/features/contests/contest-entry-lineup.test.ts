@@ -1,4 +1,4 @@
-import { ContestType } from '@poolmaster/contract';
+import { ContestType, SportEventParticipantStatus } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import type { SelectionPickResponse, SelectionStateResponse } from '@/lib/api';
 
@@ -11,6 +11,7 @@ function golfer(id: string, price: number, isSelected: boolean) {
     sportEventParticipantId: id,
     participantId: `participant-${id}`,
     participantName: id,
+    status: SportEventParticipantStatus.ACTIVE,
     price,
     seedNumber: null,
     isAvailable: true,

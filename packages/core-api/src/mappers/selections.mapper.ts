@@ -36,7 +36,7 @@ function toSelectionParticipantDto(
     sportEventParticipantId: participant.sportEventParticipantId,
     participantId: participant.participantId,
     participantName: participant.participantName,
-    status: participant.status ?? null,
+    status: participant.status,
     price: participant.price ?? null,
     ranking: participant.ranking ?? null,
     seedNumber: participant.seedNumber,
