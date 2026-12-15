@@ -3,6 +3,7 @@
  * (rules/testing-rules.md §9C *A filtered write leaves other rows alone*): each seeds a second
  * event like the first, writes to the first, and asserts every stored row of the second is as it was.
  */
+import { FED_FACTS, FEED_SOURCE } from '../../support/fed-facts';
 import { randomUUID } from 'node:crypto';
 import type { SportEventRoundMatchWrite } from '@poolmaster/shared/db';
 import { GameSideStatus, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, PeriodKind, ProviderCode, Sport, StartPrecision } from '@poolmaster/shared/domain';
@@ -122,11 +123,11 @@ describe('PrismaSportEventRoundMatchRepository.saveGamePeriodScores', () => {
     const { w, mine, other } = await twoBrackets();
     const period = (periodNumber: number, score: number) => ({ kind: PeriodKind.REGULAR, periodNumber, score });
     const otherGame = await other.gameOf(other.semiOne);
-    await w.matches.saveGamePeriodScores({ sportEventRoundMatchId: other.semiOne, gameId: otherGame.id, sides: [{ sideNumber: 1, periodScores: [period(1, 3)] }, { sideNumber: 2, periodScores: [period(1, 0)] }] });
+    await w.matches.saveGamePeriodScores({ source: FEED_SOURCE, sportEventRoundMatchId: other.semiOne, gameId: otherGame.id, sides: [{ sideNumber: 1, periodScores: [period(1, 3)] }, { sideNumber: 2, periodScores: [period(1, 0)] }] });
     const before = await eventRows(other.event);
     const game = await mine.gameOf(mine.semiOne);
-    await w.matches.saveGamePeriodScores({ sportEventRoundMatchId: mine.semiOne, gameId: game.id, sides: [{ sideNumber: 1, periodScores: [period(1, 1)] }, { sideNumber: 2, periodScores: [period(1, 2)] }] });
-    await w.matches.saveGamePeriodScores({ sportEventRoundMatchId: mine.semiOne, gameId: game.id, sides: [{ sideNumber: 1, periodScores: [period(1, 0)] }, { sideNumber: 2, periodScores: [period(1, 2)] }] });
+    await w.matches.saveGamePeriodScores({ source: FEED_SOURCE, sportEventRoundMatchId: mine.semiOne, gameId: game.id, sides: [{ sideNumber: 1, periodScores: [period(1, 1)] }, { sideNumber: 2, periodScores: [period(1, 2)] }] });
+    await w.matches.saveGamePeriodScores({ source: FEED_SOURCE, sportEventRoundMatchId: mine.semiOne, gameId: game.id, sides: [{ sideNumber: 1, periodScores: [period(1, 0)] }, { sideNumber: 2, periodScores: [period(1, 2)] }] });
     expect((await mine.gameOf(mine.semiOne)).sideResults.map((each) => each.periodScores.map((each2) => each2.score))).toEqual([[0], [2]]);
     expect(before.periods.length).toBe(2);
     expect(await eventRows(other.event)).toEqual(before);
@@ -138,7 +139,7 @@ describe('PrismaSportEventRoundMatchGameRepository.applySync', () => {
     const { w, mine, other, before } = await twoBrackets();
     const one = await mine.gameOf(mine.semiOne);
     const two = await mine.gameOf(mine.semiTwo);
-    await w.games.applySync({
+    await w.games.applySync({ enterableFacts: FED_FACTS,
       sportEventId: mine.event, providerCode: ProviderCode.BALLDONTLIE, created: [], moved: [], rescheduled: [{ id: one.id, scheduledDate: at(8), scheduledDatePrecision: StartPrecision.DATE_TIME}], periods: [],
       mapped: [{ sportEventRoundMatchGameId: one.id, externalId: `S-${randomUUID().slice(0, 6)}` }],
       scores: [{ id: two.id, sportEventRoundMatchId: mine.semiTwo, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [{ sideNumber: 1, score: 7, shootoutScore: null, homeAway: HomeAway.HOME }, { sideNumber: 2, score: 3, shootoutScore: null, homeAway: HomeAway.AWAY }] }],

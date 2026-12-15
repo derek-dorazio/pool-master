@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { FEED_SOURCE } from './fed-facts';
 import type { PrismaClient } from '@prisma/client';
 import type { MatchResultService } from '../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { NO_JOBS_FOR_WRITE } from '../../packages/core-api/src/modules/background-jobs';
@@ -103,7 +104,7 @@ export async function createMatchRow(prisma: PrismaClient, input: MatchRowCreate
     await prisma.sportEventRoundMatchGame.update({ where: { id: game.id }, data: { status: MatchStatus.IN_PROGRESS } });
   }
   if (periods.length > 0) {
-    await matches.saveGamePeriodScores({
+    await matches.saveGamePeriodScores({ source: FEED_SOURCE,
       sportEventRoundMatchId: id,
       gameId: game.id,
       sides: [1, 2].map((sideNumber) => ({

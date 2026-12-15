@@ -4,6 +4,7 @@
  * each. A finding that opens as an ERROR is logged with `ingestion.syncFinding.errorOpened`, which
  * a CloudWatch metric filter counts and alarms on (`infrastructure/terraform/monitoring.tf`).
  */
+import { AutoWriteFlag, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
 import type { ProviderSyncFindingLeagueCount, ProviderSyncFindingRepository, SlotNamePatternChoice, SlotNamePatternChoices, SlotNamePatternRepository } from '@poolmaster/shared/db';
@@ -93,18 +94,17 @@ export type SlotFindingKind = typeof ProviderSyncFindingKind.SLOT_HAS_NO_GAMES |
 
 /** The findings the provider findings check holds on a whole sport league it reads (#3303). */
 export type LeagueFindingKind = typeof ProviderSyncFindingKind.NEXT_SEASON_MISSING;
+/** The kinds about a root admin's override (#3281). */
+export type OverrideFindingKind = typeof ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE | typeof ProviderSyncFindingKind.ADMIN_FILL_REPLACED;
 
 /**
  * The one list of sync findings: the sync raises them here and the root admin resolves them here.
  */
-/**
- * The waive note on a synced Game's PERIOD_SCORES_DISAGREE finding a root admin's period entry
- * waives (#2476): a waive needs a note, and this one is the system's, stored like any admin's note.
- */
-const PERIODS_HELD_BY_ROOT_ADMIN = 'Periods entered by a root admin: the scores sync leaves them while this finding stays waived.';
-
-/** The note on a Game's GAME_KICKOFF_MISSING a root admin's kickoff waives (#3066): the system's, stored like an admin's. */
-const KICKOFF_ENTERED_BY_ROOT_ADMIN = 'Kickoff entered by a root admin: the sync keeps it while the feed sends none, and the feed\'s own kickoff replaces it.';
+/** The finding each flag of an automatic write on a root admin's override raises (#3281). */
+const OVERRIDE_FLAG_KINDS = {
+  [AutoWriteFlag.FEED_DISAGREES]: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE,
+  [AutoWriteFlag.FILL_REPLACED]: ProviderSyncFindingKind.ADMIN_FILL_REPLACED,
+} as const satisfies { readonly [Flag in AutoWriteFlag]: ProviderSyncFindingKind };
 
 /** The findings that say a settled slot's result or stats changed: each raise is a new change (#3060). */
 const SETTLED_SLOT_CORRECTION_KINDS: ReadonlySet<ProviderSyncFindingKind> = new Set([
@@ -555,111 +555,48 @@ export class ProviderSyncFindingService {
   }
 
   /**
-   * The provider values of an event's WAIVED findings of the kind against a Provider (named by its
-   * source id), among those given (#2476): none for a source with no Provider row.
+   * The findings about root admin overrides one automatic write met (#3281): a correction the feed
+   * differs from raises FEED_DISAGREES_WITH_OVERRIDE, a fill the feed replaced raises
+   * ADMIN_FILL_REPLACED, each a WARNING naming its override, raised once and bumped by each later
+   * run that still holds. One raise for the batch; none for no flag or a source with no Provider row.
    */
-  async waivedValuesOfSource(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportEventId: string; providerValues: readonly string[] }): Promise<Set<string>> {
+  async raiseOverrideFlags(providerSourceId: string, input: { sportLeagueId: string; sportEventId: string; flags: readonly AdminOverrideFlagRaise[] }): Promise<void> {
     const provider = this.providerOfSourceId(providerSourceId);
-    if (provider === undefined) return new Set();
-    return this.deps.repository.findWaivedValues({ ...input, providerId: provider.id });
-  }
-
-  /**
-   * A root admin takes a synced Game's periods over from the feed (#2476): its PERIOD_SCORES_DISAGREE
-   * finding at each Provider that maps the Game is raised and waived in their name, with a note
-   * saying so, and the scores sync leaves the Game's periods as the admin enters them while it stays
-   * waived (`waivedValuesOfSource`). The one-off remediation domain-model-concepts §4 *Not in the model* allows; reopening or resolving
-   * the finding hands the periods back to the feed. Two statements, and none for no mapping.
-   */
-  async holdGamePeriodsForRootAdmin(input: {
-    sportLeagueId: string;
-    sportEventId: string;
-    mappings: readonly { providerId: string; externalId: string }[];
-    userId: string;
-  }): Promise<void> {
-    if (input.mappings.length === 0) return;
-    const now = this.now();
-    const kind = ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE;
-    await this.deps.repository.raise(input.mappings.map(({ providerId, externalId }) => ({
-      kind,
-      severity: ProviderSyncFindingSeverity.INFO,
-      sportLeagueId: input.sportLeagueId,
-      sportEventId: input.sportEventId,
-      providerId,
-      providerValue: externalId,
-      providerValueName: null,
-    })), now, []);
-    await this.deps.repository.waiveOpenOfEventValues(
-      { kind, sportEventId: input.sportEventId, providerValues: input.mappings.map((mapping) => mapping.externalId) },
-      { waiveNote: PERIODS_HELD_BY_ROOT_ADMIN, changedByUserId: input.userId, changedAt: now },
-    );
-    this.deps.logger?.info({ action: 'ingestion.syncFinding.periodsHeldByRootAdmin', sportEventId: input.sportEventId, userId: input.userId }, 'A root admin took a synced Game\'s periods over from the feed');
-  }
-
-  /**
-   * A root admin enters a synced Game's kickoff the feed has not sent (#3066, option A): its
-   * GAME_KICKOFF_MISSING at each Provider that maps the Game is raised and waived in their name, with
-   * a note saying so. While it stays waived the kickoff is the admin's (`enteredKickoffValuesOfSource`):
-   * the sync keeps it while the feed sends none, and the feed's first kickoff with its time replaces
-   * it and resolves the finding (`releaseEnteredKickoffsOfSource`). The one-off remediation
-   * domain-model-concepts §4 *Not in the model* allows. Two statements, and none for no mapping.
-   */
-  async holdGameKickoffForRootAdmin(input: {
-    sportLeagueId: string;
-    sportEventId: string;
-    mappings: readonly { providerId: string; externalId: string }[];
-    userId: string;
-  }): Promise<void> {
-    if (input.mappings.length === 0) return;
-    const now = this.now();
-    const kind = ProviderSyncFindingKind.GAME_KICKOFF_MISSING;
-    await this.deps.repository.raise(input.mappings.map(({ providerId, externalId }) => ({
-      kind,
+    if (provider === undefined || input.flags.length === 0) return;
+    await this.deps.repository.raise(input.flags.map(({ overrideId, flag }) => ({
+      kind: OVERRIDE_FLAG_KINDS[flag],
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId: input.sportLeagueId,
       sportEventId: input.sportEventId,
-      providerId,
-      providerValue: externalId,
+      providerId: provider.id,
+      providerValue: null,
       providerValueName: null,
-    })), now, []);
-    await this.deps.repository.waiveOpenOfEventValues(
-      { kind, sportEventId: input.sportEventId, providerValues: input.mappings.map((mapping) => mapping.externalId) },
-      { waiveNote: KICKOFF_ENTERED_BY_ROOT_ADMIN, changedByUserId: input.userId, changedAt: now },
-    );
-    this.deps.logger?.info({ action: 'ingestion.syncFinding.kickoffEnteredByRootAdmin', sportEventId: input.sportEventId, userId: input.userId }, 'A root admin entered a synced Game\'s kickoff the feed has not sent');
+      adminOverrideId: overrideId,
+    })), this.now(), []);
   }
 
   /**
-   * Which of these Games, by their ids at a Provider (named by its source id), have a kickoff a root
-   * admin entered (#3066): the one answer to "was this kickoff entered", a waived GAME_KICKOFF_MISSING.
+   * These overrides closed, or were kept over the feed (#3281): each one's open
+   * FEED_DISAGREES_WITH_OVERRIDE resolves. A replaced fill's ADMIN_FILL_REPLACED is about a closed
+   * override and stays until a root admin closes it. Answers how many resolved.
    */
-  async enteredKickoffValuesOfSource(providerSourceId: string, input: { sportEventId: string; providerValues: readonly string[] }): Promise<Set<string>> {
-    return this.waivedValuesOfSource(providerSourceId, { kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, ...input });
+  async resolveOfClosedOverrides(adminOverrideIds: readonly string[]): Promise<number> {
+    return this.deps.repository.resolveOpenOfOverrides({ kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, adminOverrideIds, resolvedByUserId: null }, this.now());
   }
 
   /**
-   * Which of these Games have a kickoff a root admin entered (#3066), each by the Provider rows that
-   * map it: the one answer for a Game, a waived GAME_KICKOFF_MISSING at any of them. Answers the
-   * Games' ids. One statement however many Games, none for no mapped Game.
+   * A root admin's action on an override settled its finding of the kind (#3281): removing or
+   * keeping a correction closes its FEED_DISAGREES_WITH_OVERRIDE, acknowledging a replaced fill or
+   * putting its value back closes its ADMIN_FILL_REPLACED, each in the admin's name. Answers how
+   * many resolved: none when the override had no open finding of the kind.
    */
-  async enteredKickoffsOf(games: readonly { id: string; sportEventId: string; mappings: readonly { providerId: string; externalId: string }[] }[]): Promise<Set<string>> {
-    const held = await this.deps.repository.findWaivedSubjects({
-      kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING,
-      subjects: games.flatMap((game) => game.mappings.map(({ providerId, externalId }) => ({ sportEventId: game.sportEventId, providerId, providerValue: externalId }))),
-    });
-    return new Set(games
-      .filter((game) => game.mappings.some((mapping) => held.some((subject) => subject.sportEventId === game.sportEventId && subject.providerId === mapping.providerId && subject.providerValue === mapping.externalId)))
-      .map((game) => game.id));
+  async resolveOfOverrideByAdmin(kind: OverrideFindingKind, adminOverrideId: string, userId: string): Promise<number> {
+    return this.deps.repository.resolveOpenOfOverrides({ kind, adminOverrideIds: [adminOverrideId], resolvedByUserId: userId }, this.now());
   }
 
-  /**
-   * The feed's own kickoff replaced these Games' entered kickoffs (#3066): their waived
-   * GAME_KICKOFF_MISSING resolves. Returns how many did; none for a source with no Provider row.
-   */
-  async releaseEnteredKickoffsOfSource(providerSourceId: string, input: { sportEventId: string; providerValues: readonly string[] }): Promise<number> {
-    const provider = this.providerOfSourceId(providerSourceId);
-    if (provider === undefined) return 0;
-    return this.deps.repository.resolveWaivedOfEventValues({ kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, providerId: provider.id, ...input }, this.now());
+  /** Whether the override has an open finding of the kind (#3281): a replaced fill's actions are offered only while it has. */
+  async overrideHasOpenFinding(kind: OverrideFindingKind, adminOverrideId: string): Promise<boolean> {
+    return this.deps.repository.hasOpenOfOverride({ kind, adminOverrideId });
   }
 
   /**

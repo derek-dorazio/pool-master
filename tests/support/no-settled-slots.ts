@@ -4,12 +4,11 @@
  */
 import type { SettledSlotCorrections } from '../../packages/core-api/src/modules/scoring-families/settled-slot-corrections';
 
-export const NO_SETTLED_SLOTS: { settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled'> } = {
-  settledSlots: { raiseIfSettled: () => Promise.resolve() },
+export const NO_SETTLED_SLOTS: { settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled' | 'settledOf'> } = {
+  settledSlots: { raiseIfSettled: () => Promise.resolve(), settledOf: () => Promise.resolve([]) },
 };
 
-/** A findings service that raises nothing and holds no waived finding, for writers handed one they never use. */
-export const NO_FINDINGS_RAISED: { raise: () => Promise<void>; waivedValuesOfSource: () => Promise<Set<string>> } = {
+/** A findings service that raises nothing, for writers handed one they never use. */
+export const NO_FINDINGS_RAISED: { raise: () => Promise<void> } = {
   raise: () => Promise.resolve(),
-  waivedValuesOfSource: () => Promise.resolve(new Set<string>()),
 };

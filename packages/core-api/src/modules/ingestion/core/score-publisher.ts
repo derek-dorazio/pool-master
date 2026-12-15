@@ -27,6 +27,7 @@ import { JobErrorType, type ProviderSyncFindingKind, ProviderSyncFindingSeverity
 import type { LiveScoreTargetRead } from '@poolmaster/shared/db';
 import type { SyncWriteDiagnostics } from './sync-write-diagnostics';
 import { emptySyncWriteDiagnostics } from './sync-write-diagnostics';
+import type { AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
 import type { DomainEvents } from '../../domain-events';
 import type { LiveScoreTargetEvent, LiveScoreWriteDeps, LiveScoreWritePorts, LiveScoreWriter, ScoringFamilyEvent, ScoringFamilyModule } from '../../scoring-families';
 import { countLiveScoreUpdates } from './live-score-count';
@@ -56,7 +57,7 @@ export interface LiveScorePublisherDeps {
   /** The event fields this container read lately: an event's is forgotten once its scores are written (#1163). */
   fieldCache?: Pick<EventFieldCache, 'forget'>;
   /** Where a feed participant no participant is mapped to is raised as a finding (#1999). */
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseUnmappedParticipants' | 'raiseOfSource' | 'waivedValuesOfSource' | 'resolveOfEventValuesOfSource'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseUnmappedParticipants' | 'raiseOfSource' | 'resolveOfEventValuesOfSource' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
   /** The clock a completed event's correction window is read against; the wall clock by default. */
   now: Clock;
 }
@@ -81,6 +82,13 @@ export interface LiveScorePersistenceResult {
    * whose periods now fit it. The publisher resolves the event's OPEN finding of the kind for each.
    */
   resolvedGameFindings?: readonly LiveScoreGameFinding[];
+  /**
+   * The root admin overrides the write met and flags (#3281): a correction the feed differs from,
+   * a fill the feed replaced. The publisher raises each override's finding, or bumps it.
+   */
+  overrideFlags?: readonly AdminOverrideFlagRaise[];
+  /** The overrides the write closed: the publisher resolves each one's open feed-disagrees finding. */
+  closedOverrideIds?: readonly string[];
 }
 
 /** A provider game id the write raises a finding about, with its kind. */
@@ -218,6 +226,12 @@ export async function publishLiveScoreUpdate(
           providerValues: resolved.filter((finding) => finding.kind === kind).map((finding) => finding.providerValue),
         });
       }
+      await deps.findings.raiseOverrideFlags(deps.providerId, {
+        sportLeagueId: sportEvent.sportLeagueId,
+        sportEventId: sportEvent.id,
+        flags: written.overrideFlags ?? [],
+      });
+      await deps.findings.resolveOfClosedOverrides(written.closedOverrideIds ?? []);
     } catch (err) {
       deps.logger?.error(
         { action: 'ingestion.syncFinding.raiseFailed', err, sportEventId: sportEvent.id, providerId: deps.providerId },

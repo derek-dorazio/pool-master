@@ -17,7 +17,7 @@ import {
   type ProviderSyncFindingRaise,
 } from '@poolmaster/shared/domain';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
-import { cleanupTestData, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -158,28 +158,6 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfEventValues', () => {
 
     expect(changed).toBe(1);
     expect(statuses).toEqual({ fixed: RESOLVED, 'still-wrong': OPEN, 'other-event': OPEN });
-  });
-});
-
-describe('PrismaProviderSyncFindingRepository.resolveWaivedOfEventValues', () => {
-  it('[leaves-others] resolves the event\'s WAIVED findings at the Provider about the values given, leaving an open one, another value\'s and another event\'s', async () => {
-    const league = await golfLeague();
-    const provider = await providerId();
-    const [event, other] = [await eventIn(league), await eventIn(league)];
-    const at = { sportLeagueId: league, sportEventId: event.id, providerId: provider };
-
-    const { changed, statuses } = await statusesAfter([
-      labelled('waived-entered', { ...at, providerValue: 'g1' }),
-      labelled('open-same-value', { ...at, sportEventId: other.id, providerValue: 'g1' }),
-      labelled('waived-other-value', { ...at, providerValue: 'g2' }),
-      labelled('waived-other-event', { ...at, sportEventId: other.id, providerValue: 'g3' }),
-    ], async () => {
-      await getPrisma().providerSyncFinding.updateMany({ where: { providerValueName: { startsWith: 'waived-' } }, data: { status: ProviderSyncFindingStatus.WAIVED } });
-      return repository().resolveWaivedOfEventValues({ kind: KIND, sportEventId: event.id, providerId: provider, providerValues: ['g1', 'g3'] }, LATER);
-    });
-
-    expect(changed).toBe(1);
-    expect(statuses).toEqual({ 'waived-entered': RESOLVED, 'open-same-value': OPEN, 'waived-other-value': ProviderSyncFindingStatus.WAIVED, 'waived-other-event': ProviderSyncFindingStatus.WAIVED });
   });
 });
 
@@ -439,28 +417,6 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeagueSlots', () => {
 
     expect(changed).toBe(1);
     expect(statuses).toEqual({ passing: RESOLVED, failing: OPEN, 'no-provider': OPEN });
-  });
-});
-
-describe('PrismaProviderSyncFindingRepository.waiveOpenOfEventValues', () => {
-  it('[leaves-others] waives the event\'s open findings of the kind about the values given at any Provider, with the admin\'s note, leaving another event\'s and a resolved one', async () => {
-    const league = await golfLeague();
-    const provider = await providerId();
-    const [event, other] = [await eventIn(league), await eventIn(league)];
-    const admin = (await createTestUser({ isRootAdmin: true })).user.id;
-    const at = { kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, sportLeagueId: league, sportEventId: event.id, providerId: provider };
-
-    const { changed, statuses } = await statusesAfter([
-      labelled('held', { ...at, providerValue: 'g1' }),
-      labelled('other-game', { ...at, providerValue: 'g2' }),
-      labelled('other-event', { ...at, sportEventId: other.id, providerValue: 'g1' }),
-      labelled('resolved-one', { ...at, providerId: null, providerValue: 'g1' }),
-    ], () => repository().waiveOpenOfEventValues({ kind: at.kind, sportEventId: event.id, providerValues: ['g1'] }, { waiveNote: 'Held by a root admin', changedByUserId: admin, changedAt: LATER }));
-
-    expect(changed).toBe(1);
-    expect(statuses).toEqual({ held: ProviderSyncFindingStatus.WAIVED, 'other-game': OPEN, 'other-event': OPEN, 'resolved-one': RESOLVED });
-    await expect(getPrisma().providerSyncFinding.findFirstOrThrow({ where: { providerValueName: 'held', sportLeagueId: league }, select: { waiveNote: true, statusChangedByUserId: true } }))
-      .resolves.toEqual({ waiveNote: 'Held by a root admin', statusChangedByUserId: admin });
   });
 });
 

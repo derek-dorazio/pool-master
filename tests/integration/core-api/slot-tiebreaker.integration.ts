@@ -1,4 +1,5 @@
 import { expect } from '@jest/globals';
+import { FEED_SOURCE } from '../../support/fed-facts';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, HomeAway, ProviderSyncFindingKind, Sport, StartPrecision } from '@poolmaster/shared/domain';
 import { timedPrecisionOf } from '../../support/timed-starts';
@@ -134,7 +135,7 @@ describe('SlotTiebreakerService.refresh', () => {
     const { event, matchIds, gameOf, slot, matches } = await week();
     await service(SATURDAY).refresh(event.id);
 
-    await matches.update(expectDefined(matchIds[1]), { scheduled: { scheduledDate: new Date('2027-01-12T03:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } }, new Date());
+    await matches.update(expectDefined(matchIds[1]), { kickoff: { scheduled: { scheduledDate: new Date('2027-01-12T03:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME }, source: FEED_SOURCE } }, new Date());
     await service(SATURDAY).refresh(event.id);
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(1));
@@ -144,7 +145,7 @@ describe('SlotTiebreakerService.refresh', () => {
     const { event, matchIds, gameOf, slot, matches } = await week();
     await service(SATURDAY).refresh(event.id);
 
-    await matches.update(expectDefined(matchIds[1]), { scheduled: { scheduledDate: new Date('2027-01-12T03:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } }, new Date());
+    await matches.update(expectDefined(matchIds[1]), { kickoff: { scheduled: { scheduledDate: new Date('2027-01-12T03:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME }, source: FEED_SOURCE } }, new Date());
     expect(await service(SUNDAY_EARLY).refresh(event.id)).toEqual({ changedCount: 0, replacedCount: 0 });
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(2));
@@ -154,7 +155,7 @@ describe('SlotTiebreakerService.refresh', () => {
     const { event, matchIds, gameOf, slot, matches } = await week();
     await service(SUNDAY_EARLY).refresh(event.id);
 
-    await matches.update(expectDefined(matchIds[1]), { scheduled: { scheduledDate: new Date('2027-01-12T03:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } }, new Date());
+    await matches.update(expectDefined(matchIds[1]), { kickoff: { scheduled: { scheduledDate: new Date('2027-01-12T03:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME }, source: FEED_SOURCE } }, new Date());
     expect(await service(new Date('2027-01-12T01:30:00.000Z')).refresh(event.id)).toEqual({ changedCount: 0, replacedCount: 0 });
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(2));
@@ -197,7 +198,7 @@ describe('SlotTiebreakerService.refresh', () => {
     const admin = await rootAdmin();
     await tiebreakers.chooseTiebreakerGame(event.id, slot.sportLeagueSeasonCompetitionSlotId, gameOf(0), admin.id);
 
-    await matches.update(expectDefined(matchIds[0]), { scheduled: { scheduledDate: new Date('2027-01-10T19:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } }, new Date());
+    await matches.update(expectDefined(matchIds[0]), { kickoff: { scheduled: { scheduledDate: new Date('2027-01-10T19:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME }, source: FEED_SOURCE } }, new Date());
     expect(await tiebreakers.refresh(event.id)).toEqual({ changedCount: 0, replacedCount: 0 });
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(0));

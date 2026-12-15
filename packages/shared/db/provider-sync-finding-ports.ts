@@ -59,13 +59,6 @@ export interface ProviderSyncFindingOpenCount {
 }
 
 /** The sync findings table (#1999): one row per kind and subject. */
-/** A finding's subject by its event, the Provider row it is at, and that Provider's value (#3066). */
-export interface WaivedSubject {
-  sportEventId: string;
-  providerId: string;
-  providerValue: string;
-}
-
 export interface ProviderSyncFindingRepository {
   /**
    * Raises each finding in a fixed number of statements, however many: a new subject gets a row,
@@ -74,17 +67,6 @@ export interface ProviderSyncFindingRepository {
    * the same transaction. Returns the findings that are newly OPEN.
    */
   raise(raises: readonly ProviderSyncFindingRaise[], seenAt: Date, jobs?: readonly BackgroundJobRequest[]): Promise<ProviderSyncFindingOpened[]>;
-  /**
-   * The provider values of an event's WAIVED findings of one kind, among those given (#2476): the
-   * subjects a root admin set aside, which the sync then leaves as the admin left them. One read.
-   */
-  findWaivedValues(filter: { kind: ProviderSyncFindingKind; sportEventId: string; providerId: string; providerValues: readonly string[] }): Promise<Set<string>>;
-  /**
-   * Which of these subjects (an event, a Provider row and its value) hold a WAIVED finding of the
-   * kind (#3066): `findWaivedValues` for many events and Providers at once. One read, none for no
-   * subjects.
-   */
-  findWaivedSubjects(filter: { kind: ProviderSyncFindingKind; subjects: readonly WaivedSubject[] }): Promise<WaivedSubject[]>;
   /** How many OPEN findings of this severity a sport league has (#2032): one count. */
   countOpen(filter: { sportLeagueId: string; severity: ProviderSyncFindingSeverity }): Promise<number>;
   /**
@@ -114,12 +96,6 @@ export interface ProviderSyncFindingRepository {
    * list empty or not: missing data never resolves a finding (#2997).
    */
   resolveOpenOfEventAtProviderExceptValues(question: OfEventAtProvider & { exceptProviderValues: readonly string[] }, resolvedAt: Date): Promise<number>;
-  /**
-   * An event's WAIVED findings of the kind against a Provider about one of these provider values
-   * (#3066): a hold a root admin's entry left, which the feed's own value now ends. One statement,
-   * and none for no values.
-   */
-  resolveWaivedOfEventValues(question: OpenOfKind & { sportEventId: string; providerId: string; providerValues: readonly string[] }, resolvedAt: Date): Promise<number>;
   /** An event's findings naming a Provider about one of these provider values (#2476): the subjects a sync found fixed. */
   resolveOpenOfEventValues(question: OfEventAtProvider & { providerValues: readonly string[] }, resolvedAt: Date): Promise<number>;
   /** The findings of one sync's subject (#2092): its league, its event (null for a league's events sync), Provider and sync kind. */
@@ -148,6 +124,16 @@ export interface ProviderSyncFindingRepository {
   resolveOpenOfSeasonSlots(question: OpenOfKind & { seasonSlotIds: readonly string[]; lastSeenBefore?: Date }, resolvedAt: Date): Promise<number>;
   /** A cup's findings (#2036): those its crowning settles. */
   resolveOpenOfCup(question: OpenOfKind & { cupId: string }, resolvedAt: Date): Promise<number>;
+  /**
+   * Resolves the OPEN findings of the kind about these root admin overrides (#3281); answers how many.
+   *
+   * Cases:
+   * - by-sync: `resolvedByUserId` null: a sync's write closed the overrides
+   * - by-admin: the root admin whose action on the override closed its finding
+   */
+  resolveOpenOfOverrides(question: OpenOfKind & { adminOverrideIds: readonly string[]; resolvedByUserId: string | null }, resolvedAt: Date): Promise<number>;
+  /** Whether the override has an OPEN finding of the kind (#3281): what its own actions are offered by. */
+  hasOpenOfOverride(question: OpenOfKind & { adminOverrideId: string }): Promise<boolean>;
   /** The findings of any of these sport leagues (#2922): the leagues a championship year check no longer finds holding it. */
   resolveOpenOfLeagues(question: OpenOfKind & { sportLeagueIds: readonly string[] }, resolvedAt: Date): Promise<number>;
   /**
@@ -191,11 +177,6 @@ export interface ProviderSyncFindingRepository {
    * replaces. None for no subjects.
    */
   resolveOpenMovedSubjects(question: OfLeagueAtProvider & { subjects: readonly ProviderSyncFindingMovedSubject[] }, resolvedAt: Date): Promise<number>;
-  /**
-   * Waives an event's OPEN findings of the kind about one of these provider values, whatever
-   * Provider they name, as a root admin's own step (#2476): one statement. Returns how many changed.
-   */
-  waiveOpenOfEventValues(question: OpenOfKind & { sportEventId: string; providerValues: readonly string[] }, change: Omit<ProviderSyncFindingStatusChange, 'status'>): Promise<number>;
   /**
    * Gives a league's OPEN findings of the kind against a Provider, about one of these provider
    * values, a new severity, as a sighting (#2355): one statement, and no finding opens. Returns how
