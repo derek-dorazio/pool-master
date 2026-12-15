@@ -2,11 +2,12 @@ import { enumLabel } from '@poolmaster/shared/display-strings';
 import { sportVocabulary } from '@poolmaster/shared/domain';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { Notice, PageHeader } from '@/features/shared/ui';
+import { Notice } from '@/features/shared/ui';
 import { SportEventManualCreateForm } from './sport-event-manual-create-form';
 import type { SportEventEdition } from './sport-event-edition';
 import { useSportLeaguesOfSportQuery } from './use-sport-catalog';
 import { useManagedSport } from './use-managed-sport';
+import { ManagePageHeader } from './manage-page-header';
 
 /**
  * plans/124 §6.3 / §4.4a — /manage/sports/:sport/events/new. Owns the required tour; the form
@@ -62,7 +63,12 @@ export function RootAdminSportEventCreatePage() {
       className="space-y-6"
       data-testid="root-admin-sport-event-create-page"
     >
-      <PageHeader testId="root-admin-sport-event-create-header" title={`New test ${event.one}`} />
+      <ManagePageHeader
+        help="Makes an event for testing on a free test slot of a sport league's Season."
+        helpLabel="About test events"
+        testId="root-admin-sport-event-create-header"
+        title={`New test ${event.one}`}
+      />
       <SportEventManualCreateForm edition={edition} onEditionChange={setSelection} sportLeagues={sportLeagues} />
     </section>
   );

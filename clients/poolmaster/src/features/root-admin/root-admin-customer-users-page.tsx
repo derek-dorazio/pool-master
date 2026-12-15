@@ -1,4 +1,4 @@
-import { DataGrid, PageHeader, QueryState, SectionCard } from '@/features/shared/ui';
+import { DataGrid, QueryState, SectionCard } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { CustomerUserDialog } from './customer-user-dialog';
 import { customerUserColumns } from './customer-user-columns';
@@ -6,6 +6,7 @@ import { CustomersPageTabs } from './customers-page-tabs';
 import { CUSTOMER_USER_PARAM } from './manage-navigation';
 import { useCustomerUsersQuery } from './use-customers-query';
 import { useDialogSearchParam } from './use-dialog-search-param';
+import { ManagePageHeader } from './manage-page-header';
 
 /**
  * /manage/customers/users (#1883): every user on the platform in one grid, filtered from its
@@ -20,7 +21,9 @@ export function RootAdminCustomerUsersPage() {
 
   return (
     <section className="space-y-6" data-testid="root-admin-customer-users-page">
-      <PageHeader
+      <ManagePageHeader
+        help="Every user account and every customer league. A row's dialog shows its facts and what can be done to it, such as resetting a user's password."
+        helpLabel="About customers"
         tabs={<CustomersPageTabs active="users" />}
         testId="root-admin-customers-header"
         title="Customers"

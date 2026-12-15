@@ -1,10 +1,11 @@
-import { LinkButton, PageHeader } from '@/features/shared/ui';
+import { LinkButton } from '@/features/shared/ui';
 import { RUN_EVENT_SYNC_PATH, SYNC_FINDINGS_PATH } from './manage-navigation';
 import { providersCountLine } from './provider-facts';
 import { ProviderLeaguesSection } from './provider-leagues-section';
 import { ProvidersSection } from './providers-section';
 import { SyncSchedulesSection } from './sync-schedules-section';
 import { useProvidersQuery } from './use-providers-query';
+import { ManagePageHeader } from './manage-page-header';
 
 /**
  * /manage/providers (#1873): the sports data providers with their health from their sync runs and their settings,
@@ -15,7 +16,9 @@ export function RootAdminProvidersPage() {
   const providersQuery = useProvidersQuery();
   return (
     <section className="space-y-6" data-testid="root-admin-providers-page">
-      <PageHeader
+      <ManagePageHeader
+        help="The sports data providers, the provider leagues each one offers, and the schedule every sync runs on. Findings lists what the syncs found that needs a root admin."
+        helpLabel="About providers"
         actions={(
           <>
             <LinkButton data-testid="root-admin-open-sync-findings-page" to={SYNC_FINDINGS_PATH} variant="subtle">

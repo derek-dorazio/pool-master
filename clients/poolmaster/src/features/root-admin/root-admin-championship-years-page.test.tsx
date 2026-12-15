@@ -49,7 +49,7 @@ function renderPage() {
 describe('RootAdminChampionshipYearsPage', () => {
   afterEach(() => vi.clearAllMocks());
 
-  it('lists each year with its status and how many contests are not final, under the Sports page\'s Championship years tab', async () => {
+  it('lists each year with its status and how many contests are not final, under the Sports page\'s Championship years tab, titled for it', async () => {
     mocks.listPlatformChampionshipYears.mockResolvedValue({ data: { championshipYears: [OPEN_YEAR, SETTLED_YEAR] } });
     renderPage();
 
@@ -60,6 +60,7 @@ describe('RootAdminChampionshipYearsPage', () => {
     expect(within(settled).getByText('Final')).toBeInTheDocument();
     expect(within(settled).getByText('0')).toBeInTheDocument();
     expect(screen.getByTestId('root-admin-sports-tab-championship-years')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('heading', { level: 1, name: 'Championship years' })).toBeInTheDocument();
   });
 
   it('opens an in-progress year to read only, listing each contest not final with its league and status, and Escape closes it', async () => {

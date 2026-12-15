@@ -74,10 +74,10 @@ export function EventMatchDialog({
       testId: `${testId}-game-${String(game.gameNumber)}`,
     })),
     {
-      id: 'settled',
-      label: 'Settled',
+      id: 'lastResult',
+      label: 'Last result',
       value: formatDateTimeDisplay(row.completedAt, preferences, 'Not yet'),
-      testId: `${testId}-settled`,
+      testId: `${testId}-last-result`,
     },
   ];
 

@@ -144,6 +144,7 @@ export function EventSlotDialog({ eventId, onClose, slot }: { eventId: string; o
   return (
     <>
     <DetailEditModal
+      editLabel="Change tiebreaker game"
       {...modal}
       actions={actions}
       canSave={form.formState.isValid && form.formState.isDirty}

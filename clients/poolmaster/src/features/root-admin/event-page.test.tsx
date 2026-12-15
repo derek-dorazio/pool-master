@@ -355,8 +355,8 @@ describe('Event page syncs', () => {
   const syncedOverview = eventOverview({
     syncHealth: 'OK',
     syncs: [
-      { kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', lastRun: { id: 'run-1', status: 'COMPLETED', createdAt: '2026-05-01T09:00:00.000Z', startedAt: '2026-05-01T09:00:00.000Z', outcomeCode: null, errorMessage: null, changedCount: 4 } },
-      { kind: 'SCORES', health: 'NOT_RUN_YET', mode: 'WEBHOOK', lastRun: null },
+      { kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', offReason: null, lastRun: { id: 'run-1', status: 'COMPLETED', createdAt: '2026-05-01T09:00:00.000Z', startedAt: '2026-05-01T09:00:00.000Z', outcomeCode: null, errorMessage: null, changedCount: 4 } },
+      { kind: 'SCORES', health: 'NOT_RUN_YET', mode: 'WEBHOOK', offReason: null, lastRun: null },
     ],
   });
 
@@ -400,10 +400,12 @@ describe('Event page syncs', () => {
     expect(within(row).getByTestId('root-admin-event-sync-now-FIELD')).toBeDisabled();
   });
 
-  it('offers no Sync now on a sync that is off', async () => {
+  it('says a sync with no provider is off for that reason, never that a schedule runs it, and offers no Sync now', async () => {
     renderEventPage('/manage/sports/golf/events/tour-1/field');
 
-    expect(await screen.findByTestId('root-admin-event-sync-FIELD', {}, { timeout: 5_000 })).toHaveTextContent('Runs on the ingestion schedule');
+    const sync = await screen.findByTestId('root-admin-event-sync-FIELD', {}, { timeout: 5_000 });
+    expect(sync).toHaveTextContent('Off: no provider');
+    expect(sync).not.toHaveTextContent('Runs on the ingestion schedule');
     expect(screen.queryByTestId('root-admin-event-sync-now-FIELD')).not.toBeInTheDocument();
   });
 });

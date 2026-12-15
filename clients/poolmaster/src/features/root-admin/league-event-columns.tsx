@@ -48,8 +48,35 @@ export function leagueEventColumns({
     columnHelper.accessor((event) => eventNameLabel(event), {
       id: 'name',
       header: 'Event',
-      meta: { info: 'The event. › opens its page.', type: { kind: 'text' } },
+      meta: { info: 'The event. › opens its page.', pinned: 'start', type: { kind: 'text' } },
       cell: ({ getValue }) => <Text variant="strong">{getValue()}</Text>,
+    }),
+    columnHelper.accessor((event) => event.issues.map((issue) => issue.type), {
+      id: 'issues',
+      header: 'Issues',
+      meta: {
+        info: 'What on this event needs you: Sync (its latest field or scores sync failed), Release (held by a failed ready check). Hover a chip for the items.',
+        type: {
+          kind: 'enum',
+          manyPerCell: true,
+          order: SportLeagueIssueTypeOrder,
+          label: (type) => enumLabel('SportLeagueIssueType', type as SportLeagueIssueType),
+        },
+      },
+      enableSorting: false,
+      cell: ({ row }) => <SportLeagueIssueChips onOpenSyncRun={onOpenSyncRun} overview={{ ...row.original, name: eventNameLabel(row.original), sportUrlSegment }} />,
+    }),
+    columnHelper.accessor('status', {
+      header: 'Status',
+      meta: {
+        info: 'Where the event is in its life: Draft, Scheduled, Postponed, In progress, Completed or Cancelled.',
+        type: { kind: 'enum', order: SportEventStatusOrder, label: formatSportEventStatus },
+      },
+      cell: ({ getValue }) => <StatusBadge tone={sportEventStatusTone(getValue())}>{formatSportEventStatus(getValue())}</StatusBadge>,
+    }),
+    columnHelper.accessor('startDate', {
+      header: 'Starts',
+      meta: { info: 'When the event starts, in your time zone. Listed earliest first.', type: { kind: 'datetime', direction: 'both' } },
     }),
     columnHelper.accessor('sportLeagueSeasonId', {
       id: 'season',
@@ -63,18 +90,6 @@ export function leagueEventColumns({
         },
       },
       cell: ({ getValue }) => seasonName.get(getValue()) ?? '',
-    }),
-    columnHelper.accessor('startDate', {
-      header: 'Starts',
-      meta: { info: 'When the event starts, in your time zone. Listed earliest first.', type: { kind: 'datetime', direction: 'both' } },
-    }),
-    columnHelper.accessor('status', {
-      header: 'Status',
-      meta: {
-        info: 'Where the event is in its life: Draft, Scheduled, Postponed, In progress, Completed or Cancelled.',
-        type: { kind: 'enum', order: SportEventStatusOrder, label: formatSportEventStatus },
-      },
-      cell: ({ getValue }) => <StatusBadge tone={sportEventStatusTone(getValue())}>{formatSportEventStatus(getValue())}</StatusBadge>,
     }),
     columnHelper.accessor('releaseMode', {
       header: 'Release',
@@ -95,21 +110,6 @@ export function leagueEventColumns({
     columnHelper.accessor('fieldSize', {
       header: 'Field',
       meta: { info: 'How many participants its field holds. Blank until a field loads.', type: { kind: 'number' } },
-    }),
-    columnHelper.accessor((event) => event.issues.map((issue) => issue.type), {
-      id: 'issues',
-      header: 'Issues',
-      meta: {
-        info: 'What on this event needs you: Sync (its latest field or scores sync failed), Release (held by a failed ready check). Hover a chip for the items.',
-        type: {
-          kind: 'enum',
-          manyPerCell: true,
-          order: SportLeagueIssueTypeOrder,
-          label: (type) => enumLabel('SportLeagueIssueType', type as SportLeagueIssueType),
-        },
-      },
-      enableSorting: false,
-      cell: ({ row }) => <SportLeagueIssueChips onOpenSyncRun={onOpenSyncRun} overview={{ ...row.original, name: eventNameLabel(row.original), sportUrlSegment }} />,
     }),
     columnHelper.accessor('lastSyncedAt', {
       header: 'Last synced',

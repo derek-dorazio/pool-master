@@ -41,6 +41,7 @@ import {
   SportLeagueNoun,
   SportLeagueSyncHealth,
   SportLeagueSyncMode,
+  SportLeagueSyncOffReason,
   FieldOrderBasis,
   ReleaseCheckKey,
 } from '../domain/enums';
@@ -247,6 +248,7 @@ export const SportLeagueSyncDtoSchema = z.object({
   kind: z.enum(ProviderSyncKind).describe('The event list (EVENTS, which creates its events), the fields (FIELD) or live scores and results (SCORES).'),
   health: z.enum(SportLeagueSyncHealth).describe('By the Sports page\'s rule, from this sync\'s latest run alone: OFF while the league is off or no provider syncs it, ERROR when that run failed, NOT_RUN_YET before any run, OK otherwise.'),
   mode: z.enum(SportLeagueSyncMode).describe('SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider\'s webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set).'),
+  offReason: z.enum(SportLeagueSyncOffReason).nullable().describe('Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.'),
   lastRun: z.object({
     id: z.uuid().describe('The run, on the run log.'),
     status: z.enum(ProviderSyncRunStatus),

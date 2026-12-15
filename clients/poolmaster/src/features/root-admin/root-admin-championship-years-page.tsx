@@ -8,7 +8,6 @@ import {
   DataGrid,
   DetailEditModal,
   formatDateTimeDisplay,
-  PageHeader,
   QueryState,
   SectionCard,
   StatusBadge,
@@ -19,6 +18,7 @@ import {
 import { extractErrorMessage } from '@/lib/errors';
 import { SportsPageTabs } from './sports-page-tabs';
 import { usePlatformChampionshipYearsQuery } from './use-championship-years';
+import { ManagePageHeader } from './manage-page-header';
 
 /** The badge colour for each year status: in progress, then final. */
 const YEAR_STATUS_TONES: Record<ChampionshipYearStatus, NonNullable<StatusBadgeProps['tone']>> = {
@@ -74,7 +74,13 @@ export function RootAdminChampionshipYearsPage() {
 
   return (
     <section className="space-y-6" data-testid="root-admin-championship-years-page">
-      <PageHeader tabs={<SportsPageTabs active="championship-years" />} testId="root-admin-championship-years-header" title="Sports" />
+      <ManagePageHeader
+        help="The years every league's championship and cups count in. The hourly year check settles each year once its contests are final; nothing here changes one."
+        helpLabel="About championship years"
+        tabs={<SportsPageTabs active="championship-years" />}
+        testId="root-admin-championship-years-header"
+        title="Championship years"
+      />
       <SectionCard padded testId="root-admin-championship-years" title="Championship years">
         <QueryState
           error={extractErrorMessage(yearsQuery.error, { fallback: 'We could not load the championship years right now.' })}

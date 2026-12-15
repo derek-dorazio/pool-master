@@ -293,8 +293,6 @@ type DetailEditModalCommonProps = BaseModalTemplateProps & {
   factsTitle?: string;
   /** More to see under the facts in `view`, such as the sport leagues naming a profile. */
   viewContent?: ReactNode;
-  /** Edit's own label, such as "Edit"; the button switches to `edit`. */
-  editLabel?: string;
   editTestId?: string;
   /** Switches to `edit`. Without it the view has no Edit button: nothing about the thing can be changed. */
   onEdit?: () => void;
@@ -315,6 +313,11 @@ type DetailEditModalCommonProps = BaseModalTemplateProps & {
 type DetailEditModalEditableProps = {
   /** `view` shows the facts with Close and Edit; `edit` shows the form with Cancel and Save. */
   mode: "view" | "edit";
+  /**
+   * The Edit button's words, named for what the form changes ("Change tiebreaker game", "Correct
+   * seed and rank"), never a bare "Edit": a reader knows what it opens before pressing it.
+   */
+  editLabel: string;
   /** The form's fields, shown in `edit`. */
   children: ReactNode;
   /** Cancel in `edit`: back to the facts, unsaved. */
@@ -327,6 +330,7 @@ type DetailEditModalEditableProps = {
 type DetailEditModalViewOnlyProps = {
   mode: "view";
   children?: never;
+  editLabel?: never;
   onCancelEdit?: never;
   onEdit?: never;
   onSave?: never;
@@ -345,7 +349,6 @@ export function DetailEditModal(props: DetailEditModalProps) {
     actions,
     canSave = true,
     description,
-    editLabel = "Edit",
     editTestId,
     error,
     errorFallback,
@@ -374,7 +377,7 @@ export function DetailEditModal(props: DetailEditModalProps) {
           {viewActions}
           {onEdit ? (
             <Button data-testid={editTestId ?? (testId ? `${testId}-edit` : undefined)} onClick={onEdit} type="button" variant="primary">
-              {editLabel}
+              {props.editLabel}
             </Button>
           ) : null}
         </>

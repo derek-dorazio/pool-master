@@ -8461,6 +8461,10 @@ export type SportLeagueSyncDto = {
      */
     mode: 'SCHEDULE' | 'WEBHOOK';
     /**
+     * Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.
+     */
+    offReason: 'LEAGUE_OFF' | 'NO_PROVIDER' | null;
+    /**
      * Its latest run; null before any.
      */
     lastRun: {
@@ -8512,6 +8516,10 @@ export type SportLeagueSyncListResponse = {
          * SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set).
          */
         mode: 'SCHEDULE' | 'WEBHOOK';
+        /**
+         * Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.
+         */
+        offReason: 'LEAGUE_OFF' | 'NO_PROVIDER' | null;
         /**
          * Its latest run; null before any.
          */
@@ -9000,6 +9008,10 @@ export type SportEventOverviewDto = {
          */
         mode: 'SCHEDULE' | 'WEBHOOK';
         /**
+         * Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.
+         */
+        offReason: 'LEAGUE_OFF' | 'NO_PROVIDER' | null;
+        /**
          * Its latest run; null before any.
          */
         lastRun: {
@@ -9213,6 +9225,10 @@ export type SportEventOverviewResponse = {
              * SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set).
              */
             mode: 'SCHEDULE' | 'WEBHOOK';
+            /**
+             * Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.
+             */
+            offReason: 'LEAGUE_OFF' | 'NO_PROVIDER' | null;
             /**
              * Its latest run; null before any.
              */
