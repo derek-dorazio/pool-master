@@ -45,6 +45,12 @@ export interface ProviderSyncFindingLeagueValues extends OpenOfKind {
   providerValues: readonly string[];
 }
 
+/** How many of a sport league's OPEN findings a count names (#3303). */
+export interface ProviderSyncFindingLeagueCount {
+  sportLeagueId: string;
+  count: number;
+}
+
 /** A sport league's OPEN findings of one severity, for the Sports page. */
 export interface ProviderSyncFindingOpenCount {
   sportLeagueId: string;
@@ -63,8 +69,12 @@ export interface ProviderSyncFindingRepository {
   raise(raises: readonly ProviderSyncFindingRaise[], seenAt: Date, jobs?: readonly BackgroundJobRequest[]): Promise<ProviderSyncFindingOpened[]>;
   /** How many OPEN findings of this severity a sport league has (#2032): one count. */
   countOpen(filter: { sportLeagueId: string; severity: ProviderSyncFindingSeverity }): Promise<number>;
-  /** How many OPEN findings of these severities every sport league has together (#3308): one count. */
-  countOpenOfSeverities(severities: readonly ProviderSyncFindingSeverity[]): Promise<number>;
+  /**
+   * How many OPEN findings of these severities each sport league has (#3308, #3303), a league with
+   * none left out: the Findings menu's count is their sum, and a league's Issues number its own
+   * entry, so the two always agree. One grouped count.
+   */
+  countOpenOfSeveritiesByLeague(severities: readonly ProviderSyncFindingSeverity[]): Promise<ProviderSyncFindingLeagueCount[]>;
   /**
    * Resolves, as the system, a league's OPEN WARNING and INFO findings against a Provider, of any
    * kind (#2032): the switch away from it, after which nothing syncs that feed for the league.

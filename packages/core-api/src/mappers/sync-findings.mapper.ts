@@ -1,8 +1,8 @@
 /** Sync finding mapper (#1999): the domain finding to its DTO, with the actions it offers now. */
 import { providerSyncFindingNeedsAction, type ProviderSyncFinding, formatPersonName } from '@poolmaster/shared/domain';
 import { syncFindingActionsOf } from '../modules/admin-overrides/fact-policies';
-import type { SlotNamePatternChoice } from '@poolmaster/shared/db';
-import type { ProviderSyncFindingDto, ProviderSyncFindingSlotChoiceDto } from '@poolmaster/shared/dto';
+import type { ProviderSyncFindingLeagueCount, SlotNamePatternChoice } from '@poolmaster/shared/db';
+import type { ProviderSyncFindingCountsResponse, ProviderSyncFindingDto, ProviderSyncFindingSlotChoiceDto } from '@poolmaster/shared/dto';
 
 export function toProviderSyncFindingDto(finding: ProviderSyncFinding): ProviderSyncFindingDto {
   return {
@@ -45,5 +45,13 @@ export function toProviderSyncFindingSlotChoiceDto(choice: SlotNamePatternChoice
     weekNumber: choice.weekNumber,
     name: choice.name,
     patterns: [...choice.patterns],
+  };
+}
+
+/** The findings needing action (#3308, #3303): the total for the Findings menu, and each sport league's share for its Issues number. */
+export function toProviderSyncFindingCountsDto(counts: { total: number; sportLeagues: readonly ProviderSyncFindingLeagueCount[] }): ProviderSyncFindingCountsResponse {
+  return {
+    needsAction: counts.total,
+    sportLeagues: counts.sportLeagues.map((league) => ({ sportLeagueId: league.sportLeagueId, count: league.count })),
   };
 }

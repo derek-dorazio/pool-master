@@ -106,7 +106,13 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
     },
     countOpen: async () => 0,
     hasOpenOfOverride: async () => false,
-    countOpenOfSeverities: async (severities) => rows.filter((row) => row.status === ProviderSyncFindingStatus.OPEN && severities.includes(row.severity)).length,
+    countOpenOfSeveritiesByLeague: async (severities) => {
+      const counts = new Map<string, number>();
+      for (const row of rows) {
+        if (row.status === ProviderSyncFindingStatus.OPEN && severities.includes(row.severity)) counts.set(row.sportLeague.id, (counts.get(row.sportLeague.id) ?? 0) + 1);
+      }
+      return [...counts].sort(([a], [b]) => a.localeCompare(b)).map(([sportLeagueId, count]) => ({ sportLeagueId, count }));
+    },
     findOpenLeagueValues: async () => new Set<string>(),
     resolveOpenBelowError: async () => 0,
     resolveOpenOfEvent: resolve('resolveOpenOfEvent'),
@@ -190,15 +196,21 @@ function service(overrides: Partial<ProviderSyncFindingServiceDeps> = {}) {
 }
 
 describe('ProviderSyncFindingService.countNeedingAction', () => {
-  it('counts the OPEN errors and warnings, leaving out an OPEN information-only finding and a resolved error', async () => {
+  it('counts the OPEN errors and warnings in all and per sport league, leaving out an OPEN information-only finding, a resolved error and a league with none', async () => {
+    const otherLeague = { ...LEAGUE, id: 'league-2', name: 'Other league' };
+    const quietLeague = { ...LEAGUE, id: 'league-3', name: 'Quiet league' };
     const table = inMemoryFindings([
       finding({ id: 'error', severity: ProviderSyncFindingSeverity.ERROR }),
       finding({ id: 'warning', severity: ProviderSyncFindingSeverity.WARNING }),
-      finding({ id: 'info', severity: ProviderSyncFindingSeverity.INFO }),
-      finding({ id: 'resolved', severity: ProviderSyncFindingSeverity.ERROR, status: ProviderSyncFindingStatus.RESOLVED }),
+      finding({ id: 'other-warning', severity: ProviderSyncFindingSeverity.WARNING, sportLeague: otherLeague }),
+      finding({ id: 'info', severity: ProviderSyncFindingSeverity.INFO, sportLeague: quietLeague }),
+      finding({ id: 'resolved', severity: ProviderSyncFindingSeverity.ERROR, status: ProviderSyncFindingStatus.RESOLVED, sportLeague: quietLeague }),
     ]);
 
-    expect(await service({ repository: table.repository }).findings.countNeedingAction()).toBe(2);
+    expect(await service({ repository: table.repository }).findings.countNeedingAction()).toEqual({
+      total: 3,
+      sportLeagues: [{ sportLeagueId: LEAGUE.id, count: 2 }, { sportLeagueId: 'league-2', count: 1 }].sort((a, b) => a.sportLeagueId.localeCompare(b.sportLeagueId)),
+    });
   });
 });
 

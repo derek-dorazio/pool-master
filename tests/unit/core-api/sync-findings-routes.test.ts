@@ -21,6 +21,7 @@ import { buildTestFastify } from '../../support/test-fastify';
 const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
 process.env.JWT_SECRET = JWT_SECRET;
 const FINDING_ID = '00000000-0000-4000-8000-0000000000f1';
+const LEAGUE_ID = '00000000-0000-4000-8000-0000000000a1';
 
 const finding: ProviderSyncFinding = {
   id: FINDING_ID,
@@ -73,13 +74,13 @@ afterEach(async () => {
 });
 
 describe('sync findings routes', () => {
-  it('answers the count of findings that need an action as the service gives it, not reading the route as a finding id', async () => {
-    countNeedingAction.mockResolvedValue(7);
+  it('answers the count of findings that need an action, in all and per sport league, as the service gives it, not reading the route as a finding id', async () => {
+    countNeedingAction.mockResolvedValue({ total: 7, sportLeagues: [{ sportLeagueId: LEAGUE_ID, count: 7 }] });
 
     const response = await app.inject({ method: 'GET', url: '/counts', headers });
 
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ needsAction: 7 });
+    expect(response.json()).toEqual({ needsAction: 7, sportLeagues: [{ sportLeagueId: LEAGUE_ID, count: 7 }] });
     expect(get).not.toHaveBeenCalled();
   });
 

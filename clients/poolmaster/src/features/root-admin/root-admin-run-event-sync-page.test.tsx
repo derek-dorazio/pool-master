@@ -59,6 +59,7 @@ function overview(overrides: Partial<SportLeagueOverviewDto> = {}): SportLeagueO
     issues: [],
     season: null,
     nextEventStartsAt: null,
+    issueCount: 0,
     eventCount: 3,
     ...overrides,
   };

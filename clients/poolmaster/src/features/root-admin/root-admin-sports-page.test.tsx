@@ -84,6 +84,7 @@ function overview(overrides: Partial<SportLeagueOverviewDto> = {}): SportLeagueO
     issues: [],
     season: { start: '2027-03-25T17:00:00.000Z', end: '2027-11-01T23:00:00.000Z' },
     nextEventStartsAt: '2027-03-25T17:00:00.000Z',
+    issueCount: 0,
     eventCount: 3,
     ...overrides,
   };
@@ -219,17 +220,20 @@ describe('RootAdminSportsPage', () => {
     expect(within(screen.getByTestId('root-admin-sports-row-nba')).getByText('ERROR')).toBeInTheDocument();
   });
 
-  it('sorts the Issues column by how many items each league has in all, not by its first chip, leagues with none last', async () => {
+  it('shows each league\'s Issues number as the API counts it, never adding up its chips, and sorts by that number', async () => {
     listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: [
-      overview({ id: 'mlb', name: 'MLB', issues: [{ type: 'SYNC', count: 4, items: [] }] }),
-      overview({ id: 'nhl', sport: 'HOCKEY', name: 'NHL', issues: [] }),
-      overview({ id: 'nba', sport: 'BASKETBALL', name: 'NBA', issues: [{ type: 'RELEASE', count: 1, items: [] }] }),
+      overview({ id: 'mlb', name: 'MLB', issueCount: 4, issues: [{ type: 'RELEASE', count: 9, items: [] }] }),
+      overview({ id: 'nhl', sport: 'HOCKEY', name: 'NHL', issueCount: 0, issues: [] }),
+      overview({ id: 'nba', sport: 'BASKETBALL', name: 'NBA', issueCount: 1, issues: [{ type: 'SYNC', count: 4, items: [] }] }),
     ] } });
     renderPage();
     await screen.findByTestId('root-admin-sports-row-mlb');
 
+    expect(screen.getByTestId('sport-league-issue-count-mlb')).toHaveTextContent(/^4$/);
+    expect(screen.getByTestId('sport-league-issue-count-nba')).toHaveTextContent(/^1$/);
+    expect(screen.getByTestId('sport-league-issue-count-nhl')).toHaveTextContent(/^0$/);
     await userEvent.click(screen.getByTestId('data-grid-sort-issues'));
-    expect(rowNames()).toEqual(['NBA', 'MLB', 'NHL']);
+    expect(rowNames()).toEqual(['NHL', 'NBA', 'MLB']);
     await userEvent.click(screen.getByTestId('data-grid-sort-issues'));
     expect(rowNames()).toEqual(['MLB', 'NBA', 'NHL']);
   });
