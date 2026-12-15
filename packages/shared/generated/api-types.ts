@@ -27947,7 +27947,7 @@ export interface components {
              * @description The Season slot (SportLeagueSeasonSlotDto.id).
              */
             seasonSlotId: string;
-            /** @description Whether the slot can be re-settled: false when contests cover it and every one is in a closed year, which a Re-settle refuses with 409 CHAMPIONSHIP_YEAR_CLOSED. A slot no contest covers can be re-settled, which resolves its findings. */
+            /** @description Whether the slot can be re-settled, decided by the function a Re-settle refuses by: false for a slot not COMPLETED that no COMPLETED squares contest covers (409 SEASON_SLOT_NOT_COMPLETED), and for one whose covering contests are all in a closed year (409 CHAMPIONSHIP_YEAR_CLOSED). A COMPLETED slot no contest covers can be re-settled, which resolves its findings. */
             canResettle: boolean;
             /** @description What a Re-settle of a Season slot does (resettleEventSlot), counted by the filter its job lists the contests by. */
             consequence: {

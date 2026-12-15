@@ -70,16 +70,32 @@ export interface SlotResettleServiceDeps {
 /** What a Re-settle of a slot will do, for the root admin's confirm (#3300). */
 export interface SlotResettlePreview {
   /**
-   * Whether the slot can be re-settled: false when contests cover it and every one is in a closed
-   * year, which the request refuses with 409 CHAMPIONSHIP_YEAR_CLOSED. A slot no contest covers can.
+   * Whether the slot can be re-settled, decided by the one function the request refuses by: false
+   * for a slot not COMPLETED that no COMPLETED squares contest covers (409 SEASON_SLOT_NOT_COMPLETED),
+   * and for one whose covering contests are all in a closed year (409 CHAMPIONSHIP_YEAR_CLOSED). A
+   * COMPLETED slot no contest covers can.
    */
   canResettle: boolean;
   consequence: SlotResettleConsequence;
 }
 
-/** The one place the closed-year refusal is decided, from the consequence's counts. */
-function canResettleOf(consequence: SlotResettleConsequence): boolean {
-  return consequence.standsYearClosed.contests === 0 || consequence.resettles.contests > 0;
+/** Why a Re-settle of the slot is refused, or null when it is allowed. */
+type SlotResettleRefusal = 'SEASON_SLOT_NOT_COMPLETED' | 'CHAMPIONSHIP_YEAR_CLOSED';
+
+/**
+ * The one place a Re-settle's refusals are decided, from the slot's status and the consequence's
+ * counts: the preview's `canResettle` and the request's 409 both read it, so the confirm never
+ * offers a Re-settle the request refuses.
+ */
+function resettleRefusalOf(slot: { status: SeasonSlotStatus }, consequence: SlotResettleConsequence): SlotResettleRefusal | null {
+  const covering = consequence.resettles.contests + consequence.standsYearClosed.contests;
+  if (slot.status !== SeasonSlotStatus.COMPLETED && covering === 0) {
+    return 'SEASON_SLOT_NOT_COMPLETED';
+  }
+  if (consequence.standsYearClosed.contests > 0 && consequence.resettles.contests === 0) {
+    return 'CHAMPIONSHIP_YEAR_CLOSED';
+  }
+  return null;
 }
 
 /** One contest's line in the root admins' email: settled again, standing for its closed year, or not settled again. */
@@ -114,8 +130,9 @@ export class SlotResettleService {
    * not cover.
    */
   async preview(sportEventId: string, seasonSlotId: string): Promise<SlotResettlePreview> {
-    const consequence = await this.consequenceOf(await this.requireSlot(sportEventId, seasonSlotId));
-    return { canResettle: canResettleOf(consequence), consequence };
+    const slot = await this.requireSlot(sportEventId, seasonSlotId);
+    const consequence = await this.consequenceOf(slot);
+    return { canResettle: resettleRefusalOf(slot, consequence) === null, consequence };
   }
 
   /**
@@ -132,12 +149,12 @@ export class SlotResettleService {
     const { sportEventId, seasonSlotId, actorUserId } = input;
     const slot = await this.requireSlot(sportEventId, seasonSlotId);
     const consequence = await this.consequenceOf(slot);
-    const covering = consequence.resettles.contests + consequence.standsYearClosed.contests;
-    if (slot.status !== SeasonSlotStatus.COMPLETED && covering === 0) {
-      throw new SportEventError(`Season slot ${seasonSlotId} is ${slot.status}, not COMPLETED, and no squares contest on it has settled: it has nothing settled to correct.`, 'SEASON_SLOT_NOT_COMPLETED', 409);
+    const refusal = resettleRefusalOf(slot, consequence);
+    if (refusal === 'SEASON_SLOT_NOT_COMPLETED') {
+      throw new SportEventError(`Season slot ${seasonSlotId} is ${slot.status}, not COMPLETED, and no squares contest on it has settled: it has nothing settled to correct.`, refusal, 409);
     }
-    if (!canResettleOf(consequence)) {
-      throw new SportEventError(`Every contest covering Season slot ${seasonSlotId} is in a championship year its league has closed.`, 'CHAMPIONSHIP_YEAR_CLOSED', 409);
+    if (refusal === 'CHAMPIONSHIP_YEAR_CLOSED') {
+      throw new SportEventError(`Every contest covering Season slot ${seasonSlotId} is in a championship year its league has closed.`, refusal, 409);
     }
     // poolmaster-allow-direct-job: the Re-settle is its job; the request writes nothing else (18.B)
     await this.deps.jobs.enqueueAll([resettleSlotContestsJob(this.deps.jobs, { of: ResettleOf.ROOT_ADMIN, seasonSlotId, sportEventId, requestedAt: this.now() })]);

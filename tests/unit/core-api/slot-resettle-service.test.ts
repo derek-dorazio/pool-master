@@ -128,6 +128,14 @@ describe('a root admin\'s Re-settle of a slot', () => {
     expect(live.enqueueAll).not.toHaveBeenCalled();
   });
 
+  it('previews a slot still in play with nothing settled on it as not re-settleable, the same answer the request refuses with 409 SEASON_SLOT_NOT_COMPLETED', async () => {
+    const live = setup({ status: SeasonSlotStatus.IN_PROGRESS, candidates: [] });
+
+    await expect(live.service.preview(EVENT, SLOT)).resolves.toEqual({ canResettle: false, consequence: { resettles: { contests: 0, leagues: 0 }, standsYearClosed: { contests: 0, leagues: 0 }, undoable: false } });
+    await expect(live.service.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN })).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_COMPLETED', statusCode: 409 });
+    expect(live.enqueueAll).not.toHaveBeenCalled();
+  });
+
   it('re-settles a slot still in play that has a COMPLETED squares contest on one of its Games, reaching only those contests, never a pick\'em still being played', async () => {
     const squares = { ...candidate('squares-a'), contestType: ContestType.SQUARES };
     const live = setup({ status: SeasonSlotStatus.IN_PROGRESS, candidates: [squares] });

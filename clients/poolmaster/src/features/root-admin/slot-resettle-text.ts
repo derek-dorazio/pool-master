@@ -17,7 +17,7 @@ export const SLOT_RESETTLE_WORDS = {
   /** The confirm's action button while the request runs. */
   pending: 'Re-settling...',
   /** Why the confirm cannot be taken: the answer says the slot cannot be re-settled. */
-  cannot: 'Every contest on this slot is in a year its league has closed, so there is nothing to re-settle.',
+  cannot: 'This slot has nothing to re-settle: it is still in play with nothing settled on it, or every contest on it is in a year its league has closed.',
 } as const;
 
 function reach(value: ConsequenceContestReachDto): string {
