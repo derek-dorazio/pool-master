@@ -12,7 +12,7 @@
 
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ContestRepository, SlotStatusRepository, SlotStatusState, SportEventRepository } from '@poolmaster/shared/db';
+import type { ContestRepository, SlotStatusRepository, SlotStatusState, SportEventRepository, UnitOfWork } from '@poolmaster/shared/db';
 import {
   adminSlotStatusMoves,
   CONTEST_GOES_LIVE_FROM,
@@ -39,6 +39,7 @@ import { SportEventError } from './errors';
 import type { EventLifecycleService, SportEventStatusTransitionActor } from './event-lifecycle-service';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type { LockTimeService } from './lock-time-service';
+import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { SeasonCompetitionStatusService } from './season-competition-status-service';
 
 export interface SlotStatusServiceDeps {
@@ -52,8 +53,12 @@ export interface SlotStatusServiceDeps {
   contests: Pick<ContestRepository, 'countCoveringSeasonSlot' | 'countFinishingWithSeasonSlot'>;
   /** The one writer of lock times (#3077): a test slot started by hand locks in the same request (#3078). */
   locks: Pick<LockTimeService, 'refreshEventLocks'>;
+  /** The one writer of slot tiebreaker games (#2048): a test slot started by hand may start its chosen game. */
+  tiebreakers: Pick<SlotTiebreakerService, 'refresh'>;
   /** The one writer of Season competition status (#2158): a slot a root admin moves moves its competition in the same request (#3111). */
-  competitions: Pick<SeasonCompetitionStatusService, 'refreshOfEvent'>;
+  competitions: Pick<SeasonCompetitionStatusService, 'refreshOfEvent' | 'refreshCompetition'>;
+  /** The unplayed week's cancel and its competition's move, one unit of work: the events sync commits each write (#3111). */
+  unitOfWork: UnitOfWork;
   logger?: FastifyBaseLogger;
   now: Clock;
 }
@@ -222,7 +227,12 @@ export class SlotStatusService {
     // Counted once the guarded write holds the slot's row, in the request's unit of work: the
     // contests it answers are those its follow-ups, written with the move, then reach.
     const [consequence] = await this.consequencesOf(eventSlot, [target]);
-    if (startsNow) await this.deps.locks.refreshEventLocks(sportEventId);
+    if (startsNow) {
+      // What a reschedule moves (`EventWrite.SLOTS_RESCHEDULED`): not through `EventDerivations`,
+      // whose system refresh of the slots from their Matches would move back the slot the admin set.
+      await this.deps.locks.refreshEventLocks(sportEventId);
+      await this.deps.tiebreakers.refresh(sportEventId);
+    }
     followUps.queued();
     this.deps.logger?.info(
       { action: 'events.slotStatus.setByAdmin', userId: actorUserId, data: { sportEventId, seasonSlotId, from: slot.status, to: toStatus } },
@@ -312,12 +322,16 @@ export class SlotStatusService {
   async cancelUnplayedWeek(seasonSlotId: string): Promise<boolean> {
     const slot = await this.deps.slots.findUnplayedCandidate(seasonSlotId);
     if (slot === null) return false;
-    const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.SEASON_SLOT_FOUND_UNPLAYED, ...slot });
-    const moved = await this.deps.slots.cancelUnplayed(seasonSlotId, followUps.jobs, this.deps.now());
-    if (!moved) return false;
-    followUps.queued();
-    this.deps.logger?.info({ action: 'events.slotStatus.cancelledUnplayed', data: slot }, 'Cancelled a Season slot whose feed lists no game in it');
-    return true;
+    return this.deps.unitOfWork.run(async () => {
+      const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.SEASON_SLOT_FOUND_UNPLAYED, ...slot });
+      const moved = await this.deps.slots.cancelUnplayed(seasonSlotId, followUps.jobs, this.deps.now());
+      if (!moved) return false;
+      followUps.queued();
+      // No event plays the slot, so its competition moves here, not by an event's derivation (#3111).
+      await this.deps.competitions.refreshCompetition(slot.seasonCompetitionId);
+      this.deps.logger?.info({ action: 'events.slotStatus.cancelledUnplayed', data: slot }, 'Cancelled a Season slot whose feed lists no game in it');
+      return true;
+    });
   }
 
   /**

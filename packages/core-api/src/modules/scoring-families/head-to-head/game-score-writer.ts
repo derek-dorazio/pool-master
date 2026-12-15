@@ -98,6 +98,7 @@ import { ADMIN_OVERRIDE_FACT_POLICIES } from '../../admin-overrides/fact-policie
 import type { LiveScoreTargetEvent } from '../scoring-family-module';
 import type { SettledSlotCorrections } from '../settled-slot-corrections';
 import { holdsResult, storedResultSides, type MatchResultService } from './match-result-service';
+import { EventWrite } from '../../events/event-derivations';
 
 export interface GameScoreWriterDeps {
   providerId: string;
@@ -316,8 +317,22 @@ export async function writeGameScores(
   return {
     updatesReturned: games.length,
     updatesPersisted: persisted,
-    // A result recorded or a live status moved moves the event's slots (#2013): the publisher derives them after the batch (#3111).
-    statusMoved: resultsRecorded || live.length > 0,
+    // What the batch changed in each event it reached, as the domain events above name it: the
+    // publisher derives each after the batch (#3111). A result recorded moves its match's status and
+    // decides its game (`MatchResultService.recordResult`).
+    changed: [
+      ...[...placement.gamesChangedEventIds].map((changedEventId) => ({ sportEventId: changedEventId, wrote: [EventWrite.GAMES_CHANGED] })),
+      ...[...placement.movedFromEventIds].map((movedFromEventId) => ({ sportEventId: movedFromEventId, wrote: [EventWrite.GAMES_POSTPONED_OR_MOVED] })),
+      {
+        sportEventId,
+        wrote: [
+          ...(periods.decided.length > 0 ? [EventWrite.GAME_DECIDED] : []),
+          ...(resultsRecorded ? [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED] : []),
+          ...(live.length > 0 ? [EventWrite.MATCH_STATUS_MOVED] : []),
+          ...(live.some((write) => write.status === MatchStatus.POSTPONED) ? [EventWrite.GAMES_POSTPONED_OR_MOVED] : []),
+        ],
+      },
+    ],
     updatesSkipped: games.length - persisted,
     writeDiagnostics: summarizeSyncWriteRows([...rows, ...periods.overrideRows]),
     gameFindings: [...placement.findings, ...periods.disagree.map((providerValue) => ({ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue }))],

@@ -206,6 +206,7 @@ export function createRaceResultService(
 export function createSportEventBracketService(
   ports: Pick<EventPorts, 'bracketSeats' | 'contestEntryRoundMatchPredictions' | 'contests' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEvents'>,
   domainEvents: Pick<DomainEvents, 'collect'>,
+  derivations: Pick<EventDerivations, 'afterWrite'>,
   logger?: FastifyBaseLogger,
 ): SportEventBracketService {
   return new SportEventBracketService({
@@ -218,6 +219,7 @@ export function createSportEventBracketService(
     predictions: ports.contestEntryRoundMatchPredictions,
     contests: ports.contests,
     domainEvents,
+    derivations,
     logger,
   });
 }
@@ -367,15 +369,15 @@ export function createSportEventServices(
   playerFieldRows: SportEventParticipantServiceDeps['playerFieldRows'],
   /** The app's one event field cache, built in index.ts (#1163). */
   fieldCache: EventFieldCache,
-  /** The event's derived facts, written in the unit of work of each result write (#3111). */
-  derivations: Pick<EventDerivations, 'afterWrite'>,
+  /** The event's derived facts, written in the unit of work of each write that moves them (#3111). */
+  derivations: Pick<EventDerivations, 'afterWrite' | 'writeAndDerive'>,
 ): SportEventServices {
   const sports = ports.sports;
   const sportLeagues = ports.sportLeagues;
   const events = ports.sportEvents;
 
   const rounds = new SportEventRoundService({ rounds: ports.sportEventRounds, logger });
-  const bracket = createSportEventBracketService(ports, domainEvents, logger);
+  const bracket = createSportEventBracketService(ports, domainEvents, derivations, logger);
   const seats = new BracketSeatService({
     now: systemClock,
     seats: ports.bracketSeats,
@@ -390,6 +392,7 @@ export function createSportEventServices(
   const sportEventService = new SportEventService({
     now: systemClock,
     sportEvents: events,
+    derivations,
     sportLeagues,
     sports,
     templates: ports.contestConfigTemplates,
@@ -415,6 +418,7 @@ export function createSportEventServices(
     field: createSportEventParticipantService(ports, domainEvents, playerFieldRows, fieldCache, logger),
     providerGames: new ProviderGameSlateService({
       sportEvents: events,
+      derivations,
       matches: ports.sportEventRoundMatches,
       games: ports.sportEventRoundMatchGames,
       field: ports.sportEventParticipants,
@@ -446,6 +450,7 @@ export function createSportEventServices(
       sportEvents: events,
       matches: ports.sportEventRoundMatches,
       bracket,
+      derivations,
       games: ports.sportEventRoundMatchGames,
       overrides: ports.adminOverrides,
       entries: overrideEntries,

@@ -2,13 +2,14 @@
  * The one write of a synced Game's kickoff in a root admin's name (#3281): an entry, a removed
  * fill, which clears it. The kickoff's owner is `gameKickoffOf`'s: the Match for Game 1 (the
  * bracket's one match edit writes it), the Game itself for a later game of a series (the Game
- * write the feed uses), each with the follow-ups of any Game write (its slot dated again,
- * `SPORT_EVENT_GAMES_CHANGED`).
+ * write the feed uses), each with the follow-ups of any Game write (`SPORT_EVENT_GAMES_CHANGED`) and
+ * the facts a Game change moves, its slot's dates, locks and tiebreaker game among them (#3111).
  */
 import type { SportEventRoundMatchGameRepository } from '@poolmaster/shared/db';
 import { matchPlaceOf, type FactSource, type SportEventRoundMatch, type SportEventRoundMatchGame, type StartWithPrecision } from '@poolmaster/shared/domain';
 import { combineJobsForWrite } from '../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../domain-events';
+import { EventWrite, type EventDerivations } from './event-derivations';
 import type { SportEventBracketService } from './sport-event-bracket-service';
 
 export interface GameKickoffWriterDeps {
@@ -17,6 +18,8 @@ export interface GameKickoffWriterDeps {
   /** A later Game's kickoff is its own: the Game write the feed uses. */
   games: Pick<SportEventRoundMatchGameRepository, 'applySync'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
+  /** The facts a Game's new kickoff moves, derived in the write's unit of work (#3111). */
+  derivations: Pick<EventDerivations, 'afterWrite'>;
 }
 
 /** Sets the Game's kickoff to `kickoff`, or clears it for null, as the admin named in `source`. */
@@ -45,4 +48,5 @@ export async function writeAdminGameKickoff(
     enterableFacts: { source, at, overrideEffects: [] },
   }, gamesChanged.jobs);
   gamesChanged.queued();
+  await deps.derivations.afterWrite(sportEventId, [EventWrite.GAMES_CHANGED]);
 }

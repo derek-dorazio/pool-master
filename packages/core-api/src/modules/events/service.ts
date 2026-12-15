@@ -86,6 +86,7 @@ import {
   type TestDataFactSource,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
+import { EventWrite, type EventDerivations } from './event-derivations';
 import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks, manualReleaseBlockers } from './release-checks';
 import type { EventLifecycleService, SportEventStatusTransitionActor } from './event-lifecycle-service';
 import type { BracketSeatService } from './bracket-seat-service';
@@ -343,6 +344,8 @@ function isSlotConflict(error: unknown): boolean {
 
 export interface SportEventServiceDeps {
   sportEvents: SportEventRepository;
+  /** What a create, a release, a switch-on or the events sync moves in each event, derived in the write's unit of work (#3111). */
+  derivations: Pick<EventDerivations, 'afterWrite' | 'writeAndDerive'>;
   sportLeagues: SportLeagueRepository;
   sports: SportRepository;
   /** The contest types each event's sport league offers: its active templates' (#2020). */
@@ -510,6 +513,7 @@ export class SportEventService {
       },
       rounds: dailyRoundSchedule(rounds, dates.startDate),
     }], slots));
+    await this.deps.derivations.afterWrite(summary.event.id, [EventWrite.EVENT_CREATED]);
 
     this.deps.logger?.info(
       { sportEventId: summary.event.id, sportLeagueId: sportLeague.id, sportLeagueSeasonId: found.sportLeagueSeasonId, seasonSlotIds: slots.map((slot) => slot.id), rounds },
@@ -732,27 +736,36 @@ export class SportEventService {
         }));
       }
     }
-    const written = await this.createEditions(sportLeague, editions);
-    // A new event's lock job is written with the event, before its slots' first dates: a worker can
-    // run it in between and find no start. Its dated slots raise the reschedule with their dates, so
-    // the job runs again once they are written, as for any other event's (#3078). Writing the event
-    // and its slots' dates in one write (#3111) is the root fix, and makes this reschedule unneeded.
-    const datedSlotIds = new Set(slotDates.map((dated) => dated.seasonSlotId));
-    written.forEach(({ event }, index) => {
-      if ((editionSlotIds[index] ?? []).some((seasonSlotId) => datedSlotIds.has(seasonSlotId))) rescheduledEvents.add(event.id);
-    });
-    const rescheduled = rescheduledEvents.size === 0 ? NO_JOBS_FOR_WRITE
-      : await this.deps.domainEvents.collect({
-        type: DomainEventType.SEASON_SLOTS_RESCHEDULED,
-        events: [...rescheduledEvents].map((sportEventId) => ({ sportEventId })),
+    // The new events, their slots' dates and what both move (each event's locks and tiebreaker
+    // games, #3078) are one unit of work (#3111): each event derives once, after its slots are dated,
+    // so a new event's locks read its first starts. The sync commits each write, so a derivation that
+    // failed after its write committed would never run again.
+    const { written } = await this.deps.derivations.writeAndDerive(async () => {
+      const editionsWritten = await this.createEditions(sportLeague, editions);
+      const datedSlotIds = new Set(slotDates.map((dated) => dated.seasonSlotId));
+      editionsWritten.forEach(({ event }, index) => {
+        if ((editionSlotIds[index] ?? []).some((seasonSlotId) => datedSlotIds.has(seasonSlotId))) rescheduledEvents.add(event.id);
       });
-    await this.deps.seasons.recordSyncedSlots({
-      jobs: rescheduled.jobs,
-      eventSlots,
-      slotDates,
-      confirmedWindows: [...confirmedWindows],
+      const rescheduled = rescheduledEvents.size === 0 ? NO_JOBS_FOR_WRITE
+        : await this.deps.domainEvents.collect({
+          type: DomainEventType.SEASON_SLOTS_RESCHEDULED,
+          events: [...rescheduledEvents].map((sportEventId) => ({ sportEventId })),
+        });
+      await this.deps.seasons.recordSyncedSlots({
+        jobs: rescheduled.jobs,
+        eventSlots,
+        slotDates,
+        confirmedWindows: [...confirmedWindows],
+      });
+      rescheduled.queued();
+      return {
+        written: editionsWritten,
+        changed: [
+          ...editionsWritten.map(({ event }) => ({ sportEventId: event.id, wrote: [EventWrite.EVENT_CREATED] })),
+          ...[...rescheduledEvents].map((sportEventId) => ({ sportEventId, wrote: [EventWrite.SLOTS_RESCHEDULED] })),
+        ],
+      };
     });
-    rescheduled.queued();
     // A slate's events are found by Season and slot, so an id one still holds at this provider (an
     // older slate's or a week's) names nothing and goes (#2338).
     if (slateEvents.size > 0) await this.deps.sportEvents.deleteProviderRefs(input.providerId, [...slateEvents.keys()]);
@@ -1045,7 +1058,8 @@ export class SportEventService {
     const written = combineJobsForWrite(
       told,
       await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }),
-      // Switched back on, the event and its slots catch up with the Matches that went on without them (#2013).
+      // Switched back on, the event and its slots catch up with the Matches that went on without them
+      // (#2013), derived after the write (#3111); the event stays raised for its actions.
       updates.autoLifecycleEnabled === true && !autoLifecycleEnabled
         ? await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON, sportEventId })
         : NO_JOBS_FOR_WRITE,
@@ -1056,6 +1070,7 @@ export class SportEventService {
     // practice they don't fail here.
     await this.deps.sportEvents.update(sportEventId, updates, written.jobs.length > 0 ? { jobs: written.jobs } : undefined);
     written.queued();
+    if (updates.autoLifecycleEnabled === true && !autoLifecycleEnabled) await this.deps.derivations.afterWrite(sportEventId, [EventWrite.LIFECYCLE_RESUMED]);
     if (shiftMs !== 0) {
       await this.deps.rounds.shiftSchedule(sportEventId, shiftMs);
       await this.deps.contests.recheckReminders({ sportEventId }, this.now());
@@ -1066,7 +1081,7 @@ export class SportEventService {
   /**
    * "Release for contests" (#431): DRAFT → SCHEDULED, after which commissioners can build
    * contests on the event and its tiers and prices are locked for good; its status then follows
-   * its slots (`refresh-released-event-status`), so an event released late lands where its slots
+   * its slots, derived with the release (#3111), so an event released late lands where its slots
    * are (#2049). 409 SPORT_EVENT_NOT_DRAFT once released; 422 SPORT_EVENT_NOT_READY while a ready
    * check that holds every release fails: its field is empty, any active participant has no tier,
    * any tier has no active participant (no entry could pick from it), its prices are not assigned
@@ -1101,8 +1116,8 @@ export class SportEventService {
     // The admin's judgement replaces the automatic one: no stored hold outlives the release, which
     // clears it with the status.
     const released = await this.release(sportEventId, { type: 'ROOT_ADMIN' }, null);
-    // A release moves only the status (its follow-ups are jobs), so the counts and slots read for
-    // its checks still hold: the answer is the released event with them, not a second read.
+    // A release moves only statuses, so the counts and slots read for its checks still hold: the
+    // answer is the released event with them.
     return { ...summary, event: { ...released, autoReleaseCheck: undefined } };
   }
 
@@ -1170,8 +1185,11 @@ export class SportEventService {
       actor,
       release: { autoReleaseCheck },
     });
+    // A draft does not follow its slots, so a late release catches up with the Matches played
+    // while it was held (#2049), in the release's unit of work (#3111).
+    const derived = await this.deps.derivations.afterWrite(sportEventId, [EventWrite.LIFECYCLE_RESUMED]);
     this.deps.logger?.info({ sportEventId }, 'Released sport event for contests');
-    return sportEvent;
+    return derived.eventStatus === 0 ? sportEvent : this.requireEvent(sportEventId);
   }
 
   /**
@@ -1321,8 +1339,7 @@ export class SportEventService {
   ): Promise<SportEventAdminSummary[]> {
     if (editions.length === 0) return [];
     let events: SportEvent[];
-    // Each new event's slots and Games lock once the lock-time job works them out (#3078): its job
-    // is written with the events, so it needs their ids first.
+    // Each new event's slots and Games lock once its creator derives it (`EventWrite.EVENT_CREATED`, #3078, #3111).
     const ids = editions.map(() => randomUUID());
     const created = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENTS_CREATED, sportEventIds: ids });
     try {

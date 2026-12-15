@@ -34,7 +34,7 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
-import type { EventDerivations } from '../../events/event-derivations';
+import { EventWrite, type EventDerivations } from '../../events/event-derivations';
 import type {
   BracketStandingWrite,
   GameSideScoreWrite,
@@ -205,6 +205,9 @@ function withSideScores(game: SportEventRoundMatchGame, scores: readonly GameSid
 /** Whether a loaded game sends its winner on to a later match. */
 const linksOn = (match: SportEventRoundMatch): boolean => match.advancesToMatchId !== null;
 
+/** Every result or cancellation `write` makes moves its match's status and decides its game (`decided`). */
+const RESULT_WRITE = [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED];
+
 /**
  * Every team's standing in a week of games that forms no bracket, one row per team: no place, since
  * a week has no winner of its own, and COMPLETE once every game the team plays in the week is played
@@ -296,7 +299,7 @@ export class MatchResultService {
       throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} was cancelled, so it has no score.`, 'MATCH_CANCELLED', 409);
     }
     const after = await this.writeResult(sportEvent, bracket, match, place, input);
-    await this.deps.derivations.afterWrite(sportEventId);
+    await this.deps.derivations.afterWrite(sportEventId, RESULT_WRITE);
     return after;
   }
 
@@ -433,7 +436,7 @@ export class MatchResultService {
     const jobs = await this.decided(sportEventId, match.id, gameOne === null ? [] : [gameOne.id], this.deps.now());
     const after = await this.write(sportEventId, bracket, result, [], jobs.jobs);
     jobs.queued();
-    await this.deps.derivations.afterWrite(sportEventId);
+    await this.deps.derivations.afterWrite(sportEventId, RESULT_WRITE);
     this.deps.logger?.info({ sportEventId, ...place }, 'Cancelled a game');
     return after;
   }

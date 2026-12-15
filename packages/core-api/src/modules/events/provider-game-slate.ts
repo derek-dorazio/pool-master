@@ -1,4 +1,5 @@
 import type { FastifyBaseLogger } from 'fastify';
+import { EventWrite, type EventDerivations } from './event-derivations';
 import { randomUUID } from 'node:crypto';
 import type {
   AdminOverrideRepository,
@@ -162,8 +163,10 @@ export interface ProviderGameSlateDeps {
   /** Where a fill the feed's kickoff replaced is flagged for a root admin. */
   findings: Pick<ProviderSyncFindingService, 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
   now: Clock;
-  /** What follows a series' later Game given a kickoff (#2773): its slots dated again from their Games. */
+  /** What follows a series' later Game given a kickoff (#2773). */
   domainEvents: Pick<DomainEvents, 'collect'>;
+  /** The slate's writes and the facts they move, in one unit of work (#3111). */
+  derivations: Pick<EventDerivations, 'writeAndDerive'>;
   logger?: FastifyBaseLogger;
 }
 
@@ -271,10 +274,15 @@ export class ProviderGameSlateService {
     const ownInput: PairedSlateInput = { ...input, games: fieldRowOf.onField };
     const kickoffs = await this.kickoffOverrides(event.id);
     const eventRounds: EventRounds = { ...rounds, seatsFed };
-    const outcome = await this.syncMatches(event, ownInput, teamless, fieldRowOf.rowOf, eventRounds, kickoffs);
-    if (outcome.outcome !== 'UNCHANGED') await this.dateRoundsByKickoff(event.id);
-    await this.mapProviderGames(event, ownInput, fieldRowOf.rowOf, kickoffs, eventRounds);
-    await this.recordKickoffOverrides(event, input.providerId, kickoffs);
+    // The slate's writes and what they move are one unit of work (#3111): the sync job commits each
+    // write, so a derivation that failed after its write committed would never run again.
+    const { outcome } = await this.deps.derivations.writeAndDerive(async () => {
+      const synced = await this.syncMatches(event, ownInput, teamless, fieldRowOf.rowOf, eventRounds, kickoffs);
+      if (synced.outcome !== 'UNCHANGED') await this.dateRoundsByKickoff(event.id);
+      const kicksOff = await this.mapProviderGames(event, ownInput, fieldRowOf.rowOf, kickoffs, eventRounds);
+      await this.recordKickoffOverrides(event, input.providerId, kickoffs);
+      return { outcome: synced, changed: kicksOff ? [{ sportEventId: event.id, wrote: [EventWrite.GAMES_CHANGED] }] : [] };
+    });
     return outcome;
   }
 
@@ -307,9 +315,10 @@ export class ProviderGameSlateService {
    * a series' later Game the start the feed lists for it (#2773): its kickoff, which its slot is
    * dated from (`gameKickoffOf`). Game 1's kickoff is its match's, which the match sync writes.
    */
-  private async mapProviderGames(event: SportEvent, input: PairedSlateInput, fieldRowOf: (teamExternalId: string) => string, kickoffs: KickoffOverrides, eventRounds: EventRounds): Promise<void> {
+  /** Answers whether a Game was given a kickoff or a new one, which moves what `EventWrite.GAMES_CHANGED` reaches. */
+  private async mapProviderGames(event: SportEvent, input: PairedSlateInput, fieldRowOf: (teamExternalId: string) => string, kickoffs: KickoffOverrides, eventRounds: EventRounds): Promise<boolean> {
     const providerGameIds = input.games.flatMap((game) => game.games.map((each) => each.providerGameId));
-    if (providerGameIds.length === 0) return;
+    if (providerGameIds.length === 0) return false;
     const providerCode = requireProviderCodeOfSourceId(input.providerId);
     const [matches, stored, held] = await Promise.all([
       this.deps.matches.findBySportEvent(event.id),
@@ -347,8 +356,8 @@ export class ProviderGameSlateService {
         mapped.push({ sportEventRoundMatchGameId: id, externalId: providerGameId });
       }
     }
-    if (mapped.length === 0 && rescheduled.length === 0) return;
-    // A new Game with a kickoff, or a moved one, moves its slot's dates: the write carries the job that dates them again.
+    if (mapped.length === 0 && rescheduled.length === 0) return false;
+    // A new Game with a kickoff, or a moved one, moves its slot's dates, derived with the slate's writes.
     const kicksOff = rescheduled.length > 0 || created.some((each) => each.scheduledDate !== null);
     const gamesChanged = kicksOff ? await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_GAMES_CHANGED, sportEventId: event.id }) : undefined;
     // The overrides the kickoffs met are written when the sync ends (`recordKickoffOverrides`), Game 1's with them.
@@ -358,6 +367,7 @@ export class ProviderGameSlateService {
     }, gamesChanged?.jobs);
     gamesChanged?.queued();
     this.deps.logger?.info({ sportEventId: event.id, providerId: input.providerId, mapped: mapped.length, created: created.length, rescheduled: rescheduled.length }, 'Mapped a synced event\'s provider games to its Games');
+    return kicksOff;
   }
 
   /**

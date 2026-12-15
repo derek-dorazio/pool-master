@@ -17,7 +17,7 @@
  * are the outcome, and callers read those.
  */
 
-import type { EventDerivations } from '../../events/event-derivations';
+import type { EventChange, EventDerivations } from '../../events/event-derivations';
 import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import {
@@ -74,10 +74,11 @@ export interface LiveScorePersistenceResult {
   updatesSkipped: number;
   writeDiagnostics: SyncWriteDiagnostics;
   /**
-   * Whether the write moved a Match or Game's status, or recorded the feed's final word on the
-   * event (#3111): the publisher then derives the event once (`EventDerivations`).
+   * What the write changed in each event it reached: a Match or Game's status moved, a Game
+   * decided, placed or moved, or the feed's final word on the event recorded (#3111). The publisher
+   * derives each such event once (`EventDerivations.writeAndDerive`); an empty list derives none.
    */
-  statusMoved: boolean;
+  changed: readonly EventChange[];
   /**
    * The feed's participant ids the write skipped because no participant is mapped to them
    * (#1999). The publisher raises an UNMAPPED_PARTICIPANT finding for each.
@@ -158,7 +159,7 @@ export async function publishLiveScoreUpdate(
       updatesPersisted: 0,
       updatesSkipped: updatesReturned,
       writeDiagnostics: emptySyncWriteDiagnostics(),
-      statusMoved: false,
+      changed: [],
     };
   }
 
@@ -179,7 +180,7 @@ export async function publishLiveScoreUpdate(
       updatesPersisted: 0,
       updatesSkipped: updatesReturned,
       writeDiagnostics: emptySyncWriteDiagnostics(),
-      statusMoved: false,
+      changed: [],
     };
   }
 
@@ -211,14 +212,14 @@ export async function publishLiveScoreUpdate(
       updatesPersisted: 0,
       updatesSkipped: updatesReturned,
       writeDiagnostics: emptySyncWriteDiagnostics(),
-      statusMoved: false,
+      changed: [],
     };
   }
   try {
-    // A status the batch moved moves the event's slots, its status and its competitions in one
-    // derivation (#3111), never one per game the batch decided, in the batch's unit of work: a
-    // derivation that fails takes the batch back with it, and the next tick writes both.
-    const written = await deps.derivations.writeAndDerive(sportEvent.id, write);
+    // What the batch changed is derived once per event it reached (#3111), never once per game it
+    // decided, in the batch's unit of work: a derivation that fails takes the batch back with it,
+    // and the next tick writes both.
+    const written = await deps.derivations.writeAndDerive(write);
     // The scores are saved: a finding that fails to raise is logged and the write's result stands,
     // so the sync run is not failed or retried for a side record. The next sync raises it again.
     try {
