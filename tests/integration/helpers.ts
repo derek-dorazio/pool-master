@@ -18,6 +18,7 @@ import { PrismaClient, type Prisma } from '@prisma/client';
 import { separateRelationLoads } from '../../packages/core-api/src/core/relation-load-strategy';
 import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, unitOfWork, unitOfWorkClient } from '../../packages/core-api/src/core/unit-of-work';
 import { PrismaUnitOfWork } from '../../packages/core-api/src/adapters/prisma-unit-of-work';
+import { GamePlayerScoreService } from '../../packages/core-api/src/modules/player-scores/game-player-score-service';
 import jwt from 'jsonwebtoken';
 import { randomUUID } from 'crypto';
 import bcrypt from 'bcryptjs';
@@ -517,13 +518,25 @@ export function integrationSeasonCompetitionStatuses(
   });
 }
 
+/**
+ * The box score writer's scoring as index.ts wires it (#3118): the one scorer of players' Game
+ * points, run in the stat write's unit of work.
+ */
+export function integrationBoxScoreScoring(prisma: PrismaClient = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): { scores: GamePlayerScoreService; unitOfWork: PrismaUnitOfWork } {
+  const ports = integrationAdapters(prisma);
+  return {
+    scores: new GamePlayerScoreService({ now: () => new Date(), scores: ports.gamePlayerScores, stats: ports.gamePlayerStats, domainEvents }),
+    unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
+  };
+}
+
 /** EMAIL_CONFIG's defaults, for event services a test builds with no settings of its own (#1735). */
 export const integrationEmailConfig = (): EmailConfig => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
 
 /** The event services over `integrationEventLifecycle`, for a test of the services themselves. */
 export function integrationSportEventServices(prisma: PrismaClient = getAppPrisma(), providers?: SportDataProviderLookup): SportEventServices {
   const domainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
-  return createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache, integrationEventDerivations(prisma, { domainEvents }), true);
+  return createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache, integrationEventDerivations(prisma, { domainEvents }), true, integrationBoxScoreScoring(prisma, domainEvents));
 }
 
 /**

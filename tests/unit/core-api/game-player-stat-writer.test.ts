@@ -1,15 +1,16 @@
 import type { GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatPlayer } from '../../../packages/shared/db';
-import { BackgroundJobType, JobTrigger, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportStat, type ProviderSyncFindingRaise } from '../../../packages/shared/domain';
+import { ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportStat, type ProviderSyncFindingRaise } from '../../../packages/shared/domain';
 import { GamePlayerStatWriter } from '../../../packages/core-api/src/modules/ingestion/stats/game-player-stat-writer';
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
-import type { DomainEvent } from '../../../packages/core-api/src/modules/domain-events/domain-event';
+import type { ScoreGamesInput } from '../../../packages/core-api/src/modules/player-scores/game-player-score-service';
 import type { UnmappedFeedParticipant } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 
 /**
  * The box score writer (#2026, #2340): each line goes on its player's own side; else the side their
  * stored rows in the Game are on; else, first time, the side of the team the feed's line names, the
  * same rule in every sport. A first line on no side of the Game is refused with a finding; only the
- * players whose lines place are rewritten, and only Games whose rows changed.
+ * players whose lines place are rewritten, and only Games whose rows changed, whose players are
+ * scored in the same unit of work (#3118).
  */
 
 const SEASON = 'season-2026';
@@ -95,11 +96,14 @@ class InMemoryStats implements GamePlayerStatRepository {
     return Promise.resolve(this.rows.filter((row) => gameIds.includes(row.sportEventRoundMatchGameId)));
   }
 
-  readonly jobsWritten: unknown[] = [];
+  /** Whether a unit of work is open: set by the harness's unit of work. */
+  inUnit = false;
+  /** Whether each stat write ran inside a unit of work. */
+  readonly writesInUnit: boolean[] = [];
 
-  replaceGameStats(input: { sportEventRoundMatchGameIds: readonly string[]; rows: readonly GamePlayerStatRow[]; jobs: readonly unknown[] }): Promise<void> {
+  replaceGameStats(input: { sportEventRoundMatchGameIds: readonly string[]; rows: readonly GamePlayerStatRow[] }): Promise<void> {
     this.calls.push(`replaceGameStats:${input.sportEventRoundMatchGameIds.join(',')}`);
-    this.jobsWritten.push(...input.jobs);
+    this.writesInUnit.push(this.inUnit);
     this.rows = [...this.rows.filter((row) => !input.sportEventRoundMatchGameIds.includes(row.sportEventRoundMatchGameId)), ...input.rows];
     return Promise.resolve();
   }
@@ -118,15 +122,28 @@ function harness() {
   const moved: Array<{ kind: string; sportLeagueId: string; subjects: ReadonlyArray<{ sportEventId: string; providerValue: string; participantId: string | null }> }> = [];
   const unmapped: UnmappedFeedParticipant[] = [];
   const closed: Array<{ kind: string; sportLeagueId: string; sportEventId: string; providerValues: readonly string[] }> = [];
-  const collected: DomainEvent[] = [];
-  let queued = 0;
+  /** Each scoring the writer asked for, and whether it ran in the unit of work its stat write did. */
+  const scored: Array<ScoreGamesInput & { inUnit: boolean }> = [];
+  const units: string[] = [];
   const writer = new GamePlayerStatWriter({
     stats,
-    domainEvents: {
-      collect: (event) => {
-        collected.push(event);
-        return Promise.resolve({ jobs: [{ type: BackgroundJobType.SCORE_GAME_PLAYERS, payload: { event: event.type }, start: { trigger: JobTrigger.SCHEDULE } }], queued: () => { queued += 1; } });
+    scores: {
+      scoreGames: (input) => {
+        scored.push({ ...input, inUnit: stats.inUnit });
+        return Promise.resolve({ gamesScored: input.sportEventRoundMatchGameIds.length, rowsWritten: 0 });
       },
+    },
+    unitOfWork: {
+      run: async (work) => {
+        units.push('run');
+        stats.inUnit = true;
+        try {
+          return await work();
+        } finally {
+          stats.inUnit = false;
+        }
+      },
+      runApart: () => Promise.reject(new Error('The writer never commits apart')),
     },
     findings: {
       raise: (raises) => { raised.push(...raises); return Promise.resolve(); },
@@ -137,7 +154,7 @@ function harness() {
     },
   });
   const write = (games: StatGame[], lines: ProviderPlayerGameStats[], readStartedAt = READ_STARTED_AT) => writer.write({ sportLeagueId: 'league-nfl', providerCode: ProviderCode.BALLDONTLIE, providerSourceId: 'balldontlie', games, lines, readStartedAt });
-  return { stats, players, raised, unmapped, moved, closed, write, collected, queuedCount: () => queued };
+  return { stats, players, raised, unmapped, moved, closed, write, scored, units };
 }
 
 describe('GamePlayerStatWriter', () => {
@@ -160,30 +177,24 @@ describe('GamePlayerStatWriter', () => {
     expect(stats.calls).toEqual(['findStatPlayers', 'findStatTeams', 'findGameStats', 'replaceGameStats:game-1,game-2']);
   });
 
-  it('says which Games of which event changed, and writes the jobs that follow with the rows, so their players are scored again', async () => {
-    const { stats, write, collected, queuedCount } = harness();
+  it('scores the players of the Games whose rows changed, once for all of them, in the unit of work that writes the rows', async () => {
+    const { stats, write, scored, units } = harness();
 
     await write(week, box);
 
-    expect(collected).toEqual([{
-      type: 'GAME_PLAYER_STATS_CHANGED',
-      sportLeagueId: 'league-nfl',
-      events: [{ sportEventId: 'event-week-12', sportEventRoundMatchGameIds: ['game-1', 'game-2'], finalBoxScoreGameIds: [] }],
-    }]);
-    expect(stats.jobsWritten).toEqual([expect.objectContaining({ type: BackgroundJobType.SCORE_GAME_PLAYERS, payload: { event: 'GAME_PLAYER_STATS_CHANGED' } })]);
-    expect(queuedCount()).toBe(1);
+    expect(scored).toEqual([{ sportLeagueId: 'league-nfl', sportEventRoundMatchGameIds: ['game-1', 'game-2'], finalBoxScoreGameIds: [], inUnit: true }]);
+    expect(stats.writesInUnit).toEqual([true]);
+    expect(units).toEqual(['run']);
   });
 
-  it('says nothing changed and queues no scoring when the feed sends the same box score again', async () => {
-    const { stats, write, collected } = harness();
+  it('scores nothing when the feed sends the same box score again', async () => {
+    const { write, scored } = harness();
     await write(week, box);
-    collected.length = 0;
-    stats.jobsWritten.length = 0;
+    scored.length = 0;
 
     await write(week, box);
 
-    expect(collected).toEqual([]);
-    expect(stats.jobsWritten).toEqual([]);
+    expect(scored).toEqual([]);
   });
 
   it('rewrites only the Game whose box score changed, and none when the feed says the same again', async () => {
@@ -307,11 +318,10 @@ describe('GamePlayerStatWriter', () => {
   });
 
   it('still writes a changed box score of a Game a settled player-pick contest covers, raising one STATS_CHANGED_AFTER_SETTLEMENT warning for that Game, naming its Season slot', async () => {
-    const { stats, raised, write, collected } = harness();
+    const { stats, raised, write } = harness();
     const settled = [headToHeadGame('game-1', '7001', CHIEFS, BILLS, true), week[1]];
     await write(settled, box);
     raised.length = 0;
-    collected.length = 0;
 
     const counts = await write(settled, [line('7001', '33', [{ stat: SportStat.PASSING_TOUCHDOWNS, value: 4 }, { stat: SportStat.PASSING_YARDS, value: 291 }]), box[1], line('7002', '8', [{ stat: SportStat.RUSHING_YARDS, value: 121 }])]);
 
@@ -379,36 +389,29 @@ describe('GamePlayerStatWriter', () => {
     const FINAL_AT = new Date('2026-12-06T20:30:00Z');
     const finalGame = (id: string, providerGameId: string, overrides: Partial<StatGame> = {}): StatGame => ({ ...headToHeadGame(id, providerGameId), completedAt: FINAL_AT, ...overrides });
 
-    it('names a Game final before the read began, read for the first time since, to be scored and marked final even when its box score did not change', async () => {
-      const { stats, write, collected } = harness();
+    it('scores a Game final before the read began, read for the first time since, and has it marked final, even when its box score did not change', async () => {
+      const { stats, write, scored } = harness();
       await write([headToHeadGame('game-1', '7001')], box);
-      collected.length = 0;
-      stats.jobsWritten.length = 0;
+      scored.length = 0;
 
       await write([finalGame('game-1', '7001')], box);
 
-      expect(collected).toEqual([{
-        type: 'GAME_PLAYER_STATS_CHANGED',
-        sportLeagueId: 'league-nfl',
-        events: [{ sportEventId: 'event-week-12', sportEventRoundMatchGameIds: [], finalBoxScoreGameIds: ['game-1'] }],
-      }]);
-      expect(stats.jobsWritten).toEqual([expect.objectContaining({ type: BackgroundJobType.SCORE_GAME_PLAYERS, payload: { event: 'GAME_PLAYER_STATS_CHANGED' } })]);
+      expect(scored).toEqual([{ sportLeagueId: 'league-nfl', sportEventRoundMatchGameIds: ['game-1'], finalBoxScoreGameIds: ['game-1'], inUnit: true }]);
+      expect(stats.writesInUnit).toEqual([true, true]);
     });
 
-    it('names a changed Game both to be scored and to be marked final', async () => {
-      const { write, collected } = harness();
+    it('scores a changed Game once and has it marked final', async () => {
+      const { write, scored } = harness();
 
       await write([finalGame('game-1', '7001')], box);
 
-      expect(collected).toEqual([expect.objectContaining({
-        events: [{ sportEventId: 'event-week-12', sportEventRoundMatchGameIds: ['game-1'], finalBoxScoreGameIds: ['game-1'] }],
-      })]);
+      expect(scored).toEqual([{ sportLeagueId: 'league-nfl', sportEventRoundMatchGameIds: ['game-1'], finalBoxScoreGameIds: ['game-1'], inUnit: true }]);
     });
 
     it('does not mark final a Game whose read began before it went final, one already marked, or one the feed sent no line for', async () => {
-      const { stats, write, collected } = harness();
+      const { write, scored } = harness();
       await write([headToHeadGame('game-1', '7001'), headToHeadGame('game-2', '7002', RAVENS, 'team-steelers')], box);
-      collected.length = 0;
+      scored.length = 0;
 
       await write([
         finalGame('game-1', '7001', { completedAt: READ_STARTED_AT }),
@@ -416,8 +419,7 @@ describe('GamePlayerStatWriter', () => {
         finalGame('game-3', '7003'),
       ], box);
 
-      expect(collected).toEqual([]);
-      expect(stats.jobsWritten).toHaveLength(1);
+      expect(scored).toEqual([]);
     });
   });
 
