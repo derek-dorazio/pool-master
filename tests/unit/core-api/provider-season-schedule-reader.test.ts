@@ -7,7 +7,6 @@ import {
 import { ProviderLeagueRefusedError, ProviderLeagueUnknownError, type SportDataProvider } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import type { SeasonSlateScope, SportLeagueFeedSource, SportLeagueRepository } from '@poolmaster/shared/db';
-import { setTestProviderCatalog } from '../../support/provider-catalog';
 
 function buildProviderEvent(overrides: Record<string, unknown> = {}) {
   return {
@@ -33,10 +32,6 @@ function buildProvider(overrides: Partial<SportDataProvider> = {}): SportDataPro
 /** BALLDONTLIE's id: a league's selected mapping names its provider by its row (#1997). */
 const SYNCED_PROVIDER = 'balldontlie';
 
-/** The provider leagues the rows the task holds list (#2063), each by its own id. */
-const providerLeagueOf = (code: string) => ({ provider: { id: 'provider-bdl', code: 'BALLDONTLIE' as const, name: 'BALLDONTLIE' }, league: { id: `provider-league-${code}`, code, name: code.toUpperCase(), statCorrectionHours: 120 } });
-beforeEach(() => setTestProviderCatalog(providerLeagueOf('pga'), providerLeagueOf('nfl')));
-
 /** A sport league as the reader reads it, with its selected provider mapping; null code: not synced. */
 function leagueRow(providerLeagueCode: string | null, extra: Record<string, unknown> = {}) {
   return {
@@ -44,7 +39,7 @@ function leagueRow(providerLeagueCode: string | null, extra: Record<string, unkn
     selectedProviderMapping: providerLeagueCode === null ? null : {
       id: 'mapping-1',
       providerLeagueId: `provider-league-${providerLeagueCode}`, providerLeagueCode, providerLeagueName: providerLeagueCode.toUpperCase(),
-      providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerId: providerSourceIdOf(ProviderCode.BALLDONTLIE),
+      providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerId: providerSourceIdOf(ProviderCode.BALLDONTLIE),
     },
   } as SportLeagueFeedSource;
 }
@@ -347,7 +342,7 @@ describe('ProviderSeasonScheduleReader.listBoxScores', () => {
 
 describe('ProviderSeasonScheduleReader at a provider league the league will switch to (#2032)', () => {
   const league = { name: 'NFL', sport: 'FOOTBALL' as const };
-  const mapping = { id: 'mapping-2', providerLeagueId: 'provider-league-2', providerLeagueCode: 'ncaaf', providerLeagueName: 'NCAAF', providerCode: 'BALLDONTLIE' as ProviderCode, providerName: 'BALLDONTLIE', providerId: SYNCED_PROVIDER };
+  const mapping = { id: 'mapping-2', providerLeagueId: 'provider-league-2', providerLeagueCode: 'ncaaf', providerLeagueName: 'NCAAF', providerCode: 'BALLDONTLIE' as ProviderCode, providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerId: SYNCED_PROVIDER };
   const reader = (provider: SportDataProvider) => new ProviderSeasonScheduleReader(prismaOf(null), registryWith(provider));
   const GAME = { providerGameId: 'g-1', providerEventId: 'w-1', startsAt: new Date('2026-09-10T00:20:00.000Z'), teams: ['17', '12'] };
   const PLAYER = { externalId: '33', name: 'Patrick Mahomes', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' };

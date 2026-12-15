@@ -272,6 +272,18 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     expect(screen.queryByTestId('root-admin-event-participant-dialog-status-ACTIVE')).not.toBeInTheDocument();
   });
 
+  it('says why there are no status buttons when the moves cannot be read, and offers none', async () => {
+    seed();
+    listEventParticipantStatusMovesMock.mockResolvedValue({ error: { error: { code: 'EVENT_PARTICIPANT_NOT_FOUND', message: 'The read failed.' } } });
+    renderPage();
+
+    const row = await screen.findByTestId('root-admin-event-field-row-sep-rory');
+    await userEvent.click(within(row).getByRole('button', { name: /Open details/ }));
+
+    expect(await screen.findByTestId('root-admin-event-participant-dialog-status-moves-error')).toHaveTextContent('They are not on this event\'s field.');
+    expect(screen.queryByTestId('root-admin-event-participant-dialog-status-WITHDRAWN')).not.toBeInTheDocument();
+  });
+
   it('withdraws a participant behind a confirmation that says first which contests\' leaderboards are rebuilt, sending the status to its own route', async () => {
     seed();
     setEventParticipantStatusMock.mockResolvedValue({ data: { sportEventParticipantId: 'sep-rory', consequence: null } });

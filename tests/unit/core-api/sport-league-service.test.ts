@@ -71,7 +71,7 @@ function registeredProviders(readLeagues: Partial<Record<ProviderCode, readonly 
 /** A league mapped to BALLDONTLIE's PGA TOUR and syncing from it. */
 const SYNCED_TO_PGA = {
   id: 'mapping-pga', providerLeagueId: 'pl-pga', providerLeagueCode: 'pga', providerLeagueName: 'PGA TOUR',
-  providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerId: 'balldontlie',
+  providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerId: 'balldontlie',
 };
 
 function participant(id: string, name: string): Participant {
@@ -432,7 +432,7 @@ describe('SportLeagueService — event sync', () => {
     const clear = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: synced });
     await clear.service.updateSportLeague('sl-pga', { syncProviderLeagueId: 'pl-pga' });
     expect(clear.deps.sportLeagues.update).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ syncProviderLeagueId: 'pl-pga' }));
-    expect(clear.deps.findings.resolveOpenBelowError).toHaveBeenCalledWith({ sportLeagueId: 'sl-pga', providerId: 'provider-balldontlie' }, expect.any(Date));
+    expect(clear.deps.findings.resolveOpenBelowError).toHaveBeenCalledWith({ sportLeagueId: 'sl-pga', providerId: 'provider-bdl' }, expect.any(Date));
     expect(blocked.deps.findings.resolveOpenBelowError).not.toHaveBeenCalled();
   });
 
