@@ -7,7 +7,7 @@
  * or names its champion.
  */
 
-import { MatchSideOutcome, SeasonCompetitionStatus, SeasonSlotStatus } from './enums';
+import { MatchSideOutcome, SeasonCompetitionStatus, SeasonSlotStatus } from '@poolmaster/contract';
 import { isSlotStatusSettled } from './slot-status';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
 
@@ -33,7 +33,7 @@ export type SeasonCompetitionStatusMove<To extends SeasonCompetitionStatus = Sea
  * The status a Season competition's real Season slots give it: SCHEDULED while none has started
  * (or it has none), COMPLETED once every one is finished (COMPLETED or CANCELLED, the one rule 18.A
  * settles by), IN_PROGRESS between. A cancelled slot was never played, so it starts nothing, as an
- * event's slots do (`sportEventStatusOfSlots`). Every slot cancelled is COMPLETED: there is nothing
+ * event's slots do (`sportEventStatusStepsOfSlots`). Every slot cancelled is COMPLETED: there is nothing
  * left to play; whether it then has a champion is `seasonChampionOf`'s question. It moves either
  * way: a slot reopened after it completed takes its competition back to IN_PROGRESS.
  */

@@ -36,5 +36,11 @@ declare module 'fastify' {
     access: RouteAccess;
     /** Set on a route kept on purpose although no screen calls it (#3261). */
     noScreen?: NoScreen;
+    /**
+     * Set on a POST that changes nothing (#3274): it is a POST only because what it reads is a
+     * body. It runs with no unit of work, so a write in it throws, and the API document says so
+     * (`x-changes-nothing`), which makes the web client's generator give it query options.
+     */
+    changesNothing?: true;
   }
 }

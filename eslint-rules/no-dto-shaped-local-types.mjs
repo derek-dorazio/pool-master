@@ -23,7 +23,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const GENERATED_TYPES_PATH = 'packages/shared/generated/hey-api/types.gen.ts';
+const GENERATED_TYPES_PATH = 'packages/contract/generated/hey-api/types.gen.ts';
 const BLOCK = /^export type (\w+) = \{\n([\s\S]*?)^\};/gm;
 const TOP_FIELD = /^ {4}['"]?([A-Za-z_$][\w$]*)['"]?\??:/;
 const MIN_FIELDS = 3;

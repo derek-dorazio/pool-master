@@ -10,7 +10,7 @@ import {
   listLeaguePayments,
   listUserPayments,
   updateLeaguePlan,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { LeaguePaymentKind, LeaguePlan, ContestType } from '@poolmaster/shared/domain';
 import { ContestExpansionResponseSchema, LeaguePaymentListResponseSchema, UserPaymentListResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, seedContestFixture } from './builders';

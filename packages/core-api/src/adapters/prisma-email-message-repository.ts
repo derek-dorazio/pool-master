@@ -18,6 +18,7 @@ import {
   DELIVERY_OUTCOME_FROM,
   EmailSubjectKind,
   EmailMessageStatus,
+  type EmailMessageStatusMove,
   EmailTemplateKey,
   type DeliveryOutcomeStatus,
   type EmailMessage,
@@ -34,6 +35,7 @@ import {
   type EmailSubjectWrite,
   type TypedEmailSubjectKind,
 } from './prisma-email-subjects';
+import type { WithoutStatus } from './without-status';
 
 const CLEARED_CONTENT = { subject: null, textBody: null, htmlBody: null, listUnsubscribeUrl: null };
 
@@ -53,6 +55,14 @@ const ALL_TEMPLATE_KEYS = Object.values(EmailTemplateKey);
 
 /** Not a root admin's copy of a send (#1870): copies are not sends. */
 const NOT_ADMIN_COPY = { adminCopyOfEmailMessageId: null } as const;
+
+/** A sender's claim: a queued email, or a sending one whose claim ran out. */
+const CLAIM: EmailMessageStatusMove<typeof EmailMessageStatus.SENDING> = { from: [EmailMessageStatus.QUEUED, EmailMessageStatus.SENDING], to: EmailMessageStatus.SENDING };
+/** A send's ends, each from the SENDING try that claimed it. */
+const SEND: EmailMessageStatusMove<typeof EmailMessageStatus.SENT> = { from: [EmailMessageStatus.SENDING], to: EmailMessageStatus.SENT };
+const REQUEUE_TRY: EmailMessageStatusMove<typeof EmailMessageStatus.QUEUED> = { from: [EmailMessageStatus.SENDING], to: EmailMessageStatus.QUEUED };
+const SKIP: EmailMessageStatusMove<typeof EmailMessageStatus.SKIPPED> = { from: [EmailMessageStatus.SENDING], to: EmailMessageStatus.SKIPPED };
+const FAIL: EmailMessageStatusMove<typeof EmailMessageStatus.FAILED> = { from: [EmailMessageStatus.SENDING], to: EmailMessageStatus.FAILED };
 
 /** A sent row whose content is still kept: subject and both bodies. */
 const KEEPS_CONTENT = { subject: { not: null }, textBody: { not: null }, htmlBody: { not: null } } as const;
@@ -79,8 +89,8 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
   }
 
   /**
-   * Unguarded: the rows were picked by their status FOR UPDATE SKIP LOCKED in this same
-   * transaction, so no other task can move them before this write.
+   * Claims the due rows: picked FOR UPDATE SKIP LOCKED in this same transaction, so no other task
+   * moves them before the claim's guarded write.
    */
   async claimDue(claim: {
     now: Date;
@@ -102,9 +112,9 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
       if (due.length === 0) return [];
       const ids = due.map((row) => row.id);
       await tx.emailMessage.updateMany({
-        where: { id: { in: ids } },
+        where: { id: { in: ids }, status: { in: [...CLAIM.from] } },
         data: {
-          status: EmailMessageStatus.SENDING,
+          status: CLAIM.to,
           attempts: { increment: 1 },
           nextAttemptAt: claimUntil,
         },
@@ -118,8 +128,7 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
   }
 
   async markSent(claim: EmailMessageClaim, sent: { providerMessageId?: string; sentAt: Date; clearContent: boolean }): Promise<boolean> {
-    return this.markClaimed(claim, {
-      status: EmailMessageStatus.SENT,
+    return this.markClaimed(claim, SEND, {
       providerMessageId: sent.providerMessageId ?? null,
       sentAt: sent.sentAt,
       nextAttemptAt: null,
@@ -128,31 +137,37 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
   }
 
   async markRetry(claim: EmailMessageClaim, retry: { nextAttemptAt: Date; error: string }): Promise<boolean> {
-    return this.markClaimed(claim, { status: EmailMessageStatus.QUEUED, nextAttemptAt: retry.nextAttemptAt, lastError: retry.error });
+    return this.markClaimed(claim, REQUEUE_TRY, { nextAttemptAt: retry.nextAttemptAt, lastError: retry.error });
   }
 
   async markThrottled(claim: EmailMessageClaim, nextAttemptAt: Date): Promise<boolean> {
-    return this.markClaimed(claim, { status: EmailMessageStatus.QUEUED, nextAttemptAt, attempts: { decrement: 1 } });
+    return this.markClaimed(claim, REQUEUE_TRY, { nextAttemptAt, attempts: { decrement: 1 } });
   }
 
   async markSkipped(claim: EmailMessageClaim, skipReason: EmailSkipReason): Promise<boolean> {
-    return this.markClaimed(claim, { status: EmailMessageStatus.SKIPPED, skipReason, nextAttemptAt: null, ...CLEARED_CONTENT });
+    return this.markClaimed(claim, SKIP, { skipReason, nextAttemptAt: null, ...CLEARED_CONTENT });
   }
 
   async markFailed(claim: EmailMessageClaim, failed: { error: string; clearContent: boolean }): Promise<boolean> {
-    return this.markClaimed(claim, {
-      status: EmailMessageStatus.FAILED,
+    return this.markClaimed(claim, FAIL, {
       nextAttemptAt: null,
       lastError: failed.error,
       ...(failed.clearContent ? CLEARED_CONTENT : {}),
     });
   }
 
-  /** One outcome write, only while the email is still SENDING on the claim's attempt (#3021). */
-  private async markClaimed(claim: EmailMessageClaim, data: Prisma.EmailMessageUpdateManyMutationInput): Promise<boolean> {
+  /**
+   * One outcome write (#3021, #3160): a declared move out of SENDING and the columns that go with it,
+   * only while the email is still SENDING on the claim's attempt.
+   */
+  private async markClaimed(
+    claim: EmailMessageClaim,
+    move: typeof SEND | typeof REQUEUE_TRY | typeof SKIP | typeof FAIL,
+    riders: WithoutStatus<Prisma.EmailMessageUpdateManyMutationInput>,
+  ): Promise<boolean> {
     const { count } = await this.prisma.emailMessage.updateMany({
-      where: { id: claim.id, status: EmailMessageStatus.SENDING, attempts: claim.attempts },
-      data,
+      where: { id: claim.id, status: { in: [...move.from] }, attempts: claim.attempts },
+      data: { ...riders, status: move.to },
     });
     return count === 1;
   }
@@ -162,6 +177,7 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
     outcome: { status: DeliveryOutcomeStatus; error?: string },
   ): Promise<EmailMessage | undefined> {
     await this.prisma.emailMessage.updateMany({
+      // A delivery report's move: from the statuses `DELIVERY_OUTCOME_FROM` lists for it, a part of the table's.
       where: { providerMessageId, status: { in: [...DELIVERY_OUTCOME_FROM[outcome.status]] } },
       data: {
         status: outcome.status,

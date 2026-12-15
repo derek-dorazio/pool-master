@@ -63,7 +63,7 @@ export function createUserHandlers(
     action: string,
     work: (actor: UserWriteActor) => Promise<unknown>,
   ): Promise<unknown> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     const actor = userActorOf(request);
     if (!actor) {
       logger.warn({ action: `${action}.unauthenticated` }, 'Rejected user operation without a session');
@@ -143,7 +143,7 @@ export function createUserHandlers(
   ) {
     return run(request, reply, 'user.updateEmailPreference', async (actor) => {
       const user = await userService.writableUser(actor, subjectOf(actor, request.params.userId));
-      const logger = request.contextLogger ?? request.log;
+      const logger = request.contextLogger;
       return reply.send(await emailPreferences.set(user, request.body.category, request.body.enabled, logger));
     });
   }

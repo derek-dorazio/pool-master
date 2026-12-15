@@ -76,7 +76,7 @@ type Gate =
   | 'invitationSquadInPath';
 
 function loggerOf(request: FastifyRequest) {
-  return request.contextLogger ?? request.log;
+  return request.contextLogger;
 }
 
 function isRootAdmin(request: FastifyRequest) {

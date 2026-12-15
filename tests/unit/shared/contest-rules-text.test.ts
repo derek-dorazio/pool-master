@@ -110,18 +110,18 @@ describe('contest rules labels', () => {
 
 describe('describeKnockoutRoundPoints', () => {
   it('reads the first round\'s points and how they grow: the same, doubled or multiplied each round after', () => {
-    expect(describeKnockoutRoundPoints({ pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 0 }, ContestType.BRACKET))
+    expect(describeKnockoutRoundPoints({ pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 0 }, false))
       .toBe('A win scores 1 point in the first round, the same in every round.');
-    expect(describeKnockoutRoundPoints({ pointsPerWin: 2, roundMultiplier: 2, upsetBonusPerSeed: 0 }, ContestType.BRACKET))
+    expect(describeKnockoutRoundPoints({ pointsPerWin: 2, roundMultiplier: 2, upsetBonusPerSeed: 0 }, false))
       .toBe('A win scores 2 points in the first round, doubled each round after.');
-    expect(describeKnockoutRoundPoints({ pointsPerWin: 10, roundMultiplier: 3, upsetBonusPerSeed: 0 }, ContestType.BRACKET))
+    expect(describeKnockoutRoundPoints({ pointsPerWin: 10, roundMultiplier: 3, upsetBonusPerSeed: 0 }, false))
       .toBe('A win scores 10 points in the first round, multiplied by 3 each round after.');
   });
 
-  it('tells a roster contest a bye counts as a win, and reads the upset bonus as the seed difference, times the bonus when it is more than 1', () => {
-    expect(describeKnockoutRoundPoints({ pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 1 }, ContestType.RANDOM_DRAW))
+  it('tells members a bye counts as a win where the API says so, and reads the upset bonus as the seed difference, times the bonus when it is more than 1', () => {
+    expect(describeKnockoutRoundPoints({ pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 1 }, true))
       .toBe('A win scores 1 point in the first round, the same in every round. A bye counts as a win. A win over a better seed adds the seed difference.');
-    expect(describeKnockoutRoundPoints({ pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 3 }, ContestType.BRACKET))
+    expect(describeKnockoutRoundPoints({ pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 3 }, false))
       .toBe('A win scores 1 point in the first round, the same in every round. A win over a better seed adds the seed difference times 3.');
   });
 });

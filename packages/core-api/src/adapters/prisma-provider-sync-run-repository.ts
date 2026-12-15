@@ -10,7 +10,7 @@ import type {
   ProviderSyncRunRepository,
   ProviderSyncRunUpdate,
 } from '@poolmaster/shared/db';
-import { ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, type BackgroundJobRequest, type ProviderSyncRun, type ProviderSyncRunCounts, type ProviderSyncRunOutcome, type ProviderSyncRunWithDetails } from '@poolmaster/shared/domain';
+import { ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, SYNC_RUN_FAIL, type BackgroundJobRequest, type ProviderSyncRun, type ProviderSyncRunCounts, type ProviderSyncRunOutcome, type ProviderSyncRunWithDetails } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { SPORT_LEAGUE_SPORT_SELECT, type SportLeagueSportRow } from './sport-of';
 import { toJsonValue } from './prisma-json-value';
@@ -82,14 +82,12 @@ export class PrismaProviderSyncRunRepository implements ProviderSyncRunRepositor
     return rows.map(toProviderSyncRun);
   }
 
-  /**
-   * Unguarded: a sync run is written only by the job that runs it, which sets each status in turn.
-   */
-  async update(id: string, update: ProviderSyncRunUpdate): Promise<void> {
-    await this.prisma.providerSyncRun.update({
-      where: { id },
+  /** The one move of a run's status besides the sweep's (#3160): guarded by the statuses the move starts from. */
+  async update(id: string, update: ProviderSyncRunUpdate): Promise<boolean> {
+    const { count } = await this.prisma.providerSyncRun.updateMany({
+      where: { id, status: { in: [...update.move.from] } },
       data: {
-        status: update.status,
+        status: update.move.to,
         ...(update.startedAt !== undefined && { startedAt: update.startedAt }),
         ...(update.completedAt !== undefined && { completedAt: update.completedAt }),
         ...outcomeData(update),
@@ -97,14 +95,15 @@ export class PrismaProviderSyncRunRepository implements ProviderSyncRunRepositor
         ...(update.backgroundJobId !== undefined && { backgroundJobId: update.backgroundJobId }),
       },
     });
+    return count === 1;
   }
 
   async failInterrupted(ids: readonly string[], failure: { completedAt: Date; errorMessage: string }): Promise<string[]> {
     if (ids.length === 0) return [];
     const rows = await this.prisma.providerSyncRun.updateManyAndReturn({
-      where: { id: { in: [...ids] }, status: { in: [ProviderSyncRunStatus.SUBMITTED, ProviderSyncRunStatus.IN_PROGRESS] } },
+      where: { id: { in: [...ids] }, status: { in: [...SYNC_RUN_FAIL.from] } },
       data: {
-        status: ProviderSyncRunStatus.FAILED,
+        status: SYNC_RUN_FAIL.to,
         completedAt: failure.completedAt,
         outcomeCode: ProviderSyncRunOutcomeCode.INTERRUPTED,
         errorMessage: failure.errorMessage,

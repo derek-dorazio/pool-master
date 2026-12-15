@@ -4,8 +4,7 @@
  * no key, so nothing reaches a real host; the second runs the adapter), and the steps that need the
  * server stopped.
  */
-import type { Client } from '@poolmaster/shared/generated/hey-api/client';
-import { listProviders, updateIngestionSchedule, updateProviderLeague, updateProviderSettings } from '@poolmaster/shared/generated/hey-api';
+import { listProviders, updateIngestionSchedule, updateProviderLeague, updateProviderSettings, type Client } from '@poolmaster/contract/sdk';
 import type { FakeRoute } from '../support/balldontlie-fake-api';
 import type { SmtpSinkServer } from '../support/smtp-sink';
 import { FAKE_VENDOR_API_KEY, freshDatabase, makeCertificate, must, ROOT_ADMIN, signIn, startMailSink, startSeasonServer, type SeasonServer, type TestCertificate } from './harness';

@@ -8,7 +8,7 @@
    `data-color-scheme="dark"` block below redefines every colour that changes in dark mode. A
    colour token needs a dark value, or must follow one that has it, unless `globals.test.ts`
    lists it as the same in both modes. Emails and link previews can't read these: `BRAND_COLORS`
-   (packages/shared/domain/brand.ts) mirrors the few they use, and `brand-colors.test.ts` keeps
+   (packages/contract/brand.ts) mirrors the few they use, and `brand-colors.test.ts` keeps
    the two in step. */
 @layer base {
   :root {

@@ -5,7 +5,7 @@ import {
   getLeagueFavoriteSportLeagues,
   listSportLeagues,
   updateLeagueEventEmailSettings,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { EventEmailDelivery } from '@poolmaster/shared/domain';
 import { LeagueFavoriteSportLeaguesResponseSchema, LeagueResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser } from './builders';

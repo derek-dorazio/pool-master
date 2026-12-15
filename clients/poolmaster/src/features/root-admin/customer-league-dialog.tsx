@@ -17,6 +17,7 @@ import {
   type CustomerLeagueChange,
   type CustomerLeagueFormValues,
 } from './customer-league-edit';
+import { leagueListReads } from '@/features/leagues/use-leagues-query';
 
 /**
  * One league on Customers › Leagues (#1883): its Details, an Actions section that opens the league
@@ -47,7 +48,7 @@ export function CustomerLeagueDialog({ league, onClose }: { league: CustomerLeag
       showToast({ title: `Saved ${league.name}`, tone: 'success' });
       setMode('view');
     },
-    invalidates: [QueryKeys.rootAdmin.manageLeagues, QueryKeys.leagues.all],
+    invalidates: [QueryKeys.rootAdmin.manageLeagues, ...leagueListReads()],
   });
 
   const cancelEdit = () => {

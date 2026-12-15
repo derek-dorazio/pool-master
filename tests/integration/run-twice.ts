@@ -13,9 +13,8 @@ import { expect } from '@jest/globals';
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { BackgroundJobStatus, type BackgroundJobType } from '@poolmaster/shared/domain';
-import { PrismaBackgroundJobRepository } from '../../packages/core-api/src/adapters/prisma-background-job-repository';
 import { testCurrentJobStart } from '../support/in-memory-background-jobs';
-import { deliverQueuedIntegrationEmail, drainBackgroundJobs, getAppPrisma, getPrisma } from './helpers';
+import { deliverQueuedIntegrationEmail, drainBackgroundJobs, getAppPrisma, getPrisma, integrationAdapters } from './helpers';
 
 /** Tables no job writes and the tests' own bookkeeping, left out of every fingerprint. */
 const NEVER_COMPARED = new Set(['_prisma_migrations']);
@@ -126,7 +125,7 @@ export async function expectJobQueuedAgainWritesNothing(
   const withoutJobs = { ...leftOut, addsOnly: { ...leftOut.addsOnly, background_jobs: 'the copies are added; every other row added is checked below' } };
   const jobsBefore = await tableRows(['background_jobs']);
   const copyIds: string[] = [];
-  const jobs = new PrismaBackgroundJobRepository(getAppPrisma());
+  const jobs = integrationAdapters(getAppPrisma()).backgroundJobs;
   await expectSecondRunWritesNothing(async () => {
     for (const job of done) {
       const copy = await jobs.enqueueReturning({

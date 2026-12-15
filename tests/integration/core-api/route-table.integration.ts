@@ -1,5 +1,5 @@
 /**
- * #2817 — the route table: every route in the generated API (`packages/shared/generated/openapi.json`)
+ * #2817 — the route table: every route in the generated API (`packages/contract/generated/openapi.json`)
  * is called against Postgres, and two rules are checked on each one that lives in a league:
  *
  * - **Another league's id is refused.** League A's commissioner calls the route with A's ids and
@@ -53,7 +53,8 @@ import { isIdPathParameter } from '../../../packages/core-api/src/plugins/id-pat
 
 const ROUTES = routeTable();
 const LEAGUE_ROUTES = ROUTES.filter((route) => route.scopedIds.length > 0);
-const WRITE_ROUTES = LEAGUE_ROUTES.filter((route) => route.method !== 'GET');
+/** The routes that may write: a POST declared to change nothing (`x-changes-nothing`) is a read (#3274). */
+const WRITE_ROUTES = LEAGUE_ROUTES.filter((route) => route.method !== 'GET' && route.operation['x-changes-nothing'] !== true);
 /**
  * Every route that needs a session: the spec's global BearerAuth. A public route's operation says
  * it needs none (`security: []`) or takes one optionally (an empty requirement among its own).

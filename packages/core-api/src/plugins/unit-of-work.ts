@@ -46,6 +46,9 @@ async function unitOfWorkPlugin(fastify: FastifyInstance, opts: UnitOfWorkRoutes
   fastify.addHook('onRoute', (route) => {
     const methods = Array.isArray(route.method) ? route.method : [route.method];
     if (methods.every((method) => READ_METHODS.has(method))) return;
+    // A POST declared to change nothing runs as a read does: with no unit of work, so a write in it
+    // throws (#3274). The API document's `x-changes-nothing` comes from the same declaration.
+    if (route.changesNothing === true) return;
     if (route.config?.unitOfWork === 'own') return;
     const handler = route.handler as RouteHandlerMethod;
     route.handler = async function inUnitOfWork(request, reply) {

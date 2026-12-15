@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { getEventBracket, listEvents, listSportLeagues } from '@poolmaster/shared/generated/hey-api';
+import { getEventBracket, listEvents, listSportLeagues } from '@poolmaster/contract/sdk';
 import type { Sport } from '@poolmaster/shared/domain';
 import { LoadAction, LoadMode, LoadSubject } from '../../packages/core-api/scripts/seed-golf/load-report';
 import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';

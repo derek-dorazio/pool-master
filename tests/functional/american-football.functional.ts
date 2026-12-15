@@ -26,7 +26,7 @@ import {
   writeEventGameBoxScore,
   submitContestEntry,
   selectContestPick,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { ContestFormat, ContestStatus, ContestType, Sport } from '@poolmaster/shared/domain';
 import { LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';
 import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
@@ -235,11 +235,17 @@ describe('SDK Functional: American football', () => {
     const invite = await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: { maxUses: 1 } });
     await acceptInvitation({ client: member.client, body: { inviteCode: expectDefined(invite.data).invitation.inviteCode } });
 
-    const templates = expectDefined((await listContestConfigTemplates({
+    const nflTemplates = expectDefined((await listContestConfigTemplates({
       client: commissioner.client,
       query: { sportLeagueId: nfl.id },
-    })).data).templates
-      .filter((template) => template.contestFormat === ContestFormat.ROSTER);
+    })).data).templates;
+    // A bye counts as a win where a setup scores the teams an entry holds, never where it scores picks (#2170).
+    const doubling = expectDefined(nflTemplates.find((template) => template.templateKey === 'nfl-random-draw-doubling'));
+    expect(doubling.byeCountsAsWin).toBe(true);
+    const predictions = nflTemplates.filter((template) => template.contestFormat === ContestFormat.PREDICTION);
+    expect(predictions.length).toBeGreaterThan(0);
+    expect(predictions.every((template) => !template.byeCountsAsWin)).toBe(true);
+    const templates = nflTemplates.filter((template) => template.contestFormat === ContestFormat.ROSTER);
     expect(templates.map((template) => template.templateKey).sort()).toEqual([
       'nfl-budget-pick-3',
       'nfl-random-draw-doubling', 'nfl-random-draw-doubling-upset-bonus', 'nfl-random-draw-straight-up',

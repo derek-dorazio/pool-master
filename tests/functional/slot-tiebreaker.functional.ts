@@ -6,7 +6,7 @@ import {
   listEventParticipants,
   listEventSlotTiebreakers,
   loadEventBracket,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { Sport } from '@poolmaster/shared/domain';
 import { SportEventSlotTiebreakerResponseSchema, SportEventSlotTiebreakersResponseSchema } from '@poolmaster/shared/dto';
 import { buildRegisteredUser, createTestEvent, promoteToRootAdmin } from './builders';

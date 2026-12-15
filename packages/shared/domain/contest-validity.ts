@@ -1,5 +1,4 @@
-import { ContestFormat, MatchFormat, ParticipantType, ContestType } from './enums';
-import { ScoringFamily } from './sports/scoring-family';
+import { ContestFormat, MatchFormat, ParticipantType, ContestType, ScoringFamily } from '@poolmaster/contract';
 
 /**
  * The match formats and participant types each scoring family plays (#2083): strokes and finishing
@@ -63,6 +62,14 @@ export function contestFormatForContestType(contestType: ContestType): ContestFo
 /** Whether a contest type picks games rather than a roster. */
 export function isPredictionContestType(contestType: ContestType): contestType is PredictionContestType {
   return contestFormatForContestType(contestType) === ContestFormat.PREDICTION;
+}
+
+/**
+ * Whether a bye counts as a win in a contest of `contestType` (#2170): it does where the contest
+ * scores the teams an entry holds. A prediction contest scores its picks, and a bye is never a pick.
+ */
+export function byeCountsAsWin(contestType: ContestType): boolean {
+  return !isPredictionContestType(contestType);
 }
 
 /** Whether the contest type picks a lineup from the field: neither a prediction type nor squares. */

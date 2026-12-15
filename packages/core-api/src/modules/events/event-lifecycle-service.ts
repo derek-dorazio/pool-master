@@ -51,7 +51,7 @@ import type { JobRequests } from '../background-jobs/background-job-queue';
 import { PermanentBackgroundJobError } from '../background-jobs/background-job-runner';
 import { settleGameContestJob, type SettleGameContestJobPayload, type SettleGameContestsJobPayload } from '../contests/settle-game-job-requests';
 import type { JobsForWrite } from '../background-jobs';
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { activateEventContestsJob, CONTEST_STATUSES_AT_CUTOFF, type EventContestsJobPayload } from './event-contests-job-requests';
 import { DISCARD_BACKGROUND_JOB, QueuesJobs, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';

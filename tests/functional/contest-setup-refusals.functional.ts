@@ -1,17 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import {
-  addEventParticipants,
-  createContest,
-  createParticipant,
-  deleteContest,
-  getContest,
-  listContestConfigTemplates,
-  listSportLeagues,
-  openContest,
-  updateContestConfigTemplate,
-} from '@poolmaster/shared/generated/hey-api';
-import type { CreateContestData } from '@poolmaster/shared/generated/hey-api';
-import type { Client } from '@poolmaster/shared/generated/hey-api/client';
+import { addEventParticipants, createContest, createParticipant, deleteContest, getContest, listContestConfigTemplates, listSportLeagues, openContest, updateContestConfigTemplate, type Client, type CreateContestData } from '@poolmaster/contract/sdk';
 import { ContestFormat, ContestStatus, ContestType, PeriodUnit, SlotKind, Sport, SportEventStatus, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import { addRunSportLeague, buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, createTestEvent, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';

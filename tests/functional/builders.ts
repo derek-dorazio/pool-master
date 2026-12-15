@@ -1,5 +1,4 @@
-import { createEvent, createLeague, createTestSlot, getEvent, listEvents, loginUser, registerUser, setEventSlotStatus } from '@poolmaster/shared/generated/hey-api';
-import type { Client } from '@poolmaster/shared/generated/hey-api/client';
+import { createEvent, createLeague, createTestSlot, getEvent, listEvents, loginUser, registerUser, setEventSlotStatus, type Client } from '@poolmaster/contract/sdk';
 import { randomUUID } from 'node:crypto';
 import { fixtureSeasonId, keyedSlotDefinitionId, withCurrentSeason, type TestRoundSlot } from '../support/event-edition';
 import { seasonCompetitionFor } from '../support/competitions';
@@ -494,7 +493,8 @@ export async function setEventSlotsStatus(client: Client, eventId: string, toSta
   for (const slot of testSlotsToSet(read.data.event.slots, toStatus)) {
     const set = await setEventSlotStatus({ throwOnError: false, client, path: { eventId, seasonSlotId: slot.id }, body: { toStatus } });
     if (!set.data) throw new Error(`Could not set slot ${slot.id} to ${toStatus}: ${JSON.stringify(set.error)}`);
-    response = set;
+    // The move answers what it did; the event as it stands after is read through its own route.
+    response = await getEvent({ client, path: { eventId } });
   }
   for (let attempt = 0; attempt < 50 && response.data.event.status !== toStatus; attempt += 1) {
     await new Promise((resolve) => setTimeout(resolve, 100));

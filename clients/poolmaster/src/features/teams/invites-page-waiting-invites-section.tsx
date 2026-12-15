@@ -1,5 +1,4 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import type { QueryKey } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { InviteType } from '@poolmaster/shared/domain';
 import { useMemo, useState } from 'react';
@@ -26,7 +25,6 @@ import { InvitesPageRowActions } from './invites-page-row-actions';
 
 type InvitesPageWaitingInvitesSectionProps = {
   invitations: LeagueInvitationDto[] | undefined;
-  invitationsKey: QueryKey;
   isError: boolean;
   isInactiveLeague: boolean;
   isLoading: boolean;
@@ -41,7 +39,6 @@ type InvitesPageWaitingInvitesSectionProps = {
  */
 export function InvitesPageWaitingInvitesSection({
   invitations,
-  invitationsKey,
   isError,
   isInactiveLeague,
   isLoading,
@@ -162,7 +159,6 @@ export function InvitesPageWaitingInvitesSection({
           getRowId={(row) => row.invitation.id}
           rowActions={(row) => (
             <InvitesPageRowActions
-              invitationsKey={invitationsKey}
               isInactiveLeague={isInactiveLeague}
               leagueId={leagueId}
               row={row}

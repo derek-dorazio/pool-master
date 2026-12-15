@@ -9,6 +9,10 @@ module.exports = {
     '^.+\\.tsx?$': ['ts-jest', { tsconfig: '<rootDir>/tests/functional/tsconfig.json' }],
   },
   moduleNameMapper: {
+    '^@poolmaster/contract/sdk/query-options$': '<rootDir>/packages/contract/generated/hey-api/@tanstack/react-query.gen.ts',
+    '^@poolmaster/contract/sdk$': '<rootDir>/packages/contract/sdk.ts',
+    '^@poolmaster/contract/display-strings$': '<rootDir>/packages/contract/display-strings/index.ts',
+    '^@poolmaster/contract$': '<rootDir>/packages/contract/index.ts',
     '^@poolmaster/shared/(.*)$': '<rootDir>/packages/shared/$1',
     '^(\\.{1,2}/.*)\\.js$': '$1',
   },

@@ -9,7 +9,7 @@
  */
 import type { FastifyRequest } from 'fastify';
 import { AccessRole, ScopeKind, type AccessScope } from '../../plugins/route-access';
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 import { sendError } from '../../core/error-handler';
 import { UserOperationError } from './user-errors';
 
@@ -80,7 +80,7 @@ export const accountInPath: AccessScope<ScopeKind.ACCOUNT> = {
   kind: ScopeKind.ACCOUNT,
   async authorize(roles, request, reply) {
     const access = accessOfRoles(roles, request.method);
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     const actor = userActorOf(request);
     if (!actor) {
       logger.warn({ action: 'userPermission.unauthenticated', data: { access } }, 'Rejected user route without a session');

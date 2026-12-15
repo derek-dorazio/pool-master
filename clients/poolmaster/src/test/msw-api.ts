@@ -3,10 +3,10 @@ import { setupServer } from 'msw/node';
 import { beforeEach, vi, type Mock } from 'vitest';
 import { z } from 'zod';
 import type { ErrorEnvelope } from '@poolmaster/shared/dto';
-import type { operations } from '@poolmaster/shared/generated';
-// A relative path, not the `@poolmaster/shared/generated` alias: that alias resolves to
+import type { operations } from '@poolmaster/contract/sdk';
+// A relative path, not the `@poolmaster/contract/sdk` alias: that alias resolves to
 // api-types.ts itself and so cannot serve a sibling file.
-import openapiSpecJson from '../../../../packages/shared/generated/openapi.json?raw';
+import openapiSpecJson from '../../../../packages/contract/generated/openapi.json?raw';
 
 type HttpMethod = 'delete' | 'get' | 'patch' | 'post' | 'put';
 

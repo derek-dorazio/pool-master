@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PickEmMode, ContestType } from './enums';
+import { PickEmMode, ContestType } from '@poolmaster/contract';
 import { ContestScoringRequestSchema } from './contest-scoring';
 
 /**

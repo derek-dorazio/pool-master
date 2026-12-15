@@ -74,7 +74,7 @@ describe('IngestionService.listProviders', () => {
     try {
       const provider = fakeSportDataProvider({ providerId: 'balldontlie', providerName: 'BALLDONTLIE' });
       const runs = syncRuns();
-      const run = (status: 'COMPLETED' | 'FAILED' | 'IN_PROGRESS', createdAt: string) => runs.create({
+      const run = (status: 'COMPLETED' | 'FAILED' | 'IN_PROGRESS', createdAt: string) => runs.seed({
         ...SCHEDULED_SCORES_RUN, providerCode: ProviderCode.BALLDONTLIE, status,
         startedAt: null, completedAt: null, ...syncRunOutcome(), createdAt: new Date(createdAt),
       });

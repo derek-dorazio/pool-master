@@ -1,12 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
-import type { SeasonSlotStatus } from '@poolmaster/shared/domain';
 import { useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import {
   chooseEventSlotTiebreakerGame,
   setEventSlotStatus,
+  type SlotStatusMoveConsequenceDto,
   type SlotTiebreakerGameDto,
   type SportEventSlotTiebreakerDto,
   type SportLeagueSeasonSlotDto,
@@ -31,9 +31,11 @@ import { QueryKeys } from '@/lib/query-keys';
 import { eventMatchRows } from './event-match-rows';
 import { SeasonSlotSeatsDialog } from './season-slot-seats-dialog';
 import { seatsFilledText } from './season-slot-seats-form';
+import { SLOT_STATUS_MOVE_WORDS, slotStatusMoveText } from './slot-status-move-text';
 import { useDetailEditDialog } from './use-detail-edit-dialog';
 import {
   eventWriteKeys,
+  useEventSlotStatusMovesQuery,
   useSeasonSlotBracketSeatsQuery,
   useSportEventBracketQuery,
   useSportEventFieldQuery,
@@ -50,7 +52,8 @@ type TiebreakerValues = z.infer<typeof tiebreakerSchema>;
  * (#2048), the one game whose combined score every contest covering the slot guesses. Edit chooses
  * another of the slot's games until the chosen one starts; the API says which can be chosen. Its
  * Actions set the slot's status by hand (#2013), to each status the API allows now: start it,
- * complete it, or cancel it. The event follows from its slots. A postseason slot with bracket
+ * complete it, or cancel it. Each confirm says what the move will do, in the API's own counts
+ * (#3300), and cannot be confirmed until that answer is in. A postseason slot with bracket
  * seats (#2182) shows how many are set, and Set seeds fills those the feed sends no seed for.
  */
 export function EventSlotDialog({ eventId, onClose, slot }: { eventId: string; onClose: () => void; slot: SportLeagueSeasonSlotDto }) {
@@ -82,9 +85,13 @@ export function EventSlotDialog({ eventId, onClose, slot }: { eventId: string; o
       logger.warn({ action: 'event.slot.tiebreaker.choose.failed', data: { eventId, seasonSlotId: slot.id }, err: error }, 'Choosing the slot\'s tiebreaker game was rejected'),
   });
 
-  const [statusTarget, setStatusTarget] = useState<SeasonSlotStatus | null>(null);
+  const [statusTarget, setStatusTarget] = useState<MoveStatus | null>(null);
+  const statusMoves = useEventSlotStatusMovesQuery(eventId, slot.id, statusTarget !== null);
+  // Each move's consequence by the status it sets: the confirm shows the one chosen.
+  const consequenceOf = new Map((statusMoves.data ?? []).map((each) => [each.toStatus, each]));
+  const consequence = statusTarget === null ? undefined : consequenceOf.get(statusTarget);
   const statusMutation = useInvalidatingMutation({
-    mutationFn: async (toStatus: SeasonSlotStatus) => {
+    mutationFn: async (toStatus: MoveStatus) => {
       await setEventSlotStatus({ path: { eventId, seasonSlotId: slot.id }, body: { toStatus } });
     },
     invalidates: [...eventWriteKeys(eventId), QueryKeys.rootAdmin.manageSport.events],
@@ -125,11 +132,11 @@ export function EventSlotDialog({ eventId, onClose, slot }: { eventId: string; o
   }] : [];
   const actions: DetailAction[] = [...seatsAction, ...slot.allowedStatusMoves.map((toStatus) => ({
     id: `status-${toStatus}`,
-    name: `Set to ${enumLabel('SeasonSlotStatus', toStatus)}`,
-    description: 'The event follows from its slots, which can take contests live or settle them. Completed and Cancelled are final.',
+    name: SLOT_STATUS_MOVE_WORDS[toStatus].name,
+    description: 'Sets the slot\'s status by hand. The confirm says what it will do first.',
     control: (
-      <Button data-testid={`${testId}-status-${toStatus}`} onClick={() => setStatusTarget(toStatus)} size="sm" variant="secondary">
-        Set
+      <Button data-testid={`${testId}-status-${toStatus}`} onClick={() => { statusMutation.reset(); setStatusTarget(toStatus); }} size="sm" variant="secondary">
+        {SLOT_STATUS_MOVE_WORDS[toStatus].open}
       </Button>
     ),
   }))];
@@ -164,21 +171,36 @@ export function EventSlotDialog({ eventId, onClose, slot }: { eventId: string; o
       <SeasonSlotSeatsDialog invalidates={eventWriteKeys(eventId)} onClose={() => setSeatsOpen(false)} seats={seats.data} slotName={slotLabel(slot)} />
     ) : null}
     <ConfirmDialog
-      confirmLabel={statusTarget ? `Set to ${enumLabel('SeasonSlotStatus', statusTarget)}` : 'Confirm'}
+      cancelLabel={statusTarget ? SLOT_STATUS_MOVE_WORDS[statusTarget].dismiss : undefined}
+      confirmLabel={statusTarget ? SLOT_STATUS_MOVE_WORDS[statusTarget].confirm : 'Confirm'}
       confirmTestId={`${testId}-status-confirm`}
-      description="The event follows from its slots, which can take contests live or settle them. Completed and Cancelled are final."
+      description={<span data-testid={`${testId}-status-consequence`}>{consequenceText(statusMoves, consequence)}</span>}
       error={statusMutation.isError ? extractErrorMessage(statusMutation.error, { fallback: 'The slot status was not changed.' }) : undefined}
+      isConfirmDisabled={consequence === undefined}
       isPending={statusMutation.isPending}
       onCancel={() => setStatusTarget(null)}
       onConfirm={() => statusTarget && statusMutation.mutate(statusTarget)}
       onOpenChange={(open) => !open && setStatusTarget(null)}
       open={statusTarget !== null}
       testId={`${testId}-status-modal`}
-      title={`Set ${slotLabel(slot)}'s status`}
+      title={statusTarget ? SLOT_STATUS_MOVE_WORDS[statusTarget].title(slotLabel(slot)) : ''}
       tone="danger"
     />
     </>
   );
+}
+
+type MoveStatus = SlotStatusMoveConsequenceDto['toStatus'];
+
+/** What the confirm says: the API's answer worded, or why there is none to confirm on. */
+function consequenceText(
+  moves: { isError: boolean; isPending: boolean; error: Error | null },
+  consequence: SlotStatusMoveConsequenceDto | undefined,
+): ReactNode {
+  if (consequence !== undefined) return slotStatusMoveText(consequence);
+  if (moves.isError) return extractErrorMessage(moves.error, { fallback: 'We could not read what this will do, so it cannot be confirmed.' });
+  if (moves.isPending) return <LoadingState size="plain" />;
+  return 'The slot can no longer take this status. Close and reload to see where it stands.';
 }
 
 function tiebreakerText(tiebreaker: SportEventSlotTiebreakerDto | undefined, gameText: (game: SlotTiebreakerGameDto) => string): ReactNode {

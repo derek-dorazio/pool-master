@@ -5,7 +5,7 @@ import { codeWithoutComments, findUntestedRules, isNamed, readErrorCodes, readFi
 
 describe('readErrorCodes and readFindingKinds', () => {
   it('reads the refusal codes and the finding kinds from their declarations', () => {
-    assert.deepEqual(readErrorCodes("export const API_ERROR_CODES = [\n  'A_CODE',\n  'B_CODE',\n] as const;"), ['A_CODE', 'B_CODE']);
+    assert.deepEqual(readErrorCodes("const API_ERROR_CODES = [\n  'A_CODE',\n  'B_CODE',\n] as const;"), ['A_CODE', 'B_CODE']);
     assert.deepEqual(readFindingKinds("export const ProviderSyncFindingKind = {\n  /** x */\n  GAMES_UNPLACED: 'GAMES_UNPLACED',\n} as const;"), ['GAMES_UNPLACED']);
   });
 });

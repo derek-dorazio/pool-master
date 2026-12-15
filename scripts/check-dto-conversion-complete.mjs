@@ -78,7 +78,7 @@ for (const [schemaConst, { component, dtoFile }] of registered) {
 // registers nothing. The registry looks correct, the document silently lacks the
 // component, and the frontend has no type to import.
 try {
-  const doc = JSON.parse(readFileSync('packages/shared/generated/openapi.json', 'utf8'));
+  const doc = JSON.parse(readFileSync('packages/contract/generated/openapi.json', 'utf8'));
   const published = new Set(Object.keys(doc.components?.schemas ?? {}));
   for (const { component, dtoFile } of registered.values()) {
     if (!published.has(component)) {

@@ -6,7 +6,7 @@ import {
   useMutationActionWorkflow,
   type MutationActionWorkflowOptions,
 } from "./mutation-action-workflow";
-import { QueryKeys } from '@/lib/query-keys';
+import { listLeaguesQueryKey } from '@/lib/api';
 
 function renderWorkflow<TData, TVariables = void>(
   options: MutationActionWorkflowOptions<TData, TVariables>,
@@ -60,7 +60,7 @@ describe("pool-master-pjr.4: shared mutation action workflow", () => {
     const onSuccess = vi.fn();
     const { invalidateSpy } = renderWorkflow({
       action,
-      invalidateQueries: [QueryKeys.leagues.list],
+      invalidateQueries: [listLeaguesQueryKey()],
       navigate,
       onClose,
       onSuccess,
@@ -74,7 +74,7 @@ describe("pool-master-pjr.4: shared mutation action workflow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Run" }));
 
     await waitFor(() => expect(action).toHaveBeenCalledWith("payload"));
-    await waitFor(() => expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: QueryKeys.leagues.list }));
+    await waitFor(() => expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: listLeaguesQueryKey() }));
     await waitFor(() => expect(onSuccess).toHaveBeenCalledWith({ id: "updated" }, "payload"));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledWith({ id: "updated" }, "payload");
@@ -87,13 +87,13 @@ describe("pool-master-pjr.4: shared mutation action workflow", () => {
     const action = vi.fn().mockResolvedValue({ id: "updated" });
     const { cancelSpy, invalidateSpy } = renderWorkflow({
       action,
-      invalidateQueries: [QueryKeys.leagues.list],
+      invalidateQueries: [listLeaguesQueryKey()],
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Run" }));
 
-    await waitFor(() => expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: QueryKeys.leagues.list }));
-    expect(cancelSpy).toHaveBeenCalledWith({ queryKey: QueryKeys.leagues.list });
+    await waitFor(() => expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: listLeaguesQueryKey() }));
+    expect(cancelSpy).toHaveBeenCalledWith({ queryKey: listLeaguesQueryKey() });
     expect(cancelSpy.mock.invocationCallOrder[0]).toBeLessThan(invalidateSpy.mock.invocationCallOrder[0]);
   });
 
@@ -150,7 +150,7 @@ describe("pool-master-pjr.4: shared mutation action workflow", () => {
 
   it("builds the toast and the lists to refresh from what the action returned, and shows no toast when the builder gives none", async () => {
     const action = vi.fn().mockResolvedValue({ id: "league-1", quiet: false });
-    const invalidateQueries = vi.fn().mockResolvedValue([QueryKeys.leagues.list]);
+    const invalidateQueries = vi.fn().mockResolvedValue([listLeaguesQueryKey()]);
     const { invalidateSpy } = renderWorkflow({
       action,
       invalidateQueries,
@@ -161,7 +161,7 @@ describe("pool-master-pjr.4: shared mutation action workflow", () => {
 
     expect(await screen.findByText("Saved league-1 from payload")).toBeInTheDocument();
     expect(invalidateQueries).toHaveBeenCalledWith({ id: "league-1", quiet: false }, "payload");
-    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: QueryKeys.leagues.list });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: listLeaguesQueryKey() });
   });
 
   it("shows no success toast when the toast builder returns nothing, and stays open when closeOnSuccess is off", async () => {

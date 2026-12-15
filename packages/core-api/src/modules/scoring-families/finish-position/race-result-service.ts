@@ -46,7 +46,8 @@ import {
   requireProviderCodeOfSourceId,
   sessionRounds,
 } from '@poolmaster/shared/domain';
-import type { ApiErrorCode, RaceSessionUpdate } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
+import type { RaceSessionUpdate } from '@poolmaster/shared/dto';
 import {
   matchAmong,
   feedIdsOfCandidates,

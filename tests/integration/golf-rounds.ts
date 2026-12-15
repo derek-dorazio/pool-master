@@ -1,6 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 import { GameSideStatus, MatchStatus } from '../../packages/shared/domain';
-import { PrismaFieldGameRepository } from '../../packages/core-api/src/adapters';
+import { adaptersOver } from '../support/adapters-over';
 
 /** One golfer's score in a round, as the stroke-play writer stores it. */
 export interface GolfRoundScore {
@@ -23,7 +23,7 @@ export async function writeGolfRounds(
   sportEventId: string,
   rounds: ReadonlyArray<{ roundNumber: number; scores: readonly GolfRoundScore[]; completedAt?: Date | null }>,
 ): Promise<void> {
-  await new PrismaFieldGameRepository(prisma).applyResults(sportEventId, {
+  await adaptersOver(prisma).fieldGames.applyResults(sportEventId, {
     writtenAt: new Date(),
     games: rounds.map(({ roundNumber, scores, completedAt }) => {
       const sides = scores.map((score) => {

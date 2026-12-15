@@ -23,7 +23,7 @@ import { customPointsProblem, LeagueIconKey, LeagueRole, PlanFeature } from '@po
 import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
 import { ensureDefaultSquadForLeagueMember } from '../squads/default-squad';
 import { RESERVED_LEAGUE_CODES } from '../email';
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 import { forgetAllReads } from '../../core/request-read-memo';
 import type { LeagueMembershipCache } from '../../core/league-membership-cache';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';

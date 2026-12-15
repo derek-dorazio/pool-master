@@ -408,8 +408,9 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
   }
 
   /**
-   * Unguarded: a known race, #3022. A root admin sets the status they chose, but the status they
-   * saw is not checked: a RESOLVED the sync wrote after the admin's read is overwritten.
+   * A root admin sets the status they chose (`PROVIDER_SYNC_FINDING_STATUS_MOVES` is any to any).
+   * The status they saw is not checked yet, a known race (#3022): a RESOLVED the sync wrote after
+   * the admin's read is overwritten.
    */
   async setStatus(id: string, change: ProviderSyncFindingStatusChange): Promise<ProviderSyncFinding | null> {
     try {

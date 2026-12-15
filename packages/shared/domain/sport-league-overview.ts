@@ -2,17 +2,7 @@
  * The root admin's Sports page (#1847): one row per sport league with what is healthy, what needs
  * attention and when it plays. Read whole, never paged.
  */
-import type { EventNameFields } from './event-name';
-import type {
-  AutoReleaseCheckOutcome,
-  ProviderSyncFindingSeverity,
-  ProviderSyncKind,
-  ReleaseCheckKey,
-  Sport,
-  SportLeagueIssueTargetType,
-  SportLeagueIssueType,
-  SportLeagueSyncHealth,
-} from './enums';
+import type { AutoReleaseCheckOutcome, EventNameFields, ProviderSyncFindingSeverity, ProviderSyncKind, ReleaseCheckKey, Sport, SportLeagueIssueTargetType, SportLeagueIssueType, SportLeagueSyncHealth } from '@poolmaster/contract';
 
 /**
  * A sport event's latest automatic release check (#1847): when the release job judged it, whether

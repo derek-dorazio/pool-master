@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { listContestConfigTemplates } from '@poolmaster/shared/generated/hey-api';
+import { listContestConfigTemplates } from '@poolmaster/contract/sdk';
 import { ContestType } from '@poolmaster/shared/domain';
 import { ContestConfigTemplateListResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner } from './builders';

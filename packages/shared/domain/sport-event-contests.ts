@@ -2,7 +2,7 @@
  * The customer contests run on one sport event (#1889): the root admin's Event page lists every
  * one, across every league, read-only.
  */
-import type { ContestStatus } from './enums';
+import type { ContestStatus } from '@poolmaster/contract';
 
 export interface SportEventContest {
   id: string;

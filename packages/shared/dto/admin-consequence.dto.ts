@@ -1,0 +1,78 @@
+/**
+ * What a root admin action will do, sent before the admin confirms it and answered again by the
+ * action (`rules/service-rules.md` §4 *A root admin action answers its consequence before it is
+ * taken*). The shared parts come first; each action family then has one union, discriminated by
+ * the code its action already sends, and the read and write shapes that carry it. Codes and
+ * counts only: the web words the sentence.
+ */
+import { z } from 'zod';
+import { SeasonSlotStatus, SportEventStatus } from '@poolmaster/contract';
+import { registerSchema } from './schema-registry';
+
+/** Shared part: the contests an action reaches and the leagues they are in. */
+const ConsequenceContestReachDtoSchema = z.object({
+  contests: z.number().int().min(0).describe('How many contests.'),
+  leagues: z.number().int().min(0).describe('How many leagues those contests are in.'),
+}).describe('The contests a root admin action reaches and the leagues they are in: counts only.');
+export type ConsequenceContestReachDto = z.infer<typeof ConsequenceContestReachDtoSchema>;
+
+/** Shared part of every consequence: whether the admin can take the action back. */
+const undoable = z.boolean().describe('Whether a root admin can take the action back afterwards.');
+
+/** Shared part of an action on an event's slot: the event follows its slots. */
+const eventBecomes = z.enum(SportEventStatus).nullable().describe('The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).');
+
+/** Shared parts of an action that finishes a slot. */
+const settles = ConsequenceContestReachDtoSchema.describe('The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game.');
+const finishes = ConsequenceContestReachDtoSchema.describe('Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed.');
+
+const SlotStartConsequenceDtoSchema = z.object({
+  toStatus: z.literal(SeasonSlotStatus.IN_PROGRESS),
+  startsNow: z.boolean().describe('Whether the slot\'s posted start and its locks move to now: true only for a test slot still to start, which has no feed. False for a real slot, whose contests lock and go live at the feed\'s starts whatever its status, and which goes back to SCHEDULED at its Matches\' next refresh if none has started.'),
+  goesLive: ConsequenceContestReachDtoSchema.describe('The open contests the start locks and takes live, whose leagues are emailed that the contest is live; zero unless `startsNow`.'),
+  eventBecomes,
+  undoable,
+}).describe('Starting the slot by hand.');
+
+const SlotCompleteConsequenceDtoSchema = z.object({
+  toStatus: z.literal(SeasonSlotStatus.COMPLETED),
+  resultsFinal: z.boolean().describe('Whether the slot\'s play is complete by its scoring family\'s own rule (every Match decided, or the feed calling a stroke-play event final). False means its contests settle on the results as they stand.'),
+  matches: z.number().int().min(0).describe('The Matches played in the slot.'),
+  matchesNotDecided: z.number().int().min(0).describe('Those of `matches` not decided yet.'),
+  settles,
+  finishes,
+  eventBecomes,
+  undoable,
+}).describe('Completing the slot by hand: its contests settle on its results as they stand.');
+
+const SlotCancelConsequenceDtoSchema = z.object({
+  toStatus: z.literal(SeasonSlotStatus.CANCELLED),
+  settles,
+  finishes,
+  eventBecomes,
+  undoable,
+}).describe('Cancelling the slot by hand: it counts for nothing in the contests covering it.');
+
+const SlotStatusMoveConsequenceDtoSchema = z.discriminatedUnion('toStatus', [
+  SlotStartConsequenceDtoSchema,
+  SlotCompleteConsequenceDtoSchema,
+  SlotCancelConsequenceDtoSchema,
+]).describe('What setting a slot to `toStatus` by hand does (setEventSlotStatus), one shape per status a root admin may set.');
+export type SlotStatusMoveConsequenceDto = z.infer<typeof SlotStatusMoveConsequenceDtoSchema>;
+
+const SlotStatusMovesResponseSchema = z.object({
+  seasonSlotId: z.uuid().describe('The Season slot (SportLeagueSeasonSlotDto.id).'),
+  moves: z.array(SlotStatusMoveConsequenceDtoSchema).describe('One per status a root admin may set the slot to now, in the order of the slot\'s allowedStatusMoves and naming the same statuses; empty once the slot is COMPLETED or CANCELLED.'),
+}).describe('The moves a root admin may make of one of an event\'s slots, each with what it will do.');
+export type SlotStatusMovesResponse = z.infer<typeof SlotStatusMovesResponseSchema>;
+
+const SetSlotStatusResponseSchema = z.object({
+  seasonSlotId: z.uuid().describe('The Season slot the move was made on (SportLeagueSeasonSlotDto.id).'),
+  consequence: SlotStatusMoveConsequenceDtoSchema.nullable().describe('What the move did, worked out as listEventSlotStatusMoves offered it; null when the slot already had the status, so nothing changed.'),
+}).describe('What a root admin\'s set of a slot\'s status did. The event and its slots as they stand after are read through getEvent.');
+export type SetSlotStatusResponse = z.infer<typeof SetSlotStatusResponseSchema>;
+
+registerSchema('ConsequenceContestReachDto', ConsequenceContestReachDtoSchema);
+registerSchema('SlotStatusMoveConsequenceDto', SlotStatusMoveConsequenceDtoSchema);
+registerSchema('SlotStatusMovesResponse', SlotStatusMovesResponseSchema);
+registerSchema('SetSlotStatusResponse', SetSlotStatusResponseSchema);

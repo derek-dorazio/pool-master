@@ -65,10 +65,11 @@ import { SportEventError } from './errors';
 import type { SportEventServices } from './wiring';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { SlotStatusService } from './slot-status-service';
-import type { ChooseSlotTiebreakerGameRequest, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SeasonSlotWindowResponse, SeasonTeamListResponse, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotPlayInLinksRequest, SetSeasonSlotStatusRequest, SetSeasonSlotWindowRequest, SetSeasonTeamsRequest, SlotResettleResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
+import type { ChooseSlotTiebreakerGameRequest, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SeasonSlotWindowResponse, SeasonTeamListResponse, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotPlayInLinksRequest, SetSeasonSlotStatusRequest, SetSeasonSlotWindowRequest, SetSeasonTeamsRequest, SetSlotStatusResponse, SlotResettleResponse, SlotStatusMovesResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
 import { toSportEventSlotTiebreakerDto } from '../../mappers/slot-tiebreaker.mapper';
 import { toSeasonSeedGroupListResponse, toSeasonSlotBracketSeatsDto, toSeasonTeamListResponse } from '../../mappers/bracket-seats.mapper';
 import { toSlotResettleResponse } from '../../mappers/slot-resettle.mapper';
+import { toSlotStatusMoveConsequenceDto, toSlotStatusMovesResponse } from '../../mappers/admin-consequence.mapper';
 import type { SlotResettleService } from './slot-resettle-service';
 import { toSeasonSlotGamesDto } from '../../mappers/season-slot-games.mapper';
 import type { SeasonSlotGamesService } from './season-slot-games-service';
@@ -118,7 +119,7 @@ export interface EventHandlerDeps {
   /** Each slot's tiebreaker game (#2048): the Slots tab reads it and a root admin chooses it. */
   slotTiebreakers: Pick<SlotTiebreakerService, 'listSlotTiebreakers' | 'chooseTiebreakerGame'>;
   /** A root admin sets a slot's status by hand (#2013): the one manual way an event's status moves. */
-  slotStatuses: Pick<SlotStatusService, 'setSlotStatus'>;
+  slotStatuses: Pick<SlotStatusService, 'setSlotStatus' | 'statusMoves'>;
   /** A root admin confirms the games a Season slot holds (#2349): a game with no code is placed only so. */
   slotGames: Pick<SeasonSlotGamesService, 'slotGames' | 'setSlotGames'>;
   /** A root admin sets a Season slot's date window (#2149), from the published schedule. */
@@ -145,11 +146,6 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     else await sportEvents.requireReleasedEvent(request.params.eventId);
   }
 
-  /** An admin action's answer: the event with the root admin's counts. */
-  async function eventResponse(eventId: string): Promise<SportEventResponse> {
-    return { event: mapSportEventToDto(await sportEvents.requireAdminSummary(eventId), now()) };
-  }
-
   /** 404 EVENT_NOT_FOUND for an unknown event, in one read. */
   async function requireEvent(eventId: string): Promise<void> {
     await sportEvents.requireEvent(eventId);
@@ -168,7 +164,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
 
   return {
     listEvents: async (request: FastifyRequest<{ Querystring: SportEventListQuery }>): Promise<SportEventListResponse> => {
-      const logger = request.contextLogger ?? request.log;
+      const logger = request.contextLogger;
       // A DRAFT event is the admin's work in progress: only a root admin sees it (#431), and only
       // a root admin's list counts its readiness (#1198).
       const rootAdmin = isRootAdmin(request);
@@ -539,18 +535,25 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       return toSeasonSlotWindowResponse(request.params.seasonSlotId, window);
     },
 
-    /** A root admin starts, completes or cancels one of the event's slots (#2013); answers the event as it stands after. */
+    /** The moves a root admin may make of one of the event's slots, each with what it will do (#3300), for the confirm. */
+    listEventSlotStatusMoves: async (
+      request: FastifyRequest<{ Params: { eventId: string; seasonSlotId: string } }>,
+    ): Promise<SlotStatusMovesResponse> => toSlotStatusMovesResponse(
+      request.params.seasonSlotId,
+      await slotStatuses.statusMoves(request.params.eventId, request.params.seasonSlotId),
+    ),
+
+    /** A root admin starts, completes or cancels one of the event's slots (#2013); answers what the move did (#3300), and the event is read through its own route. */
     setEventSlotStatus: async (
       request: FastifyRequest<{ Params: { eventId: string; seasonSlotId: string }; Body: SetSeasonSlotStatusRequest }>,
-    ): Promise<SportEventResponse> => {
-      await requireEvent(request.params.eventId);
-      await slotStatuses.setSlotStatus({
+    ): Promise<SetSlotStatusResponse> => {
+      const { consequence } = await slotStatuses.setSlotStatus({
         sportEventId: request.params.eventId,
         seasonSlotId: request.params.seasonSlotId,
         toStatus: request.body.toStatus,
         actorUserId: rootAdminUserId(request),
       });
-      return eventResponse(request.params.eventId);
+      return { seasonSlotId: request.params.seasonSlotId, consequence: consequence === null ? null : toSlotStatusMoveConsequenceDto(consequence) };
     },
 
     /** The contests a Re-settle of one of the event's slots would reach (18.B), for the root admin's confirm. */

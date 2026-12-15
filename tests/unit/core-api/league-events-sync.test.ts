@@ -1162,7 +1162,7 @@ describe('LeagueEventsSync', () => {
       await queueScheduled();
       await runner.drain();
 
-      const inProgress = syncRuns.update.mock.calls.filter(([, update]) => update.status === ProviderSyncRunStatus.IN_PROGRESS);
+      const inProgress = syncRuns.update.mock.calls.filter(([, update]) => update.move.to === ProviderSyncRunStatus.IN_PROGRESS);
       expect(inProgress.map(([, update]) => [update.stats['seasonsDone'], update.stats['seasonCount'], update.changedCount])).toEqual([[1, 2, null], [2, 2, null]]);
     });
 

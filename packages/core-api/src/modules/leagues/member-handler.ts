@@ -26,7 +26,7 @@ export function createMemberHandlers(
     request: FastifyRequest<{ Params: { id: string } }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     logger.debug({
       action: 'leagueMemberRoute.list.enter',
       data: { leagueId: request.params.id },
@@ -46,7 +46,7 @@ export function createMemberHandlers(
     }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     logger.debug({
       action: 'leagueMemberRoute.changeRole.enter',
       data: { leagueId: request.params.id, targetUserId: request.params.userId, newRole: request.body.role },
@@ -73,7 +73,7 @@ export function createMemberHandlers(
     request: FastifyRequest<{ Params: { id: string } }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     logger.debug({
       action: 'leagueMemberRoute.leave.enter',
       data: { leagueId: request.params.id, userId: request.authUser?.userId ?? null },

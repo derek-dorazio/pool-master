@@ -421,8 +421,8 @@ Rules:
 - Run `npm run api:refresh` after DTO/route changes that affect the contract.
 - Run `npm run api:validate` after regeneration.
 - Never hand-edit:
-  - `packages/shared/generated/openapi.json`
-  - anything under `packages/shared/generated/hey-api/`
+  - `packages/contract/generated/openapi.json`
+  - anything under `packages/contract/generated/hey-api/`
 
 ### What Not To Do
 
@@ -579,7 +579,7 @@ than generic `Error` values when the error is expected and client-visible.
 Rules:
 
 - Every code the API sends, apart from Fastify's own `FST_ERR_*` codes, is listed once in
-  `API_ERROR_CODES` (`packages/shared/dto/api-error-codes.ts`), and typed as `ApiErrorCode`. Error classes'
+  `API_ERROR_CODES` (`packages/contract/api-error-codes.ts`), and typed as `ApiErrorCode`. Error classes'
   `code` fields and `sendError` take only listed codes, so a new code is added to the list in
   the same change, and a code that stops being sent is removed from it (a unit test fails while
   a listed code appears nowhere in the server source). The web shows a code's words from
@@ -714,10 +714,12 @@ logger.warn({
   Pino's serializer captures `type`/`message`/`stack`, rather than manually
   picking fields off the error into `data`.
 
-Request-scoped logs (`request.log` / `request.contextLogger`) already carry
-`reqId`, `sessionId`, `userId`, `isRootAdmin`, `ip`, `method`, and `route`
-via `buildRequestLogBindings` (`packages/core-api/src/core/logger.ts`) — do
-not re-pass these manually in `data`.
+A handler logs on `request.contextLogger`, which the request logging context
+plugin sets on every request (`composeApp` registers it; a unit test's app gets
+it from `buildTestFastify`), never on `request.log` as a fallback. It already
+carries `reqId`, `sessionId`, `userId`, `isRootAdmin`, `ip`, `method`, and
+`route` via `buildRequestLogBindings` (`packages/core-api/src/core/logger.ts`)
+— do not re-pass these manually in `data`.
 
 Cross-tier correlation (`clientTraceId`, `clientRequestId`) is a separate,
 already-documented mechanism — see ADR-0005

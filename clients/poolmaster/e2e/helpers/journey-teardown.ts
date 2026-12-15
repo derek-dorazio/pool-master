@@ -1,5 +1,5 @@
 import type { APIRequestContext } from '@playwright/test';
-import type { SportLeagueSeasonListResponse } from '@poolmaster/shared/generated/hey-api';
+import type { SportLeagueSeasonListResponse } from '@poolmaster/contract/sdk';
 import { adminApiHeaders, attempt, expectOk, type AuthHeaders, type Log } from './admin-api';
 import type { AdminCredentials } from './admin-session';
 import { findSeededSportLeagueThroughApi } from './test-event';

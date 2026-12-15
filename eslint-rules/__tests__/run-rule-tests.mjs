@@ -552,7 +552,7 @@ ruleTester.run('no-disabled-tests', noDisabledTests, {
 });
 
 // This rule reads the generated type names from disk, so its cases depend on the
-// real `packages/shared/generated/hey-api/types.gen.ts` rather than fixtures. The
+// real `packages/contract/generated/hey-api/types.gen.ts` rather than fixtures. The
 // names below are asserted to exist first, so a regeneration that removes one
 // fails loudly here instead of turning these cases into silent no-ops.
 const GENERATED_SAMPLE = ['GetHealthData', 'GetRootVersionResponse', 'ClientOptions'];
@@ -577,7 +577,7 @@ const GENERATED_SAMPLE = ['GetHealthData', 'GetRootVersionResponse', 'ClientOpti
     throw new Error(
       `no-parallel-api-types test fixtures are stale: ${stale.join(', ')} is no longer a `
       + 'generated hey-api type. Pick current names from '
-      + 'packages/shared/generated/hey-api/types.gen.ts.',
+      + 'packages/contract/generated/hey-api/types.gen.ts.',
     );
   }
 }
@@ -1775,66 +1775,25 @@ ruleTester.run('no-catch-all-updates', noCatchAllUpdates, {
 });
 
 // One tabled status for the cases below: the rule reads the real tables from shared domain unless told.
-const STATUS_OWNERS = [{ tables: ['POOL_STATUS_MOVES'], owners: { POOL_STATUS_MOVES: { model: 'pool', column: 'status', file: 'src/adapters/prisma-pool-repository.ts' } } }];
+const STATUS_OWNERS = [{ tables: ['POOL_STATUS_MOVES'], statusColumns: ['pool.status'], owners: { POOL_STATUS_MOVES: { model: 'pool', column: 'status', file: 'src/adapters/prisma-pool-repository.ts' } } }];
 const withStatusOwners = (cases) => cases.map((each) => ({ ...(typeof each === 'string' ? { code: each } : each), options: STATUS_OWNERS }));
 
-// #2982: a write that sets a status column says which status it moves from, or its JSDoc says why not.
-ruleTester.run('guarded-status-writes', guardedStatusWrites, {
-  valid: withStatusOwners([
-    // Guarded: only while still PENDING.
-    'class R { async revokePending(id) { return this.prisma.invitation.updateManyAndReturn({ where: { id, status: "PENDING" }, data: { status: "REVOKED" } }); } }',
-    // A status read from a list of states it may move from.
-    'class R { async resolve(ids) { await this.prisma.finding.updateMany({ where: { id: { in: ids }, status: { in: ["OPEN", "WAIVED"] } }, data: { status: "RESOLVED" } }); } }',
-    // A write that sets no status column.
-    'class R { async rename(id, name) { await this.prisma.squad.update({ where: { id }, data: { name } }); } }',
-    // The JSDoc says why the status is not a move.
-    'class R {\n  /**\n   * Writes the feed\'s result.\n   *\n   * Unguarded: the feed\'s value replaces the last one.\n   */\n  async apply(id, status) { await this.prisma.game.update({ where: { id }, data: { status } }); }\n}',
-    // The reason on a method covers a write inside its transaction callback.
-    'class R {\n  /** Unguarded: under the contest lock every entry is submitted. */\n  async draw(ids) { return this.prisma.$transaction(async (tx) => tx.entry.updateMany({ where: { id: { in: ids } }, data: { status: "SUBMITTED" } })); }\n}',
-    // A function declaration documents its own writes.
-    '/** Unguarded: a player\'s row follows the feed. */\nexport async function writeRows(prisma, ids) { await prisma.row.updateMany({ where: { id: { in: ids } }, data: { status: "WITHDRAWN" } }); }',
-    // A guard spread into the where counts.
-    'class R { async move(id, s, from) { await this.prisma.job.updateMany({ where: { id, ...(from && { status: from }) }, data: { ...(s && { status: s }) } }); } }',
-    // A guarded upsert: its update sets no status.
-    'class R { async touch(key) { await this.prisma.slot.upsert({ where: { key }, create: { key, status: "DRAFT" }, update: { seenAt: new Date() } }); } }',
-  ]),
-  invalid: withStatusOwners([
-    {
-      code: 'class R { async revoke(id) { await this.prisma.invitation.update({ where: { id }, data: { status: "REVOKED" } }); } }',
-      errors: [{ messageId: 'unguarded' }],
-    },
-    // A column named for its status counts too.
-    {
-      code: 'class R { async setWindow(id, w) { await this.prisma.slot.update({ where: { id }, data: { windowStatus: w.status } }); } }',
-      errors: [{ messageId: 'unguarded' }],
-    },
-    // An upsert's update is held the same way.
-    {
-      code: 'class R { async settle(key, next) { await this.prisma.slot.upsert({ where: { key }, create: { key, status: next }, update: { status: next } }); } }',
-      errors: [{ messageId: 'unguarded' }],
-    },
-    // A JSDoc without the Unguarded line does not excuse it.
-    {
-      code: 'class R {\n  /** Moves the job on. */\n  async run(id) { await this.prisma.job.updateMany({ where: { id }, data: { status: "RUNNING" } }); }\n}',
-      errors: [{ messageId: 'unguarded' }],
-    },
-    // A status spread in under a condition, as optional columns are written.
-    {
-      code: 'class R { async update(id, u) { await this.prisma.user.update({ where: { id }, data: { ...(u.status !== undefined && { status: u.status }) } }); } }',
-      errors: [{ messageId: 'unguarded' }],
-    },
-    // Either branch of a conditional spread.
-    {
-      code: 'class R { async set(id, s) { await this.prisma.job.update({ where: { id }, data: { ...(s ? { status: s } : {}) } }); } }',
-      errors: [{ messageId: 'unguarded' }],
-    },
-    // An Unguarded line needs its reason.
-    {
-      code: 'class R {\n  /**\n   * Unguarded:\n   */\n  async run(id) { await this.prisma.job.update({ where: { id }, data: { status: "RUNNING" } }); }\n}',
-      errors: [{ messageId: 'emptyReason' }],
-    },
-  ]),
-});
+// #3160: every status column of the schema has a table and an owner, or the lint run stops: a new
+// status gets its table before any code writes it, and no status is written outside one.
+{
+  let refused = null;
+  try {
+    new RuleTester().run('guarded-status-writes (a status column with no table)', guardedStatusWrites, {
+      valid: [{ code: 'const a = 1;', options: [{ ...STATUS_OWNERS[0], statusColumns: ['pool.status', 'squad.status', 'slot.windowStatus'] }] }],
+      invalid: [],
+    });
+  } catch (error) {
+    refused = error;
+  }
+  if (!String(refused?.message).includes('squad.status, slot.windowStatus in the Prisma schema has no transition table')) {
+    throw new Error(`guarded-status-writes should refuse a status column with no table; got: ${String(refused?.message)}`);
+  }
+}
 
 // #3160, #3223: every write of a model with a transition table is in its owner's adapter file.
 ruleTester.run('guarded-status-writes (a status with a transition table)', guardedStatusWrites, {
@@ -1951,7 +1910,7 @@ ruleTester.run('guarded-status-writes (a row named like a delegate)', guardedSta
 
 // #3223: a tabled model written under a relation of another model's write is the owner's too. The
 // relations are read from the real schema, so these cases use its models.
-const CONTEST_OWNERS = [{ tables: ['CONTEST_STATUS_MOVES'], owners: { CONTEST_STATUS_MOVES: { model: 'contest', column: 'status', file: 'src/adapters/prisma-contest-repository.ts' } } }];
+const CONTEST_OWNERS = [{ tables: ['CONTEST_STATUS_MOVES'], statusColumns: [], owners: { CONTEST_STATUS_MOVES: { model: 'contest', column: 'status', file: 'src/adapters/prisma-contest-repository.ts' } } }];
 ruleTester.run('guarded-status-writes (nested writes)', guardedStatusWrites, {
   valid: [
     // The parent's own columns, and a relation that only connects.
@@ -1977,7 +1936,7 @@ ruleTester.run('guarded-status-writes (nested writes)', guardedStatusWrites, {
 
 // A list relation at the end of its schema line (`competitions SportLeagueSeasonCompetition[]`),
 // and data the rule cannot read on a model whose relations reach a tabled one (#3223 review).
-const COMPETITION_OWNERS = [{ tables: ['SEASON_COMPETITION_STATUS_MOVES'], owners: { SEASON_COMPETITION_STATUS_MOVES: { model: ['sportLeagueSeasonCompetition', 'sportLeagueSeasonPhase'], column: 'status', file: 'src/adapters/season-competition-status.ts' } } }];
+const COMPETITION_OWNERS = [{ tables: ['SEASON_COMPETITION_STATUS_MOVES'], statusColumns: [], owners: { SEASON_COMPETITION_STATUS_MOVES: { model: ['sportLeagueSeasonCompetition', 'sportLeagueSeasonPhase'], column: 'status', file: 'src/adapters/season-competition-status.ts' } } }];
 ruleTester.run('guarded-status-writes (list relations and unread data)', guardedStatusWrites, {
   valid: [
     // A literal with literal spreads only.
@@ -2022,7 +1981,7 @@ ruleTester.run('guarded-status-writes (list relations and unread data)', guarded
 });
 
 // One table may cover two models (a match and its games): both are written only in the owner's file.
-const TWO_MODEL_OWNERS = [{ tables: ['MATCH_STATUS_MOVES'], owners: { MATCH_STATUS_MOVES: { model: ['match', 'matchGame'], column: 'status', file: 'src/adapters/match-status.ts' } } }];
+const TWO_MODEL_OWNERS = [{ tables: ['MATCH_STATUS_MOVES'], statusColumns: ['match.status', 'matchGame.status'], owners: { MATCH_STATUS_MOVES: { model: ['match', 'matchGame'], column: 'status', file: 'src/adapters/match-status.ts' } } }];
 ruleTester.run('guarded-status-writes (one table, two models)', guardedStatusWrites, {
   valid: [
     { filename: '/repo/packages/core-api/src/adapters/match-status.ts', code: 'export async function moveGame(tx, ids, move) { await tx.matchGame.updateMany({ where: { id: { in: ids }, status: { in: move.from } }, data: { status: move.to } }); }' },
@@ -2072,7 +2031,7 @@ typedRuleTester.run('guarded-status-writes (typed data)', guardedStatusWrites, {
   let refused = null;
   try {
     new RuleTester().run('guarded-status-writes (a table with no owner)', guardedStatusWrites, {
-      valid: [{ code: 'const a = 1;', options: [{ tables: ['POOL_STATUS_MOVES', 'ENTRY_STATUS_MOVES'], owners: STATUS_OWNERS[0].owners }] }],
+      valid: [{ code: 'const a = 1;', options: [{ tables: ['POOL_STATUS_MOVES', 'ENTRY_STATUS_MOVES'], statusColumns: [], owners: STATUS_OWNERS[0].owners }] }],
       invalid: [],
     });
   } catch (error) {

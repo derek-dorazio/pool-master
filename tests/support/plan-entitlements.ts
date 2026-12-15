@@ -1,7 +1,8 @@
 import type { LeagueRepository } from '@poolmaster/shared/db';
 import type { PlanConfig } from '@poolmaster/shared/dto';
 import { LeaguePlan, type PlanFeature } from '@poolmaster/shared/domain';
-import { PlanEntitlementsService, resolvePlanEntitlements, type PlanEntitlements } from '../../packages/core-api/src/modules/plans/plan-entitlements-service';
+import { resolvePlanEntitlements, type PlanEntitlements, type PlanEntitlementsService } from '../../packages/core-api/src/modules/plans/plan-entitlements-service';
+import { createPlanEntitlements } from '../../packages/core-api/src/modules/plans/wiring';
 import { PLAN_SETTINGS } from '../../packages/core-api/src/modules/plans/plan-settings';
 import { buildLeague } from '../factories';
 
@@ -11,7 +12,7 @@ import { buildLeague } from '../factories';
  */
 export function planEntitlementsOver(leagues: Pick<LeagueRepository, 'findById'>, config?: () => PlanConfig): PlanEntitlementsService {
   const defaults = PLAN_SETTINGS.defaults({});
-  return new PlanEntitlementsService({ leagues, readConfig: config ?? (() => defaults) });
+  return createPlanEntitlements({ leagues }, config ?? (() => defaults));
 }
 
 /** For a test whose leagues exist only by id: every league is on Platinum, the test factories' plan. */

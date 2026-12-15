@@ -12,7 +12,7 @@ export function createVersionHandlers(versionService: VersionService) {
     request: FastifyRequest,
     _reply: FastifyReply,
   ) {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     const response = toServiceVersionResponse(versionService.getVersion());
 
     logger.debug(

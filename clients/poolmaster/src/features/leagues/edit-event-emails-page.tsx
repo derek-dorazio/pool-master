@@ -5,7 +5,6 @@ import { Navigate, useNavigate, useParams } from 'react-router';
 import { EventEmailDelivery } from '@poolmaster/shared/domain';
 import { Star } from 'lucide-react';
 import { updateLeagueEventEmailSettings, type LeagueDto, type UpdateLeagueEventEmailSettingsRequest } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
 import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
@@ -34,7 +33,7 @@ import {
 import { syncLeagueCaches } from './league-cache';
 import { buildLeagueAdminPath } from './league-routing';
 import { useLeagueContext } from './use-league-context';
-import { useLeagueFavoriteSportLeaguesQuery } from './use-league-favorite-sport-leagues-query';
+import { useLeagueFavoriteSportLeaguesQuery, favoriteSportLeagueReads } from './use-league-favorite-sport-leagues-query';
 
 /**
  * Favorite sports (#2709, was Edit event emails #851): the league's favorite sport leagues,
@@ -118,7 +117,7 @@ function FavoriteSportsForm({ favoriteSportLeagueIds, league, sports }: { favori
       void navigate(settingsPath);
     },
     // The favorites read is the only other place the list shows.
-    invalidates: [QueryKeys.leagues.favoriteSportLeagues(league.id)],
+    invalidates: favoriteSportLeagueReads(league.id),
   });
   const isPending = saveMutation.isPending;
 
