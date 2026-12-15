@@ -39,7 +39,7 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
   /** The slot's Matches: on a head-to-head event, one not decided means its games no longer complete it. */
   matchStatuses?: MatchStatus[];
 } = {}) {
-  const slot: SlotStatusState = { seasonSlotId: SLOT, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'nfl', status, isTestData: false, feedFinal: true, matchStatuses };
+  const slot: SlotStatusState = { sportEventId: EVENT, seasonSlotId: SLOT, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'nfl', status, isTestData: false, feedFinal: true, matchStatuses };
   const jobRows = inMemoryBackgroundJobs();
   const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart });
   const enqueueAll = jest.spyOn(queue, 'enqueueAll');
@@ -58,7 +58,7 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
   const logger = fakeLogger();
   const notices = { tellRootAdmins: mockFn<SlotResettleNotices['tellRootAdmins']>(async () => 1) };
   const service = new SlotResettleService({
-    slots: { findBySportEvent: async () => [slot] },
+    slots: { findBySportEvents: async () => [slot] },
     sportEvents: { findById: async (id) => (id === EVENT ? buildSportEvent({ id: EVENT, scoringFamily: ScoringFamily.HEAD_TO_HEAD }) : null) },
     notices,
     resettles,

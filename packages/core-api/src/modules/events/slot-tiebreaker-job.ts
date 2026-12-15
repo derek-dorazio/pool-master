@@ -1,13 +1,12 @@
 /**
- * The job that runs the tiebreaker game rule for each slot of one event (#2048): its payload, the
- * request a write to the event's games makes, and the handlers that collect it. Its handler is
- * `SlotTiebreakerService.refresh`, which reads the slots and Games as they stand when the job runs.
- * The dedupe key holds one such job waiting per event, so a burst of score writes queues one.
+ * The job that runs the tiebreaker game rule for each slot of one event (#2048). Every write but a
+ * root admin's bracket write derives its event's tiebreaker games in its own unit of work
+ * (`EventDerivations`, #3111); a bracket write queues this job. Its handler is
+ * `SlotTiebreakerService.refresh`; the dedupe key holds one job waiting per event.
  */
 
 import { z } from 'zod';
-import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import type { JobRequests } from '../background-jobs/background-job-queue';
+import { BackgroundJobType } from '@poolmaster/shared/domain';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 
@@ -15,33 +14,11 @@ export const RefreshSlotTiebreakersJobPayloadSchema = z.object({
   sportEventId: z.string().min(1),
 });
 
-/** The job running the rule for the event's slots, due at once. */
-function refreshSlotTiebreakersJob(jobs: JobRequests, sportEventId: string): BackgroundJobRequest {
-  return jobs.request(BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, { sportEventId }, {
-    dedupeKey: `${BackgroundJobType.REFRESH_SLOT_TIEBREAKERS}:${sportEventId}`,
-  });
-}
-
-/**
- * A load, a new time, a pairing or a move of an event's games can change which Game its slots'
- * rule chooses, so every such write carries the job that runs it again.
- */
-export const refreshSlotTiebreakersHandler: DomainEventHandler<typeof DomainEventType.SPORT_EVENT_GAMES_CHANGED> = {
-  key: 'refresh-slot-tiebreakers',
+/** A bracket write's loaded, timed or paired games can change which Game its slots' rule chooses. */
+export const refreshBracketWrittenSlotTiebreakersHandler: DomainEventHandler<typeof DomainEventType.SPORT_EVENT_BRACKET_WRITTEN> = {
+  key: 'refresh-bracket-written-slot-tiebreakers',
   queues: [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS],
-  jobs: (event, { queue }) => [refreshSlotTiebreakersJob(queue, event.sportEventId)],
-};
-
-/** A slot dated, or moved, by the events sync (#2689): its Games' kickoffs may have moved with it. */
-export const refreshRescheduledSlotTiebreakersHandler: DomainEventHandler<typeof DomainEventType.SEASON_SLOTS_RESCHEDULED> = {
-  key: 'refresh-slot-tiebreakers-for-rescheduled-slots',
-  queues: [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS],
-  jobs: (event, { queue }) => event.events.map(({ sportEventId }) => refreshSlotTiebreakersJob(queue, sportEventId)),
-};
-
-/** A cancelled game cannot be a slot's tiebreaker, and a decided one is how a cancellation is told. */
-export const refreshDecidedGameSlotTiebreakersHandler: DomainEventHandler<typeof DomainEventType.GAME_DECIDED> = {
-  key: 'refresh-slot-tiebreakers-for-decided-game',
-  queues: [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS],
-  jobs: (event, { queue }) => [refreshSlotTiebreakersJob(queue, event.sportEventId)],
+  jobs: (event, { queue }) => [queue.request(BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, { sportEventId: event.sportEventId }, {
+    dedupeKey: `${BackgroundJobType.REFRESH_SLOT_TIEBREAKERS}:${event.sportEventId}`,
+  })],
 };

@@ -29,7 +29,7 @@ const TIERED_RULES = { contestType: ContestType.TIERED, picksPerTier: 1, counted
 
 /** One slot of the event as the tiebreaker read gives it, with its tiebreaker game. */
 function slotWithTiebreaker(seasonSlotId: string, tiebreakerGameId: string | null): SlotTiebreakerState {
-  return { sportEventSlotId: `event-${seasonSlotId}`, seasonSlotId, sportLeagueId: 'sport-league-1', pollStatus: SlotPollStatus.NOT_POLLED, tiebreakerGameId, chosen: null, locksAt: null, games: [] };
+  return { sportEventId: 'sport-event-1', sportEventSlotId: `event-${seasonSlotId}`, seasonSlotId, sportLeagueId: 'sport-league-1', pollStatus: SlotPollStatus.NOT_POLLED, tiebreakerGameId, chosen: null, locksAt: null, games: [] };
 }
 
 function setup(options: { contest?: ReturnType<typeof buildContest> | null; sportEvent?: SportEvent | null; slots?: SlotTiebreakerState[] } = {}) {
@@ -65,7 +65,7 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
       },
     },
     matches: { findBySportEvent: jest.fn(async () => []) },
-    slots: { findBySportEvent: jest.fn(async () => options.slots ?? []) },
+    slots: { findBySportEvents: jest.fn(async () => options.slots ?? []) },
     notices,
     logger,
     now: () => NOW,

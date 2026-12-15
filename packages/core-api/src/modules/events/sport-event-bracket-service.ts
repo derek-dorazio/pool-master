@@ -798,13 +798,15 @@ export class SportEventBracketService {
   }
 
   /**
-   * What a write loading, timing or pairing the event's games carries: the boards' rebuild, and
-   * what follows a change to its games (its slots' tiebreaker games, #2048).
+   * What a write loading, timing or pairing the event's games carries: the boards' rebuild, what
+   * follows a change to its games, and the jobs that date its slots and work out its locks and
+   * tiebreaker games again.
    */
   private async gamesWrite(sportEventId: string): Promise<JobsForWrite> {
     return combineJobsForWrite(
       await this.rebuild(sportEventId),
       await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_GAMES_CHANGED, sportEventId }),
+      await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_BRACKET_WRITTEN, sportEventId }),
     );
   }
 

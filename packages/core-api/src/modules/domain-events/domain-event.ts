@@ -29,6 +29,11 @@ export const DomainEventType = {
    */
   SPORT_EVENT_GAMES_CHANGED: 'SPORT_EVENT_GAMES_CHANGED',
   /**
+   * A root admin's bracket write loaded, added, timed or paired an event's games: its slot dates,
+   * lock times and tiebreaker games follow by job. Said beside SPORT_EVENT_GAMES_CHANGED.
+   */
+  SPORT_EVENT_BRACKET_WRITTEN: 'SPORT_EVENT_BRACKET_WRITTEN',
+  /**
    * A game of a sport event was decided: its result is in, a period score came after it, or it was
    * cancelled. Said by the match result write, an admin's or a provider's alike.
    */
@@ -191,6 +196,11 @@ export interface SportEventResultsChanged {
 
 export interface SportEventGamesChanged {
   type: typeof DomainEventType.SPORT_EVENT_GAMES_CHANGED;
+  sportEventId: string;
+}
+
+export interface SportEventBracketWritten {
+  type: typeof DomainEventType.SPORT_EVENT_BRACKET_WRITTEN;
   sportEventId: string;
 }
 
@@ -469,7 +479,7 @@ export interface LeagueChampionshipYearClosed {
   championshipYear: number;
 }
 
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SeasonSlotWindowSet | SportEventsCreated | ContestLocksMoved | GamePicksVoided | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonCompetitionStatusChanged | SeasonSlotsRescheduled | SeasonSlotFoundUnplayed | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | SettledSlotCorrected | SportLeagueSeasonCreated | EntryReminderHoursChanged | LeagueChampionshipYearClosed;
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | SportEventBracketWritten | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SeasonSlotWindowSet | SportEventsCreated | ContestLocksMoved | GamePicksVoided | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonCompetitionStatusChanged | SeasonSlotsRescheduled | SeasonSlotFoundUnplayed | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | SettledSlotCorrected | SportLeagueSeasonCreated | EntryReminderHoursChanged | LeagueChampionshipYearClosed;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;

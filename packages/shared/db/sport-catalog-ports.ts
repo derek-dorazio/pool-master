@@ -1342,18 +1342,19 @@ export interface SportLeagueSeasonRepository {
    */
   recordSyncedSlots(input: SyncedSlotsRecord): Promise<void>;
   /**
-   * Each synced Season slot one event plays, with its dates and status and its placed Games'
-   * kickoffs (`gameKickoffOf`), a Game moved to another left out (#2689). A test slot is left out:
-   * its dates are a root admin's. One read.
+   * Each synced Season slot the events play, with its event, its dates and status and its placed
+   * Games' kickoffs (`gameKickoffOf`), a Game moved to another left out (#2689). A test slot is left
+   * out: its dates are a root admin's. One read however many events (#3117).
    */
-  findEventSlotKickoffs(sportEventId: string): Promise<EventSlotKickoffs[]>;
+  findEventSlotKickoffs(sportEventIds: readonly string[]): Promise<EventSlotKickoffs[]>;
   /**
-   * What the lock times of one event's Season slots and Games are worked out from (#3077): its
-   * sport league's time zone and lock profile, and each slot it plays (test slots too) with its
-   * status, posted start, window and lock, and its Games with their status, whether they moved,
-   * their kickoff (`gameKickoffOf`) and lock. Null for an unknown event. A fixed number of reads.
+   * What the lock times of the events' Season slots and Games are worked out from (#3077), one entry
+   * per event found: its sport league's time zone and lock profile, and each slot it plays (test
+   * slots too) with its status, posted start, window and lock, and its Games with their status,
+   * whether they moved, their kickoff (`gameKickoffOf`) and lock. An unknown event has no entry. A
+   * fixed number of reads however many events (#3117).
    */
-  findEventLocks(sportEventId: string): Promise<EventLocks | null>;
+  findEventLocks(sportEventIds: readonly string[]): Promise<EventLocks[]>;
   /**
    * Writes new lock times (#3077), each only while the row's lock has not passed at `now`: a lock
    * that has passed is never rewritten, whoever asks, with the follow-up jobs of the move
@@ -1467,8 +1468,9 @@ export interface SeasonSlotGameChoices {
   teamNames: ReadonlyMap<string, string>;
 }
 
-/** A synced Season slot of one event with its placed Games' kickoffs, for `findEventSlotKickoffs`. */
+/** A synced Season slot of an event with its placed Games' kickoffs, for `findEventSlotKickoffs`. */
 export interface EventSlotKickoffs {
+  sportEventId: string;
   seasonSlotId: string;
   startsAt: Date | null;
   endsAt: Date | null;
@@ -1478,6 +1480,7 @@ export interface EventSlotKickoffs {
 
 /** One event's slots and Games as their locks are worked out from them (`findEventLocks`, #3077). */
 export interface EventLocks {
+  sportEventId: string;
   /** The sport league's IANA time zone (never an office league's). */
   timeZone: string;
   profile: LockProfile;

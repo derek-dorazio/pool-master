@@ -1,3 +1,4 @@
+import { recordingDerivations } from '../../support/event-derivations';
 import { jest } from '@jest/globals';
 import {
   AdminOverrideFact,
@@ -48,6 +49,7 @@ function setup() {
   const saveSidePeriodScores = jest.fn(async () => undefined);
   const sidePeriodScoresResettle = jest.fn(async () => true);
   const accesses = createAdminOverrideFactAccesses({
+    derivations: recordingDerivations(),
     matches: { findBySportEvent: async () => matches },
     bracket: { updateMatch },
     games: { applySync },

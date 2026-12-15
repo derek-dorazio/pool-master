@@ -52,7 +52,7 @@ import {
 } from './slot-resettle-job-requests';
 
 export interface SlotResettleServiceDeps {
-  slots: Pick<SlotStatusRepository, 'findBySportEvent'>;
+  slots: Pick<SlotStatusRepository, 'findBySportEvents'>;
   /** The event's scoring family: whether a slot's games still complete it (#3060). */
   sportEvents: Pick<SportEventRepository, 'findById'>;
   resettles: ContestResettleRepository;
@@ -320,7 +320,7 @@ export class SlotResettleService {
   }
 
   private async requireSlot(sportEventId: string, seasonSlotId: string) {
-    const slot = (await this.deps.slots.findBySportEvent(sportEventId)).find((each) => each.seasonSlotId === seasonSlotId);
+    const slot = (await this.deps.slots.findBySportEvents([sportEventId])).find((each) => each.seasonSlotId === seasonSlotId);
     if (slot === undefined) {
       throw new SportEventError(`Sport event ${sportEventId} covers no Season slot ${seasonSlotId}.`, 'SEASON_SLOT_NOT_FOUND', 404);
     }

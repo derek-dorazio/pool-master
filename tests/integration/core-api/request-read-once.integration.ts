@@ -69,56 +69,67 @@ const TIER_KEYS = ['A', 'B', 'C', 'D', 'E', 'F'];
  * What saving a game's result sends on an event under way (#1460): the game and its standings, the
  * contests on the event a result may start, and in one insert written with the game the job that
  * settles its squares contests and the one that rebuilds the event's leaderboards (#1463, #1466);
- * then the event's one derivation (#3111): its slot status, its own status and its competitions, in
- * the same unit of work. No contest is settled and no board is
- * rebuilt, so the count is the same however many contests the game holds.
+ * then the event's one derivation (#3111), in the same unit of work: its slots' tiebreaker games
+ * (#3117), reading the event's bracket once, then its slot status, its own status and its
+ * competitions. A result cancels no Game, so no lock is read (only a Game cancelled moves one).
+ * No contest is settled and no board is rebuilt, so the count is the same however many contests
+ * the game holds.
  */
 const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   // A result clears the Game's shoot-out scores before it writes its own (#2046).
   ['DELETE sport_event_round_match_game_side_result_period_scores', 1],
-  // The result's jobs with it; then, in the derivation, the moved slot's follow-ups and the event's.
-  ['INSERT background_jobs', 3],
+  // The result's jobs with it; then, in the derivation, the tiebreaker games' write, the moved
+  // slot's follow-ups and the event's.
+  ['INSERT background_jobs', 4],
   ['INSERT sport_event_participant_standings', 1],
   // No contest is read: the contests past cutoff go live in the job the result queues (#2914).
   ['SELECT sport_event_participant_standings', 1],
+  // The tiebreaker step's read of the bracket names each side's entrant.
+  ['SELECT sport_event_participants', 1],
   // The result's read of its sides' feed ids, and the derivation's event read (#3111).
   ['SELECT sport_event_provider_mappings', 2],
   // The match is read with its sides, Games, side results and their periods (#2046); the writer
-  // reads the sides and side results it writes once more, and the outcome its sides again.
+  // reads the sides and side results it writes once more, and the outcome its sides again; the
+  // tiebreaker step reads the event's Games and Matches once.
   ['SELECT sport_event_round_match_game_side_result_period_scores', 1],
   ['SELECT sport_event_round_match_game_side_results', 2],
-  ['SELECT sport_event_round_match_games', 1],
-  ['SELECT sport_event_round_match_sides', 3],
-  // The result's own read, and the derivation's read of the event's slots with their Matches' statuses.
-  ['SELECT sport_event_round_matches', 2],
+  ['SELECT sport_event_round_match_games', 2],
+  ['SELECT sport_event_round_match_sides', 4],
+  // The result's own read, the tiebreaker step's read, and the derivation's read of the event's
+  // slots with their Matches' statuses.
+  ['SELECT sport_event_round_matches', 3],
   // The result's own round read, the event read counting its Round rows (#2008), and the
-  // derivation's event and slot reads.
-  ['SELECT sport_event_rounds', 4],
+  // derivation's event, tiebreaker and slot reads.
+  ['SELECT sport_event_rounds', 5],
   // The slot definitions the event plays, read with it (#2010), the slot the game's round is
-  // played in, read with the games (#2006), and the derivation's event and slot reads (#3111).
-  ['SELECT sport_event_slots', 4],
-  // The result's event read, and the derivation's, which the event step then follows from (#3111).
+  // played in, read with the games (#2006), and the derivation's event, tiebreaker and slot reads.
+  ['SELECT sport_event_slots', 5],
+  // The result's event read, and the derivation's (#3117).
   ['SELECT sport_events', 2],
   // The event covers a test slot, as every event an admin scores does (#2074): its slot, the slot's
   // definition, the definition's competition and that competition's phase are read once each
   // (#2153: the competition is one more nested read). The games' round slot and its definition
-  // are one more read each (#2006). The derivation's event read reads them once more.
-  ['SELECT sport_league_competition_slots', 3],
+  // are one more read each (#2006). The derivation's reads reach them again.
+  ['SELECT sport_league_competition_slots', 4],
   ['SELECT sport_league_competitions', 2],
   ['SELECT sport_league_phases', 2],
-  ['SELECT sport_league_season_competition_slots', 4],
+  // The tiebreaker step reads the slots' poll ranks, which pick a slot's game (#2048).
+  ['SELECT sport_league_season_competition_slot_poll_ranks', 1],
+  ['SELECT sport_league_season_competition_slots', 5],
   // The event's sport (#2042): an event keeps no copy, so its read reaches it through the event's
   // Season and league, one statement per level without relation joins. Constant, and kept (#2089):
   // a copy on the event would undo #2042, and a process-wide copy of the sports would be a second
-  // source. Once for the result, once for the derivation.
-  ['SELECT sport_league_seasons', 2],
-  ['SELECT sport_leagues', 2],
+  // source. The derivation's steps read the Season and league again.
+  ['SELECT sport_league_seasons', 3],
+  ['SELECT sport_leagues', 3],
   ['SELECT sports', 2],
   // The match, its Game 1, each side's outcome and each side's score (#2046).
   ['UPDATE sport_event_round_match_game_side_results', 2],
   ['UPDATE sport_event_round_match_games', 1],
   ['UPDATE sport_event_round_match_sides', 2],
   ['UPDATE sport_event_round_matches', 1],
+  // The slots' tiebreaker games, in one write (#3117): no tiebreaker job waits.
+  ['UPDATE sport_event_slots', 1],
   // The event following its slot, in the request (#3111): no refresh job waits.
   ['UPDATE sport_events', 1],
   // The slot the result completes, in the request (#3111). A test slot moves no competition, and
@@ -579,8 +590,6 @@ describe('Settling a squares contest with its game (#1355, #1460)', () => {
       // Ordered as the job types are declared.
       { type: 'SETTLE_GAME_CONTESTS', payload: { sportEventId: eventId, sportEventRoundMatchGameId: gameOneId, completedAt: expect.any(String) } },
       { type: 'REBUILD_LEADERBOARDS', payload: { subject: 'EVENT', id: eventId } },
-      // A decided game runs its event's slots' tiebreaker rule again (#2048).
-      { type: 'REFRESH_SLOT_TIEBREAKERS', payload: { sportEventId: eventId } },
       // A decided game moves its Match, and the request's derivation completes its slot (#2013,
       // #3111), which settles its contests in a job of its own (18.A); no slot refresh waits.
       { type: 'SETTLE_SLOT_CONTESTS', payload: { seasonSlotId: expect.any(String), sportEventId: eventId, settleAt: expect.any(String) } },
@@ -588,17 +597,16 @@ describe('Settling a squares contest with its game (#1355, #1460)', () => {
       { type: 'RECHECK_EVENT_REMINDERS', payload: { sportEventId: eventId } },
       // A decided game tells its event's live contests their standings, in a job, not in the request (#2849).
       { type: 'SPORT_EVENT_LIVE_STANDINGS', payload: { sportEventId: eventId } },
-      // A Match whose status moved refreshes its event's locks: a cancelled Game takes none (#3078).
-      { type: 'REFRESH_EVENT_LOCKS', payload: { sportEventId: eventId } },
+      // No tiebreaker or lock job: the request's derivation works both out (#3117).
     ]);
 
     const { statements: jobStatements } = await recordStatements(() => drainBackgroundJobs());
 
     expect((await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId } })).status).toBe(ContestStatus.COMPLETED);
     // The game's job reads the decided game once to find its contests, the contest's own job (#2691)
-    // once to settle it, the event's lock-time job (#3078) once for its Games' kickoffs, and the
-    // slot's settle job (18.A), queued by the slot the request completed (#3111), once for its Matches.
-    expect(statementsOn(jobStatements, StatementVerb.SELECT, 'sport_event_round_matches')).toHaveLength(4);
+    // once to settle it, and the slot's settle job (18.A), queued by the slot the request completed
+    // (#3111), once for its Matches. The locks are no job of their own any more (#3117).
+    expect(statementsOn(jobStatements, StatementVerb.SELECT, 'sport_event_round_matches')).toHaveLength(3);
     // Once by settlement for its championship finishes, and once by the results email job it queued.
     expect(finalPlaceReads(jobStatements, contestId)).toBe(2);
     await expect(contestEmails(contestId)).resolves.toEqual([{ templateKey: 'CONTEST_RESULTS', recipientUserId: commissionerId }]);

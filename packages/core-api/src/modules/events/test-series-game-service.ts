@@ -18,7 +18,7 @@ import type { TestSeriesGameRequest, TestSeriesGameResponse } from '@poolmaster/
 import { combineJobsForWrite } from '../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { SportEventError } from './errors';
-import type { EventDerivations } from './event-derivations';
+import { EventWrite, type EventDerivations } from './event-derivations';
 
 interface TestSeriesGameServiceDeps {
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
@@ -97,7 +97,12 @@ export class TestSeriesGameService {
       enterableFacts: null,
     }, followUps.jobs);
     followUps.queued();
-    await this.deps.derivations.afterWrite(sportEventId);
+    await this.deps.derivations.afterWrite([sportEventId], [
+      ...(created.length > 0 ? [EventWrite.GAMES_CHANGED] : []),
+      ...(decides ? [EventWrite.GAME_DECIDED] : []),
+      // A Game set to CANCELLED, or out of it, moves what its slot's lock reads.
+      ...((stored?.status === MatchStatus.CANCELLED) !== (body.status === MatchStatus.CANCELLED) ? [EventWrite.GAMES_CANCELLED] : []),
+    ]);
     return { sportEventRoundMatchGameId: gameId, created: stored === undefined };
   }
 }

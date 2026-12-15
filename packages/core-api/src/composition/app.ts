@@ -341,7 +341,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const gamePickVoids = predictionService;
   const seasonSlotDates = new SeasonSlotDatesService({
     seasons: adapters.sportLeagueSeasons,
-    domainEvents,
     logger: app.log,
   });
   // Lock times (#3077): when entries and picks on each slot and Game close.
@@ -389,11 +388,16 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     domainEvents,
     findings: syncFindings,
     locks: lockTimes,
+    tiebreakers: slotTiebreakers,
     competitions: seasonCompetitionStatuses,
+    unitOfWork: jobUnitOfWork,
     logger: app.log,
   });
   // An event's derived statuses, written in the unit of work of the write they follow (#3111).
   const eventDerivations = new EventDerivations({
+    dates: seasonSlotDates,
+    locks: lockTimes,
+    tiebreakers: slotTiebreakers,
     slotStatuses,
     competitions: seasonCompetitionStatuses,
     unitOfWork: jobUnitOfWork,
@@ -933,9 +937,9 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     SYNC_EVENT_GAMES_AND_TIERS: (payload) => syncedFieldFollowUps.run(payload),
     ACTIVATE_EVENT_CONTESTS: (payload) => eventLifecycleService.activateEventContests(payload),
     RESOLVE_MAPPED_PARTICIPANT_FINDINGS: resolveMappedParticipantFindingsJobHandler(syncFindings),
-    REFRESH_SLOT_TIEBREAKERS: (payload) => slotTiebreakers.refresh(payload.sportEventId),
-    REFRESH_SEASON_SLOT_DATES: (payload) => seasonSlotDates.refreshFromGames(payload.sportEventId),
-    REFRESH_EVENT_LOCKS: (payload) => lockTimes.refreshEventLocks(payload.sportEventId),
+    REFRESH_SLOT_TIEBREAKERS: (payload) => slotTiebreakers.refresh([payload.sportEventId]),
+    REFRESH_SEASON_SLOT_DATES: (payload) => seasonSlotDates.refreshFromGames([payload.sportEventId]),
+    REFRESH_EVENT_LOCKS: (payload) => lockTimes.refreshEventLocks([payload.sportEventId]),
     RECHECK_EVENT_REMINDERS: recheckEventRemindersJobHandler(adapters.contests, now),
     RECHECK_ALL_REMINDERS: recheckAllRemindersJobHandler(adapters.contests, now),
     VOID_UNPLAYED_GAME_PICKS: voidUnplayedGamePicksJobHandler(gamePickVoids),
@@ -944,8 +948,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     SYNC_LEAGUE_ROSTER: (payload, context) => leagueRosterSync.run(payload, context),
     SYNC_EVENT_BOX_SCORES: (payload, context) => eventBoxScoreSync.run(payload, context),
     CHECK_PROVIDER_FINDINGS: (payload) => providerFindingsCheck.run(payload),
-    // Both catch an event up where its writer did not derive it (switch-on, release; #3117 retires them).
-    REFRESH_SLOT_STATUS: (payload) => eventDerivations.afterWrite(payload.sportEventId),
+    // A job queued before #3117 runs its event's statuses, as its writer now does; #3119 drops it.
+    REFRESH_SLOT_STATUS: (payload) => eventDerivations.afterWrite([payload.sportEventId], []),
     REFRESH_EVENT_STATUS: (payload) => slotStatuses.refreshEvent(payload.sportEventId),
     REFRESH_SEASON_COMPETITION_STATUS: (payload) => seasonCompetitionStatuses.refreshCompetition(payload.seasonCompetitionId),
     REFRESH_SEASON_PHASE_STATUS: (payload) => seasonCompetitionStatuses.refreshPhase(payload.seasonPhaseId),
@@ -1082,6 +1086,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     }),
     seasonSlotWindowService: buildSeasonSlotWindowService(adapters, {
       domainEvents,
+      derivations: eventDerivations,
       logger: app.log.child({ module: 'events.slot-window' }),
     }),
     slotTiebreakers,
@@ -1139,7 +1144,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     prefix: '/api/v1/admin-overrides',
     adminOverrideActions: new AdminOverrideActions({
       overrides: adapters.adminOverrides,
-      facts: storedFactAccesses(createAdminOverrideFactAccesses({ matches: adapters.sportEventRoundMatches, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, domainEvents })),
+      facts: storedFactAccesses(createAdminOverrideFactAccesses({ matches: adapters.sportEventRoundMatches, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, domainEvents, derivations: eventDerivations })),
       findings: syncFindings,
       sync: ingestionService,
       now,
