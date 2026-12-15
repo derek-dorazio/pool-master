@@ -7,6 +7,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { expect, jest } from '@jest/globals';
 import {
   isSeasonMissing,
+  lastProviderMappedSeason,
   currentSeasonOf,
   eventDatesFromSlots,
   isNextSeasonNeeded,
@@ -438,5 +439,13 @@ describe('isSeasonMissing, the SEASON_MISSING setup check (#3303)', () => {
   it('fails for a league with no Season the provider has an id for, or none at all', () => {
     expect(isSeasonMissing([season(null, '2028-01-01T00:00:00Z')], NOW)).toBe(true);
     expect(isSeasonMissing([], NOW)).toBe(true);
+  });
+});
+
+describe('lastProviderMappedSeason (#3303)', () => {
+  it('names the last Season the provider has an id for, passing over a later one it has none for, and none when no Season has one', () => {
+    const seasons = [{ id: 'a', providerSeasonId: '2026' }, { id: 'b', providerSeasonId: '2027' }, { id: 'c', providerSeasonId: null }];
+    expect(lastProviderMappedSeason(seasons)?.id).toBe('b');
+    expect(lastProviderMappedSeason([{ id: 'c', providerSeasonId: null }])).toBeUndefined();
   });
 });

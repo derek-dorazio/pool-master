@@ -29,6 +29,7 @@ import {
   ProviderSyncFindingSeverity,
   ProviderSyncKind,
   isSeasonMissing,
+  lastProviderMappedSeason,
   seasonsToSync,
   playsOutsideSeason,
   ProviderSyncRunOutcomeCode,
@@ -309,7 +310,7 @@ export class LeagueEventsSync {
     }
     this.options.logger?.warn({
       action: 'events.leagueSync.seasonMissing',
-      data: { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, providerId, lastMappedSeasonId: seasons.filter((season) => season.providerSeasonId !== null).at(-1)?.id ?? null },
+      data: { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, providerId, lastMappedSeasonId: lastProviderMappedSeason(seasons)?.id ?? null },
     }, 'A sport league has no Season left to sync from its provider');
     await this.options.findings.raiseOfSource(providerId, [{
       kind: ProviderSyncFindingKind.SEASON_MISSING,

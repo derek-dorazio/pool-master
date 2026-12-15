@@ -213,8 +213,13 @@ export function seasonsToSync<Season extends Pick<SportLeagueSeason, 'id' | 'sta
  * resolves the finding by it, and any answer about a league's setup asks it the same way.
  */
 export function isSeasonMissing(seasons: ReadonlyArray<{ providerSeasonId: string | null; endsAt: Date }>, now: Date): boolean {
-  const lastMapped = seasons.filter((season) => season.providerSeasonId !== null).at(-1);
+  const lastMapped = lastProviderMappedSeason(seasons);
   return lastMapped === undefined || lastMapped.endsAt < now;
+}
+
+/** The last of a league's Seasons (in Season order) its provider has an id for, or undefined when none has one: the Season `isSeasonMissing` judges. */
+export function lastProviderMappedSeason<Season extends { providerSeasonId: string | null }>(seasons: ReadonlyArray<Season>): Season | undefined {
+  return seasons.filter((season) => season.providerSeasonId !== null).at(-1);
 }
 
 /**
