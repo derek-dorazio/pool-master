@@ -21,13 +21,12 @@ import type {
 } from '@poolmaster/shared/db';
 import {
   DEFAULT_DISPLAY_LOCALE,
-  DEFAULT_DISPLAY_TIME_ZONE,
+  displayTimeZoneOf,
   EmailMessageStatus,
   EmailSkipReason,
   EmailTemplateKey,
   englishLocaleFor,
   isKnownLocale,
-  isKnownTimeZone,
   isOptionalEmailCategory,
   TimeFormat,
   emailSubjectContestId,
@@ -421,13 +420,13 @@ export class EmailService {
    * Eastern rather than failing the email.
    */
   private resolveTimeZone(timeZone: string | null | undefined, metadata: Parameters<typeof logRefs>[0]): string {
-    if (!timeZone) return DEFAULT_DISPLAY_TIME_ZONE;
-    if (isKnownTimeZone(timeZone)) return timeZone;
+    const displayTimeZone = displayTimeZoneOf(timeZone);
+    if (!timeZone || displayTimeZone === timeZone) return displayTimeZone;
     this.options.logger?.warn({
       action: 'email.send.unknownTimeZone',
       data: { timeZone, ...logRefs(metadata) },
     }, 'Recipient time zone is unknown; showing dates in US Eastern');
-    return DEFAULT_DISPLAY_TIME_ZONE;
+    return displayTimeZone;
   }
 
   /**

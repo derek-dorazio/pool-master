@@ -56,6 +56,14 @@
         "additionalProperties": false,
         "description": "A week event's name as its parts (#2314): a week event stores no name. Screens and emails word it with the display string word.eventWeekName (\"{{league}} Week {{n}}\") in the reader's language; the API never words it."
       },
+      "EventSyncKind": {
+        "type": "string",
+        "enum": [
+          "FIELD",
+          "SCORES"
+        ],
+        "description": "What an event sync syncs: the event's FIELD or its SCORES. A sport league's EVENTS are synced by league, not by event."
+      },
       "VersionComponent": {
         "type": "object",
         "properties": {
@@ -238,6 +246,14 @@
             "description": "BCP 47 locale the member's dates are formatted in, e.g. en-US.",
             "type": "string"
           },
+          "displayTimeZone": {
+            "type": "string",
+            "description": "The IANA zone the member's dates and times are shown in, worked out by the API: their timezone when it is a known zone, else US Eastern. Show dates in it as given."
+          },
+          "displayLocale": {
+            "type": "string",
+            "description": "The BCP 47 locale the member's dates are written in, worked out by the API: English in the region of their locale (en-DE for de-DE; en-150 where the region has no English locale of its own), else en-US. Format dates in it as given."
+          },
           "timeFormat": {
             "description": "12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.",
             "type": "string",
@@ -269,7 +285,9 @@
           "lastName",
           "status",
           "name",
-          "isRootAdmin"
+          "isRootAdmin",
+          "displayTimeZone",
+          "displayLocale"
         ],
         "additionalProperties": false,
         "description": "A user account. The canonical User shape, returned for the authenticated caller and on root-admin management rows. A league or squad peer is a MemberUserDto."
@@ -353,6 +371,14 @@
                 "description": "BCP 47 locale the member's dates are formatted in, e.g. en-US.",
                 "type": "string"
               },
+              "displayTimeZone": {
+                "type": "string",
+                "description": "The IANA zone the member's dates and times are shown in, worked out by the API: their timezone when it is a known zone, else US Eastern. Show dates in it as given."
+              },
+              "displayLocale": {
+                "type": "string",
+                "description": "The BCP 47 locale the member's dates are written in, worked out by the API: English in the region of their locale (en-DE for de-DE; en-150 where the region has no English locale of its own), else en-US. Format dates in it as given."
+              },
               "timeFormat": {
                 "description": "12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.",
                 "type": "string",
@@ -384,7 +410,9 @@
               "lastName",
               "status",
               "name",
-              "isRootAdmin"
+              "isRootAdmin",
+              "displayTimeZone",
+              "displayLocale"
             ],
             "additionalProperties": false,
             "description": "A user account. The canonical User shape, returned for the authenticated caller and on root-admin management rows. A league or squad peer is a MemberUserDto."
@@ -872,6 +900,14 @@
                 "description": "BCP 47 locale the member's dates are formatted in, e.g. en-US.",
                 "type": "string"
               },
+              "displayTimeZone": {
+                "type": "string",
+                "description": "The IANA zone the member's dates and times are shown in, worked out by the API: their timezone when it is a known zone, else US Eastern. Show dates in it as given."
+              },
+              "displayLocale": {
+                "type": "string",
+                "description": "The BCP 47 locale the member's dates are written in, worked out by the API: English in the region of their locale (en-DE for de-DE; en-150 where the region has no English locale of its own), else en-US. Format dates in it as given."
+              },
               "timeFormat": {
                 "description": "12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.",
                 "type": "string",
@@ -903,7 +939,9 @@
               "lastName",
               "status",
               "name",
-              "isRootAdmin"
+              "isRootAdmin",
+              "displayTimeZone",
+              "displayLocale"
             ],
             "additionalProperties": false,
             "description": "A user account. The canonical User shape, returned for the authenticated caller and on root-admin management rows. A league or squad peer is a MemberUserDto."
@@ -1010,7 +1048,7 @@
             "items": {
               "type": "string",
               "maxLength": 254,
-              "pattern": "^([^\\s@]+)?@[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+              "pattern": "^([^\\s@]+)?@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
               "description": "An email address, or @domain for every address at that domain.",
               "x-transform": [
                 "trim",
@@ -1601,6 +1639,44 @@
         ],
         "additionalProperties": false,
         "description": "One expansion band and its price."
+      },
+      "ExpansionPriceList": {
+        "maxItems": 10,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "entriesPerContest": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "The band: the most entries an expanded contest takes."
+            },
+            "priceCents": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000,
+              "description": "What expanding a contest to this band costs, in US cents."
+            }
+          },
+          "required": [
+            "entriesPerContest",
+            "priceCents"
+          ],
+          "additionalProperties": false,
+          "description": "One expansion band and its price."
+        },
+        "description": "The plan's bands, smallest first; each band and each price above the one before. A band at or below the plan's included entries (PLAN_CONFIG's ENTRIES_PER_CONTEST cap) is never offered."
+      },
+      "EmailRecipientPattern": {
+        "type": "string",
+        "maxLength": 254,
+        "pattern": "^([^\\s@]+)?@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
+        "description": "An email address, or @domain for every address at that domain.",
+        "x-transform": [
+          "trim",
+          "toLowerCase"
+        ]
       },
       "PlanPrice": {
         "type": "object",
@@ -12915,6 +12991,107 @@
         ],
         "additionalProperties": false,
         "description": "The bounds of each scoring setting a commissioner may change (#2018), the same ones the API checks."
+      },
+      "FinishPositionPointsSettings": {
+        "type": "object",
+        "properties": {
+          "places": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "place": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50,
+                  "description": "The finishing place, 1 the winner."
+                },
+                "points": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000,
+                  "description": "What that place scores."
+                }
+              },
+              "required": [
+                "place",
+                "points"
+              ],
+              "additionalProperties": false,
+              "description": "The points one finishing place scores."
+            },
+            "description": "What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1."
+          },
+          "didNotFinishPoints": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0."
+          }
+        },
+        "required": [
+          "places",
+          "didNotFinishPoints"
+        ],
+        "additionalProperties": false,
+        "description": "Finish-position points settings: what each place scores and the \"did not finish\" value."
+      },
+      "KnockoutRoundPointsSettings": {
+        "type": "object",
+        "properties": {
+          "pointsPerWin": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "What a win in the contest's first covered round scores."
+          },
+          "roundMultiplier": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4,
+            "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
+          },
+          "upsetBonusPerSeed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed."
+          }
+        },
+        "required": [
+          "pointsPerWin",
+          "roundMultiplier",
+          "upsetBonusPerSeed"
+        ],
+        "additionalProperties": false,
+        "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+      },
+      "CorrectPickSettings": {
+        "type": "object",
+        "properties": {
+          "pointsPerWin": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+          },
+          "pickBasis": {
+            "type": "string",
+            "enum": [
+              "STRAIGHT_UP",
+              "AGAINST_THE_SPREAD"
+            ],
+            "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+          }
+        },
+        "required": [
+          "pointsPerWin",
+          "pickBasis"
+        ],
+        "additionalProperties": false,
+        "description": "Pick'em settings: what a correct pick scores and what it names."
       },
       "MatchStatusDto": {
         "type": "string",
@@ -46514,6 +46691,221 @@
         "additionalProperties": false,
         "description": "A single contest configuration template."
       },
+      "TieredContestRules": {
+        "type": "object",
+        "properties": {
+          "contestType": {
+            "type": "string",
+            "enum": [
+              "TIERED"
+            ]
+          },
+          "picksPerTier": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "How many golfers an entry picks from each of the event's tiers. The entry's total picks is the event's tier count times this."
+          },
+          "countedScores": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
+          }
+        },
+        "required": [
+          "contestType",
+          "picksPerTier",
+          "countedScores"
+        ],
+        "additionalProperties": false,
+        "description": "Tiered rules: pick the same number of golfers from every tier of the event."
+      },
+      "ClutchCardContestRules": {
+        "type": "object",
+        "properties": {
+          "contestType": {
+            "type": "string",
+            "enum": [
+              "CLUTCH_CARD"
+            ]
+          },
+          "picksPerTier": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this."
+          },
+          "countedScores": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "How many player scores count toward the entry total, best first. At most the entry's total picks."
+          }
+        },
+        "required": [
+          "contestType",
+          "picksPerTier",
+          "countedScores"
+        ],
+        "additionalProperties": false,
+        "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game."
+      },
+      "BudgetContestRules": {
+        "type": "object",
+        "properties": {
+          "contestType": {
+            "type": "string",
+            "enum": [
+              "BUDGET_PICK"
+            ]
+          },
+          "rosterSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12,
+            "description": "How many golfers an entry picks, from anywhere in the field."
+          },
+          "countedScores": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
+          }
+        },
+        "required": [
+          "contestType",
+          "rosterSize",
+          "countedScores"
+        ],
+        "additionalProperties": false,
+        "description": "Budget rules: pick a roster of golfers whose prices fit under the event's salary cap."
+      },
+      "RandomDrawContestRules": {
+        "type": "object",
+        "properties": {
+          "contestType": {
+            "type": "string",
+            "enum": [
+              "RANDOM_DRAW"
+            ]
+          },
+          "picksPerEntry": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12,
+            "description": "How many members of the field the draw deals each entry."
+          },
+          "countedScores": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
+          }
+        },
+        "required": [
+          "contestType",
+          "picksPerEntry",
+          "countedScores"
+        ],
+        "additionalProperties": false,
+        "description": "Random-draw rules: the commissioner's draw deals every entry the same number of the field at random."
+      },
+      "PickEmContestRules": {
+        "type": "object",
+        "properties": {
+          "contestType": {
+            "type": "string",
+            "enum": [
+              "PICK_EM"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "STRAIGHT_UP",
+              "CONFIDENCE"
+            ],
+            "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
+          },
+          "rankedTopN": {
+            "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "contestType",
+          "mode",
+          "rankedTopN"
+        ],
+        "additionalProperties": false,
+        "description": "Pick'em rules: pick a team in every game of each event, by its mode. What a correct pick names, the winner or the team that covers the spread, is a scoring setting (#2018)."
+      },
+      "SurvivorContestRules": {
+        "type": "object",
+        "properties": {
+          "contestType": {
+            "type": "string",
+            "enum": [
+              "SURVIVOR"
+            ]
+          },
+          "lives": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2,
+            "description": "How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second."
+          },
+          "reuseTeamsOnceAllUsed": {
+            "type": "boolean",
+            "description": "Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams."
+          }
+        },
+        "required": [
+          "contestType",
+          "lives",
+          "reuseTeamsOnceAllUsed"
+        ],
+        "additionalProperties": false,
+        "description": "Survivor rules: pick one team to win each week, each team once (a cycle, when teams can be picked again). A loss, a tie or a week left unsubmitted costs a life, and the entry is out when its last life is gone; the last entries standing win."
+      },
+      "SquaresContestRules": {
+        "type": "object",
+        "properties": {
+          "contestType": {
+            "type": "string",
+            "enum": [
+              "SQUARES"
+            ]
+          },
+          "maxSquaresPerEntry": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away."
+          }
+        },
+        "required": [
+          "contestType",
+          "maxSquaresPerEntry"
+        ],
+        "additionalProperties": false,
+        "description": "Squares rules: claim boxes of a 10x10 grid on one game; the digits are drawn along each side, and the box at each scoring moment's last digits wins it."
+      },
+      "MaxEntriesPerSquad": {
+        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
+        "type": [
+          "integer",
+          "null"
+        ],
+        "minimum": 1,
+        "maximum": 9007199254740991
+      },
       "CreateContestRequest": {
         "type": "object",
         "properties": {
@@ -59154,7 +59546,7 @@
                     "items": {
                       "type": "string",
                       "maxLength": 254,
-                      "pattern": "^([^\\s@]+)?@[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+                      "pattern": "^([^\\s@]+)?@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
                       "description": "An email address, or @domain for every address at that domain.",
                       "x-transform": [
                         "trim",
@@ -59349,7 +59741,7 @@
                     "items": {
                       "type": "string",
                       "maxLength": 254,
-                      "pattern": "^([^\\s@]+)?@[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+                      "pattern": "^([^\\s@]+)?@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
                       "description": "An email address, or @domain for every address at that domain.",
                       "x-transform": [
                         "trim",
@@ -61674,7 +62066,7 @@
                           "items": {
                             "type": "string",
                             "maxLength": 254,
-                            "pattern": "^([^\\s@]+)?@[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+                            "pattern": "^([^\\s@]+)?@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
                             "description": "An email address, or @domain for every address at that domain.",
                             "x-transform": [
                               "trim",
@@ -61869,7 +62261,7 @@
                           "items": {
                             "type": "string",
                             "maxLength": 254,
-                            "pattern": "^([^\\s@]+)?@[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+                            "pattern": "^([^\\s@]+)?@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
                             "description": "An email address, or @domain for every address at that domain.",
                             "x-transform": [
                               "trim",
@@ -63769,7 +64161,7 @@
                     "items": {
                       "type": "string",
                       "maxLength": 254,
-                      "pattern": "^([^\\s@]+)?@[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+                      "pattern": "^([^\\s@]+)?@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
                       "description": "An email address, or @domain for every address at that domain.",
                       "x-transform": [
                         "trim",
@@ -65395,7 +65787,7 @@
                     "items": {
                       "type": "string",
                       "maxLength": 254,
-                      "pattern": "^([^\\s@]+)?@[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+                      "pattern": "^([^\\s@]+)?@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
                       "description": "An email address, or @domain for every address at that domain.",
                       "x-transform": [
                         "trim",
@@ -65589,7 +65981,7 @@
                     "items": {
                       "type": "string",
                       "maxLength": 254,
-                      "pattern": "^([^\\s@]+)?@[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+                      "pattern": "^([^\\s@]+)?@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
                       "description": "An email address, or @domain for every address at that domain.",
                       "x-transform": [
                         "trim",
@@ -67859,7 +68251,7 @@
                           "items": {
                             "type": "string",
                             "maxLength": 254,
-                            "pattern": "^([^\\s@]+)?@[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+                            "pattern": "^([^\\s@]+)?@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
                             "description": "An email address, or @domain for every address at that domain.",
                             "x-transform": [
                               "trim",
@@ -68053,7 +68445,7 @@
                           "items": {
                             "type": "string",
                             "maxLength": 254,
-                            "pattern": "^([^\\s@]+)?@[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+                            "pattern": "^([^\\s@]+)?@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
                             "description": "An email address, or @domain for every address at that domain.",
                             "x-transform": [
                               "trim",
@@ -81487,6 +81879,88 @@
         ],
         "additionalProperties": false,
         "description": "Every championship profile."
+      },
+      "TierRange": {
+        "type": "object",
+        "properties": {
+          "tierNumber": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "The tier, from 1."
+          },
+          "fromValue": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "The lowest seed or rank the tier takes."
+          },
+          "toValue": {
+            "description": "The highest seed or rank the tier takes. Null: everyone from fromValue on, which only the last tier may be.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 1000
+          }
+        },
+        "required": [
+          "tierNumber",
+          "fromValue",
+          "toValue"
+        ],
+        "additionalProperties": false,
+        "description": "The seeds or ranks one tier takes."
+      },
+      "EqualGroupsLayout": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "EQUAL_GROUPS"
+            ]
+          },
+          "tierCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "How many tiers a new event starts with."
+          },
+          "tierSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "How many participants auto-tiering puts in each tier before the last."
+          },
+          "lastTier": {
+            "type": "string",
+            "enum": [
+              "ALL_REMAINING",
+              "CAPPED"
+            ],
+            "description": "What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable."
+          },
+          "lastTierMax": {
+            "description": "The most the last tier takes when lastTier is CAPPED. Null when it is ALL_REMAINING.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "required": [
+          "type",
+          "tierCount",
+          "tierSize",
+          "lastTier",
+          "lastTierMax"
+        ],
+        "additionalProperties": false,
+        "description": "Tiers of equal size, filled in the field's order."
       },
       "EventPageNextSlotDto": {
         "type": "object",
@@ -98718,7 +99192,12 @@
               "EMAIL",
               "SETTLEMENT",
               "RELEASE",
-              "OTHER"
+              "LEADERBOARD",
+              "STATUS",
+              "CHAMPIONSHIP",
+              "PLAYERS",
+              "DRAW",
+              "PICKS"
             ],
             "description": "What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER."
           },
@@ -98994,6 +99473,14 @@
             "description": "Latest queue time to include. Defaults to now.",
             "type": "string",
             "format": "date-time"
+          },
+          "view": {
+            "description": "Which jobs: ATTENTION, the default, answers only what a root admin acts on (any FAILED job, every sync, every job a person started); ALL answers every job.",
+            "type": "string",
+            "enum": [
+              "ATTENTION",
+              "ALL"
+            ]
           }
         },
         "additionalProperties": false,
@@ -99002,6 +99489,14 @@
       "ActivityListResponse": {
         "type": "object",
         "properties": {
+          "view": {
+            "type": "string",
+            "enum": [
+              "ATTENTION",
+              "ALL"
+            ],
+            "description": "The view this read answered: the one asked for, or ATTENTION when none was. The grid shows it as its current view."
+          },
           "jobs": {
             "type": "array",
             "items": {
@@ -99079,7 +99574,12 @@
                     "EMAIL",
                     "SETTLEMENT",
                     "RELEASE",
-                    "OTHER"
+                    "LEADERBOARD",
+                    "STATUS",
+                    "CHAMPIONSHIP",
+                    "PLAYERS",
+                    "DRAW",
+                    "PICKS"
                   ],
                   "description": "What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER."
                 },
@@ -99337,6 +99837,7 @@
           }
         },
         "required": [
+          "view",
           "jobs"
         ],
         "additionalProperties": false,
@@ -99420,7 +99921,12 @@
                   "EMAIL",
                   "SETTLEMENT",
                   "RELEASE",
-                  "OTHER"
+                  "LEADERBOARD",
+                  "STATUS",
+                  "CHAMPIONSHIP",
+                  "PLAYERS",
+                  "DRAW",
+                  "PICKS"
                 ],
                 "description": "What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER."
               },
@@ -126588,7 +127094,7 @@
         "tags": [
           "Activity"
         ],
-        "description": "Every background job queued inside a window (syncs, emails, settlements, releases and the rest), narrowed to a sport league or an event, newest first. The grid filters by kind and status itself. Nothing pages the result; the filters narrow it. `to` defaults to now; `from` to 24 hours before it, or to 30 days before it (every job kept) when a sportLeagueId or sportEventId narrows the read. A `from` after `to` answers 400 ACTIVITY_WINDOW_INVALID. A league's activity is its own jobs and the jobs on any of its events. Each sync job names the sync runs it ran; read one with getProviderSyncRun. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "Every background job queued inside a window (syncs, emails, settlements, releases and the rest), narrowed to a sport league or an event, newest first. The grid filters by kind and status itself. By default (`view` ATTENTION) it answers only what a root admin acts on: any FAILED job, every sync, and every job a person started; `view=ALL` answers every job. Nothing pages the result; the filters narrow it. `to` defaults to now; `from` to 24 hours before it, or to 30 days before it (every job kept) when a sportLeagueId or sportEventId narrows the read. A `from` after `to` answers 400 ACTIVITY_WINDOW_INVALID. A league's activity is its own jobs and the jobs on any of its events. Each sync job names the sync runs it ran; read one with getProviderSyncRun. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "parameters": [
           {
             "schema": {
@@ -126628,6 +127134,19 @@
             "name": "to",
             "required": false,
             "description": "Latest queue time to include. Defaults to now."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ATTENTION",
+                "ALL"
+              ]
+            },
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "description": "Which jobs: ATTENTION, the default, answers only what a root admin acts on (any FAILED job, every sync, every job a person started); ALL answers every job."
           }
         ],
         "x-roles": [

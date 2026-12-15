@@ -1,3 +1,4 @@
+import { zEventSyncKind } from '@poolmaster/contract/sdk/schemas';
 import { eventNameLabel, enumLabel } from '@poolmaster/shared/display-strings';
 import { useMemo, useState } from 'react';
 import { submitEventSync, type SportEventDto } from '@/lib/api';
@@ -14,7 +15,6 @@ import {
   type DisplayPreferences,
   useDisplayPreferences,
 } from '@/features/shared/ui';
-import { EventSyncKindSchema } from '@poolmaster/shared/dto';
 import {
   formatJsonPayload,
   syncedSports,
@@ -182,12 +182,12 @@ export function RootAdminRunEventSyncPage() {
               data-testid="root-admin-event-sync-kind"
               disabled={eventSyncMutation.isPending}
               onChange={(event) => {
-                setEventSyncKind(EventSyncKindSchema.parse(event.target.value));
+                setEventSyncKind(zEventSyncKind.parse(event.target.value));
                 setChosenEventId('');
               }}
               value={eventSyncKind}
             >
-              {EventSyncKindSchema.options.map((kind) => (
+              {zEventSyncKind.options.map((kind) => (
                 <option key={kind} value={kind}>
                   {enumLabel('ProviderSyncKind', kind)}
                 </option>

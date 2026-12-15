@@ -13,7 +13,7 @@ import {
   withoutJsonBodyHeaders,
 } from '../helpers';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
-import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto/errors.dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { ContestManagementResponseSchema } from '@poolmaster/shared/dto';
 import type {
   ContestConfigTemplateListResponse,
@@ -306,7 +306,7 @@ describe('Contest management integration', () => {
       },
     });
     expect(lockedUpdateRes.statusCode).toBe(409);
-    expect(ErrorEnvelopeSchema.safeParse(lockedUpdateRes.json()).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(lockedUpdateRes.json()).success).toBe(true);
     expect(lockedUpdateRes.json<ErrorEnvelope>().error.code).toBe('CONTEST_CONFIGURATION_LOCKED');
     const locked = await getPrisma().contestConfiguration.findUniqueOrThrow({ where: { contestId } });
     await expect(storedRulesOf(getPrisma(), locked.rulesConfigurationId)).resolves.toMatchObject({ countedScores: 5 });
@@ -386,7 +386,7 @@ describe('Contest management integration', () => {
 
     expect(createRes.statusCode).toBe(400);
     const body = createRes.json<unknown>();
-    expect(ErrorEnvelopeSchema.safeParse(body).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(body).success).toBe(true);
   });
   // #245 — the empty state is a documented 400, not a generic validation failure.
   it('refuses a create naming neither a template nor a configuration with CONTEST_CONFIGURATION_REQUIRED', async () => {
@@ -403,7 +403,7 @@ describe('Contest management integration', () => {
 
     expect(createRes.statusCode).toBe(400);
     const body = createRes.json<ErrorEnvelope>();
-    expect(ErrorEnvelopeSchema.safeParse(body).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(body).success).toBe(true);
     expect(body.error.code).toBe('CONTEST_CONFIGURATION_REQUIRED');
   });
 
@@ -423,7 +423,7 @@ describe('Contest management integration', () => {
     });
 
     expect(createRes.statusCode).toBe(400);
-    expect(ErrorEnvelopeSchema.safeParse(createRes.json()).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(createRes.json()).success).toBe(true);
   });
 
   it('refuses PICK_EM sent with a tiered template as a ROSTER contest with 422 CONTEST_CONFIGURATION_INVALID, the template being for another contest type, creating nothing', async () => {
@@ -441,7 +441,7 @@ describe('Contest management integration', () => {
     });
 
     expect(createRes.statusCode).toBe(422);
-    expect(ErrorEnvelopeSchema.parse(createRes.json()).error.code).toBe('CONTEST_CONFIGURATION_INVALID');
+    expect(zErrorEnvelope.parse(createRes.json()).error.code).toBe('CONTEST_CONFIGURATION_INVALID');
     await expect(getPrisma().contest.count({ where: { leagueId, name: 'Pick Em As Roster' } })).resolves.toBe(0);
   });
 

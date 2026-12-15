@@ -1,8 +1,8 @@
+import { zRegisterRequest } from '@poolmaster/contract/sdk/schemas';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
-import { RegisterRequestSchema } from '@poolmaster/shared/dto';
 import { buildCurrentUser } from '@/features/leagues/test/fixtures';
 import { requestMaxLength } from '@/features/shared/ui/request-bounds';
 import { AUTH_ME_READ } from './auth-session-cache';
@@ -87,7 +87,7 @@ describe('SignUpForm', () => {
   });
 
   it("sends first and last names as long as the API's sign-up takes, and refuses one character more", async () => {
-    const longest = requestMaxLength(RegisterRequestSchema.shape.firstName);
+    const longest = requestMaxLength(zRegisterRequest.shape.firstName);
     const user = buildCurrentUser({ id: 'user-long-name' });
     registerUserMock.mockResolvedValue({ data: { user } });
     const { onRegistered } = renderForm();
@@ -111,11 +111,11 @@ describe('SignUpForm', () => {
     }));
   });
 
-  it('fills the username from the email until the member types one of their own', () => {
+  it('fills the username from the email as typed until the member types one of their own', () => {
     renderForm();
 
     fireEvent.change(screen.getByTestId('sign-up-email'), { target: { value: 'Jordan@Example.com' } });
-    expect(screen.getByTestId('sign-up-username')).toHaveValue('jordan@example.com');
+    expect(screen.getByTestId('sign-up-username')).toHaveValue('Jordan@Example.com');
 
     fireEvent.change(screen.getByTestId('sign-up-username'), { target: { value: 'jrivers' } });
     fireEvent.change(screen.getByTestId('sign-up-email'), { target: { value: 'other@example.com' } });
@@ -187,7 +187,7 @@ describe('SignUpForm', () => {
       body: expect.not.objectContaining({ email: expect.anything() as unknown }) as unknown,
     }));
     expect(registerWithTeamOwnerInvitationMock).toHaveBeenCalledWith(expect.objectContaining({
-      body: expect.objectContaining({ inviteCode: 'TEAM123', username: 'jrivers' }) as unknown,
+      body: expect.objectContaining({ inviteCode: 'TEAM123', username: 'JRivers' }) as unknown,
     }));
   });
 

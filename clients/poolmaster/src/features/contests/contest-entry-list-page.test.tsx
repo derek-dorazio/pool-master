@@ -1,3 +1,4 @@
+import { DisplayPreferencesContext } from '@/features/shared/ui';
 import { withCoverage } from './test/covered-slots';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -128,7 +129,9 @@ function renderContestBoard(search = '') {
     },
   });
 
+  // A member in US Eastern writing en-US, as the API answers one with no zone or locale set.
   return render(
+    <DisplayPreferencesContext.Provider value={{ timeZone: 'America/New_York', locale: 'en-US', hour12: undefined }}>
     <QueryClientProvider client={queryClient}>
       <MemoryRouter
         initialEntries={[{ pathname: '/league/BIGDAWGS/contests/contest-1', search }]}
@@ -142,7 +145,8 @@ function renderContestBoard(search = '') {
           <Route element={<div data-testid="league-page" />} path="/league/:leagueCode" />
         </Routes>
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
+    </DisplayPreferencesContext.Provider>,
   );
 }
 

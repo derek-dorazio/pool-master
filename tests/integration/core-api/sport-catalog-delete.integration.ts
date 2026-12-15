@@ -6,7 +6,7 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { randomUUID } from 'node:crypto';
 import { Sport } from '@poolmaster/shared/domain';
-import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import {
   cleanupTestData,
   createTestUser,
@@ -170,7 +170,7 @@ describe('deleting a sport league or a participant costs fixed statements (#1400
     const response = await remove(`/api/v1/sport-leagues/${sportLeagueId}`, admin);
 
     expect(response.statusCode).toBe(409);
-    const { error } = ErrorEnvelopeSchema.parse(response.json());
+    const { error } = zErrorEnvelope.parse(response.json());
     expect(error.code).toBe('SPORT_LEAGUE_IN_USE');
     expect(error.message).toContain('1 contest setup');
     expect(await getPrisma().sportLeague.count({ where: { id: sportLeagueId } })).toBe(1);
@@ -188,7 +188,7 @@ describe('deleting a sport league or a participant costs fixed statements (#1400
     const response = await remove(`/api/v1/sport-leagues/${sportLeagueId}`, admin);
 
     expect(response.statusCode).toBe(409);
-    const { error } = ErrorEnvelopeSchema.parse(response.json());
+    const { error } = zErrorEnvelope.parse(response.json());
     expect(error.code).toBe('SPORT_LEAGUE_IN_USE');
     expect(error.message).toContain('1 league cup');
     // The cup's foreign key cascades, so only the refusal keeps it.

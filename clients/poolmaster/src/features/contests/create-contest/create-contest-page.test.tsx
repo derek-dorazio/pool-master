@@ -1,5 +1,5 @@
 import { enumLabel } from '@poolmaster/shared/display-strings';
-import { SUPPORTED_SPORTS, ContestType, SlotKind } from '@poolmaster/shared/domain';
+import { Sport, ContestType, SlotKind } from '@poolmaster/shared/domain';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -17,6 +17,9 @@ import { homeAwayMatchFixture, type HomeAwayMatchFixture } from '../test/match-f
 import type { SportEventRoundSlotDto } from '@/lib/api';
 import { WEEK_SLOT_ID, offeringFixture, offeringsServedFrom, openingsUnderWay, sportSlotId, templateSlotFixture, withEventOpenings } from '../test/contest-admin-fixtures';
 import { everySportContestTypes } from '@/test/sport-play';
+
+/** Every sport the API offers, as the sport league list's `sports` answers them. */
+const EVERY_SPORT = Object.values(Sport);
 
 /** How the templates here score (#2018), as the API sends a template's `scoring`. */
 const GOLF_SCORING = { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } } as const;
@@ -114,7 +117,7 @@ bindApiMocks({
 
 /** One active sport league in every sport, so the sport picker offers them all. */
 const ACTIVE_LEAGUE_IN_EVERY_SPORT = [
-  ...SUPPORTED_SPORTS.map((sport) => sportLeagueFixture({ id: `${sport}-league`, sport, name: `${sport} league` })),
+  ...EVERY_SPORT.map((sport) => sportLeagueFixture({ id: `${sport}-league`, sport, name: `${sport} league` })),
   // The leagues the tests' own templates are in: a template's sport is its league's (#2010).
   sportLeagueFixture({ id: 'ncaa-men', sport: 'BASKETBALL', name: 'NCAA Men' }),
   sportLeagueFixture({ id: 'nba', sport: 'BASKETBALL', name: 'NBA' }),
@@ -128,7 +131,7 @@ beforeEach(() => {
   listContestOfferingsMock.mockImplementation(() => offeringsServedFrom({
     listEvents: listEventsMock.getMockImplementation(),
     listTemplates: listContestConfigTemplatesMock.getMockImplementation(),
-    sports: SUPPORTED_SPORTS,
+    sports: EVERY_SPORT,
   }));
   listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: ACTIVE_LEAGUE_IN_EVERY_SPORT, sports: everySportContestTypes() } });
 });
@@ -353,7 +356,7 @@ function singleEvent(overrides: Record<string, unknown> = {}) {
 
 /** The picks-per-tier choices the API sends for this many tiers of eight (#2107). */
 function tiersOfEight(tierCount: number) {
-  return tieredChoices(Array.from({ length: tierCount }, () => 8));
+  return tieredChoices(tierCount);
 }
 
 /** A contest-ready basketball tournament of three rounds, unless told otherwise. */
@@ -753,7 +756,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     listContestOfferingsMock.mockImplementation(() => offeringsServedFrom({
       listEvents: listEventsMock.getMockImplementation(),
       listTemplates: listContestConfigTemplatesMock.getMockImplementation(),
-      sports: SUPPORTED_SPORTS,
+      sports: EVERY_SPORT,
       pickerSports: ['FOOTBALL', ...sports.filter((sport) => sport !== 'FOOTBALL')],
     }));
     renderCreateContestPage();
@@ -766,7 +769,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
   it('lists the chosen sport\'s events in the order the API lists them for the league, so a favorite sport league\'s later event comes first and is chosen (issue 2722)', async () => {
     primeCommonMocks();
     listContestOfferingsMock.mockImplementation(async () => {
-      const served = await offeringsServedFrom({ listEvents: listEventsMock.getMockImplementation(), listTemplates: listContestConfigTemplatesMock.getMockImplementation(), sports: SUPPORTED_SPORTS });
+      const served = await offeringsServedFrom({ listEvents: listEventsMock.getMockImplementation(), listTemplates: listContestConfigTemplatesMock.getMockImplementation(), sports: EVERY_SPORT });
       // The API puts the favorite's event-2 (starts later) ahead of event-1.
       const isFavorites = (event: { sportEventId: string }) => event.sportEventId === 'event-2';
       return { data: { ...served.data, events: [...served.data.events.filter(isFavorites), ...served.data.events.filter((event) => !isFavorites(event))] } };
@@ -1363,7 +1366,7 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
     listContestOfferingsMock.mockResolvedValue(await offeringsServedFrom({
       listEvents: listEventsMock.getMockImplementation(),
       listTemplates: listContestConfigTemplatesMock.getMockImplementation(),
-      sports: SUPPORTED_SPORTS,
+      sports: EVERY_SPORT,
     }));
     const held: { release?: () => void } = {};
     listContestConfigTemplatesMock.mockImplementation((options?: { query?: { slotDefinitionIds?: string[] } }) => (
@@ -1548,8 +1551,11 @@ describe('Commissioner tools › Contests › Create contest for a horse race', 
     });
   });
 
-  it('keeps Create contest disabled with the shared rule\'s reason when a worse place would score more than a better one', async () => {
+  it('sends place points that rise and shows the API\'s refusal on the scoring settings, while a list that is not numbers stays the form\'s own refusal', async () => {
     primeRacingMocks();
+    createContestMock.mockResolvedValue({
+      error: { error: { code: 'FST_ERR_VALIDATION', message: 'A better finishing place cannot score fewer points than a worse one.', details: [{ path: ['configuration', 'scoring', 'settings', 'places'], message: 'A better finishing place cannot score fewer points than a worse one.' }] } },
+    });
 
     renderCreateContestPage();
 
@@ -1558,15 +1564,17 @@ describe('Commissioner tools › Contests › Create contest for a horse race', 
     await waitFor(() => expect(screen.getByTestId('contest-scoring-place-points')).toHaveValue('5, 3, 1'));
 
     fireEvent.change(screen.getByTestId('contest-scoring-place-points'), { target: { value: '3, 5, 1' } });
+    expect(screen.queryByTestId('contest-scoring-error')).not.toBeInTheDocument();
+    await submitOnceReady();
 
-    expect(screen.getByTestId('contest-scoring-error')).toHaveTextContent(
+    expect(await screen.findByTestId('contest-scoring-error')).toHaveTextContent(
       'A better finishing place cannot score fewer points than a worse one.',
     );
-    expect(screen.getByTestId('create-contest-submit')).toBeDisabled();
+    // Said once, on the settings, not again at the top of the page.
+    expect(screen.getAllByText('A better finishing place cannot score fewer points than a worse one.')).toHaveLength(1);
 
     fireEvent.change(screen.getByTestId('contest-scoring-place-points'), { target: { value: 'win, place' } });
     expect(screen.getByTestId('contest-scoring-error')).toHaveTextContent('Enter the points for each place as whole numbers');
-    expect(createContestMock).not.toHaveBeenCalled();
   });
 });
 
@@ -1920,7 +1928,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     const playoffs = { id: 'nfl-playoffs', name: 'NFL Playoffs', weekName: null, startDate: '2099-01-10T18:00:00.000Z' };
     const squares = { id: NFL_SQUARES_TEMPLATE.id, contestType: 'SQUARES', sportLeagueId: NFL_SQUARES_TEMPLATE.sportLeagueId, scoring: NFL_SQUARES_TEMPLATE.scoring } as const;
     // The playoffs' squares setup can start at either slot still open; every other event is served as usual.
-    const served = await offeringsServedFrom({ listEvents: listEventsMock.getMockImplementation(), listTemplates: listContestConfigTemplatesMock.getMockImplementation(), sports: SUPPORTED_SPORTS });
+    const served = await offeringsServedFrom({ listEvents: listEventsMock.getMockImplementation(), listTemplates: listContestConfigTemplatesMock.getMockImplementation(), sports: EVERY_SPORT });
     listContestOfferingsMock.mockResolvedValue({ data: {
       offerings: [
         ...served.data.offerings.filter((offering) => offering.sportEventId !== playoffs.id),
@@ -1955,7 +1963,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     primeFootballMocks();
     const playoffs = { id: 'nfl-playoffs', name: 'NFL Playoffs', weekName: null, startDate: '2099-01-10T18:00:00.000Z' };
     const squares = { id: NFL_SQUARES_TEMPLATE.id, contestType: 'SQUARES', sportLeagueId: NFL_SQUARES_TEMPLATE.sportLeagueId, scoring: NFL_SQUARES_TEMPLATE.scoring } as const;
-    const served = await offeringsServedFrom({ listEvents: listEventsMock.getMockImplementation(), listTemplates: listContestConfigTemplatesMock.getMockImplementation(), sports: SUPPORTED_SPORTS });
+    const served = await offeringsServedFrom({ listEvents: listEventsMock.getMockImplementation(), listTemplates: listContestConfigTemplatesMock.getMockImplementation(), sports: EVERY_SPORT });
     listContestOfferingsMock.mockResolvedValue({ data: {
       offerings: [
         ...served.data.offerings.filter((offering) => offering.sportEventId !== playoffs.id),

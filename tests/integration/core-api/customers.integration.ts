@@ -7,8 +7,8 @@ import { randomUUID } from 'node:crypto';
 import {
   CustomerLeagueListResponseSchema,
   CustomerUserListResponseSchema,
-  ErrorEnvelopeSchema,
 } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { ContestStatus } from '@poolmaster/shared/domain';
 import {
   cleanupTestData,
@@ -170,7 +170,7 @@ describe('Customers access', () => {
       expect(signedOut.statusCode).toBe(401);
       const forbidden = await read(url, member.headers);
       expect(forbidden.statusCode).toBe(403);
-      ErrorEnvelopeSchema.parse(forbidden.json());
+      zErrorEnvelope.parse(forbidden.json());
     }
   });
 

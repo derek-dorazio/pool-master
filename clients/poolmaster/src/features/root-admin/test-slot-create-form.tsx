@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { slotLabel } from '@poolmaster/shared/display-strings';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
@@ -23,7 +24,7 @@ import { useSportLeagueStructureQuery } from './use-sport-league-page';
 
 const testSlotSchema = z.object({
   slotDefinitionId: z.string().min(1, 'Choose the slot it plays'),
-  label: z.string().trim().min(1, 'A label is required'),
+  label: formText().min(1, 'A label is required'),
   startsAt: z.string().min(1, 'Start is required'),
   endsAt: z.string(),
 });

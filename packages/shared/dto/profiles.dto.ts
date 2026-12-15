@@ -16,6 +16,7 @@ import {
   RATING_PROFILE_GAMES_COUNTED_RANGE,
   RATING_PROFILE_LOWEST_DROPPED_RANGE,
   SportStat,
+  TierRangeSchema,
 } from '@poolmaster/shared/domain';
 import { PointsProfilePlaceDtoSchema } from './championship.dto';
 import { DateTimeSchema } from './common.dto';
@@ -33,7 +34,7 @@ const SportLeagueCountSchema = z.number().int().describe('How many sport leagues
 const TierProfileIdentity = { code: ProfileCodeSchema, name: ProfileNameSchema, description: ProfileDescriptionSchema, sources: ProfileSourcesSchema };
 const SavedProfile = { id: z.uuid(), sportLeagueCount: SportLeagueCountSchema, createdAt: DateTimeSchema, updatedAt: DateTimeSchema };
 
-export const PlatformTierProfileWriteRequestSchema = z.discriminatedUnion('type', [
+const PlatformTierProfileWriteRequestSchema = z.discriminatedUnion('type', [
   EqualGroupsLayoutSchema.extend(TierProfileIdentity),
   RangesLayoutSchema.extend(TierProfileIdentity),
 ]).describe('A tier profile\'s code, name, description, sources and layout, the whole of it. 422 PLATFORM_TIER_PROFILE_INVALID when the layout can\'t be used: on EQUAL_GROUPS, lastTierMax set other than exactly when lastTier is CAPPED; on RANGES, ranges out of tier order, with a gap or an overlap, open before the last tier, or ordered by ODDS first.');
@@ -57,7 +58,7 @@ export type PlatformTierProfileResponse = z.infer<typeof PlatformTierProfileResp
 
 // --- Pricing profiles -------------------------------------------------------
 
-export const PlatformPricingProfileWriteRequestSchema = BudgetPricingProfileSchema.extend({
+const PlatformPricingProfileWriteRequestSchema = BudgetPricingProfileSchema.extend({
   code: ProfileCodeSchema,
   name: ProfileNameSchema,
   description: ProfileDescriptionSchema,
@@ -176,3 +177,7 @@ registerSchema('PlatformPointsProfileDto', PlatformPointsProfileDtoSchema);
 registerSchema('PlatformPointsProfileListResponse', PlatformPointsProfileListResponseSchema);
 registerSchema('PlatformChampionshipProfileDto', PlatformChampionshipProfileDtoSchema);
 registerSchema('PlatformChampionshipProfileListResponse', PlatformChampionshipProfileListResponseSchema);
+
+// A tier profile's layouts, named so its form reads their bounds from the generated schemas (#3162 D3).
+registerSchema('TierRange', TierRangeSchema);
+registerSchema('EqualGroupsLayout', EqualGroupsLayoutSchema);

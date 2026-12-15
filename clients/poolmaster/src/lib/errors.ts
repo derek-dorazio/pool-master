@@ -1,3 +1,4 @@
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import {
   displayString,
   hasDisplayString,
@@ -7,7 +8,7 @@ import {
 } from '@poolmaster/shared/display-strings';
 import { z } from 'zod';
 import { isApiErrorCode, type ApiErrorCode } from '@poolmaster/contract';
-import { ErrorEnvelopeSchema, type ErrorEnvelope } from '@poolmaster/shared/dto';
+import { type ErrorEnvelope } from '@poolmaster/shared/dto';
 
 /**
  * Shared user-facing error-message extraction for SDK / mutation responses. The words for an API
@@ -20,11 +21,11 @@ const DEFAULT_FALLBACK = displayString('error.INTERNAL_ERROR');
 
 /**
  * The one runtime check that a value is the backend's standard error envelope
- * (`{ error: { code, message, details? } }`, `ErrorEnvelopeSchema` in the
+ * (`{ error: { code, message, details? } }`, `zErrorEnvelope` in the
  * shared DTOs). Every backend error path sends this shape.
  */
 export function isErrorEnvelope(value: unknown): value is ErrorEnvelope {
-  return ErrorEnvelopeSchema.safeParse(value).success;
+  return zErrorEnvelope.safeParse(value).success;
 }
 
 /**
