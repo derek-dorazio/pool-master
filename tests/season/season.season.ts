@@ -8,7 +8,7 @@
  * The suite proves the wiring end to end; what each step decides in every case is the unit
  * suites' job (rules/testing-rules.md §2).
  */
-import { getChampionship, listChampionshipYears, listContestResults } from '@poolmaster/shared/generated/hey-api';
+import { acknowledgeAdminOverrideReplaced, getAdminOverride, getChampionship, getEventBracket, keepAdminOverride, listChampionshipYears, listContestResults, recordEventMatchPeriodScore, removeAdminOverride } from '@poolmaster/shared/generated/hey-api';
 import { automaticResettleDueNow, awaitJobsIdle, awaitMail, must } from './harness';
 import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, kickOffNow, openFindings, pickSlot, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean, type Member } from './journey';
 import { SeasonRun } from './run';
@@ -43,7 +43,7 @@ function explainUnexpected(findings: Awaited<ReturnType<typeof openFindings>>): 
   }, null, 1));
 }
 
-test('a synced season is set up, picked, scored, settled, corrected, re-settled and closed through the API', async () => {
+test('a synced season is set up, picked, scored with a root admin\'s fill and correction over the feed, settled, corrected, re-settled and closed through the API', async () => {
   const world = new NflWorld(4);
   run = await SeasonRun.start(['nfl'], () => world.routes());
   const year = await championshipYearOfItsOwn(run.admin);
@@ -115,8 +115,44 @@ test('a synced season is set up, picked, scored, settled, corrected, re-settled 
 
   // The vendor brings every game forward to kick off now, then the home side wins every one; the sync reads it.
   await kickOffNow(run, league, released.map((event) => event.id), (to) => world.bringForward(world.games, to));
+
+  // A fill (#3281): while the first week's first game is played the vendor sends no quarters, so
+  // the root admin enters the score at the end of the first, with a note. No contest covers that
+  // week, so nothing settles on it.
+  const admin = run.admin;
+  const overriddenEvent = eventOfSlot(weekKeys[0]);
+  const [overriddenMatch] = (await must(getEventBracket({ client: admin, path: { eventId: overriddenEvent } }), 'Read the first week\'s games')).matches;
+  const firstQuarter = { eventId: overriddenEvent, roundNumber: overriddenMatch.roundNumber, matchNumber: overriddenMatch.matchNumber, periodNumber: 1 };
+  const enterFirstQuarter = (note: string) => must(recordEventMatchPeriodScore({ client: admin, path: firstQuarter, body: { sides: [{ sideNumber: 1, score: 3 }, { sideNumber: 2, score: 3 }], note } }), 'Enter the first quarter\'s score');
+  const overrideFindings = async (kind: string) => (await openFindings(admin)).filter((finding) => finding.kind === kind && finding.sportEvent?.id === overriddenEvent);
+  await enterFirstQuarter('Entered from the scoreboard while the feed was behind.');
+
   for (const game of world.games) world.play(game, 'final', HOME_SCORE, AWAY_SCORE);
   await syncScores(run, released.map((event) => event.id));
+
+  // The vendor's final carries its own quarters, which replace each side's fill and say so; the
+  // root admin acknowledges each, and the feed's quarters stay.
+  const replaced = await overrideFindings('ADMIN_FILL_REPLACED');
+  expect(replaced.map((finding) => [...finding.actions].sort())).toEqual([['ACKNOWLEDGE_REPLACED_FILL', 'PUT_VALUE_BACK'], ['ACKNOWLEDGE_REPLACED_FILL', 'PUT_VALUE_BACK']]);
+  for (const finding of replaced) await must(acknowledgeAdminOverrideReplaced({ client: admin, path: { overrideId: finding.adminOverride?.id ?? '' } }), 'Acknowledge the replaced fill');
+  expect(await overrideFindings('ADMIN_FILL_REPLACED')).toEqual([]);
+
+  // A correction (#3281): the root admin enters that same first-quarter score over the feed's. The
+  // next scores sync leaves each side's correction standing and says the feed disagrees. The admin
+  // keeps one, and removes the other, whose removal queues the sync that writes the feed's quarters back.
+  await enterFirstQuarter('The official scoresheet has it at three each.');
+  await syncScores(run, [overriddenEvent]);
+  const disagreeing = await overrideFindings('FEED_DISAGREES_WITH_OVERRIDE');
+  expect(disagreeing.map((finding) => [...finding.actions].sort())).toEqual([['KEEP_OVERRIDE', 'REMOVE_OVERRIDE'], ['KEEP_OVERRIDE', 'REMOVE_OVERRIDE']]);
+  const [keptId, removedId] = disagreeing.map((finding) => finding.adminOverride?.id ?? '');
+  const removedSince = new Date();
+  await must(keepAdminOverride({ client: admin, path: { overrideId: keptId }, body: { note: 'The scoresheet is the league\'s record.' } }), 'Keep the correction');
+  const removal = await must(removeAdminOverride({ client: admin, path: { overrideId: removedId } }), 'Remove the correction');
+  await awaitJobsIdle(admin, removedSince);
+  expect(removal.consequence).toMatchObject({ action: 'REMOVE_OVERRIDE', clearsValue: false, resettles: false });
+  expect((await must(getAdminOverride({ client: admin, path: { overrideId: keptId } }), 'Read the kept correction')).adminOverride).toMatchObject({ kind: 'CORRECTION', status: 'KEPT_OVER_FEED' });
+  expect((await must(getAdminOverride({ client: admin, path: { overrideId: removedId } }), 'Read the removed correction')).adminOverride).toMatchObject({ kind: 'CORRECTION', status: 'CLOSED', closeReason: 'RELEASED_BY_ADMIN' });
+  expect(await overrideFindings('FEED_DISAGREES_WITH_OVERRIDE')).toEqual([]);
 
   for (const { castLeague, pickEms, survivor, skipper } of plays) {
     const winners = await settledWinners(castLeague, year, [...pickEms.map(({ contest }) => contest.id), survivor.id], 60_000);
