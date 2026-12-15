@@ -7398,8 +7398,10 @@ model ProviderSyncFinding {
   /// ADMIN_FILL_REPLACED. Part of the subject; null for every kind that does not declare it.
   /// Source: FK (AdminOverride). Write: ONCE.
   adminOverrideId       String?                           @map("admin_override_id") @db.Uuid
-  /// The sync a SYNC_FAILED finding is about (#2092). Part of the subject; null for other kinds.
-  /// Source: SYSTEM (the sync that raises it). Write: ONCE.
+  /// The sync a SYNC_FAILED finding is about (#2092), and the sync kind a PROVIDER_LOAD_OVERDUE
+  /// finding's late document is of (#3282). Part of the subject; null for every other kind, and
+  /// never null for these two (CHECK provider_sync_findings_sync_kind_check).
+  /// Source: SYSTEM (the sync or the findings check that raises it). Write: ONCE.
   syncKind              PrismaProviderSyncKind?           @map("sync_kind")
   /// The latest run that raised it (a SYNC_FAILED finding's failed run). Not part of the subject.
   /// Source: FK (ProviderSyncRun). Write: UPDATED.

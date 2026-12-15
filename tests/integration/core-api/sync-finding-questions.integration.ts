@@ -179,6 +179,73 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfSyncRun', () => {
   });
 });
 
+describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeaguesAtSyncKind', () => {
+  it('[leaves-others] resolves the open findings of the kind about the sync kind in the leagues given at the Provider, leaving another sync kind\'s, another league\'s, another kind\'s and one naming no Provider', async () => {
+    const [loaded, alsoLoaded, other] = [await golfLeague(), await golfLeague(), await golfLeague()];
+    const provider = await providerId();
+    const overdue = { kind: ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE, providerId: provider };
+
+    const { changed, statuses } = await statusesAfter([
+      labelled('scores', { ...overdue, sportLeagueId: loaded, syncKind: ProviderSyncKind.SCORES }),
+      labelled('scores-second-league', { ...overdue, sportLeagueId: alsoLoaded, syncKind: ProviderSyncKind.SCORES }),
+      labelled('field', { ...overdue, sportLeagueId: loaded, syncKind: ProviderSyncKind.FIELD }),
+      labelled('other-league', { ...overdue, sportLeagueId: other, syncKind: ProviderSyncKind.SCORES }),
+      labelled('other-kind', { ...overdue, kind: ProviderSyncFindingKind.SYNC_FAILED, sportLeagueId: loaded, syncKind: ProviderSyncKind.SCORES }),
+      labelled('no-provider', { kind: overdue.kind, sportLeagueId: loaded, syncKind: ProviderSyncKind.SCORES }),
+      labelled('resolved-scores', { ...overdue, sportLeagueId: loaded, syncKind: ProviderSyncKind.ROSTER }),
+    ], () => repository().resolveOpenOfLeaguesAtSyncKind({ ...overdue, sportLeagueIds: [loaded, alsoLoaded], syncKind: ProviderSyncKind.SCORES }, LATER));
+
+    expect(changed).toBe(2);
+    expect(statuses).toEqual({ scores: RESOLVED, 'scores-second-league': RESOLVED, field: OPEN, 'other-league': OPEN, 'other-kind': OPEN, 'no-provider': OPEN, 'resolved-scores': RESOLVED });
+  });
+});
+
+describe('PrismaProviderSyncFindingRepository.resolveOpenOfProviderExceptLeagueSyncKinds', () => {
+  it('[leaves-others] resolves the Provider\'s open findings of the kind but those of a league and sync kind still held, leaving another kind\'s and one naming no Provider', async () => {
+    const [held, other] = [await golfLeague(), await golfLeague()];
+    const provider = await providerId();
+    const overdue = { kind: ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE, providerId: provider };
+
+    const { changed, statuses } = await statusesAfter([
+      labelled('held', { ...overdue, sportLeagueId: held, syncKind: ProviderSyncKind.SCORES }),
+      labelled('same-league-other-sync-kind', { ...overdue, sportLeagueId: held, syncKind: ProviderSyncKind.FIELD }),
+      labelled('other-league-same-sync-kind', { ...overdue, sportLeagueId: other, syncKind: ProviderSyncKind.SCORES }),
+      labelled('other-kind', { ...overdue, kind: ProviderSyncFindingKind.SYNC_FAILED, sportLeagueId: other, syncKind: ProviderSyncKind.SCORES }),
+      labelled('no-provider', { kind: overdue.kind, sportLeagueId: other, syncKind: ProviderSyncKind.SCORES }),
+    ], () => repository().resolveOpenOfProviderExceptLeagueSyncKinds({ ...overdue, except: [{ sportLeagueId: held, syncKind: ProviderSyncKind.SCORES }] }, LATER));
+
+    expect(changed).toBe(2);
+    expect(statuses).toEqual({ held: OPEN, 'same-league-other-sync-kind': RESOLVED, 'other-league-same-sync-kind': RESOLVED, 'other-kind': OPEN, 'no-provider': OPEN });
+  });
+
+  it('resolves every open finding of the kind at the Provider when no league and sync kind is still held', async () => {
+    const league = await golfLeague();
+    const provider = await providerId();
+    const overdue = { kind: ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE, providerId: provider, sportLeagueId: league };
+
+    const { changed, statuses } = await statusesAfter([
+      labelled('scores', { ...overdue, syncKind: ProviderSyncKind.SCORES }),
+      labelled('field', { ...overdue, syncKind: ProviderSyncKind.FIELD }),
+    ], () => repository().resolveOpenOfProviderExceptLeagueSyncKinds({ kind: overdue.kind, providerId: provider, except: [] }, LATER));
+
+    expect(changed).toBe(2);
+    expect(statuses).toEqual({ scores: RESOLVED, field: RESOLVED });
+  });
+
+  it('keeps a finding of a kind that names no sync kind open, with no league and sync kind held', async () => {
+    const league = await golfLeague();
+    const provider = await providerId();
+
+    const { changed, statuses } = await statusesAfter(
+      [labelled('no-sync-kind', { sportLeagueId: league, providerId: provider })],
+      () => repository().resolveOpenOfProviderExceptLeagueSyncKinds({ kind: KIND, providerId: provider, except: [] }, LATER),
+    );
+
+    expect(changed).toBe(0);
+    expect(statuses).toEqual({ 'no-sync-kind': OPEN });
+  });
+});
+
 describe('PrismaProviderSyncFindingRepository.resolveOpenOfProviders', () => {
   it('[leaves-others] [every-league] resolves the Provider\'s open findings of the kind in every league, leaving those naming no Provider and another kind\'s', async () => {
     const [first, second] = [await golfLeague(), await golfLeague()];

@@ -35,3 +35,8 @@ CREATE UNIQUE INDEX "provider_league_sync_expectations_league_kind_key" ON "prov
 
 -- AddForeignKey
 ALTER TABLE "provider_league_sync_expectations" ADD CONSTRAINT "provider_league_sync_expectations_provider_league_id_fkey" FOREIGN KEY ("provider_league_id") REFERENCES "provider_leagues"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- An overdue load names its sync kind as a failed sync does: the finding is one per league and
+-- sync kind. Compared as text, so the value added above is not used as an enum value here.
+ALTER TABLE "provider_sync_findings" DROP CONSTRAINT provider_sync_findings_sync_kind_check;
+ALTER TABLE "provider_sync_findings" ADD CONSTRAINT provider_sync_findings_sync_kind_check CHECK ((((kind)::text = ANY (ARRAY['SYNC_FAILED'::text, 'PROVIDER_LOAD_OVERDUE'::text])) = (sync_kind IS NOT NULL)));

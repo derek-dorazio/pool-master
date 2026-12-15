@@ -99,8 +99,11 @@ export class PrismaProviderSettingsRepository implements ProviderSettingsReposit
   async updateLeague(providerId: string, leagueId: string, updates: ProviderLeagueSettingsUpdate): Promise<ProviderLeagueSettings | null> {
     // One statement scoped to the provider, so a league of another provider is never changed.
     const { loadExpectations, ...columns } = updates;
-    const { count } = await this.prisma.providerLeague.updateMany({ where: { id: leagueId, providerId }, data: columns });
-    if (count === 0) return null;
+    // An update that names no column changes no row, so the league is looked for instead.
+    const found = Object.keys(columns).length === 0
+      ? await this.prisma.providerLeague.count({ where: { id: leagueId, providerId } })
+      : (await this.prisma.providerLeague.updateMany({ where: { id: leagueId, providerId }, data: columns })).count;
+    if (found === 0) return null;
     if (loadExpectations !== undefined) {
       // The league's expectations are replaced as one set, in two statements however many it has.
       await this.prisma.providerLeagueSyncExpectation.deleteMany({ where: { providerLeagueId: leagueId } });
