@@ -147,4 +147,13 @@ describe('a form text field judges a typed value as the API does', () => {
       if (form.success) expect(submitted).toEqual(raw);
     },
   );
+
+  it('accepts an email recipient pattern typed in mixed case and stores it lower-cased', async () => {
+    const pattern = apiSchema('EmailRecipientPattern');
+    if (!(pattern instanceof z.ZodString)) throw new Error('EmailRecipientPattern is published as a string.');
+    expect(await apiJudges(pattern, ['Derek@Example.COM', '@Example.Com'])).toEqual([
+      { accepted: true, stored: 'derek@example.com' },
+      { accepted: true, stored: '@example.com' },
+    ]);
+  });
 });
