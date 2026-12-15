@@ -21,7 +21,7 @@ import { buildPredictionService } from '../../packages/core-api/src/composition/
 import { automaticResettlesDueNow } from '../support/automatic-resettle';
 import { expectDefined } from '../support/expect-defined';
 import { expect } from '@jest/globals';
-import { createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationSyncFindings, integrationAdapters } from './helpers';
+import { createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationSyncFindings, integrationAdapters, integrationEventDerivations } from './helpers';
 import { DAY, seedLeagueWithTeams } from './list-route-seeds';
 import { testDomainEvents } from '../support/domain-events';
 import { AWAY_SIDE, HOME_SIDE } from '../support/match-sides';
@@ -197,7 +197,7 @@ export async function seasonPlayed(completedAt = new Date()) {
 
 /** The app's Match result writer, as the sync's game scores and a root admin's test results reach it. */
 export function matchResults() {
-  return createMatchResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), () => new Date());
+  return createMatchResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations(), () => new Date());
 }
 
 /** Both weeks of the season completed through the root admin's slot status, and every job that followed run. */

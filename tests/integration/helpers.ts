@@ -125,6 +125,7 @@ import type { ContestSettlementService } from '../../packages/core-api/src/modul
 import { type SlotStatusService } from '../../packages/core-api/src/modules/events/slot-status-service';
 import { type SeasonCompetitionStatusService } from '../../packages/core-api/src/modules/events/season-competition-status-service';
 import { type LockTimeService } from '../../packages/core-api/src/modules/events/lock-time-service';
+import { EventDerivations } from '../../packages/core-api/src/modules/events/event-derivations';
 import { NO_SETTLE_JOBS } from '../support/event-settlement';
 import { bareTestFastify } from '../support/test-fastify';
 import { endOfAnswer } from '../support/job-answers';
@@ -462,6 +463,23 @@ export function integrationSlotStatuses(
     domainEvents: wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }),
     findings: integrationSyncFindings(prisma),
     locks: integrationLockTimes(prisma),
+    competitions: integrationSeasonCompetitionStatuses(prisma, wiring),
+  });
+}
+
+/**
+ * An event's derived facts (#3111) as index.ts builds them: slot, event, competition and phase
+ * status, written in the unit of work of the write they follow.
+ */
+export function integrationEventDerivations(
+  prisma: PrismaClient = getAppPrisma(),
+  wiring: { eventLifecycle?: EventLifecycleService; domainEvents?: DomainEvents } = {},
+): EventDerivations {
+  const domainEvents = wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
+  return new EventDerivations({
+    slotStatuses: integrationSlotStatuses(prisma, { ...wiring, domainEvents }),
+    competitions: integrationSeasonCompetitionStatuses(prisma, { domainEvents }),
+    unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
   });
 }
 
@@ -490,7 +508,7 @@ export const integrationEmailConfig = (): EmailConfig => EMAIL_SETTINGS.defaults
 /** The event services over `integrationEventLifecycle`, for a test of the services themselves. */
 export function integrationSportEventServices(prisma: PrismaClient = getAppPrisma(), providers?: SportDataProviderLookup): SportEventServices {
   const domainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
-  return createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache);
+  return createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache, integrationEventDerivations(prisma, { domainEvents }));
 }
 
 /**

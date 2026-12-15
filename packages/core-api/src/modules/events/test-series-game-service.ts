@@ -18,11 +18,14 @@ import type { TestSeriesGameRequest, TestSeriesGameResponse } from '@poolmaster/
 import { combineJobsForWrite } from '../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { SportEventError } from './errors';
+import type { EventDerivations } from './event-derivations';
 
 interface TestSeriesGameServiceDeps {
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   games: Pick<SportEventRoundMatchGameRepository, 'applySync'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
+  /** Writes the event's derived facts (slot dates, statuses) in the same unit of work as the Game (#3111). */
+  derivations: Pick<EventDerivations, 'afterWrite'>;
   now: Clock;
 }
 
@@ -94,6 +97,7 @@ export class TestSeriesGameService {
       enterableFacts: null,
     }, followUps.jobs);
     followUps.queued();
+    await this.deps.derivations.afterWrite(sportEventId);
     return { sportEventRoundMatchGameId: gameId, created: stored === undefined };
   }
 }
