@@ -9,7 +9,7 @@ import type {
   SportEventSlotTiebreakerDto,
 } from '@/lib/api';
 import { QueryKeys } from '@/lib/query-keys';
-import { eventFieldQueryOptions, eventGamesQueryOptions } from '@/features/contests/use-event-games';
+import { sharedEventReads, eventFieldQueryOptions, eventGamesQueryOptions } from '@/features/contests/use-event-games';
 import { sportEventQueryOptions } from '@/features/contests/use-contest-schedule';
 import { slotFieldQueryOptions, slotTiersQueryOptions } from '@/features/contests/slot-set-query-options';
 
@@ -29,7 +29,7 @@ import { slotFieldQueryOptions, slotTiersQueryOptions } from '@/features/contest
 export function eventWriteKeys(eventId: string) {
   return [
     QueryKeys.rootAdmin.manageSport.event(eventId),
-    QueryKeys.sportEvents.detail(eventId),
+    ...sharedEventReads(eventId),
   ];
 }
 
@@ -146,7 +146,7 @@ export function useSeasonSlotBracketSeatsQuery(seasonSlotId: string) {
 
 /** A bracket event's matches in match-number order (#698); empty until its bracket is loaded. */
 export function useSportEventBracketQuery(eventId: string) {
-  // The one read of an event's games, under the key the contest pages use too (#3136); an event
-  // write's `sportEvents.detail` invalidation covers it.
+  // The one read of an event's games, which the contest pages share (#3136); an event write's
+  // shared reads cover it.
   return useQuery(eventGamesQueryOptions(eventId));
 }

@@ -6,7 +6,7 @@ import { setSeasonSlotWindow } from '@/lib/api';
 import { DateTimeField, DetailEditModal, DisplayPreferencesContext, FormField, formatDateTimeDisplay, Select, useDisplayPreferences, type Fact } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
+import { seasonReads } from '@/features/contests/use-sport-league-seasons';
 import type { SeasonSlotRow } from './league-structure-rows';
 import { slotWindowRequestBody, slotWindowSchema, slotWindowValuesOf, type SlotWindowValues } from './season-slot-window-form';
 import { useDetailEditDialog } from './use-detail-edit-dialog';
@@ -29,7 +29,7 @@ export function SeasonSlotDialog({ onClose, slot, sportLeagueId, timeZone }: { o
     mutationFn: async (values: SlotWindowValues) => {
       await setSeasonSlotWindow({ path: { seasonSlotId: slot.id }, body: slotWindowRequestBody(values, timeZone) });
     },
-    invalidates: [QueryKeys.sportLeagues.seasons(sportLeagueId)],
+    invalidates: seasonReads(sportLeagueId),
     onSuccess: () => dialog.saved(),
     onError: (error) =>
       logger.warn({ action: 'season.slot.window.set.failed', data: { seasonSlotId: slot.id }, err: error }, 'Setting the slot\'s window was rejected'),

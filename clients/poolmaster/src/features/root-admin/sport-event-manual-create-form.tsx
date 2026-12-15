@@ -17,7 +17,7 @@ import {
   Select,
   useDisplayPreferences,
 } from '@/features/shared/ui';
-import { useSportLeagueSeasonsQuery } from '@/features/contests/use-sport-league-seasons';
+import { useSportLeagueSeasonsQuery, seasonReads } from '@/features/contests/use-sport-league-seasons';
 import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
@@ -85,7 +85,7 @@ export function SportEventManualCreateForm({
       });
       return response.data.event;
     },
-    invalidates: [QueryKeys.rootAdmin.manageSport.events, QueryKeys.sportLeagues.seasons(edition.sportLeagueId)],
+    invalidates: [QueryKeys.rootAdmin.manageSport.events, ...seasonReads(edition.sportLeagueId)],
     onSuccess: (created) => {
       logger.info({ action: 'event.create.manual', data: { id: created.id } }, 'Created a test event');
       void navigate(buildSportEventPath(sportUrlSegment, created.id));
