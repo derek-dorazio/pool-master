@@ -25,16 +25,19 @@ function setup(sportName: Sport = Sport.GOLF, status: SportEventStatus = SportEv
   // A draft, so its prices are still editable (#431); pass a released status to lock them.
   const event = store.addSlottedEvent({ sportLeagueId: sportLeague.id, sport: sportName, status });
   const domainEvents = new RecordingDomainEvents();
+  const rosterFollows: string[] = [];
   const service = new SportEventParticipantService({
     now: () => new Date(),
     fieldCache: new ReadCache<SportEventParticipantView[]>(),
     sportEvents: store.sportEventRepo(),
     field: store.fieldRepo(),
     participants: store.participantRepo(),
-    matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined, boards: BOARDS,
+    matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(),
+    playerFieldRows: async ({ sportEventId }) => { rosterFollows.push(sportEventId); },
+    boards: BOARDS,
     domainEvents,
   });
-  return { store, service, sport, sportLeague, event, domainEvents };
+  return { store, service, sport, sportLeague, event, domainEvents, rosterFollows };
 }
 
 describe('SportEventParticipantService.listEventParticipants', () => {
@@ -547,6 +550,18 @@ describe('SportEventParticipantService status moves (#3300)', () => {
 
     expect(entry.status).toBe(SportEventParticipantStatus.ACTIVE);
     expect(domainEvents.collected.map((collected) => collected.type)).toContain('SPORT_EVENT_RESULTS_CHANGED');
+  });
+
+  it('writes the player rows of a draft event\'s field from the roster when a row\'s status moves, and leaves a released event\'s alone', async () => {
+    const draft = setup(Sport.GOLF, SportEventStatus.DRAFT);
+    const draftRow = draft.store.addToField(draft.event.id, draft.store.addParticipant(draft.sport.id, 'A').id);
+    await draft.service.setStatus(draft.event.id, draftRow.id, SportEventParticipantStatus.WITHDRAWN);
+    expect(draft.rosterFollows).toEqual([draft.event.id]);
+
+    const released = setup(Sport.GOLF, SportEventStatus.SCHEDULED);
+    const releasedRow = released.store.addToField(released.event.id, released.store.addParticipant(released.sport.id, 'A').id);
+    await released.service.setStatus(released.event.id, releasedRow.id, SportEventParticipantStatus.WITHDRAWN);
+    expect(released.rosterFollows).toEqual([]);
   });
 
   it('answers null and writes nothing for the status the row already has', async () => {

@@ -116971,7 +116971,7 @@
         "tags": [
           "Events"
         ],
-        "description": "The statuses a root admin may move one row of the event's field to (setEventParticipantStatus), each with its consequence, for the confirm (#3300): the contests on the event whose boards are rebuilt with the row's new status and the leagues they are in, and whether it can be undone. One per status the row's status may move to. setEventParticipantStatus answers the same consequence for the move it made, worked out by the same function. Counts only, two reads however many contests are on the event. Changes nothing. 404 EVENT_NOT_FOUND, and EVENT_PARTICIPANT_NOT_FOUND for a row not on the event's field. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "The statuses a root admin may move one row of the event's field to (setEventParticipantStatus), each with its consequence, for the confirm (#3300): the contests on the event whose boards are rebuilt with the row's new status and the leagues they are in, and whether it can be undone. One per status the row's status may move to. setEventParticipantStatus answers the same consequence for the move it made, worked out by the same function. Counts only, two reads however many contests are on the event. Changes nothing. 404 EVENT_PARTICIPANT_NOT_FOUND for a row not on the event's field, an unknown event included (the row is checked against the event id; the event is not read first). Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "parameters": [
           {
             "schema": {
@@ -117070,7 +117070,7 @@
         "tags": [
           "Events"
         ],
-        "description": "A root admin moves one row of the event's field to a status by hand (#3300): withdraws it, returns it to the field, or marks it eliminated or disqualified. The rebuild of the event's contests' boards is written with it; on a draft, a team's player rows follow it. A synced event's next field sync writes the feed's status over it (#3286). The answer is what the move did, the consequence listEventParticipantStatusMoves offered for it; null when the row already has the status, which changes nothing. The field as it stands after is read through listEventParticipants. 404 EVENT_NOT_FOUND, and EVENT_PARTICIPANT_NOT_FOUND for a row not on the event's field. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "A root admin moves one row of the event's field to a status by hand (#3300): withdraws it, returns it to the field, or marks it eliminated or disqualified. The rebuild of the event's contests' boards is written with it; on a draft, a team's player rows follow it. A synced event's next field sync writes the feed's status over it (#3286). The answer is what the move did, the consequence listEventParticipantStatusMoves offered for it; null when the row already has the status, which changes nothing. The field as it stands after is read through listEventParticipants. 404 EVENT_PARTICIPANT_NOT_FOUND for a row not on the event's field, an unknown event included (the row is checked against the event id; the event is not read first). Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {

@@ -107,7 +107,7 @@ describe('a root admin is told what a field row\'s status move will do before ma
     expect(memberMove.statusCode).toBe(403);
   });
 
-  it('reads the moves in a fixed number of statements however many contests have boards on the event', async () => {
+  it('reads a row\'s moves in 4 statements whatever the number of moves offered', async () => {
     const season = await seedSeasonOfTwoWeeks();
     const admin = await createTestUser({ displayName: 'Field Row Scaling Admin', isRootAdmin: true });
     const rowId = await fieldRowOf(season);

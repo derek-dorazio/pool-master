@@ -276,8 +276,9 @@ export class SportEventParticipantService implements EventFieldReads {
   /**
    * The status moves a root admin may make of one field row, each with what it will do (#3300):
    * one per status its status may move to (`SPORT_EVENT_PARTICIPANT_STATUS_MOVES`), worked out by
-   * the one function `setStatus` answers with. 404 EVENT_NOT_FOUND, 404 EVENT_PARTICIPANT_NOT_FOUND
-   * for a row not on the event's field.
+   * the one function `setStatus` answers with. 404 EVENT_PARTICIPANT_NOT_FOUND for a row not on the
+   * event's field, an unknown event included: the row is checked against the event id, and the
+   * event is not read.
    */
   async statusMoves(sportEventId: string, sportEventParticipantId: string): Promise<FieldRowStatusConsequence[]> {
     const row = await this.requireFieldRow(sportEventId, sportEventParticipantId);
