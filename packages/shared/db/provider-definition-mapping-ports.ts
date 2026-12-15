@@ -59,8 +59,9 @@ export interface ProviderDefinitionMappingRepository {
   /**
    * Adds the rows that are missing at the league's provider mapping and answers how many of each
    * kind it added. The tables' unique keys decide what is missing: a row whose value the mapping
-   * already holds, or (for a seed group only) whose definition already has its row there, is left
-   * as it is and not counted. A slot's rows are keyed by the value alone, so a slot definition that
+   * already holds (for a seed group, within its competition, so two competitions sharing a group
+   * code each gain their own row, #3386), or (for a seed group only) whose definition already has
+   * its row there, is left as it is and not counted. A slot's rows are keyed by the value alone, so a slot definition that
    * already has another row (a name pattern, say) still gains this one: a slot is matched by any
    * of its rows. Writing the same rows again adds none.
    */
