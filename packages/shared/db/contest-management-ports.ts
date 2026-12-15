@@ -6,6 +6,7 @@ import type {
   ContestEntryPick,
   ContestEntryStatus,
   ContestEntryStatusMove,
+  ContestReach,
   ContestTemplateSlot,
   ContestType,
   SportEventParticipantStatus,
@@ -278,6 +279,12 @@ export interface ContestLeaderboardSnapshotRepository<Board> {
    * these events: one read, so a write whose contests no one has viewed costs nothing more.
    */
   findKeysByContestsOrEvents(contestIds: readonly string[], sportEventIds: readonly string[]): Promise<ContestLeaderboardSnapshotKey[]>;
+  /**
+   * The contests on the event that have a board stored, and their leagues (#3300): the contests an
+   * event's rebuild reaches, counted by the filter `findKeysByContestsOrEvents` lists an event's
+   * contests by. Two counts.
+   */
+  countContestsWithBoardsOnEvent(sportEventId: string): Promise<ContestReach>;
   /**
    * Stores the snapshot unless the one stored began computing at the same moment or later, so an
    * older rebuild never overwrites a newer board. Answers the snapshot as stored, or null when the

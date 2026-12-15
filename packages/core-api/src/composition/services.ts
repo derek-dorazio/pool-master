@@ -24,6 +24,7 @@ import { SeasonSlotGamesService, type SeasonSlotGamesServiceDeps } from '../modu
 import { SeasonSlotWindowService, type SeasonSlotWindowServiceDeps } from '../modules/events/season-slot-window-service';
 import { EventSyncJobs, type EventSyncJobsDependencies } from '../modules/ingestion/event-sync-jobs';
 import { ProviderSyncRunLedger } from '../modules/ingestion/persistence/provider-sync-run-ledger';
+import { ProviderDocumentService } from '../modules/ingestion/provider-document-service';
 import { ProviderSettingsService, type ProviderSettingsServiceDeps } from '../modules/ingestion/provider-settings-service';
 import { BackgroundJobQueue } from '../modules/background-jobs';
 import { SportEventTierService, type SportEventTierServiceDeps } from '../modules/events/sport-event-tier-service';
@@ -232,6 +233,11 @@ export function buildEventSyncJobs(adapters: Adapters, deps: Omit<EventSyncJobsD
 
 export function buildProviderSettingsService(adapters: Adapters, deps: Omit<ProviderSettingsServiceDeps, 'repository'>): ProviderSettingsService {
   return new ProviderSettingsService({ ...deps, repository: adapters.providerSettings });
+}
+
+/** Loading a provider document (#3282). */
+export function buildProviderDocumentService(adapters: Adapters, deps: Omit<ConstructorParameters<typeof ProviderDocumentService>[0], 'documents' | 'sportEvents'>): ProviderDocumentService {
+  return new ProviderDocumentService({ ...deps, documents: adapters.providerDocuments, sportEvents: adapters.sportEvents });
 }
 
 /** The one way to queue a background job, over the job table. */

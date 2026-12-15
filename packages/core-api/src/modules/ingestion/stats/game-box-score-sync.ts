@@ -12,9 +12,9 @@
  * the Games a contest picking players covers; a rating window's Games join it with #2028.
  */
 
-import type { GamePlayerStatRepository, SportLeagueRepository } from '@poolmaster/shared/db';
+import type { GamePlayerStatRepository, SportEventRepository, SportLeagueRepository } from '@poolmaster/shared/db';
 import type { Clock } from '../../../core/clock';
-import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, type ProviderSettings } from '@poolmaster/shared/domain';
+import { eventFeedRef, feedEventIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type ProviderSettings } from '@poolmaster/shared/domain';
 import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
 import type { ProviderPlayerGameStats } from '../core/provider-interface';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
@@ -23,6 +23,8 @@ import { GamePlayerStatWriter, type GamePlayerStatWriteCounts, type GamePlayerSt
 
 export interface GameBoxScoreSyncOptions {
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
+  /** The Games' event and its feed scope: the id its reads are asked with (`feedEventIdOf`). */
+  sportEvents: Pick<SportEventRepository, 'findById' | 'findFeedScope'>;
   /** The Provider rows, in memory (ProviderSettingsStore): whose plan has player stats. */
   providers: { all(): readonly ProviderSettings[] };
   boxScoreSource: Pick<ProviderSeasonScheduleReader, 'listBoxScores'>;
@@ -55,8 +57,8 @@ export class GameBoxScoreSync {
     this.writer = new GamePlayerStatWriter({ stats: options.stats, findings: options.findings, domainEvents: options.domainEvents });
   }
 
-  /** Reads and writes the box scores of these Games of the league; a Game its provider has no id for is not read. */
-  async syncGames(sportLeagueId: string, sportEventRoundMatchGameIds: readonly string[]): Promise<GameBoxScoreSyncResult> {
+  /** Reads and writes the box scores of these Games of the league's event; a Game its provider has no id for is not read. */
+  async syncGames(sportLeagueId: string, sportEventId: string, sportEventRoundMatchGameIds: readonly string[]): Promise<GameBoxScoreSyncResult> {
     const sportLeague = await this.options.sportLeagues.findById(sportLeagueId);
     if (!sportLeague) throw new GameBoxScoreSyncError(`Sport league ${sportLeagueId} was not found.`);
     const mapping = sportLeague.selectedProviderMapping;
@@ -72,9 +74,10 @@ export class GameBoxScoreSync {
     const readStartedAt = this.options.now();
     const games = await this.options.stats.findStatGames({ sportLeagueId, providerCode: mapping.providerCode, sportEventRoundMatchGameIds });
     const providerGameIds = games.flatMap((game) => (game.providerGameId === null ? [] : [game.providerGameId]));
+    const eventReadId = await this.eventReadIdOf(sportEventId);
     let lines: ProviderPlayerGameStats[];
     try {
-      lines = await this.options.boxScoreSource.listBoxScores(sportLeagueId, providerGameIds);
+      lines = await this.options.boxScoreSource.listBoxScores(sportLeagueId, eventReadId, providerGameIds);
     } catch (error) {
       if (error instanceof ProviderSeasonScheduleError && error.code === 'PROVIDER_LEAGUE_REFUSED') {
         await this.raisePlanHasNoStats(mapping.providerId, sportLeagueId);
@@ -85,6 +88,15 @@ export class GameBoxScoreSync {
     await this.options.findings.resolveOfLeagueOfSource(mapping.providerId, { kind: ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS, sportLeagueId });
     const counts = await this.writer.write({ sportLeagueId, providerCode: mapping.providerCode, providerSourceId: mapping.providerId, games, lines, readStartedAt });
     return { planHasStats: true, ...counts };
+  }
+
+  /** The id the event's reads are asked with at its league's provider; an event nothing reads there fails the sync. */
+  private async eventReadIdOf(sportEventId: string): Promise<string> {
+    const event = await this.options.sportEvents.findById(sportEventId);
+    const feedRef = event === null ? undefined : eventFeedRef(event);
+    const eventReadId = feedRef === undefined ? null : feedEventIdOf(feedRef, await this.options.sportEvents.findFeedScope(sportEventId, feedRef.providerId));
+    if (eventReadId === null) throw new GameBoxScoreSyncError(`Sport event ${sportEventId} has no id its provider reads it by, so it has no box scores.`);
+    return eventReadId;
   }
 
   private raisePlanHasNoStats(providerSourceId: string, sportLeagueId: string): Promise<void> {

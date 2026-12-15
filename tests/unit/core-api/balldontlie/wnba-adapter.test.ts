@@ -197,11 +197,11 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const teams = await harness.adapter.getParticipants(Sport.BASKETBALL);
+    const teams = await harness.adapter.getLeagueParticipants(Sport.BASKETBALL, { providerLeagueCode: 'wnba', providerSeasonId: '2025' });
 
     expect(teams).toHaveLength(10);
     expect(teams.map((team) => team.externalId)).toContain('20');
-    expect(teams[0]).toMatchObject({ externalId: '8', name: 'Minnesota Lynx', sport: Sport.BASKETBALL, metadata: {} });
+    expect(teams[0]).toMatchObject({ externalId: '8', name: 'Minnesota Lynx', sport: Sport.BASKETBALL });
     expect(requestLine(harness.api)).toEqual(['/wnba/v1/teams?']);
   });
 

@@ -7,7 +7,7 @@ import { setProviderCatalog, type CatalogProviderLeague } from '../../packages/c
 
 export function setTestProviderCatalog(...leagues: CatalogProviderLeague[]): void {
   const byId = new Map(leagues.map((each) => [each.league.id, each] as const));
-  setProviderCatalog({ findLeague: (providerLeagueId) => byId.get(providerLeagueId) });
+  setProviderCatalog({ findLeague: (providerLeagueId) => byId.get(providerLeagueId), rereadAfterMiss: () => undefined });
 }
 
 /**

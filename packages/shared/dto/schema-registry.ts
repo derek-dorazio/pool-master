@@ -20,13 +20,22 @@
  */
 import type { ZodType } from 'zod';
 
+/**
+ * Which side of a schema a component publishes. Every schema has one side unless it has a codec
+ * leaf (`zodToWireJsonSchema` in `json-schema.ts`): such a schema publishes its wire side, the
+ * JSON a route takes and answers.
+ */
+export const SchemaSide = { ONLY: 'ONLY', WIRE: 'WIRE' } as const;
+export type SchemaSide = (typeof SchemaSide)[keyof typeof SchemaSide];
+
 export interface NamedSchema {
   /** The name published as `components.schemas.<name>` and generated as a type. */
   readonly name: string;
   readonly schema: ZodType;
+  readonly side: SchemaSide;
 }
 
-const registry = new Map<string, ZodType>();
+const registry = new Map<string, Omit<NamedSchema, 'name'>>();
 
 /**
  * Register a Zod schema under a published component name.
@@ -36,20 +45,32 @@ const registry = new Map<string, ZodType>();
  * and it must fail at startup rather than silently letting the last registration win.
  */
 export function registerSchema<T extends ZodType>(name: string, schema: T): T {
+  return register(name, schema, SchemaSide.ONLY);
+}
+
+/**
+ * Register a schema with a codec leaf under a published component name: its wire side is
+ * published. Throws on a duplicate name, as `registerSchema` does.
+ */
+export function registerWireSchema<T extends ZodType>(name: string, schema: T): T {
+  return register(name, schema, SchemaSide.WIRE);
+}
+
+function register<T extends ZodType>(name: string, schema: T, side: SchemaSide): T {
   const existing = registry.get(name);
-  if (existing !== undefined && existing !== schema) {
+  if (existing !== undefined && (existing.schema !== schema || existing.side !== side)) {
     throw new Error(
       `Duplicate OpenAPI component name "${name}". Two different schemas cannot publish `
       + 'under one name — pick distinct names, or export one canonical schema and reuse it.',
     );
   }
-  registry.set(name, schema);
+  registry.set(name, { schema, side });
   return schema;
 }
 
 /** Every registered schema, for the swagger plugin to publish as components. */
 export function registeredSchemas(): readonly NamedSchema[] {
-  return [...registry.entries()].map(([name, schema]) => ({ name, schema }));
+  return [...registry.entries()].map(([name, entry]) => ({ name, ...entry }));
 }
 
 /**

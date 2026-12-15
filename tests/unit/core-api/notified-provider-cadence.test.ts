@@ -22,7 +22,7 @@ describe('the live-score pace for providers that send webhook notifications (#14
   });
 
   it('paces BALLDONTLIE from its row once its webhooks are on: its safety-net poll and its round poll', async () => {
-    expect(await cadenceFor(balldontlieTestProvider({ webhookPollMinutes: 10, webhookRoundPollMinutes: 3 }), 'whsec_x')).toEqual(expect.objectContaining({
+    expect(await cadenceFor(balldontlieTestProvider({}, { webhookPollMinutes: 10, webhookRoundPollMinutes: 3 }), 'whsec_x')).toEqual(expect.objectContaining({
       providerIds: ['balldontlie'],
       pollIntervalMs: 10 * 60_000,
       roundPollIntervalMs: 3 * 60_000,

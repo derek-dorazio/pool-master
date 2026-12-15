@@ -53,7 +53,8 @@ describeRepositoryContract<SnapshotsWorld>(
       const contestId = randomUUID();
       const sportEventId = randomUUID();
       return {
-        snapshots: new InMemoryLeaderboardSnapshots<Board>((eventId) => (eventId === sportEventId ? [contestId] : [])),
+        // Both contests are in one league, as the postgres world seeds them.
+        snapshots: new InMemoryLeaderboardSnapshots<Board>((eventId) => (eventId === sportEventId ? [contestId] : []), () => 'league'),
         contestId,
         slotId: randomUUID(),
         sportEventId,
@@ -62,6 +63,18 @@ describeRepositoryContract<SnapshotsWorld>(
     },
   },
   (world) => {
+    describe('ContestLeaderboardSnapshotRepository.countContestsWithBoardsOnEvent', () => {
+      it('[leaves-others] counts the contests on the event that have a board stored, and their league, leaving out a contest on another event and one with no board', async () => {
+        const { snapshots, contestId, sportEventId, otherContestId } = world();
+        expect(await snapshots.countContestsWithBoardsOnEvent(sportEventId)).toEqual({ contests: 0, leagues: 0 });
+        await snapshots.save(write(otherContestId, null, 'other'));
+        expect(await snapshots.countContestsWithBoardsOnEvent(sportEventId)).toEqual({ contests: 0, leagues: 0 });
+        await snapshots.save(write(contestId, null, 'default'));
+        await snapshots.save(write(otherContestId, null, 'other again'));
+        expect(await snapshots.countContestsWithBoardsOnEvent(sportEventId)).toEqual({ contests: 1, leagues: 1 });
+      });
+    });
+
     describe('ContestLeaderboardSnapshotRepository.deleteAll', () => {
       it('[leaves-others] deletes the boards of the keys named, of two contests at once, leaving the contest\'s slot board', async () => {
         const { snapshots, contestId, slotId, otherContestId } = world();

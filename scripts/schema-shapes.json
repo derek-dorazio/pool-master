@@ -9,6 +9,7 @@
   "json:PlatformRuntimeConfig.configJson": "allowed: runtime settings validated by their schema",
   "json:PlatformRuntimeConfigHistory.newJson": "allowed: the history of the runtime settings",
   "json:PlatformRuntimeConfigHistory.previousJson": "allowed: the history of the runtime settings",
+  "json:ProviderDocument.document": "allowed: a loaded provider document (integration boundary), the wire form of its kind's schema in packages/shared/dto/provider-document.dto.ts, validated at load and again at every read, never queried by field (#3282)",
   "json:ProviderSyncRun.detailsJson": "allowed: the raw provider response kept for audit (integration boundary)",
   "json:ProviderSyncRun.stats": "allowed: the raw provider response kept for audit (integration boundary)",
   "key:EmailMessage.providerMessageId": "allowed: the email vendor's message id, owned by the email adapter, not a sports feed key"

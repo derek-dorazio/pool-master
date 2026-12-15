@@ -119,7 +119,7 @@ export class RatingBoxScoreBackfill {
 
     const sportEventId = remaining[0].sportEventId;
     const gameIds = remaining.filter((game) => game.sportEventId === sportEventId).map((game) => game.sportEventRoundMatchGameId);
-    const read = await this.deps.boxScores.syncGames(sportLeague.id, gameIds);
+    const read = await this.deps.boxScores.syncGames(sportLeague.id, sportEventId, gameIds);
     if (!await context.renewLease()) throw new Error(`Another try took over ${sportLeague.name}'s rating box score backfill`);
     if (!read.planHasStats) return { result: { ...nothing, sportEventId, gamesAsked: gameIds.length, skipped: 'PLAN_HAS_NO_STATS' } };
 

@@ -1,7 +1,7 @@
 import { ProviderCode } from '@poolmaster/shared/domain';
 import { NO_PROVIDERS, providerLookupOf } from '../../../packages/core-api/src/modules/ingestion/provider-lookup';
 import { ProviderSettingsStore } from '../../../packages/core-api/src/modules/ingestion/provider-settings-store';
-import { BALLDONTLIE_TEST_LEAGUES, balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
+import { BALLDONTLIE_TEST_LEAGUES, balldontlieTestProvider, lookingOnce } from '../../support/balldontlie-provider-rows';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 
 // What a sport league's event sync asks of the providers (#1997): a provider league with its
@@ -29,8 +29,8 @@ describe('providerLookupOf', () => {
 
   it('says a league is read when its Provider is running here and its adapter reads that league, and not otherwise', () => {
     const running = fakeSportDataProvider({ providerId: 'balldontlie', providerName: 'BALLDONTLIE', servesLeague: (code) => code === 'nfl' });
-    const lookup = providerLookupOf({ all: () => [], findLeague: () => undefined }, registryWith(running));
-    const nothingRunning = providerLookupOf({ all: () => [], findLeague: () => undefined }, registryWith(null));
+    const lookup = providerLookupOf({ all: () => [], findLeague: () => undefined, lookingAgain: lookingOnce }, registryWith(running));
+    const nothingRunning = providerLookupOf({ all: () => [], findLeague: () => undefined, lookingAgain: lookingOnce }, registryWith(null));
 
     expect(lookup.readsLeague(ProviderCode.BALLDONTLIE, 'nfl')).toBe(true);
     expect(lookup.readsLeague(ProviderCode.BALLDONTLIE, 'lpga')).toBe(false);
@@ -43,5 +43,15 @@ describe('NO_PROVIDERS', () => {
     expect(NO_PROVIDERS.allLeagues()).toEqual([]);
     expect(NO_PROVIDERS.findLeague('any')).toBeUndefined();
     expect(NO_PROVIDERS.readsLeague(ProviderCode.BALLDONTLIE, 'nfl')).toBe(false);
+  });
+
+  it('looks for a provider league a sync is turned on with once more over rows read again, through the store', async () => {
+    const found = { provider: balldontlieTestProvider(), league: BALLDONTLIE_TEST_LEAGUES[0] };
+    const looks: string[] = [];
+    const lookup = providerLookupOf({ all: () => [], findLeague: (id) => (id === found.league.id ? found : undefined), lookingAgain: (look) => { looks.push('look'); return lookingOnce(look); } }, registryWith(null));
+
+    await expect(lookup.findLeagueLookingAgain(found.league.id)).resolves.toBe(found);
+    await expect(lookup.findLeagueLookingAgain('another')).resolves.toBeUndefined();
+    expect(looks).toHaveLength(2);
   });
 });

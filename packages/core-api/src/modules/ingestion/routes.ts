@@ -14,12 +14,14 @@ import '@poolmaster/shared/dto/errors.dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 // Registers the named components this module's routes $ref (#192).
 import '@poolmaster/shared/dto/ingestion.dto';
+import '@poolmaster/shared/dto/provider-document.dto';
 import '@poolmaster/shared/dto/activity.dto';
 import type { LeagueEventsSyncRequest, ProviderRemapRequest } from '@poolmaster/shared/dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import type { ProviderRegistry } from './core/provider-registry';
 import type { IngestionService } from './ingestion-service';
 import type { ProviderSettingsService } from './provider-settings-service';
+import type { ProviderDocumentService } from './provider-document-service';
 import { createIngestionHandlers } from './handler';
 import { requireAuthUser } from '../../plugins/auth-guard';
 import { toActivityJobDto } from '../../mappers';
@@ -39,8 +41,13 @@ export interface IngestionModuleOptions {
   activity: Pick<ActivityService, 'present'>;
   /** The Providers page's edits (#1997). */
   providerSettings: ProviderSettingsService;
+  /** Loading a provider document (#3282). */
+  providerDocuments: Pick<ProviderDocumentService, 'load'>;
 }
 
+
+/** The largest provider document the load route takes: 5 MB, several times a Season's schedule with every game. */
+const PROVIDER_DOCUMENT_BODY_LIMIT_BYTES = 5 * 1024 * 1024;
 
 export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
@@ -52,6 +59,7 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
   const handler = createIngestionHandlers(
     opts.ingestionService,
     opts.providerSettings,
+    opts.providerDocuments,
   );
 
   fastify.get('/providers', {
@@ -73,7 +81,8 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
       summary: 'Change a provider\'s settings',
       description: 'The Providers page\'s edit (#1997); omitted fields are left alone. The base URL, rate and poll intervals are taken by every task within a minute; enabling and the leagues read take effect when the server tasks next start. '
         + '404 PROVIDER_NOT_FOUND when there is no such Provider row. '
-        + '422 PROVIDER_WEBHOOK_SECRET_MISSING when webhooksEnabled is true while the provider\'s signing secret is not set in this environment. Root admin only.',
+        + '422 PROVIDER_WEBHOOK_SECRET_MISSING when webhooksEnabled is true while the provider\'s signing secret is not set in this environment. '
+        + '422 PROVIDER_NOT_CALLED when connection is given, or webhooksEnabled is true, for a provider with no connection. Root admin only.',
       operationId: 'updateProviderSettings',
       params: { type: 'object', required: ['providerId'], properties: { providerId: { type: 'string', format: 'uuid', description: 'The Provider row (ProviderSettingsDto.id).' } } },
       body: schemaRef('UpdateProviderRequest'),
@@ -102,6 +111,49 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
       response: { 200: schemaRef('ProviderLeagueResponse'), ...errors(400, 404) },
     },
     handler: handler.updateProviderLeague,
+  });
+
+  fastify.post('/provider-settings/:providerId/leagues', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
+    schema: {
+      tags: ['Ingestion'],
+      summary: 'Add a league to a provider whose reads return loaded documents',
+      description: 'Adds one of the provider\'s own leagues (#3282), enabled, which a sport league can then be mapped to and synced from; the task that takes the request serves it at once, and another task reads the provider rows again the first time a request or a sync names a league it does not hold. '
+        + '404 PROVIDER_NOT_FOUND. 409 PROVIDER_LEAGUE_CODE_TAKEN when the provider already has a league with the code. '
+        + '422 PROVIDER_LEAGUES_NOT_ADDABLE for a provider the API calls over the network (connection is not null), whose leagues are the ones its feed reads. Root admin only.',
+      operationId: 'createProviderLeague',
+      params: { type: 'object', required: ['providerId'], properties: { providerId: { type: 'string', format: 'uuid', description: 'The Provider row (ProviderSettingsDto.id).' } } },
+      body: schemaRef('CreateProviderLeagueRequest'),
+      response: { 201: schemaRef('ProviderLeagueResponse'), ...errors(400, 404, 409, 422) },
+    },
+    handler: handler.createProviderLeague,
+  });
+
+  fastify.post('/provider-documents', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
+    // A Season's schedule with its games is the largest document; a larger body answers 413.
+    bodyLimit: PROVIDER_DOCUMENT_BODY_LIMIT_BYTES,
+    // Not the general pattern: every other route lets its published schema answer 400. This one checks the body in its
+    // handler against the document schema, because a document in another shape version must be refused by its own
+    // code (422) before its content is read against the current shape.
+    attachValidation: true,
+    schema: {
+      tags: ['Ingestion'],
+      summary: 'Load a provider document',
+      description: 'Loads one document for a provider whose reads return loaded documents (#3282): what that provider states for one sync kind and scope. The document is stored as the newest of its scope, '
+        + 'and the sync of its kind is queued for each Season or event it is for, the same jobs "Sync now" queues; both are written together or not at all, and the answer comes at once (202). Follow the syncs on Activity. '
+        + 'Loading a document again replaces what the provider states for that scope: a sync of an unchanged document changes nothing. A document states its whole scope, so an event or participant left out of it is one the provider no longer states. '
+        + 'A body over 5 MB answers 413. '
+        + '400 FST_ERR_VALIDATION naming each field that does not fit the kind\'s shape. 404 PROVIDER_NOT_FOUND, or PROVIDER_LEAGUE_NOT_FOUND naming the league code. '
+        + '422 PROVIDER_DOCUMENT_SHAPE_VERSION for a shapeVersion that is not the kind\'s current one; PROVIDER_TAKES_NO_DOCUMENTS for a provider the API calls over the network; PROVIDER_LEAGUE_DISABLED for a provider league that is switched off; '
+        + 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN when nothing synced from the provider league has the Season id, event read id or game ids the document names (the message names it); '
+        + 'PROVIDER_DOCUMENT_FIELD_NOT_LOADED for game scores under an event read id with no FIELD document loaded, which names the games each event takes; '
+        + 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC when the events it is for take no sync of the kind now. A refused load stores nothing. Root admin only.',
+      operationId: 'loadProviderDocument',
+      body: schemaRef('ProviderDocument'),
+      response: { 202: schemaRef('ProviderDocumentLoadResponse'), ...errors(400, 404, 413, 422) },
+    },
+    handler: handler.loadProviderDocument,
   });
 
   fastify.get('/sync-runs/:syncRunId', {

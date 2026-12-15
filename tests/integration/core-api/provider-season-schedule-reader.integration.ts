@@ -84,9 +84,9 @@ describe('ProviderSeasonScheduleReader.listBoxScores', () => {
   it('asks the league\'s selected provider league for the games\' box scores by the provider\'s game ids, and refuses a league that does not exist', async () => {
     const sportLeagueId = await syncedLeague();
 
-    await expect(reader().listBoxScores(sportLeagueId, ['g-1'])).resolves.toEqual(boxScores);
-    expect(provider.getBoxScores).toHaveBeenLastCalledWith(Sport.BASKETBALL, { providerLeagueCode: 'nba', providerGameIds: ['g-1'] });
-    await expect(reader().listBoxScores(randomUUID(), ['g-1'])).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
+    await expect(reader().listBoxScores(sportLeagueId, 'e-1', ['g-1'])).resolves.toEqual(boxScores);
+    expect(provider.getBoxScores).toHaveBeenLastCalledWith(Sport.BASKETBALL, { providerLeagueCode: 'nba', eventReadId: 'e-1', providerGameIds: ['g-1'] });
+    await expect(reader().listBoxScores(randomUUID(), 'e-1', ['g-1'])).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
   });
 });
 
