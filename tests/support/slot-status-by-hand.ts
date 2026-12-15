@@ -27,7 +27,7 @@ export async function setSlotStatusByHand(
     if (slot.status === toStatus) continue;
     const move = adminSlotStatusMoves(slot.status).some((each) => each === toStatus) ? declaredStatusMove(SEASON_SLOT_STATUS_MOVES, slot.status, toStatus) : null;
     if (move === null) throw new Error(`A root admin cannot move Season slot ${slot.id} from ${slot.status} to ${toStatus}.`);
-    const moved = await repository.moveStatus(slot.id, { ...move, setBy: { userId: actorUserId, at } }, []);
+    const moved = await repository.moveStatus(slot.id, { ...move, movedAt: at, setBy: { userId: actorUserId, at } }, []);
     if (!moved) throw new Error(`Season slot ${slot.id} moved while it was set to ${toStatus}.`);
   }
 }

@@ -29,8 +29,11 @@ export interface SlotStatusSetBy {
   at: Date;
 }
 
-/** A declared move of a Season slot's status, with what rides along with it. */
-export type SeasonSlotStatusMoveWrite = SeasonSlotStatusMove & { setBy?: SlotStatusSetBy; startsNow?: Date };
+/**
+ * A declared move of a Season slot's status, with what rides along with it: when it moved, which a
+ * move to COMPLETED or CANCELLED resolves the slot's SLOT_NOT_SETTLED finding at (#3301).
+ */
+export type SeasonSlotStatusMoveWrite = SeasonSlotStatusMove & { movedAt: Date; setBy?: SlotStatusSetBy; startsNow?: Date };
 
 export interface SlotStatusRepository {
   /** Every slot of the event with its Matches' statuses; empty for an event that covers no slot. */
@@ -41,7 +44,8 @@ export interface SlotStatusRepository {
    * the move's `from` statuses; answers whether it moved. A root admin's move records `setBy`; a
    * move its Matches made clears whoever set it last. With `startsNow`, a test slot a root admin
    * starts begins then (#3078): its posted start and its Games' kickoffs still ahead of it move to
-   * it, in the same write; a real slot's starts are the feed's and never move here.
+   * it, in the same write; a real slot's starts are the feed's and never move here. A move to
+   * COMPLETED or CANCELLED resolves the slot's open SLOT_NOT_SETTLED finding in the same write (#3301).
    */
   moveStatus(seasonSlotId: string, move: SeasonSlotStatusMoveWrite, jobs: readonly BackgroundJobRequest[]): Promise<boolean>;
   /**
@@ -53,7 +57,7 @@ export interface SlotStatusRepository {
    * Cancels the slot with the jobs that follow it, only while it is still such a slot; answers
    * whether it moved. A move the feed made, so it clears whoever set the status last.
    */
-  cancelUnplayed(seasonSlotId: string, jobs: readonly BackgroundJobRequest[]): Promise<boolean>;
+  cancelUnplayed(seasonSlotId: string, jobs: readonly BackgroundJobRequest[], cancelledAt: Date): Promise<boolean>;
 }
 
 /** A Season slot the feed may cancel as unplayed (26.4c): its league and its competition. */

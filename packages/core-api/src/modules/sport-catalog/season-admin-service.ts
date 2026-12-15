@@ -122,6 +122,7 @@ export class SeasonAdminService {
       sportLeagueProviderMappingId: mappingId,
       ...input,
       ...(currentSeasonId === undefined ? {} : { currentSeasonId }),
+      createdAt: this.deps.now(),
     }, followUps.jobs);
     if (outcome === 'CONFLICT') {
       throw new SportCatalogError(`A Season of ${facts.sportLeagueName} with that championship year or provider id was added meanwhile.`, 'SEASON_EXISTS', 409);
