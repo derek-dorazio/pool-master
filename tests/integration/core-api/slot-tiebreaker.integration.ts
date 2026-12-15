@@ -250,3 +250,47 @@ describe('SlotTiebreakerService.refresh', () => {
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(0));
   });
 });
+
+describe('SlotTiebreakerRepository.saveTiebreakerGames', () => {
+  it('[rule-write] [leaves-others] writes the rule\'s game only to a slot still holding the game and choice read, answers and follows up that write alone, and leaves a slot a root admin chose since as it was', async () => {
+    const one = await week();
+    const two = await week();
+    const slots = new PrismaSlotTiebreakerRepository(getAppPrisma());
+    const read = await slots.findBySportEvents([one.event.id, two.event.id]);
+    const admin = await rootAdmin();
+    await service(SATURDAY).chooseTiebreakerGame(two.event.id, two.slot.sportLeagueSeasonCompetitionSlotId, two.gameOf(1), admin.id);
+    const followedUp: string[][] = [];
+
+    const written = await slots.saveTiebreakerGames(
+      read.map((slot) => ({
+        sportEventSlotId: slot.sportEventSlotId,
+        tiebreakerGameId: (slot.sportEventId === one.event.id ? one : two).gameOf(2),
+        chosen: null,
+        read: { tiebreakerGameId: slot.tiebreakerGameId, chosenAt: slot.chosen?.at ?? null },
+      })),
+      async (made) => {
+        followedUp.push(made.map((write) => write.sportEventSlotId));
+        return [];
+      },
+    );
+
+    expect(written.map((write) => write.sportEventSlotId)).toEqual([one.slot.id]);
+    expect(followedUp).toEqual([[one.slot.id]]);
+    expect(await storedTiebreaker(one.slot.id)).toBe(one.gameOf(2));
+    const kept = await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: two.slot.id }, select: { tiebreakerGameId: true, tiebreakerGameChosenByUserId: true } });
+    expect(kept).toEqual({ tiebreakerGameId: two.gameOf(1), tiebreakerGameChosenByUserId: admin.id });
+  });
+
+  it('[admin-write] writes a root admin\'s game, who chose it and when, whatever the slot holds', async () => {
+    const { event, gameOf, slot } = await week();
+    await service(SATURDAY).refresh([event.id]);
+    const admin = await rootAdmin();
+    const slots = new PrismaSlotTiebreakerRepository(getAppPrisma());
+
+    const written = await slots.saveTiebreakerGames([{ sportEventSlotId: slot.id, tiebreakerGameId: gameOf(0), chosen: { at: SATURDAY, byUserId: admin.id } }], async () => []);
+
+    expect(written).toHaveLength(1);
+    const stored = await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: slot.id }, select: { tiebreakerGameId: true, tiebreakerGameChosenAt: true, tiebreakerGameChosenByUserId: true } });
+    expect(stored).toEqual({ tiebreakerGameId: gameOf(0), tiebreakerGameChosenAt: SATURDAY, tiebreakerGameChosenByUserId: admin.id });
+  });
+});

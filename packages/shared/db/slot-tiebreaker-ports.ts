@@ -75,6 +75,9 @@ export interface SlotTiebreakerRepository {
    * Writes each slot's tiebreaker game, a rule's write only while its slot still holds what the
    * rule read, and answers the writes made. `followUps` is given those writes and answers their
    * jobs, which land in the same transaction: all or none.
+   * Cases:
+   * - rule-write: a slot written only while its game and admin choice are still those read
+   * - admin-write: a slot written whatever it holds
    */
   saveTiebreakerGames<W extends SlotTiebreakerWrite>(
     writes: readonly W[],
